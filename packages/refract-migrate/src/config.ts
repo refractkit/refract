@@ -31,7 +31,7 @@ export interface Instance {
   derived?: boolean;
   /** Where 0.1 wrote this target, absolute. */
   outAbs?: string;
-  /** The 0.1 target's `emit` and adapter options, and its `outDir` as written (step 223b: the renames of its files). */
+  /** The 0.1 target's `emit` and adapter options, and its `outDir` as written (the renames of its files). */
   emit?: unknown;
   options?: Dict;
   outDirText?: string;
@@ -64,13 +64,13 @@ export interface ThemeKeys {
   scopedChild?: true;
   reducedMotion?: true | "scoped";
   keep?: string[];
-  /** A target named its classes with `naming` (shortNames() or a className hook): the names 0.1 printed are not the defaults (step 222b). */
+  /** A target named its classes with `naming` (shortNames() or a className hook): the names 0.1 printed are not the defaults. */
   customNaming?: true;
   /** A target had `content`: 0.1 trimmed utilities by scanning it. */
   content?: true;
-  /** The `unit` of length slots (`layout.spacing` -> `rem`), from the 0.1 `units` option (step 220b). */
+  /** The `unit` of length slots (`layout.spacing` -> `rem`), from the 0.1 `units` option. */
   units?: Record<string, string>;
-  /** What the targets' colour-scheme options say of the theme mode (step 221, Q1230): `bind` binds it to the OS query, `off` is `bind: false`. `lines` say where each came from. */
+  /** What the targets' colour-scheme options say of the theme mode: `bind` binds it to the OS query, `off` is `bind: false`. `lines` say where each came from. */
   scheme?: { want: "bind" | "off"; lines: string[] };
 }
 
@@ -91,7 +91,7 @@ export interface ConfigResult {
   parent: ParentInfo;
   /** What 0.1 printed and what 0.2's prefix is, for the rename items of `naming.ts`. */
   naming: Naming;
-  /** The targets' `content` globs, absolute (0.1 read them from the config's folder): what `--scan` reads by default (step 223b, Q1236). */
+  /** The targets' `content` globs, absolute (0.1 read them from the config's folder): what `--scan` reads by default. */
   contentGlobs: string[];
   /** Where 0.1 wrote its files and where 0.2 writes in their place, absolute: the scan leaves them out. */
   outputs: string[];

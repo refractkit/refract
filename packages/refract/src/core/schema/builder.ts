@@ -12,7 +12,7 @@ import { hasOwn } from "../is-obj.js";
 // (never set at runtime); `Infer<node>` reads it. The runtime `partial()` is the source of truth for a child theme;
 // `PartialOf` is a plain approximation (S3's emitted `RawThemePartial` is the exact type).
 
-/** What went wrong. S2 maps each kind to a code and a level. */
+/** What went wrong; each kind maps to a code and a level. */
 export type IssueKind = "type" | "missing" | "unknown-key" | "near-key" | "range" | "pattern" | "reserved" | "literal" | "no-branch" | "function" | "clash" | "retired";
 
 /** One fault the check found. `path` segments are keys, or list indexes (numbers). */
@@ -57,14 +57,14 @@ export interface IssueText {
   edit?: { value?: unknown; rename?: string };
 }
 
-/** The one wording of two names that print the same (A0002.4): the later one first, the earlier one is the issue's source. */
+/** The one wording of two names that print the same: the later one first, the earlier one is the issue's source. */
 export const clashText = (later: string, earlier: string, kb: string): IssueText =>
   later === earlier ? { problem: `${show(later)} is written twice`, fix: "remove one" } : { problem: `${show(later)} and ${show(earlier)} print the same name (${kb})`, fix: "rename one" };
 
 interface NodeBase<T = unknown> {
   /** Type-only: the type of the data this node accepts. Never set at runtime. */
   readonly __type?: T;
-  /** A value replaced whole in a merge (A0002.11): its partial is itself. */
+  /** A value replaced whole in a merge: its partial is itself. */
   readonly atomic?: boolean;
   /** What a value here refers to (a token path, a breakpoint, a state name, ...): a mark like `atomic`. `core/model/refs.ts` walks the grammar by it. */
   readonly reads?: ReadKind;
@@ -176,7 +176,7 @@ type ObjType<P, V> = [V] extends [never]
   ? PropsOf<P>
   : PropsOf<P> & { [k: string]: Infer<V> | { [K in keyof P]: PropType<P[K]> }[keyof P] | undefined };
 
-/** Where the child-theme markers go (A0002 decision 11). */
+/** Where the child-theme markers go (A0002). */
 export const MARKER_PLACES = "markers go on a token, a token child, a component, a part, a mixin or an axis value";
 export const isPlain = (v: unknown): v is Record<string, unknown> => {
   if (v === null || typeof v !== "object" || Array.isArray(v)) return false;
@@ -206,7 +206,7 @@ function push(issues: Issue[], path: Path, kind: IssueKind, problem: string, fix
   issues.push(issue);
 }
 const pushMessage = (issues: Issue[], path: Path, kind: IssueKind, m: IssueText, fix: string, sources?: PathSegment[][]): void => push(issues, path, kind, m.problem, m.fix ?? fix, m.code, { ...(m.edit && { edit: m.edit }), ...(sources && { sources }) });
-/** A function is never theme data (A0002.1): one issue, whatever the node. True when it pushed. */
+/** A function is never theme data: one issue, whatever the node. True when it pushed. */
 function fnIssue(v: unknown, p: Path, e: Issue[]): boolean {
   if (typeof v !== "function") return false;
   push(e, p, "function", "a function is not theme data", "write a registered name with its parameters (a theme is plain data: JSON can hold it)");
@@ -216,8 +216,8 @@ function fnIssue(v: unknown, p: Path, e: Issue[]): boolean {
 export { editDistance, nearest } from "./nearest.js";
 
 /**
- * The near-key rule for a child name (A0002.5): a candidate of 5 or more characters by `nearest`; a candidate of exactly
- * 4 characters only when `k` is it with one pair of neighbouring characters swapped (Q546).
+ * The near-key rule for a child name: a candidate of 5 or more characters by `nearest`; a candidate of exactly
+ * 4 characters only when `k` is it with one pair of neighbouring characters swapped.
  */
 export function nearKey(k: string, keys: readonly string[]): string | undefined {
   const long = nearest(k, keys.filter((c) => c.length >= 5));
@@ -383,7 +383,7 @@ export function opt<N extends AnyNode, O extends boolean, TO extends boolean>(x:
 export function opt(x: AnyNode | AnyProp): AnyProp {
   return isProp(x) ? { ...x, optional: true } : { node: x, optional: true };
 }
-/** A required key: `missingHint` is the fix text when it is missing; `tsOptional` is kept as data for S3. */
+/** A required key: `missingHint` is the fix text when it is missing; `tsOptional` is kept as data for the type builder. */
 export function req<N extends AnyNode>(x: N, missingHint: string | undefined, o: { tsOptional: true; missingEdit?: { value: unknown } }): Prop<N, false, true>;
 export function req<N extends AnyNode>(x: N, missingHint?: string, o?: { tsOptional?: false; missingEdit?: { value: unknown } }): Prop<N, false, false>;
 export function req<N extends AnyNode, O extends boolean, TO extends boolean>(x: Prop<N, O, TO>, missingHint?: string, o?: { tsOptional?: undefined; missingEdit?: { value: unknown } }): Prop<N, false, TO>;
@@ -416,7 +416,7 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
     /** The near-key warning's problem and fix (`<near>` is the grammar key). Default: a child token named like a grammar key. */
     nearMsg?: { problem: string; fix: string };
   };
-  /** The key of this token node's colour-like seed (`ladder`): a bare value over it re-seeds instead of setting `base` (ADR 0002 d9, Q351). Set by the slot. */
+  /** The key of this token node's colour-like seed (`ladder`): a bare value over it re-seeds instead of setting `base`. Set by the slot. */
   seed?: string;
   /** The key of the seed's settings object that holds the parent's first seed when a child or a brand re-seeds the token: data for the kind's generator, which reads where the seed sat. Set by the slot with `seed`. */
   seedKeep?: string;
@@ -424,7 +424,7 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
   seedKeepWith?: (parentSettings: unknown, parentSeed: string) => Readonly<Record<string, unknown>> | undefined;
   /** Keys a merge writes that the author does not: read when the theme is merged or loaded, `shape.unknown-key` in the author's own file (the check's `authored`), and left out of the published schema and types. The seed settings object lists the `seedKeep` key. */
   internal?: readonly string[];
-  /** A bare value written over this object in a child theme is the value of this key, so the rest of the parent's object stays (a scale: `scale: 1.25` sets `ratio`, ADR 0002 decision 9, Q356). */
+  /** A bare value written over this object in a child theme is the value of this key, so the rest of the parent's object stays (a scale: `scale: 1.25` sets `ratio`). */
   shorthand?: string;
   /** A bare value written over this object (the parent's data is given) in a child theme or a brand is an error with the text returned (its `code` names the merge code): a factor map has no key a bare ratio could set, and replacing the map would drop its steps. */
   refuseShorthand?: (parent: unknown) => IssueText | undefined;
@@ -449,7 +449,7 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
   mapNull?: boolean;
   /** One issue at the object's own path replaces the per-key "missing" issues (they stay in the schema as required keys). */
   missingAt?: IssueText;
-  /** Among rest keys, two with the same kebab form are an error (`clash`, A0002.4). */
+  /** Among rest keys, two with the same kebab form are an error (`clash`). */
   kebabUnique?: true;
   /** 0.1 spellings: a key present in the data is a `retired` issue with its text (`<v>` in the fix is the key's string value). */
   retired?: Readonly<Record<string, IssueText>>;
@@ -464,13 +464,13 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
   tsRestNever?: true;
   /** A key outside `props` (no `rest`, no `deny`): its own text when this returns one, else the plain unknown-key issue. */
   unknownMsg?: (key: string, value: unknown, path: Path, parent: Record<string, unknown>) => IssueText | undefined;
-  /** Keys that exist only in `partial()` (child-theme grammar, A0002.11). */
+  /** Keys that exist only in `partial()` (child-theme grammar). */
   partialProps?: Record<string, AnyNode | AnyProp>;
-  /** Fewer keys than `n` is one issue at the object's path with `msg` (`ladder: {}`, A0006.5). Kept in `partial()` unless `inPartial: false` (Q550: a child theme may write `{}`). */
+  /** Fewer keys than `n` is one issue at the object's path with `msg` (`ladder: {}`). Kept in `partial()` unless `inPartial: false` (a child theme may write `{}`). */
   minProps?: { n: number; msg: IssueText; inPartial?: false; /** The check runs only when this key is present (a `when` entry holding only `if`, whose lack of `if` is its own issue). */ onlyWith?: string };
   /**
    * Data with keys, none of them in `props`, is one issue at the object's path from `msg` (its keys, its path) instead of
-   * a missing/unknown issue per key (Q549: a group one level too deep). JSON Schema rejects it through the props it lacks.
+   * a missing/unknown issue per key (a group one level too deep). JSON Schema rejects it through the props it lacks.
    */
   allUnknown?: (keys: string[], path: Path) => IssueText;
   /** More keys than `n` is one issue at the object's path with `msg` (a harmony has one scheme). JSON Schema `maxProperties`; the types stay looser. Kept in `partial()`. */
@@ -510,7 +510,7 @@ function keysOf(n: AnyNode, seen: Set<AnyNode> = new Set()): ReadonlySet<string>
 }
 /** A written value, short, for a fix line: strings quoted, objects and long values as "…". */
 const shortValue = (x: unknown): string => typeof x === "string" ? JSON.stringify(x).slice(0, 40) : typeof x === "number" || typeof x === "boolean" ? String(x) : "…";
-/** The grammar keys a rest key is checked against for the near-key warning: those of 4 or more characters (Q535, Q546). */
+/** The grammar keys a rest key is checked against for the near-key warning: those of 4 or more characters. */
 export function nearKeysOf(n: ObjNode): readonly string[] {
   const near = n.opts.rest?.near === true ? Object.keys(n.props) : (n.opts.rest?.near ?? []);
   return near.filter((k) => k.length >= 4);
@@ -597,7 +597,7 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
         }
       }
     },
-    /** Child theme (A0002.11): every key optional (`keep` stays required), parts partial, a map entry may be null. */
+    /** Child theme: every key optional (`keep` stays required), parts partial, a map entry may be null. */
     partial() {
       const pp: Record<string, AnyProp> = {};
       for (const [k, pr] of Object.entries(props)) {
@@ -655,7 +655,7 @@ export function testHolds(t: Test, v: unknown): boolean {
 }
 
 /**
- * An ordered table of [test, node]: the first test that holds names the branch (A0002.2, decision 5). No test
+ * An ordered table of [test, node]: the first test that holds names the branch. No test
  * holds: one issue with `expect`.
  */
 export function choice<const C extends readonly Case[]>(cases: C, o: ChoiceOptions = {}): ChoiceNode<Infer<C[number][1]>> {
@@ -745,7 +745,7 @@ export function reads<T extends AnyNode>(kind: ReadKind, n: T): T {
   return { ...n, reads: kind, ...(p && { partial: () => reads(kind, p.call(n) as AnyNode) }) } as T;
 }
 
-/** A node whose value is replaced whole in a merge (A0002.11): its partial is itself. Returns a new node. */
+/** A node whose value is replaced whole in a merge: its partial is itself. Returns a new node. */
 export function atomic<T extends AnyNode>(n: T): T {
   if (n.tag === "def") return def(n.name, () => n.get(), { atomic: true }) as T;
   const a: AnyNode = { ...n, atomic: true, partial: () => a } as AnyNode;

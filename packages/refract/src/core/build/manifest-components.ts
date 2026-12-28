@@ -76,7 +76,7 @@ interface Env {
   /** Whether a kind's references print its name (no variable): such a reference is no read. */
   readonly named: (kind: string) => boolean;
   readonly lists: ReadonlyMap<string, readonly Item[]>;
-  /** The build's variable namespaces: a token's variable, and a path-form `external` name (Q1022). */
+  /** The build's variable namespaces: a token's variable, and a path-form `external` name. */
   readonly namespaces: Readonly<Record<string, string>>;
 }
 
@@ -96,7 +96,7 @@ function readsOf(e: Expr, env: Env, out: string[]): void {
   });
 }
 
-/** A condition as the manifest's C13 string: a breakpoint value of a responsive axis reads `<bp>:<axis>=<value>` (the generated `size-md` is the attribute, not the axis; Q506). */
+/** A condition as the manifest's C13 string: a breakpoint value of a responsive axis reads `<bp>:<axis>=<value>` (the generated `size-md` is the attribute, not the axis). */
 export function textOf(c: Condition, owner: string, context: Context): string {
   const component = owner.startsWith("components.") ? owner.slice("components.".length) : undefined;
   const info = Object.entries(c.axis ?? {}).flatMap(([k, v]) => (context.axes[owner]?.[k]?.responsive === undefined ? [] : [[k, v, context.axes[owner]![k]!.responsive!] as const]))[0];
@@ -221,7 +221,7 @@ const profile = (source: string, raw: unknown): Dict => {
 const described = (raw: Dict): Dict => (typeof raw["$description"] === "string" ? { $description: raw["$description"] } : {});
 const valueOf = (v: string | number | boolean): string | boolean => (typeof v === "boolean" ? v : String(v));
 
-/** An axis of a component or an element: its attribute, values, default and, with `carriers`, the parts that carry it; a responsive one lists its breakpoints' attributes (Q541). */
+/** An axis of a component or an element: its attribute, values, default and, with `carriers`, the parts that carry it; a responsive one lists its breakpoints' attributes. */
 function axisEntry(name: string, info: AxisInfo, component: string, axes: Readonly<Record<string, AxisInfo>>, prefix: string, carriers?: readonly string[]): Dict {
   const responsive = Object.entries(axes).filter(([, a]) => a.responsive?.axis === name).map(([k, a]) => [a.responsive!.breakpoint, attributeName(component, k, { prefix })] as const);
   return {
@@ -240,7 +240,7 @@ function attributesOf(axes: readonly (readonly [string, Dict])[]): string[] {
   return [...axes.map(([, a]) => a["attribute"] as string), ...bps.flatMap((bp) => axes.flatMap(([, a]) => ((a["responsive"] as Dict | undefined)?.[bp] === undefined ? [] : [(a["responsive"] as Dict)[bp] as string])))];
 }
 
-/** The attributes a part reads through the theme's own attribute states (Q968): each alias it names, member by member, as attribute to the values it may carry (`aria: "busy"` is `aria-busy="true"`; a presence-only `data` member has none). Core states stay out; a preset's come with presets. */
+/** The attributes a part reads through the theme's own attribute states: each alias it names, member by member, as attribute to the values it may carry (`aria: "busy"` is `aria-busy="true"`; a presence-only `data` member has none). Core states stay out; a preset's come with presets. */
 function stateAttributesOf(names: ReadonlySet<string>, context: Context): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   const put = (attribute: string, value?: string): void => {
@@ -260,7 +260,7 @@ function stateAttributesOf(names: ReadonlySet<string>, context: Context): Record
   return out;
 }
 
-/** `components` (ADR 0005 decision 2). `classes`: part (`button.root`) to its class string from an adapter, else the anchor. */
+/** `components`. `classes`: part (`button.root`) to its class string from an adapter, else the anchor. */
 export function componentsOf(model: ThemeModel, raw: Dict, prefix: string, named: (kind: string) => boolean, classes: Readonly<Record<string, string>>, lists: ReadonlyMap<string, readonly Item[]>, varies?: Map<string, Record<string, string[]>>, namespaces: Readonly<Record<string, string>> = {}): Dict {
   const context = model.context;
   const env: Env = { model, prefix, tokens: tokensOf(model), named, lists, namespaces };
@@ -334,7 +334,7 @@ export function componentsOf(model: ThemeModel, raw: Dict, prefix: string, named
   return out;
 }
 
-/** `elements`: the global elements that name themselves and have axes (ADR 0004 decision 9), by name. */
+/** `elements`: the global elements that name themselves and have axes, by name. */
 export function elementsOf(model: ThemeModel, raw: Dict, prefix: string): Dict {
   const out: Dict = {};
   const g = raw["globals"];
@@ -350,7 +350,7 @@ export function elementsOf(model: ThemeModel, raw: Dict, prefix: string): Dict {
   return out;
 }
 
-/** `structures.<domain>.<setting>.<name>` (ADR 0005 decision 8): the model's `layout.structures.columns.row` is grouped by kind first; `container` has no name level. */
+/** `structures.<domain>.<setting>.<name>`: the model's `layout.structures.columns.row` is grouped by kind first; `container` has no name level. */
 export function structuresOf(model: ThemeModel, prefix: string, named: (kind: string) => boolean, lists: ReadonlyMap<string, readonly Item[]>, namespaces: Readonly<Record<string, string>> = {}): Dict {
   const env: Env = { model, prefix, tokens: tokensOf(model), named, lists, namespaces };
   const context = model.context;

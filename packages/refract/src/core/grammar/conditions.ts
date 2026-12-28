@@ -11,7 +11,7 @@ import { kebab } from "../names/index.js";
 import { name } from "./names.js";
 import { isWidth, WIDTH_SOURCE } from "./width.js";
 
-/** The core states by state band (ADR 0004 decision 7), each band in its position order (conventions section 3). camelCase (Q281). One source: `CORE_STATES` and the model's bands come from it. */
+/** The core states by state band, each band in its position order (conventions section 3). camelCase. One source: `CORE_STATES` and the model's bands come from it. */
 export const CORE_BANDS = {
   base: ["first", "last", "only", "odd", "even", "empty", "link", "visited", "target", "placeholderShown", "required", "optional", "autofill"],
   interactive: ["hover", "focus", "focusVisible", "focusWithin", "active"],
@@ -22,7 +22,7 @@ export const CORE_STATES = [...CORE_BANDS.base, ...CORE_BANDS.interactive, ...CO
 export type CoreState = (typeof CORE_STATES)[number];
 
 /**
- * The aria forms a core state holds (conventions C21; Q233, Q276, Q442): `<attribute>=<value>` → the state. An `aria`
+ * The aria forms a core state holds (conventions C21): `<attribute>=<value>` → the state. An `aria`
  * condition or member whose printed selector equals one is the one-spelling error naming the state. A form that is not
  * a member stays an `aria` condition: `aria: "current"` and `aria: "invalid"` (= `"true"`, narrower than the members,
  * which match any value but `"false"`), `{ current: "page" }`, `{ expanded: "false" }`.
@@ -46,7 +46,7 @@ const PLACE = "condition.place" as const;
 const CAMEL = /^[a-z][A-Za-z0-9]*$/;
 const camel = (v: string): string => v.replace(/-+([a-zA-Z0-9])/g, (_, c: string) => c.toUpperCase());
 
-/** A state name in a condition: a core state or an alias (which ones exist is M1.T2.S5's). camelCase (Q281). */
+/** A state name in a condition: a core state or an alias (which ones exist is the config's). camelCase. */
 const STATE_TS = `${CORE_STATES.map((x) => JSON.stringify(x)).join(" | ")} | (string & {})`;
 const stateName = reads("state", str({
   what: "a state name",
@@ -99,7 +99,7 @@ const emptyList = (what: string, fix: string) => ({
   msg: { problem: `an empty ${what}`, fix, code: "shape.empty" as const },
 });
 
-/** `state`: a name, a list (all of them), or `{ any: [...] }` (any of them, Q491). */
+/** `state`: a name, a list (all of them), or `{ any: [...] }` (any of them). */
 const STATE: AnyNode = def("StateCondition", () =>
   choice(
     [
@@ -190,7 +190,7 @@ const ariaValue = (attr?: string) => {
     },
   });
 };
-/** A number or boolean where an attribute value is a string (a generator's first output, R-IN-7). */
+/** A number or boolean where an attribute value is a string (a generator's first output). */
 function valueHint(kind: "aria" | "data") {
   return (v: unknown): string | undefined => {
     if (typeof v === "number") return `quote it: "${v}"`;
@@ -200,7 +200,7 @@ function valueHint(kind: "aria" | "data") {
   };
 }
 const ARIA_HELD = [...new Set(Object.keys(STATE_ARIA).map((k) => k.split("=")[0]!))];
-/** `aria`: attribute names (meaning `"true"`), or attribute → value (A0004.4). */
+/** `aria`: attribute names (meaning `"true"`), or attribute → value. */
 const ARIA: AnyNode = def("AriaCondition", () =>
   choice(
     [
@@ -336,7 +336,7 @@ const AXIS = def("AxisCondition", () =>
     },
   ),
 );
-/** `mode`: mode → value (ADR 0003 decision 2), `true` for an on/off mode (Q437). */
+/** `mode`: mode → value, `true` for an on/off mode. */
 const MODE = def("ModeCondition", () =>
   reads("mode", rec(
     modeKey,
@@ -367,7 +367,7 @@ const MODE = def("ModeCondition", () =>
   )),
 );
 
-/** A range over named widths (ADR 0002 decision 13, Q422): a name (= min), `{ max }`, `{ only }`, `{ min, max }`; `{ min }` alone is the name. */
+/** A range over named widths: a name (= min), `{ max }`, `{ only }`, `{ min, max }`; `{ min }` alone is the name. */
 const range = (what: string, example: string, literals = true) => {
   // a breakpoint bound may be a literal width (Q1016); `only` is a name, a literal has no next breakpoint
   const plain = name();
@@ -428,7 +428,7 @@ const range = (what: string, example: string, literals = true) => {
   );
 };
 const AT = range("breakpoint", '"md"');
-/** A token's and a structure's `at`: names only; a width is declared as a breakpoint (Q1030). */
+/** A token's and a structure's `at`: names only; a width is declared as a breakpoint. */
 const TOKEN_AT = range("breakpoint", '"md"', false);
 const CONTAINER = reads("container", rec(name(), range("container size", '"md"'), {
   what: "container → size",
@@ -443,7 +443,7 @@ const CONTAINER = reads("container", rec(name(), range("container size", '"md"')
   },
 }));
 
-/** `env` (A0004.4): the closed list, or `{ dir }` (`:dir()`). */
+/** `env`: the closed list, or `{ dir }` (`:dir()`). */
 export const ENV = ["reduced-motion", "motion-safe", "forced-colors", "more-contrast", "print"] as const;
 const ENV_SPELLED: Readonly<Record<string, string>> = {
   "motion-reduce": '"reduced-motion"',
@@ -528,7 +528,7 @@ const HAS = obj(
   },
 );
 
-/** `within`; `depth` (an integer ≥ 1) is a print setting, checked against the component's `nests` by M1.T5.S1 (Q553). */
+/** `within`; `depth` (an integer ≥ 1) is a print setting, checked against the component's `nests` by the build. */
 const WITHIN = def("WithinCondition", () =>
   obj(
     {
@@ -565,14 +565,14 @@ const WITHIN = def("WithinCondition", () =>
   ),
 );
 
-/** The closed key set (A0004.4). */
+/** The closed key set. */
 export const CONDITION_KEYS = ["state", "aria", "axis", "mode", "at", "container", "data", "env", "has", "within"] as const;
 
 /** Where a `when` list sits, which decides the condition keys it takes. */
 export interface ConditionPlace {
-  /** A component's part, pseudo block or one-part shorthand (`axis` allowed); false: a foundation mixin or a global element (no component, Q403). */
+  /** A component's part, pseudo block or one-part shorthand (`axis` allowed); false: a foundation mixin or a global element (no component). */
   component: boolean;
-  /** A global element (A0002.13, Q405): it has no part, so `within` is an error. */
+  /** A global element: it has no part, so `within` is an error. */
   global?: boolean;
 }
 
@@ -593,7 +593,7 @@ const NO_AXIS_ELEMENT: IssueText = {
   code: PLACE,
 };
 const condMemo = new Map<string, DefNode>();
-/** The `if` object for a place: every key present must hold (AND). Atomic: it is the entry's identity (A0004.6). */
+/** The `if` object for a place: every key present must hold (AND). Atomic: it is the entry's identity. */
 export function condition(place: ConditionPlace): DefNode {
   const k = `${place.component}:${place.global === true}`;
   const hit = condMemo.get(k);
@@ -640,7 +640,7 @@ const TOKEN_ONLY_AT = (key: string, fix: string): IssueText => ({
   fix,
   code: PLACE,
 });
-/** A token's `if` (A0004.4, Q366): `at` only. Modes go in the `modes` table; a container query lives on a part. */
+/** A token's `if`: `at` only. Modes go in the `modes` table; a container query lives on a part. */
 export const TOKEN_CONDITION = def(
   "TokenCondition",
   () =>
@@ -672,7 +672,7 @@ const STRUCTURE_ONLY_AT = (key: string, fix: string): IssueText => ({
   fix,
   code: PLACE,
 });
-/** A structure's `if` (A0002.13): `at` only, as a token's, with texts about a structure. */
+/** A structure's `if`: `at` only, as a token's, with texts about a structure. */
 export const STRUCTURE_CONDITION = def(
   "StructureCondition",
   () =>
@@ -708,7 +708,7 @@ const removeTrue = lit(true, {
 });
 
 /**
- * A `when` entry that a child theme may drop with `{ if, remove: true }` (A0004.6, A0002.10): the entry's own node; its
+ * A `when` entry that a child theme may drop with `{ if, remove: true }`: the entry's own node; its
  * partial is the removal form or the entry's partial, picked by the `remove` key.
  */
 function removable(entry: DefNode, cond: AnyNode, defName: string): DefNode {
@@ -743,10 +743,10 @@ const listOnly = (list: ArrNode): AnyNode =>
     typeHint: (v) => (v !== null && typeof v === "object" ? "write when: [{ if, … }] (a list of entries)" : undefined),
   });
 
-/** A when list: keyed by each entry's condition (A0002.10); a child theme changes one entry, so its items are partial. */
+/** A when list: keyed by each entry's condition; a child theme changes one entry, so its items are partial. */
 const whenListOf = (item: AnyNode): ArrNode => arr(item, { partialItems: true });
 
-/** A token's `when` (Q366, Q357): `[{ if: { at }, value }]`, the value a value of the token's slot. */
+/** A token's `when`: `[{ if: { at }, value }]`, the value a value of the token's slot. */
 export function tokenWhen(value: AnyNode, defName: string): ArrNode {
   const entry = def(defName, () =>
     atomic(
@@ -770,7 +770,7 @@ const ONLY_IF = {
   onlyWith: "if",
 };
 
-/** A structure's `when` (A0002.13): `[{ if: { at }, …the structure's settings }]`, flat; `at` only, as a token's (the same `TOKEN_CONDITION`). */
+/** A structure's `when`: `[{ if: { at }, …the structure's settings }]`, flat; `at` only, as a token's (the same `TOKEN_CONDITION`). */
 export function structureWhen(settings: Readonly<Record<string, AnyNode | Prop>>, defName: string): AnyNode {
   const keys = ["if", ...Object.keys(settings)].join(", ");
   const entry = def(defName, () =>
@@ -833,7 +833,7 @@ const setsIssue = (h: Held): IssueText | undefined => {
 
 /**
  * The rule across an owner's `when` entries and its state and breakpoint blocks: each entry's `use` and `sets` are judged by
- * the condition accumulated from the entries and blocks around it (Q587), so nesting order does not change legality.
+ * the condition accumulated from the entries and blocks around it, so nesting order does not change legality.
  */
 function whenIssues(node: Record<string, unknown>, held: Held, path: (string | number)[], owner: WhenOwner, out: RefineIssue[]): void {
   const when = node["when"];
@@ -882,8 +882,8 @@ const SETS_JSON_RULE = {
 
 const whenMemo = new WeakMap<Props, Map<string, AnyNode>>();
 /**
- * A `when` list on a part, a mixin, a pseudo block or a global element (A0004.4): `[{ if, …content, when? }]`, nested
- * to any depth (Q237). `content` is the place's content keys (component.ts builds them per place and source); `suffix`
+ * A `when` list on a part, a mixin, a pseudo block or a global element: `[{ if, …content, when? }]`, nested
+ * to any depth. `content` is the place's content keys (component.ts builds them per place and source); `suffix`
  * names the entry's def apart from other places' (`WhenEntryPart`), so a content set is one named type in the `.d.ts`.
  */
 export function whenList(place: ConditionPlace, content: Props, suffix: string): AnyNode {
@@ -921,7 +921,7 @@ export function whenList(place: ConditionPlace, content: Props, suffix: string):
 
 // ---- the modes registry (ADR 0003 decision 1)
 
-/** `bind` features (Q439), a closed list, with the values each takes. */
+/** `bind` features, a closed list, with the values each takes. */
 export const BIND_FEATURES: Readonly<Record<string, readonly string[]>> = {
   "prefers-color-scheme": ["light", "dark"],
   "prefers-contrast": ["more", "less"],
@@ -934,7 +934,7 @@ const BIND_RE = new RegExp(
     .map(([f, vs]) => `${f}\\s*:\\s*(?:${vs.join("|")})`)
     .join("|")})\\s*\\)$`,
 );
-/** A `bind` query → its neutral descriptor (`{ feature: "prefers-color-scheme", value: "dark" }`), or undefined. M1.T2.S2 stores it. */
+/** A `bind` query → its neutral descriptor (`{ feature: "prefers-color-scheme", value: "dark" }`), or undefined. */
 export function parseBind(q: string): { feature: string; value: string } | undefined {
   if (!BIND_RE.test(q)) return undefined;
   const [feature, value] = q.replace(/[()\s]/g, "").split(":") as [string, string];
@@ -1018,8 +1018,8 @@ const defaultName = (() => {
   });
 })();
 /**
- * A registry entry: the short form (a values list) or the long form. An override of the implied entry (Q273, Q345); a
- * long form without `values` adjusts the implied mode's values (Q555: M1.T2.S10 checks a mode no table implies has them).
+ * A registry entry: the short form (a values list) or the long form. An override of the implied entry; a
+ * long form without `values` adjusts the implied mode's values (checks a mode no table implies has them).
  */
 const MODE_ENTRY = def("ModeEntry", () =>
   choice(
@@ -1105,8 +1105,8 @@ const ONE_KEY: IssueText = {
 const memberEmpty = { n: 1, msg: { problem: "an empty member", fix: 'write what holds ({ data: "loading" })', code: "shape.empty" as const } };
 const STRING_MEMBER = (v: unknown) => (typeof v === "string" ? 'members are structured, never selector strings: write { data: "hovered" }, { aria: "busy" } or { class: "…" }' : undefined);
 /**
- * A member: one structured condition, never a selector string (Q554: one key; any member holds). `withRemove`: in a
- * child theme a member takes `remove: true` (Q444); a guard does not.
+ * A member: one structured condition, never a selector string (one key; any member holds). `withRemove`: in a
+ * child theme a member takes `remove: true`; a guard does not.
  */
 const memberOf = (defName: string, withRemove: boolean) =>
   def(defName, () =>
@@ -1203,7 +1203,7 @@ const EXTEND = def("StateExtension", () =>
     { expect: "a member list or { guard?, native?, members }" },
   ),
 );
-/** Any other key is an alias: directly after what `as` names (a core state or an alias, Q1258, Q1261), else at its latest member. */
+/** Any other key is an alias: directly after what `as` names (a core state or an alias), else at its latest member. */
 const ALIAS = def("StateAlias", () =>
   choice(
     [
@@ -1229,7 +1229,7 @@ const ALIAS = def("StateAlias", () =>
   ),
 );
 const ALIAS_PREFIX = /^(group|max|only|data|aria|not)[A-Z0-9]/;
-/** An alias name: camelCase, not a utility prefix's kebab form (Q444). */
+/** An alias name: camelCase, not a utility prefix's kebab form. */
 const flat = (v: string): string => v.toLowerCase().replace(/[-_]/g, "");
 const CORE_BY_FLAT = new Map<string, string>(CORE_STATES.map((c) => [flat(c), c]));
 const aliasName = str({
@@ -1263,7 +1263,7 @@ const aliasName = str({
     };
   },
 });
-/** In a child theme a core state's `null` drops the members a theme added (never the state); an alias's `null` removes it (Q444). */
+/** In a child theme a core state's `null` drops the members a theme added (never the state); an alias's `null` removes it. */
 const orNullPartial = (n: AnyNode): Prop =>
   opt(
     choice([
@@ -1288,7 +1288,7 @@ export const STATES: ObjNode = obj(Object.fromEntries(CORE_STATES.map((s) => [s,
 
 // ---- the `states` and `at` groups (A0004.4, M1.T1.S13)
 
-/** Where a conditioned `sets` is written (Q441, ADR 0003 d6). */
+/** Where a conditioned `sets` is written. */
 export const SETS_PLACES = 'a conditioned sets goes in a component\'s axis value (axes: { look: { urgent: { sets: { tone: "danger" } } } }) or in a when entry whose condition is a within read';
 const SHAPE_EMPTY = (what: string, fix: string): { n: 1; msg: IssueText; inPartial: false } => ({ n: 1, msg: { problem: `an empty ${what}`, fix, code: "shape.empty" }, inPartial: false });
 const NAME_RE = "[A-Za-z0-9][A-Za-z0-9_-]*";
@@ -1326,7 +1326,7 @@ export type GroupKind = "Part" | "ComponentMixin" | "FoundationMixin" | "Element
 export interface Groups {
   states: DefNode;
   at: DefNode;
-  /** The entry of both groups, and its keys (the place's content, `when`, `states`, `at`): an axis value holds them too (step 75b). */
+  /** The entry of both groups, and its keys (the place's content, `when`, `states`, `at`): an axis value holds them too. */
   entry: DefNode;
   entryProps: Record<string, Prop>;
 }

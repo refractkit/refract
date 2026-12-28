@@ -211,7 +211,7 @@ const KINDS: Record<string, Kind> = {
 };
 
 /**
- * Whether `value` differs from `written` beyond the tolerance of the DTCG `$type` (step 203 §2, with both sides read to one form first): a colour by more
+ * Whether `value` differs from `written` beyond the tolerance of the DTCG `$type` (with both sides read to one form first): a colour by more
  * than one 8-bit channel step (a hex string, a colour in another space and a `hex` that disagrees with the components are read as the main import reads
  * them), a dimension by more than 0.001 or in another unit (a px length and a rem length equal at 16 px per rem are the same, and `seen.unit` says so), a
  * number by more than 1e-6 relative, a duration by more than 0.5 ms or in another unit, a cubicBezier by more than 0.001 in any of its four, a string or a

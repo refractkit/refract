@@ -4,7 +4,7 @@
 // and returns a `unit` for the slots whose 0.1 unit is not what 0.2 prints by default; the roles that name no 0.2 slot, or a unit the slot does not take, are listed.
 import { isObj } from "./path.js";
 
-/** The slots that take `unit` in 0.2 (the length slots of ADR 0002 decision 6): the units each takes, and the unit 0.2 prints when none is written. */
+/** The slots that take `unit` in 0.2 (the length slots of): the units each takes, and the unit 0.2 prints when none is written. */
 const SLOTS: Readonly<Record<string, { takes: readonly string[]; fallback: string }>> = {
   "layout.spacing": { takes: ["px", "rem"], fallback: "px" },
   "layout.gutters": { takes: ["px", "rem"], fallback: "px" },

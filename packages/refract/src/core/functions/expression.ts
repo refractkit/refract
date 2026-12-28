@@ -46,7 +46,7 @@ export function chainExpression(source: Expr, modifiers: unknown, functions: Fun
 }
 
 /**
- * A `candidates`-form node's operands, split (Q1056): the candidates, then `params.over` trailing operands, the extra backgrounds `contrast` judges on. The model keeps them as operands so
+ * A `candidates`-form node's operands, split: the candidates, then `params.over` trailing operands, the extra backgrounds `contrast` judges on. The model keeps them as operands so
  * the reads graph orders and checks them; every reader splits here.
  */
 export function splitOver<T>(operands: readonly T[], params: Readonly<Record<string, unknown>> | undefined): { candidates: T[]; over: T[] } {
@@ -71,7 +71,7 @@ function rawOf(e: Expr | undefined, functions: FunctionTable, context?: EvalCont
 }
 
 /**
- * A derivation as the evaluator's chain: its first source (the innermost first argument) and one entry per node, outermost last, so the result is mapped once at the end (Q667). The
+ * A derivation as the evaluator's chain: its first source (the innermost first argument) and one entry per node, outermost last, so the result is mapped once at the end. The
  * argument of an entry is read by the function's own form (`argument.form`): keyed (the params), candidates (`{ candidates, method? }`), or one operand. A node whose operands do not
  * fit the form is a `problem`, never guessed at.
  */

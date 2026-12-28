@@ -8,7 +8,7 @@ import type { Expr, Override, Token } from "../model/types.js";
 import type { FnValue, GeneratorSeed, HookContext } from "../subsystem.js";
 import { hasOwn, isObj } from "../is-obj.js";
 
-/** The named ratios (0.1's `TYPOGRAPHY_RATIOS` = ADR 0002 decision 9). */
+/** The named ratios (0.1's `TYPOGRAPHY_RATIOS` =). */
 export const SCALE_RATIOS = {
   "minor-second": 1.067,
   "major-second": 1.125,
@@ -19,7 +19,7 @@ export const SCALE_RATIOS = {
   "perfect-fifth": 1.5,
   golden: 1.618,
 } as const;
-/** The steps a scale shorthand (`scale: 1.25`, `scale: "major-third"`, or a modular scale with no `steps`) makes (ADR 0002 decision 9). */
+/** The steps a scale shorthand (`scale: 1.25`, `scale: "major-third"`, or a modular scale with no `steps`) makes. */
 export const DEFAULT_SCALE_STEPS = ["xs", "sm", "md", "lg", "xl", "2xl"] as const;
 /** The parameter names of the full form: an object holding any of them is the full form, any other object is a factor map. */
 export const SCALE_PARAMS = ["curve", "ratio", "steps", "anchor", "factors", "precision", "at"] as const;
@@ -38,7 +38,7 @@ export interface ScaleForm {
   readonly factors?: Readonly<Record<string, number>>;
   /** Written; the default (by curve) applies when absent. */
   readonly precision?: number;
-  /** The pins as written: a step → its literal (a number, or a length string); a pinned step is that value in every cell that holds the pin, whatever the seed and the ratio (Q1175). */
+  /** The pins as written: a step → its literal (a number, or a length string); a pinned step is that value in every cell that holds the pin, whatever the seed and the ratio. */
   readonly at?: Readonly<Record<string, number | string>>;
 }
 /** The pins as written: a step set to `null` is unpinned (a mode entry or a child that takes a parent's pin away). */
@@ -90,7 +90,7 @@ export const RATIO_OVER_FACTORS = {
 export const refuseRatioOver = (parent: unknown): typeof RATIO_OVER_FACTORS | undefined => (scaleForm(parent)?.curve === "multiples" ? RATIO_OVER_FACTORS : undefined);
 
 /**
- * A scale written in a mode entry, merged into the parent's full form (ADR 0002 decision 9, Q356): a name or a number sets `ratio`; an object sets the fields it names;
+ * A scale written in a mode entry, merged into the parent's full form: a name or a number sets `ratio`; an object sets the fields it names;
  * `steps` is replaced whole only when given; a factor map changes the factors. A ratio over a parent's factor map is `RATIO_OVER_FACTORS`.
  */
 export function mergeScale(parent: ScaleForm, data: unknown): ScaleForm | typeof RATIO_OVER_FACTORS {
@@ -148,7 +148,7 @@ interface StepParts {
 /**
  * One step as a derivation of the seed: `multiply(seed, pow(ratio, n))` (a plain scale holds the ratio as a literal, a live one reads the ratio token) or `multiply(seed, factor)`,
  * then `round(…, step)` when the scale rounds. A live rounded step reads the unitless px seed, so its value is a bare number of px: the model keeps px numbers, and the printer adds
- * the conversion from the slot's unit (`/ 16 * 1rem` for a rem slot, ADR 0008 decision 3, Q370); no conversion node is made here.
+ * the conversion from the slot's unit (`/ 16 * 1rem` for a rem slot); no conversion node is made here.
  */
 function stepExpression(step: ScaleStep, p: StepParts): Expr {
   const source = ref(p.live && p.pxPath !== undefined ? p.pxPath : p.seed);
@@ -170,13 +170,13 @@ const stringSeed = (value: Expr): boolean => value.kind === "literal" && ((value
 const asFn = (value: Expr): FnValue | undefined => (value.kind === "literal" ? { kind: value.value.kind, value: (value.value as { value: unknown }).value, ...((value.value as { unit?: string }).unit !== undefined && { unit: (value.value as { unit?: string }).unit }) } : undefined);
 const same = (a: Expr, b: Expr): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-/** A pin's length string: a number with `px`, `rem` or `em` (no function, no keyword, no other unit: a pin is a value, Q1188). */
+/** A pin's length string: a number with `px`, `rem` or `em` (no function, no keyword, no other unit: a pin is a value). */
 export const PIN_LENGTH = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:px|rem|em)$/;
 /** The refusal of a pin that is no number and no such length. */
 export const pinProblem = (v: unknown): { readonly problem: string; readonly fix: string } => ({ problem: `${JSON.stringify(v)} is not a length a step can be pinned to: a pin is a number of px or a px/rem/em length`, fix: 'write a number of px (20), or a length in px, rem or em ("1.25rem")' });
 /**
  * A pin's literal as the token's own kind holds it (`base` takes the same): a number is px in a length slot (em in an `em` one) and a plain number elsewhere; a length string is a
- * length in its unit. No reference and no function: a pin is a value (Q1175).
+ * length in its unit. No reference and no function: a pin is a value.
  */
 function pinLiteral(token: Token, v: unknown): Expr | { readonly problem: string; readonly fix: string } {
   if (typeof v === "number" && Number.isFinite(v)) return { kind: "literal", value: token.kind === "length" ? { kind: "length", value: v, unit: token.unit === "em" ? "em" : "px" } : { kind: "number", value: v } };
@@ -214,7 +214,7 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
   const length = token.kind === "length";
   const live = token.live === true;
   const roundOf = (f: ScaleForm): number | undefined => (length ? places(f.precision ?? DEFAULT_PRECISION[f.curve]) : from.roundTo);
-  /** A live multiples scale rounds only when `precision` is written, a modular one always, a number kind by its own rule (Q661). */
+  /** A live multiples scale rounds only when `precision` is written, a modular one always, a number kind by its own rule. */
   const roundFor = (f: ScaleForm): number | undefined => (live && length && f.curve === "multiples" && f.precision === undefined ? undefined : roundOf(f));
   const names = new Set(steps.map((s) => s.name));
 

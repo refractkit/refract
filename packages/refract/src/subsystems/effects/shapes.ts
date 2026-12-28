@@ -48,7 +48,7 @@ const SHADOW_FIELDS = ["offsetX", "offsetY", "blur", "spread", "color", "inset"]
 const COLOR_NAMES = KEYWORDS.join(", ");
 const COLOR_WORDS = KEYWORDS.map((k) => k.toLowerCase());
 
-/** Why a colour field is a literal colour (A0002.7): a reference, a derivation (alpha and the rest, resolved per mode) or a keyword is the only colour a structured value holds. */
+/** Why a colour field is a literal colour: a reference, a derivation (alpha and the rest, resolved per mode) or a keyword is the only colour a structured value holds. */
 function literalColourProblem(e: Expr | undefined, at: string): KindProblem | undefined {
   const c = literalOfField(e) as { kind?: string; value?: unknown; text?: string } | undefined;
   const shown = c?.text ?? c?.value;
@@ -59,7 +59,7 @@ function literalColourProblem(e: Expr | undefined, at: string): KindProblem | un
 
 /**
  * Why a value is not a shadow: `"none"`, or a non-empty list of layers (a layer, as the model's `struct` or as written). A layer has `offsetY`, `blur` (from 0) and
- * a colour (a reference, a derivation or a keyword; any other colour text is an error, A0002.7); `offsetX` and `spread` are lengths; `inset` is true or false.
+ * a colour (a reference, a derivation or a keyword; any other colour text is an error); `offsetX` and `spread` are lengths; `inset` is true or false.
  */
 export function shadowProblem(value: unknown): KindProblem | undefined {
   const layers = layersOf(value);
@@ -89,7 +89,7 @@ export function shadowProblem(value: unknown): KindProblem | undefined {
 }
 
 /**
- * Prints a shadow as a join (ADR 0008 d3, Q559): `inset? offsetX offsetY blur spread? color` per layer, layers joined with `, `. `offsetX` is written 0 when it is left out,
+ * Prints a shadow as a join: `inset? offsetX offsetY blur spread? color` per layer, layers joined with `, `. `offsetX` is written 0 when it is left out,
  * a number is px (a zero is bare), `spread` prints only when it is not a literal 0, `inset` only when true; a reference prints as the printer prints it.
  */
 export function printShadow(value: unknown, settings: Readonly<Record<string, unknown>> = {}): JoinExpr {
@@ -124,7 +124,7 @@ function drawing(l: Layer): string {
 const plainColour = (e: Expr | undefined): boolean => e !== undefined && (e.kind === "ref" || e.kind === "literal");
 
 /**
- * The pair warning (Q676, Q687): a two-layer list whose layers differ only in colour, the colours two different references or literals. A list draws both layers; a light and dark pair is a
+ * The pair warning: a two-layer list whose layers differ only in colour, the colours two different references or literals. A list draws both layers; a light and dark pair is a
  * colour pair or a `theme` table. Layers that differ in size, three or more layers, one colour twice, and two derivations of one colour (`alpha` with two amounts) are lists on purpose.
  */
 function pairProblem(layers: readonly Layer[]): KindProblem | undefined {
@@ -135,7 +135,7 @@ function pairProblem(layers: readonly Layer[]): KindProblem | undefined {
 }
 
 /**
- * What `textShadow` and `filter` cannot print of a shadow (P18, Q559 A): they have no spread and no inset, so a layer with a spread that is not a literal 0 (a reference counts) or `inset: true` is a fault, and
+ * What `textShadow` and `filter` cannot print of a shadow (P18, A): they have no spread and no inset, so a layer with a spread that is not a literal 0 (a reference counts) or `inset: true` is a fault, and
  * `filter` takes one layer. Read from the layers as the model holds them, per layer.
  */
 function shadowReadBy(value: unknown, property: string): readonly KindProblem[] {
@@ -228,7 +228,7 @@ const plainOfText = (e: Expr): unknown => {
   return v?.text ?? v?.value;
 };
 
-/** The model's `struct` with `type` set to linear where a layer leaves it out (the kind's default). Not run by the tokens stage (the token keeps what was written): step 7 (M1.T3.S8) runs it; the print reads a missing type as linear. */
+/** The model's `struct` with `type` set to linear where a layer leaves it out (the kind's default). Not run by the tokens stage (the token keeps what was written): step 7 runs it; the print reads a missing type as linear. */
 export function normalizeGradient(value: unknown): NormalizeResult {
   if (!isExpr(value) || value.kind !== "struct" || value.valueKind !== "gradient" || value.layers.every((l) => l["type"] !== undefined)) return { value };
   const linear: Expr = { kind: "literal", value: { kind: "string", value: "linear" } as TypedValue };
@@ -244,7 +244,7 @@ const numberParts = (e: Expr, unit: string): Part[] => {
 };
 
 /**
- * Prints a gradient as a join (ADR 0008 d3): `linear-gradient(135deg, <stop>, …)`, `radial-gradient(circle at 50% 50%, …)` or `conic-gradient(from 90deg at 50% 50%, …)` per layer, layers joined with
+ * Prints a gradient as a join: `linear-gradient(135deg, <stop>, …)`, `radial-gradient(circle at 50% 50%, …)` or `conic-gradient(from 90deg at 50% 50%, …)` per layer, layers joined with
  * `, `. A stop is its colour and its position as a percentage; a colour reference prints as the printer prints it. A layer without `type` is linear.
  */
 export function printGradient(value: unknown): JoinExpr {

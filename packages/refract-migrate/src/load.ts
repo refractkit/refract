@@ -78,7 +78,7 @@ const ROOT_URL = `data:text/javascript,${encodeURIComponent(STAND_IN(""))}`;
 /** 0.1's naming helper (`naming: shortNames()` of an adapter's options): data, so a config that imports it loads; 0.2's names are the catalogue's, and the report lists what the option renamed. */
 const NAMING_URL = `data:text/javascript,${encodeURIComponent("export const shortNames = (options = {}) => ({ __shortNames: options });\nexport default {};\n")}`;
 const BUILD_URL = `data:text/javascript,${encodeURIComponent(STAND_IN("export const defineConfig = (x) => x;"))}`;
-/** 0.1's four adapter packages, each factory returning the data it was called with (step 218, Q1220): the config's targets then read as data, and migrate knows which adapter each is. */
+/** 0.1's four adapter packages, each factory returning the data it was called with: the config's targets then read as data, and migrate knows which adapter each is. */
 const ADAPTER_FACTORIES: Readonly<Record<string, readonly [use: string, factory: string]>> = {
   "@theme-registry/refract-css": ["css", "createCssAdapter"],
   "@theme-registry/refract-scss": ["scss", "createScssAdapter"],
@@ -242,7 +242,7 @@ function urlOf(from: string, spec: string): string | undefined {
   }
 }
 /**
- * What names the tagged parent in a file (Q1270): the import whose export is that very object (the specifier, or the absolute path of a relative one so it reads from anywhere). An import of another `extendTheme` result with the
+ * What names the tagged parent in a file: the import whose export is that very object (the specifier, or the absolute path of a relative one so it reads from anywhere). An import of another `extendTheme` result with the
  * same root parent is a chain: the root is looked for in that file, so a chain written over several files names the one parent they all extend. undefined when no import names it (a local object, an expression).
  */
 async function parentSpecifier(path: string, text: string, tag: ChildTag, depth = 0): Promise<string | undefined> {

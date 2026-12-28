@@ -10,7 +10,7 @@ type Combo = Record<string, string | boolean>;
 type Json = unknown;
 
 const NON_LITERAL = new Set(["ref", "local", "external", "var"]);
-/** An expression as data, literal leaves bare (Q783). */
+/** An expression as data, literal leaves bare. */
 const exprData = (core: Core, e: Expr): Json => {
   switch (e.kind) {
     case "literal": return plain(core, e.value as EntryValue);
@@ -160,7 +160,7 @@ const registryOf = (model: ThemeModel): Record<string, Json> => {
   };
 };
 
-/** `fonts` (ADR 0002 decision 9: "JSON holds them as data"): per family in written order, its `faces` (`src` as `{ url, format }` with the URL after `fontsBase`, `weight`, `display` and the descriptors written, `preload`) and its `fallback` metrics. Only the theme's file, only with faces. */
+/** `fonts` ("JSON holds them as data"): per family in written order, its `faces` (`src` as `{ url, format }` with the URL after `fontsBase`, `weight`, `display` and the descriptors written, `preload`) and its `fallback` metrics. Only the theme's file, only with faces. */
 const fontsOf = (model: ThemeModel): Json[] =>
   model.context.fontFaces.map((f) => ({
     family: f.family,

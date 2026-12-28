@@ -43,7 +43,7 @@ export const externalTheme: Fixture = {
   },
 };
 
-/** Every kind the first-party adapters print: fractional numbers, ratio (text and number), strokeStyle, a gradient, a transition, an animation, keyframes, an on/off mode. `when` (responsive values) is not here: M1.T6.S7. */
+/** Every kind the first-party adapters print: fractional numbers, ratio (text and number), strokeStyle, a gradient, a transition, an animation, keyframes, an on/off mode. `when` (responsive values) is not here. */
 export const kindsTheme: Fixture = {
   name: "every-kind",
   theme: {
@@ -67,7 +67,7 @@ export const kindsTheme: Fixture = {
   },
 };
 
-/** Brand mode (ADR 0003 decision 7): two brands beside the theme, one changing a seed (and what reads it), one changing a plain value, one with a table on the theme mode; the generated `brand` mode is one more mode of the model. */
+/** Brand mode: two brands beside the theme, one changing a seed (and what reads it), one changing a plain value, one with a table on the theme mode; the generated `brand` mode is one more mode of the model. */
 export const brandsTheme: Fixture = {
   name: "brands",
   theme: {
@@ -88,7 +88,7 @@ export const brandsTheme: Fixture = {
   },
 };
 
-/** Brand mode and an island together (Q801): `sun` is a value of the brand mode, `isle` a brand call pinned to the brand's default. Not in the default set: it is the pin's own fixture. */
+/** Brand mode and an island together: `sun` is a value of the brand mode, `isle` a brand call pinned to the brand's default. Not in the default set: it is the pin's own fixture. */
 export const brandIslandTheme: Fixture = {
   name: "brand-and-island",
   theme: {
@@ -100,7 +100,7 @@ export const brandIslandTheme: Fixture = {
 };
 
 /**
- * An island beside the theme (ADR 0003 decision 7, step 128c): `isle` changes a seed with a table on the theme mode, so what reads it (a derived colour, an alias, a shadow's colour) is re-declared in the island's file, and a second
+ * An island beside the theme: `isle` changes a seed with a table on the theme mode, so what reads it (a derived colour, an alias, a shadow's colour) is re-declared in the island's file, and a second
  * island `isle2` extends the first (depth 2). A mode set inside the island must give the island's values, never the parent's (the copies of the mode blocks).
  */
 export const islandTheme: Fixture = (() => {
@@ -123,7 +123,7 @@ export const islandTheme: Fixture = (() => {
 })();
 
 /**
- * An island inside a brand-mode subtree (Q457, Q809): `sun` changes `plain`, the island `isle` changes `ink` only. A page brand set outside the island (`sun`) must not reach the island's `plain`: the island holds its own value.
+ * An island inside a brand-mode subtree: `sun` changes `plain`, the island `isle` changes `ink` only. A page brand set outside the island (`sun`) must not reach the island's `plain`: the island holds its own value.
  */
 export const islandBrandTheme: Fixture = {
   name: "island-in-brand",

@@ -9,7 +9,7 @@ import { defaultOf, isLive, readableNote, resolvedText, seedUnitOf, toggleExpres
 import type { ModeRef } from "./tokens.js";
 
 /**
- * The properties the printed floor needs prefixed (the base, Chrome and Edge 111, Safari 15.4, Firefox 113, or higher; Q1001, Q1010), by the prefix: the property's own name behind it. The list is what Lightning CSS 1.32 adds at the base
+ * The properties the printed floor needs prefixed (the base, Chrome and Edge 111, Safari 15.4, Firefox 113, or higher), by the prefix: the property's own name behind it. The list is what Lightning CSS 1.32 adds at the base
  * and at each feature's line for the properties a theme can set; `packages/browser-tests/test/floor-data.test.ts` runs Lightning over a list of properties and fails for a same-name twin it adds that is missing here (vendor included).
  * The allow-list test flags a property from this table printed without its prefixed twin. Not twinned, because Lightning rewrites their values or names: `mask-composite`, `mask-mode`, `mask-border*` (below and in that test).
  */
@@ -48,7 +48,7 @@ const nameOf = (property: string): string => {
   return p[1] === "mixins" ? `${p[2]}-${p.slice(3).join("-")}` : p.slice(2).join("-");
 };
 
-/** What a `readable` comment says: the text, whether it is computed from a live seed (`≈`, Q1049), and the component variables it was read at (`--df-avatar-status: 6px`: the note then names its inputs, Q1366). */
+/** What a `readable` comment says: the text, whether it is computed from a live seed (`≈`), and the component variables it was read at (`--df-avatar-status: 6px`: the note then names its inputs). */
 interface Resolved {
   text: string;
   live: boolean;
@@ -87,7 +87,7 @@ function joined(args: readonly Expr[], model: ThemeModel, core: Core, n: Names, 
 }
 
 /**
- * What a component variable (`{ local }`, `components.slider.from`) is declared as at the defaults (Q1366), read as `leafOf` reads a value. The declaration that holds there: the reading part's own, then the rule at an axis's `$default`, then the owner's base rule.
+ * What a component variable (`{ local }`, `components.slider.from`) is declared as at the defaults, read as `leafOf` reads a value. The declaration that holds there: the reading part's own, then the rule at an axis's `$default`, then the owner's base rule.
  * A variable only a conditional rule declares (a state, a mode, a non-default axis value) has no value at rest, and one a mode varies has none here: no note (undefined).
  */
 function localDefault(path: string, model: ThemeModel, core: Core, n: Names, depth: number, reader?: Reader): Resolved | undefined {

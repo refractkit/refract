@@ -697,7 +697,7 @@ export function usedStates(raw: Dict): Set<string> {
   return out;
 }
 
-/** The three lines about what 0.2 prints for a state that 0.1 printed another way, once each, for the states the theme reads (Q1282). */
+/** The three lines about what 0.2 prints for a state that 0.1 printed another way, once each, for the states the theme reads. */
 export function generalLines(raw: Dict): WinnerItem[] {
   const used = usedStates(raw);
   const out: WinnerItem[] = [];

@@ -75,7 +75,7 @@ row(["container"], () => ["containerName", "containerType"], "whole");
 // `all`: a marker; `overlaps` treats it as meeting every property but `direction`, `unicodeBidi` and custom properties
 row(["all"], () => [], "whole");
 
-/** The table (spec 159 §3.3). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+/** The table. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
 export const SHORTHANDS: Readonly<Record<string, ShorthandRow>> = rows;
 
 /** Every property a property reaches through every level of the table (its longhands, theirs, and what it resets), itself not included. */
@@ -134,7 +134,7 @@ export function longhandsOf(property: string): ReadonlySet<string> {
   return s;
 }
 const HORIZONTAL = new Map<string, ReadonlySet<string>>();
-/** The longhands a property sets or resets with their horizontal-tb twins in both directions (no vertical writing mode): the responsive pass's and the paint checks' set (Q941). */
+/** The longhands a property sets or resets with their horizontal-tb twins in both directions (no vertical writing mode): the responsive pass's and the paint checks' set. */
 export function horizontalOf(property: string): ReadonlySet<string> {
   let s = HORIZONTAL.get(property);
   if (s === undefined) {
@@ -157,5 +157,5 @@ const meetsBy = (set: (p: string) => ReadonlySet<string>) => (a: string, b: stri
 };
 /** Whether two properties set a common longhand in some writing mode (`outline` and `outlineOffset` do not; `marginInlineStart` and `marginLeft` do; `all` meets any but `direction`, `unicodeBidi` and custom properties). @experimental */
 export const overlaps: (a: string, b: string) => boolean = meetsBy(longhandsOf);
-/** `overlaps` in horizontal-tb only (`paddingInlineStart` meets `paddingLeft` and `paddingRight`, not `paddingTop`): the responsive pass and the paint checks (Q941). */
+/** `overlaps` in horizontal-tb only (`paddingInlineStart` meets `paddingLeft` and `paddingRight`, not `paddingTop`): the responsive pass and the paint checks. */
 export const overlapsHorizontal: (a: string, b: string) => boolean = meetsBy(horizontalOf);

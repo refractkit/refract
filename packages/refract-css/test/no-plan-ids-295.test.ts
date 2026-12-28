@@ -76,3 +76,33 @@ describe("no plan id in the strings of the source (step 305)", () => {
     expect(readFileSync("../../docs/adapters/css/your-css.md", "utf8")).toContain(`### ${m![1]}`);
   });
 });
+
+// Step 314: the same ids in what a user sees on hover: the built declarations (`dist/**/*.d.ts`) and the schema of every published package.
+const DTS_ID = /\b(ADR \d|Q\d{3,4}\b|M\d\.T\d|decisions? \d|goal \d|A\d{4}\.\d|R-[A-Z]+-\d)|\bsteps? \d{2,3}[a-z]?\b|\bT\d+\.S\d+|\bS\d{1,2}\b|§ ?\d|\bR\d{1,3}\b/;
+/** A sentence a cut id left broken (an empty-led parenthesis, a stray `*` from a joined line), on a comment line. */
+const BROKEN = /\(: |\S \* [a-z]/;
+const files = (dir: string, ext: RegExp): string[] =>
+  readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? files(p, ext) : ext.test(f) ? [p] : [];
+  });
+describe("no plan id in a published package's declarations or schema (step 314)", () => {
+  it("every dist/**/*.d.ts and schema/*.json of a published package is free of ADR / Q-number / plan id / decision / goal", () => {
+    const found: string[] = [];
+    let packages = 0;
+    for (const pkg of readdirSync("..")) {
+      const manifest = join("..", pkg, "package.json");
+      if (!existsSync(manifest) || JSON.parse(readFileSync(manifest, "utf8")).private === true) continue;
+      const dist = join("..", pkg, "dist");
+      if (!existsSync(dist)) continue;
+      packages++;
+      const targets = [...files(dist, /\.d\.c?ts$/), ...(existsSync(join("..", pkg, "schema")) ? files(join("..", pkg, "schema"), /\.json$/) : [])];
+      for (const file of targets)
+        readFileSync(file, "utf8").replace(/,/g, ",\n").split("\n").forEach((l, i) => {
+          if (DTS_ID.test(l) || (/^\s*(\/\*\*|\*)/.test(l) && BROKEN.test(l))) found.push(`${file}:${i + 1}: ${l.trim().slice(0, 120)}`);
+        });
+    }
+    expect(packages).toBeGreaterThan(3);
+    expect(found).toEqual([]);
+  });
+});

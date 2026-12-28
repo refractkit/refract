@@ -43,7 +43,7 @@ export function reportLive(tokens: readonly Token[]): LiveTree[] {
   return out;
 }
 
-/** The live seeds that have a table on a user-flipped mode (every mode but one marked `flip: false`, ADR 0003 decision 4). */
+/** The live seeds that have a table on a user-flipped mode (every mode but one marked `flip: false`). */
 export function liveTables(tokens: readonly Token[], context: Context): LiveTable[] {
   const out: LiveTable[] = [];
   for (const t of tokens) {

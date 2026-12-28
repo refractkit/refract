@@ -84,7 +84,7 @@ export function effectiveLevels(messages: readonly Message[], map: Readonly<Reco
 }
 
 /**
- * Document order for the theme's messages (S5's `inDocumentOrder`). A message about the config or an adapter instance is not a place in the theme (its path
+ * Document order for the theme's messages (`inDocumentOrder`). A message about the config or an adapter instance is not a place in the theme (its path
  * is a config path), so `outside` names those by key: the config's lead, the adapters' trail.
  */
 export function sortMessages(theme: unknown, messages: readonly Message[], outside: { config: ReadonlySet<string>; adapters: ReadonlySet<string> }): Message[] {

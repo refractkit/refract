@@ -13,7 +13,7 @@ import { numberTheme } from "./parity.ts";
 import { withPage } from "./index.ts";
 import type { Engine } from "./index.ts";
 
-/** The three version floors of ADR 0010 decision 1 (Q997): Chrome and Edge 125, Safari 18, Firefox 128. */
+/** The three version floors: Chrome and Edge 125, Safari 18, Firefox 128. */
 export const FLOORS = { lightning: { chrome: 125 << 16, edge: 125 << 16, safari: 18 << 16, firefox: 128 << 16 }, esbuild: ["chrome125", "edge125", "safari18", "firefox128"] } as const;
 
 export type ToolName = "lightningcss" | "cssnano" | "esbuild";

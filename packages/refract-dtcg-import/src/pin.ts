@@ -19,7 +19,7 @@ export interface Pin {
   old: string;
   /** The value the file holds now, in the same form. */
   new: string;
-  /** The sentence that undoes this pin and no other (Q1168): computed against the final raw theme, it names the leaf the pin made or replaced, ``delete `colors.brand.ladder.at.600` `` or ``restore `colors.border.modes.theme.dark` to {"ref":"…"} ``; `; `-joined when it is more than one. */
+  /** The sentence that undoes this pin and no other: computed against the final raw theme, it names the leaf the pin made or replaced, ``delete `colors.brand.ladder.at.600` `` or ``restore `colors.border.modes.theme.dark` to {"ref":"…"} ``; `; `-joined when it is more than one. */
   unpin: string;
 }
 
@@ -36,7 +36,7 @@ const setAt = (root: Json, path: string, value: unknown): void => {
   }
   o[keys[keys.length - 1]!] = value;
 };
-/** The keys that make an object a token's entry (ADR 0002 decision 6), not a value. */
+/** The keys that make an object a token's entry, not a value. */
 const ENTRY = ["base", "modes", "when", "ladder", "scale", "palette", "step", "harmony", "live", "unit", "fluid"];
 const VALUE = ["ref", "join", "external", "var", "local", "literal"];
 const isEntry = (v: unknown): v is Json => isObj(v) && ENTRY.some((k) => k in v) && !VALUE.some((k) => k in v);
@@ -199,7 +199,7 @@ const splitCell = (cell: string): [string, string] => [cell.slice(0, cell.indexO
 /**
  * A ladder step: the default cell's pin goes in the base, where the files resolve every context without a cell of its own to it; each context that has its own written cell and was not
  * edited to that colour is pinned back to the colour it had (a pin in the base reaches every cell). A mode cell's edit is `ladder.at` inside that cell's entry.
- * A scale step is the same with `scale.at`. A shorthand scale (`1.25`, a factor map) becomes the object form to hold the pin, and its unpin restores the shorthand whole when this pin alone made the form, so the raw theme comes back as it was (Q1189);
+ * A scale step is the same with `scale.at`. A shorthand scale (`1.25`, a factor map) becomes the object form to hold the pin, and its unpin restores the shorthand whole when this pin alone made the form, so the raw theme comes back as it was;
  * when other pins share the scale each unpin names its own leaf, and the last one undone leaves `{ ratio, at: {} }` (the same model, as a ladder's `at: {}`).
  */
 function pinStep(raw: Json, edited: Edit[], index: Map<string, Cells>): Written[] {

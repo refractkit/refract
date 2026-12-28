@@ -15,14 +15,14 @@ type Facts = { readonly axes?: Readonly<Record<string, string | boolean>>; reado
 /** An ancestor or descendant part (qualified, `menu.root`) with what holds on it. */
 export type PartFacts = Facts & { readonly part: string };
 /**
- * A rendering context of one part (ADR 0010 decision 10): what holds on the element and its ancestors. Absent fields take their defaults (axes and modes their
- * defaults, no states). States are state names (`hover`, an alias's members; an alias name given directly holds, but not on a disabled part, Q238); `aria`
+ * A rendering context of one part: what holds on the element and its ancestors. Absent fields take their defaults (axes and modes their
+ * defaults, no states). States are state names (`hover`, an alias's members; an alias name given directly holds, but not on a disabled part); `aria`
  * matches only an entry's `aria` condition, not the core states or alias members spelled as aria (pass the state).
  */
 export interface PartContext extends Facts {
   readonly modes?: Readonly<Record<string, Mode>>;
   readonly data?: Readonly<Record<string, string>>;
-  /** Ancestor parts, outer to inner. A non-root part's own root is added (innermost) when absent (Q900). */
+  /** Ancestor parts, outer to inner. A non-root part's own root is added (innermost) when absent. */
   readonly ancestors?: readonly PartFacts[];
   /** Descendants the part holds (`has`). */
   readonly has?: readonly PartFacts[];
@@ -39,14 +39,14 @@ export interface PartContext extends Facts {
 /** One declaration of an entry, in written order: a value, or a `Varying` whose leaf the context's modes pick. */
 export type EntryDeclaration = { readonly property: string; readonly value: Expr } | { readonly property: string; readonly varying: Varying };
 /**
- * One entry of a part (Q588; ADR 0010 decision 10): its condition (`when`), its plain declarations (`style`, longhands, mixins first) and the full written
- * order with varyings (`declarations`), its place in the order. A consumer merges them with `core.mergeEntries`; the flags are the model's Q238 forms.
+ * One entry of a part: its condition (`when`), its plain declarations (`style`, longhands, mixins first) and the full written
+ * order with varyings (`declarations`), its place in the order. A consumer merges them with `core.mergeEntries`; the flags are the model's own forms.
  */
 export interface PartEntry {
   readonly when: Condition;
-  /** An `any`/alias entry whose pointer members do not hold on a disabled part (Q238, Q496). */
+  /** An `any`/alias entry whose pointer members do not hold on a disabled part. */
   readonly negatesDisabled?: true;
-  /** The `within` read does not hold on a disabled subject (question 208, Q887). */
+  /** The `within` read does not hold on a disabled subject (question 208). */
   readonly excludesDisabled?: true;
   readonly style: Readonly<Record<string, Expr>>;
   readonly declarations: readonly EntryDeclaration[];
@@ -61,7 +61,7 @@ export interface Resolved {
   readonly value: Computed | { readonly kind: "unresolved"; readonly expr: Expr };
   readonly source: Source;
   readonly inherited?: true;
-  /** The token the value reads (a `{ ref }`, or a component variable that is one) and the mode cell it was read in (the modes the token varies by, at the context's modes); absent for a literal or anything else (Q1093). */
+  /** The token the value reads (a `{ ref }`, or a component variable that is one) and the mode cell it was read in (the modes the token varies by, at the context's modes); absent for a literal or anything else. */
   readonly token?: { readonly path: string; readonly when: Readonly<Record<string, string | boolean>> };
 }
 
@@ -122,7 +122,7 @@ const [componentOf, partOf] = [(q: string) => q.split(".")[0]!, (q: string) => q
 const qualify = (component: string, p: string) => (p.includes(".") ? p : `${component}.${p}`);
 const POINTER = ["hover", "active"];
 const BY_PART = new WeakMap<object, Map<string, Rule[]>>();
-/** A part's rules in order (`Rule.order`, the full rank; Q897). Throws on a part the model does not hold. */
+/** A part's rules in order (`Rule.order`, the full rank). Throws on a part the model does not hold. */
 export function rulesOf(model: ThemeModel, part: string): Rule[] {
   let m = BY_PART.get(model);
   if (m === undefined) {
@@ -185,7 +185,7 @@ const containerSizes = (model: ThemeModel, name: string): Record<string, number>
   }));
 };
 
-/** The context with the part's own root among its ancestors (Q900). */
+/** The context with the part's own root among its ancestors. */
 export function withRoot(part: string, ctx: PartContext): PartContext {
   const root = `${componentOf(part)}.root`;
   const given = ctx.ancestors ?? [];
@@ -247,7 +247,7 @@ export function modesIn(model: ThemeModel, part: string, context: PartContext): 
 }
 
 // ------------------------------------------------------------------ entries and merge
-/** The part's entries in order (Q588: `resolve ≡ merge(filter(entries))`). Data only: values are `Expr`s. Conditioned mixin entries are not here (`uncovered`). */
+/** The part's entries in order (`resolve ≡ merge(filter(entries))`). Data only: values are `Expr`s. Conditioned mixin entries are not here (`uncovered`). */
 const ENTRIES = new WeakMap<object, Map<string, PartEntry[]>>();
 export function entries(model: ThemeModel, part: string): PartEntry[] {
   const cache = ENTRIES.get(model) ?? ENTRIES.set(model, new Map()).get(model)!;
@@ -351,7 +351,7 @@ export type TokenReader = (model: ThemeModel, w: Scoped, vars: (path: string) =>
 
 /**
  * A name the context holds that the model does not know is a mistake of the caller (`focus-visible` for `focusVisible`, an axis of another component): it would read as "nothing holds" and the answer would be quietly the default. Throws, naming the
- * name, the place and the names the model has (Q995). Values are not checked here: only names.
+ * name, the place and the names the model has. Values are not checked here: only names.
  */
 export function checkContext(model: ThemeModel, part: string, ctx: PartContext): void {
   const states = new Set(model.context.vocabulary.states.map((x) => x.name));
@@ -371,8 +371,8 @@ export function checkContext(model: ThemeModel, part: string, ctx: PartContext):
 }
 
 /**
- * The winners of a part in a context (ADR 0010 decision 10): typed values with sources. Inherited properties (and component variables) come from the
- * nearest ancestor part that sets them, evaluated under that ancestor's modes; a non-root part sits in its root (Q900).
+ * The winners of a part in a context: typed values with sources. Inherited properties (and component variables) come from the
+ * nearest ancestor part that sets them, evaluated under that ancestor's modes; a non-root part sits in its root.
  */
 export function resolve(model: ThemeModel, part: string, context: PartContext = {}, tok?: TokenReader): Resolved[] {
   rulesOf(model, part);
@@ -398,7 +398,7 @@ const subsets = (xs: readonly string[]): string[][] => xs.reduce<string[][]>((ac
 /** What the rules read of one subject (the part itself, an ancestor, a descendant). */
 class Reads {
   axes = new Map<string, Set<string>>();
-  /** A generated breakpoint axis (`size-md`) → its responsive axis (`size`), from `AxisInfo.responsive` (S13, Q920). */
+  /** A generated breakpoint axis (`size-md`) → its responsive axis (`size`), from `AxisInfo.responsive`. */
   generated = new Map<string, string>();
   states = new Set<string>();
   aria = new Map<string, Set<string>>();
@@ -428,8 +428,8 @@ class Reads {
 }
 
 /**
- * Every context the part distinguishes (Q899; ADR 0010 decision 10). Each condition kind its rules read is enumerated: its own axes, states (an alias by
- * its members), aria and data values; each `within` subject's axes, states and aria (and its absence, but never the own root's, Q900) and each `has`
+ * Every context the part distinguishes. Each condition kind its rules read is enumerated: its own axes, states (an alias by
+ * its members), aria and data values; each `within` subject's axes, states and aria (and its absence, but never the own root's) and each `has`
  * subject's; env on and off; both directions where a rule reads one; a width per breakpoint interval and a size per container interval; each pseudo-element.
  * Contexts that hold the same rules are one (modes aside), then each takes every combination of the modes the rules, the varyings and the tokens they read
  * vary by. Conditioned mixin entries are not read (`uncovered`).
@@ -518,7 +518,7 @@ export function contexts(model: ThemeModel, part: string): PartContext[] {
   return out;
 }
 
-/** What the queries do not model for a part, so a tool can say so instead of guessing: conditioned mixin entries (Q898; the model ranks them in the composed list but holds no rule for them yet) and `within.has` reads. */
+/** What the queries do not model for a part, so a tool can say so instead of guessing: conditioned mixin entries (the model ranks them in the composed list but holds no rule for them yet) and `within.has` reads. */
 export function uncovered(model: ThemeModel, part: string): { source: Source; reason: string }[] {
   const out: { source: Source; reason: string }[] = [];
   for (const r of rulesOf(model, part)) {

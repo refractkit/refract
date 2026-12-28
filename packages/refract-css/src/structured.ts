@@ -135,7 +135,7 @@ function gradient(e: ValueEntry, n: Names): string {
     .join(", ");
 }
 
-/** The kinds this file prints, each by its own function (a table, not a branch on a name: no code outside a subsystem branches on a domain, ADR 0008 decision 1). */
+/** The kinds this file prints, each by its own function (a table, not a branch on a name: no code outside a subsystem branches on a domain). */
 const PRINTERS: Readonly<Record<string, (e: ValueEntry, n: Names) => string>> = { transition, animation, gradient };
 
 /** The CSS text of a structured entry of one of the kinds this file prints; the typed error for any other. */

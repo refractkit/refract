@@ -123,7 +123,7 @@ export async function loadParent(config: OldConfig, inputDir: string): Promise<P
   return { spec, state: isObj(loaded.data) && loaded.data["format"] === 2 ? "v2" : "v1", data: loaded.data, file, ...(loaded.config !== undefined && { isConfig: true }) };
 }
 
-/** The report items for a parent that is not a 0.2 theme: the entry and `extends` keep the specifier, and both are pointed at its migrated output by hand (Q1245). A 0.1 build config is no theme at all: its entry is commented out. */
+/** The report items for a parent that is not a 0.2 theme: the entry and `extends` keep the specifier, and both are pointed at its migrated output by hand. A 0.1 build config is no theme at all: its entry is commented out. */
 export function parentItems(p: ParentInfo, scoped: boolean, file: string): ReportItem[] {
   if ((p.state !== "v1" && p.state !== "unreadable") || p.spec === undefined) return [];
   if (p.isConfig === true)
@@ -239,7 +239,7 @@ export interface ChildParent {
 }
 
 /**
- * The `extends` of a theme written as `extendTheme(parent, ...patches)` (step 222, Q1231, Q1246, Q1270, Q1271): the parent is the import that names it (by identity, `load.ts`), written the way 219's parents are (a relative path to
+ * The `extends` of a theme written as `extendTheme(parent, ...patches)`: the parent is the import that names it (by identity, `load.ts`), written the way 219's parents are (a relative path to
  * the parent's file, seen from the written theme, or the package specifier); `--parent <file>` names the migrated parent instead. A parent that is still a 0.1 theme is 219's "migrate it first" item and the written theme is not checked.
  */
 export async function childExtends(spec: string | undefined, flag: string | undefined, inputDir: string, outDir: string, file: string, cwd: string, memory?: Dict): Promise<ChildParent> {

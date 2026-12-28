@@ -55,7 +55,7 @@ const LENGTH_UNITS: ReadonlySet<string> = new Set<LengthUnit>([
   "px", "rem", "em", "%", "ch", "ex", "lh", "rlh", "cap", "ic", "pt", "pc", "cm", "mm", "in",
   "vw", "vh", "vi", "vb", "vmin", "vmax", "svw", "svh", "lvw", "lvh", "dvw", "dvh", "cqw", "cqh", "cqi", "cqb", "cqmin", "cqmax",
 ]);
-/** What a token's `when` entry may hold in the model: breakpoints and containers (ADR 0001 decision 3). */
+/** What a token's `when` entry may hold in the model: breakpoints and containers. */
 const WHEN_KEYS = ["at", "container"];
 
 const pairText = (v: readonly unknown[]): string => `[${v.map((x) => JSON.stringify(x)).join(", ")}]`;
@@ -176,7 +176,7 @@ function typedString(tk: Tk, v: string, asWritten = false): Expr {
 function typedNumber(tk: Tk, v: number): Expr {
   return literal(tk.kind === "length" ? { kind: "length", value: v, unit: tk.unit === "em" ? "em" : "px" } : { kind: "number", value: v });
 }
-/** A scalar of a structured field: no kind is known for it yet (M1.T3.S2, S3). */
+/** A scalar of a structured field: no kind is known for it yet. */
 const scalar = (v: unknown): Expr =>
   typeof v === "number" ? literal({ kind: "number", value: v }) : typeof v === "string" ? (v.includes("(") ? css(v) : literal({ kind: "string", value: v })) : literal({ kind: typeof v === "boolean" ? "boolean" : "value", value: v });
 
@@ -302,7 +302,7 @@ function expr(v: unknown, tk: Tk): Expr {
 }
 
 /**
- * A `css` or `vars` value of a part, a mixin or a global element as an expression (M1.T5.S1): the token value forms with no slot. A number stays a
+ * A `css` or `vars` value of a part, a mixin or a global element as an expression: the token value forms with no slot. A number stays a
  * number (its print by property is the catalogue's), a string with a length's form is a length, one with a function is opaque CSS, the rest a
  * string; `{ local }` is a component variable, its path qualified by `local` (`line` in `components.button` → `components.button.line`).
  */
@@ -315,7 +315,7 @@ export function cssExpr(v: unknown, local: (name: string) => string = (n) => n):
   return expr(v, { path: "", slot: {} as Slot, domain: "", kind: "length" });
 }
 
-/** The `fluid` key a reference carries (Q486): recorded as a generator of the token or cell the reference is the value of. */
+/** The `fluid` key a reference carries: recorded as a generator of the token or cell the reference is the value of. */
 const fluidOf = (v: unknown, source: string): GeneratorUse[] => (isPlain(v) && "ref" in v && !isNone(v["fluid"]) ? [{ key: "fluid", data: v["fluid"], source: `${source}.fluid` }] : []);
 
 // ---- widths and condition text
@@ -347,7 +347,7 @@ interface Sink {
   value?: Expr;
   overrides: Override[];
   seen: Map<string, string>;
-  /** Cells a light/dark pair gives to the dark values: added after the tables, and only where nothing explicit is written (Q594). */
+  /** Cells a light/dark pair gives to the dark values: added after the tables, and only where nothing explicit is written. */
   soft: Soft[];
 }
 /** How a token's path was written: the path as the theme spells it, and the words for the message. */
@@ -429,7 +429,7 @@ class Builder {
     sink.overrides.push({ condition, value, source, ...(generators && generators.length > 0 && { generators }) });
   }
 
-  /** The dark half of a light/dark pair: a soft cell for every value whose scheme is dark (Q594). */
+  /** The dark half of a light/dark pair: a soft cell for every value whose scheme is dark. */
   private softDark(sink: Sink, mode: ModeMap, rest: Partial<Condition>, second: unknown, source: string, generators: readonly GeneratorUse[]): void {
     const th = this.theme()!;
     const value = this.val(sink.tk, second, source);
@@ -439,7 +439,7 @@ class Builder {
 
   /**
    * The cell of a value under `mode` and `rest` (a breakpoint or container). A light/dark pair is its first value in this cell, and its
-   * second in the cell of every value of the theme mode whose scheme is dark, where nothing explicit is written (Q594); it needs the theme
+   * second in the cell of every value of the theme mode whose scheme is dark, where nothing explicit is written; it needs the theme
    * mode, and no `theme` already in the cell. Generators the value carries go to every cell the pair makes.
    */
   private addValue(sink: Sink, mode: ModeMap, rest: Partial<Condition>, v: unknown, source: string, generators: readonly GeneratorUse[] = []): void {
@@ -517,19 +517,19 @@ class Builder {
       }
   }
 
-  /** The fix of `build.token-mode-adds`: a group whose steps a scale makes follows the base (Q1381, 6); a group of named steps writes the new group-level table with its steps (Q1381, 4); else the child first. */
+  /** The fix of `build.token-mode-adds`: a group whose steps a scale makes follows the base; a group of named steps writes the new group-level table with its steps; else the child first. */
   private addsFix(tk: Tk, mode: ModeMap, k: string, group: Set<string> | undefined): string {
     const [m, v] = Object.entries(mode).pop() ?? [];
     if (this.tokens.find((t) => t.path === tk.path)?.generators?.length) return `the steps follow the base: write ${v}: { base: … }`;
     return `write ${tk.path}.${k} first, then: modes: { ${m}: { ${v}: { ${[...new Set([...(group ?? []), k])].map((x) => `${x}: …`).join(", ")} } } }`;
   }
 
-  /** A seed key and `base` in one form: the seed is the value, so two values (ADR 0002 d9). */
+  /** A seed key and `base` in one form: the seed is the value, so two values. */
   private twice(src: string, key: string): void {
     this.err("build.generator-invalid", `${src}.${key}`, `${key} and base both give the value`, `write ${key}: <seed> alone, or base: <seed> with ${key}: true`);
   }
 
-  /** One mode entry (a value, or the recursive form): its own value, its nested cells, and the children it carries (mode-first, Q236). */
+  /** One mode entry (a value, or the recursive form): its own value, its nested cells, and the children it carries (mode-first). */
   private entry(e: unknown, tk: Tk, sink: Sink, mode: ModeMap, src: string, group: Set<string> | undefined): void {
     const f: Dict = isValue(tk.slot, e) ? { base: e } : (e as Dict);
     const entryKeys = Object.keys(tk.slot.entryExtras ?? {}).filter((k) => !(tk.slot.settings ?? []).includes(k));
@@ -723,7 +723,7 @@ class Builder {
 /**
  * The model's tokens from a merged, checked raw theme: the default walk. `context` is `buildContext`'s (its mode registry names the
  * modes and values a table may use); `grammar` is the raw-theme grammar the token slots are found in. Collect-all: every message is
- * returned, with the tokens it could still make. Names, ranges and kinds are the checker's and the kind pass's (M1.T2.S5, M1.T3.S2).
+ * returned, with the tokens it could still make. Names, ranges and kinds are the checker's and the kind pass's.
  */
 export function buildTokens(raw: Raw, context: Context, options: BuildTokensOptions): TokensResult {
   const b = new Builder(context, options.units);

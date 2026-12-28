@@ -45,7 +45,7 @@ function paints(v: Value): boolean {
   return t === undefined || !EMPTY.has(t.trim().toLowerCase());
 }
 
-/** What a property holds in one rule: its value at the mode defaults (`UNSET`: a varying declaration nothing covers there), every value it can take (a varying declaration's cells, M2/Q945), and its expression. */
+/** What a property holds in one rule: its value at the mode defaults (`UNSET`: a varying declaration nothing covers there), every value it can take (a varying declaration's cells, M2/), and its expression. */
 const UNSET = Symbol("unset");
 interface Prop {
   readonly at: Value | typeof UNSET;
@@ -56,11 +56,11 @@ const paintsAt = (v: Value | typeof UNSET): boolean => v !== UNSET && paints(v);
 const LENGTH = /^(-?\d*\.?\d+)(px|rem|em)?$/;
 
 /**
- * The fixes (E1-E13, step 159 §4.3) of the composed part rules, in `composed` order, each with its selectors. A fix is a `Rule` of the part's owner whose condition is the entry's plus `env: ["forced-colors"]`
+ * The fixes of the composed part rules, in `composed` order, each with its selectors. A fix is a `Rule` of the part's owner whose condition is the entry's plus `env: ["forced-colors"]`
  * and whose declarations are the derived ones, so `layerOf` routes it to `refract.env.parts` and `selector` prints it. `rootSize` converts a `rem` spread for the comparison (D14).
  *
  * D13 and the `selected` core state: `selected` is `[aria-selected="true"]` and `option:checked`; only a member that is a plain pseudo-class (`:hover`, `:required`) makes the state print as one, so a `selected` entry
- * keeps its edge (0.1's `[aria-selected]` case; §6 names it). A headless library's own elements (`guard`, `native: "outside"`) follow T5.S12.
+ * keeps its edge (0.1's `[aria-selected]` case; names it). A headless library's own elements (`guard`, `native: "outside"`) are handled with the composed part rules.
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
  */
 export function forcedColorsFixes(model: ThemeModel, core: Core, composed: readonly Rule[], opts: { prefix: string; rootSize?: number }): Fix[] {
@@ -82,7 +82,7 @@ export function forcedColorsFixes(model: ThemeModel, core: Core, composed: reado
     }
   };
   const entries = new Map(core.values(model).map((e) => [e.path, e]));
-  /** Every value an expression can take: a token's value at the defaults and in each of its mode and breakpoint cells (M2, Q945); anything else its one value. */
+  /** Every value an expression can take: a token's value at the defaults and in each of its mode and breakpoint cells; anything else its one value. */
   const allOf = (e: Expr): Value[] => {
     const t = e.kind === "ref" ? entries.get(e.path) : undefined;
     return t === undefined ? [valueOf(e)] : [valueOf(e), ...t.modes.map((m) => m.value), ...t.when.map((w) => w.value)];
@@ -189,7 +189,7 @@ export function forcedColorsFixes(model: ThemeModel, core: Core, composed: reado
     for (const x of [...entries].sort(cascade)) for (const [p, v] of props(x)) for (const l of core.longhandsOf(p)) if (edgeLonghands.has(l) && only(l)) state.set(l, paintsAt(v.at));
     return [...state.values()].some(Boolean);
   };
-  /** E13, Q946: an own forced-colors property takes the place of a derived one it covers: the same property, or a shorthand over all its longhands (`outline` over `outlineOffset` too: it resets the outline whole). */
+  /** E13, an own forced-colors property takes the place of a derived one it covers: the same property, or a shorthand over all its longhands (`outline` over `outlineOffset` too: it resets the outline whole). */
   const covers = (own: string, derived: string): boolean => own === derived || (own === "outline" && derived === "outlineOffset") || ([...core.longhandsOf(derived)].length > 0 && [...core.longhandsOf(derived)].every((l) => core.longhandsOf(own).has(l)));
   /** An own `outlineOffset` (or none: 0) as the expression the fix prints: core gave every number its unit (only a zero stays bare), a reference stays `var()`. */
   const offsetOf = (p: Prop | undefined): Expr => {

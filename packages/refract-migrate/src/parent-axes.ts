@@ -26,7 +26,7 @@ export interface AddedValue {
 }
 
 /**
- * The axis map of a child's components, read from the parent's axes (Q1269, Q1275). A variant is placed on the parent's axis that has that value; a value no axis has goes on the axis a sibling variant of the same recipe
+ * The axis map of a child's components, read from the parent's axes. A variant is placed on the parent's axis that has that value; a value no axis has goes on the axis a sibling variant of the same recipe
  * is on, else on the parent's one axis with several values, and is listed. A component the parent does not have, or one whose variant has no such place, is left to the drafted map.
  */
 export function deriveAxes(old: Dict, parent: Dict, parentMap?: AxisMap, parentOld?: Dict): { map: AxisMap; added: AddedValue[] } {
@@ -74,7 +74,7 @@ export function deriveAxes(old: Dict, parent: Dict, parentMap?: AxisMap, parentO
   return { map: out, added };
 }
 /**
- * The parent's own axis map (the 0.1 parent migrated in memory, Q1275) is the child's: a variant is placed by recipe, part and variant, where the parent's map names it. A variant the map does not name goes on the axis
+ * The parent's own axis map (the 0.1 parent migrated in memory) is the child's: a variant is placed by recipe, part and variant, where the parent's map names it. A variant the map does not name goes on the axis
  * a sibling variant of its recipe is on, else on the one axis the recipe has; it is listed, and no value is invented. A component the parent does not have is drafted.
  */
 function deriveFromMap(old: Dict, parentMap: AxisMap, parentOld: Dict | undefined): { map: AxisMap; added: AddedValue[] } {

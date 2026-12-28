@@ -23,7 +23,7 @@ const namesOf = (data: unknown, scheme: Scheme): string[] => {
   return ROTATIONS[scheme].map((r, i) => (Array.isArray(written) ? String(written[i] ?? r.name) : r.name));
 };
 
-/** The words of a printed-name clash a member is part of (Q507): an authored palette, a ladder step, or any other token printing the member's variable. */
+/** The words of a printed-name clash a member is part of: an authored palette, a ladder step, or any other token printing the member's variable. */
 export const harmonyClash: NonNullable<GeneratorSpec["clash"]> = (made, other, variable) => {
   const scheme = schemeOf(made.data) ?? "complement";
   const name = made.path.slice(made.seed.length + 1);

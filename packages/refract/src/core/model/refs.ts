@@ -253,7 +253,7 @@ export interface Facts {
   states: Set<string>;
 }
 
-/** A state a preset declares, beside the theme's own aliases: a preset is a fragment of the `states` registry (ADR 0012 decision 1). */
+/** A state a preset declares, beside the theme's own aliases: a preset is a fragment of the `states` registry. */
 const aliasKeys = (states: unknown): string[] => (isPlain(states) ? Object.keys(states).filter((k) => !(CORE_STATES as readonly string[]).includes(k)) : []);
 
 export function factsOf(theme: Dict, grammar: AnyNode): Facts {

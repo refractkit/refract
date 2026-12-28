@@ -13,27 +13,27 @@ export interface ModeReport {
   why?: "non-colour" | "pad";
   /** The tokens of a kind without `fold` whose own table (in the theme or a brand) gives the mode a value. */
   nonColourTokens: string[];
-  /** The padding declarations the mode prints over its value blocks: n(n-1)/2 for n values (an on/off mode has 1); 0 when not padded. A guard against a long ladder (ADR 0003 decision 4). */
+  /** The padding declarations the mode prints over its value blocks: n(n-1)/2 for n values (an on/off mode has 1); 0 when not padded. A guard against a long ladder. */
   padLines: number;
 }
-/** What `build()` reports beside `messages` (ADR 0011 decision 10): the mode fields so far. */
+/** What `build()` reports beside `messages`: the mode fields so far. */
 export interface BuildSummary {
   modes: Record<string, ModeReport>;
-  /** The live trees (ADR 0003 decision 4): one per live seed or `{ external }` / `{ var }` source, with the tokens in its closure. */
+  /** The live trees: one per live seed or `{ external }` / `{ var }` source, with the tokens in its closure. */
   live: LiveTree[];
-  /** The brand-mode brands (ADR 0003 decision 7), in written order: per brand the tokens it changes. Empty without brand mode. */
+  /** The brand-mode brands, in written order: per brand the tokens it changes. Empty without brand mode. */
   brands: BrandReport[];
-  /** The islands (ADR 0003 decision 7), in written order: per island its depth and the tokens its root block re-declares. Empty without islands. */
+  /** The islands, in written order: per island its depth and the tokens its root block re-declares. Empty without islands. */
   scopes: ScopeReport[];
-  /** `true` when brand mode is used: a brand change rebuilds the main sheet (goal 6's exception, R-OUT-6). Absent without brand mode; the CLI owns the sentence. */
+  /** `true` when brand mode is used: a brand change rebuilds the main sheet. Absent without brand mode; the CLI owns the sentence. */
   brandRebuildsMain?: true;
   /** The derivations module the build printed (core measures the file an adapter marks `role: "derivations"`): its file as `<instance>/<path>`, raw bytes, and gzip bytes when the caller gave `gzipSize` (the CLI does, gzip -9). Absent when no instance printed one. */
   derivations?: { file: string; raw: number; gzip?: number };
   /** Each CSS instance's main sheet (`theme.css` and the component files): rules, raw bytes, and gzip and brotli when the caller counts them. Absent when no instance printed CSS. */
   css?: CssSummary[];
-  /** Per CSS instance whose `tokens` is `"used"`: the tokens it left out (ADR 0007 decision 8). Absent when every instance printed every token. */
+  /** Per CSS instance whose `tokens` is `"used"`: the tokens it left out. Absent when every instance printed every token. */
   trimmed?: TrimReport[];
-  /** The browser floor of what the CSS-family instances printed (ADR 0010 decision 1, Q1010): per browser the lowest version, and in `by` the feature that set each line (`"base"` when none went beyond the base). Absent when no instance states one (JSON, DTCG). */
+  /** The browser floor of what the CSS-family instances printed: per browser the lowest version, and in `by` the feature that set each line (`"base"` when none went beyond the base). Absent when no instance states one (JSON, DTCG). */
   floor?: AdapterFloor;
 }
 
@@ -52,7 +52,7 @@ export interface ScopeReport {
   depth: number;
   /** The tokens the island's root block re-declares, in the model's order. */
   tokens: string[];
-  /** The brand mode's default value the island's scope element also carries (Q457); absent without brand-mode brands. */
+  /** The brand mode's default value the island's scope element also carries; absent without brand-mode brands. */
   resets?: { mode: string; value: string };
   /** The islands it does not extend: placed inside one of them it mixes the two (a dev warning, the HTML lint). */
   notExtended?: string[];

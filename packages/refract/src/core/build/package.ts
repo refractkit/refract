@@ -13,7 +13,7 @@ import type { BuildResult, Files } from "./build.js";
 export interface PackageOptions {
   /** Build only these instances' files (`--only`); default every instance the result holds. The exports still list every configured instance: the files of the others stay on disk. */
   instances?: readonly string[];
-  /** The folder's existing `package.json`, for `package`: its keys other than `name`, `type`, `sideEffects`, `exports` and `files` are kept (`version`, `license`, `repository`, `publishConfig`), the build never bumps the version (Q991). */
+  /** The folder's existing `package.json`, for `package`: its keys other than `name`, `type`, `sideEffects`, `exports` and `files` are kept (`version`, `license`, `repository`, `publishConfig`), the build never bumps the version. */
   existing?: Readonly<Record<string, unknown>>;
   /** Files an earlier build wrote that this one may not (the ledger): they count as present for `exports` and `files` when `instances` leaves some out. */
   keep?: ReadonlySet<string>;

@@ -18,7 +18,7 @@ import type { Message, RefractConfig } from "../config.js";
 import { importConfigModule } from "./load-module.js";
 import type { Imported } from "./load-module.js";
 
-/** The names a config goes by, in the order the ADR lists them. */
+/** The names a config goes by, in the order they are looked for: `.ts`, then `.js`, then `.json`. */
 export const CONFIG_FILES = ["refract.config.ts", "refract.config.js", "refract.config.json"] as const;
 /** 0.1's config file names: not read, and named with what replaces them. */
 const LEGACY_FILES = ["theme.config.ts", "theme.config.mjs", "theme.config.js"] as const;

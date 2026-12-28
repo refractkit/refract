@@ -36,14 +36,14 @@ const asMap = (x: StateMember["aria"]): Map1 =>
   x === undefined ? undefined : typeof x === "string" ? { [x]: "true" } : Array.isArray(x) ? Object.fromEntries((x as readonly string[]).map((k) => [k, "true"])) : (Object.fromEntries(Object.entries(x as Record<string, string | undefined>).map(([k, v]) => [k, v ?? "true"])) as Map1);
 const asData = (x: StateMember["data"]): Map1 =>
   x === undefined ? undefined : typeof x === "string" ? { [x]: "" } : Array.isArray(x) ? Object.fromEntries((x as readonly string[]).map((k) => [k, ""])) : (Object.fromEntries(Object.entries(x as Record<string, string | undefined>).map(([k, v]) => [k, v ?? ""])) as Map1);
-/** The core structural pairs that never hold together (P9, Q883): a first or only child is always an odd one. */
+/** The core structural pairs that never hold together: a first or only child is always an odd one. */
 const NATIVE_EXCLUSIVE = new Set(["even,odd", "even,first", "even,only"]);
 function membersExclusive(x: Member, y: Member, oddEven: boolean): boolean {
   if (x.native !== undefined || y.native !== undefined)
     return oddEven && x.native !== undefined && y.native !== undefined && NATIVE_EXCLUSIVE.has([x.native, y.native].sort().join());
   return mapsExclusive(asMap(x.aria), asMap(y.aria), false) || mapsExclusive(asData(x.data), asData(y.data), true);
 }
-/** Two states never hold together: every member pair is exclusive (rule 1, or a core structural pair, `odd`/`even`, `first`/`even`, `only`/`even`, while the theme extends none of them, P9, Q883). */
+/** Two states never hold together: every member pair is exclusive (rule 1, or a core structural pair, `odd`/`even`, `first`/`even`, `only`/`even`, while the theme extends none of them, P9). */
 function statesExclusive(x: string, y: string, states: readonly StateInfo[]): boolean {
   if (x === y) return false;
   const extended = (n: string) => (states.find((s) => s.name === n)?.members?.length ?? 0) > 0;
@@ -72,11 +72,11 @@ function stateSetsExclusive(a: StateSet | undefined, b: StateSet | undefined, st
 function subjectsExclusive(a: Subject, b: Subject, states: readonly StateInfo[]): boolean {
   return mapsExclusive(a.aria as Map1, b.aria as Map1, false) || mapsExclusive(a.axis as Map1, b.axis as Map1, false) || stateSetsExclusive(a.state, b.state, states);
 }
-/** A `within` read that prints as the child chain to the nearest instance (S0 §6): a part of the owner's own component, not a plain `disabled` read. */
+/** A `within` read that prints as the child chain to the nearest instance: a part of the owner's own component, not a plain `disabled` read. */
 const chained = (w: Within, component: string | undefined): boolean =>
   component !== undefined && w.part.startsWith(`${component}.`) && !(JSON.stringify(w.state) === JSON.stringify({ all: ["disabled"] }));
 
-/** S0 §4.3: false when the two conditions never match one element together (rules 1–5); true otherwise (conservative). */
+/** False when the two conditions never match one element together (rules 1–5); true otherwise (conservative). */
 export function canBothMatch(a: Condition, b: Condition, context: Context, component?: string): boolean {
   const states = context.vocabulary.states;
   for (const k of ["axis", "mode", "aria"] as const) if (mapsExclusive(a[k] as Map1, b[k] as Map1, false)) return false;
@@ -113,7 +113,7 @@ export function canBothMatch(a: Condition, b: Condition, context: Context, compo
 const sameValue = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
 
 /**
- * The overlap errors of one owner's sorted list (S0 §4.3): each tied pair that can both match, per property they set differently, once,
+ * The overlap errors of one owner's sorted list: each tied pair that can both match, per property they set differently, once,
  * at the later entry, unless the a ∧ b entry sets it. `skip` leaves out a pair already reported elsewhere (two contributions of one mixin:
  * reported at the mixin).
  */

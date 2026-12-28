@@ -58,7 +58,7 @@ export function parseColourValue(text: string): { readonly value: unknown } | { 
 
 /**
  * The colour kind's `normalize`. A colour string (or the model's colour literal) that is a seed is checked for the map: one outside sRGB reports `value.colour-mapped`, and the value
- * passes through as written (the build keeps the authored text beside the resolved colour, ADR 0008 decision 3; printers fit it again with `fitToSrgb`). A resolved colour (the
+ * passes through as written (the build keeps the authored text beside the resolved colour; printers fit it again with `fitToSrgb`). A resolved colour (the
  * kind's own form, `ColourValue`, or a string read with `seed: false`) is returned mapped into sRGB, the one map every result goes through (a function's result, once, at the end of its chain).
  */
 export function normalizeColourValue(value: unknown, context: NormalizeContext): NormalizeResult {

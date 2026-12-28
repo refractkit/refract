@@ -56,7 +56,7 @@ export const readPackageName = (cwd: string): { name?: string } | undefined => {
 };
 
 
-/** The `use` values that are a first-party adapter's short name (ADR 0010 decision 11): core's table of them, as the config check reads it. */
+/** The `use` values that are a first-party adapter's short name: core's table of them, as the config check reads it. */
 export const SHORT_NAMES = ["css", "scss", "styled-components", "json", "dtcg", "react-native", "swift", "kotlin"];
 /** What an adapter name stands for, in the order it is tried: a short name is `@refractkit/<name>`; a path or a package name is itself. */
 export const adapterPackages = (use: string): string[] => (SHORT_NAMES.includes(use) ? [`@refractkit/${use}`] : [use]);
@@ -89,7 +89,7 @@ export const nativeImport = (url: string): Promise<{ default?: unknown }> => imp
 
 /**
  * Imports each named adapter from the project. A name that is not installed is left out (`build` reports it as a failed instance); one that throws while it loads is one
- * `adapter.failed`, and its `adapter.not-installed` is dropped (Q771). Returns the adapters by `use`, and the `use` values that failed.
+ * `adapter.failed`, and its `adapter.not-installed` is dropped. Returns the adapters by `use`, and the `use` values that failed.
  */
 export async function loadAdapters(cwd: string, uses: readonly string[], messages: Message[]): Promise<{ adapters: Record<string, unknown>; failed: Set<string> }> {
   const found: Record<string, unknown> = {};
@@ -147,7 +147,7 @@ export async function loadAdapters(cwd: string, uses: readonly string[], message
 }
 
 /**
- * The default css instance of an `adapters: []` build, for the declarations of the theme's folder (Q1101): its config, its resolved form, its loaded adapter, and what loading it said. The declarations are the css
+ * The default css instance of an `adapters: []` build, for the declarations of the theme's folder: its config, its resolved form, its loaded adapter, and what loading it said. The declarations are the css
  * adapter's whatever the apps print with: another adapter's declarations (SCSS, styled-components, native) are later work (M2). Without the css adapter the declarations cannot be made: an error naming the package.
  */
 async function typesOnlyCss(cwd: string, config: RefractConfig, more: { packageJson?: { name?: string }; defaultTheme?: string }): Promise<{ config: RefractConfig; rc: ResolvedConfig; adapters: Record<string, unknown>; name: string; messages: Message[] } | undefined> {
@@ -214,7 +214,7 @@ export async function withIncludes(cwd: string, rc: ResolvedConfig, t: ResolvedT
   messages.push(...merged.messages.map((m) => placeOwn(m, locators)));
   return { raw: merged.theme as {} | null, files: read.map((x) => x.file), origins: merged.origins }; // eslint-disable-line @typescript-eslint/no-empty-object-type
 }
-/** What is never a partial (Q1085): every theme file of the config, every file an `extends` names as a path, and every project file a theme file imports (an `extends: base` import, however it is spread or wrapped): the loader says which it loaded. Absolute paths. */
+/** What is never a partial: every theme file of the config, every file an `extends` names as a path, and every project file a theme file imports (an `extends: base` import, however it is spread or wrapped): the loader says which it loaded. Absolute paths. */
 export interface Never {
   files: string[];
 }
@@ -282,7 +282,7 @@ const isFileAt = (p: string): boolean => {
 };
 /** A path form: `./x`, `../x`, `/x`, `C:\\x`. Anything else is a path or a package name, told apart by what is there. */
 const pathForm = (spec: string): boolean => spec === "" || spec.startsWith(".") || isAbsolute(spec) || /^[A-Za-z]:[\\/]/.test(spec);
-/** Whether a `themes[].theme` string names an installed package (`@acme/base`, `acme-theme`, `acme-theme/theme.json`) and not a file: not a path form, no regular file by that name beside the config (a folder does not count), and either the package is installed or it looks like a name (a scoped name with a subpath, or a bare name with no theme file extension) (Q1244, Q1249). */
+/** Whether a `themes[].theme` string names an installed package (`@acme/base`, `acme-theme`, `acme-theme/theme.json`) and not a file: not a path form, no regular file by that name beside the config (a folder does not count), and either the package is installed or it looks like a name (a scoped name with a subpath, or a bare name with no theme file extension). */
 export function isPackageSpec(cwd: string, spec: string): boolean {
   if (pathForm(spec) || isFileAt(resolve(cwd, spec))) return false;
   if (resolvePackage(cwd, spec) !== undefined) return true;
@@ -302,7 +302,7 @@ export async function readTheme(cwd: string, t: ResolvedTheme, sources?: Sources
 }
 
 
-/** Codes of a config that could not be read at all: exit 2 (conventions C32: "a config that doesn't load"). A config that loads and fails its check is exit 1 (Q769). */
+/** Codes of a config that could not be read at all: exit 2 (conventions C32: "a config that doesn't load"). A config that loads and fails its check is exit 1. */
 export const UNREADABLE = new Set(["config.load-failed", "shape.json-syntax", "config.two-files"]);
 /** Codes about the config or an adapter instance, not a theme: said once however many themes are built. */
 export const ONCE = /^(?:config|adapter|cli)\./;
@@ -313,7 +313,7 @@ export const probeTheme = (cwd: string): { file?: string; both?: string[] } => {
   return have.length > 1 ? { both: have } : have.length === 1 ? { file: have[0]! } : {};
 };
 
-/** `readable` is on for a CSS or SCSS instance that does not say (and does not minify) when `on`: the watch and dev default (ADR 0006's `readable` row). */
+/** `readable` is on for a CSS or SCSS instance that does not say (and does not minify) when `on`: the watch and dev default. */
 export function readableDefault(list: unknown[], on: boolean): unknown[] {
   if (!on) return list;
   return list.map((a) => {
@@ -360,7 +360,7 @@ export interface LoadedThemes {
   scanNote: string;
   /** `modelOnly` with a `theme` that no theme entry has. */
   unknownTheme: boolean;
-  /** Under `adapters: []` (Q1099, Q1101): each built theme's declarations of `@refract-theme/…`, the `.d.ts` files the default css instance would write into its folder, by theme name. A theme with none (no css adapter installed) has no entry. */
+  /** Under `adapters: []`: each built theme's declarations of `@refract-theme/…`, the `.d.ts` files the default css instance would write into its folder, by theme name. A theme with none (no css adapter installed) has no entry. */
   declarations: Map<string, Record<string, string | Uint8Array>>;
   /** The config's folder (where the config file is; the cwd when there is none): the project the token types are written in. */
   dir: string;
@@ -674,7 +674,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
 export interface LoadedTheme {
   name: string;
   model?: ThemeModel;
-  /** An island of `parent` (Q1094): its own model, and the attribute (`data-df-brand="blue"`) or the selector that scopes it. Absent on a theme. */
+  /** An island of `parent`: its own model, and the attribute (`data-df-brand="blue"`) or the selector that scopes it. Absent on a theme. */
   island?: { parent: string; attribute: string };
   /** The theme's manifest as the build makes it in memory (`loadProject({ manifest: true })`); absent by default and for a theme that did not build. */
   manifest?: Readonly<Record<string, unknown>>;
@@ -689,7 +689,7 @@ export interface LoadedProject {
 }
 /**
  * Loads a project the way `refract check` does (`loadThemes`: the same config, include, partial and in-memory build path), in model-only mode (no adapter, no content scan, no output sizing), and hands back each selected theme's
- * model (Q1090, ADR 0011 decision 8). Writes nothing and never throws for a fault in the project: a theme that does not load or build is a theme with messages and no model; a project that cannot start is `messages` and no theme.
+ * model. Writes nothing and never throws for a fault in the project: a theme that does not load or build is a theme with messages and no model; a project that cannot start is `messages` and no theme.
  * `manifest: true` also returns each theme's manifest as the build makes it in memory (the printed names, per token and part; nothing is written; the default stays model-only). `config` is used instead of the refract.config.* file. `theme` selects one theme entry by its name (not an adapter instance); a name that is no theme is a `cli.usage` message listing the names.
  */
 export async function loadProject(o: { cwd: string; config?: RefractConfig; theme?: string; manifest?: boolean }): Promise<LoadedProject> {

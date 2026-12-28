@@ -137,7 +137,7 @@ export interface AliasMeta {
   source: string;
   /** The name read in the parts. */
   name: string;
-  /** What the alias sorts directly after as written: the core state, or the alias before it in 0.1's order when several share one place (Q1261). */
+  /** What the alias sorts directly after as written: the core state, or the alias before it in 0.1's order when several share one place. */
   as: string;
   /** The core state the chain starts at, and the alias's index in it (0 = the first). */
   root: string;
@@ -184,7 +184,7 @@ interface Reg {
 /**
  * The theme-level `states` aliases a migration writes, one per distinct condition (an aria or data state no core state holds). The states are `register`ed first, from a pass over the whole 0.1 theme, so the names
  * (`finalize`) are settled in 0.1's order and never depend on which recipe is read first; `place` then gives the condition to write. The table is in 0.1's order (`STATE_SELECTORS`, data states last, in order of
- * first appearance), and aliases sharing one place are written as a chain, each `as` the one before (Q1261), so the order is explicit.
+ * first appearance), and aliases sharing one place are written as a chain, each `as` the one before, so the order is explicit.
  */
 export class AliasBook {
   private readonly regs = new Map<string, Reg>();

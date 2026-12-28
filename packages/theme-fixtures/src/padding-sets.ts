@@ -1,4 +1,4 @@
-/** P1 step 12's sets (flip-lab `LADDER_MODES`, `scratch/probes-0.2/p1-harness/lab12.mjs`): the modes and values the padding ladder was timed on, in registry order. `theme` is the mode that is never padded. One copy: the printer test in refract-css and the WebKit timing script in browser-tests both read it. */
+/** The sets (flip-lab `LADDER_MODES`, `scratch/probes-0.2/p1-harness/lab12.mjs`): the modes and values the padding ladder was timed on, in registry order. `theme` is the mode that is never padded. One copy: the printer test in refract-css and the WebKit timing script in browser-tests both read it. */
 export const LADDER: Readonly<Record<string, readonly string[]>> = {
   palette: ["standard", "pastel"],
   theme: ["light", "dark"],

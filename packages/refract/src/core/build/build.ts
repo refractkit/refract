@@ -131,19 +131,18 @@ export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "prof
   instances?: readonly string[];
   /**
    * Where the theme's own paths are, when it was read from JSON (`parseJson(text, file).locate`): a message about a path the own file wrote gets `file:line:col`. A parent's positions
-   * come with the parent: `load` returns `{ theme, format, locate }` for it (a plain theme object keeps paths only). Which layer wrote a path is always worked out (`theme` and
-   * `file` name it, the last layer that wrote the path, Q618); the positions only add line and column.
+   * come with the parent: `load` returns `{ theme, format, locate }` for it (a plain theme object keeps paths only). Which layer wrote a path is always worked out (`theme` and `file` name it, the last layer that wrote the path); the positions only add line and column.
    */
   locate?: Locator;
   /** The run's `--strict`: every `build.not-yet` warning is an error, over the `messages` map (conventions C40). */
   strict?: boolean;
   /**
-   * The configured `selector` of each brand-mode brand, by brand name (a `themes` entry's `selector`, ADR 0001 decision 9): one class or one attribute. The selector printer is ready; the CLI fills this when it builds brand-mode children (M1.T4.S8).
+   * The configured `selector` of each brand-mode brand, by brand name (a `themes` entry's `selector`): one class or one attribute. The selector printer is ready; the CLI fills this when it builds brand-mode children.
    * @internal not public API until then: no config key or raw-theme key reaches it today.
    */
   brandSelectors?: Readonly<Record<string, string>>;
   /**
-   * The gzip size of a file, for `summary.derivations`: core runs in a Worker and takes no node built-in, so the CLI passes gzip -9 (what the size gates count). Without it `summary.derivations` has no `gzip`: one number, one level (Q827).
+   * The gzip size of a file, for `summary.derivations`: core runs in a Worker and takes no node built-in, so the CLI passes gzip -9 (what the size gates count). Without it `summary.derivations` has no `gzip`: one number, one level.
    * @internal the CLI fills it
    */
   gzipSize?: (bytes: Uint8Array) => number;
@@ -164,7 +163,7 @@ export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "prof
    */
   scoped?: Readonly<Record<string, { raw: unknown; json?: boolean; file?: string; locate?: Locator }>>;
   /**
-   * What the CLI found scanning the files `content` lists (ADR 0007 decision 8): how many files it read, and the custom-property names it found inside a `var(` (`--x-space-md`). Core never reads a disk: the scan
+   * What the CLI found scanning the files `content` lists: how many files it read, and the custom-property names it found inside a `var(` (`--x-space-md`). Core never reads a disk: the scan
    * is the Node side's. With it, a CSS instance whose `tokens` is `"used"` prints only the tokens something reads; without it (or with `files: 0`) every token prints.
    * @internal the CLI fills it
    */
@@ -182,15 +181,15 @@ export interface BuildResult {
   model?: ThemeModel;
   /** Each adapter instance's files by its name; an instance that failed is missing. */
   outputs: Record<string, Files>;
-  /** What the package writer needs beside the files (ADR 0006 decision 3, `packageFiles`): the paths of core's modules inside the class side's folder, and each instance's `exports` targets. Absent when the build stopped. */
+  /** What the package writer needs beside the files (`packageFiles`): the paths of core's modules inside the class side's folder, and each instance's `exports` targets. Absent when the build stopped. */
   layout?: BuildLayout;
-  /** The raw theme the package was built from: the merged form, `extends` resolved (`raw.js`, ADR 0010 decision 12). Absent when the build stopped. */
+  /** The raw theme the package was built from: the merged form, `extends` resolved (`raw.js`). Absent when the build stopped. */
   raw?: Dict;
-  /** Core's own files, at the root of the theme's folder (`manifest.json` now; `raw` and the derivations module later, ADR 0005 decision 2): an adapter's files are in `outputs`, by instance. Empty when the build stopped. */
+  /** Core's own files, at the root of the theme's folder (`manifest.json` now; `raw` and the derivations module later): an adapter's files are in `outputs`, by instance. Empty when the build stopped. */
   files: Files;
   /** One list: the effective levels, in document order, each with its source path and theme label. */
   messages: Message[];
-  /** What the build reports beside `messages` (ADR 0011 decision 10, Q537): `modes.<mode>` with `padded`, `why`, `nonColourTokens` and `rulesReading` (`rulesReading` is a stub until M1.T5: it counts the rules the model holds). Absent with the model. */
+  /** What the build reports beside `messages`: `modes.<mode>` with `padded`, `why`, `nonColourTokens` and `rulesReading` (`rulesReading` is a stub: it counts the rules the model holds). Absent with the model. */
   summary?: BuildSummary;
   /** The stages in the order they were reached, each `ran`, `stub` or `skipped`: for tools and tests that want to know what the stop rule kept from running. Beside C4's `{ model, outputs, messages }`. */
   stages: StageTrace[];
@@ -200,18 +199,18 @@ export interface BuildResult {
 export interface Grammars {
   ts: AnyNode;
   json: AnyNode;
-  /** The subsystems the grammars were composed from, in registry order: the hooks core calls (ADR 0008 decision 4). One list makes both (`createBuild`). */
+  /** The subsystems the grammars were composed from, in registry order: the hooks core calls. One list makes both (`createBuild`). */
   subsystems: readonly Subsystem[];
 }
 
 interface State {
-  /** The paths `apply` wrote, for pointing a later message back at the utility (M1.T6.S27). */
+  /** The paths `apply` wrote, for pointing a later message back at the utility. */
   applyOrigins?: Expanded["origins"];
   /** The build summary, computed once by the values stage (F7). */
   summary?: BuildSummary;
-  /** The lowered component and mixin entries (M1.T5.S1), before band and order. */
+  /** The lowered component and mixin entries, before band and order. */
   entries?: Entry[];
-  /** Each component part's composed list (M1.T5.S1 part 2). */
+  /** Each component part's composed list (part 2). */
   composed?: PlacedPart[];
   input: Dict;
   options: BuildOptions;
@@ -227,11 +226,11 @@ interface State {
   outside: { config: Set<string>; adapters: Set<string> };
   shape: Message[];
   merged?: Dict;
-  /** The theme as authored: merged with `extends`, before `apply` expands (Q1122); what adapters get as `ctx.raw`. */
+  /** The theme as authored: merged with `extends`, before `apply` expands; what adapters get as `ctx.raw`. */
   authored?: Dict;
   /** `authored`, deep-frozen once for every instance and call. */
   frozenAuthored?: Readonly<Record<string, unknown>>;
-  /** The own layer of a child theme as written (without `extends`), deep-frozen once, and the parent as `extends` writes it (Q1126). */
+  /** The own layer of a child theme as written (without `extends`), deep-frozen once, and the parent as `extends` writes it. */
   frozenLayers?: NonNullable<PrintContext["layers"]>;
   layout?: BuildLayout;
   /** The `extends` chain, root first: each layer's label, kind, format, positions and what it wrote. */
@@ -465,7 +464,7 @@ const samePath = (a: string | undefined, b: string | undefined): boolean => a !=
 
 /**
  * Each scoped `themes` entry built by this theme becomes a brand run: its raw theme merged over its parents like any child, on its own route (`island` or `mode`), under the entry's name. Its depth is 1 plus the
- * scoped entries in its `extends` chain (ADR 0004 decision 7), found by what the chain holds: a nested island extends the island it sits inside. A path entry the caller gave no source for is read through `load`, else it is not built.
+ * scoped entries in its `extends` chain, found by what the chain holds: a nested island extends the island it sits inside. A path entry the caller gave no source for is read through `load`, else it is not built.
  */
 async function scopedChildren(s: State): Promise<{ runs: BrandRun[]; messages: Message[] }> {
   const rows = (s.config?.themes ?? []).map((t, index) => ({ t, index })).filter(({ t }) => t.kind !== "unscoped" && t.builtBy === s.theme!.name);
@@ -579,7 +578,7 @@ const selectorsOf = (s: State): Readonly<Record<string, string>> => ({
   ...(s.options.brandSelectors ?? {}),
 });
 
-/** The brand-mode checks of the theme: more than four brands share the main sheet (a warning, ADR 0003 decision 7), and a configured selector is one class or one attribute of a brand that is a value of the brand mode. */
+/** The brand-mode checks of the theme: more than four brands share the main sheet (a warning), and a configured selector is one class or one attribute of a brand that is a value of the brand mode. */
 function brandModeMessages(s: State): Message[] {
   const names = s.brands.filter((b) => b.route === "mode").map((b) => b.name);
   const out: Message[] = [];
@@ -639,8 +638,8 @@ const valueAt = (root: unknown, path: string): unknown =>
   }, root);
 
 /**
- * `apply` to the content it stands for (ADR 0004 decision 2, Q1014): after the tokens, before every pass that reads components. Each theme layer is expanded on its
- * own and the layers merged again (Q1025), so a child overrides one utility of its parent by path as it overrides `css`; the names read against the built theme's
+ * `apply` to the content it stands for: after the tokens, before every pass that reads components. Each theme layer is expanded on its
+ * own and the layers merged again, so a child overrides one utility of its parent by path as it overrides `css`; the names read against the built theme's
  * tokens. The brands are merged again over the result; a scoped child's run (a file of its own) is expanded whole.
  */
 const applyStage: StageFn = (s) => {
@@ -754,7 +753,7 @@ function fluidPaths(raw: Dict, grammar: AnyNode): string[] {
 const notYetKey = (row: NotYet, path: string): Message =>
   msg("build.not-yet", path, `${row.feature} is not supported yet (arrives in ${whenOf(row)})`, "remove it, or keep it: it is skipped until then");
 
-/** A live seed may not have a table on a user-flipped mode (ADR 0003 decision 4): one error per seed, at its first such table, naming the modes and the reason; a brand's values are not a table. */
+/** A live seed may not have a table on a user-flipped mode: one error per seed, at its first such table, naming the modes and the reason; a brand's values are not a table. */
 const liveTableErrors = (tokens: readonly Token[], context: Context): Message[] =>
   liveTables(tokens, context).map((t) =>
     msg(
@@ -767,11 +766,11 @@ const liveTableErrors = (tokens: readonly Token[], context: Context): Message[] 
     ),
   );
 
-/** `live` marks a seed with a literal value (ADR 0002 decision 5): a token that reads another is in that token's tree already. */
+/** `live` marks a seed with a literal value: a token that reads another is in that token's tree already. */
 const liveLiteralErrors = (tokens: readonly Token[]): Message[] =>
   liveNotLiteral(tokens).map((p) => msg("value.live-not-literal", p, `${p} is marked live but its base isn't a literal: a live seed holds the colour or the scale base itself`, "put live on the seed it reads"));
 
-/** A path-form `{ external: "colors.surface" }` prints under the parent's variable prefix (Q796): no `external.prefix` is an error at the token. */
+/** A path-form `{ external: "colors.surface" }` prints under the parent's variable prefix: no `external.prefix` is an error at the token. */
 const externalPrefixErrors = (tokens: readonly Token[], context: Context): Message[] =>
   context.external !== undefined
     ? []
@@ -781,7 +780,7 @@ const externalPrefixErrors = (tokens: readonly Token[], context: Context): Messa
 
 const liveChecks = (tokens: readonly Token[], context: Context): Message[] => [...liveTableErrors(tokens, context), ...liveLiteralErrors(tokens), ...externalPrefixErrors(tokens, context)];
 
-/** Per brand-mode brand, the tokens it changes: the tokens whose own value or tables differ, and those whose value under the brand differs from the theme's under any combination of the other modes they vary with (what depends on them, found by the graph, Q805). */
+/** Per brand-mode brand, the tokens it changes: the tokens whose own value or tables differ, and those whose value under the brand differs from the theme's under any combination of the other modes they vary with (what depends on them, found by the graph). */
 function brandReports(brands: readonly BrandRun[], own: Readonly<Record<string, string[]>>, tokens: readonly Token[], at: (path: string, modes?: Record<string, string | boolean>) => unknown, context: Context): BrandReport[] {
   const values = (m: string): (string | boolean)[] => {
     const info = context.modes[m];
@@ -815,7 +814,7 @@ const componentShape = (theme: Dict): Set<string> => {
 };
 const shapeName = (p: string): string => (/\.parts\./.test(p) ? "part" : /\.axes\.[^.]+\.[^.]+$/.test(p) ? "axis value" : /\.axes\./.test(p) ? "axis" : "component");
 
-/** The values (ADR 0008 decision 4, step 7): each token's reads, `vary`, `dep`, form and value per mode combination, over the theme and every brand, then the build-report checks on the finished model. */
+/** The values: each token's reads, `vary`, `dep`, form and value per mode combination, over the theme and every brand, then the build-report checks on the finished model. */
 const valuesStage: StageFn = (s) => {
   emit(s, fluidPaths(s.merged!, s.grammar).map((p) => notYetKey(NOT_YET_KEYS["fluid"]!, p)));
   const subs = [CORE_SUBSYSTEM, ...s.grammars.subsystems];
@@ -1066,7 +1065,7 @@ const CLASS_BASED = ["css", "scss", "styled-components"];
 const packageOf = (use: string): string => (["css", "scss", "styled-components", "json", "dtcg", "react-native", "swift", "kotlin"].includes(use) ? `@refractkit/${use}` : use);
 
 /**
- * Copies a finished model deeply (sharing kept: what was one object stays one object across the models given the same `seen`) and freezes the copy (Q761, Q765). The model never holds the
+ * Copies a finished model deeply (sharing kept: what was one object stays one object across the models given the same `seen`) and freezes the copy. The model never holds the
  * caller's objects, so freezing it can't reach the raw theme; an adapter that writes to it throws where it did. Always on: no environment is read.
  */
 /** Whether a kind's references print its name, no variable (`keyframes`): such a token takes no variable name, so the clash pass leaves it out. */
@@ -1330,7 +1329,7 @@ const REPORT_LEVELS = ["error", "warning", "note"];
 /**
  * One adapter instance, end to end: its options against its schema, the capability and unknowable-value checks over the theme and every brand (a gap fails the instance alone, every one
  * reported with its path; a brand reports only what the theme did not), then `print` once per layer (the theme, then each brand with `ctx.brand`). An error from the checks, from `ctx.report` or from a throw
- * leaves the instance with no files (C4); a warning does not. A file's path is the adapter's own: core adds no folder for a brand (Q746), and a path printed twice across the calls fails the instance.
+ * leaves the instance with no files (C4); a warning does not. A file's path is the adapter's own: core adds no folder for a brand, and a path printed twice across the calls fails the instance.
  */
 async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, at: string, trim?: ReadonlySet<string>): Promise<{ messages: Message[]; files?: Files; measured?: { path: string; contents: string | Uint8Array }; printed?: Printed; floor?: AdapterFloor }> {
   const messages: Message[] = [];
@@ -1490,7 +1489,7 @@ function checkMarkup(m: unknown, model: ThemeModel): void {
     if (!islands.has(k)) bad(`scopes names the island ${JSON.stringify(k)}, which the theme does not have`);
   }
 }
-/** What the manifest lists of one instance (ADR 0005 decision 2): its subpaths (`.` or `./…`, main first), its option defaults, and with `withContract` its own contract (a print-time hook: an instance that did not run has none). A bad subpath throws. */
+/** What the manifest lists of one instance: its subpaths (`.` or `./…`, main first), its option defaults, and with `withContract` its own contract (a print-time hook: an instance that did not run has none). A bad subpath throws. */
 function printedOf(adapter: Adapter, instance: ResolvedInstance, model: ThemeModel, core: ReturnType<typeof createCore>, ctx: PrintContext, withContract: boolean): Printed {
   const targets = adapter.exports === undefined ? {} : adapter.exports(model as never, core as never, ctx);
   const exported = Object.keys(targets);
@@ -1540,7 +1539,7 @@ const stagesFor = (grammarOf: (s: State) => { full: AnyNode; partial: AnyNode })
 ];
 
 /**
- * Each theme message names the layer that wrote its path (the last layer that holds it, Q618; a merge message already names its layer) and gets the line and column that layer's
+ * Each theme message names the layer that wrote its path (the last layer that holds it; a merge message already names its layer) and gets the line and column that layer's
  * positions give it. The own layer's file is the run's `file`; a parent's is its path when it is a file, and none when it is a package or an inline object.
  */
 function positioned(s: State, messages: Message[]): Message[] {
@@ -1576,7 +1575,7 @@ const isAdapterMessage = (s: State, m: Message): boolean => m.code.startsWith("a
 /**
  * Bind `build` to the grammars of the subsystems. `build(raw, config?, options?)` takes the raw theme, the config as written (optional: the defaults give one theme to
  * CSS), and options for what only the caller knows (the loader of `extends`, the installed adapters, the file, `strict`).
- * `result.model` is a frozen copy of the finished model (Q765): the caller's theme is never frozen or changed (Q761).
+ * `result.model` is a frozen copy of the finished model: the caller's theme is never frozen or changed.
  */
 export function createBuild(subsystems: readonly Subsystem[]): (raw: unknown, config?: RefractConfig, options?: BuildOptions) => Promise<BuildResult> {
   checkRegistry(subsystems); // start-up, once (ADR 0008 decision 5)

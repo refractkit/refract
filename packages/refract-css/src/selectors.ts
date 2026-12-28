@@ -9,12 +9,12 @@ import type { Condition, Container, Context, Core, Range, ReadForm, Rule, StateI
 
 /**
  * One selector of a printed rule and the at-rules it sits in, outermost first (`"@media (hover: hover)"`, `"@media (width >= 768px)"`, `"@container ex-panel (width >= 480px)"`), each its own block (C20b). The order is fixed: the
- * hover media (Q443, Q496) outermost, as the extras golden nests it, then the `at` media, the `container` queries (one for each name), the env media innermost (Q885).
+ * hover media outermost, as the extras golden nests it, then the `at` media, the `container` queries (one for each name), the env media innermost.
  */
 export interface PrintedSelector {
   selector: string;
   wrappers: string[];
-  /** The list prints on one line, as written (`*, ::before, ::after`; minified: `*,::before,::after`): a selector authored as one string and the unscoped floor. A list the printer composes (the themeSurface's, the scoped floor's) prints one item to a line (Q1006). */
+  /** The list prints on one line, as written (`*, ::before, ::after`; minified: `*,::before,::after`): a selector authored as one string and the unscoped floor. A list the printer composes (the themeSurface's, the scoped floor's) prints one item to a line. */
   oneLine?: true;
 }
 
@@ -53,7 +53,7 @@ export function windowText(lo: number | undefined, hi: number | undefined, unit:
 interface Alt {
   sel: string;
   hover: boolean;
-  /** `hover` or `active`, or an alias member of one: what Q238's negation reaches. */
+  /** `hover` or `active`, or an alias member of one: what a negation reaches. */
   pointer?: boolean;
 }
 type Piece = Alt[];
@@ -61,7 +61,7 @@ type Piece = Alt[];
 const q = (v: string): string => `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 const attr = (name: string, value: string | undefined): string => (value === undefined ? `[${name}]` : `[${name}=${q(value)}]`);
 
-/** A state member (one key, ADR 0004 decision 5) as a compound; an attribute list is all of them. */
+/** A state member (one key) as a compound; an attribute list is all of them. */
 function memberSel(m: StateMember): string {
   const names = (v: NonNullable<StateMember["aria"]>, prefix: string, bare: string | undefined): string => {
     if (typeof v === "string") return attr(prefix + v, bare);
@@ -105,7 +105,7 @@ const negation = (names: readonly string[] | undefined, states: readonly StateIn
   return list.length === 0 ? "" : `:not(${[...new Set(list)].join(", ")})`;
 };
 
-/** An axis value of `component`: its attribute; the axis's default value is also "the attribute absent" (ADR 0004 decision 1); an on/off axis is on when present and not `"false"`. */
+/** An axis value of `component`: its attribute; the axis's default value is also "the attribute absent"; an on/off axis is on when present and not `"false"`. */
 function axisPiece(context: Context, ownerPath: string, component: string, axis: string, value: string, prefix: string): Piece {
   const name = attributeName(component, axis, { prefix });
   const info = context.axes[ownerPath]?.[axis];
@@ -117,7 +117,7 @@ function axisPiece(context: Context, ownerPath: string, component: string, axis:
 /** The text of a piece in a compound: one alternative bare, several one `:is(…)`. */
 const text = (p: Piece, negate: string): string => (p.length === 1 ? p[0]!.sel + (p[0]!.pointer ? negate : "") : `:is(${p.map((a) => a.sel + (a.pointer ? negate : "")).join(", ")})`);
 
-/** The rule's pieces cut in two (Q496): the rest (the hover alternatives dropped) and the hover half (the pieces holding hover keep only those); a half whose piece would be empty is absent. */
+/** The rule's pieces cut in two: the rest (the hover alternatives dropped) and the hover half (the pieces holding hover keep only those); a half whose piece would be empty is absent. */
 function halves(pieces: readonly Piece[]): { rest?: Piece[]; hover?: Piece[] } {
   if (!pieces.some((p) => p.some((a) => a.hover))) return { rest: [...pieces] };
   const rest = pieces.map((p) => p.filter((a) => !a.hover));
@@ -132,8 +132,8 @@ function compound(pieces: readonly Piece[], tail: string, negate: string): strin
 }
 
 /**
- * The subject of a `has`: `:has(<part class><axis><aria><state>)`; `part` is qualified (`card.root`, `button.input`). Without a part it reads any descendant (`:has(:focus-visible)`, Q943; the examples'
- * components/15-relations.ts). One alternative per half (Q496).
+ * The subject of a `has`: `:has(<part class><axis><aria><state>)`; `part` is qualified (`card.root`, `button.input`). Without a part it reads any descendant (`:has(:focus-visible)`; the examples'
+ * components/15-relations.ts). One alternative per half.
  */
 function hasPiece(subject: Subject, context: Context, ownerComponent: string, prefix: string): Piece {
   const [component, part] = subject.part === undefined ? [ownerComponent, undefined] : subject.part.includes(".") ? (subject.part.split(".") as [string, string]) : [ownerComponent, subject.part];
@@ -149,8 +149,8 @@ function hasPiece(subject: Subject, context: Context, ownerComponent: string, pr
 }
 
 /**
- * A `within` subject (T5.S6, ADR 0004 decision 4): its text inside the `:where()`, `.P` then its keys (aria, axis, states, a `has` kept inside the
- * subject, P11), with `disabled`'s members negated on the pointer alternatives when the read excludes it (question 208, Q887). Split as Q496 cuts
+ * A `within` subject: its text inside the `:where()`, `.P` then its keys (aria, axis, states, a `has` kept inside the
+ * subject, P11), with `disabled`'s members negated on the pointer alternatives when the read excludes it (question 208). Split as the pointer cuts
  * it: `rest` (no hover alternative), `hover` (the hover alternatives where a piece holds them).
  */
 function subjectTexts(w: Within, read: ReadForm, context: Context, ownerComponent: string, prefix: string): { rest?: string; hover?: string; plain: string } {
@@ -170,7 +170,7 @@ function subjectTexts(w: Within, read: ReadForm, context: Context, ownerComponen
 }
 
 /**
- * The selector list of a `within` read (ADR 0004 decision 4): plain `:where(S) X`; the chain `:where(S) > X`, one item per further level with each hop
+ * The selector list of a `within` read: plain `:where(S) X`; the chain `:where(S) > X`, one item per further level with each hop
  * `:where(:not(.P))`, to the read's depth, then the plain fallback `:where(S) X:where(:not(.P > .X, .P > :where(:not(.P)) > .X))`. `x` is the reader's
  * selector without its pseudo-element, `xPlain` its part class.
  */
@@ -184,7 +184,7 @@ function withinList(subject: string, p: string, x: string, xPlain: string, read:
   return [...chain, fallback].join(", ");
 }
 
-/** The at-rule wrappers of a condition's `at`, `container` and `env` (not hover), outermost first: the width media, the container queries, the env media (Q885). */
+/** The at-rule wrappers of a condition's `at`, `container` and `env` (not hover), outermost first: the width media, the container queries, the env media. */
 function wrappersOf(c: Condition, context: Context, prefix: string): string[] {
   const out: string[] = [];
   if (c.at !== undefined) {
@@ -224,9 +224,9 @@ function conditionPieces(c: Condition, context: Context, ownerPath: string, comp
 }
 
 /**
- * The selectors of a global element rule (owner kind `global`, ADR 0004 decision 9): the element's key is a selector list as written, each item followed by one
+ * The selectors of a global element rule (owner kind `global`): the element's key is a selector list as written, each item followed by one
  * `:where(…)` holding the condition (specificity stays what the author wrote) and the pseudo-element. An axis reads `data-<prefix>-<name>-<axis>`, the default value
- * also as the attribute absent. Wrappers and the hover half are a part's. `undefined` for a rule holding `mode` (T5.S8) or `within` (an element has no part).
+ * also as the attribute absent. Wrappers and the hover half are a part's. `undefined` for a rule holding `mode` or `within` (an element has no part).
  */
 export function printGlobalRule(rule: Rule, context: Context, prefix: string, extra: GlobalPrintOptions = {}): PrintedSelector[] | undefined {
   const c: Condition = rule.condition;
@@ -279,7 +279,7 @@ function brandScopes(subjects: SurfaceSubjects | undefined, prefix: string): str
 }
 
 /**
- * The selector list of `themeSurface` (Q307, Q408): the root, every element that carries the theme mode's attribute, every part whose `sets` fixes that mode (a conditioned `sets` only under its condition),
+ * The selector list of `themeSurface`: the root, every element that carries the theme mode's attribute, every part whose `sets` fixes that mode (a conditioned `sets` only under its condition),
  * and the brand mode's scope elements (an island's own scope element is printed by the island, in its scope layer).
  */
 function surfaceItems(context: Context, prefix: string, extra: GlobalPrintOptions): string[] {
@@ -292,7 +292,7 @@ function surfaceItems(context: Context, prefix: string, extra: GlobalPrintOption
   return out;
 }
 /**
- * The floor's selector list: every element and pseudo-element, or with `"scoped"` (Q410) the theme root, its scope elements (the islands, the brand mode's) and what is below them, the roots' own
+ * The floor's selector list: every element and pseudo-element, or with `"scoped"` the theme root, its scope elements (the islands, the brand mode's) and what is below them, the roots' own
  * pseudo-elements too.
  */
 function floorItems(scoped: boolean, context: Context, prefix: string, extra: GlobalPrintOptions): string[] {
@@ -302,14 +302,14 @@ function floorItems(scoped: boolean, context: Context, prefix: string, extra: Gl
   return [w, `${w}::before`, `${w}::after`, `${w} *`, `${w} ::before`, `${w} ::after`];
 }
 
-/** The `container` declaration a container prints: its prefixed name and its type (`container: df-card / inline-size`; ADR 0002 decision 13, Q235). */
+/** The `container` declaration a container prints: its prefixed name and its type (`container: df-card / inline-size`). */
 export function containerDeclaration(container: Container, prefix: string): string {
   return `container: ${prefix === "" ? "" : `${prefix}-`}${kebab(container.name)} / ${container.type}`;
 }
 
 /**
- * The rules that establish one container (ADR 0004 decision 2, ADR 0002 decision 13): its declaration on each part that establishes it (`.df-card`,
- * `.df-card-body`), then the anchor class `.<prefix>-cq-<name>` that establishes it on any element, for hand-written markup (Q429). No at-rules.
+ * The rules that establish one container: its declaration on each part that establishes it (`.df-card`,
+ * `.df-card-body`), then the anchor class `.<prefix>-cq-<name>` that establishes it on any element, for hand-written markup. No at-rules.
  */
 export function containerRules(container: Container, prefix: string): { selector: string; declaration: string }[] {
   const declaration = containerDeclaration(container, prefix);
@@ -320,8 +320,8 @@ export function containerRules(container: Container, prefix: string): { selector
 }
 
 /**
- * The selectors of a part rule (owner kind `part`): `.<prefix>-<component>[-<part>]` then, when the condition has keys, one `:where(…)` holding them. Two items when the condition's `any`/alias holds hover and other members (Q496):
- * the rest first, then the hover half with the hover media in its `wrappers`. `undefined` for a rule holding `within` (T5.S6) or `mode` (a mode prints through variables, T5.S8). The at-rules come in `wrappers`.
+ * The selectors of a part rule (owner kind `part`): `.<prefix>-<component>[-<part>]` then, when the condition has keys, one `:where(…)` holding them. Two items when the condition's `any`/alias holds hover and other members:
+ * the rest first, then the hover half with the hover media in its `wrappers`. `undefined` for a rule holding `within` or `mode` (a mode prints through variables). The at-rules come in `wrappers`.
  */
 export function printPartRule(rule: Rule, context: Context, prefix: string): PrintedSelector[] | undefined {
   const c: Condition = rule.condition;
@@ -361,14 +361,14 @@ export function printPartRule(rule: Rule, context: Context, prefix: string): Pri
   return out;
 }
 
-/** The anchor a structure owner's rules print on, from the owner's path (`layout.structures.columns.row`, `.stacks.bar`, `.container`): a local copy of core's rule (`core/names/structure.ts`, ADR 0005 decision 8; the adapter entry does not export it, Q1335). A test holds it equal to the manifest's. */
+/** The anchor a structure owner's rules print on, from the owner's path (`layout.structures.columns.row`, `.stacks.bar`, `.container`): a local copy of core's rule (`core/names/structure.ts`; the adapter entry does not export it). A test holds it equal to the manifest's. */
 export function structureAnchor(path: string): string {
   const [, , kind, leaf] = path.split(".") as [string, string, string, string | undefined];
   return kind === "columns" ? (leaf ?? kind) : leaf === undefined ? kind : `${kind.replace(/s$/, "")}-${leaf}`;
 }
 
 /**
- * The selector of a structural rule (owner kind `structural`, ADR 0002 decision 13, ADR 0005 decision 8): the anchor class and, for each axis value the rule names, one `:where([data-<prefix>-<anchor>-<axis>="<value>"])` (P4,
+ * The selector of a structural rule (owner kind `structural`): the anchor class and, for each axis value the rule names, one `:where([data-<prefix>-<anchor>-<axis>="<value>"])` (P4,
  * every structure value inside `:where()`). An axis the owner lists in `responsive` read at a `min` breakpoint has that breakpoint's attribute (`-span-md`) inside the breakpoint's `@media`; any other axis keeps its plain
  * attribute and its `at` is only the wrapper. Throws for a condition key a structure does not have.
  */
@@ -386,7 +386,7 @@ export function printStructuralRule(rule: Rule, context: Context, prefix: string
   return [{ selector: `.${className(anchor, { prefix })}${keys.join("")}`, wrappers: wrappersOf(c, context, prefix) }];
 }
 
-/** What `selector` takes besides the rule, the model and core: the prefix, the strategy (`composed`; `atomic` is M4.1), and the config's root for `themeSurface` and the scoped floor (default `:root`). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+/** What `selector` takes besides the rule, the model and core: the prefix, the strategy (`composed`; `atomic` is), and the config's root for `themeSurface` and the scoped floor (default `:root`). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
 export interface SelectorOptions {
   prefix: string;
   strategy?: "composed" | "atomic";
@@ -395,7 +395,7 @@ export interface SelectorOptions {
 
 /**
  * Returns the rule's selectors, each with its at-rules outermost first (`PrintedSelector[]`), the hover-media half first (it leads an `any` in canonical state order, the golden's); `undefined` for a rule
- * holding `mode` (it prints through variables). ADR 0010 decision 10's `selector`, the CSS family's own helper, mirroring `layerOf(rule, model)`: a component part's selector (`printPartRule`: the part
+ * holding `mode` (it prints through variables). The CSS family's own `selector` helper, mirroring `layerOf(rule, model)`: a component part's selector (`printPartRule`: the part
  * class with its condition in one `:where()`, a `within` read plain or chained and nesting-safe per its `read` form) or a global rule's (`printGlobalRule`), with the context, the surface subjects
  * (`core.surfaceSubjects`) and the islands taken from the model, so `themeSurface` always lists every subject. A structural rule's (`printStructuralRule`: the anchor and its axis attributes). A mixin's rule has no selector (it prints folded into its parts, `compose`): it throws, as does `atomic`.
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note

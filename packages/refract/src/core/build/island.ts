@@ -54,16 +54,16 @@ export interface IslandInput {
   parent: { model: ThemeModel; at: At };
   /** The island's own finished model (its graph over the parent and itself) and its `at`. */
   island: { model: ThemeModel; at: At };
-  /** The brand mode's default value, when the theme has brand-mode brands (Q457). */
+  /** The brand mode's default value, when the theme has brand-mode brands. */
   resets?: { mode: string; value: string };
   themeSurface: boolean;
   /** The islands this one is declared inside without extending them. */
   notExtended?: readonly string[];
   /** The names of the islands this one extends, outermost first. */
   insideNames?: readonly string[];
-  /** The scope data of the islands this one extends (its `extends` chain), outermost first: an island nested inside one prints what each of them prints, so it is right alone and nested (Q808). */
+  /** The scope data of the islands this one extends (its `extends` chain), outermost first: an island nested inside one prints what each of them prints, so it is right alone and nested. */
   ancestors?: readonly ScopeInfo[];
-  /** The tokens any brand-mode brand changes: the island re-declares them at its own value, so a page brand set outside does not reach it (Q457, Q809). */
+  /** The tokens any brand-mode brand changes: the island re-declares them at its own value, so a page brand set outside does not reach it. */
   brandChanged?: readonly string[];
 }
 

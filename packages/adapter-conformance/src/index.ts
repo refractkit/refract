@@ -35,7 +35,7 @@ export interface ReadEnv {
   /** The build's prefix and root font size, as the model has them. */
   prefix: string;
   rootSize: number;
-  /** The CSS variable the build names a token by (`core.variableName` with the build's namespaces and prefix, Q1013): a CSS reader finds a token's declaration by it. */
+  /** The CSS variable the build names a token by (`core.variableName` with the build's namespaces and prefix): a CSS reader finds a token's declaration by it. */
   variableName: (path: string) => string;
   /** Every token's path and kind. */
   kinds: Readonly<Record<string, string>>;
@@ -46,7 +46,7 @@ export interface ReadEnv {
    * theme's, read after them, each island's scope element nested in the last, and the modes of the combination are set on an element inside the innermost (the case the copies of the mode blocks exist for). A reader that ignores it answers for the theme.
    */
   scope?: readonly string[];
-  /** A value of the brand mode set on an element above the scope chain (a page brand outside the island, Q457): the island must not take its values. */
+  /** A value of the brand mode set on an element above the scope chain (a page brand outside the island): the island must not take its values. */
   brandAncestor?: string;
 }
 export interface TokenReader {
@@ -85,7 +85,7 @@ const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
 const parseColour = (text: string): Color | undefined => { try { return new Color(text); } catch { return undefined; } };
 const channels = (c: Color): number[] => c.to("srgb").toGamut({ space: "srgb", method: "clip" }).coords.map((x) => Math.round((x ?? 0) * 255));
 /**
- * The colour rule (ADR 0008 decision 3): hex output is within 1 per 8-bit channel (and, with 8 digits, 1/255 of alpha); any other form is within 0.05 dE on the colour module's x100 OKLab scale, alpha within 1e-4.
+ * The colour rule: hex output is within 1 per 8-bit channel (and, with 8 digits, 1/255 of alpha); any other form is within 0.05 dE on the colour module's x100 OKLab scale, alpha within 1e-4.
  */
 export function colourDiffers(want: Color, gotText: string, lossy = false): string | undefined {
   const got = parseColour(gotText);

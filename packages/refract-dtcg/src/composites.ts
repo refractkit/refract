@@ -8,7 +8,7 @@ const PROFILE = "com.refractkit.profile";
 
 /**
  * A composite: its DTCG type, and per mixin property its DTCG member name and the type the member holds. Order is the order members print in. A `fill` is the value DTCG needs when the mixin leaves the property out
- * (DTCG's typography has all five members; an absent letter spacing is none, 0 px): the profile lists it under `filled`, so import does not write it (Q1119).
+ * (DTCG's typography has all five members; an absent letter spacing is none, 0 px): the profile lists it under `filled`, so import does not write it.
  */
 const COMPOSITES: Record<string, Record<string, { member: string; type: string; fill?: unknown }>> = {
   typography: {

@@ -46,7 +46,7 @@ const keyword = (v: EntryValue): string | undefined => {
   return typeof x === "string" ? x : undefined;
 };
 
-/** A shadow: `[inset] offsetX offsetY blur [spread] color` per layer, zero lengths bare, layers joined by `, ` (ADR 0008 decision 3). A field the entry calls an expression prints from the expression. */
+/** A shadow: `[inset] offsetX offsetY blur [spread] color` per layer, zero lengths bare, layers joined by `, `. A field the entry calls an expression prints from the expression. */
 function shadowText(e: ValueEntry, n: Names): string {
   const layers = (e.value as { value: readonly Record<string, EntryValue>[] }).value;
   const written = e.derivation?.kind === "struct" ? e.derivation.layers : [];
@@ -89,7 +89,7 @@ function shadowFromFields(e: ValueEntry, n: Names): string {
     .join(", ");
 }
 
-/** The paths of the tokens whose references print as a name, not `var()` (the keyframes kind, ADR 0008 decision 3 "Reference form"). */
+/** The paths of the tokens whose references print as a name, not `var()` (the keyframes kind, "Reference form"). */
 export const nameFormOf = (entries: readonly ValueEntry[]): ReadonlyMap<string, string> => {
   const by = new Map(entries.map((e) => [e.path, e] as const));
   // an alias of a keyframes token is the same animation: its name is the aliased token's (the chain's end), and it prints no `@keyframes` block of its own
@@ -111,7 +111,7 @@ export function seedUnitOf(model: ThemeModel, core: Core, path: string): string 
   return v?.kind === "length" ? v.unit : undefined;
 }
 
-/** What one token's declaration holds: exactly what the entry's `print` says (Q744): the derivation's CSS for an expression, the value for a resolved one. */
+/** What one token's declaration holds: exactly what the entry's `print` says: the derivation's CSS for an expression, the value for a resolved one. */
 export function declarationValue(e: ValueEntry, n: Names): string {
   // a live scale step's value is a bare number of px; its slot's unit is its seed's (the scale's parent token), so a rounded step can print it back (ADR 0002 decision 9, Q833)
   const unit = (e.value as { unit?: string } | undefined)?.unit ?? (e.kind === "length" ? n.seedUnit?.(e.path) : undefined);
@@ -144,12 +144,12 @@ export function resolvedText(e: ValueEntry | undefined, n: Names): string | unde
 
 /** A printed value that is an expression: a function the adapter writes (`calc`, `round`, `clamp`, `min`, `max`, a colour derivation `oklch(from …)`). A toggle expression is known where it is built. */
 export const EXPRESSION = /(?<![\w-])(?:calc|round|pow|clamp|min|max|color-mix)\(|\boklch\(from /;
-/** The `readable` comment after a declaration (ADR 0010 "Readable print", Q1043): after the semicolon, on the same line. A value that is already what is printed (a written `min(100%, 72rem)` string) says nothing more, so it gets none; a value read at component variables names them (` at --x: 6px`, Q1366). */
+/** The `readable` comment after a declaration ("Readable print"): after the semicolon, on the same line. A value that is already what is printed (a written `min(100%, 72rem)` string) says nothing more, so it gets none; a value read at component variables names them (` at --x: 6px`). */
 export const readableNote = (value: string, printed: string, approx = false, inputs: readonly string[] = []): string => (value === printed ? "" : ` /* ${approx ? "≈" : "="} ${value}${inputs.length > 0 ? ` at ${inputs.join(", ")}` : ""} */`);
-/** Whether the entry's value is computed from a live seed (a live scale step, a live colour or derivation): its comment reads `≈` (Q1049). */
+/** Whether the entry's value is computed from a live seed (a live scale step, a live colour or derivation): its comment reads `≈`. */
 export const isLive = (e: ValueEntry | undefined): boolean => e?.print === "expression" && e.derivation !== undefined && e.derivation.kind !== "struct";
 
-/** One declaration of a token as the sheets print it, structured (ADR 0008 decision 6): the value text, and where it is declared (the root: no mode; a mode value's block; the media binding of that block; an island's scope). */
+/** One declaration of a token as the sheets print it, structured: the value text, and where it is declared (the root: no mode; a mode value's block; the media binding of that block; an island's scope). */
 export interface DeclRecord {
   value: string;
   mode?: string;
@@ -162,9 +162,9 @@ export interface Block {
   text: string;
   /** Every printed token's declarations in the order the sheet prints them: the root, the bindings of every mode, then the mode value blocks. */
   decls: ReadonlyMap<string, readonly DeclRecord[]>;
-  /** The brand selectors printed (ADR 0003 decision 7): each brand's own rule repeating its block's declarations, with the rule's bytes. */
+  /** The brand selectors printed: each brand's own rule repeating its block's declarations, with the rule's bytes. */
   selectors: { brand: string; selector: string; bytes: number }[];
-  /** The `sets` rules printed (ADR 0003 decision 6): per mode value, the selectors of the parts that fix it, in the order the rule lists them. */
+  /** The `sets` rules printed: per mode value, the selectors of the parts that fix it, in the order the rule lists them. */
   sets: { mode: string; value: string | boolean; selectors: string[] }[];
   /** The tokens each mode's blocks leave out because a change of that mode cannot reach them (`pruneInsensitive`): an island's file says them again where its changes reach. */
   pruned: ReadonlyMap<string, ReadonlySet<string>>;
@@ -179,9 +179,9 @@ export interface ModeRef {
   info: ModeInfo;
 }
 
-/** The query a mode value is bound to: a named value's `bind` entry, an on/off mode's `bind` for `true` (on while the query holds and no attribute is set, Q858). */
+/** The query a mode value is bound to: a named value's `bind` entry, an on/off mode's `bind` for `true` (on while the query holds and no attribute is set). */
 const boundBy = (info: ModeInfo, value: Mode): { feature: string; value: string } | undefined => (info.kind === "values" ? (typeof value === "string" ? info.bind?.[value] : undefined) : value === true ? info.bind : undefined);
-/** A mode's values in the order a block list uses: the default first, the rest in registry order (the padding ladder's order, ADR 0003 decision 4); an on/off mode is off, then on. */
+/** A mode's values in the order a block list uses: the default first, the rest in registry order (the padding ladder's order); an on/off mode is off, then on. */
 const blockValues = (info: ModeInfo): Mode[] => (info.kind === "values" ? [info.default, ...info.values.filter((v) => v !== info.default)] : [false, true]);
 /** A mode's values in registry order, for toggle lines and toggle expressions; an on/off mode is `on`, `off`. */
 const toggleValues = (info: ModeInfo): Mode[] => (info.kind === "values" ? [...info.values] : [true, false]);
@@ -190,7 +190,7 @@ export const defaultOf = (info: ModeInfo): Mode => (info.kind === "values" ? inf
 const wordOf = (v: Mode): string => (v === true ? "on" : v === false ? "off" : v);
 
 
-/** The selector of one mode value's block (ADR 0003 decision 4): `[data-<prefix>-<mode>="<value>"]`, an on/off mode's on block `[data-m]:not(:where([data-m="false"]))` and off block `[data-m="false"]`. Asserts (0,1,0). */
+/** The selector of one mode value's block: `[data-<prefix>-<mode>="<value>"]`, an on/off mode's on block `[data-m]:not(:where([data-m="false"]))` and off block `[data-m="false"]`. Asserts (0,1,0). */
 export function modeSelector(core: Core, prefix: string, mode: string, value: Mode): string {
   const attr = core.modeAttributeName(mode, { prefix });
   return assertTokenSelector(value === true ? `[${attr}]:not(:where([${attr}="false"]))` : `[${attr}="${core.kebab(String(value))}"]`);
@@ -202,7 +202,7 @@ export function bindingSelector(core: Core, prefix: string, mode: string): strin
 
 /**
  * A toggle expression over `rest` (modes in registry order, the first outermost) with the other modes fixed by `combo`: `var(--B-v1, X) var(--B-v2, Y) …`, `leaf` giving the
- * text of a full combination at the innermost (ADR 0003 decision 4). `reads` collects the modes toggled. Shared by tokens and generated part variables (ADR 0003 decision 5).
+ * text of a full combination at the innermost. `reads` collects the modes toggled. Shared by tokens and generated part variables.
  */
 export function toggleExpression(core: Core, prefix: string, rest: readonly ModeRef[], combo: Combo, leaf: (combo: Combo) => string, reads?: Set<string>): string {
   const [m, ...after] = rest;
@@ -233,7 +233,7 @@ function toggled(model: ThemeModel, core: Core, n: Names, prefix: string, path: 
 export const varNames = (text: string): string[] => [...text.matchAll(/var\((--[A-Za-z0-9_-]+)/g)].map((m) => m[1]!);
 
 /**
- * Mode-sensitive declarations only (Q1376, ADR 0003 decision 4 read as "can change"). For each mode M a token is *M-sensitive* when its text differs between two of M's value blocks (the default's included), when its text reads
+ * Mode-sensitive declarations only (read as "can change"). For each mode M a token is *M-sensitive* when its text differs between two of M's value blocks (the default's included), when its text reads
  * by reference (`var(--s)`) an M-sensitive token (closure), or when it is in `keep` (a token that varies by a generated mode, the brand: `retheme` writes no brand text, so its blocks keep it). A token in `vary` for M that is not
  * M-sensitive is left out of every block of M (`plan` entries deleted; the result lists them per mode: an island's file re-declares those its changes reach); the root still declares it. A generated mode's blocks stay complete. Every writer of M's blocks (value blocks, bindings, `sets` rules, brand selector rules) reads `plan`, so they stay in step.
  */
@@ -273,7 +273,7 @@ function pruneInsensitive(plan: Map<string, { blocks: Map<string, { value: strin
   return pruned;
 }
 
-/** One breakpoint value of a token as a declaration's entry: the window's value, expression and form in place of the token's (ADR 0008 decision 3). */
+/** One breakpoint value of a token as a declaration's entry: the window's value, expression and form in place of the token's. */
 const whenEntry = (e: ValueEntry, w: WhenValue): ValueEntry => ({ path: e.path, kind: e.kind, modes: [], when: [], source: e.source, print: w.print ?? "resolved", ...(w.value !== undefined && { value: w.value }), ...(w.derivation !== undefined && { derivation: w.derivation }), ...(w.fields !== undefined && { fields: w.fields }) });
 /** A breakpoint value of a token (`at`, a `when` on a token): its window's sort key and media text, the modes of its own entry (a mode cell that changes by width), its declaration. */
 interface Window {
@@ -285,7 +285,7 @@ interface Window {
   value: string;
   decl: string;
 }
-/** A token's breakpoint values (ADR 0002 decision 5: `at` is the shorthand of the `when` entries), each as a declaration; the media text is the parts' for an `at`. A value core can't spell throws as the token's own does. */
+/** A token's breakpoint values (`at` is the shorthand of the `when` entries), each as a declaration; the media text is the parts' for an `at`. A value core can't spell throws as the token's own does. */
 function windowsOf(e: ValueEntry, model: ThemeModel, n: Names, name: string, readable: boolean): Window[] {
   const { queryUnit } = model.context;
   return e.when.flatMap((w) => {
@@ -299,8 +299,7 @@ function windowsOf(e: ValueEntry, model: ThemeModel, n: Names, name: string, rea
 }
 /**
  * The `@media` blocks of breakpoint values: one block per window (narrowest last, so it wins), the values sharing a window and a selector in one rule; `bind` wraps a block in a mode's media binding. The
- * caller says where the rules go (`selectorsOf`): a token's own come right after the root (before the bindings and the mode blocks, which have the same specificity and come later: a mode value holds at every
- * width, Q357, Q592), a mode cell's own after every mode block.
+ * caller says where the rules go (`selectorsOf`): a token's own come right after the root (before the bindings and the mode blocks, which have the same specificity and come later: a mode value holds at every width), a mode cell's own after every mode block.
  */
 function windowBlocks(out: Emit, list: readonly Window[], selectorsOf: (w: Window) => { sel: string; bind?: string }[]): string[] {
   const groups = new Map<string, { bind?: string; media: string; rules: Map<string, string[]> }>();
@@ -331,7 +330,7 @@ const dependsOnSeveral = (t: Token): boolean => (t.dep ?? []).length >= 1 && new
 /** Whether the token has a cell of its own for a mode value: a value that has none takes the token's base. */
 const hasCell = (t: Token, mode: string, value: Mode): boolean => t.overrides.some((o) => o.condition.at === undefined && o.condition.container === undefined && o.condition.mode?.[mode] !== undefined && String(o.condition.mode[mode]) === String(value));
 /**
- * What the cascade gives a token for a combination of its modes at the start of a width window (ADR 0001 decision 3's winner order): the entry with the most mode keys wins, and at equal keys an entry with a width
+ * What the cascade gives a token for a combination of its modes at the start of a width window: the entry with the most mode keys wins, and at equal keys an entry with a width
  * (a cell's own `at`, or a top-level one) beats one without; among the windows that cover the start the narrowest (the latest start) wins. `base` gives the value of the cell or the token's base.
  */
 function legOf(t: Token, list: readonly Window[], at: { lo: number }, combo: Combo, base: () => string): string {
@@ -346,9 +345,9 @@ function legOf(t: Token, list: readonly Window[], at: { lo: number }, combo: Com
 }
 
 /**
- * The `refract.tokens` layer. Order of blocks and lines (a convention, Q777): modes in registry order; a mode's blocks default value first, then the others in registry order; toggle lines and the legs of a toggle
- * expression in registry order of the values. Planned in full before anything prints: a token that cannot print anywhere (`NotYet`, `NoForm`) is left out of the root and of every block and reported once (Q778), and the
- * toggle lines a mode prints are those of every user-flipped mode a token varies by (Q810, which narrows Q303.1 and Q774: adding an island never changes this file). A mode's blocks hold only the tokens a change of that mode can reach (`pruneInsensitive`, Q1376). Only the two typed errors leave a token out; anything else is a bug.
+ * The `refract.tokens` layer. Order of blocks and lines (a convention): modes in registry order; a mode's blocks default value first, then the others in registry order; toggle lines and the legs of a toggle
+ * expression in registry order of the values. Planned in full before anything prints: a token that cannot print anywhere (`NotYet`, `NoForm`) is left out of the root and of every block and reported once, and the
+ * toggle lines a mode prints are those of every user-flipped mode a token varies by (adding an island never changes this file). A mode's blocks hold only the tokens a change of that mode can reach (`pruneInsensitive`). Only the two typed errors leave a token out; anything else is a bug.
  */
 export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, opts: { min?: boolean; untrimmed?: boolean; readable?: boolean } = {}): Block {
   const { min = false, untrimmed = false } = opts;
@@ -407,7 +406,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
       notYet.push({ entry: e, why: err.message, noForm: err instanceof NoForm });
     }
   }
-  /** What a token holds in the block of `mode` = `value`: its entry there when it depends on no other mode, else a toggle expression over the modes it also depends on, nested in registry order: `var(--B-v1, X) var(--B-v2, Y) …` (ADR 0003 decision 4). */
+  /** What a token holds in the block of `mode` = `value`: its entry there when it depends on no other mode, else a toggle expression over the modes it also depends on, nested in registry order: `var(--B-v1, X) var(--B-v2, Y) …`. */
   function blockDecl(e: ValueEntry, mode: ModeRef, value: Mode): Decl {
     const t = tokenOf.get(e.path)!;
     const reads = new Set<string>();
@@ -431,7 +430,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     const v = mode === schemeMode ? schemeOf(value) : undefined;
     return v === undefined ? [] : [`color-scheme: ${v};`];
   };
-  /** The padding of a value at index k of a padded mode (ADR 0003 decision 4): the comment, then `--<prefix>-_pad-<mode>-1 … -k: 0`; the default (index 0) has none. An on/off mode counts `true` as index 1. */
+  /** The padding of a value at index k of a padded mode: the comment, then `--<prefix>-_pad-<mode>-1 … -k: 0`; the default (index 0) has none. An on/off mode counts `true` as index 1. */
   const padding = (mode: ModeRef, value: Mode): string[] => {
     const k = mode.info.padded === true ? blockValues(mode.info).indexOf(value) : 0;
     if (k <= 0) return [];
@@ -482,8 +481,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   const selectors: Block["selectors"] = [];
   const setsPrinted: Block["sets"] = [];
   /**
-   * The selectors of the parts whose `sets` fixes `mode` to `value` (ADR 0003 decision 6), in rule order; `conditioned` picks the rules with a condition (printed after the
-   * unconditioned ones, Q889). A `within` read prints a list: it is split at its top-level commas and each item must be one selector at (0,1,0) (a comma inside `:where()` is fine).
+   * The selectors of the parts whose `sets` fixes `mode` to `value`, in rule order; `conditioned` picks the rules with a condition (printed after the unconditioned ones). A `within` read prints a list: it is split at its top-level commas and each item must be one selector at (0,1,0) (a comma inside `:where()` is fine).
    */
   const setters = (mode: ModeRef, value: Mode, conditioned: boolean): string[] => {
     const items = new Set<string>();
@@ -611,7 +609,7 @@ export interface ScopeFile {
 }
 
 /**
- * An island's file body (ADR 0003 decision 7, "Brand islands"): `@layer refract.scopes.dN { … }` holding the block `[data-<prefix>-brand="<name>"]` with every changed token, each as the main sheet prints it, a toggle
+ * An island's file body ("Brand islands"): `@layer refract.scopes.dN { … }` holding the block `[data-<prefix>-brand="<name>"]` with every changed token, each as the main sheet prints it, a toggle
  * expression over all of its `dep` (no default to fall back on: the island's block is the only place the token is declared at this element), then a copy of each mode block the changed tokens need, under `:where(…)` so the
  * specificity stays (0,1,0). What is printed is `model.scope` (core decided it, once, for every adapter): this function only spells it.
  */
@@ -652,7 +650,7 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     }
   };
   const rule = (selector: string, decls: readonly string[]): string => out.rule(selector, decls, 1);
-  /** The breakpoint values of a token the island prints (its own model's: a brand that writes no `at` hides the parent's, ADR 0002 decision 11). */
+  /** The breakpoint values of a token the island prints (its own model's: a brand that writes no `at` hides the parent's). */
   const windowsFor = (path: string): Window[] => {
     const e = entryOf.get(path);
     if (e === undefined) return [];

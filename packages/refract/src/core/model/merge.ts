@@ -34,16 +34,16 @@ import { maxKeyBound } from "../grammar/width-key.js";
 type Dict = Record<string, unknown>;
 type Seg = PathSegment;
 
-/** A `$new` or `$replace` a child wrote: stripped from the merged theme and listed here for M1.T2.S11. */
+/** A `$new` or `$replace` a child wrote: stripped from the merged theme and listed here. */
 export interface Marker {
   path: string;
   mark: (typeof MARKS)[number];
   /** The theme that wrote it (a file path, a package, or `(imported theme)`), when the merge knows it. */
   layer?: string;
-  /** For `$new` on a node the parent lacks: the paths of what the node holds, so S11 can count what was added. */
+  /** For `$new` on a node the parent lacks: the paths of what the node holds, so what was added can be counted. */
   added?: string[];
 }
-/** A scoped child's route (ADR 0001 decision 9): an island, or a brand-mode child file. */
+/** A scoped child's route: an island, or a brand-mode child file. */
 export type Route = "island" | "mode";
 export interface MergeOptions {
   /** The full raw-theme grammar (`RawTheme` or `RawThemeJson`): it says what is atomic, a map, a seed or a keyed list. */
@@ -54,17 +54,17 @@ export interface MergeOptions {
   route?: Route;
   /** A scoped child's name, the value of its `data-<prefix>-brand` (the `themes` entry's `name`). */
   name?: string;
-  /** What an unscoped child's addition not marked `$new: true` is: a note (default) or an error (the config's `additions`, ADR 0006 decision 2; also per `themes` entry). */
+  /** What an unscoped child's addition not marked `$new: true` is: a note (default) or an error (the config's `additions`; also per `themes` entry). */
   additions?: "note" | "error";
   /** How the theme's `brands` entries print by default (the config's `brands`, also per `themes` entry): `"mode"` (default) or `"island"`; a brand's own `route` wins. */
   brands?: "mode" | "island";
 }
-/** What a scoped child leaves of the theme's brands: none (an island resets the brand, ADR 0003 decision 7; a brand-mode child is a value of the brand mode itself). */
+/** What a scoped child leaves of the theme's brands: none (an island resets the brand; a brand-mode child is a value of the brand mode itself). */
 export interface Scope {
   route: Route;
   /** The scoped child's own brand: its name. */
   brand: string | undefined;
-  /** An island's scope element also carries the brand mode's `default` value, so no brand of the page reaches it (Q457). */
+  /** An island's scope element also carries the brand mode's `default` value, so no brand of the page reaches it. */
   resetsBrand: boolean;
 }
 export interface MergeResult {
@@ -76,7 +76,7 @@ export interface MergeResult {
   emptied: Record<string, string[]>;
   /** Set for a scoped child. */
   scope?: Scope;
-  /** The token names (`colors.brand-complement`) this layer wrote that the layer under it lacked: over a token a generator makes at that name, this one wins (Q669). */
+  /** The token names (`colors.brand-complement`) this layer wrote that the layer under it lacked: over a token a generator makes at that name, this one wins. */
   fresh: string[];
 }
 
@@ -202,7 +202,7 @@ const basePair = (token: ObjNode, v: Dict): boolean => {
   return node !== undefined && isPair(node) && Array.isArray(v["base"]);
 };
 
-/** The identity of a list entry (ADR 0002 decision 10): a `when` entry by its canonical condition, a state member by its one key. */
+/** The identity of a list entry: a `when` entry by its canonical condition, a state member by its one key. */
 function identity(item: unknown, component: string | undefined): string | undefined {
   if (!isPlain(item)) return undefined;
   if (isPlain(item["if"])) return `if:${condKey(item["if"], component) ?? stable(item["if"])}`;
@@ -321,8 +321,7 @@ function blocksOf(part: Dict, component: string | undefined): Block[] {
 const get = (root: unknown, addr: readonly Seg[]): unknown => addr.reduce<unknown>((o, s) => (Array.isArray(o) ? o[s as number] : isPlain(o) ? o[s as string] : undefined), root);
 
 /**
- * A part's conditions can be written as a `when` entry, a `states` group, an `at` group, or nested `when` entries: one identity (ADR 0004
- * decision 6). A child block whose condition the parent writes in another form or place is moved to where the parent has it, so the
+ * A part's conditions can be written as a `when` entry, a `states` group, an `at` group, or nested `when` entries: one identity (*). A child block whose condition the parent writes in another form or place is moved to where the parent has it, so the
  * ordinary merge finds the twin. The merged theme keeps the parent's form.
  */
 function relocateTwins(p: Dict, c0: Dict, component: string | undefined): Dict {
@@ -421,7 +420,7 @@ function markable(n: AnyNode): boolean {
   if (t.tag === "obj") return t.opts.partialProps !== undefined && "$new" in t.opts.partialProps;
   return t.tag === "choice" && t.cases.some(([, b]) => markable(b));
 }
-/** Record what an unscoped child adds: the highest nodes the grammar lets carry `$new`, each unless it is marked (Q463, Q500). */
+/** Record what an unscoped child adds: the highest nodes the grammar lets carry `$new`, each unless it is marked. */
 function noteAdded(sub: AnyNode | undefined, v: unknown, path: Seg[], siblings: string[], ctx: Ctx): void {
   if (ctx.route !== undefined || sub === undefined || v === null || v === undefined) return;
   if (markable(sub)) {
@@ -480,7 +479,7 @@ function literalChild(v: unknown): boolean {
   return v !== null && v !== undefined;
 }
 
-/** A base written over a token the parent holds more under; a re-seed far from the palette's anchor (ADR 0002 decision 11, Q378, Q465, Q323). */
+/** A base written over a token the parent holds more under; a re-seed far from the palette's anchor. */
 function checkBase(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx): void {
   const tn = tokenNode(n0);
   const sc = writtenAs(n0, c);
@@ -532,14 +531,14 @@ function checkBase(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx): 
 }
 
 /** Whether a child writes a new seed for a token: a bare value, or the token form with a base or a seed of its own. */
-/** The seed a value writes: a string, or a pair's first (default) side (Q851: a re-seeded pair keeps the parent's anchor as a plain seed does). */
+/** The seed a value writes: a string, or a pair's first (default) side (a re-seeded pair keeps the parent's anchor as a plain seed does). */
 const seedOf = (v: unknown): string | undefined => (typeof v === "string" ? v : Array.isArray(v) && typeof v[0] === "string" ? v[0] : undefined);
 function writesSeed(c: unknown, seedKey: string): boolean {
   if (!isPlain(c)) return seedOf(c) !== undefined;
   return seedOf(c["base"]) !== undefined || typeof c[seedKey] === "string";
 }
 /**
- * A palette re-seeded over its parent's keeps where the parent's seed sat (Q317, Q601): the merge writes the parent's first seed into the
+ * A palette re-seeded over its parent's keeps where the parent's seed sat: the merge writes the parent's first seed into the
  * seed's settings object under the slot's `seedKeep` key, once (a chain keeps the root's), unless the parent or the child sets it
  * already. It is data for the kind's generator; the merge reads no colour. `$replace` makes a new palette, so it keeps nothing.
  */
@@ -567,9 +566,9 @@ function keepSeed(n0: AnyNode, p: unknown, c: unknown, merged: unknown): unknown
 // ---- tokens: a bare value, a seed
 
 /**
- * A bare value or a [light, dark] pair over a token written in token form sets its `base` and keeps the rest (ADR 0002 decision 11); a single value over a pair keeps its second value.
+ * A bare value or a [light, dark] pair over a token written in token form sets its `base` and keeps the rest; a single value over a pair keeps its second value.
  * A slot with a seed key (a colour's `ladder`) keeps its form: a bare colour over `{ ladder: "#…" }` is the new seed there, so the
- * ladder's own settings stay (Q351).
+ * ladder's own settings stay.
  */
 function reseed(token: ObjNode, p: Dict, c: unknown): Dict {
   const out: Dict = clone(p);
@@ -915,7 +914,7 @@ function axisValues(axis: unknown): string[] {
 }
 
 /**
- * What a removed axis value leaves dangling: an axis value is a condition name, so like a removed state (ADR 0002 decision 11, Q467)
+ * What a removed axis value leaves dangling: an axis value is a condition name, so like a removed state
  * the entries of that component whose condition reads it are dropped with a note. `axes.size.sm: null` drops the entries on `size: "sm"`;
  * `axes.block: null` drops every entry on the axis `block`. A `has` or `within` read names the same component's axis (on another
  * instance or part of it), so it is a reader too and its entry goes.
@@ -972,7 +971,7 @@ export function mergeTheme(parent: object, child: object, options: MergeOptions)
   return mergeWith(parent, child, options, options.route);
 }
 
-/** The theme mode's name: the one with a `scheme`, else `theme` (ADR 0003 decision 1). */
+/** The theme mode's name: the one with a `scheme`, else `theme`. */
 function themeModeOf(t: Dict): string {
   if (isPlain(t["modes"])) for (const [k, e] of Object.entries(t["modes"])) if (isPlain(e) && e["scheme"] !== undefined) return k;
   return "theme";
@@ -992,7 +991,7 @@ function lengthOf(v: unknown): unknown {
 }
 /**
  * A scoped child, a brand or an island may not add, remove or change a container or a size: a `@container` threshold can't read a variable,
- * and the parent's rule would still apply between the two widths (Q456, Q466). A white-label child may (Q602): the readers of what it removes
+ * and the parent's rule would still apply between the two widths. A white-label child may: the readers of what it removes
  * are the removal rule's.
  */
 function containerSizes(parent: Dict, child: Dict, route: Exclude<Walk, undefined>, ctx: Ctx): void {
@@ -1024,8 +1023,8 @@ function pageWideNodes(n: AnyNode, path: Seg[], found: { node: AnyNode; path: Se
 }
 /**
  * An island or a `route: "mode"` child shares the page with its parent, and `@font-face` and the like are page-wide: it may add an entry but
- * not replace one it inherits (C59, Q488, Q502). Checked on the merged theme, so a whole-map `null` or `$replace` is read like any other
- * write. A removal changes nothing on the page (the parent still prints it): its own text (Q681). A white-label child may replace.
+ * not replace one it inherits. Checked on the merged theme, so a whole-map `null` or `$replace` is read like any other
+ * write. A removal changes nothing on the page (the parent still prints it): its own text. A white-label child may replace.
  */
 function pageWideEntries(root: AnyNode, parent: Dict, merged: Dict, ctx: Ctx): void {
   const found: { node: AnyNode; path: Seg[] }[] = [];
@@ -1047,7 +1046,7 @@ function pageWideEntries(root: AnyNode, parent: Dict, merged: Dict, ctx: Ctx): v
     }
   }
 }
-/** The additions of an unscoped child: one summary note, a note per path with a near name; under `additions: "error"` an error per path (Q463, Q500). */
+/** The additions of an unscoped child: one summary note, a note per path with a near name; under `additions: "error"` an error per path. */
 function reportAdditions(ctx: Ctx): void {
   const norm = (x: string): string => x.toLowerCase().replace(/[-_]/g, "");
   const nearTo = (a: { path: string; siblings: string[] }): string | undefined => {
@@ -1153,8 +1152,8 @@ const under = (prefix: string) => (m: Message): Message => ({ ...m, path: m.path
 /**
  * Every `brands` entry merged over its theme into that brand's full form, by the rules of a child: a value merges by path, a scale
  * into its full form, a mode entry cell by cell; a base the theme holds more under warns (`merge.hidden-base`), a seed nearest another
- * label than the palette's anchor warns, and a container size is an error (a brand may not change one, Q456). The messages are named
- * `brands.<name>.…`. An unscoped child inherits its parent's `brands` and they are merged here over the child's own values (Q461).
+ * label than the palette's anchor warns, and a container size is an error (a brand may not change one). The messages are named
+ * `brands.<name>.…`. An unscoped child inherits its parent's `brands` and they are merged here over the child's own values.
  */
 export function mergeBrands(theme: object, options: BrandsOptions): { brands: BrandMerge[]; messages: Message[] } {
   const T = theme as Dict;
@@ -1172,7 +1171,7 @@ export function mergeBrands(theme: object, options: BrandsOptions): { brands: Br
 }
 
 /**
- * The shape check of a merged theme with the full grammar: the `refine` rules `partial()` drops run here (ADR 0002 decision 11). With
+ * The shape check of a merged theme with the full grammar: the `refine` rules `partial()` drops run here. With
  * `from`, each message names the layer and says it was found after the merge.
  */
 export function checkMerged(theme: object, grammar: AnyNode, from?: { child: string; parent: string }): Message[] {
@@ -1197,7 +1196,7 @@ export interface ResolveOptions extends MergeOptions {
   load: (target: ExtendsTarget) => unknown | Promise<unknown>;
   /** The file the theme was read from: a relative `extends` path is resolved against its folder, so it is required for one. */
   file?: string;
-  /** The grammar of a JSON layer: given, a chain with a JSON layer is merged, checked and built with it (`grammar` is the TS one). A JSON theme and a TS theme build to one model (ADR 0001 decision 11). */
+  /** The grammar of a JSON layer: given, a chain with a JSON layer is merged, checked and built with it (`grammar` is the TS one). A JSON theme and a TS theme build to one model. */
   jsonGrammar?: AnyNode;
   /** The own theme is written as JSON (the JSON grammar, `"{path}"` aliases). */
   json?: boolean;

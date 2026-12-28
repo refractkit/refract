@@ -8,7 +8,7 @@ import { nearest } from "../schema/builder.js";
 import { name } from "./names.js";
 import { tokenPath } from "./values.js";
 
-/** The catalogue's families (ADR 0008). */
+/** The catalogue's families. */
 export const FAMILIES = ["spacing", "colors", "radii", "typography", "borders", "shadows", "opacity", "motion", "sizing", "layout", "interaction"] as const;
 const ENV = ["reduced-motion", "forced-colors", "more-contrast", "print", "rtl", "ltr"] as const;
 const ARIA_STATES = ["current", "selected", "expanded", "pressed"];
@@ -51,11 +51,11 @@ const properties = cssProperty();
 // a name inside the family's domain (`ink`, `fontSize: ["sm"]`) or a full path: which domain a family reads is the utilities hook's (M1.T3), so the reference pass resolves only a full path
 const path = reads("family-token", tokenPath("a token path", false));
 
-/** In a child theme a key may be `null`: it removes the parent's (Q420). */
+/** In a child theme a key may be `null`: it removes the parent's. */
 const orNullProps = (props: Record<string, Prop>): Record<string, Prop> =>
   Object.fromEntries(Object.entries(props).map(([k, p]) => [k, opt(choice([[{ type: "null" }, nil()], [{ else: true }, p.node.partial?.() ?? p.node]]))]));
 
-/** A mode in a family's `modes`: a value (`dark`), or `name=value` (`size=sm`), always allowed and needed when the bare value is also a breakpoint, a container size or another mode's value (Q417). */
+/** A mode in a family's `modes`: a value (`dark`), or `name=value` (`size=sm`), always allowed and needed when the bare value is also a breakpoint, a container size or another mode's value. */
 const modeRef = (() => {
   const n = name();
   return reads("mode-value", str({
@@ -113,7 +113,7 @@ const className = str({ what: "a class name", pattern: /^\S+$/, patternMsg: (v) 
 
 const EMPTY_UTILITIES: IssueText = { problem: "an empty utilities block", fix: "write utilities: true (the starter set), the families you want, or remove it", code: "shape.empty" };
 
-/** `utilities: true | { <family>?: true | null | Family, mixins?, keep? }`. A `tokens` map is keyed by a slot name (`fontSize`, as the ADR's example) or a domain name: which exist is the model's. */
+/** `utilities: true | { <family>?: true | null | Family, mixins?, keep? }`. A `tokens` map is keyed by a slot name (`fontSize`) or a domain name: which exist is the model's. */
 export const utilities = (): AnyNode => {
   const full = def("Utilities", () => {
     const fam = choice([[{ type: "boolean" }, lit(true, { msg: () => ({ problem: "a family of false is not a form", fix: "write true, the family's settings, null to remove it, or remove the key" }) })], [{ type: "null" }, nil()], [{ type: "object" }, family()]], { expect: "true, null or a family's settings" });

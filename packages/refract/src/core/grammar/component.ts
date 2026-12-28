@@ -47,7 +47,7 @@ const memo = <T>(make: (s: Source) => T): ((s: Source) => T) => {
   };
 };
 
-/** `css`: camelCase property → value; the list and function-valued properties are `css.ts`'s constants until the catalogue (M1.T3.S9). */
+/** `css`: camelCase property → value; the list and function-valued properties are `css.ts`'s constants until the catalogue. */
 export const declarations = memo((s) => def("Declarations", () => cssDeclarations(s, { what: "css declarations" })));
 
 const varKey = reads("var-def", str({
@@ -104,14 +104,14 @@ const setList = def("Sets", () => reads("mode", rec(name(), setValue, { what: "m
 
 type Content = Record<string, Prop>;
 /** A part's and a part's `when` entry's content. */
-/** `apply` (ADR 0004 decision 2, Q1014): utility names, space-separated, read against the catalogue after the tokens are known (`core/apply.ts`). */
+/** `apply`: utility names, space-separated, read against the catalogue after the tokens are known (`core/apply.ts`). */
 export const applyList = str({ what: "utility names", pattern: /\S/, patternMsg: () => ({ problem: "an empty apply", fix: 'write utility names ("px-md hover:bg-brand-700"), or remove it' }) });
 const partContent = memo((s): Content => ({ css: opt(declarations(s)), apply: opt(applyList), vars: opt(variables(s)), use: opt(useList), sets: opt(setList) }));
 /** A component mixin's. */
 const componentMixinContent = memo((s): Content => ({ css: opt(declarations(s)), apply: opt(applyList), vars: opt(variables(s)), use: opt(useList) }));
 /** A foundation mixin's. */
 const foundationMixinContent = memo((s): Content => ({ css: opt(declarations(s)), apply: opt(applyList), use: opt(useList) }));
-/** What a state or breakpoint block of a part holds: a part's content without `sets` (A0004.4). */
+/** What a state or breakpoint block of a part holds: a part's content without `sets`. */
 const partGroupContent = memo((s): Content => ({ css: opt(declarations(s)), apply: opt(applyList), vars: opt(variables(s)), use: opt(useList) }));
 /** A pseudo block's. */
 const pseudoContent = memo((s): Content => ({ css: opt(declarations(s)), apply: opt(applyList) }));
@@ -137,7 +137,7 @@ const element = def("Element", () =>
   ),
 );
 
-/** The pseudo-elements a `pseudo` block may name (Q400): a closed list. A range's thumb and track are not: each browser names them differently (`::-webkit-slider-thumb`, `::-moz-range-thumb`), so one rule cannot hold both; write them as `globals.elements` keys. */
+/** The pseudo-elements a `pseudo` block may name: a closed list. A range's thumb and track are not: each browser names them differently (`::-webkit-slider-thumb`, `::-moz-range-thumb`), so one rule cannot hold both; write them as `globals.elements` keys. */
 export const PSEUDOS = ["before", "after", "placeholder", "selection", "marker", "backdrop", "file-selector-button", "first-line", "first-letter"] as const;
 const pseudoKey = str({
   what: "a pseudo-element name",
@@ -155,7 +155,7 @@ const pseudoKey = str({
   },
 });
 
-/** Pseudo blocks: in a component (a part, a component mixin) their `when` takes `axis`; in a foundation mixin it doesn't (Q403). The names are keys (they complete); any other key gets the near-miss text. */
+/** Pseudo blocks: in a component (a part, a component mixin) their `when` takes `axis`; in a foundation mixin it doesn't. The names are keys (they complete); any other key gets the near-miss text. */
 const pseudoOf = (place: ConditionPlace) =>
   memo((s) =>
     def(`Pseudo${place.global ? "Global" : ""}${place.component ? "" : "NoAxis"}`, () => {
@@ -205,7 +205,7 @@ const partKeys = (s: Source): Content => ({
 });
 const PART_KEYS = ["use", "css", "apply", "vars", "sets", "element", "when", "pseudo", "instance", "states", "at", "container"] as const;
 
-/** A key on a part that is a state or a breakpoint is a slip for the group (A0004.4): the text names the group. */
+/** A key on a part that is a state or a breakpoint is a slip for the group: the text names the group. */
 const groupSlip = (k: string): IssueText | undefined =>
   (CORE_STATES as readonly string[]).includes(k)
     ? { problem: `${k} is a state, and states sit in a states group`, fix: `write states: { ${k}: { … } }` }
@@ -262,7 +262,7 @@ const valueKey = (() => {
   });
 })();
 
-/** What a key outside an axis value's content is a slip for (Q571): a state, a breakpoint, a declaration, or a part. */
+/** What a key outside an axis value's content is a slip for: a state, a breakpoint, a declaration, or a part. */
 const valueSlip = (k: string, v: unknown, element: boolean): IssueText => {
   const problem = `${JSON.stringify(k)} is not a key of an axis value`;
   if (k === "parts" && element) return { problem: "an element has no parts, so its axis values have no per-part content", fix: "write the content directly (css: { … }, states: { … })" };
@@ -278,7 +278,7 @@ const SETTING_OF: Readonly<Record<string, string>> = { default: "$default", part
 const NO_FALSE: IssueText = { problem: "an on/off axis has no false key: off is the default", fix: "write { true: { … } } alone; the off look is the part's own declaration" };
 const NO_ELEMENT_PART: IssueText = { problem: "a global element has no parts, so its axis has no carrier", fix: "remove it; the axis is carried by the element itself" };
 
-/** What a component's axis value holds beside its group content (Q441): `sets`, and a `when` whose entries may hold it. */
+/** What a component's axis value holds beside its group content: `sets`, and a `when` whose entries may hold it. */
 type ValueExtra = { sets: Prop; when: Prop };
 const axisNodes = memoBy((g: Groups, sfx: string, extra: ValueExtra | undefined) => {
   const element = sfx === "Element";
@@ -289,7 +289,7 @@ const axisNodes = memoBy((g: Groups, sfx: string, extra: ValueExtra | undefined)
     obj(entryProps, { what: "a part's block", where: `a part's block (keys: ${Object.keys(entryProps).join(", ")})`, refine: whenRules("part"), partialRefine: whenRules("part"), deny: MARK_ON_VALUE, tsDeny: [], minProps: { n: 1, msg: { problem: "an empty part block", fix: "write what applies (css: { … }), or remove it", code: "shape.empty" }, inPartial: false } }),
   );
   const partsMap = def(`AxisParts${sfx}`, () => rec(name(), partBlock, { kebabUnique: true, what: "part → content", where: "parts of an axis value" }));
-  /** One value's content (Q571): the place's group content, and `parts` holding per-part content. */
+  /** One value's content: the place's group content, and `parts` holding per-part content. */
   const value = def(`AxisValue${sfx}`, () =>
     obj(
       { ...entryProps, ...(!element && { parts: opt(partsMap) }) },
@@ -360,7 +360,7 @@ const axisName = name({ reserved: [RESERVED.axis] });
 const ROOT_FORM = ["css", "vars", "use", "when", "states", "at", "sets"];
 
 const keyList = (v: Record<string, unknown>) => Object.keys(v).filter((k) => !SETTINGS.includes(k));
-/** The rules across a value map's keys (A0004.1); runtime-only, the JSON Schema is looser. */
+/** The rules across a value map's keys; runtime-only, the JSON Schema is looser. */
 function valueMapRules(v: Record<string, unknown>): readonly RefineIssue[] {
   const out: RefineIssue[] = [];
   const keys = keyList(v);
@@ -394,7 +394,7 @@ function valueMapRules(v: Record<string, unknown>): readonly RefineIssue[] {
 }
 const EMPTY_VALUES_MAP: IssueText = { problem: "an axis with no values", fix: 'write its values (size: { sm: {}, md: {} }), or a list (["sm", "md"])', code: "shape.empty" };
 
-/** A component's axes: a value's content is a part's, `sets` included (Q441). */
+/** A component's axes: a value's content is a part's, `sets` included. */
 export const axes = memo((s) => axisNodes(partGroups(s), "", { sets: opt(setList), when: opt(whenList({ component: true }, partContent(s), "Part")) }));
 /** A global element's axes: a value's content is an element's. */
 export const elementAxes = (g: Groups): DefNode => axisNodes(g, "Element");
@@ -415,7 +415,7 @@ const parts = memo((s) =>
     rec(name(), part(s), { kebabUnique: true, what: "the parts", where: "parts", minProps: { n: 1, msg: { problem: "a component with no parts", fix: "write the parts (parts: { root: { … } }), or write the one-part shorthand", code: "shape.empty" }, inPartial: false } }),
   ),
 );
-/** A component with no `root` part: each axis names its carrier (Q450); one error per axis, naming the parts and showing the form. */
+/** A component with no `root` part: each axis names its carrier; one error per axis, naming the parts and showing the form. */
 function carrierRules(v: Record<string, unknown>): readonly RefineIssue[] {
   const parts = v["parts"] as Record<string, unknown> | undefined;
   const axs = v["axes"] as Record<string, unknown> | undefined;
@@ -549,11 +549,11 @@ const mixinBlock = (s: Source, kind: "foundation" | "component"): DefNode => {
 const foundationBlock = memo((s) => mixinBlock(s, "foundation"));
 const componentBlock = memo((s) => mixinBlock(s, "component"));
 
-/** A domain's `mixins` (A0004.3): foundation mixins, in groups. */
+/** A domain's `mixins`: foundation mixins, in groups. */
 export const foundationMixins = (s: Source): DefNode => foundationBlock(s);
 
 /**
- * The `components` block: `mixins` (component mixins) and the components by name. Q572: the generated type reads a component
+ * The `components` block: `mixins` (component mixins) and the components by name. the generated type reads a component
  * entry as `Component | ComponentMixinGroup` (a mixin may sit beside the components), so an editor inside a one-part component's
  * `states`, `at` or `pseudo` also offers the mixin keys. Accepted: the editor limit stays; the runtime check is exact.
  */

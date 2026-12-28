@@ -38,7 +38,7 @@ function sameProperty(v: Ref, own: { domain: string; name: string } | undefined)
 const round4 = (n: number): number => Number(n.toFixed(4));
 
 /**
- * 0.1's colour functions as 0.2's modifier list (ADR 0009 decision 5: "`darken`/`lighten`/`setL`/`rotateHue` → `shift`/`adjust`", "alpha 0–100 → 0–1"). `darken n` is `shift: -n`, `lighten n` `shift: n`,
+ * 0.1's colour functions as 0.2's modifier list ("`darken`/`lighten`/`setL`/`rotateHue` → `shift`/`adjust`", "alpha 0–100 → 0–1"). `darken n` is `shift: -n`, `lighten n` `shift: n`,
  * `setL l` `adjust: { l }`, `rotateHue h` `adjust: { h }`, `adjust` and its dials stay, `alpha p` (a percent in 0.1) is `alpha: p / 100`. Undefined for a function 0.1 did not have.
  */
 export function modifiers(list: unknown, acc: Acc): Dict[] | undefined {
@@ -103,7 +103,7 @@ export interface TableResult {
 }
 
 /**
- * A token's `modes` array of 0.1 as 0.2's table (ADR 0002 decision 5: "A token's mode values have one spelling: its `modes` table"). An entry is its value (`base`, or a reference with its functions), or
+ * A token's `modes` array of 0.1 as 0.2's table ("A token's mode values have one spelling: its `modes` table"). An entry is its value (`base`, or a reference with its functions), or
  * `{ base?, <extra>: … }` when it carries extras (`text`). Undefined when an entry is not one this reads (the token keeps its `modes` list, and it is listed).
  */
 export function modeTable(entries: unknown, valueOf: (v: unknown) => unknown, domain: string, name: string, acc: Acc, extraKeys: (k: string) => boolean): TableResult | undefined {
@@ -158,8 +158,8 @@ export interface WhenResult {
 }
 
 /**
- * A token's `responsive` list as `when` entries (ADR 0009 decision 5: "`responsive` → `when` entries with `at`"). An entry with a `variant` reads that variant (its path), one with a `target` is that child's;
- * `query: "max"` is `{ max }`, `min` the breakpoint from up, and the default (exact) the breakpoint's own window, `{ only }` (Q1263). An entry with an `orientation`, a `mode`, a scale of its own, or a field this does not read leaves the list as it is (undefined).
+ * A token's `responsive` list as `when` entries ("`responsive` → `when` entries with `at`"). An entry with a `variant` reads that variant (its path), one with a `target` is that child's;
+ * `query: "max"` is `{ max }`, `min` the breakpoint from up, and the default (exact) the breakpoint's own window, `{ only }`. An entry with an `orientation`, a `mode`, a scale of its own, or a field this does not read leaves the list as it is (undefined).
  */
 export function whenList(entries: unknown, valueOf: (v: unknown) => unknown, domain: string, name: string, acc: Acc): WhenResult | undefined {
   if (!Array.isArray(entries) || entries.length === 0) return undefined;

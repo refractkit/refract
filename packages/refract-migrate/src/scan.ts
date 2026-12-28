@@ -117,12 +117,12 @@ export interface ScanInput {
   names: ScanNames;
   /** 0.1's class prefix (`dt`), or `""`: the utility classes are `<prefix>-utilities-...`. */
   was: string;
-  /** 0.2's prefix: a printed class is `<prefix>-<name>` (ADR 0007 decision 4). */
+  /** 0.2's prefix: a printed class is `<prefix>-<name>`. */
   prefix: string;
   /** A target named its classes with `naming`: the classes the markup holds are not 0.1's default names. */
   customNaming: boolean;
   utilityNames: UtilityNames;
-  /** The recipe classes that are values of a grouped axis (Q1337). */
+  /** The recipe classes that are values of a grouped axis. */
   axisClasses?: readonly AxisClass[];
   /** The written theme. */
   raw: Dict;

@@ -595,7 +595,7 @@ function styleTexts(file: string, source: string): { use: string; declared: stri
   return { use, declared };
 }
 
-/** What a `var()` in a media query is told (Q1381, 8): a media query cannot read a variable. The breakpoint is named, with the theme's own width, only when the variable's name ends in one of the theme's breakpoints. */
+/** What a `var()` in a media query is told: a media query cannot read a variable. The breakpoint is named, with the theme's own width, only when the variable's name ends in one of the theme's breakpoints. */
 export function mediaFix(name: string, breakpoints: Readonly<Record<string, number>>): string {
   const bp = Object.keys(breakpoints).find((b) => name.endsWith(`-${b}`));
   return `a media query cannot read a variable; write the width${bp === undefined ? "" : ` (\`${bp}\` is ${breakpoints[bp]}px)`}, or use \`at\` / the \`${bp ?? ("md" in breakpoints || !Object.keys(breakpoints).length ? "md" : Object.keys(breakpoints)[0])}:\` prefix in the theme`;

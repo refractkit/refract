@@ -33,7 +33,7 @@ export interface PrintSettings {
 
 /**
  * A sub-kind's row (a base kind with limits and a unit): data, owned by the subsystem that has the slot. `subKind(row)` makes its `check` and `print`, and
- * `numberOptions(row)` the grammar's number case from the same row, so one row is one message source (Q628).
+ * `numberOptions(row)` the grammar's number case from the same row, so one row is one message source.
  */
 export interface SubKindData {
   readonly base: "number" | "length";
@@ -55,7 +55,7 @@ export interface SubKindData {
 export type { KindProblem } from "./subsystem.js";
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-/** `{ literal: "text" }`: the escape every kind takes (Q574); the text prints as written. */
+/** `{ literal: "text" }`: the escape every kind takes; the text prints as written. */
 export const escaped = (v: unknown): v is { literal: string } => isObj(v) && typeof v["literal"] === "string" && Object.keys(v).length === 1;
 /** The model's literal (`{ kind, value, unit?, from? }`). */
 type Typed = { kind: string; value?: unknown; unit?: string; text?: string; from?: "string" | "literal" };
@@ -104,7 +104,7 @@ export function numberOptions(d: SubKindData): NumOptions {
   };
 }
 
-/** Why a value is not a length (a number, a length string, a function, a keyword, CSS text, or the model's length), or undefined. `min` is the slot's lower bound for a bare number (Q631). */
+/** Why a value is not a length (a number, a length string, a function, a keyword, CSS text, or the model's length), or undefined. `min` is the slot's lower bound for a bare number. */
 export const REFUSED = (w: string): KindProblem => ({ problem: `${q(w)} is a keyword this value cannot be`, fix: 'write a length, or { var: "--x" } for a value set elsewhere' });
 /** The words of a written literal that holds up to four lengths, a slash and up to four more (`"50% / 10%"`): each is a length and none a refused keyword; the first problem, or undefined. */
 function multiProblem(text: string, refuses: readonly string[] | undefined): KindProblem | undefined | "no" {
@@ -179,7 +179,7 @@ function digits(n: number): string {
   const out = at <= 0 ? `0.${"0".repeat(-at)}${ds}` : at >= ds.length ? ds + "0".repeat(at - ds.length) : `${ds.slice(0, at)}.${ds.slice(at)}`;
   return (neg ? "-" : "") + out;
 }
-/** A converted number (px over `rootSize`): 4 places, and never zeroed when it is not 0. Only converted numbers round (Q634). */
+/** A converted number (px over `rootSize`): 4 places, and never zeroed when it is not 0. Only converted numbers round. */
 const converted = (n: number): string => digits(Math.round(n * 1e4) / 1e4 || n);
 
 /** A length number from `unit`: a px number converts to rem by `rootSize`; a zero keeps its unit (`0px`, as the borders example says). */
@@ -190,7 +190,7 @@ function lengthText(n: number, from: string, s: PrintSettings): string {
 
 /**
  * Prints a length: a bare number is px (or em in an em slot), converted to rem by `rootSize` in a `rem` slot (`base: 16` is `1rem`; with `rootSize: 10` it is
- * `1.6rem`); anything that came from a string (`from: "string"`), CSS text and `{ literal }` print as written, so only bare numbers convert (Q632).
+ * `1.6rem`); anything that came from a string (`from: "string"`), CSS text and `{ literal }` print as written, so only bare numbers convert.
  */
 export function printLength(v: unknown, s: PrintSettings = {}): string {
   if (escaped(v)) return v.literal;
@@ -226,7 +226,7 @@ export function printText(v: unknown): string {
 
 /**
  * The `check` and `print` of a sub-kind's row, to be spread into a subsystem's kind (`{ literal, ...subKind(row) }`). `check` returns the problem (the build
- * reports its text); `print` is not called by the build yet (M1.T3.S8 prints through it).
+ * reports its text); `print` is not called by the build yet (prints through it).
  */
 export function subKind(d: SubKindData): Pick<KindSpec, "base" | "check" | "print"> {
   return {
@@ -256,7 +256,7 @@ function nameProblem(name: string, tokenPath: string): KindProblem | undefined {
   return undefined;
 }
 
-/** The name a token of a `reference: "name"` kind prints (ADR 0008 d3, ADR 0005: `<prefix>-<name>`): a slot holding one token uses the slot's name (`animation.keyframes` is `keyframes`), else the path after the slot. */
+/** The name a token of a `reference: "name"` kind prints (`<prefix>-<name>`): a slot holding one token uses the slot's name (`animation.keyframes` is `keyframes`), else the path after the slot. */
 export function referenceNameProblem(tokenPath: string, prefix = ""): KindProblem | undefined {
   return prefix === "" ? nameProblem(nameOf(tokenPath), tokenPath) : undefined;
 }
@@ -308,7 +308,7 @@ export function cssNumberProblem(property: string): KindProblem | undefined {
 
 /**
  * A number in `css` for `property`: bare when the property is unitless, else in the unit `s.propertyUnits` gives it (the build reads it from the catalogue: a time is ms, a length its slot's unit; px by
- * default), rem converted by `rootSize`, rounded to 4 places when converted (Q634).
+ * default), rem converted by `rootSize`, rounded to 4 places when converted.
  */
 export function printCssNumber(property: string, n: number, s: PrintSettings = {}): string {
   const bad = cssNumberProblem(property);

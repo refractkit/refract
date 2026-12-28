@@ -50,7 +50,7 @@ export interface ThemeAudit {
   problems: Problem[];
   exempt: number;
   skipped: Skipped[];
-  /** An island (Q1094): audited on its own model, under its parent. */
+  /** An island: audited on its own model, under its parent. */
   island?: { parent: string; attribute: string };
   /** The error messages of a theme that did not build (the text form prints them; `--json` has them in the envelope's `messages`). */
   messages?: Message[];
@@ -72,7 +72,7 @@ export interface AuditOptions {
   stderr: { write(text: string): unknown };
 }
 
-/** What a pairing needs: WCAG 2 3:1 for large text and 4.5:1 for other text; APCA |Lc| 60 and 75 (Q1091). */
+/** What a pairing needs: WCAG 2 3:1 for large text and 4.5:1 for other text; APCA |Lc| 60 and 75. */
 export const LEVELS = { wcag2: { large: 3, normal: 4.5 }, apca: { large: 60, normal: 75 } } as const;
 /** Large text: 24px, or 18.66px (14pt) when bold (weight 700). */
 export const LARGE = { px: 24, boldPx: 18.66, bold: 700 } as const;

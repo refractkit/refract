@@ -39,7 +39,7 @@ function own(model: ThemeModel): ThemeModel {
 export const entries = (model: ThemeModel, part: string): PartEntry[] => q.entries(own(model), part);
 /** Filter entries by a context and merge them in order: the winning expression and source per property, before values. */
 export const mergeEntries = (model: ThemeModel, part: string, list: readonly PartEntry[], context: PartContext) => q.mergeEntries(own(model), part, list, context);
-/** A part's winning declarations in a context: typed values with their sources; inherited properties come from the ancestor parts (a part sits in its root). A winner that reads a token carries it as `token: { path, when }` (Q1095), the shape `checks` uses. */
+/** A part's winning declarations in a context: typed values with their sources; inherited properties come from the ancestor parts (a part sits in its root). A winner that reads a token carries it as `token: { path, when }`, the shape `checks` uses. */
 export const resolve = (model: ThemeModel, part: string, context?: PartContext) => q.resolve(own(model), part, context, tokenOf);
 /** Every context a part distinguishes: each combination of what its rules read, one per distinct set of holding rules, times the modes. */
 export const contexts = (model: ThemeModel, part: string) => q.contexts(own(model), part);
@@ -47,7 +47,7 @@ export const contexts = (model: ThemeModel, part: string) => q.contexts(own(mode
 export const uncovered = (model: ThemeModel, part: string) => q.uncovered(own(model), part);
 /** Every text/background pairing of every part in every context: WCAG 2 ratio and APCA Lc, with sources. */
 export const checks = (model: ThemeModel) => checksMod.checks(own(model));
-/** `checks`, and the pairings it could not measure, each with its reason: `{ rows, skipped }` (Q1093). */
+/** `checks`, and the pairings it could not measure, each with its reason: `{ rows, skipped }`. */
 export const checksReport = (model: ThemeModel) => report(own(model));
 /** The pairings of one part (all its contexts, or the ones given). */
 export const checksOf = (model: ThemeModel, part: string, list?: readonly PartContext[]) => checksMod.checksOf(own(model), part, list);
@@ -85,7 +85,7 @@ export const colourHex = (colour: import("./core/colour/convert.js").ColourValue
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
  */
 export { tokenCells } from "./core/query/library.js";
-/** One token slot of the published table `@refractkit/core/slots.json` (`{ version: 1, slots: SlotRow[] }`): path, kind, unit, strong `hints` and `weak` hints (ADR 0008). A type only: the table is data a tool imports itself. */
+/** One token slot of the published table `@refractkit/core/slots.json` (`{ version: 1, slots: SlotRow[] }`): path, kind, unit, strong `hints` and `weak` hints. A type only: the table is data a tool imports itself. */
 export type { SlotRow } from "./core/slot-rows.js";
 /** The names the grammar reserves for a token or a child in a domain (`base`, `default`, `at`, `unit`, `ref`, `ratio`, `px`…), and the one only a colour's child reserves (`on`): an importer writes them with a trailing `_`. @experimental */
 export { COLOUR_CHILD_NAMES, RESERVED_TOKEN_NAMES } from "./core/grammar/reserved-names.js";

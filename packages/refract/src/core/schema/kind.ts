@@ -2,7 +2,7 @@ import { atomic, choice, def } from "./builder.js";
 import type { Case, ChoiceOptions, DefNode, SchemaNode } from "./builder.js";
 
 /**
- * A value kind (A0002 decisions 5 and 6): a name, its ordered cases and its atomic `def` node. The caller orders the
+ * A value kind (A0002): a name, its ordered cases and its atomic `def` node. The caller orders the
  * cases: scalar cases, then the shared cases (references, `join`, …), then extra structured cases. A slot picks a
  * kind by name; there is no registry here (the subsystems register their kinds). `T` is the type of the data the
  * kind accepts, written by the caller (the cases are a runtime table, so it can't be inferred from them).

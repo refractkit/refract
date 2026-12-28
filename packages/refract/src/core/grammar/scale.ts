@@ -60,7 +60,7 @@ const pinLength = def("ScalePinLength", () =>
     patternMsg: pinProblem,
   }),
 );
-/** `at`: step → the literal the step is pinned to (a number of px, or a px/rem/em length; any other kind, a number), or `null` to take a parent's pin away. No reference, no function (Q1175, Q1187, Q1188). */
+/** `at`: step → the literal the step is pinned to (a number of px, or a px/rem/em length; any other kind, a number), or `null` to take a parent's pin away. No reference, no function. */
 const pins = (length: boolean, r?: Rounding): DefNode =>
   def(length ? "LengthScalePins" : `${r?.id ?? ""}ScalePins`, () =>
     rec(
@@ -115,7 +115,7 @@ const params = (length: boolean, r?: Rounding): DefNode =>
 
 /**
  * The step names a scale makes: a ratio or named ratio makes the default six; a parameter object its `steps` (modular, default six) or the
- * `factors` keys (multiples); any other object is the factor map (A0002.9).
+ * `factors` keys (multiples); any other object is the factor map.
  */
 function scaleNames(d: unknown, from: GeneratorFrom): GeneratedNames {
   const steps = ((): string[] => {

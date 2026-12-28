@@ -17,7 +17,7 @@ import { longhandsOf, overlaps } from "./longhands.js";
 import { maxKeyBound } from "../grammar/width-key.js";
 
 type Dict = Record<string, unknown>;
-/** A deep copy of plain data (no structuredClone: the build runs in an empty context, step 96b). */
+/** A deep copy of plain data (no structuredClone: the build runs in an empty context). */
 const clone = <T>(v: T): T => (Array.isArray(v) ? (v.map(clone) as T) : isPlain(v) ? (Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clone(x)])) as T) : v);
 const asList = (v: unknown): unknown[] => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 

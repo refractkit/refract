@@ -1,6 +1,6 @@
 // The shapes `migrate` works with (step 215a): the report item of step 203 §3 (plus `check` and `unmigrated`, Q1179), the context a pass reads and writes, and the pass itself.
 
-/** The fixed word list of 203 §3, plus `check` (an error of core's check of the written theme) `unmigrated` (a 0.1 key `carry` copied because no pass handled it yet), Q1179, and `dropped` (a 0.1 setting 0.2 has no form for, with the fix: a decision, not a later release; step 220b). */
+/** The fixed word list, plus `check` (an error of core's check of the written theme) `unmigrated` (a 0.1 key `carry` copied because no pass handled it yet), and `dropped` (a 0.1 setting 0.2 has no form for, with the fix: a decision, not a later release). */
 export const ITEM_KINDS = [
   "overlap",
   "changed-winner",
@@ -35,7 +35,7 @@ export interface ReportItem {
   fix: string;
   /** The entries a decision moves, listed under it. */
   entries: string[];
-  /** A call site's line of code (the scan, step 223b): the report prints it under the row's words, which it prints once. */
+  /** A call site's line of code: the report prints it under the row's words, which it prints once. */
   snippet?: string;
   /** The row a scan match belongs to: the report prints these words once above its matches. */
   group?: { was: string; now: string };
@@ -46,22 +46,22 @@ export interface ReportItem {
 /** A colour whose value changed by more than `--delta-e` (215b and later fill the table). */
 export interface ColourChange {
   token: string;
-  /** `default`, or `<modifier>=<context>` joined by `,` (203 §1). */
+  /** `default`, or `<modifier>=<context>` joined by `,`. */
   cell: string;
   from: string;
   to: string;
   deltaE: number;
-  /** The exact cell of the 0.2 theme that pins the 0.1 colour (Q1205): `colors.brand.modes.theme.dark.ladder.at.500`. */
+  /** The exact cell of the 0.2 theme that pins the 0.1 colour: `colors.brand.modes.theme.dark.ladder.at.500`. */
   pin?: string;
 }
 
-/** One token the 0.2 theme no longer holds: a 0.1 named tone nothing reads (Q1206). `names` are the CSS variables 0.1 printed for it. */
+/** One token the 0.2 theme no longer holds: a 0.1 named tone nothing reads. `names` are the CSS variables 0.1 printed for it. */
 export interface Dropped {
   token: string;
   names: string[];
 }
 
-/** One component's entry of the axis map: only the eight fixed keys (ADR 0009 decision 5, Q1180); `axes.ts` says what each holds. */
+/** One component's entry of the axis map: only the eight fixed keys; `axes.ts` says what each holds. */
 export interface ComponentAxes {
   axes?: Record<string, string[]>;
   root?: string;
@@ -92,7 +92,7 @@ export interface AxisClass {
   /** The 0.2 part the attribute sits on. */
   part: string;
 }
-/** What the utilities pass learned that `keep` names need (step 222b): each state's 0.2 name, the theme's breakpoints and containers, and how many classes 0.1 made. */
+/** What the utilities pass learned that `keep` names need: each state's 0.2 name, the theme's breakpoints and containers, and how many classes 0.1 made. */
 export interface UtilityNames {
   states: Record<string, UtilityState>;
   breakpoints: string[];
@@ -111,13 +111,13 @@ export interface Ctx {
   readonly deltaE: number;
   /** `shadesFollowModes: true` in the build config the theme came with (0.1's generated shades then follow a mode's seed). */
   readonly shadesFollowModes: boolean;
-  /** `--keep-tones`: every 0.1 named tone is written, read or not (Q1206). */
+  /** `--keep-tones`: every 0.1 named tone is written, read or not. */
   readonly keepTones: boolean;
-  /** The theme is a child (`extendTheme(parent, ...patches)`, Q1231): it holds only the patches, so what the parent supplies (the default breakpoints) is not written again. */
+  /** The theme is a child (`extendTheme(parent, ...patches)`): it holds only the patches, so what the parent supplies (the default breakpoints) is not written again. */
   readonly child: boolean;
   /** Filled by the utilities pass: what a `keep` name needs to be rewritten. */
   readonly utilityNames: UtilityNames;
-  /** Filled by the components pass: the 0.1 class of each recipe that is a value of a grouped axis (Q1337), for the classes map. */
+  /** Filled by the components pass: the 0.1 class of each recipe that is a value of a grouped axis, for the classes map. */
   readonly axisClasses: AxisClass[];
   readonly readded?: string[][];
   /** The loaded 0.2 parent of a child, when it is known. */
@@ -136,9 +136,9 @@ export interface Ctx {
   claimedBelow(path: readonly Segment[]): boolean;
   /** Adds a decision to the report. `from` is the 0.1 path the source line is taken from (default: the 0.1 path the 0.2 path was written from). */
   item(item: { kind: ItemKind; path: readonly Segment[] | string; what: string; fix: string; entries?: readonly string[]; from?: readonly Segment[] }): void;
-  /** Counts one mechanical rewrite of the given kind (ADR 0009's rewrite kinds), `n` times. */
+  /** Counts one mechanical rewrite of the given kind, `n` times. */
   rewrite(kind: string, n?: number): void;
-  /** Hands the winner comparison (223a, Q1280) what it needs of one component: 0.1's rules as read, and the axes. */
+  /** Hands the winner comparison (223a) what it needs of one component: 0.1's rules as read, and the axes. */
   plan(plan: WinnerPlan): void;
   /** Adds a row to the colour table. */
   colour(row: ColourChange): void;
@@ -153,7 +153,7 @@ export interface Ctx {
   edit(path: readonly Segment[], value: unknown): void;
 }
 
-/** One 0.1 rule as `components` read it (a snapshot of one entry or base before hoisting and merging), for the winner comparison of step 223a. */
+/** One 0.1 rule as `components` read it (a snapshot of one entry or base before hoisting and merging), for the winner comparison. */
 export interface PlanRule {
   /** The 0.2 part it landed on. */
   part: string;
@@ -181,7 +181,7 @@ export interface WinnerPlan {
   /** recipe (its place) → axis → axis value → the variant's place among the recipe's variants (0.1 printed one class per variant). */
   variants: Record<number, Record<string, Record<string, number>>>;
   rules: PlanRule[];
-  /** The parts that are the parent's layer on a nested component's root (the map's `instances`): part → child component (step 241). */
+  /** The parts that are the parent's layer on a nested component's root (the map's `instances`): part → child component. */
   instances?: Record<string, string>;
   /** Why the comparison does not run for this component (a child's patch), said in the report. */
   skipped?: string;

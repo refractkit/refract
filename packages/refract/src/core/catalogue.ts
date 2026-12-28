@@ -59,7 +59,7 @@ export function mergeCatalogue(all: readonly Subsystem[]): Catalogue {
 }
 
 /**
- * What an override string names (ADR 0008 decision 3, ADR 0007 decision 7; `has` says whether a token path exists). A bare name is a token of the property's first default domain, else a keyword of the property
+ * What an override string names (`has` says whether a token path exists). A bare name is a token of the property's first default domain, else a keyword of the property
  * (`margin: "auto"`). A dotted name is tried relative to that domain, then as a full path; both existing is an error. A property whose shorts read different domains (`filter`) takes full paths only.
  */
 export function resolveOverride(catalogue: Catalogue, property: string, text: string, has: (path: string) => boolean): { path: string } | { keyword: string } | { error: string } {

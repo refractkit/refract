@@ -206,7 +206,7 @@ const FIXES = (withProfile: boolean): Record<string, string> => ({
   "no $type": "DTCG 2025.10 has no type for this value (a keyword, css text, a steps() or linear() easing, a stroke style of none, hidden or auto, a list of transitions or gradients); write one it has",
 });
 
-/** Every kind: the capability list core checks a token's kind against (`includes`). The adapter prints what DTCG has a type for and leaves the rest out with `no $type`, a kind another package registers included (Q1118), so no kind fails the instance. */
+/** Every kind: the capability list core checks a token's kind against (`includes`). The adapter prints what DTCG has a type for and leaves the rest out with `no $type`, a kind another package registers included, so no kind fails the instance. */
 class EveryKind extends Array<string> {
   override includes(): boolean {
     return true;

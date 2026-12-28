@@ -50,7 +50,7 @@ export const structures: StructuresHook = (slice, ctx) => {
   const bps = ctx.breakpoints;
   const px = (n: string): number | undefined => bps.find((b) => b.name === n)?.px;
   const err = (path: string, problem: string, fix: string): void => ctx.report(message("build.structure-max-width", path, problem, fix));
-  /** One owner: `add` puts its rules; same-condition puts are one rule; the rules are sorted into A0004.7's order. */
+  /** One owner: `add` puts its rules; same-condition puts are one rule; the rules are sorted into the printed order. */
   const own = (path: string, src: string, add: (put: Put) => void, responsive?: readonly string[]): void => {
     const m = new Map<string, { c: Condition; d: Declaration[]; source: string }>();
     add((c, d, source) => {
@@ -158,7 +158,7 @@ export const structures: StructuresHook = (slice, ctx) => {
   return out;
 };
 
-/** A component whose anchor class prints as a structure's (`row`, `col`, `container`, `stack-<name>`, `grid-<name>`; ADR 0005 decision 8): both rules would print on one class. `name.clash`, at the component. */
+/** A component whose anchor class prints as a structure's (`row`, `col`, `container`, `stack-<name>`, `grid-<name>`): both rules would print on one class. `name.clash`, at the component. */
 export function structureClash(query: CheckQuery): Message[] {
   if (query.brand !== undefined) return [];
   const anchors = new Map<string, string>();

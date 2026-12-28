@@ -145,7 +145,7 @@ const SHORTHANDS: Record<string, { name: string; kind: string }[]> = {
 };
 const px = (n: number): string => `${Math.round(n * 1e4) / 1e4}px`;
 
-/** A model value as CSS text; a structured value (a shadow) is spelled by `spellShadow`. A time is held in ms (ADR 0008 decision 3): a number on a duration or a delay is milliseconds. */
+/** A model value as CSS text; a structured value (a shadow) is spelled by `spellShadow`. A time is held in ms: a number on a duration or a delay is milliseconds. */
 function spellOf(core: Core, v: unknown, property: string): string | undefined {
   const x = v as { kind: string; value?: unknown; unit?: string; text?: string };
   if (x.kind === "length" && typeof x.value === "number") return `${x.value}${x.unit ?? ""}`;

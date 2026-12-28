@@ -19,14 +19,14 @@ export interface StrategyRule {
   readonly part: string;
   readonly selectors: readonly PrintedSelector[];
   readonly rule: Rule;
-  /** Set on a derived forced-colors fix (A0004.7): an `edge` (a transparent outline where a background has no border) or a focus `ring`; absent on the theme's own rules. */
+  /** Set on a derived forced-colors fix: an `edge` (a transparent outline where a background has no border) or a focus `ring`; absent on the theme's own rules. */
   readonly derived?: "edge" | "ring";
 }
 export interface StrategyResult {
   readonly rules: readonly StrategyRule[];
-  /** Each part (`button.root`, as `core.parts` lists them) → the class string its element carries; axis values never change it (they are attributes, ADR 0005). */
+  /** Each part (`button.root`, as `core.parts` lists them) → the class string its element carries; axis values never change it (they are attributes). */
   readonly classMap: Readonly<Record<string, string>>;
-  /** The rules left out because their selector cannot be written yet (a state the context's vocabulary lacks, Q949), each with why: the printer reports them and prints the rest. */
+  /** The rules left out because their selector cannot be written yet (a state the context's vocabulary lacks), each with why: the printer reports them and prints the rest. */
   readonly skipped: readonly { readonly rule: Rule; readonly why: string }[];
 }
 
@@ -34,11 +34,11 @@ const A11Y = new Set(["reduced-motion", "motion-safe", "forced-colors", "more-co
 const a11y = (r: Rule): boolean => (r.condition.env ?? []).some((e) => typeof e === "string" && A11Y.has(e));
 
 /**
- * The one leaf layer of a rule (ADR 0007 decision 6, ADR 0004 decision 7), for every rule kind a CSS printer writes:
+ * The one leaf layer of a rule, for every rule kind a CSS printer writes:
  * - a component part: `refract.env.parts` for an accessibility env (`dir` and `print` sort in their band), else its band's `instances` for an instance part (`context.instances`), else its band's `parts`;
- * - a structure (owner kind `structural`, ADR 0005 decision 8): like a part, in `refract.<band>.parts`;
+ * - a structure (owner kind `structural`): like a part, in `refract.<band>.parts`;
  * - a global: the reset in `refract.reset`, the reduced-motion floor in `refract.env.floor`, an element's (or `themeSurface`'s) accessibility entry in `refract.env.globals`, the rest in `refract.globals.rules`.
- * A mixin's rule has none: it prints folded into the parts that use it (`compose`). Scoped islands' rules (`<band>.scopes.dN`) are T6.S5's.
+ * A mixin's rule has none: it prints folded into the parts that use it (`compose`). Scoped islands' rules (`<band>.scopes.dN`) are printed by the islands' own file.
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
  */
 export function layerOf(r: Rule, model: ThemeModel): string {
@@ -56,7 +56,7 @@ export function layerOf(r: Rule, model: ThemeModel): string {
 }
 
 /**
- * The build-time check of ADR 0007 decision 6 (P2): every printed rule sits in a leaf layer of the statement, never in one that has sub-layers (a layer's own rules beat its sub-layers whatever the
+ * The build-time check: every printed rule sits in a leaf layer of the statement, never in one that has sub-layers (a layer's own rules beat its sub-layers whatever the
  * statement says) and never in a name the statement lacks. Throws on the first rule that does, naming it and the layer.
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
  */
@@ -82,7 +82,7 @@ function varsFirst(r: Rule): Rule {
 export type StrategyContext = Pick<PrintContext, "prefix"> & Partial<Pick<PrintContext, "rootSize" | "options">>;
 
 /**
- * The derived forced-colors fixes in print order within `refract.env.parts` (A0004.7, A0007.6): the rules are sorted with the entries of the theme (a fix before an own `forced-colors` entry of its situation,
+ * The derived forced-colors fixes in print order within `refract.env.parts`: the rules are sorted with the entries of the theme (a fix before an own `forced-colors` entry of its situation,
  * so the own colour comes after), the edge fixes move before the first `forced-colors` rule, the rings keep their place, and fixes with one body and one wrapper share a selector list.
  */
 function withForcedColors(model: ThemeModel, core: Core, composed: readonly Rule[], ctx: StrategyContext, skipped: { rule: Rule; why: string }[]): StrategyRule[] {
@@ -113,7 +113,7 @@ function withForcedColors(model: ThemeModel, core: Core, composed: readonly Rule
   return out;
 }
 
-/** Each part (`button.root`) → the class string its element carries in a strategy: under `composed` the anchor alone (ADR 0007 decision 1). The manifest's `className` (ADR 0005 decision 3). */
+/** Each part (`button.root`) → the class string its element carries in a strategy: under `composed` the anchor alone. The manifest's `className`. */
 export function classMapOf(model: ThemeModel, core: Core, prefix: string): Record<string, string> {
   return Object.fromEntries(core.parts(model).map((p) => [p, className(p.slice(0, p.indexOf(".")), { prefix, part: p.slice(p.indexOf(".") + 1) })]));
 }
@@ -123,8 +123,8 @@ export function strategyResult(model: ThemeModel, core: Core, ctx: StrategyConte
 }
 
 /**
- * The strategy result for `files: "components"` (M1.T6.S6): the rules composed once, then partitioned by owner path, each component's part rules run through the strategy alone, so what is derived from
- * them (a forced-colors fix) and grouped (one body, one selector list) stays within the component (step 159 E12). One entry per component of `core.parts`, in its order; the `classMap` is shared.
+ * The strategy result for `files: "components"`: the rules composed once, then partitioned by owner path, each component's part rules run through the strategy alone, so what is derived from
+ * them (a forced-colors fix) and grouped (one body, one selector list) stays within the component. One entry per component of `core.parts`, in its order; the `classMap` is shared.
  * With `split` false it is one entry (`component: undefined`) holding everything.
  */
 export function strategySplit(model: ThemeModel, core: Core, ctx: StrategyContext, strategy: "composed" | "atomic" = "composed", split = true, extra: readonly string[] = []): { component: string | undefined; result: StrategyResult }[] {
@@ -156,8 +156,8 @@ export function strategySplit(model: ThemeModel, core: Core, ctx: StrategyContex
 const cmpText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * The composed part rules as `StrategyRule`s in print order (Q940; the order `strategyResult` documents), whatever order `composed` comes in: rules the cascade keys leave tied print in identity
- * order (ADR 0004 decision 7, question 139: it fixes only the bytes): the part's place in `core.parts` (owner path, then part), then `Rule.order`, then the rule's source path. Each layer is checked
+ * The composed part rules as `StrategyRule`s in print order (the order `strategyResult` documents), whatever order `composed` comes in: rules the cascade keys leave tied print in identity
+ * order (question 139: it fixes only the bytes): the part's place in `core.parts` (owner path, then part), then `Rule.order`, then the rule's source path. Each layer is checked
  * (`checkLayers`). Internal: `strategyResult` calls it; exported for the identity-order test.
  * @internal
  */

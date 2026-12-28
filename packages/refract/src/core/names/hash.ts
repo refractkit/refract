@@ -1,6 +1,6 @@
 // The hash of a global element's mode variable (ADR 0002 decision 13; conventions C27-C29). Kept out of `index.ts`: it is core's own, not part of the adapter-facing naming helpers.
 
-/** C28 (ADR 0002 decision 13): FNV-1a 64-bit over the UTF-8 bytes (BigInt, no dependency), reduced mod 36^12, base 36, left-padded with `0` to 12 characters. */
+/** C28: FNV-1a 64-bit over the UTF-8 bytes (BigInt, no dependency), reduced mod 36^12, base 36, left-padded with `0` to 12 characters. */
 export const hash12 = (input: string): string => {
   // BigInt is a runtime global of every supported engine; the type libraries of the no-node build do not name it
   /* eslint-disable @typescript-eslint/no-explicit-any */

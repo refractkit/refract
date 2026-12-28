@@ -24,13 +24,13 @@ export interface Printed {
   markup?: { classes?: Readonly<Record<string, string>>; scopes?: Readonly<Record<string, string>> };
 }
 
-/** The class side's one writer (ADR 0005 decision 1, Q261): the instance that uses the css adapter when it prints the parts' class strings, else the first instance, in config order, that does (a CSS-family adapter), else the first with a `markup` hook. */
+/** The class side's one writer: the instance that uses the css adapter when it prints the parts' class strings, else the first instance, in config order, that does (a CSS-family adapter), else the first with a `markup` hook. */
 export const classWriter = (printed: readonly Printed[]): Printed | undefined =>
   printed.find((p) => p.instance.use === "css" && p.markup?.classes !== undefined) ?? printed.find((p) => p.markup?.classes !== undefined) ?? printed.find((p) => p.markup !== undefined);
 
 const unit = (px: number, u: string): string => (u === "px" ? `${px}px` : `${px / 16}${u}`);
 const query = (b: { feature: string; value: string }): string => `(${b.feature}: ${b.value})`;
-/** A mode's entry: the values, the default and the keys of `bind` and `scheme` in the spelling the attribute and the toggles print (kebab: `high-contrast`, Q962); an on/off mode as the JSON printer has it (Q963). */
+/** A mode's entry: the values, the default and the keys of `bind` and `scheme` in the spelling the attribute and the toggles print (kebab: `high-contrast`); an on/off mode as the JSON printer has it. */
 const mode = (name: string, m: ModeInfo, prefix: string): Dict => {
   const attribute = modeAttributeName(name, { prefix });
   if (m.kind === "onOff") return { attribute, values: [false, true], default: false, ...(m.bind !== undefined && { bind: { true: query(m.bind) } }) };
@@ -43,11 +43,11 @@ const container = (c: Container, prefix: string, rootSize: number): Dict => ({
   sizes: Object.fromEntries(Object.entries(c.sizes).map(([k, v]) => [k, v.unit === "px" ? v.value : v.value * rootSize])),
 });
 
-/** The containers in the order a container refinement ranks them (Q433), else as written. */
+/** The containers in the order a container refinement ranks them, else as written. */
 const inOrder = (all: readonly Container[], order: readonly string[] | undefined): Container[] => (order === undefined ? [...all] : order.flatMap((n) => all.filter((k) => k.name === n)));
 
 /**
- * Every variable the build prints that is not a token (Q1096, ADR 0011 decision 9): the generated part variables (`--_<prefix>-<component>-<part>-<property>[-<condition>]`, owner: the part, the property as written, the condition and the modes
+ * Every variable the build prints that is not a token: the generated part variables (`--_<prefix>-<component>-<part>-<property>[-<condition>]`, owner: the part, the property as written, the condition and the modes
  * the cells read), the component-local and mixin variables (`--df-button-gap`; owner: its path and the token it reads when it is a reference) and the private padding properties of the padded modes (`--df-_pad-size-1`; owner: the mode). A name a
  * printer would not spell (a condition with no name characters) is left out. Empty when the theme has none; the key is then absent.
  */
@@ -88,8 +88,8 @@ export function variablesOf(model: ThemeModel, prefix: string): Dict[] {
   return out;
 }
 
-/** The manifest of one theme (ADR 0005): the keys in the order the golden has them. */
-/** `named`: whether a kind's references print its name, so its tokens print no variable (`reference: "name"`, ADR 0008 d3): `variable: null`. */
+/** The manifest of one theme: the keys in the order the golden has them. */
+/** `named`: whether a kind's references print its name, so its tokens print no variable (`reference: "name"`): `variable: null`. */
 export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: ResolvedTheme, printed: readonly Printed[], named: (kind: string) => boolean, raw: Dict = {}, varies?: Map<string, Record<string, string[]>>, namespaces: Readonly<Record<string, string>> = {}, islands: readonly { name: string; model: ThemeModel }[] = [], trimmed: ReadonlySet<string> | null = null): Dict {
   const prefix = config.prefix;
   const c = model.context;

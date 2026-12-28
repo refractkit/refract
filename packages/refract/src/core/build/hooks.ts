@@ -57,14 +57,14 @@ export interface HookEnv {
   context: Context;
   /** The default unit of the length slots (`unitDefaults`), for the walk a hook asks for. */
   units: Readonly<Record<string, string>>;
-  /** The paths a later layer of the theme wrote that the layer under it lacked (a child's or a brand's `colors.brand-complement`): over a token a generator makes at that path, the written one wins and takes the generated one's generators it does not write (A0002.11, Q669). */
+  /** The paths a later layer of the theme wrote that the layer under it lacked (a child's or a brand's `colors.brand-complement`): over a token a generator makes at that path, the written one wins and takes the generated one's generators it does not write. */
   fresh?: ReadonlySet<string>;
 }
 
 const inDomain = (key: string, path: string): boolean => path === key || path.startsWith(`${key}.`);
 const domainOf = (path: string): string => path.split(".")[0]!;
 
-/** The kinds of value a `tokens` hook or a generator may make: literals, references, `var()` and external values (the default walk makes them), derivations and structured values (ADR 0008 decision 3). */
+/** The kinds of value a `tokens` hook or a generator may make: literals, references, `var()` and external values (the default walk makes them), derivations and structured values. */
 const VALUE_KINDS: ReadonlySet<string> = new Set(["literal", "ref", "var", "external", "derive", "struct"]);
 
 /** The context a hook gets. `walk` and `report` are the only functions on it. */
@@ -125,7 +125,7 @@ export const tokenNames = (tokens: readonly Token[], prefix = "", namespaces: Re
 /** The toggles of the mode registry as printed names (an on/off mode's `on` and `off`; a values mode's every value). */
 export const toggleNames = (modes: Context["modes"], prefix = ""): PrintedName[] =>
   Object.entries(modes).flatMap(([mode, info]) => (info.kind === "onOff" ? ["on", "off"] : info.values).map((v) => ({ name: toggleName(mode, v, { prefix }), source: `${mode}.${v}`, kind: "toggle" as const })));
-/** The padding properties a mode may print (`--<prefix>-_pad-<mode>-<k>`, k up to the last index), for every mode that is not `pad: false`: whether a mode is padded is decided later, so the check reserves the names it could take (ADR 0003 decision 4). */
+/** The padding properties a mode may print (`--<prefix>-_pad-<mode>-<k>`, k up to the last index), for every mode that is not `pad: false`: whether a mode is padded is decided later, so the check reserves the names it could take. */
 export const padNames = (modes: Context["modes"], prefix = ""): PrintedName[] =>
   Object.entries(modes)
     .filter(([, info]) => info.pad !== false)
@@ -145,7 +145,7 @@ export const localVarNames = (model: ThemeModel, prefix = ""): PrintedName[] => 
     }
   return out;
 };
-/** The clashes a component-local or mixin variable adds to the tokens' (ADR 0001: two names that print the same are a build error, in every kind of name): the token-only groups are reported at the tokens stage already. */
+/** The clashes a component-local or mixin variable adds to the tokens' (two names that print the same are a build error, in every kind of name): the token-only groups are reported at the tokens stage already. */
 export function checkLocalVarNames(model: ThemeModel, prefix: string, namespaces: Readonly<Record<string, string>>, named: (kind: string) => boolean): Message[] {
   const tokens = tokenNames(model.tokens, prefix, namespaces, named);
   const vars = localVarNames(model, prefix);
@@ -156,7 +156,7 @@ export function checkLocalVarNames(model: ThemeModel, prefix: string, namespaces
 }
 
 /**
- * One uniqueness pass over every printed name the model defines (C26, Q737, Q763): a group is two or more names that print one spelling (compared case-folded, `_` read as `-`, as Sass does) or share a
+ * One uniqueness pass over every printed name the model defines: a group is two or more names that print one spelling (compared case-folded, `_` read as `-`, as Sass does) or share a
  * per-segment kebab form of the authored path (`a.iconButton` and `a.icon-button`; dot-joined, so a path of two segments never meets one segment). One `name.clash` per group, naming every member in
  * its own spelling. The token a generator that has `clash` words made speaks for a token-only clash (its words). Per-output clashes of an adapter's own spelling (camel identifiers) are that
  * adapter's, through `ctx.report`. Class collisions across components, component and mixin variables and keyframes arrive here when the model holds them (the rules and component stages; this stage
@@ -390,5 +390,5 @@ function runSort(sort: "build" | "audit", subsystems: readonly Subsystem[], mode
 /** Step 7: the build-report `checks` (audits run on demand, never here), each on the one frozen model of the theme or of a brand. */
 export const runChecks = (subsystems: readonly Subsystem[], model: ThemeModel, values: ValuesQuery | undefined, extra: CheckExtra = {}): Message[] => runSort("build", subsystems, model, values, extra);
 
-/** The audits: the same query as `runChecks`, the checks of sort `"audit"`. Never called by `build()`; `refract audit`, `audit(theme)` and the MCP `checks` tool call it (M1.T5.S10), with the `ValuesQuery` of the finished model (`valuesOf(result.model)`). */
+/** The audits: the same query as `runChecks`, the checks of sort `"audit"`. Never called by `build()`; `refract audit`, `audit(theme)` and the MCP `checks` tool call it, with the `ValuesQuery` of the finished model (`valuesOf(result.model)`). */
 export const runAudits = (subsystems: readonly Subsystem[], model: ThemeModel, values: ValuesQuery | undefined, extra: CheckExtra = {}): Message[] => runSort("audit", subsystems, model, values, extra);

@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import { golden } from "@theme-registry/theme-fixtures";
 import type { LayersFixture } from "./layers.ts";
 
-/** A part with a moded rule: cells, a combination cell, the Q891 fallback, Q890 unlisted forms (components-moded-parts.test.ts). */
+/** A part with a moded rule: cells, a combination cell, the fallback for an unlisted form (components-moded-parts.test.ts). */
 export const modedPartsTheme = {
   format: 2,
   modes: { density: ["comfortable", "compact"], tone: ["plain", "loud"] },
@@ -54,7 +54,7 @@ export const delta = { format: 2, extends: parent, ...spacing(10, 20) };
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const load = async (f: string): Promise<R> => ((await import(pathToFileURL(golden("theme", f)).href)) as R)["default"] as R;
 
-/** The suite's own fixtures: the golden (with its island), the moded part rule, the conditioned `sets` as a brand mode and as an island. The island's `sets` is the parent's inside it (a known gap, ADR 0010: an island prints no component rules). */
+/** The suite's own fixtures: the golden (with its island), the moded part rule, the conditioned `sets` as a brand mode and as an island. The island's `sets` is the parent's inside it (a known gap: an island prints no component rules). */
 export async function layersFixtures(): Promise<LayersFixture[]> {
   return [
     { name: "golden", theme: await load("theme.ts"), islands: [{ name: "blue", theme: await load("brand-blue.ts") }] },

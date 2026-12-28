@@ -29,7 +29,7 @@ export interface CoverageInput {
   /** What the config side wrote: live adapter instances and scope entries, and those written commented out ("not supported yet"), by path. */
   config?: { instances: number; instancesNotYet: string[]; scopeEntries: number; scopeNotYet: string[]; adapterEntries: number };
   child?: boolean;
-  /** The child theme files a v1 file's contexts were written to (step 224). */
+  /** The child theme files a v1 file's contexts were written to. */
   children?: number;
   /** What the scan listed (undefined: no scan), and the files with a 0.2 name. */
   scan?: { files: number; listed: number };

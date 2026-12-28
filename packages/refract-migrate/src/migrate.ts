@@ -20,16 +20,16 @@ export interface MigrateOptions {
   shadesFollowModes?: boolean;
   /** Where the assumption came from: a config export, or the flag (default: the flag). */
   shadesSource?: "config" | "flag";
-  /** Write every 0.1 named tone, read by something or not (`--keep-tones`, Q1206). */
+  /** Write every 0.1 named tone, read by something or not (`--keep-tones`). */
   keepTones?: boolean;
-  /** The input is the merged patches of an `extendTheme(parent, ...)` call (Q1231): the migrated theme is a child, written with `extends`. */
+  /** The input is the merged patches of an `extendTheme(parent, ...)` call: the migrated theme is a child, written with `extends`. */
   child?: boolean;
   /** The places a patch put a value over a null an earlier patch wrote. */
   readded?: string[][];
-  /** A child's parent migrated in memory: its axis map and its 0.1 theme (Q1275). */
+  /** A child's parent migrated in memory: its axis map and its 0.1 theme. */
   parentAxes?: AxisMap;
   parentOld?: Dict;
-  /** The parent of a child, a loaded 0.2 theme: the child's axes (and the entries a removed axis value leaves behind) are read from it (Q1269). */
+  /** The parent of a child, a loaded 0.2 theme: the child's axes (and the entries a removed axis value leaves behind) are read from it. */
   parent?: Dict;
   /** Where the 0.1 theme's paths are in its file (`parseJson(text).locate`): an item then says the line. A TS input has none. */
   locate?: Locator;
@@ -47,17 +47,17 @@ export interface MigrateResult {
   /** What the report is made from, for a caller that adds items and renders again. */
   colours: ColourChange[];
   rewrites: Record<string, number>;
-  /** The 0.1 named tones nothing reads, by palette (Q1206). */
+  /** The 0.1 named tones nothing reads, by palette. */
   dropped: Dropped[];
-  /** What the report says of the shades: whether they follow a mode's seed, and why that was assumed (Q1207). */
+  /** What the report says of the shades: whether they follow a mode's seed, and why that was assumed. */
   shades: string;
   /** The 0.1 path (as core writes paths) a 0.2 path was written from, for a source line. */
   sourceOf(path02: string): string;
-  /** What `keep` names need from the utilities pass (step 222b). */
+  /** What `keep` names need from the utilities pass. */
   utilityNames: UtilityNames;
-  /** The recipe classes that are values of a grouped axis (Q1337): the classes map names their attributes. */
+  /** The recipe classes that are values of a grouped axis: the classes map names their attributes. */
   axisClasses: AxisClass[];
-  /** What the winner comparison (step 223a) reads of each component. */
+  /** What the winner comparison reads of each component. */
   winners: WinnerPlan[];
   /** The line that leads a theme with utilities. */
   headline?: string;

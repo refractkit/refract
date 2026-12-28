@@ -61,7 +61,7 @@ export function harmonyMembers(h: unknown): string[] | undefined {
   return members.map((m, i) => (Array.isArray(renames) && typeof renames[i] === "string" ? (renames[i] as string) : m));
 }
 
-/** What 0.2 names differently: a harmony member is a palette of its own (`colors.brand.complement` is `colors.brand-complement`, Q266), and a variant's extra is a child of the palette (`colors.brand.hover.text` is `colors.brand.hover-text`). */
+/** What 0.2 names differently: a harmony member is a palette of its own (`colors.brand.complement` is `colors.brand-complement`), and a variant's extra is a child of the palette (`colors.brand.hover.text` is `colors.brand.hover-text`). */
 export function paletteRenames(name: string, o: unknown): [string, string][] {
   const out: [string, string][] = [];
   if (!isObj(o)) return out;
@@ -141,8 +141,8 @@ const literalVariant = (v: unknown): boolean => typeof v === "string" || isTuple
 const varOf = (name: string, tone: string): string => `--<prefix>-colors-${name}-${tone}`;
 
 /**
- * The derived named tones, as 0.2 children: `{ ref: "colors.brand", modifiers: [{ shift: n }] }`, written only where a reference reaches them (Q1181) or with `--keep-tones`; the others are listed as
- * dropped, with the CSS variable 0.1 printed for each (Q1206). 0.1 compounds a tone from the one before it only when the palette wrote that one as a literal; any other tone is the base shifted by the sum.
+ * The derived named tones, as 0.2 children: `{ ref: "colors.brand", modifiers: [{ shift: n }] }`, written only where a reference reaches them or with `--keep-tones`; the others are listed as
+ * dropped, with the CSS variable 0.1 printed for each. 0.1 compounds a tone from the one before it only when the palette wrote that one as a literal; any other tone is the base shifted by the sum.
  */
 function namedTones(name: string, o: Dict, variants: Dict, env: ColourEnv, acc: Acc, kids: Dict): void {
   const by = (v: unknown): number => (typeof v === "number" ? v : DEFAULT_BY);

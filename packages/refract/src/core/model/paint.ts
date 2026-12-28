@@ -17,12 +17,12 @@ const SIDES = ["Top", "Right", "Bottom", "Left", "Inline", "Block", "InlineStart
 /** The paint longhands; a shorthand paints when the table (longhands.ts) reaches one (stylelint's shorthand-overrides idea: setting the shorthand sets them). */
 const PAINT = new Set(["color", "backgroundColor", "backgroundImage", "outlineColor", "boxShadow", "textShadow", "fill", "stroke", "textDecorationColor", "caretColor", "accentColor", ...SIDES.map((s) => `border${s}Color`)]);
 export const camel = (p: string): string => p.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
-/** Whether a CSS property paints (S0 §5): a colour, background, border colour, shadow or outline, or a shorthand holding one. `opacity` and `cursor` never do. */
+/** Whether a CSS property paints: a colour, background, border colour, shadow or outline, or a shorthand holding one. `opacity` and `cursor` never do. */
 export const isPaint = (property: string): boolean => {
   const p = camel(property);
   return PAINT.has(p) || descendants(p).some((x) => PAINT.has(x));
 };
-/** `q` shows under disabled unless disabled sets it, a shorthand of it (or its horizontal-tb twin, Q941), or every paint longhand of it. */
+/** `q` shows under disabled unless disabled sets it, a shorthand of it (or its horizontal-tb twin), or every paint longhand of it. */
 function covered(q: string, disabled: ReadonlySet<string>): boolean {
   if ([...disabled].some((d) => horizontalOf(d).has(q))) return true;
   const parts = (SHORTHANDS[q]?.longhands ?? []).filter(isPaint);

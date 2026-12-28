@@ -124,20 +124,20 @@ const pairObj = (forms: ValueForms, source: Source): ObjNode => {
   );
 };
 
-/** A def whose partial also takes `null` (a child theme removes the inherited fluid, Q478). */
+/** A def whose partial also takes `null` (a child theme removes the inherited fluid). */
 const nullable = (name: string, n: DefNode): DefNode => {
   let part: DefNode | undefined;
   return { ...n, name, partial: () => (part ??= def(`${name}Partial`, () => choice([[{ type: "null" }, nil()], [{ else: true }, n.get().partial?.() ?? n.get()]]))) };
 };
 
-/** The `fluid` key of a scaled length slot. In a child theme `null` removes it (Q478). */
+/** The `fluid` key of a scaled length slot. In a child theme `null` removes it. */
 export const fluid: AnyNode = nullable("Fluid", def("Fluid", () => fluidObj(true)));
-/** The `fluid` key of a mode entry: `null` removes the inherited one in a full theme too (Q478). */
+/** The `fluid` key of a mode entry: `null` removes the inherited one in a full theme too. */
 export const fluidEntry: AnyNode = def("FluidEntry", () => choice([[{ type: "null" }, nil()], [{ else: true }, def("FluidRange", () => fluidObj(false))]], { expect: "a fluid range, or null to remove it", typeHint: () => FLUID_HINT }));
 
 const pairs = new Map<ValueForms, DefNode>();
 /**
- * A reference with the `fluid` key, for a scaled slot (Q486): `{ ref, modifiers?, fluid?: { to?, value } }`. It takes the
+ * A reference with the `fluid` key, for a scaled slot: `{ ref, modifiers?, fluid?: { to?, value } }`. It takes the
  * place of the plain reference in the slot's values. Atomic, as the reference is.
  */
 export const fluidReference = (forms: ValueForms, source: Source): DefNode => {

@@ -18,7 +18,7 @@ function withoutWhere(s: string): string {
   return out;
 }
 
-/** A selector list's items, split at its top-level commas (a `within` read prints a list: ADR 0004 decision 4). */
+/** A selector list's items, split at its top-level commas (a `within` read prints a list). */
 export function selectorItems(selector: string): string[] {
   const out: string[] = [];
   let depth = 0;

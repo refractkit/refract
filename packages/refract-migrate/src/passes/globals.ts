@@ -6,7 +6,7 @@ import type { Ctx, Dict } from "../types.js";
 
 const hasNull = (v: unknown): boolean => v === null || (isObj(v) && Object.values(v).some(hasNull));
 
-/** Run by the `domains` pass (the order of the passes is the contract of step 216b: no pass is added). */
+/** Run by the `domains` pass (the order of the passes is the contract of: no pass is added). */
 export function globalsReset(ctx: Ctx): void {
   const g = ctx.old["globals"];
   if (!isObj(g) || !("preset" in g) || "reset" in g || hasNull(g) || ctx.claimed(["globals"]) || ctx.claimedBelow(["globals"])) return;

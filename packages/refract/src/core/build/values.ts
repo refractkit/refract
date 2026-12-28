@@ -28,7 +28,7 @@ type Combo = Readonly<Record<string, Mode>>;
 type At = (path: string, modes?: Combo) => Computed | undefined;
 type Derive = Extract<Expr, { kind: "derive" }>;
 export const MAX_ALTERNATIVES = 64;
-/** The worst block of a token's alternatives (ADR 0003 decision 4): for each mode it varies with, the product of the value counts of the other modes it depends on; `n` 0 when it depends on none. The size report reads the same figure. */
+/** The worst block of a token's alternatives: for each mode it varies with, the product of the value counts of the other modes it depends on; `n` 0 when it depends on none. The size report reads the same figure. */
 export function worstAlternatives(dep: readonly string[], varies: readonly string[], count: (mode: string) => number): { n: number; mode: string } {
   let worst = { n: 0, mode: "" };
   if (dep.length > 0)
@@ -141,7 +141,7 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
 
   // ---- the form of an expression (the table of ADR 0008 decision 3)
   /** A derivation prints resolved when its kind folds outside a live tree, or a function on it has no live form. */
-  /** A step a generator made (a scale step, a ladder step, a pin; its `source` is the generator's key, not its own path) prints its computed value outside a live tree (ADR 0008 decision 3, Q744): a bare reference to its seed included. */
+  /** A step a generator made (a scale step, a ladder step, a pin; its `source` is the generator's key, not its own path) prints its computed value outside a live tree: a bare reference to its seed included. */
   const stepResolved = (li: number, t: Token, e: Expr): boolean => t.source !== undefined && t.source !== t.path && t.live !== true && !unknown(li, e) && !refsOf(e).some(live[li]!);
   const deriveCss = (li: number, t: Token, e: Derive): Form["css"] => {
     if (unknown(li, e)) return "expression";

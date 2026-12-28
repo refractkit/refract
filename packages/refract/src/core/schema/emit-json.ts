@@ -17,7 +17,7 @@ const test = (t: Test): JsonSchema =>
         ? { type: "object", not: { propertyNames: { not: { pattern: checkPattern(t.hasKey) } } } } // some key matches
         : {};
 
-/** A reference a `jsonRules` fragment may use: no `$new`, `$replace` or `null` anywhere below (a brand changes values only), but a field `fluid: null` (Q585). */
+/** A reference a `jsonRules` fragment may use: no `$new`, `$replace` or `null` anywhere below (a brand changes values only), but a field `fluid: null`. */
 export const NO_MARKS_REF = "#/$defs/NoMarks";
 export const NO_MARKS_FLUID_REF = "#/$defs/NoMarksFluid";
 const noMarks = (fluid: boolean): JsonSchema => ({

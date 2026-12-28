@@ -63,19 +63,19 @@ export interface WireInput {
   noTypescript?: boolean;
   /** The app's theme is in another package: its token types are not this package's (no tsconfig include, no `*.tokens.d.ts` ignore). */
   sharedTheme?: boolean;
-  /** The workspace root above the package, when it is in a workspace: its `packageManager`, `.npmrc` and Yarn files count when the package's own say nothing (step 198a). */
+  /** The workspace root above the package, when it is in a workspace: its `packageManager`, `.npmrc` and Yarn files count when the package's own say nothing. */
   root?: string;
-  /** The theme package an app depends on (Q1100): the devDependency to add, unless a dependency list names it. */
+  /** The theme package an app depends on: the devDependency to add, unless a dependency list names it. */
   themeDep?: { name: string; spec: string };
-  /** The files the build needs, absolute, when the caller knows them better than the folder shows (an app of a monorepo: its theme, the theme package's theme file, its config): the `.dockerignore` warnings name them (step 198b). */
+  /** The files the build needs, absolute, when the caller knows them better than the folder shows (an app of a monorepo: its theme, the theme package's theme file, its config): the `.dockerignore` warnings name them. */
   buildInputs?: string[];
-  /** The folder the app's build writes, relative to the app and with `/`: `refract` unless the config says another `out`, or `link` (the package at `<out>/manifest`). The alias, the CSS import and Jest's mapper point there (step 198b). */
+  /** The folder the app's build writes, relative to the app and with `/`: `refract` unless the config says another `out`, or `link` (the package at `<out>/manifest`). The alias, the CSS import and Jest's mapper point there. */
   outDir?: string;
   /** Under `link`: the package's name and the folder it is written to. */
   link?: { name: string; dir: string };
   /** `init` is about to write a config here (it is a build input of the image too). */
   writesConfig?: boolean;
-  /** Single-app `init`: one script per job (R67): `prebuild` only where the package has a `build` script, and `theme:dev` (a watch) where there is no `dev` script to wrap. */
+  /** Single-app `init`: one script per job: `prebuild` only where the package has a `build` script, and `theme:dev` (a watch) where there is no `dev` script to wrap. */
   jobScripts?: boolean;
   /** `init` without the css adapter: the scripts and the ignores only (no alias, no token-type wiring of the tsconfig, no stylesheet import). */
   noCss?: boolean;
@@ -85,13 +85,13 @@ const ALIAS = "@refract-theme";
 const CSS = "@refract-theme/theme.css";
 const TOKENS = "theme.tokens.d.ts";
 const IGNORES = ["/refract/", "*.tokens.d.ts"];
-/** What a package's ignores and token-type wiring cover: the build output folder, the token types, or both. A theme package (no output folder, Q1099) takes only the tokens; an app whose theme lives in another package (the token types are beside the theme, Q320) only the folder. */
+/** What a package's ignores and token-type wiring cover: the build output folder, the token types, or both. A theme package (no output folder) takes only the tokens; an app whose theme lives in another package (the token types are beside the theme) only the folder. */
 export interface Scope {
   refract: boolean;
   tokens: boolean;
 }
 const BOTH: Scope = { refract: true, tokens: true };
-/** The tolerant build of `prepare` and `postinstall` (Q1098): warns and exits 0 on a missing theme or a theme with errors; `|| exit 0` covers an install without dev dependencies, where `refract` is not found. */
+/** The tolerant build of `prepare` and `postinstall`: warns and exits 0 on a missing theme or a theme with errors; `|| exit 0` covers an install without dev dependencies, where `refract` is not found. */
 export const SOFT = "refract build --soft || exit 0";
 export const read = (cwd: string, rel: string): string | undefined => {
   try {
@@ -346,7 +346,7 @@ export function scriptPolicy(i: Pick<WireInput, "cwd" | "pkg" | "manager"> & { r
   return { pre: true, installScript: "prepare" };
 }
 
-/** The version a workspace dependency on a package of the same workspace is written with: `workspace:*` for pnpm, Yarn 2+ and Bun, `*` for npm and Yarn 1 (Q1100). */
+/** The version a workspace dependency on a package of the same workspace is written with: `workspace:*` for pnpm, Yarn 2+ and Bun, `*` for npm and Yarn 1. */
 export function workspaceSpec(i: Pick<WireInput, "cwd" | "pkg" | "manager"> & { root?: string }): string {
   if (i.manager === "npm") return "*";
   if (i.manager === "yarn") return scriptPolicy(i).installScript === "postinstall" ? "workspace:*" : "*";
@@ -785,7 +785,7 @@ const lineOf = (text: string, at: number): { start: number; end: number } => {
   return { start: text.lastIndexOf("\n", at) + 1, end: text[end - 1] === "\r" ? end - 1 : end };
 };
 /**
- * `fonts.css` beside the theme sheet (ADR 0002 decision 9 "Font faces": every CSS output prints the faces once to their own document-level file, `init` wires it next to the theme sheet). The file exists only when the
+ * `fonts.css` beside the theme sheet ("Font faces": every CSS output prints the faces once to their own document-level file, `init` wires it next to the theme sheet). The file exists only when the
  * theme has font faces, which `init` does not know before a build (a new theme has none): the build's output says, so it is wired when `<out>/fonts.css` is on disk, on `init`'s run after its first build and on a re-run.
  * `link` is the line of the theme's sheet (an import or a `<link>`); the new line is that line with `theme.css` read as `fonts.css`, right after it, in the file's own style.
  */
@@ -1168,12 +1168,12 @@ export async function planWiring(i: WireInput): Promise<WirePlan> {
   return { items, files };
 }
 
-/** What the wiring of a theme package (step 198a) needs: its folder, its package.json and the package manager. */
+/** What the wiring of a theme package needs: its folder, its package.json and the package manager. */
 export type ThemeWireInput = Pick<WireInput, "cwd" | "pkg" | "manager" | "exec" | "noTypescript" | "root"> & { /** The theme file of the package (`theme.ts`): the tsconfig include must cover it. */ themeFile: string };
 
 /**
- * Plans the wiring of a theme package of a monorepo (`init --theme packages/ui`, ADR 0006 decision 1, Q320, Q471, Q1098, Q1101): its own tolerant `prepare` (`refract build --soft || exit 0`; Yarn 2+ gets it as `postinstall`),
- * which writes `theme.tokens.d.ts` beside the theme (step 199); the token types and the theme file in the `include` of its tsconfig; the `@refract-theme` alias (the package prints no CSS or JS, `adapters: []`,
+ * Plans the wiring of a theme package of a monorepo (`init --theme packages/ui`): its own tolerant `prepare` (`refract build --soft || exit 0`; Yarn 2+ gets it as `postinstall`),
+ * which writes `theme.tokens.d.ts` beside the theme; the token types and the theme file in the `include` of its tsconfig; the `@refract-theme` alias (the package prints no CSS or JS, `adapters: []`,
  * but its `refract/` folder will hold the declarations); the ignores (`/refract/`, `*.tokens.d.ts`); and the `sort-keys` override. It has no CSS import and no `prebuild`: an app's build writes only the app's folder. Reads files only.
  */
 export async function planThemePackage(i: ThemeWireInput): Promise<WirePlan> {

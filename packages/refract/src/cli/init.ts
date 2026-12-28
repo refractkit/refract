@@ -61,7 +61,7 @@ import type { WireInput, WirePlan } from "./wire.js";
 import { outInfo, planDeployFiles, planLinkOnly, planMore } from "./wire-more.js";
 import { listCommand } from "./nearest.js";
 
-/** The wiring of an app: step 197's plan, then step 198b's (Jest, unlayered rules, `.dockerignore`, `link: true`) built on it. */
+/** The wiring of an app: the single-app plan, then the monorepo one (Jest, unlayered rules, `.dockerignore`, `link: true`) built on it. */
 const planApp = async (i: WireInput): Promise<WirePlan> => {
   const info = await outInfo(i.cwd, i.pkg);
   const full: WireInput = { ...i, ...(info.outDir !== undefined && { outDir: info.outDir }), ...(info.link !== undefined && { link: info.link }) };
@@ -297,7 +297,7 @@ function installedOk(cwd: string, name: string, wanted: string): boolean {
   }
 }
 
-/** ADR 0006 decision 2's block, as a `ts` theme (default), a `js` one (a JSDoc type) or a `json` one (the schema). */
+/** The starter block, as a `ts` theme (default), a `js` one (a JSDoc type) or a `json` one (the schema). */
 export function themeText(core: string, format: Format = "ts", esm = true): string {
   const body = `export default {
   colors: { brand: "#3b5bdb", text: "#1f2937", surface: "#ffffff" },
@@ -327,7 +327,7 @@ export function starterThemeText(core: string, format: Format = "ts", esm = true
       : `const { starter } = require("${STARTER}");\n\n${STARTER_NOTE}\n/** @type {import("${core}").RawThemeInput} */\n${body.replace("export default", "module.exports =")};\n`;
   return `import type { RawThemeInput } from "${core}";\nimport starter from "${STARTER}";\n\n${STARTER_NOTE}\n${body} satisfies RawThemeInput;\n`;
 }
-/** The config init writes (R66): the prefix when the package name gives none, the theme file, the adapters (a name each). */
+/** The config init writes: the prefix when the package name gives none, the theme file, the adapters (a name each). */
 export function configText(core: string, format: Format, themeFile: string, adapters: readonly string[], prefix: string | undefined, esm = true): string {
   const fields: [string, unknown][] = [...(prefix !== undefined ? [["prefix", prefix] as [string, unknown]] : []), ["themes", [`./${themeFile}`]], ["adapters", [...adapters]]];
   if (format === "json") return `${JSON.stringify({ $schema: CONFIG_SCHEMA, ...Object.fromEntries(fields) }, null, 2)}\n`;
@@ -406,7 +406,7 @@ const cssPath = (file: string): string => {
 };
 const NAMES: Partial<Record<Framework, string>> = { astro: "Astro", nuxt: "Nuxt", sveltekit: "SvelteKit", remix: "Remix", angular: "Angular" };
 
-/** What the app still needs (M1.T8.S15's wiring): the exact line to paste for the CSS, checked against the files that exist, and the rest. */
+/** What the app still needs: the exact line to paste for the CSS, checked against the files that exist, and the rest. */
 function notYet(framework: Framework, router: "app" | "pages" | undefined, cwd: string, adapters: readonly string[] = ["css"], outFolder = "refract", hasBuild = true): Change[] {
   const out: Change[] = [];
   if (!adapters.includes("css")) {

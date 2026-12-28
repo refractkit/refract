@@ -18,7 +18,7 @@ import { BRAND_MODE } from "./brand-name.js";
 import type { Band, BindInfo, Breakpoint, Container, Context, ModeInfo, StateInfo, StateMember } from "./types.js";
 
 type Raw = RawThemeInput;
-/** What S10 implies: breakpoints and containers in the raw forms, and modes as their values only (ADR 0003 decision 1: `["default", "compact"]`). */
+/** What the context implies: breakpoints and containers in the raw forms, and modes as their values only (`["default", "compact"]`). */
 export interface ImpliedRegistry {
   breakpoints?: Raw["breakpoints"];
   containers?: Raw["containers"];
@@ -31,7 +31,7 @@ export interface BuiltContext {
   messages: Message[];
 }
 
-/** `breakpoints: true`: Tailwind's set (ADR 0002 decision 13). */
+/** `breakpoints: true`: Tailwind's set. */
 export const STANDARD_BREAKPOINTS: Readonly<Record<string, number>> = { sm: 640, md: 768, lg: 1024, xl: 1280, "2xl": 1536 };
 
 /** The band of each core state, from the grammar's one table (`CORE_BANDS`). */
@@ -39,8 +39,8 @@ export const CORE_STATE_BANDS: Readonly<Record<string, Band>> = Object.fromEntri
   (Object.entries(CORE_BANDS) as [Band, readonly string[]][]).flatMap(([band, states]) => states.map((s) => [s, band] as const)),
 );
 /**
- * The states that share one position in ADR 0004 d7's table (comma-separated there; `→` separates positions): they sort neither before nor
- * after each other, so two of them setting one property differently are an overlap error, unless they never match together (step 144).
+ * The states that share one position in the state table (comma-separated there; `→` separates positions): they sort neither before nor
+ * after each other, so two of them setting one property differently are an overlap error, unless they never match together.
  */
 const SHARED_POSITION: readonly (readonly string[])[] = [["first", "last", "only", "odd", "even", "empty"], ["required", "optional"], ["invalid", "userInvalid"]];
 /** A core state's place in its band: the order of `CORE_BANDS`, a shared group counting once. */
@@ -68,8 +68,7 @@ const list = (xs: readonly string[]): string => xs.map((x) => JSON.stringify(x))
 // ---- breakpoints and containers
 
 /**
- * A written `breakpoints` replaces the implied set whole (ADR 0002 decision 13: declaring changes or replaces the set; a name outside
- * it is an error), so an example that writes three names has three.
+ * A written `breakpoints` replaces the implied set whole (declaring changes or replaces the set; a name outside it is an error), so an example that writes three names has three.
  */
 function buildBreakpoints(raw: Raw["breakpoints"], messages: Message[]): Breakpoint[] {
   if (raw === undefined) return [];
@@ -91,7 +90,7 @@ function buildBreakpoints(raw: Raw["breakpoints"], messages: Message[]): Breakpo
   return out.sort((a, b) => a.px - b.px);
 }
 
-/** The parts that establish a container: a name from `containers`, or `true` for the component's own name on the shared `$sizes` (ADR 0004 decision 2, Q431). A component with no `parts` is its own `root`. */
+/** The parts that establish a container: a name from `containers`, or `true` for the component's own name on the shared `$sizes`. A component with no `parts` is its own `root`. */
 export function establishers(raw: Raw): { name: string; component: string; part: string; source: string; own: boolean }[] {
   const out: { name: string; component: string; part: string; source: string; own: boolean }[] = [];
   for (const [component, c] of Object.entries((raw as { components?: Record<string, unknown> }).components ?? {})) {
@@ -105,7 +104,7 @@ export function establishers(raw: Raw): { name: string; component: string; part:
   }
   return out;
 }
-/** The components whose parts say `container: true`: each establishes a container named after the component, on the shared `$sizes` (ADR 0004 decision 2, Q431). */
+/** The components whose parts say `container: true`: each establishes a container named after the component, on the shared `$sizes`. */
 export function componentContainers(raw: Raw): string[] {
   return [...new Set(establishers(raw).filter((e) => e.own).map((e) => e.component))];
 }
@@ -302,8 +301,7 @@ const membersOf = (e: StateEntry): readonly StateMember[] => (Array.isArray(e) ?
 const detail = (e: StateEntry) => (Array.isArray(e) ? {} : (e as { as?: string; guard?: StateMember; native?: "outside" }));
 
 /**
- * The core state each aria attribute (with its value) sits at when a member names it (ADR 0004 decision 7: an aria member sits where its
- * state does): the grammar's `STATE_ARIA` forms, plus `aria-current` and `aria-invalid` (any value). Any other attribute (`aria-busy`)
+ * The core state each aria attribute (with its value) sits at when a member names it (an aria member sits where its state does): the grammar's `STATE_ARIA` forms, plus `aria-current` and `aria-invalid` (any value). Any other attribute (`aria-busy`)
  * is no core state's, so it is in the base band, at its unowned place after `autofill`.
  */
 export const ARIA_ATTRIBUTE_STATE: Readonly<Record<string, string>> = { current: "current", invalid: "invalid" };
@@ -312,7 +310,7 @@ interface Rank {
   position: number;
 }
 const rankOfCore = (s: string): Rank => ({ band: BANDS.indexOf(CORE_STATE_BANDS[s]!), position: CORE_POSITION[s]! });
-/** A member no core state owns (`data`, `class`, another `aria`): the base band's last place, after `autofill` (S0 §4.1, Q876). */
+/** A member no core state owns (`data`, `class`, another `aria`): the base band's last place, after `autofill`. */
 const BASE_UNOWNED: Rank = { band: 0, position: positionsIn("base") };
 const later = (a: Rank, b: Rank): Rank => (b.band > a.band || (b.band === a.band && b.position > a.position) ? b : a);
 const attrPairs = (v: NonNullable<StateMember["aria"]>, whenBare: string): [string, string][] =>
@@ -399,10 +397,10 @@ function buildStates(written: Raw["states"], messages: Message[]): StateInfo[] {
 }
 
 /**
- * The names a `hover:`-style prefix or a condition could read two ways (ADR 0007 decision 4's one namespace, ADR 0004 decision 5, M1.T5.S12), compared in their kebab form (`reducedMotion` is `reduced-motion`):
- * an alias against the theme's breakpoints, its declared containers, the env values and the listed mode values; and a breakpoint or a declared container against the core states and the env values (Q914; against an alias it is the alias's message).
- * Containers a component establishes and container sizes are not in it (Q913); a mode value may share a name with a breakpoint, a size or another mode's value (Q417's `name=value`). The generated `brand` mode's values are brand names.
- * Core states are `build.state-core`'s, a direction the shape check's. Rest of ADR 0007 decision 4's list (the `max-`, `only-`, `group-` prefixes against the namespace, utility-family names) is the utilities step's.
+ * The names a `hover:`-style prefix or a condition could read two ways, compared in their kebab form (`reducedMotion` is `reduced-motion`):
+ * an alias against the theme's breakpoints, its declared containers, the env values and the listed mode values; and a breakpoint or a declared container against the core states and the env values (against an alias it is the alias's message).
+ * Containers a component establishes and container sizes are not in it; a mode value may share a name with a breakpoint, a size or another mode's value. The generated `brand` mode's values are brand names.
+ * Core states are `build.state-core`'s, a direction the shape check's. The rest of the utilities' list (the `max-`, `only-`, `group-` prefixes against the namespace, utility-family names) is the utilities step's.
  */
 function checkNamespace(raw: Raw, context: Context, messages: Message[]): void {
   const first = (m: Map<string, string>, name: string, what: string): void => void (m.has(kebab(name)) || m.set(kebab(name), what));
@@ -431,7 +429,7 @@ function checkNamespace(raw: Raw, context: Context, messages: Message[]): void {
 // ---- the context
 
 /**
- * Builds the context from what the raw theme writes, with `implied` (M1.T2.S10) under it. The one merge rule: a written `breakpoints`
+ * Builds the context from what the raw theme writes, with `implied` under it. The one merge rule: a written `breakpoints`
  * replaces the implied set; a written container replaces the implied one of its name; a mode's implied `values` are overridden key by key
  * (see `buildModes`). `extras` is what the subsystems' settings put in the context (`settingsContext`: the font faces). States are never implied. `kinds` and `axes` are later steps'; `rootSize` is 16 and `queryUnit` px unless written.
  */

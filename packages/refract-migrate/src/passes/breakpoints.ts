@@ -6,7 +6,7 @@ import { DEFAULT_BREAKPOINTS } from "./conditions.js";
 import type { Dict } from "../types.js";
 
 export interface BreakpointPlan {
-  /** Where the widths come from: the 0.1 theme's own key, or 0.1's defaults written because the theme names a breakpoint and wrote none (Q1265). `none`: the theme names no breakpoint. */
+  /** Where the widths come from: the 0.1 theme's own key, or 0.1's defaults written because the theme names a breakpoint and wrote none. `none`: the theme names no breakpoint. */
   how: "written" | "defaults" | "none";
   /** What the 0.2 theme's `breakpoints` is, before the zero-width rule; undefined when nothing is written. */
   write: Dict | undefined;

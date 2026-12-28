@@ -8,7 +8,7 @@ const derive = (source: Source, modifier: Modifier): Derivation =>
   typeof source === "string" ? { ref: source, modifiers: [modifier] } : { ref: source.ref, modifiers: [...(source.modifiers ?? []), modifier] };
 
 export const alpha = (source: Source, amount: AlphaArg): Derivation => derive(source, { alpha: amount });
-/** `contrast(source, inks)`; a list of sources (Q1056), `["colors.accent", "colors.accent.hover"]`, judges the pick on every one: the first is the source, the rest are written as `over`. */
+/** `contrast(source, inks)`; a list of sources, `["colors.accent", "colors.accent.hover"]`, judges the pick on every one: the first is the source, the rest are written as `over`. */
 export const contrast = (source: Source | readonly [TokenPath, ...TokenPath[]], candidates: ContrastArg): Derivation => {
   if (!Array.isArray(source)) return derive(source as Source, { contrast: candidates });
   const [first, ...rest] = source as readonly TokenPath[];

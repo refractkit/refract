@@ -99,12 +99,12 @@ export interface MainOptions {
   inherit?: boolean;
   /** Stops `build --watch` and `dev` (a test's way out; the bin uses the process signals): the loop ends with exit 0 after the rebuild in flight, and a child is stopped. */
   signal?: AbortSignal;
-  /** Test hooks of `check --fix` (step 193b): the TypeScript loader (one that throws is a machine without `typescript`) and a way to change the edits before they apply. */
-  /** Test hooks of `init` (step 194b): the install command runner and the user agent. */
+  /** Test hooks of `check --fix`: the TypeScript loader (one that throws is a machine without `typescript`) and a way to change the edits before they apply. */
+  /** Test hooks of `init`: the install command runner and the user agent. */
   init?: InitHooks;
   fix?: { loadTypescript?: () => Promise<typeof import("typescript")>; transform?: (edits: Planned[]) => Planned[]; maxRounds?: number };
   /**
-   * What decides the form (step 277, `pretty.ts`). The pretty form (symbols, a block per message, one closing line) needs both stdout and stderr to be terminals (`isTTY`), or `FORCE_COLOR`;
+   * What decides the form (`pretty.ts`). The pretty form (symbols, a block per message, one closing line) needs both stdout and stderr to be terminals (`isTTY`), or `FORCE_COLOR`;
    * anything else gets the line form, byte for byte what 0.2 always printed. `env` is what `NO_COLOR`, `FORCE_COLOR`, `TERM` and `COLUMNS` are read from (the bin passes the process's; absent: none),
    * `now` is the clock of a watch line. Tests pass their own, so no real terminal is needed.
    */
@@ -224,10 +224,10 @@ interface Run {
   seen?: { failed: boolean; notes: string; css: Record<string, number>; trim?: string };
   /** The trimmed-tokens lines of the run being finished (a watch prints them when they change). */
   trim?: string[];
-  /** `build --soft`: a run that would exit 1 prints its errors as warnings and exits 0 (the `prepare` script's form, Q1098). */
+  /** `build --soft`: a run that would exit 1 prints its errors as warnings and exits 0 (the `prepare` script's form). */
   soft?: boolean;
 }
-/** The text form of the summary (Q793): one line per padded mode. */
+/** The text form of the summary: one line per padded mode. */
 function paddingLines(summary: BuildSummary, prefix = ""): string[] {
   return Object.entries(summary.modes)
     .filter(([, m]) => m.padded)
@@ -238,7 +238,7 @@ function paddingLines(summary: BuildSummary, prefix = ""): string[] {
     });
 }
 
-/** The text form of the live trees (Q800): one line per theme that has any, each tree by its seed and size. */
+/** The text form of the live trees: one line per theme that has any, each tree by its seed and size. */
 function liveLines(summary: BuildSummary, prefix = ""): string[] {
   if (summary.live.length === 0) return [];
   return [`${prefix}live: ${summary.live.map((t) => `${t.seed} (${plural(t.tokens, "token")})`).join(", ")}: printed over the seed's variable, re-resolved by the browser`];
@@ -250,7 +250,7 @@ function brandLines(summary: BuildSummary, prefix = ""): string[] {
   return [...summary.brands.map((b) => `${prefix}brand ${b.name}: changes ${plural(b.tokens.length, "token")}`), ...(summary.brandRebuildsMain === true ? [`${prefix}a brand change rebuilds the main sheet: every brand's values are folded into it; use islands where each brand needs its own file`] : [])];
 }
 
-/** The text form of the islands: one line each (its depth and tokens), then one line on the deepest depth, which sets every file's layer statement (Q812). What an island does not extend stays data for the lint. */
+/** The text form of the islands: one line each (its depth and tokens), then one line on the deepest depth, which sets every file's layer statement. What an island does not extend stays data for the lint. */
 function scopeLines(summary: BuildSummary, prefix = ""): string[] {
   if (summary.scopes.length === 0) return [];
   const deepest = summary.scopes.reduce((n, x) => Math.max(n, x.depth), 1);
@@ -266,7 +266,7 @@ function derivationLines(summary: BuildSummary, prefix = ""): string[] {
   return d === undefined ? [] : [`${prefix}derivations: ${d.file.replace(/^[^/]+\//, "")}, ${d.raw} bytes${d.gzip === undefined ? "" : ` (${d.gzip} gzip)`}`];
 }
 
-/** The text form of the floor (Q1010): `floor (Refract's output): Chrome 111, Safari 16.4 (range media), Firefox 113` (user `css` text is not scanned); a browser's line names the feature only when it is not the base. */
+/** The text form of the floor: `floor (Refract's output): Chrome 111, Safari 16.4 (range media), Firefox 113` (user `css` text is not scanned); a browser's line names the feature only when it is not the base. */
 function floorLines(summary: BuildSummary, prefix = ""): string[] {
   const f = summary.floor;
   if (f === undefined) return [];
@@ -312,7 +312,7 @@ function finish(r: Run, code: number, messages: Message[], result?: unknown, sum
   return code;
 }
 
-/** The pretty form (step 277): the messages and the summary as `pretty.ts` lays them out. A diagnostics chunk goes to stderr, the rest to stdout, in order. */
+/** The pretty form: the messages and the summary as `pretty.ts` lays them out. A diagnostics chunk goes to stderr, the rest to stdout, in order. */
 const NO_CONFIG = "(no config file: defaults)";
 function finishPretty(r: Run, s: Style, code: number, messages: Message[], summary: string | undefined, view: Report | undefined, softened: number): number {
   // the note about having no config file is data for a tool (kept in --json), not a line a person needs: it is a fact of the header
@@ -324,7 +324,7 @@ function finishPretty(r: Run, s: Style, code: number, messages: Message[], summa
   return code;
 }
 
-/** The pretty form of a watch run (step 277): one `[refract]` line (the tag stays: `refract dev` shares a terminal with the child, and `scripts/types-refresh.mjs` reads it), then the blocks of what needs a person. */
+/** The pretty form of a watch run: one `[refract]` line (the tag stays: `refract dev` shares a terminal with the child, and `scripts/types-refresh.mjs` reads it), then the blocks of what needs a person. */
 function watchPretty(r: Run, s: Style, w: WatchRun, code: number, shown: Message[], view: Report | undefined, noConfig: boolean): number {
   const seen = (r.seen ??= { failed: false, notes: "", css: {} });
   const counts = countMessages(shown);
@@ -373,7 +373,7 @@ function watchPretty(r: Run, s: Style, w: WatchRun, code: number, shown: Message
 /** A trimmed-tokens line without the scan's file count (it moves with the output folder): what a watch compares to say it again only when the tokens change. */
 const same = (trim: string): string => trim.replace(/content scan: [^;]*; /g, "");
 const fileCount = (n: number): string => `${n} file${n === 1 ? "" : "s"}`;
-/** The text of a watch run (Q1072): one `[refract]` line with the trigger, the files written per output and the time; then, for a theme with errors, its count and the messages. */
+/** The text of a watch run: one `[refract]` line with the trigger, the files written per output and the time; then, for a theme with errors, its count and the messages. */
 function watchLines(r: Run, w: WatchRun, code: number, messages: Message[]): number {
   const ms = Math.round(performance.now() - w.t0);
   const first = w.trigger[0] ?? "";
@@ -400,7 +400,7 @@ interface BuildFlags {
   soft: boolean;
   fix: boolean;
   dryRun: boolean;
-  /** `check --list` (step 193c), and its optional path prefix. */
+  /** `check --list`, and its optional path prefix. */
   list: boolean;
   /** The sections `--list=a,b` picks; all of them for a bare `--list`. */
   sections: Section[];
@@ -455,7 +455,7 @@ function keepSize(dir: string, files: Record<string, string | Uint8Array>): void
   const { size: _own, ...doc } = JSON.parse(text) as Record<string, unknown>;
   files["diagnostics.json"] = `${JSON.stringify({ ...doc, ...(disk["size"] !== undefined && { size: disk["size"] }) }, null, 2)}\n`;
 }
-/** The file a build keeps in its folder: the paths it wrote, one a line (Q990). */
+/** The file a build keeps in its folder: the paths it wrote, one a line. */
 const LEDGER = ".refract-files";
 /** The file that lists the token types files a build wrote in the config's folder, one path a line, relative to that folder. It is a cache (`node_modules/.cache/refract/`), not part of the output folder: nothing is committed or compared, and a project with no `node_modules` has no orphan clean-up. */
 const typesLedger = (dir: string): string | undefined => (existsSync(join(dir, "node_modules")) ? join(dir, "node_modules", ".cache", "refract", "token-types") : undefined);
@@ -469,7 +469,7 @@ const removeTypes = (dir: string, rel: string): void => {
   }
   removeFile(dir, rel);
 };
-/** The `package.json` the build adds beside its `.js` files is the build's own only when the ledger lists it: one that is already there and is not listed is the project's, and is left as it is (R37). */
+/** The `package.json` the build adds beside its `.js` files is the build's own only when the ledger lists it: one that is already there and is not listed is the project's, and is left as it is. */
 function keepOwnPackageJson(cwd: string, dir: string, theme: ResolvedTheme, files: Record<string, string | Uint8Array>, ledger: ReadonlySet<string>, messages: Message[]): void {
   if (theme.packageDir !== undefined || files["package.json"] === undefined || ledger.has("package.json")) return;
   const file = join(dir, "package.json");
@@ -511,9 +511,9 @@ interface TypeTarget {
   entry: string;
 }
 /**
- * The token types a build writes for one theme (ADR 0002 decision 2, step 199): `<theme>.tokens.d.ts` beside each theme file of the theme, its islands' files included, each listing its model's whole merged path set (D17).
- * A build writes the files of the themes inside the config's folder (`root`): a theme reached outside it (`../../packages/ui/theme.ts`) is typed by its own package's build (ADR 0006 decision 1). A watch run (`--watch`,
- * `dev`) widens `root` to the workspace, so the shared theme being edited is typed where it is edited (Q1104). Never under a `node_modules` folder; an object given in the config has no file. A mode brand's file is
+ * The token types a build writes for one theme: `<theme>.tokens.d.ts` beside each theme file of the theme, its islands' files included, each listing its model's whole merged path set (D17).
+ * A build writes the files of the themes inside the config's folder (`root`): a theme reached outside it (`../../packages/ui/theme.ts`) is typed by its own package's build. A watch run (`--watch`,
+ * `dev`) widens `root` to the workspace, so the shared theme being edited is typed where it is edited. Never under a `node_modules` folder; an object given in the config has no file. A mode brand's file is
  * not typed here (it has no model of its own).
  */
 function tokenTypeTargets(cwd: string, root: string, rc: ResolvedConfig, theme: ResolvedTheme, result: BuildResult): TypeTarget[] {
@@ -539,7 +539,7 @@ export interface ThemeSummary extends BuildSummary {
 
 /**
  * Writes an instance's file under `dir`, atomically (a temporary file in the same folder, then a rename) and only when the content differs from what is there: a rewrite of the same
- * content touches nothing, so a dev server watching the folder sees no change (ADR 0006 "Writes"). A path that would leave the folder is refused (the build already normalises them).
+ * content touches nothing, so a dev server watching the folder sees no change ("Writes"). A path that would leave the folder is refused (the build already normalises them).
  * Returns the size and whether the file was written.
  */
 function write(dir: string, rel: string, contents: string | Uint8Array): { bytes: number; changed: boolean } {
@@ -616,7 +616,7 @@ function sweepTemps(dir: string): void {
   }
 }
 
-/** What one build run does differently under `build --watch` and `dev` (ADR 0006 "The watch loop"). */
+/** What one build run does differently under `build --watch` and `dev` ("The watch loop"). */
 interface BuildContext {
   /** The `readable` default of the CSS-family instances: true in watch and dev, false in `refract build`. */
   readable?: boolean;
@@ -634,7 +634,7 @@ interface BuildContext {
   dry?: boolean;
   /** `check --fix`'s report: its messages join the run's, its result keys and lines are printed with the summary. */
   fix?: FixReport;
-  /** `loadProject` (`./node`, Q1090): called with each theme the run built, with its result and the project's prefix. Used with `dry`. */
+  /** `loadProject` (`./node`): called with each theme the run built, with its result and the project's prefix. Used with `dry`. */
   config?: RefractConfig;
   /** The messages the config's own load gave, when `config` was loaded by the caller (`export`). */
   initial?: Message[];
@@ -656,7 +656,7 @@ async function runBuild(r: Run, args: readonly string[], o: MainOptions, preload
   return buildOnce(r, flags, { ...(flags.check ? { check: true } : flags.soft ? { keepOnError: true } : {}), ...(preloaded?.config !== undefined && { config: preloaded.config, initial: preloaded.messages }) });
 }
 
-/** `refract check [--json] [--strict] [--only <n>]`: the build in memory, its messages and summary, and the project findings (step 193a). */
+/** `refract check [--json] [--strict] [--only <n>]`: the build in memory, its messages and summary, and the project findings. */
 async function runCheck(r: Run, args: readonly string[]): Promise<number> {
   const flags = buildFlags(args);
   if (typeof flags === "string") return finish(r, 2, [msg("cli.usage", flags, "run refract --help for the options")]);
@@ -675,7 +675,7 @@ interface FixReport {
   result: { fixed: FixResult["fixed"]; left: FixResult["left"] };
   lines: string[];
 }
-/** `check --fix` (step 193b, `fix.ts`): builds in memory with edited texts until the fixes converge, then writes the files that changed. The run that follows prints what is left. */
+/** `check --fix` (`fix.ts`): builds in memory with edited texts until the fixes converge, then writes the files that changed. The run that follows prints what is left. */
 async function fixThemes(r: Run, flags: BuildFlags): Promise<FixReport> {
   const cwd = r.out.cwd;
   const result = await runFix({

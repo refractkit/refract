@@ -44,7 +44,7 @@ function combos(modes: readonly string[], context: Context): Record<string, stri
   return out;
 }
 
-/** The cell in force under a full combination: the covering cell with the most modes; `undefined` when none, `"gap"` when two cover on different modes and none narrower (core's overlap error, S0 §4.4). */
+/** The cell in force under a full combination: the covering cell with the most modes; `undefined` when none, `"gap"` when two cover on different modes and none narrower (core's overlap error). */
 export { cellAt, varyingAt } from "./varying-at.js";
 
 export function varyingRules(rules: readonly Rule[], context: Context): { rules: Rule[]; messages: Message[] } {

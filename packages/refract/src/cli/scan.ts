@@ -27,7 +27,7 @@ export interface Scan {
   unmatched: string[];
   /** The files read (relative to the folder, `/` separators) with the hash of what was read (a watch run only, else ""): the watcher's sources, so an edit to one rebuilds. */
   read: { file: string; hash: string; stamp: string }[];
-  /** The imports of a `fonts.css` (an `import`, an `@import` or a `<link href>`) in the files read, each with the path as written and the file (relative to the folder): the build keeps the theme's `fonts.css` when its faces go (Q1418), the caller picks the ones that name the theme's own. */
+  /** The imports of a `fonts.css` (an `import`, an `@import` or a `<link href>`) in the files read, each with the path as written and the file (relative to the folder): the build keeps the theme's `fonts.css` when its faces go, the caller picks the ones that name the theme's own. */
   fontsImports: { file: string; spec: string }[];
   /** What listed the project's files: `git`, or `walk`. Absent for `scanContent`. */
   lister?: "git" | "walk";
@@ -89,7 +89,7 @@ interface Listed {
   /** Written by the config: no size limit, no binary extension. */
   written: boolean;
 }
-/** The files `refract migrate` writes (ADR 0009 decision 5): reports about the project, not project text, so the scan never reads them, wherever they are (the names they quote would keep tokens from trimming). */
+/** The files `refract migrate` writes: reports about the project, not project text, so the scan never reads them, wherever they are (the names they quote would keep tokens from trimming). */
 const MIGRATE_FILES = new Set(["migrate-report.md", "migrate-classes.json"]);
 function readFiles(dir: string, list: readonly Listed[], prefix: string, unmatched: string[], cache: ScanCache | undefined): Scan {
   const lead = prefix === "" ? "--" : `--${prefix}-`;
@@ -181,8 +181,8 @@ export function scanContent(dir: string, content: readonly string[], prefix: str
 
 // ---- the project
 
-/** A `.gitignore` as a test of a path (relative to the folder, `/` separators); the folder's own file only. */
-function gitignore(dir: string): (rel: string, isDir: boolean) => boolean {
+/** A `.gitignore` as a test of a path (relative to the folder, `/` separators); the folder's own file only. A pattern it cannot read as a glob matches nothing (that path stays watched or scanned). */
+export function gitignore(dir: string): (rel: string, isDir: boolean) => boolean {
   let text: string;
   try {
     text = readFileSync(resolve(dir, ".gitignore"), "utf8");
@@ -192,7 +192,8 @@ function gitignore(dir: string): (rel: string, isDir: boolean) => boolean {
   const rules = text
     .split(/\r?\n/)
     .map((l) => l.replace(/\s+$/, ""))
-    .filter((l) => l !== "" && !l.startsWith("#"))
+    // a pattern with `{`, `}` or `\` means something to git that a glob does not: it is not read here, so what it covers stays watched and scanned
+    .filter((l) => l !== "" && !l.startsWith("#") && !/[{}\\]/.test(l))
     .map((l) => {
       const neg = l.startsWith("!");
       let p = neg ? l.slice(1) : l;
@@ -291,7 +292,7 @@ export function projectFolders(dir: string, skip: readonly string[], listed: rea
 }
 
 /**
- * The whole scan (Q1083, Q1087): the project's text files plus the written globs, minus the `!` entries. `cache` is a watch run's. `leave` are the files that are no reader of a name: the theme sources and the config
+ * The whole scan: the project's text files plus the written globs, minus the `!` entries. `cache` is a watch run's. `leave` are the files that are no reader of a name: the theme sources and the config
  * (a name in a comment there says nothing about the app); a file a written glob names is still read.
  */
 export function scanAll(dir: string, content: readonly string[], prefix: string, skip: readonly string[] = [], cache?: ScanCache, leave: readonly string[] = []): Scan {

@@ -1,5 +1,5 @@
 /**
- * A port of 0.1's `library/packages/refract/src/dtcg/resolver.ts` (Q1238), with 0.1's names; `RefractError` is `V1Error`, and the `importDTCGProfile` entry that took a single file or a set is `readV1`, in `read.ts`.
+ * A port of 0.1's `library/packages/refract/src/dtcg/resolver.ts`, with 0.1's names; `RefractError` is `V1Error`, and the `importDTCGProfile` entry that took a single file or a set is `readV1`, in `read.ts`.
  *
  * Refract DTCG profile — Resolver stage.
  *
@@ -50,7 +50,7 @@ export type ProfileSetInput = {
   readonly files: Readonly<Record<string, DTCGDocument>>;
 };
 
-/** What a context changes that its tokens' values do not say (step 224, review finding 1): a property the context's read differs from the default's in with no changed token (a responsive override, a scale setting, a variant's extras), or a document-level key. */
+/** What a context changes that its tokens' values do not say: a property the context's read differs from the default's in with no changed token (a responsive override, a scale setting, a variant's extras), or a document-level key. */
 export type ContextLost = { readonly modifier: string; readonly context: string; readonly as: "modes" | "themes"; readonly what: readonly string[] };
 
 export type ProfileSetResult = {

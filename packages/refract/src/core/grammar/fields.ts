@@ -65,7 +65,7 @@ export const easingField = field("EasingField", "an easing: a string, a referenc
 
 export const KEYWORDS = ["transparent", "currentColor"] as const;
 
-/** A colour: `{ ref }` with or without `modifiers` (Q382), `var`, `external`, or a keyword; any other string is an error. */
+/** A colour: `{ ref }` with or without `modifiers`, `var`, `external`, or a keyword; any other string is an error. */
 export const colorField = memo(
   (source): DefNode =>
     def(
@@ -127,7 +127,7 @@ export const layerList = (item: AnyNode, what: string, write: string, o: Omit<Ar
 /**
  * The reserved-names row of a structured kind: `reserved` are its identifying keys (the ones that make an object a
  * value of the kind: a token may not be named so), `fields` all its field names, each with a message that says what a
- * value needs (Q564: a field such as `inset` or `delay` stays a free token name).
+ * value needs (a field such as `inset` or `delay` stays a free token name).
  */
 export const fieldRow = (kind: string, fields: readonly string[], reserved: readonly string[], needs: string, example: string, noun = kind): ReservedRow => ({
   names: reserved,

@@ -196,11 +196,11 @@ export interface ConstructDiff {
 }
 
 export interface CompareOptions {
-  /** Constructs whose order does not matter: compared as a multiset per key (the part layers, whose order is by layer and cascade key across parts, Q940). The order of every other construct is checked. */
+  /** Constructs whose order does not matter: compared as a multiset per key (the part layers, whose order is by layer and cascade key across parts). The order of every other construct is checked. */
   unordered?: (c: Construct) => boolean;
 }
 
-/** The part layers of a theme whose order across parts is the strategy's (Q940): the bands' `parts` and `instances` layers. The env layers and everything else keep their order. */
+/** The part layers of a theme whose order across parts is the strategy's: the bands' `parts` and `instances` layers. The env layers and everything else keep their order. */
 export const partLayersUnordered = (c: Construct): boolean => c.layer !== null && /\.(parts|instances)$/.test(c.layer) && !c.layer.startsWith("refract.env");
 
 const around = (s: string, i: number): string => JSON.stringify(s.slice(Math.max(0, i - 30), i + 30));
@@ -277,15 +277,15 @@ export interface ConstructSource {
   from: string[];
   /** Which build prints it and the file's path in the adapter's output. `css-only` and `css-components` are the worked example's two layouts. */
   build: { config: "css-only" | "css-components" | "extras" | "structures"; file: string };
-  /** Kinds the printer does not print yet, left out of the comparison on both sides with the reason (a finding of step 178, carried until it is built). */
+  /** Kinds the printer does not print yet, left out of the comparison on both sides with the reason (a finding of, carried until it is built). */
   owed?: { kinds: readonly ConstructKind[]; why: string };
   /** The source whose switches this file reads, when it does not define them (an island file). */
   switchesFrom?: string;
-  /** The part layers compare as a set per key (Q940): the extras and structures goldens write one component's rules together, the strategy orders them by layer and cascade key. */
+  /** The part layers compare as a set per key: the extras and structures goldens write one component's rules together, the strategy orders them by layer and cascade key. */
   unorderedParts?: true;
 }
 
-/** The constructs of the goldens (CSS): the worked example in both file layouts, the extras and the structures goldens. SCSS and styled-components compile to the same text (M2.2, M2.3). Atomic-strategy construct goldens are owed at M4.1. */
+/** The constructs of the goldens (CSS): the worked example in both file layouts, the extras and the structures goldens. SCSS and styled-components compile to the same text. Atomic-strategy construct goldens are owed at M4.1. */
 export const CONSTRUCT_SOURCES: readonly ConstructSource[] = [
   { id: "css-only/theme.css", from: ["expected", "css-only", "theme.css"], build: { config: "css-only", file: "theme.css" } },
   { id: "css-only/scopes/blue.css", from: ["expected", "css-only", "scopes", "blue.css"], build: { config: "css-only", file: "scopes/blue.css" }, switchesFrom: "css-only/theme.css" },

@@ -43,13 +43,13 @@ export interface ReportInput {
   shades?: string;
   /** The lines of "Next steps" (a migrated build config): plain lines, no checkboxes. */
   next?: readonly string[];
-  /** The line that leads a theme with utilities: 0.2.0 prints none of its classes yet (step 222b). */
+  /** The line that leads a theme with utilities: 0.2.0 prints none of its classes yet. */
   headline?: string;
   /** The theme's 0.1 colour utility classes read the dropped tones (they are listed under utilities.colors). */
   tonesReadByUtilities?: boolean;
-  /** What the call-site scan read (`--scan`, or the targets' `content`); `undefined` says nothing, and `false` is a run that scanned nothing: the report says to pass `--scan` (step 223b, Q1236). */
+  /** What the call-site scan read (`--scan`, or the targets' `content`); `undefined` says nothing, and `false` is a run that scanned nothing: the report says to pass `--scan`. */
   scan?: { files: number; hits: number; empty?: readonly string[] } | false;
-  /** The closing table of the R-IN-8 abilities the input used (step 223b, Q1237). */
+  /** The closing table of the 0.1 abilities the input used. */
   coverage?: readonly CoverageRow[];
 }
 
@@ -61,7 +61,7 @@ const sorted = (items: readonly ReportItem[]): ReportItem[] =>
   [...items].sort((a, b) => byText(a.path, b.path) || byText(a.kind, b.kind) || (a.path.startsWith("calls.") ? byText(a.what, b.what) || byText(a.source.file ?? "", b.source.file ?? "") || (a.source.line ?? 0) - (b.source.line ?? 0) : byText(a.what, b.what)));
 const under = (path: string, base: string): boolean => path === base || path.startsWith(`${base}.`) || path.startsWith(`${base}[`);
 
-/** The section of an item. A `check` error at or under a path that still holds 0.1 grammar (an `unmigrated` key) is "not built yet", not a decision (Q1197). */
+/** The section of an item. A `check` error at or under a path that still holds 0.1 grammar (an `unmigrated` key) is "not built yet", not a decision. */
 function sectionFor(i: ReportItem, unbuilt: readonly string[]): Section {
   const s = SECTION_OF[i.kind];
   if (s === undefined) throw new Error(`unknown report item kind ${JSON.stringify(i.kind)}`);

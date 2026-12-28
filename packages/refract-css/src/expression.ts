@@ -13,11 +13,11 @@ export interface Names {
   unit?: string;
   /** The unit of the token a scale step hangs under (`px`, `rem`), for a step whose own value is a bare number. */
   seedUnit?: (path: string) => string | undefined;
-  /** The tokens of the `name` reference form (keyframes, ADR 0008 decision 3), each with the path whose name it prints (an alias of a keyframes token: the one it aliases): a reference prints that name (`df-fade-in`), not `var()`. */
+  /** The tokens of the `name` reference form (keyframes), each with the path whose name it prints (an alias of a keyframes token: the one it aliases): a reference prints that name (`df-fade-in`), not `var()`. */
   nameForm?: ReadonlyMap<string, string>;
   /** The instance's `readable` option (never with `minify`): a rule's declarations that are expressions are followed by a comment with the value they resolve to. */
   readable?: boolean;
-  /** The token being printed is a time: a literal part of a `join` written in seconds is converted to ms (ADR 0008 decision 3, Q1140). */
+  /** The token being printed is a time: a literal part of a `join` written in seconds is converted to ms. */
   time?: boolean;
 }
 

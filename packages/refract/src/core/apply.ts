@@ -10,7 +10,7 @@ import type { KindSpec, Subsystem } from "./subsystem.js";
 import type { CssJoin } from "./types/raw-theme.generated.js";
 import { hasOwn } from "./is-obj.js";
 
-/** What a prefix list asks for, in the raw `if` vocabulary (ADR 0004 decision 4). Prefixes stack in any order (Q1026). */
+/** What a prefix list asks for, in the raw `if` vocabulary. Prefixes stack in any order. */
 export interface ApplyCondition {
   /** Core states and aliases, camelCase (`focus-visible:` is `focusVisible`). */
   readonly state?: readonly string[];
@@ -23,7 +23,7 @@ export interface ApplyCondition {
   /** `reduced-motion:`, `forced-colors:`, … (the condition grammar's environments). */
   readonly env?: readonly string[];
 }
-/** A token read (`{ ref }`, as `ref()` writes it), a variable read (`{ var }`: `[var(--x)]`), a negative's join (`calc(-1 * …)`, Q1028) or a literal CSS value. */
+/** A token read (`{ ref }`, as `ref()` writes it), a variable read (`{ var }`: `[var(--x)]`), a negative's join (`calc(-1 * …)`) or a literal CSS value. */
 export type ApplyValue = { readonly ref: string } | { readonly var: string } | { readonly join: readonly (string | CssJoin["join"][number])[] } | string;
 export interface ApplyDeclaration {
   readonly property: string;
@@ -51,7 +51,7 @@ export interface ApplyEnv {
   readonly containers: Readonly<Record<string, readonly string[]>>;
   /** Mode name → its values (an on/off mode: `[true, false]`). */
   readonly modes: Readonly<Record<string, readonly (string | number | boolean)[]>>;
-  /** The on/off modes (ADR 0003 decision 1): `dense:` alone means on. */
+  /** The on/off modes: `dense:` alone means on. */
   readonly onOff?: readonly string[];
   /** The state vocabulary (core states and declared aliases), camelCase. */
   readonly states: readonly string[];
@@ -63,7 +63,7 @@ export interface ApplyEnv {
   readonly isKind?: (kind: string, text: string) => boolean | undefined;
 }
 
-/** Whether a written text is a value of a kind, by the kind's own check (a numeric text read as its number); `undefined` when the kind has no check (goal 4: core names no kind). */
+/** Whether a written text is a value of a kind, by the kind's own check (a numeric text read as its number); `undefined` when the kind has no check (core names no kind). */
 export function kindReads(subs: readonly Subsystem[], kind: string, text: string): boolean | undefined {
   const own = subs.map((x) => x.kinds?.[kind]).find((k) => k !== undefined);
   const spec: KindSpec | undefined = own ?? (hasOwn(BASE_KINDS, kind) ? BASE_KINDS[kind as keyof typeof BASE_KINDS] : undefined);
@@ -120,7 +120,7 @@ interface ShortRow {
   readonly short: MergedShort;
   readonly property: string;
   readonly kind?: string;
-  /** The entry's `bare` flag: a bare number after the short is a length in this unit (Q1378). */
+  /** The entry's `bare` flag: a bare number after the short is a length in this unit. */
   readonly bare?: "px";
   readonly hint?: string;
 }
@@ -129,7 +129,7 @@ export interface ApplyIndex {
   readonly shorts: readonly ShortRow[];
   /** A bare class (`flex`, `hidden`) → the declarations it sets, one per property that lists it. */
   readonly bare: ReadonlyMap<string, readonly ApplyDeclaration[]>;
-  /** Domain → (the name a class writes for a token under it, the token path): ADR 0007 decision 4 value rule 2. */
+  /** Domain → (the name a class writes for a token under it, the token path): the second value rule of the utilities. */
   readonly names: ReadonlyMap<string, ReadonlyMap<string, string>>;
   /** A token's full path as a class writes it (`layout-spacing-md`) → the path: value rule 3. */
   readonly full: ReadonlyMap<string, string>;
@@ -388,7 +388,7 @@ export function parseApply(text: string, ix: ApplyIndex): { utilities: ParsedUti
   const utilities: ParsedUtility[] = [];
   const problems: ApplyProblem[] = [];
   const all = text.split(/\s+/).filter((x) => x !== "");
-  /** The states of the `group-<state>:name` words of one utility `name`, camelCase (two of them: the fix writes the whole entry with `state: { any: [...] }`, Q1381, 3). */
+  /** The states of the `group-<state>:name` words of one utility `name`, camelCase (two of them: the fix writes the whole entry with `state: { any: [...] }`, 3). */
   const groups = (name: string): string[] => all.filter((u) => u.endsWith(`:${name}`) && u.startsWith("group-")).map((u) => ix.env.states.find((x) => `group-${kebab(x)}:${name}` === u)).filter((x): x is string => x !== undefined);
   for (const u of all) {
     const parts = splitPrefixes(u);

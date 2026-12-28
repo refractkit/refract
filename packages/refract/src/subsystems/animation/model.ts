@@ -5,7 +5,7 @@ import type { Expr, Token } from "../../core/model/types.js";
 import type { HookContext, Slice } from "../../core/subsystem.js";
 
 /**
- * The animation with its defaults filled in (Q686): a missing `duration` reads `animation.duration` (the group's own value), an error `value.animation-default-missing` when the group has
+ * The animation with its defaults filled in: a missing `duration` reads `animation.duration` (the group's own value), an error `value.animation-default-missing` when the group has
  * no base; a missing `timingFunction` reads `animation.easing` when it has a base, else none is written and none prints (CSS's `ease`).
  */
 function withDefaults(e: Expr, has: ReadonlySet<string>, missingDuration: () => void): Expr {

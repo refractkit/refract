@@ -45,7 +45,7 @@ export interface InstanceSize {
 }
 export interface SizeReport {
   instances: Record<string, InstanceSize>;
-  /** The tokens layer's alternatives per declaration (ADR 0003 decision 4): the worst block of each token that has more than one, most first, at most 20 listed. */
+  /** The tokens layer's alternatives per declaration: the worst block of each token that has more than one, most first, at most 20 listed. */
   alternatives: { limit: number; count: number; max: number; tokens: { token: string; mode: string; alternatives: number }[] };
   /** Goal 6's three exceptions, in one place. They are standing facts about this theme (data, true on every build that has the feature), not events of this build. */
   rebuildCosts: { brandRebuildsMain?: { brands: number }; deepestDepth?: { depth: number; islands: string[] }; paddingRenumbers?: { mode: string; padLines: number; values: number }[] };
@@ -226,7 +226,7 @@ function instanceSize(files: Readonly<Record<string, string | Uint8Array>>, coun
   return { size: out, rank, ...(gzip !== undefined && { gzip }), ...(brotli !== undefined && { brotli }) };
 }
 
-/** The size report of a build: the instances' CSS, the tokens layer's alternatives, goal 6's exceptions. `undefined` when no instance printed a CSS file. */
+/** The size report of a build: the instances' CSS, the tokens layer's alternatives exceptions. `undefined` when no instance printed a CSS file. */
 export function sizeReport(outputs: Readonly<Record<string, Readonly<Record<string, string | Uint8Array>>>>, model: ThemeModel, summary: BuildSummary | undefined, counters: Counters): { report: SizeReport; css: CssSummary[]; rank: Record<string, Cost[]> } | undefined {
   const instances: Record<string, InstanceSize> = {};
   const css: CssSummary[] = [];

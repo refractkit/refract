@@ -1,4 +1,4 @@
-// @refractkit/dtcg-import: the DTCG importer (ADR 0009 decision 3, R-IN-7). `fromDTCG(input)` turns a DTCG 2025.10
+// @refractkit/dtcg-import: the DTCG importer (ADR 0009 decision 3). `fromDTCG(input)` turns a DTCG 2025.10
 // resolver document and its token files into `{ raw, messages }`: a raw theme core checks like a hand-written one.
 // A file carrying Refract's profile (`com.refractkit.profile`, version 2, written by `@refractkit/dtcg`) imports to the
 // raw theme it was exported from: every entry is read back from the one place the writer put it (the README's
@@ -31,23 +31,23 @@ export interface ImportOptions {
 }
 export type { GroupMapping, Edit, Pin };
 
-/** What every importer returns (R-IN-7, ADR 0009 decision 3): the raw theme and messages in the conventions' shape. */
+/** What every importer returns: the raw theme and messages in the conventions' shape. */
 export interface ImportResult {
   raw: Json;
   messages: Message[];
   /**
-   * The scoped `themes` children the export carried (ADR 0009 decision 1, Q1132), each as its config entry's parts: its route, its selector and its theme (its `extends` and own
+   * The scoped `themes` children the export carried, each as its config entry's parts: its route, its selector and its theme (its `extends` and own
    * layer). They are config, not raw theme, so they are returned beside it for `refract import` to write as `themes` entries. Absent when there are none.
    */
   themes?: Record<string, { route: string; selector?: string; theme: Json }>;
   /**
-   * The cells another tool changed (ADR 0009 decision 3, M1.T7.S5): a `$value` that differs from the profile's `written` for it beyond the kind's tolerance (or a cell a file added), each as an `Edit`
+   * The cells another tool changed: a `$value` that differs from the profile's `written` for it beyond the kind's tolerance (or a cell a file added), each as an `Edit`
    * (the token's path, the raw path to change, the cell key as in `written`, the DTCG `$value`s as in the files, whether the import applied it, whether it could read it). A plain token's edit is applied and listed; any other is not applied.
    * Each is also an `import.edited` message. Absent when there are none.
    */
   edits?: Edit[];
   /**
-   * The edits the import kept in the raw theme (M1.T7.S5 part b): each readable edit it did not apply is pinned, a ladder step by `ladder.at`, any other cell as a literal in its place in the `modes` table or the `base`
+   * The edits the import kept in the raw theme (part b): each readable edit it did not apply is pinned, a ladder step by `ladder.at`, any other cell as a literal in its place in the `modes` table or the `base`
    * (a child theme's into its `own`). One line each: the token's path, the cell, the old and the new value as a person reads them, and `unpin`, the sentence that undoes it. Each is an `import.pinned` note in place of that cell's `import.edited`.
    * Absent when there are none.
    */
@@ -106,8 +106,8 @@ class BadPath extends Error {
 const clone = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T));
 
 /**
- * Turns a DTCG resolver document and its token files into a raw theme (R-IN-7). With the profile the raw theme is the
- * one the file was exported from (ADR 0009 decision 3); a child theme comes back as the child (`extends` and its own
+ * Turns a DTCG resolver document and its token files into a raw theme. With the profile the raw theme is the
+ * one the file was exported from; a child theme comes back as the child (`extends` and its own
  * layer). Never throws on a well-formed document: what it cannot read is a message.
  */
 export async function fromDTCG(input: DTCGInput, options: ImportOptions = {}): Promise<ImportResult> {

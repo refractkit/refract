@@ -12,7 +12,7 @@ import type { ArgumentSpec, FunctionSpec, RangeSpec } from "../subsystem.js";
 import { name } from "./names.js";
 import { hasOwn } from "../is-obj.js";
 
-/** Where a theme comes from: only JSON reads `"{path}"` as a reference (Q248). */
+/** Where a theme comes from: only JSON reads `"{path}"` as a reference. */
 export type Source = "ts" | "json";
 /** A token value (derivations allowed, no `local`) or a component declaration (`local`, no derivation). */
 export type Place = "token" | "css";
@@ -45,7 +45,7 @@ export function deriveShape(fn: string): "operand" | "params" | "candidates" {
   return form === "keys" ? "params" : form === "candidates" ? "candidates" : "operand";
 }
 
-/** The value-form keys: an object with one of them is a value, never the token or entry form (A0002.5). */
+/** The value-form keys: an object with one of them is a value, never the token or entry form. */
 export const VALUE_KEYS = ["ref", "join", "external", "var", "local", "literal"] as const;
 
 export const literalText = (v: string, source: Source): IssueText => {
@@ -125,7 +125,7 @@ const pairText = (n: number): IssueText => ({
   fix: "write both ([light, dark]), or put the values in a modes table (modes: { theme: { dark: … } })",
   code: "shape.wrong-form",
 });
-/** A light/dark pair (ADR 0002 d5, Q283): exactly two items, each `item` (the slot's own value, never a token form). Which mode they are is the model's (M1.T2). */
+/** A light/dark pair: exactly two items, each `item` (the slot's own value, never a token form). Which mode they are is the model's. */
 export const pairOf = (item: AnyNode) => reads("pair", arr(item, { minItems: { n: 2, msg: pairText }, maxItems: { n: 2, msg: pairText } }));
 
 /** The properties whose list is written as one string, and the joiner (the others: "write one string"). */

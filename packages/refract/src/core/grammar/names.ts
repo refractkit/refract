@@ -8,7 +8,7 @@ import { COLOUR_CHILD_NAMES, COLOUR_TOKEN_NAMES, DOMAIN_TOKEN_NAMES, MIXINS_NAME
 export interface ReservedRow {
   names: readonly string[];
   why: string;
-  /** Per-name text (Q545): what to write instead, with the intended form. The problem is a statement, the fix an instruction. */
+  /** Per-name text: what to write instead, with the intended form. The problem is a statement, the fix an instruction. */
   messages?: Readonly<Record<string, { problem: string; fix: string; code?: Code }>>;
   /** The row names the fields of a structured kind: a child holding one of them but not the kind's required key gets that field's message (`messages` may name more fields than `names` reserves). */
   field?: true;
@@ -24,7 +24,7 @@ const own = (name: string, what: string, example: string) => ({ problem: `"${nam
 const valueForm = (name: string, example: string) => ({ problem: `"${name}" makes its parent a value`, fix: `name the token and put ${name} inside it (${example})` });
 const COLOR = 'colors.accent: { palette: "violet", base: 400 }';
 
-/** A0002.4's reserved-names table, one row per position. Only `domainToken`, `colorToken`, `valueForm` and `everyName` are wired in S4; later steps wire the rest. */
+/** The reserved-names table, one row per position. Only `domainToken`, `colorToken`, `valueForm` and `everyName` are wired; the other positions are not yet. */
 export const RESERVED = {
   /** A token or child name in a domain. */
   domainToken: {
@@ -42,7 +42,7 @@ export const RESERVED = {
       default: { problem: '"default" is reserved inside a domain', fix: "pick a name for what it is (colors.text, layout.spacing.md)" },
     },
   },
-  /** A child name of a token (not a domain's own key: `colors.DEFAULT` is no child). `DEFAULT` is the key a token that is also a parent keeps its own value under in the printed trees (ADR 0010 decision 4); `default` is the domain row's. */
+  /** A child name of a token (not a domain's own key: `colors.DEFAULT` is no child). `DEFAULT` is the key a token that is also a parent keeps its own value under in the printed trees; `default` is the domain row's. */
   tokenChild: {
     names: ["DEFAULT"],
     why: "the key a parent token keeps its own value under in the printed trees",
@@ -54,7 +54,7 @@ export const RESERVED = {
     why: "a grammar key at that position",
     messages: { palette: own("palette", "a colour token's own key", COLOR), step: own("step", "a colour token's own key", COLOR), harmony: { problem: '"harmony" is a colour token\'s own key', fix: 'write it on the token, beside its base (colors.brand: { base: "#0a5", harmony: "complement" }); the members follow the token\'s modes, so a mode entry has none of its own' } },
   },
-  /** In every domain: a value-form key would make its parent a value (Q518, Q528). */
+  /** In every domain: a value-form key would make its parent a value. */
   valueForm: {
     names: VALUE_FORM_NAMES,
     why: "a value-form key would make its parent a value",
@@ -91,9 +91,9 @@ export const RESERVED = {
   axisValueKey: { names: ["$default", "$part", "$responsive"], why: "the axis long form's settings" },
   /** A step name. */
   step: { names: ["curve", "ratio", "factors", "steps", "anchor", "precision"], why: "a scale parameter" },
-  /** A step name, beside `step` (A0008.3, Q368): `px` and `fluid` are the generated children of a live scale seed (`ratio` is in `step`). */
+  /** A step name, beside `step`: `px` and `fluid` are the generated children of a live scale seed (`ratio` is in `step`). */
   scaleStep: { names: ["px", "fluid"], why: "a scale parameter: a generated child of a live scale" },
-  /** A step name, beside `step` (Q1174): `at` holds the scale's pins, so no step is named `at`. */
+  /** A step name, beside `step`: `at` holds the scale's pins, so no step is named `at`. */
   scaleAt: { names: ["at"], why: "the pins of the scale (scale: { at: { lg: 20 } })" },
 } as const satisfies Record<string, ReservedRow>;
 

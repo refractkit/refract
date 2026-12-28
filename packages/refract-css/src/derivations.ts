@@ -164,7 +164,7 @@ function seedsType(keys: readonly string[], typeOf: (k: string) => string): stri
   return `export interface Seeds {\n${print(root, "  ")}\n}`;
 }
 
-/** What the module's functions take, for the `.d.ts` (a function's name is what its unit exports, ADR 0008 decision 6). */
+/** What the module's functions take, for the `.d.ts` (a function's name is what its unit exports). */
 const SIGNATURES: Readonly<Record<string, string>> = {
   normalize: "(colour: Colour, seed?: boolean) => Colour",
   ladder: "(seed: Colour, l: number, c: number, h: number) => Colour",
@@ -210,8 +210,8 @@ const DATA_TYPES = [
 
 
 /**
- * The derivations module (ADR 0008 decision 6): `export const data` (the data above), the JS forms of only the functions the data uses (core prints them as self-contained source: nothing is imported), and
- * `retheme` (its source is `retheme-source.ts`, printed as it is, reading the module's own `data` and the table of functions printed above it) and `retheme.apply` (its source is `retheme-apply-source.ts`; M1.T4.S10 part 2). Plain ESM, then its `.d.ts`.
+ * The derivations module: `export const data` (the data above), the JS forms of only the functions the data uses (core prints them as self-contained source: nothing is imported), and
+ * `retheme` (its source is `retheme-source.ts`, printed as it is, reading the module's own `data` and the table of functions printed above it) and `retheme.apply` (its source is `retheme-apply-source.ts`; part 2). Plain ESM, then its `.d.ts`.
  */
 export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintContext, block: Block, full: Block = block): { js: string; dts: string } | undefined {
   const made = derivationData(model, core, ctx, block, full);

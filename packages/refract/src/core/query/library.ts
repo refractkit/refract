@@ -47,8 +47,7 @@ export function colourOf(r: Resolved | undefined): ColourValue | undefined {
 /** One layer a part paints on: the part that sets it and its `backgroundColor` winner; `image` when that part also sets a `backgroundImage`. */
 export interface BackgroundLayer { readonly part: string; readonly winner: Resolved; readonly image?: true }
 /**
- * The background layers under a part's text in a context, inner to outer: its own `backgroundColor`, then each ancestor's (a non-root part sits in its
- * root, Q900), up to and including the first opaque one. Empty when nothing sets one; the last layer is translucent when no opaque one exists.
+ * The background layers under a part's text in a context, inner to outer: its own `backgroundColor`, then each ancestor's (a non-root part sits in its root), up to and including the first opaque one. Empty when nothing sets one; the last layer is translucent when no opaque one exists.
  */
 export function backgroundOf(model: ThemeModel, part: string, context: PartContext = {}, tok?: TokenReader): BackgroundLayer[] {
   const ctx = withRoot(part, context);

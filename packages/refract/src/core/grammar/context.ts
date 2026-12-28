@@ -30,8 +30,8 @@ export function parseLength(w: number | string): { value: number; unit: "px" | "
   return m ? { value: parseFloat(m[1]!), unit: m[2] as "px" | "rem" | "em" } : { value: parseFloat(w), unit: "px" };
 }
 /**
- * Two names with one width (A0002.13, Q426): the later one is the error, naming the first. A `refine` is dropped by `partial()`, so a
- * child theme is not checked here: the model re-checks the merged breakpoints (M1.T2).
+ * Two names with one width: the later one is the error, naming the first. A `refine` is dropped by `partial()`, so a
+ * child theme is not checked here: the model re-checks the merged breakpoints.
  */
 const sameWidth = (v: Record<string, unknown>): RefineIssue[] => {
   const seen = new Map<number, string>();
@@ -46,7 +46,7 @@ const sameWidth = (v: Record<string, unknown>): RefineIssue[] => {
   return out;
 };
 const plainName = name();
-/** A breakpoint's name is not shaped like a width: `"40em"` in an `at` key would be the width, so the name would never be read (Q1016). */
+/** A breakpoint's name is not shaped like a width: `"40em"` in an `at` key would be the width, so the name would never be read. */
 const bpName = str({
   ...plainName.opts,
   pattern: /^(?!\d*\.?\d+(?:px|rem|em)$)[A-Za-z0-9][A-Za-z0-9_-]*$/,

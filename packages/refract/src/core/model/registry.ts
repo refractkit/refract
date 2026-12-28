@@ -77,7 +77,7 @@ function tableOwner(r: Reference): string {
   return text(r.path);
 }
 
-/** The breakpoints the `md:` and `max-md:` prefixes of an `apply` string use, as uses at the string's path: `apply` reads the implied standard set as `at` does (Q1381). */
+/** The breakpoints the `md:` and `max-md:` prefixes of an `apply` string use, as uses at the string's path: `apply` reads the implied standard set as `at` does. */
 function applyBreakpointUses(raw: Raw): Reference[] {
   const walk = (v: unknown, path: Seg[]): Reference[] =>
     typeof v !== "object" || v === null

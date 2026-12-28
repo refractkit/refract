@@ -305,17 +305,17 @@ export interface Lookup {
   props: (path: string) => Set<string>;
   /** The modes the tokens declare, with their values. */
   tokenModes: Map<string, Set<string>>;
-  /** The theme's state aliases (Q1225). */
+  /** The theme's state aliases. */
   aliases?: AliasBook;
   /** The places a patch put a value back over a null an earlier patch wrote (0.1 replaced the parent's whole there). */
   readded?: string[][];
   /** The theme is a child: it writes no carrier of its own for an axis the parent has (or may have). */
   child?: boolean;
-  /** This component as the child's parent has it (Q1269): its axes are the ones the child's variants are values of, and the entries reading a removed value are removed. */
+  /** This component as the child's parent has it: its axes are the ones the child's variants are values of, and the entries reading a removed value are removed. */
   parent?: Dict;
   /** The entries of a written mixin. */
   entries?: (path: string) => readonly Content[];
-  /** Another component's group and axis map, for a `within` that reads it (Q1226). */
+  /** Another component's group and axis map, for a `within` that reads it. */
   other?: (name: string) => { map: ComponentAxes; items: Dict } | undefined;
 }
 

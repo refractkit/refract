@@ -87,7 +87,7 @@ describe("1. detection", () => {
     expect(plain.router).toBeUndefined();
     const lib = await dry(project({}, { fixture: "library" }));
     expect(lib).toMatchObject({ framework: "library" });
-    expect(lib.changes.find((c: R) => c.kind === "not-yet" && /library/.test(c.what))).toBeDefined();
+    expect(lib.changes.filter((c: R) => c.kind === "not-yet").map((c: R) => c.what)).toContain("a library's own wiring is not available yet: the theme is written and built");
     // `main` alone is what `npm init -y` writes: plain
     expect(await dry(project({}, { fixture: "npm-init-y" }))).toMatchObject({ framework: "plain" });
     expect(await dry(project({ "package.json": '{"name":"acme-web","exports":{".":"./index.js"}}' }))).toMatchObject({ framework: "library" });

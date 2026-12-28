@@ -21,7 +21,7 @@ export function tokenOf(model: ThemeModel, w: Scoped, vars: (path: string) => Sc
   return undefined;
 }
 
-/** `checks`, with the token of each colour and the pairings it could not measure (Q1093): `{ rows, skipped }`. */
+/** `checks`, with the token of each colour and the pairings it could not measure: `{ rows, skipped }`. */
 export const checksReport = (model: ThemeModel): { rows: ColourCheck[]; skipped: Skipped[] } => {
   const skipped: Skipped[] = [];
   const told = new Set<string>();

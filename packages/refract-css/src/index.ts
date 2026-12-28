@@ -33,11 +33,11 @@ export { selector } from "./selectors.js";
 export type { PrintedSelector, SelectorOptions } from "./selectors.js";
 export type { StrategyContext, StrategyResult, StrategyRule } from "./strategy.js";
 
-/** The kinds this adapter prints: every first-party kind has a CSS form since step 165: a transition, an animation and a gradient print as their shorthand, a keyframes token as an `@keyframes` block (a kind with no form would fail the instance by the capability check, naming it; `skip` accepts the gap). */
+/** The kinds this adapter prints: every first-party kind has a CSS form: a transition, an animation and a gradient print as their shorthand, a keyframes token as an `@keyframes` block (a kind with no form would fail the instance by the capability check, naming it; `skip` accepts the gap). */
 /** Every first-party token kind has a CSS form (a token of a kind core adds is printed, not refused). */
 const KINDS = [...FIRST_PARTY_KINDS];
 
-/** The instance's `banner` (a comment at the top of every file it prints, R-IN-8). `minify` is the printer's own way of writing (`emit.ts`), so it is not applied here. */
+/** The instance's `banner` (a comment at the top of every file it prints). `minify` is the printer's own way of writing (`emit.ts`), so it is not applied here. */
 function finish(files: readonly File[], ctx: PrintContext): readonly File[] {
   const banner = ctx.banner === undefined ? "" : bannerComment(ctx.banner);
   if (banner === "") return files;

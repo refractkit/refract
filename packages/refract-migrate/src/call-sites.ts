@@ -236,7 +236,7 @@ const ROWS_NEW: ScanRow[] = [
   { id: "package-import", was: "an import of a 0.1 package (@theme-registry/refract, /build, /dtcg, -css, -scss, -json, -styled-components)", pattern: /(?!)/, via: "imports", now: "the 0.2 package of the same part: @refractkit/core (and /build, /config), @refractkit/dtcg, @refractkit/css, @refractkit/json, @refractkit/scss, @refractkit/styled-components, @refractkit/dtcg-import, @refractkit/tools", fix: "change the import to the 0.2 package named; the package.json dependency changes with it" },
   ...IMPORT_ROWS,
 ];
-/** Every row the scan matches: the `override` rows of step 222, then these. */
+/** Every row the scan matches: the `override` rows, then these. */
 export const SCAN_ROWS: readonly ScanRow[] = [...CALL_SITE_ROWS, ...ROWS_NEW];
 const ROW = (id: string): ScanRow => SCAN_ROWS.find((r) => r.id === id)!;
 
@@ -273,7 +273,7 @@ const OWN = /^(?:@refract-theme\/|@refractkit\/|refract\/|sass:|https?:|data:|no
 const PKG = /^@theme-registry\/(refract(?:-[a-z-]+)?)((?:\/[\w./-]+)?)$/;
 const extOf = (p: string): string => (/\.(d\.ts|[cm]?[jt]sx?|s?css|json|html)$/.exec(p)?.[1] ?? "").toLowerCase();
 
-/** The 0.2 package of a 0.1 one (ADR 0006 and the package page: `@refractkit/core`, short adapter names). */
+/** The 0.2 package of a 0.1 one (and the package page: `@refractkit/core`, short adapter names). */
 export function packageNow(pkg: string, sub: string): string {
   const short: Record<string, string> = { refract: "core", "refract-css": "css", "refract-scss": "scss", "refract-json": "json", "refract-styled-components": "styled-components", "refract-dtcg-import": "dtcg-import", "refract-mcp": "mcp", "refract-figma": "figma" };
   const name = short[pkg] ?? pkg.replace(/^refract-/, "");

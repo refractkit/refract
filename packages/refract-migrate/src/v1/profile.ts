@@ -1,5 +1,5 @@
 /**
- * A port of 0.1's `library/packages/refract/src/dtcg/profile.ts` (Q1238): plain data code with 0.1's names, so a reader can diff the two. What differs: 0.1 threw `RefractError` (here `V1Error`), and its
+ * A port of 0.1's `library/packages/refract/src/dtcg/profile.ts`: plain data code with 0.1's names, so a reader can diff the two. What differs: 0.1 threw `RefractError` (here `V1Error`), and its
  * drift check built the theme with 0.1's generators to compare a generated token's written value with what the rule produces; the port cannot run 0.1's generators, so a generated token is read the way 0.1
  * read it (the rule wins: the token is not written) and `report.generated` lists it for migrate to say that the value was not compared.
  *

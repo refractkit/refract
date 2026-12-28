@@ -277,7 +277,7 @@ function importerOf(mod: unknown): Importer | undefined {
   return typeof dd === "function" ? (dd as Importer) : undefined;
 }
 
-/** The result shape an importer must return (R-IN-7); the message says what is wrong, naming the package. */
+/** The result shape an importer must return; the message says what is wrong, naming the package. */
 function checkResult(pkg: string, r: unknown): Result | Message {
   const bad = (what: string): Message => ({ code: "import.bad-result", level: "error", path: "", problem: `${pkg} returned ${what}`, fix: `the importer must return { raw: object, messages: array }: update ${pkg}, or report it to its authors` });
   if (!isObj(r)) return bad("something that is not an object");

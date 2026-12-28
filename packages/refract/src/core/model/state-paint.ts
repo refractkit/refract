@@ -17,7 +17,7 @@ import type { Condition, Context, Declaration } from "./types.js";
 
 const msg = (code: Code, path: string, problem: string, fix: string): Message => ({ code, level: CODES[code].level, path, problem, fix });
 const BAND_SET = new Set([BANDS.indexOf("interactive"), BANDS.indexOf("selected")]);
-/** Two properties that set a common longhand in horizontal-tb (Q941). */
+/** Two properties that set a common longhand in horizontal-tb. */
 const touches = overlapsHorizontal;
 const keys = (c: Condition): string[] => Object.keys(c) as string[];
 const last = (e: Placed, prop: string): Declaration | undefined => e.declarations.filter((d) => camel(d.property) === prop).pop();

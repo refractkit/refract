@@ -23,7 +23,7 @@ export interface InventoryRow {
   form: string;
 }
 
-/** Every key of 0.1's structure types, scale options and unit options (Q1228). The progress file prints this table. */
+/** Every key of 0.1's structure types, scale options and unit options. The progress file prints this table. */
 export const INVENTORY: readonly InventoryRow[] = [
   { key: "ColumnsValue (number)", emits: "written:size", form: "columns: { size, gap: { x: ref(\"layout.gutters\") } } (0.1's number was { size }, with the implied column gap); the number itself when the theme has no gutters" },
   { key: "ColumnsConfig.size", emits: "written", form: "the same key" },

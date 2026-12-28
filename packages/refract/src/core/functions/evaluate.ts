@@ -40,7 +40,7 @@ export interface ChainResult {
   readonly value?: FnValue;
   /** The kind the chain ends in (set unless an entry failed). */
   readonly kind?: string;
-  /** The value cannot be resolved here: only the expression prints it. A value output that receives one is an adapter build error (S8, T4). */
+  /** The value cannot be resolved here: only the expression prints it. A value output that receives one is an adapter build error (T4). */
   readonly expressionOnly?: true;
   /** The kind's `normalize` lowered the result at the end of the chain (a colour into sRGB): the build reports the count; `unmapped` is the end value before it. */
   readonly mapped?: true;

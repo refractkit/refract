@@ -8,7 +8,7 @@ import type { Message } from "../../core/messages/index.js";
 import type { FunctionSpec } from "../../core/subsystem.js";
 
 /**
- * The one source of each colour function (ADR 0008 decision 6, "one set of functions"): import-free text of a function declaration named as the function, which the build evaluates to get the function it runs and
+ * The one source of each colour function ("one set of functions"): import-free text of a function declaration named as the function, which the build evaluates to get the function it runs and
  * the derivations module prints as it is. A function works on colours as they come (lightness 0-1, chroma, hue, alpha) and never maps them into sRGB: the caller maps once, at the end of a chain.
  */
 const fromSource = <F extends (...args: never[]) => unknown>(source: string): F => new Function(`return ${source}`)() as F;
@@ -23,7 +23,7 @@ const ADJUST = `function adjust(colour, dials) {
 }`;
 const SHIFT = "function shift(colour, points) { return { l: Math.min(1, Math.max(0, colour.l + points / 100)), c: colour.c, h: colour.h, alpha: colour.alpha }; }";
 /** The candidate that reads best on the background, as the index and the two best scores (WCAG 2 or APCA, over the channels the build prints: the colour mapped into sRGB, whole 0-255); a tie keeps the first.
- * A list of backgrounds (Q1056, Q1062), the source first: a candidate that reaches AA on the source (4.5:1, APCA Lc 60) beats one that does not; then the best worst score over every
+ * A list of backgrounds, the source first: a candidate that reaches AA on the source (4.5:1, APCA Lc 60) beats one that does not; then the best worst score over every
  * background wins. `best` and `second` are worst scores; `at` is the background where the pick scores worst (0 the source). */
 const CONTRAST = `function contrast(background, candidates, method) {
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -156,11 +156,11 @@ export interface ContrastPick {
 /** A pick within this margin of the second best is a near tie: WCAG 2 within 0.5:1, APCA within Lc 5 (a small change to the seed could flip it). */
 export const NEAR_TIE = { wcag2: 0.5, apca: 5 } as const;
 
-/** The score under which the best pick does not reach WCAG AA for body text: 4.5:1, or APCA Lc 60 (Q1056). */
+/** The score under which the best pick does not reach WCAG AA for body text: 4.5:1, or APCA Lc 60. */
 export const LOW = { wcag2: 4.5, apca: 60 } as const;
 
 /**
- * The `value.contrast-low` notes of a build (Q1056), one per token: the best candidate's score (its worst over the backgrounds, with `over`) is under `LOW` in some mode combination. The
+ * The `value.contrast-low` notes of a build, one per token: the best candidate's score (its worst over the backgrounds, with `over`) is under `LOW` in some mode combination. The
  * pick stands; the note says no candidate reaches AA there, with the lowest score.
  */
 export function lowMessages(items: readonly { readonly token: string; readonly path: string; readonly data: unknown; readonly modes?: Readonly<Record<string, unknown>> }[]): Message[] {
@@ -186,7 +186,7 @@ export function lowMessages(items: readonly { readonly token: string; readonly p
 }
 
 /**
- * The `value.contrast-near-tie` notes of a build (ADR 0008 `checks` row), one per token: `items` are the `data` of the chain results of every mode combination of every token, keyed by
+ * The `value.contrast-near-tie` notes of a build (`checks` row), one per token: `items` are the `data` of the chain results of every mode combination of every token, keyed by
  * the token's path; a token whose pick is a near tie in any combination is reported once, at its own path, with the nearest margin. The colours' build report `contrastNearTie`
  * (checks.ts) calls it on the values stage's `data`.
  */

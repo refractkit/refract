@@ -17,10 +17,10 @@ export const CORE_GENERATORS = {
   fluid: { for: "fluid", curveOf: () => "fluid", expand: stub }, // stub
 } as const;
 
-/** Core's four derivation functions (`multiply`, `add`, `pow`, `round`), with their arguments, kind rules and JS forms (M1.T3.S5). */
+/** Core's four derivation functions (`multiply`, `add`, `pow`, `round`), with their arguments, kind rules and JS forms. */
 export const CORE_FUNCTIONS = CORE_FUNCTION_SPECS;
 
-/** The base catalogue: the properties no subsystem is about (ADR 0008 decision 3): keyword-only ones with their classes, and kind-only rows (a number prints px, no default domain). */
+/** The base catalogue: the properties no subsystem is about: keyword-only ones with their classes, and kind-only rows (a number prints px, no default domain). */
 const LENGTH = { kind: "length" } as const;
 const SELF = (keywords: string, base: CatalogueEntry = {}): CatalogueEntry => ({ ...base, keywords: kw(keywords) });
 const OVERFLOW = kw("auto hidden clip visible scroll");

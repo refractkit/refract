@@ -9,9 +9,9 @@ export type Area = (typeof AREAS)[number];
 export interface CodeInfo {
   level: Level;
   area: Area;
-  /** The site's rule anchor (A0011.3); `#<code>` until the site exists. */
+  /** The site's rule anchor; `#<code>` until the site exists. */
   doc: string;
-  /** A message with this code may carry an `edit` (`--fix`, ADR 0011 decision 10): the code is marked when some of its messages do, not every one. */
+  /** A message with this code may carry an `edit` (`--fix`): the code is marked when some of its messages do, not every one. */
   fixable?: true;
 }
 

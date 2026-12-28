@@ -26,13 +26,13 @@ import { formatPath, isObj } from "./path.js";
 import type { AxisMap, ComponentAxes, Dict, ReportItem, Segment } from "./types.js";
 
 export const AXIS_KEYS = ["axes", "root", "rootAxis", "modifiers", "defaults", "rename", "fromModes", "instances"] as const;
-/** The names no axis may take: they are the props of a component's helper and its markup (ADR 0004 decision 1). */
+/** The names no axis may take: they are the props of a component's helper and its markup. */
 export const RESERVED = ["as", "className", "style", "children", "ref", "key", "theme", "overrides", "instance"] as const;
-/** 203 §4 rule 3: two alternatives share at least this share of their properties. */
+/** Axis rule 3: two alternatives share at least this share of their properties. */
 export const JACCARD = 0.64;
-/** Rules 3-4 compare sets of at least this many properties (Q1204). */
+/** Rules 3-4 compare sets of at least this many properties. */
 export const MIN_PROPS = 2;
-/** 203 §4 rule 5: a variant set inside one of these is the part's `size`, and the default is the member the set leaves out. */
+/** Axis rule 5: a variant set inside one of these is the part's `size`, and the default is the member the set leaves out. */
 export const SCALES: readonly (readonly string[])[] = [
   ["xs", "sm", "md", "lg", "xl", "2xl"],
   ["small", "medium", "large"],
@@ -53,12 +53,12 @@ interface Recipe {
   name: string;
   node: Dict;
   css: Dict;
-  /** The camelCased `css` keys, and `$<field>` for each composition field: the property set 203 §4 compares. */
+  /** The camelCased `css` keys, and `$<field>` for each composition field: the property set the axis rules compare. */
   props: Set<string>;
   variants: string[];
   /** The registry modes its conditions read, with how many entries read each (its own and its variants'). */
   reads: Map<string, number>;
-  /** The first segment of every `within`, `target` and `variant` its conditions name: the recipes it refers to (Q1204). */
+  /** The first segment of every `within`, `target` and `variant` its conditions name: the recipes it refers to. */
   mentions: Set<string>;
 }
 /** The registry modes of a mode value or list: `"size.sm"` is mode `size`; a bare value is the theme mode. */
@@ -160,7 +160,7 @@ export function nearest(name: string, names: readonly string[]): string | undefi
   return best;
 }
 const list = (names: readonly string[]): string => (names.length === 0 ? "none" : names.join(", "));
-/** The first of plain, standard, standard-2, ... that is not taken (Q1203). */
+/** The first of plain, standard, standard-2, ... that is not taken. */
 function fresh(taken: ReadonlySet<string>): string {
   if (!taken.has("plain")) return "plain";
   if (!taken.has("standard")) return "standard";
@@ -447,7 +447,7 @@ export interface Draft {
   items: ReportItem[];
 }
 
-/** Drafts the axis map from the theme alone (203 §4): the entries and one `axis-guess` item for each. Deterministic, in the theme's source order. */
+/** Drafts the axis map from the theme alone: the entries and one `axis-guess` item for each. Deterministic, in the theme's source order. */
 export function draftAxes(raw01: unknown, options: DraftOptions = {}): Draft {
   const map: AxisMap = {};
   const items: ReportItem[] = [];

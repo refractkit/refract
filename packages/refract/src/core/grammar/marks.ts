@@ -26,7 +26,7 @@ const markRules = (noun: string, alone: boolean) => (v: Record<string, unknown>)
 /**
  * Object options for a node that stands for a token, a token child, a component, a part, a mixin or an axis value: the full theme denies the
  * two keys (not in the TS type: it is `RawThemePartial` that carries them), `partial()` takes them as `true`, alone they
- * need content (`alone`: not an axis value, which may have nothing of its own, Q587), and not together.
+ * need content (`alone`: not an axis value, which may have nothing of its own), and not together.
  */
 export const marked = <V extends AnyNode>(o: ObjOptions<V>, noun = "token", alone = false): ObjOptions<V> => ({
   ...o,

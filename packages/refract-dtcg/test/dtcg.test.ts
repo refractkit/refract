@@ -230,6 +230,12 @@ describe("a cell DTCG can't hold leaves the token out whole", () => {
     expect(names.some((n) => n.startsWith("size."))).toBe(false);
   });
 
+  it("a currentColor token is left out with its note and no adapter.unknowable warning (step 314)", async () => {
+    const { r, left } = await run(small({ colors: { edge: "currentColor" } }));
+    expect(r.messages.filter((m) => m.code === "adapter.unknowable")).toEqual([]);
+    expect(left.map((m) => m.path)).toEqual(["colors.edge"]);
+  });
+
   it("a shadow with a keyword colour, and a weight outside DTCG's list, are out", async () => {
     const { left } = await run({ format: 2, typography: { fontWeight: { base: 400, bold: "bolder" } }, effects: { shadow: { base: { offsetX: 0, offsetY: 2, blur: 4, spread: 0, color: "currentColor" } } } });
     expect(left.map((m) => [m.path, m.problem.replace(/^.*\((.*)\)$/, "$1")]).sort()).toEqual([["effects.shadow", "invalid shadow"], ["typography.fontWeight.bold", "invalid fontWeight"]].sort());

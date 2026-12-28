@@ -29,7 +29,7 @@ export type ProjectTheme = LoadedTheme;
  */
 export type Project = LoadedProject;
 /**
- * Loads a project from `cwd` as `refract check` does and hands back each theme's model; writes nothing. `config` stands in for the refract.config.* file; `theme` limits the run to one theme, by its name (not an adapter instance's). `manifest: true` (step 196) also returns each theme's in-memory manifest (the printed names per token and part, as `check --list` reads them; still nothing written, still no adapter loaded).
+ * Loads a project from `cwd` as `refract check` does and hands back each theme's model; writes nothing. `config` stands in for the refract.config.* file; `theme` limits the run to one theme, by its name (not an adapter instance's). `manifest: true` also returns each theme's in-memory manifest (the printed names per token and part, as `check --list` reads them; still nothing written, still no adapter loaded).
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
  */
 export const loadProject = (options: { cwd: string; config?: RefractConfig; theme?: string; manifest?: boolean }): Promise<Project> => load(options);

@@ -127,7 +127,7 @@ function moduleOf(name: string, c: Component, registry: Record<string, Mode>, va
 
 const modeAlias = (k: string): string => `${up(k)}Mode`;
 
-/** `_runtime.d.ts`: the types every component's `.d.ts` shares, printed once beside `_runtime.js` (Q982): the registry modes, the part helper, a part's result and props, the responsive and instance forms. */
+/** `_runtime.d.ts`: the types every component's `.d.ts` shares, printed once beside `_runtime.js`: the registry modes, the part helper, a part's result and props, the responsive and instance forms. */
 function runtimeTypes(registry: Record<string, Mode>): string {
   const modes = Object.entries(registry).map(([k, m]) => [camel(k), m] as const);
   return [
@@ -222,7 +222,7 @@ const fill = (items: readonly string[], indent: string): string => {
   return lines.map((l) => `${indent}${l}`).join("\n");
 };
 
-/** `index.js` and `index.d.ts` (ADR 0005 decision 4): the theme data, `scope`, `elements`, the portal helpers and the `createHelpers` re-export. Tokens stay in the JSON. */
+/** `index.js` and `index.d.ts`: the theme data, `scope`, `elements`, the portal helpers and the `createHelpers` re-export. Tokens stay in the JSON. */
 function indexOf(manifest: Dict): { js: string; types: string } {
   const theme = manifest["theme"] as { name: string; prefix: string; strategy: string; root: string; layers: string[] };
   const registry = Object.entries((manifest["modes"] ?? {}) as Record<string, Mode>).map(([k, m]) => [camel(k), m] as const);
@@ -318,7 +318,7 @@ interface Structure {
 }
 const isStructure = (x: unknown): x is Structure => typeof x === "object" && x !== null && typeof (x as Dict)["anchor"] === "string";
 
-/** `structures/<domain>.js` and `.d.ts` (ADR 0005 decision 8): `layout.columns.row()`, `layout.columns.col({ span: 6 })`, `layout.stacks.<name>()`, `layout.grids.<name>()`, `layout.container()`. Each is a part helper with no states: an anchor, a class and the attribute axes (a responsive one takes the Q979 form: a value or `{ base?, <breakpoint>? }`). */
+/** `structures/<domain>.js` and `.d.ts`: `layout.columns.row()`, `layout.columns.col({ span: 6 })`, `layout.stacks.<name>()`, `layout.grids.<name>()`, `layout.container()`. Each is a part helper with no states: an anchor, a class and the attribute axes (a responsive one takes the form: a value or `{ base?, <breakpoint>? }`). */
 function structureOf(domain: string, settings: Record<string, unknown>): { js: string; types: string } {
   const D = up(camel(domain));
   // one entry per owner, `path` its keys in the default export: ["columns", "col"], ["container"]

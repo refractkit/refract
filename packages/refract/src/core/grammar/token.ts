@@ -21,7 +21,7 @@ import { isObj } from "../is-obj.js";
 
 export type Props = Readonly<Record<string, AnyNode | Prop>>;
 
-/** What a slot adds to core's token form (A0002.5: a kind's keys come from its subsystem's slice), resolved for a source by `core/subsystem.ts`. */
+/** What a slot adds to core's token form (a kind's keys come from its subsystem's slice), resolved for a source by `core/subsystem.ts`. */
 export interface Slot {
   /** The prefix of the slot's type names (`Color` → `ColorToken`, `ColorEntry`): domains with one slot share its types. */
   name: string;
@@ -38,7 +38,7 @@ export interface Slot {
    * forms; `typeHint` is the fix for a value no case takes; the light/dark pair is built from them (`LiteralResult`).
    */
   literal?: LiteralResult;
-  /** The slot's values may be steps of a named scale: `{ step }` is a value form, and a number or a step needs the key `needs` in its token (A0002.5). */
+  /** The slot's values may be steps of a named scale: `{ step }` is a value form, and a number or a step needs the key `needs` in its token. */
   steps?: StepSpec;
   /** Extras whose value is the slot's child token (`on`): a value, or `{ base, modes?, when?, at? }`; also written in a mode entry. */
   asChild?: readonly string[];
@@ -56,9 +56,9 @@ export interface Slot {
   reserved?: readonly ReservedRow[];
   /** The message for a reserved key the slot doesn't take (`fontWeight takes no scale`), by the key and the path it was written at. */
   denied?: (v: string, path: Path) => IssueText | undefined;
-  /** A scaled length slot: a reference in its values may carry `fluid` (one token between two steps, Q486). */
+  /** A scaled length slot: a reference in its values may carry `fluid` (one token between two steps). */
   fluid?: true;
-  /** The key of the token's seed (`ladder`): a bare value over a token written with it re-seeds (ADR 0002 d9, Q351). */
+  /** The key of the token's seed (`ladder`): a bare value over a token written with it re-seeds. */
   seed?: string;
   /** The key of the seed's settings object where a merge keeps the parent's first seed over a re-seed (see `ObjOptions.seedKeep`). */
   seedKeep?: string;
@@ -96,7 +96,7 @@ export interface TokenNodes {
 
 const WHEN_RANGE: IssueText = { problem: "", fix: 'write when: [{ if: { at: { min: "md" } }, value: … }] (a range is a when entry)', code: "name.invalid" };
 const BASE_KEY = { problem: 'the value below every breakpoint is the token\'s base, not an at key', fix: "write base: … beside at" };
-/** A breakpoint key of an `at` map: a name; a container query, a range or a length is refused with where it goes (A0004.4, Q366). */
+/** A breakpoint key of an `at` map: a name; a container query, a range or a length is refused with where it goes. */
 const atKey = reads("at-key", str({
   pattern: /^(?![0-9.]+(?:px|rem|em|vw)?$)[A-Za-z0-9][A-Za-z0-9_-]*$/,
   what: "a breakpoint name",
@@ -127,7 +127,7 @@ const atKeyOf = (rows: readonly ReservedRow[]): StrNode => {
 };
 
 const memo = new WeakMap<Slot, Map<Source, TokenNodes>>();
-/** The slot each token node was made for: the model's default walk (M1.T2.S4) finds a theme's tokens by the grammar's own marks, not by domain names. */
+/** The slot each token node was made for: the model's default walk finds a theme's tokens by the grammar's own marks, not by domain names. */
 const SLOTS = new WeakMap<AnyNode, Slot>();
 /** The slot a grammar node is the token form of, or undefined for any other node. */
 export const slotOfToken = (n: AnyNode): Slot | undefined => SLOTS.get(n);
@@ -136,7 +136,7 @@ export const slotOfToken = (n: AnyNode): Slot | undefined => SLOTS.get(n);
 const empty = (problem: string, fix: string) => ({ n: 1, msg: { problem, fix, code: "shape.empty" } satisfies IssueText, inPartial: false as const });
 const EMPTY_ENTRY = empty("an empty mode entry", "write the value under this mode, or remove it");
 
-/** A mode table: mode → value → entry (ADR 0003 decision 3). */
+/** A mode table: mode → value → entry. */
 const modesOf = (entry: AnyNode): ObjNode =>
   reads("mode", rec(
     name(),
@@ -144,7 +144,7 @@ const modesOf = (entry: AnyNode): ObjNode =>
     { kebabUnique: true, what: "a modes table (mode → value → entry)", minProps: empty("an empty modes table", 'add mode → value → entry (modes: { theme: { dark: "#111" } }), or remove it') },
   ));
 
-/** Q549: a child holding only names is a group one level too deep (depth is token → child). */
+/** a child holding only names is a group one level too deep (depth is token → child). */
 const tooDeep = (keys: string[], path: readonly (string | number)[]): IssueText => {
   const own = String(path[path.length - 1]);
   const shown = keys.slice(0, 3).map((k) => JSON.stringify(`${own}-${k}`));
@@ -177,7 +177,7 @@ const ownKey = (slot: Slot, keys: string[]): IssueText | undefined => {
   return undefined;
 };
 
-/** `{ join }` on a kind whose values are not strings (Q565): an error with the fix. */
+/** `{ join }` on a kind whose values are not strings: an error with the fix. */
 const joinDenied = (kind: string): IssueText => ({
   problem: `a ${kind} value is not a string, so a join does not build it`,
   fix: "write the value, or ref() a token",
@@ -215,8 +215,7 @@ function stepsNeedingScale(steps: StepSpec, extraKeys: readonly string[]): (v: R
 }
 
 /**
- * A mode entry that carries children's values (mode-first, Q236) on a token with no base of its own: the grammar refuses it (ADR 0003
- * decision 3: the children a mode entry names must exist beside the group's base). A token whose seed key holds a value has a base.
+ * A mode entry that carries children's values (mode-first) on a token with no base of its own: the grammar refuses it (the children a mode entry names must exist beside the group's base). A token whose seed key holds a value has a base.
  */
 function modeFirstNeedsBase(slot: Slot, own: readonly string[], tokenKeys: readonly string[]): (v: Record<string, unknown>) => readonly RefineIssue[] {
   const isValueObj = (e: Record<string, unknown>): boolean => VALUE_KEYS.some((k) => k in e) || (slot.steps !== undefined && "step" in e) || slot.structured?.some(([t]) => testHolds(t, e)) === true;

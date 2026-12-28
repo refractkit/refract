@@ -24,7 +24,7 @@ export interface ColourCheck {
   readonly apca: number;
 }
 
-/** The colour token a colour was read from and the mode cell it was read in (`{ path: "colors.danger.text", when: { theme: "dark" } }`); absent when the colour is a literal (Q1093). */
+/** The colour token a colour was read from and the mode cell it was read in (`{ path: "colors.danger.text", when: { theme: "dark" } }`); absent when the colour is a literal. */
 export interface Token { readonly path: string; readonly when: Readonly<Record<string, string | boolean>> }
 /** A pairing `checksReport` could not measure, and why: the text is `currentColor` or not a colour (`text`), a layer paints a background image (`image`), or every background layer is translucent (`translucent`). A part with no text colour or no background anywhere has no pairing and is not listed. */
 export interface Skipped { readonly part: string; readonly context: PartContext; readonly reason: "text" | "image" | "translucent" }
@@ -65,7 +65,7 @@ export function checkIn(model: ThemeModel, part: string, context: PartContext): 
   return typeof r === "object" ? r : undefined;
 }
 
-/** The contexts of a part's root that paint differently (background, colour, background image), modes aside: what a child part is crossed with (Q901). */
+/** The contexts of a part's root that paint differently (background, colour, background image), modes aside: what a child part is crossed with. */
 function rootVariants(model: ThemeModel, root: string): PartFacts[] {
   const seen = new Map<string, PartFacts>();
   for (const c of contexts(model, root)) {
@@ -98,5 +98,5 @@ export function checksOf(model: ThemeModel, part: string, list: readonly PartCon
   return out;
 }
 
-/** Every text/background pairing of every part in every context it distinguishes (ADR 0008 decision 3), as data. */
+/** Every text/background pairing of every part in every context it distinguishes, as data. */
 export const checks = (model: ThemeModel): ColourCheck[] => parts(model).flatMap((p) => checksOf(model, p));

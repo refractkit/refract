@@ -651,6 +651,111 @@ describe("1g5. a log file in the project (step 305)", () => {
   });
 });
 
+describe("1g6. a file the project's .gitignore covers (step 314)", () => {
+  it("a write to a gitignored glob (run.out), a gitignored folder (tmp/, coverage/) or a file in it starts no run; a file it does not cover still does", async () => {
+    const dir = project(base({ "src/app.css": ".a { color: var(--x-color-ink); }\n", ".gitignore": "# output\ntmp/\ncoverage/**\n*.out\n", "run.out": "one\n", "coverage/lcov.txt": "a\n" }));
+    const w = watching(dir);
+    try {
+      await w.runs(1);
+      await settle();
+      writeFileSync(join(dir, "run.out"), "one\ntwo\n");
+      writeFileSync(join(dir, "new.out"), "x\n");
+      mkdirSync(join(dir, "tmp"));
+      writeFileSync(join(dir, "tmp", "out.txt"), "x\n");
+      writeFileSync(join(dir, "coverage", "lcov.txt"), "a\nb\n");
+      writeFileSync(join(dir, "coverage", "new.txt"), "a\n");
+      await settle();
+      expect(w.runCount()).toBe(1);
+      expect(w.out).not.toMatch(/changed/);
+      // a text file nothing ignores is still a change of the project
+      writeFileSync(join(dir, "notes.txt"), "uses --x-color-ink\n");
+      await w.runs(2);
+      expect(w.out).toContain("notes.txt changed");
+    } finally {
+      await w.stop();
+    }
+  });
+});
+
+const gitInit = (dir: string): void => {
+  spawnSync("git", ["init", "-q"], { cwd: dir });
+};
+
+describe("1g7. the watch asks git what it ignores in a git project, and reads no pattern it cannot read elsewhere (step 314)", () => {
+  const CSS = ".a { color: var(--x-color-ink); }\n";
+  const git = (extra: Record<string, string>, ignore: string): string => {
+    const dir = project(base({ "src/app.css": CSS, ".gitignore": ignore, ...extra }));
+    gitInit(dir);
+    return dir;
+  };
+  it("a brace pattern (*.{gen,tmp2}) is literal to git: a.gen is a project file and its var read rebuilds", async () => {
+    for (const repo of [true, false]) {
+      const dir = project(base({ "src/app.css": CSS, ".gitignore": "*.{gen,tmp2}\n" }));
+      if (repo) gitInit(dir);
+      const w = watching(dir);
+      try {
+        await w.runs(1);
+        await settle();
+        writeFileSync(join(dir, "a.gen"), "uses --x-color-ink\n");
+        await w.runs(2);
+        expect(w.out).toContain("a.gen changed");
+      } finally {
+        await w.stop();
+      }
+    }
+  });
+  it("a negation (!keep.out) and an anchored pattern (/rootonly.txt) are git's rule", async () => {
+    const dir = git({ "sub/x.txt": "x\n" }, "*.out\n!keep.out\n/rootonly.txt\n");
+    const w = watching(dir);
+    try {
+      await w.runs(1);
+      await settle();
+      writeFileSync(join(dir, "skip.out"), "x\n");
+      writeFileSync(join(dir, "rootonly.txt"), "x\n");
+      await settle();
+      expect(w.runCount()).toBe(1);
+      writeFileSync(join(dir, "keep.out"), "uses --x-color-ink\n");
+      await w.runs(2);
+      expect(w.out).toContain("keep.out changed");
+      writeFileSync(join(dir, "sub", "rootonly.txt"), "uses --x-color-ink\n");
+      await w.runs(3);
+      expect(w.out).toContain("rootonly.txt changed");
+    } finally {
+      await w.stop();
+    }
+  });
+  it("a nested .gitignore re-include (!*.snap) makes the file a project file again", async () => {
+    const dir = git({ "sub/.gitignore": "!*.snap\n", "sub/a.snap": "x\n" }, "*.snap\n");
+    const w = watching(dir);
+    try {
+      await w.runs(1);
+      await settle();
+      writeFileSync(join(dir, "top.snap"), "x\n");
+      await settle();
+      expect(w.runCount()).toBe(1);
+      writeFileSync(join(dir, "sub", "b.snap"), "uses --x-color-ink\n");
+      await w.runs(2);
+      expect(w.out).toContain("b.snap changed");
+    } finally {
+      await w.stop();
+    }
+  });
+  it("deleting a gitignored folder prints no change", async () => {
+    const dir = git({ "tmp/out.txt": "x\n" }, "tmp/\n");
+    const w = watching(dir);
+    try {
+      await w.runs(1);
+      await settle();
+      rmSync(join(dir, "tmp"), { recursive: true });
+      await settle();
+      expect(w.runCount()).toBe(1);
+      expect(w.out).not.toMatch(/tmp changed/);
+    } finally {
+      await w.stop();
+    }
+  });
+});
+
 describe("1f. the writes", () => {
   it("a file keeps its mode, and a rebuild leaves no temporary file behind", async () => {
     const dir = project(base());

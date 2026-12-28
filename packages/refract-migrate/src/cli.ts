@@ -45,7 +45,7 @@ export interface MigrateCliOptions {
 }
 
 /**
- * One context of a v1 file, migrated as a child theme (step 224): the run the CLI makes for it with the flags of the run that read the file. It is given the context's partial 0.1 theme and the base as its parent
+ * One context of a v1 file, migrated as a child theme: the run the CLI makes for it with the flags of the run that read the file. It is given the context's partial 0.1 theme and the base as its parent
  * (migrated in memory, as 222's child path does), and instead of writing it hands back the theme text and its report items; the run that read the file writes the files and the one report.
  */
 export interface V1Job {

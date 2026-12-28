@@ -92,7 +92,7 @@ function readProblems(t: Token, property: string, byPath: ReadonlyMap<string, To
   return out;
 }
 
-/** The messages in the document order of the raw theme (ADR 0002 decision 2); a message at a path the theme lacks sorts by its nearest parent. Shared by the passes that report from the raw theme. */
+/** The messages in the document order of the raw theme; a message at a path the theme lacks sorts by its nearest parent. Shared by the passes that report from the raw theme. */
 export function inDocumentOrder<M extends { path: string }>(theme: unknown, messages: readonly M[]): M[] {
   const rank = new Map<string, number>();
   const visit = (v: unknown, path: Seg[]): void => {

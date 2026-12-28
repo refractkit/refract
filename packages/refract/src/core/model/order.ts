@@ -21,7 +21,7 @@ import type { Condition, Context, Declaration, Range, ReadForm, Rule, Subject, W
 type Dict = Record<string, unknown>;
 const msg = (code: Code, path: string, problem: string, fix: string): Message => ({ code, level: CODES[code].level, path, problem, fix });
 
-/** The key tuple of S0 §4.2: layer (env after band 4), band, position, kind, count, relation. Lower sorts first. */
+/** The sort key tuple: layer (env after band 4), band, position, kind, count, relation. Lower sorts first. */
 export function keyTuple(e: Pick<Placed, "condition" | "place">): readonly number[] {
   const c = e.condition;
   const env = c.env ?? [];
@@ -29,7 +29,7 @@ export function keyTuple(e: Pick<Placed, "condition" | "place">): readonly numbe
   const relation = c.within ? (c.within.has ? 3 : 2) : c.has ? 1 : 0;
   return [e.place.layer, e.place.band, e.place.position, kind, countOf(c), relation];
 }
-/** S0 §4.2 key 4: each state of `all` and `any`, each map entry, each env item, `at`, `pseudo`; inside a subject also `part` and `within.disabled`; never `depth`. */
+/** Key 4 of the tuple: each state of `all` and `any`, each map entry, each env item, `at`, `pseudo`; inside a subject also `part` and `within.disabled`; never `depth`. */
 function countOf(c: Condition): number {
   const subject = (s: Subject | undefined): number =>
     !s ? 0 : (s.part !== undefined ? 1 : 0) + (s.state?.all?.length ?? 0) + (s.state?.any?.length ?? 0) + Object.keys(s.aria ?? {}).length + Object.keys(s.axis ?? {}).length + ((s as Within).disabled ? 1 : 0) + subject((s as Within).has);
@@ -49,15 +49,15 @@ const cmpTuple = (a: readonly number[], b: readonly number[]): number => {
 /** What a refinement needs: the px edges of breakpoints and containers, a part's axis order, the containers' order. */
 export interface OrderContext {
   readonly context: Context;
-  /** A container's rank: declared containers in `containers` order, then `container: true` ones by component name (Q433, P12). */
+  /** A container's rank: declared containers in `containers` order, then `container: true` ones by component name. */
   readonly containerRank: (name: string) => number;
-  /** The components marked `nests: true` (ADR 0004 decision 1, Q255). */
+  /** The components marked `nests: true`. */
   readonly nests: ReadonlySet<string>;
 }
 export function orderContext(context: Context, raw: Dict): OrderContext {
   return orderContextOf({ ...context, ...orderFacts(context, raw) });
 }
-/** What the order pass and the read form need of the raw theme, kept on the model's context (Q939): the containers' rank order, the `nests: true` components and the instance parts. */
+/** What the order pass and the read form need of the raw theme, kept on the model's context: the containers' rank order, the `nests: true` components and the instance parts. */
 export function orderFacts(context: Context, raw: Dict): Pick<Context, "containerOrder" | "nests" | "instances"> {
   const declared = Object.keys((raw["containers"] as Dict | undefined) ?? {}).filter((k) => !k.startsWith("$"));
   const known = context.containers.map((c) => c.name);
@@ -97,7 +97,7 @@ export { interval as rangeInterval };
 
 const without = (c: Condition, drop: (k: string) => boolean): string => conditionKey(Object.fromEntries(Object.entries(c).filter(([k]) => !drop(k))) as Condition);
 
-/** Narrower last (S0 §4.2): equal apart from one `at` range, or one container's range, one containing the other: +1 when `a` is narrower (a after b). */
+/** Narrower last: equal apart from one `at` range, or one container's range, one containing the other: +1 when `a` is narrower (a after b). */
 function narrower(a: Condition, b: Condition, o: OrderContext): number {
   const contains = (x: [number, number], y: [number, number]) => x[0] <= y[0] && y[1] <= x[1];
   const decide = (ra: Range, rb: Range, edges: [string, number][]): number => {
@@ -128,7 +128,7 @@ function axisReads(c: Condition, component: string): { axes: Record<string, stri
   }
   return { axes, rest: without(c, drop) };
 }
-/** The later axis (Q288): equal without their axis reads, the reads differ: of the axes not both read, each side's latest in `axes`; later wins. */
+/** The later axis: equal without their axis reads, the reads differ: of the axes not both read, each side's latest in `axes`; later wins. */
 function laterAxis(a: Condition, b: Condition, owner: string, o: OrderContext): { result: number; pair?: [string, string] } {
   const component = owner.slice("components.".length);
   const ra = axisReads(a, component);
@@ -145,7 +145,7 @@ function laterAxis(a: Condition, b: Condition, owner: string, o: OrderContext): 
   const d = (info[la]?.order ?? -1) - (info[lb]?.order ?? -1);
   return d === 0 ? { result: 0 } : { result: d > 0 ? 1 : -1, pair: d > 0 ? [la, lb] : [lb, la] };
 }
-/** Container order (Q433): equal apart from naming two different containers (one each): the later in the containers' order wins. */
+/** Container order: equal apart from naming two different containers (one each): the later in the containers' order wins. */
 function containerOrder(a: Condition, b: Condition, o: OrderContext): { result: number; pair?: [string, string] } {
   const na = Object.keys(a.container ?? {});
   const nb = Object.keys(b.container ?? {});
@@ -156,7 +156,7 @@ function containerOrder(a: Condition, b: Condition, o: OrderContext): { result: 
 }
 
 /**
- * Responsive axes (S13, Q530): a breakpoint attribute (a generated axis, `AxisInfo.responsive`, Q918) sorts after the plain attribute and after a
+ * Responsive axes: a breakpoint attribute (a generated axis, `AxisInfo.responsive`) sorts after the plain attribute and after a
  * smaller breakpoint's, when the two are equal apart from those reads, `at` and container; two responsive axes' breakpoint rules: the larger
  * breakpoint, then the later axis.
  */
@@ -215,7 +215,7 @@ export function refine(a: Condition, b: Condition, owner: string, o: OrderContex
   return { result: contained(a, b, owner, o) };
 }
 
-/** Without `not` (S2's addition): the condition as written, for the cut and the texts. */
+/** Without `not` (addition): the condition as written, for the cut and the texts. */
 export const authored = (c: Condition): Condition => {
   if (!c.state?.not) return c;
   const { not: _drop, ...rest } = c.state;
@@ -224,7 +224,7 @@ export const authored = (c: Condition): Condition => {
 };
 
 /**
- * The fourth refinement (Q881): when a ∧ b is one of the two (it matches only where the other matches too, as `data: { state: "open" }` inside
+ * The fourth refinement: when a ∧ b is one of the two (it matches only where the other matches too, as `data: { state: "open" }` inside
  * `data: "state"`, or `state: [checked, pressed]` inside `any: [checked, pressed]`), the narrower sorts last, as a contained range does (C18).
  */
 function contained(a: Condition, b: Condition, owner: string, o: OrderContext): number {
@@ -247,7 +247,7 @@ export interface Ordered<E> {
 export type Sortable = { readonly condition: Condition; readonly place: Placed["place"]; readonly identity: string; readonly declarations: readonly Declaration[]; readonly source: string };
 
 /**
- * Sorts one owner's entries (S0 §4.2): per box (the part, then each pseudo-element in the closed list's order, P8), by tuple; inside a tier
+ * Sorts one owner's entries: per box (the part, then each pseudo-element in the closed list's order, P8), by tuple; inside a tier
  * the refinements first (a topological sort taking the smallest identity whenever several are free), identity second. Returns the order and
  * tier of each entry, and the notes where a refinement decided a property the two entries set differently.
  */
@@ -330,10 +330,10 @@ export function orderEntries<E extends Sortable>(entries: readonly E[], owner: s
 // ---- the Rules
 
 /**
- * The `Rule`s of the components and mixins (S0 §2, P6): a part's own entries with `use` as data, each at its identity's order and tier in the
- * part's sorted composed list (its condition with the `not` S2 added); each mixin's own entries, ordered among that mixin's entries.
+ * The `Rule`s of the components and mixins (P6): a part's own entries with `use` as data, each at its identity's order and tier in the
+ * part's sorted composed list (its condition with the `not` added); each mixin's own entries, ordered among that mixin's entries.
  */
-/** The comparator's order of two use sites' own conditions (S0 §2: contributions fold by use site in this order), for `composeEntries`. */
+/** The comparator's order of two use sites' own conditions (contributions fold by use site in this order), for `composeEntries`. */
 export function siteOrder(context: Context) {
   return (a: Condition, b: Condition): number => {
     const ka = keyTuple({ condition: a, place: placeOf(a, context) });
@@ -413,9 +413,9 @@ export function componentRules(parts: readonly PlacedPart[], entries: readonly E
 }
 
 /**
- * The `Rule`s of the global elements (A0004.9, Q894; step 149): an element works as a part does, so its entries are placed like a part's (`placeParts`: the disabled negation, the band), ordered like a mixin's
+ * The `Rule`s of the global elements: an element works as a part does, so its entries are placed like a part's (`placeParts`: the disabled negation, the band), ordered like a mixin's
  * (band, position, key tuple, the in-tier refinements) and checked for overlaps and for a `before` / `after` without `content`, all within one element (never across keys: two elements reaching one
- * element are decided by CSS specificity and order, example 13). An entry holding `mode` stays: `varyingRules` folds it into its carrier (T5.S15). Rules come out in key order.
+ * element are decided by CSS specificity and order, example 13). An entry holding `mode` stays: `varyingRules` folds it into its carrier. Rules come out in key order.
  */
 export function globalRules(entries: readonly Entry[], o: OrderContext): { rules: Rule[]; messages: Message[] } {
   const rules: Rule[] = [];
@@ -473,7 +473,7 @@ function viaUse(rule: Rule, rules: readonly Rule[]): Rule[] {
 }
 
 /**
- * The container checks (ADR 0004 decision 4, ADR 0002 decision 13; Q432, Q921, Q923), over the establishing part's own rules and the mixin rules they use; a rule on a
+ * The container checks, over the establishing part's own rules and the mixin rules they use; a rule on a
  * pseudo-element is left out (a `::before` may query its originating element's container, and its height is not the part's).
  * - a part that queries a container it establishes reads the nearest outer one, since an element never matches its own container (`cascade.own-container`, warning);
  * - a `size` container whose establishing part gives no height (`cascade.container-height`, warning; `auto` gives none);
@@ -503,7 +503,7 @@ function containerChecks(rules: readonly Rule[], context: Context): Message[] {
 }
 
 /**
- * Two conditioned `sets` of one part that fix one mode to different values and can both hold (Q889): the printer puts a mode's conditioned `sets` rules after the
+ * Two conditioned `sets` of one part that fix one mode to different values and can both hold: the printer puts a mode's conditioned `sets` rules after the
  * unconditioned ones, one rule per value, so between two conditioned ones nothing decides. A base `sets` with a conditioned one is fine: the condition wins.
  */
 function setsConflicts(rules: readonly Rule[], context: Context): Message[] {
@@ -530,11 +530,11 @@ function setsConflicts(rules: readonly Rule[], context: Context): Message[] {
 }
 
 /**
- * The read descriptor of a `within` subject (S0 §6, Q886). A plain `disabled` read: the subject's `state` is exactly `all: [disabled]` (an alias of
- * `disabled` is not: it reads the chain under `nests`). The exclusion (question 208, Q887, Q888): a subject reading a pointer state (`hover`, `active`, or
+ * The read descriptor of a `within` subject. A plain `disabled` read: the subject's `state` is exactly `all: [disabled]` (an alias of
+ * `disabled` is not: it reads the chain under `nests`). The exclusion (question 208): a subject reading a pointer state (`hover`, `active`, or
  * an alias holding one), on a part, of any component, whose composed list has an entry naming `disabled` in its `state.all` (a used mixin's included; an
  * entry on a pseudo-element box counts too, since the element is disabled), unless `within.disabled: true`; a subject reading `disabled` itself, or an
- * alias of it, is never excluded (Q862). Decided through the vocabulary, as Q238's own-entry mark is.
+ * alias of it, is never excluded. Decided through the vocabulary, as the own-entry mark is.
  */
 export function readForm(w: Within, ownerPath: string, parts: readonly PlacedPart[], o: OrderContext): ReadForm {
   const component = ownerPath.slice("components.".length);

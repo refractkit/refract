@@ -12,7 +12,7 @@ export interface TokenTypesInput {
   strictTokens: boolean;
 }
 
-/** The file's name beside a theme file: the last extension replaced (`theme.ts` and `theme.json` give `theme.tokens.d.ts`; `brand.theme.ts` gives `brand.theme.tokens.d.ts`; Q320). */
+/** The file's name beside a theme file: the last extension replaced (`theme.ts` and `theme.json` give `theme.tokens.d.ts`; `brand.theme.ts` gives `brand.theme.tokens.d.ts`). */
 export const tokenTypesName = (themeFile: string): string => `${themeFile.replace(/\.[^./\\]+$/, "")}.tokens.d.ts`;
 
 /** The text of `<theme>.tokens.d.ts`. */

@@ -213,7 +213,7 @@ export interface LiteralResult {
 
 /**
  * The `literal` of a simple kind: its string case, its number case (or none). A light/dark pair is two items of these
- * (the token form builds it, `token.ts`; which mode each is, is the model's (M1.T2)). One function per kind, so slots of one
+ * (the token form builds it, `token.ts`; which mode each is, is the model's). One function per kind, so slots of one
  * kind share their types.
  */
 export const literalOf = (spec: LiteralSpec): ((source: Source) => LiteralResult) => {

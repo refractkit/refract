@@ -89,11 +89,11 @@ const withTimes = (l: Layer): Layer => {
   return changed ? out : l;
 };
 
-/** A transition's times in ms. Not run by the tokens stage (the token keeps what was written): step 7 (M1.T3.S8) runs it. */
+/** A transition's times in ms. Not run by the tokens stage (the token keeps what was written): step 7 runs it. */
 export const normalizeTransition = (value: unknown): NormalizeResult => ({ value: mapLayers(value, withTimes) });
 
 /**
- * Prints a transition as a join (ADR 0008 d3): `property duration timing-function delay` per transition, transitions joined with `, `. A layer that lists several properties is one transition
+ * Prints a transition as a join: `property duration timing-function delay` per transition, transitions joined with `, `. A layer that lists several properties is one transition
  * per property with the same times; a layer with no `property` prints none (CSS: all). A number is ms, a property is CSS's spelling (`box-shadow`), a reference prints as the printer prints it.
  */
 export function printTransition(value: unknown): JoinExpr {
@@ -252,7 +252,7 @@ const animationObj = memo((s): DefNode => {
   );
 });
 
-/** An animation is recognised by its required `keyframes`. One, never a list; `"none"` switches it off (`animation: none`, Q566). */
+/** An animation is recognised by its required `keyframes`. One, never a list; `"none"` switches it off (`animation: none`). */
 export const animation = {
   structured: (s: Source): readonly Case[] => [[{ has: ["keyframes"] }, animationObj(s)]],
   literal: (s: Source): LiteralResult => {
@@ -362,7 +362,7 @@ export function keyframesProblem(value: unknown): KindProblem | undefined {
 }
 
 /**
- * Prints a keyframes value as a block (ADR 0008 d3): the steps with their declarations as the theme wrote them (camelCase properties, values as expressions: how a property is
+ * Prints a keyframes value as a block: the steps with their declarations as the theme wrote them (camelCase properties, values as expressions: how a property is
  * spelled and a number gets its unit is the printer's, `cssPropertyName` and `cssDeclarationValue`). `settings.path` (the token's path) and `settings.prefix` name the block,
  * the name a reference prints (`name` reference form); an alias token prints no block, its target's.
  */

@@ -61,7 +61,7 @@ export interface Root {
   /** Every other top-level key that is not a token domain (`format`, `external`, `$description`, `$extensions`, any future key), verbatim. */
   settings: Dict;
   /**
-   * The key order a reader cannot infer from the files (M1.T7.S3: import gives back the same raw theme, and key order means something, ADR 0002 decision 9): `""` the raw theme's
+   * The key order a reader cannot infer from the files (import gives back the same raw theme, and key order means something): `""` the raw theme's
    * top-level keys, and each token domain's keys (its tokens and groups in the files' order interleave with its owners and left-out entries, which sit at the root).
    */
   order: Record<string, string[]>;
@@ -153,7 +153,7 @@ export interface Made {
 }
 
 /**
- * Which tokens carry what, one home per fact (Q1123). A generator's step has its `origin` and nothing else; a derived token (a `derive` in any cell) has `origin: "derived"`. A token whose entry re-parsing its value
+ * Which tokens carry what, one home per fact. A generator's step has its `origin` and nothing else; a derived token (a `derive` in any cell) has `origin: "derived"`. A token whose entry re-parsing its value
  * would not give back (`lossy`) carries the entry on the outermost node of the files it belongs to: the group when it has children (whole, base and settings and generator), else itself; a token under an entry that is
  * already carried holds nothing of its own.
  * @param tokens the printed tokens: path, raw source, whether a cell of it holds a derivation, whether its entry is lossy, whether it has children (its group is its path).

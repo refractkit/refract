@@ -342,7 +342,7 @@ const has = (v: unknown, path: readonly PathSegment[]): boolean => {
 
 /**
  * Which layer wrote a path: `own[i]` is what layer `i` wrote (the root first, as its file holds it), and the writer is the LAST layer that holds the path, so a child that
- * restates a parent's value is the one named (Q618). A path no layer holds (a key that is missing, a name the grammar generates) belongs to the last layer that holds its nearest
+ * restates a parent's value is the one named. A path no layer holds (a key that is missing, a name the grammar generates) belongs to the last layer that holds its nearest
  * ancestor. The root is the last layer's.
  */
 export function writerLayer(own: readonly unknown[], path: string): number {

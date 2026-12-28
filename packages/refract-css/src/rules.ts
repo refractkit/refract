@@ -25,7 +25,7 @@ interface Piece {
   selectors: readonly PrintedSelector[];
   lines: readonly string[];
   source: string;
-  /** The component a part rule belongs to (every part rule has one): rules merge into one at-rule block only within a component (Q1003). */
+  /** The component a part rule belongs to (every part rule has one): rules merge into one at-rule block only within a component. */
   owner?: string;
   /** The component whose file holds it under `files: "components"`; absent: `theme.css`. */
   component?: string;
@@ -56,7 +56,7 @@ function pieceGroups(p: Piece): (GroupRule & { wrappers: readonly string[]; owne
   return [...groups.values()];
 }
 
-/** The text of a layer's pieces. Consecutive rules of one component that sit under the same wrapper chain print in one block of it (the hand-traced goldens' `reduced-motion`, an axis's width rules; two components' rules never share a block, the strategy's order across parts is Q940's); under `@media (hover: hover)` each rule keeps its own block (Q1003, as every hand-traced golden has it). */
+/** The text of a layer's pieces. Consecutive rules of one component that sit under the same wrapper chain print in one block of it (the hand-traced goldens' `reduced-motion`, an axis's width rules; two components' rules never share a block, the strategy's order across parts is 's); under `@media (hover: hover)` each rule keeps its own block (as every hand-traced golden has it). */
 function layerBlocks(list: readonly Piece[], depth: number, out: Emit): string[] {
   const runs: { wrappers: readonly string[]; owner: string | undefined; rules: GroupRule[] }[] = [];
   for (const g of list.flatMap(pieceGroups)) {

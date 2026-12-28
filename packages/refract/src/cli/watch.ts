@@ -27,13 +27,13 @@
 //    cannot start is 127. With no child (`build --watch`) a signal ends the run after the build in flight.
 //  - for tests: `MainOptions.signal` stops the loop (exit 0 after the rebuild in flight, the child stopped with SIGTERM), and `watchLoop` takes the watcher and the timer as
 //    arguments, so its logic runs with neither the file system nor real time.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, fstatSync, readdirSync, readFileSync, realpathSync, statSync, watch as fsWatch } from "node:fs";
 import { constants as osConstants } from "node:os";
-import { delimiter, dirname, join, matchesGlob, relative, resolve, sep } from "node:path";
+import { delimiter, dirname, isAbsolute, join, matchesGlob, relative, resolve, sep } from "node:path";
 import { hiddenPath } from "./include.js";
-import { notProject, stampOf } from "./scan.js";
+import { gitignore, notProject, stampOf } from "./scan.js";
 import type { Imported } from "./load-module.js";
 import type { MainOptions, Writer } from "./index.js";
 
@@ -51,7 +51,7 @@ export interface Sources {
   hashes: Map<string, string | null>;
   globs: { base: string; pattern: string; negated: string[]; /** What the base held when the run expanded the glob. */ listing: string }[];
   ignored: string[];
-  /** The folder whose text files the run scanned for token trimming (no `content` written, Q1083): a new file in it, not hidden, is a change. */
+  /** The folder whose text files the run scanned for token trimming (no `content` written): a new file in it, not hidden, is a change. */
   scanRoot?: string;
   /** Every folder the project scan watches: the folders of the listed files and every folder a walk reaches (an empty one too), so a file made later in one is seen. */
   scanFolders?: string[];
@@ -59,7 +59,7 @@ export interface Sources {
   fromScan: Map<string, string>;
   /** How this run imports a theme, config or include module (a fresh worker's); absent: in this process. */
   load?: (file: string) => Promise<Imported>;
-  /** `check --fix`: the text a JSON theme, config or include file has in memory instead of on disk (step 193b). */
+  /** `check --fix`: the text a JSON theme, config or include file has in memory instead of on disk. */
   text?: (abs: string) => string | undefined;
   /** The theme file the run builds first, as the messages name it: the start line shows it. */
   main?: string;
@@ -205,6 +205,51 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
   const watchers = new Map<string, Watcher>();
   /** The folders watched in place of one that is not there. */
   const standIns = new Set<string>();
+  // what the project's root `.gitignore` covers (read once, here): a change under it is no change of the project
+  // in a git work tree git itself decides (`git check-ignore`, nested files and the global excludes included), as the scan's `git ls-files` lister does; elsewhere a small matcher reads the root file
+  const inGit = ((): boolean => {
+    try {
+      return spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: d.cwd, encoding: "utf8" }).stdout.trim() === "true";
+    } catch {
+      return false;
+    }
+  })();
+  const gitIgnores = gitignore(d.cwd);
+  /** Which of these absolute paths git ignores, in one call; a path that is gone is asked as a folder too. A failure of git says none (they stay watched). */
+  const gitIgnoredAmong = (paths: readonly string[]): Set<string> => {
+    const rel = new Map(paths.map((p) => [p, relative(d.cwd, p).split(sep).join("/")] as const));
+    const asked = [...rel.values()].flatMap((r, i) => (r === "" || r.startsWith("..") ? [] : existsSync(paths[i]!) ? [r] : [r, `${r}/`]));
+    const out = new Set<string>();
+    if (asked.length === 0) return out;
+    const r = spawnSync("git", ["check-ignore", "--stdin", "-z"], { cwd: d.cwd, input: `${asked.join("\0")}\0`, encoding: "utf8" });
+    if (r.status !== 0 && r.status !== 1) return out;
+    const hit = new Set(r.stdout.split("\0"));
+    for (const [p, q] of rel) if (hit.has(q) || hit.has(`${q}/`)) out.add(p);
+    return out;
+  };
+  /** Events of git projects wait here for one `check-ignore` call. */
+  const asking = new Map<string, string>();
+  let asked: (() => void) | undefined;
+  const askGit = (abs: string, name: string): void => {
+    asking.set(abs, name);
+    if (asked !== undefined) return;
+    asked = d.timer(() => {
+      asked = undefined;
+      const batch = [...asking];
+      asking.clear();
+      const ignored = gitIgnoredAmong(batch.map(([p]) => p));
+      for (const [p] of batch) if (!ignored.has(p)) trigger(p);
+    }, 0);
+  };
+  const gitIgnored = (abs: string): boolean => {
+    const segs = relative(d.cwd, abs).split(sep);
+    if (segs[0] === "" || segs[0] === ".." || isAbsolute(segs[0]!)) return false;
+    try {
+      return segs.some((_, i) => gitIgnores(segs.slice(0, i + 1).join("/"), i < segs.length - 1 || isDir(abs)));
+    } catch {
+      return false; // a pattern the matcher cannot read: the path stays watched
+    }
+  };
   let sources = newSources();
   let inflight: Sources | undefined;
   let current: Promise<void> | undefined;
@@ -215,7 +260,7 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
   let cancel: (() => void) | undefined;
   let cancelSync: (() => void) | undefined;
 
-  const relevant = (dir: string, name: string | null): boolean => {
+  const relevant = (dir: string, name: string | null): boolean | "git" => {
     if (name === null) return true;
     const abs = resolve(dir, name);
     if (d.own?.(abs)) return false;
@@ -225,8 +270,12 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
     if (base.files.has(abs)) return base.hashes.get(abs) !== hashOf(abs);
     if (sources.ignored.some((i) => inside(i, abs))) return false;
     if (CANDIDATES.some((c) => resolve(d.cwd, c) === abs)) return true;
-    // a file or folder that appeared (or went) in the scanned project: the next run lists it again
-    if (sources.scanRoot !== undefined && inside(sources.scanRoot, abs) && abs !== sources.scanRoot && !notProject(relative(sources.scanRoot, abs))) return true;
+    // a file or folder that appeared (or went) in the scanned project: the next run lists it again, unless the project's `.gitignore` covers it (decided last)
+    const listed = sources.scanRoot !== undefined && inside(sources.scanRoot, abs) && abs !== sources.scanRoot && !notProject(relative(sources.scanRoot, abs));
+    if (listed) {
+      if (inGit) return "git";
+      if (!gitIgnored(abs)) return true;
+    }
     // in a stand-in's folder: the folder it stands for, or one above it, appearing
     if (standIns.has(dir) && [...[...sources.files].map((f) => dirname(f)), ...sources.globs.map((g) => g.base)].some((w) => inside(abs, w))) return true;
     for (const g of sources.globs) {
@@ -286,7 +335,8 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
             trigger();
             return;
           }
-          if (hit) trigger(name === null ? undefined : resolve(dir, name));
+          if (hit === "git" && name !== null) askGit(resolve(dir, name), name);
+          else if (hit) trigger(name === null ? undefined : resolve(dir, name));
         },
         (e) => {
           d.warn?.(`watching ${relative(d.cwd, dir) || "."} failed: ${e.message}; watching it again shortly`);

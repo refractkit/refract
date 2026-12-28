@@ -70,6 +70,13 @@ describe("the JSON token adapter", () => {
     expect(doc.tokens["colors.c"]).toEqual({ kind: "color", source: "colors.c", unknown: "keyword", derivation: "currentColor" });
   });
 
+  it("a keyword colour raises no adapter.unknowable, nor does a token that reads it; a `{ var }` still does (step 314)", async () => {
+    const { r, doc } = await run(small({ colors: { plain: "#336699", c: "currentColor", v: { var: "--host-fg" } }, effects: { gradient: { g: { type: "linear", stops: [{ color: { ref: "colors.c" } }, { color: { ref: "colors.plain" } }] } } } }));
+    expect(r.messages.filter((m) => m.code === "adapter.unknowable").map((m) => m.path)).toEqual(["colors.v"]);
+    expect(doc.tokens["colors.c"]).toEqual({ unknown: "keyword", derivation: "currentColor" });
+    expect(doc.tokens["effects.gradient.g"].unknown).toBe("keyword");
+  });
+
   it("a token with a mode has a value per combination; two used modes give the full product", async () => {
     const { doc, r } = await run(small({ colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" }, density: { compact: { base: "#222222", modes: { theme: { dark: "#333333" } } } } } } } }), {}, { meta: true, modes: true });
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);

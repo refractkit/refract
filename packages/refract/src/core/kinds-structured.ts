@@ -90,7 +90,7 @@ export function layersOf(value: unknown, lists: Readonly<Record<string, string>>
 export const literalOfField = (e: Expr | undefined): unknown => (e && e.kind === "literal" ? e.value : undefined);
 
 const ZERO = /^[+-]?(?:0+(?:\.0*)?|\.0+)[a-z%]*$/i;
-/** A literal that is zero: the number 0, a length of 0, or text such as `"0"`, `"0px"`. A reference is never zero (Q559: by value). */
+/** A literal that is zero: the number 0, a length of 0, or text such as `"0"`, `"0px"`. A reference is never zero (by value). */
 export function isZero(e: Expr | undefined): boolean {
   const v = literalOfField(e) as { kind?: string; value?: unknown; text?: string } | undefined;
   if (!v) return false;

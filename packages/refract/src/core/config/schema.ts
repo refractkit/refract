@@ -177,7 +177,7 @@ const Adapters = arr(
 
 // ---- themes (ADR 0010 decisions 8 and 12, ADR 0001 §9)
 
-/** One class or one attribute selector (0,1,0): a brand-mode child's `selector` (ADR 0003 decision 7). */
+/** One class or one attribute selector (0,1,0): a brand-mode child's `selector`. */
 export const SELECTOR = /^(?:\.[A-Za-z_][\w-]*|\[[A-Za-z_][\w-]*(?:=(?:"[^"]*"|'[^']*'|[\w-]+))?\])$/;
 const selectorRules: RefineRule[] = [
   {
@@ -221,7 +221,7 @@ const ThemeEntry = def("ThemeEntry", () =>
 );
 
 const fileName = (p: string): string => p.replace(/^.*[/\\]/, "").replace(/\.[^.]*$/, "");
-/** The name an entry goes by: its `name`, else its file's (ADR 0006 decision 2, Q475). An entry given as a raw theme with no `name` has none. */
+/** The name an entry goes by: its `name`, else its file's. An entry given as a raw theme with no `name` has none. */
 const entryName = (e: unknown): string | undefined => {
   if (typeof e === "string") return fileName(e);
   if (!isObj(e)) return undefined;

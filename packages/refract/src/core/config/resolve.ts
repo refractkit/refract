@@ -31,11 +31,11 @@ type Path = (string | number)[];
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** The package name `link: true` stands for (ADR 0006 decision 3). */
+/** The package name `link: true` stands for. */
 export const LINK_NAME = "@refractkit/manifest";
-/** The prefix when there is no `package.json` name (ADR 0006 decision 1: `rf`). */
+/** The prefix when there is no `package.json` name (`rf`). */
 export const FALLBACK_PREFIX = "rf";
-/** The `include` of the first unscoped theme entry when it writes none: the co-located partials (ADR 0006 decision 2, Q1082, Q1085). */
+/** The `include` of the first unscoped theme entry when it writes none: the co-located partials. */
 export const DEFAULT_INCLUDE: readonly string[] = ["src/**/*.theme.ts"];
 const PREFIX_OK = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
@@ -50,7 +50,7 @@ export interface ResolveOptions {
   defaultTheme?: string;
   /** Names for `build --only`: each must name an adapter instance or a theme. */
   only?: readonly string[];
-  /** The brand names of each theme, by theme name, where the theme files are known: an island may not share a name with one (ADR 0006 decision 3). */
+  /** The brand names of each theme, by theme name, where the theme files are known: an island may not share a name with one. */
   brands?: Readonly<Record<string, readonly string[]>>;
   /** Put on every message. */
   file?: string;
@@ -64,7 +64,7 @@ export interface ResolvedTheme {
   name: string;
   /** The theme file's path as written, or the raw theme object. */
   theme: string | Rec;
-  /** `unscoped` builds its own output; `island` and `mode` print into the output of `builtBy` (ADR 0001 §9). */
+  /** `unscoped` builds its own output; `island` and `mode` print into the output of `builtBy`. */
   kind: "unscoped" | "island" | "mode";
   selector?: string;
   /** The partials, skipped until they are built. The first unscoped entry that writes none takes DEFAULT_INCLUDE. */
@@ -90,11 +90,11 @@ export interface ResolvedTheme {
 
 export interface ResolvedInstance {
   use: string;
-  /** Its subpath: `name`, else the adapter's short name, else the adapter (ADR 0010 decision 11). */
+  /** Its subpath: `name`, else the adapter's short name, else the adapter. */
   name: string;
   /** Whether it is the first instance of its adapter in the whole written list (`--only` does not change it). */
   first: boolean;
-  /** Where its files sit under its theme's folder: its own `out`, else nothing for the first instance of an adapter and its name for a later one (ADR 0010 decision 11). Normalised. */
+  /** Where its files sit under its theme's folder: its own `out`, else nothing for the first instance of an adapter and its name for a later one. Normalised. */
   subpath: string;
   /** The `theme` as written, if it was. */
   theme?: string;
@@ -104,7 +104,7 @@ export interface ResolvedInstance {
   out?: string;
   minify: boolean;
   banner?: string;
-  /** Which tokens a CSS-family instance prints (ADR 0007 decision 8, Q1008, Q1017): `used` only those something reads, `all` every token. The default is `used` in an app build with a `content` scan (no `package` or `link` on a theme it builds), else `all`. */
+  /** Which tokens a CSS-family instance prints: `used` only those something reads, `all` every token. The default is `used` in an app build with a `content` scan (no `package` or `link` on a theme it builds), else `all`. */
   tokens: "used" | "all";
   /** `tokens: { keep }`: the paths and globs (`*` one segment, `**` any depth) of tokens printed whatever the scan finds, with `tokens` `used`. Absent: none. */
   keep?: readonly string[];
@@ -171,7 +171,7 @@ export function prefixSuggestion(name: string): string {
   return s === "" ? "app" : s;
 }
 
-/** The prefix a package name gives (Q278, Q473): its scope, else the part before its first `-`. `undefined` for a name that gives nothing usable. */
+/** The prefix a package name gives: its scope, else the part before its first `-`. `undefined` for a name that gives nothing usable. */
 export function prefixFromPackageName(name: string): string | undefined {
   const base = name.startsWith("@") ? name.slice(1).split("/")[0]! : name.split("-")[0]!;
   return PREFIX_OK.test(base) ? base : undefined;

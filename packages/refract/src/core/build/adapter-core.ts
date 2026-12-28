@@ -42,8 +42,8 @@ const EASING = /^(?:ease|ease-in|ease-out|ease-in-out|linear|step-start|step-end
 const round4 = (n: number): number => Math.round(n * 1e4) / 1e4 || n;
 
 /**
- * What an adapter is given as a token's value (Q748, Q750): the computed value with its unit (a length in its slot's unit, a time in ms), an easing the easing kind parses as an
- * easing; a `css` literal only when the adapter prints CSS text (`css`), else undefined (it is unknowable to a token adapter, Q593).
+ * What an adapter is given as a token's value: the computed value with its unit (a length in its slot's unit, a time in ms), an easing the easing kind parses as an
+ * easing; a `css` literal only when the adapter prints CSS text (`css`), else undefined (it is unknowable to a token adapter).
  */
 function shaped(t: Token, c: Computed | undefined, css: boolean, rootSize: number): EntryValue | undefined {
   if (c === undefined) return undefined;
@@ -81,6 +81,9 @@ function descriptorOf(o: Override, context: Context): ConditionDescriptor | unde
   return { kind: "container", name, ...(min !== undefined && { min }), ...(max !== undefined && { max }), unit: "px" };
 }
 
+/** An expression the entry carries as `derivation`: anything but a literal, and a colour keyword (`currentColor`) that has no value to hold, so a printer reads the keyword from it. */
+const carried = (e: Expr, v: EntryValue | undefined): boolean => e.kind !== "literal" || (v === undefined && e.value.kind === "color");
+
 function entryOf(model: ThemeModel, t: Token, css: boolean): ValueEntry {
   const read = readerOf(model);
   const root = model.context.rootSize;
@@ -90,7 +93,7 @@ function entryOf(model: ThemeModel, t: Token, css: boolean): ValueEntry {
     if (condition === undefined) return [];
     const combo = o.condition.mode === undefined ? undefined : (Object.fromEntries(Object.entries(o.condition.mode)) as Combo);
     const form = o.form ?? t.form ?? { css: "resolved" as const, values: "resolved" as const };
-    return [{ condition, ...(combo && { combo }), ...valueProp(shaped(t, o.computed, css, root)), ...(o.value.kind !== "literal" && { derivation: o.value, print: form.css, ...(form.fields !== undefined && { fields: form.fields }) }) }];
+    return [{ condition, ...(combo && { combo }), ...valueProp(shaped(t, o.computed, css, root)), ...(carried(o.value, shaped(t, o.computed, css, root)) && { derivation: o.value, print: form.css, ...(form.fields !== undefined && { fields: form.fields }) }) }];
   });
   const form = t.form ?? { css: "resolved" as const, values: "resolved" as const };
   return {
@@ -100,7 +103,7 @@ function entryOf(model: ThemeModel, t: Token, css: boolean): ValueEntry {
     modes,
     when,
     ...(t.value.kind === "ref" && { alias: t.value.path }),
-    ...(t.value.kind !== "literal" && { derivation: t.value }),
+    ...(carried(t.value, shaped(t, t.computed, css, root)) && { derivation: t.value }),
     print: form.css,
     ...(form.fields !== undefined && { fields: form.fields }),
     source: t.source ?? t.path,
@@ -127,7 +130,7 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
     if (!isColourValue(c)) throw new Error("spell: a colour with a numeric value is needed (a keyword colour such as currentColor has none: core reported it)");
     return form === "hex" ? formatHex(c) : form === "rgb" ? formatRgb(c) : formatOklch(c);
   };
-  /** The model the build made, or a throw (Q725). */
+  /** The model the build made, or a throw. */
   const own = (model: ThemeModel): ThemeModel => (readerOf(model), model);
   return {
     values: (model) => own(model).tokens.filter((t) => !skip.has(t.kind)).map((t) => entryOf(own(model), t, css)),
@@ -176,7 +179,7 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
         modes: [],
         when: [],
         ...(expr.kind === "ref" && { alias: expr.path }),
-        ...(expr.kind !== "literal" && { derivation: expr }),
+        ...(carried(expr, value) && { derivation: expr }),
         print: form.css,
         ...(form.fields !== undefined && { fields: form.fields }),
         source: t.source ?? t.path,
@@ -241,15 +244,34 @@ function whyOpen(t: Token): string {
   return found[0] ?? "a source the build can't know";
 }
 
+/** What keeps a token's value from being known: the colour keyword `currentColor` (here or in a token it reads: CSS reads it, so it is no gap), or something else (`{ var }`, `{ external }`, a `css` literal). */
+function openBy(t: Token, byPath: ReadonlyMap<string, Token>, seen = new Set<string>()): { keyword: boolean; other: boolean } {
+  const found = { keyword: false, other: false };
+  if (seen.has(t.path)) return found;
+  seen.add(t.path);
+  for (const e of [t.value, ...t.overrides.map((o) => o.value)])
+    walkExpr(e, (x) => {
+      if (x.kind === "external" || x.kind === "var" || (x.kind === "literal" && x.value.kind === "css")) found.other = true;
+      else if (x.kind === "literal" && x.value.kind === "color" && /^currentcolor$/i.test(String(x.value.value))) found.keyword = true;
+      else if (x.kind === "ref" && byPath.has(x.path)) {
+        const r = openBy(byPath.get(x.path)!, byPath, seen);
+        found.keyword ||= r.keyword;
+        found.other ||= r.other;
+      }
+    });
+  return found;
+}
+
 /** What the instance can't print from this model: tokens of a kind outside `kinds` (none when listed in `skip`), and, for `cascade: "tokens"`, tokens whose value can't be known (once per token). */
 export function gapsOf(model: ThemeModel, caps: Capabilities, skip: ReadonlySet<string>, at: (path: string) => string = (p) => p): Gap[] {
   const out: Gap[] = [];
+  const byPath = new Map(model.tokens.map((t) => [t.path, t] as const));
   for (const t of model.tokens) {
     if (skip.has(t.kind)) continue;
     const path = at(t.source ?? t.path);
     if (!caps.kinds.includes(t.kind))
       out.push({ kind: "capability", path, problem: `${t.path} is a ${t.kind} token, and the adapter prints ${caps.kinds.join(", ") || "no kinds"}`, fix: `list ${t.kind} in the instance's skip to leave these tokens out, or use an adapter that prints ${t.kind}` });
-    else if (caps.cascade === "tokens" && hasOpenValue(t))
+    else if (caps.cascade === "tokens" && hasOpenValue(t) && (() => { const by = openBy(t, byPath); return by.other || !by.keyword; })())
       out.push({ kind: "unknowable", path, problem: `${t.path} has a value the build can't know (${whyOpen(t)}), so a token adapter leaves its value out`, fix: "write a literal, a reference or a derivation of known values, or list the kind in skip" });
   }
   // the rules (a token adapter prints none). The condition kinds are the model's keys (`MODEL_CONDITION_KEYS` but `pseudo`): authored `print` and `dir` are `env` entries, `has` and `within` and `container` keep their names.

@@ -4,7 +4,7 @@
 // (`compose`, `contexts`, `resolve`) and `canonicalize` and `conditionKey` come with tier 2 (Q747).
 export { defineAdapter, FIRST_PARTY_KINDS } from "./core/output/index.js";
 export { BANDS, CORE_STATE_MEMBERS } from "./core/output/index.js";
-/** The part query types (ADR 0010 decision 10): the functions are on `core`. @experimental */
+/** The part query types: the functions are on `core`. @experimental */
 export type { PartContext, PartEntry, Resolved } from "./core/query/resolve.js";
 export type { ColourCheck } from "./core/query/checks.js";
 export type { TokenInfo } from "./core/query/library.js";
@@ -26,6 +26,6 @@ export {
   anchorName, attributeName, camel, containerAnchorName, identifier, className, componentVarName, kebab, keyframesName, mixinVarName, modeAttributeName, partVarName, segments, toggleName,
 } from "./core/names/index.js";
 export { layerNames } from "./core/names/layers.js";
-/** A range bound (a breakpoint name or a px width) in px, and a range as its px interval: how an adapter reads an `at` range (ADR 0002 decision 13, Q1029). @experimental */
+/** A range bound (a breakpoint name or a px width) in px, and a range as its px interval: how an adapter reads an `at` range. @experimental */
 export { boundPx } from "./core/model/bound-px.js";
 export { rangePx } from "./core/model/range-px.js";

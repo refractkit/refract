@@ -20,13 +20,13 @@ const DENY: Record<string, IssueText> = {
 const CHANGES_ONLY: IssueText = { problem: "a brand changes token values only", fix: "make it a child file with a themes entry" };
 const EMPTY: IssueText = { problem: "an empty brand", fix: 'write what the brand changes (colors: { brand: "#2563eb" }), or remove it', code: "shape.empty" };
 
-/** A brand changes existing tokens: no `$new`, `$replace` or `null` anywhere in its domains (Q575), but `fluid: null` (Q585). */
+/** A brand changes existing tokens: no `$new`, `$replace` or `null` anywhere in its domains, but `fluid: null`. */
 /** The slots of each domain that have a `fluid` field: the one place a brand may hold a null. */
 type FluidSlots = Readonly<Record<string, readonly string[]>>;
 /**
- * `fluid: null` removes a scale's fluid, a field of the token (A0002.6, Q478, Q585, Q587): it is a field only on a scaled length slot
+ * `fluid: null` removes a scale's fluid, a field of the token: it is a field only on a scaled length slot
  * (`layout.spacing.fluid`), or in a mode entry of one (`layout.spacing.modes.<mode>.<value>.fluid`, to any depth). A token named
- * `fluid` in a domain with no such slot is a token, and its `null` a removal (Q575).
+ * `fluid` in a domain with no such slot is a token, and its `null` a removal.
  */
 const isFluidField = (path: readonly (string | number)[], slots: FluidSlots): boolean => {
   const [domain, slot, ...tail] = path;
@@ -52,7 +52,7 @@ const nonEmpty = (d: unknown): boolean => isPlain(d) && Object.keys(d).some((k) 
 
 /**
  * `brands: { <name>: <brand> }`. `domains` are the brand forms of the theme's domains (token slots only, in the child form);
- * the entry's own `partial()` is itself (a child theme writes the same entry or `null`, Q461), so its rules hold in both.
+ * the entry's own `partial()` is itself (a child theme writes the same entry or `null`), so its rules hold in both.
  */
 export const brands = (domains: Readonly<Record<string, DefNode>>, suffix: string, fluidSlots: FluidSlots = {}): AnyNode => {
   const props: Record<string, Prop> = {};

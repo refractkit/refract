@@ -34,7 +34,7 @@ const Parent = obj(
 /** The top-level keys core owns: a subsystem's key may not be one of them. */
 export const CORE_KEYS = ["$schema", "format", "extends", "external", "brands", "modes", "states", "presets", "breakpoints", "containers", "rootSize", "queryUnit", "components", "globals", "utilities", "$description", "$extensions"];
 
-/** The raw theme for a source: a TS theme and a JSON theme differ only in JSON's alias string (Q248). */
+/** The raw theme for a source: a TS theme and a JSON theme differ only in JSON's alias string. */
 const composed = new WeakMap<readonly Subsystem[], Partial<Record<Source, ReturnType<typeof compose>>>>();
 /** The raw theme for a source, composed once per list (the same list asked twice gets the same grammar). */
 export const rawThemeOf = (source: Source, subsystems: readonly Subsystem[]): ReturnType<typeof compose> => {

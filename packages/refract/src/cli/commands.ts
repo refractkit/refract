@@ -15,14 +15,14 @@ export interface CommandPackage {
   binOutside?: string;
 }
 
-/** Commands of the first-party packages, for the "install this" line (ADR 0011 decision 8's grouping; the names are provisional there). */
+/** Commands of the first-party packages, for the "install this" line. */
 export const FIRST_PARTY: Readonly<Record<string, string>> = {
   explain: "@refractkit/tools",
   audit: "@refractkit/tools",
   migrate: "@refractkit/migrate",
 };
 
-/** Commands no 0.2.0 package runs yet, and the package that will run each: they answer a usage error (exit 2) that names the later release, never an install line (ADR 0006, ADR 0011 decision 8). */
+/** Commands no 0.2.0 package runs yet, and the package that will run each: they answer a usage error (exit 2) that names the later release, never an install line. */
 export const NOT_YET_COMMANDS: Readonly<Record<string, string>> = {
   names: "@refractkit/tools",
   add: "@refractkit/tools",
@@ -98,7 +98,7 @@ function describe(name: string, dir: string): CommandPackage | undefined {
   return abs.startsWith(resolve(dir) + sep) ? { name, commands: list, bin: abs } : { name, commands: list, binOutside: rel };
 }
 
-/** One importer an installed package declares in `"refract": { "importers": [{ "kind", "patterns" }] }` (ADR 0009 decision 3, Q265). */
+/** One importer an installed package declares in `"refract": { "importers": [{ "kind", "patterns" }] }`. */
 export interface ImporterEntry {
   /** The package that declares it. */
   name: string;
@@ -186,6 +186,6 @@ export function lookup(dir: string, command: string): Lookup {
   return { kind: "unknown", ...(install !== undefined && { install }), ...(Object.prototype.hasOwnProperty.call(NOT_YET_COMMANDS, command) && { notYet: NOT_YET_COMMANDS[command]! }) };
 }
 
-/** The installed packages that declare a command core runs itself: they are never dispatched to, and the CLI says so (ADR 0011 decision 8). Pairs of package and command. */
+/** The installed packages that declare a command core runs itself: they are never dispatched to, and the CLI says so. Pairs of package and command. */
 export const coreClaims = (dir: string): { package: string; command: string }[] =>
   discover(dir).flatMap((p) => p.commands.filter((c) => CORE_COMMANDS.includes(c)).map((c) => ({ package: p.name, command: c })));

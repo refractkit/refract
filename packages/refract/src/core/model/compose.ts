@@ -27,9 +27,9 @@ const freeze = <T>(x: T): T => {
 const keyOf = (r: { owner: Rule["owner"]; part?: string }): string => `${r.owner.path}\u0000${r.part ?? ""}`;
 
 /**
- * The model's rules with every part's (and global element's) `use` folded in (A0007.5, D2). Cached per model; the result is frozen, deeply (Q765).
+ * The model's rules with every part's (and global element's) `use` folded in. Cached per model; the result is frozen, deeply.
  * `use` on a rule is provenance: on a part's own rule the paths it writes (as in the model), on a rule that holds only a used mixin's conditioned entry
- * (no own rule, Q898) the mixins whose declarations it holds. @experimental
+ * (no own rule) the mixins whose declarations it holds. @experimental
  */
 export function compose(model: ThemeModel): readonly Rule[] {
   const hit = CACHE.get(model);

@@ -168,7 +168,7 @@ const withoutDepth = (c: Condition): Condition => {
 /**
  * A stable string for a condition: equal conditions give equal keys, whatever the order they were written in and whether a
  * shorthand or its expansion was used. `within.depth` is not part of it. `mode` and `axis` are separate keys in the string, so
- * `mode: { size }` and `axis: { size }` differ. The merge key everywhere (ADR 0001 decision 2); never decides a winner.
+ * `mode: { size }` and `axis: { size }` differ. The merge key everywhere; never decides a winner.
  */
 export const conditionKey = (c: Condition, options: CanonicalOptions = {}): string => JSON.stringify(withoutDepth(canonicalize(c, options)));
 

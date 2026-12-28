@@ -80,7 +80,7 @@ function canon(v: unknown, key = ""): string {
 }
 
 /**
- * A scope (a brand) re-values a `name` kind token when its full form holds another value than the theme's for a token the theme has (ADR 0008 d3, ADR 0003 d7): an error naming
+ * A scope (a brand) re-values a `name` kind token when its full form holds another value than the theme's for a token the theme has: an error naming
  * the token, at the path the brand wrote. A token the theme lacks is the brand's own, and fine. `base` is the theme's tokens, `brand` the brand's full form, `scope` its name (`brands.snappy`).
  */
 export function checkNameKinds(subsystems: readonly Subsystem[], base: readonly Token[], brand: readonly Token[], scope = ""): Message[] {
@@ -102,7 +102,7 @@ export function checkNameKinds(subsystems: readonly Subsystem[], base: readonly 
 const KEYWORDS = new Set(["initial", "inherit", "unset", "revert", "revert-layer", "default", "none", "infinite", "normal", "reverse", "alternate", "alternate-reverse", "forwards", "backwards", "both", "running", "paused", "ease", "ease-in", "ease-out", "ease-in-out", "linear", "step-start", "step-end"]);
 
 /**
- * A token of the `name` reference form prints its name, `<prefix>-<name>` (ADR 0008 d3, Q951): the printed name is an identifier and no keyword, because `animation: none 1s` or `animation-name: infinite`
+ * A token of the `name` reference form prints its name, `<prefix>-<name>`: the printed name is an identifier and no keyword, because `animation: none 1s` or `animation-name: infinite`
  * would read it as the keyword. An error at the token, with the way out: rename it, or set a prefix.
  */
 export function checkNameForms(subsystems: readonly Subsystem[], tokens: readonly Token[], prefix = ""): Message[] {

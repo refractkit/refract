@@ -34,7 +34,7 @@ export const cssProperty = (o: { notIn?: readonly string[]; notInMsg?: (v: strin
 // Two constant property sets from step 72 section 5 that the grammar needs before any subsystem is composed; the catalogue's rows must agree with them (a test says so).
 /** Properties that also take a non-empty list of `css` values (P15), printed joined with `, `. */
 export const CSS_LIST = ["boxShadow", "textShadow", "backgroundImage", "animation", "transition"] as const;
-/** Function-valued properties: a number there is an error naming the function form (Q560). */
+/** Function-valued properties: a number there is an error naming the function form. */
 export const CSS_NO_NUMBER = { filter: "blur(4px)", backdropFilter: "blur(4px)", transform: "translateX(4px)" } as const;
 
 const memo = <T>(make: (s: Source) => T): ((s: Source) => T) => {
@@ -74,7 +74,7 @@ const noNumberValue = memo((s) => {
 });
 
 /**
- * `css` declarations (A0002.4): camelCase property → value, with the list properties taking a list and the
+ * `css` declarations: camelCase property → value, with the list properties taking a list and the
  * function-valued ones taking no number. `o` adds object options (a keyframe's `minProps`).
  */
 export const cssDeclarations = (s: Source, o: Omit<ObjOptions, "rest"> = {}): ObjNode<Record<string, unknown>> => {

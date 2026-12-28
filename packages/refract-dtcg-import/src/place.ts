@@ -55,7 +55,7 @@ function longest(segs: string[], rows: Row[], pick: (r: Row) => string[]): Hit |
 }
 
 export type Placement = ({ slot: Row } & Match) | { why: string };
-/** The slot a token goes to by its `$type` and path (ADR 0008's placement rule), and where its hint sits in the path. */
+/** The slot a token goes to by its `$type` and path, and where its hint sits in the path. */
 export function place(type: string, segs: string[]): Placement {
   const kebabs = segs.map(hintForm);
   const rows = ROWS.filter((r) => fits(r, type));

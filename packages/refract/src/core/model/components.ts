@@ -19,7 +19,7 @@ import type { AxisInfo, Condition, Context, Declaration, Env, Mut, Owner, Range,
 
 type Dict = Record<string, unknown>;
 
-/** One lowered entry (S0 §1.1). `condition` is canonical and component-qualified; `within.depth` stays in it (identity drops it). */
+/** One lowered entry. `condition` is canonical and component-qualified; `within.depth` stays in it (identity drops it). */
 export interface Entry {
   readonly owner: Owner;
   /** The part's local name, for an owner of kind `part`. */
@@ -35,7 +35,7 @@ export interface Entry {
 export interface Lowered {
   readonly entries: readonly Entry[];
   readonly messages: readonly Message[];
-  /** The `$responsive` keys written; `model/responsive.ts` (M1.T5.S13) lowers them into breakpoint rules. */
+  /** The `$responsive` keys written; `model/responsive.ts` lowers them into breakpoint rules. */
   readonly responsive: readonly string[];
 }
 
@@ -63,7 +63,7 @@ const envKey = (e: Env): string => (typeof e === "string" ? e : e.dir);
 export interface Origin {
   /** The raw path that wrote the key. */
   readonly path: string;
-  /** Written by no key: the `within` of the carrier a per-part axis block reads (S0 §1.2). */
+  /** Written by no key: the `within` of the carrier a per-part axis block reads. */
   readonly implicit?: boolean;
 }
 export function andCondition(outer: Condition, inner: Condition, at: (...keys: string[]) => string, where: (key: string) => Origin, out: Message[]): Condition | undefined {
@@ -142,7 +142,7 @@ export interface AxisRead {
   carrierList: boolean;
   /** The key that names the carriers (`$part`, or `part` in the long form), when written. */
   carrierKey?: string;
-  /** `$responsive` (`responsive` in the long form) is written: S13's. */
+  /** `$responsive` (`responsive` in the long form) is written: the responsive pass lowers it. */
   responsive?: string;
   content: [string, Dict][];
 }
@@ -171,7 +171,7 @@ export function readAxis(a: unknown): AxisRead {
   return { values: keys, default: o["$default"] !== undefined ? String(o["$default"]) : keys[0], ...extra, content };
 }
 
-/** `context.axes`: owner path (`components.button`) → axis → values, default and order (the later axis wins a tie, Q288). */
+/** `context.axes`: owner path (`components.button`) → axis → values, default and order (the later axis wins a tie). */
 export function axesRegistry(raw: Dict): Record<string, Record<string, AxisInfo>> {
   const out: Record<string, Record<string, AxisInfo>> = {};
   const comps = isPlain(raw["components"]) ? (raw["components"] as Dict) : {};
@@ -214,7 +214,7 @@ interface Ctx {
   nests: boolean;
   out: Entry[];
   messages: Message[];
-  /** Each component's parts and axes, for the checks of a part's own `if` (step 140b); absent in a mixin (checked where it is used). */
+  /** Each component's parts and axes, for the checks of a part's own `if`; absent in a mixin (checked where it is used). */
   names?: Names;
   /** The part is an `instance`: it reads its parent's axis from the parent's root, so it is no carrier to judge. */
   instance?: boolean;
@@ -254,7 +254,7 @@ const atKey = (k: string): Condition => {
   return m ? { container: { [m[1]!]: { min: m[2]! } } } : max !== undefined ? { at: { max } } : { at: { min: canonBound(k) } };
 };
 
-/** The `cascade.has-nesting` note of a condition read in a `nests: true` component (Q908): a `has` or a `within.has` matches through any nested instance, whatever part it reads. */
+/** The `cascade.has-nesting` note of a condition read in a `nests: true` component: a `has` or a `within.has` matches through any nested instance, whatever part it reads. */
 function hasNesting(c: Condition, component: string): { keys: string[]; problem: string; fix: string } | undefined {
   const fix = "put the state on the part itself (an axis, state or aria on the part), or style the inner part with within; a has cannot be bounded to one instance. Or accept the leak";
   if (c.has !== undefined)
@@ -264,7 +264,7 @@ function hasNesting(c: Condition, component: string): { keys: string[]; problem:
   return undefined;
 }
 
-/** A content block at accumulated condition `c` (S0 §1.2): its own entry, `states`, `at`, `when`, then (on a part or mixin) `pseudo`. */
+/** A content block at accumulated condition `c`: its own entry, `states`, `at`, `when`, then (on a part or mixin) `pseudo`. */
 type Origins = Readonly<Record<string, Origin>>;
 function block(b: Dict, c: Condition, src: string, ctx: Ctx, pseudo: boolean, origins: Origins = {}): void {
   const declarations = declarationsOf(b, src, ctx.owner, ctx.messages);
@@ -335,7 +335,7 @@ function mixins(node: unknown, path: string, out: Entry[], messages: Message[]):
 }
 
 /**
- * Lowers the components and mixins of a merged, shape-checked raw theme (S0 §1). Mixins first (every domain's `mixins` in written order, then
+ * Lowers the components and mixins of a merged, shape-checked raw theme. Mixins first (every domain's `mixins` in written order, then
  * `components.mixins`), then the components in written order, each part's block followed by the axis-value content addressed to it.
  */
 export function lowerComponents(raw: Dict): Lowered {
@@ -424,7 +424,7 @@ export function lowerComponents(raw: Dict): Lowered {
 
 
 /**
- * Lowers `globals.elements` (A0004.9; step 149): each element is a part's shape without a part, so its own entry, `states`, `at`, `when` and `pseudo` lower as a
+ * Lowers `globals.elements`: each element is a part's shape without a part, so its own entry, `states`, `at`, `when` and `pseudo` lower as a
  * part's do, and the content of each axis value is an entry under that value's `axis` read. The owner is `{ kind: "global", path: "globals.elements.<key>" }`, with
  * the element's `name` when it has one.
  */
@@ -462,11 +462,11 @@ export function lowerGlobals(raw: Dict, tokens: readonly Pick<Token, "path" | "r
   return { entries: out, messages };
 }
 
-/** The floor: every animation and transition near zero, iteration count 1 (Q384; no `!important`, Q388). */
+/** The floor: every animation and transition near zero, iteration count 1 (no `!important`). */
 const FLOOR = { animationDuration: "0.01ms", animationIterationCount: "1", transitionDuration: "0.01ms", scrollBehavior: "auto" };
 
 const HEADINGS = ["h1", "h2", "h3", "h4", "h5", "h6"];
-/** The headings the theme's own element entries give a `fontSize`, directly or through `use`: when all six have one, the reset needs no sizes of its own (Q407). */
+/** The headings the theme's own element entries give a `fontSize`, directly or through `use`: when all six have one, the reset needs no sizes of its own. */
 function headingsSized(raw: Dict): boolean {
   const sized = new Set<string>();
   for (const [key, el] of globalElements(raw)) {
@@ -477,7 +477,7 @@ function headingsSized(raw: Dict): boolean {
 }
 
 type ResetSet = readonly (readonly [string, Dict])[];
-/** 0.1's static sets (`legacy/refract-0.1/src/subsystems/globals/presets.ts`: `RESET_STATIC`, `NORMALIZE_STATIC`, `PREFLIGHT_STATIC`), in order; the headings' weight is written by `resetElements` (Q407). */
+/** 0.1's static sets (`legacy/refract-0.1/src/subsystems/globals/presets.ts`: `RESET_STATIC`, `NORMALIZE_STATIC`, `PREFLIGHT_STATIC`), in order; the headings' weight is written by `resetElements`. */
 const RESET_SETS: Record<string, (weight: unknown) => ResetSet> = {
   reset: (w) => [
     ["*, ::before, ::after", { boxSizing: "border-box" }],
@@ -505,7 +505,7 @@ const RESET_SETS: Record<string, (weight: unknown) => ResetSet> = {
 };
 
 /**
- * The reset as raw elements (ADR 0002 decision 13, Q407, Q411, Q925): 0.1's static set of that name, its headings at `typography.fontWeight.bold` (a literal 700 without that token) instead of inherit, then
+ * The reset as raw elements: 0.1's static set of that name, its headings at `typography.fontWeight.bold` (a literal 700 without that token) instead of inherit, then
  * h1–h6 on the generated `typography.fontSize` steps top-down, never below `md` (h1 the largest; h5 and h6 on a short scale take the floor). `normalize` maps no heading sizes. With no generated steps the
  * reset sets no sizes and warns, unless the theme's own element entries give all six headings a size.
  */
@@ -529,7 +529,7 @@ function resetElements(kind: string, tokens: readonly Pick<Token, "path" | "rawP
 }
 
 /**
- * What a global element's key and name may not be (ADR 0004 decision 9, ADR 0002 decision 13): a selector the build can't read (`shape.selector`, a pseudo-class a state says better:
+ * What a global element's key and name may not be: a selector the build can't read (`shape.selector`, a pseudo-class a state says better:
  * `shape.selector-state`); a `pseudo` block on a key that already ends in a pseudo-element (`build.pseudo-key`); a `name` that is a component's or another element's, or
  * a key holding a component's anchor class (`name.clash`). Names compare as printed (kebab-cased: `nav-link` and `navLink` are one).
  */
@@ -560,7 +560,7 @@ export function checkGlobalNames(raw: Dict, prefix: string | undefined): Message
 
 // ---- mixin contributions (S0 §2, Q863, Q867; step 140b)
 
-/** One entry of a part's composed list: the part's own entries and its mixins' contributions of one identity, folded (S0 §2). */
+/** One entry of a part's composed list: the part's own entries and its mixins' contributions of one identity, folded. */
 export interface Composed {
   readonly condition: Condition;
   /** Per property the last writer wins: contributions by use site, then mixins in list order depth-first, then the part's own declarations. Each keeps its source. */
@@ -579,7 +579,7 @@ export interface ComposedPart {
   readonly entries: readonly Composed[];
 }
 export interface ComposeOptions {
-  /** The order of a part's use sites by their own conditions: the comparator's (T5.S3). Default: fewer condition keys first, then identity. */
+  /** The order of a part's use sites by their own conditions: the comparator's. Default: fewer condition keys first, then identity. */
   readonly siteOrder?: (a: Condition, b: Condition) => number;
 }
 
@@ -667,7 +667,7 @@ function cutSubject<S extends Subject>(a: S | undefined, b: S | undefined): S | 
   return r as S;
 }
 
-/** U ∧ M for a use site and a mixin entry (S0 §2): an intersection that drops what can't match and names what one condition can't hold. */
+/** U ∧ M for a use site and a mixin entry: an intersection that drops what can't match and names what one condition can't hold. */
 export function cutCondition(u: Condition, m: Condition, context: Context, component?: string): Cut {
   const r: Record<string, unknown> = { ...u, ...m };
   const state = cutState(u.state, m.state);
@@ -800,7 +800,7 @@ function readChecks(c: Condition, here: string, names: Names, at: (...keys: stri
 }
 
 /**
- * The composed list of every component part (S0 §2): the part's own entries and the contributions of the mixins its use sites name, folded
+ * The composed list of every component part: the part's own entries and the contributions of the mixins its use sites name, folded
  * per identity. Reports `build.mixin-cycle`, `build.axis-unknown`, `build.part-unknown`, `condition.use-merge` and a mixin's `depth` in a
  * component without `nests: true`; the attribute clashes are `checkComponentNames`'s. An unknown mixin is `ref.unknown-mixin` (validate-refs): skipped here.
  */
@@ -924,7 +924,7 @@ export function composeEntries(entries: readonly Entry[], raw: Dict, context: Co
   return { composed, messages };
 }
 
-/** Two names that print one attribute (A0004.1): `data-<component>-<axis>` twice, or a mode's `data-<mode>` on one of them. `name.clash`, at the later name. */
+/** Two names that print one attribute: `data-<component>-<axis>` twice, or a mode's `data-<mode>` on one of them. `name.clash`, at the later name. */
 export function checkComponentNames(raw: Dict, context: Context): Message[] {
   const out: Message[] = [];
   const seen = new Map<string, string>();

@@ -1,7 +1,7 @@
 import type { AnyNode } from "./builder.js";
 
 /**
- * The grammar keys valid at a position (A0002.4: a name may not equal one). An object's `props` keys; a choice's
+ * The grammar keys valid at a position (a name may not equal one). An object's `props` keys; a choice's
  * union over its branches; a def resolves. A map (`rec`) has no grammar keys of its own; its free keys are names.
  * Value-form keys (`ref`, …) are included while they are grammar keys of a branch.
  */

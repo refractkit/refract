@@ -23,7 +23,7 @@ export interface Feature {
   test: RegExp;
 }
 
-/** The base floor (ADR 0010 decision 1): Chrome and Edge 111, Safari 15.4, Firefox 113. */
+/** The base floor: Chrome and Edge 111, Safari 15.4, Firefox 113. */
 export const BASE: Needs = { chrome: 111, safari: 15.4, firefox: 113 };
 
 /**

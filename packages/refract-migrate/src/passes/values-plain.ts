@@ -52,7 +52,7 @@ function splitPins(names: readonly string[], kids: Dict): Dict {
 const TAKES_PRECISION = ["typography.fontSize", "layout.spacing", "layout.gutters", "layout.sizes", "borders.radius", "effects.blur"];
 
 /**
- * A modular curve that reproduces a function's steps (Q1182, Q1208): first one that reproduces every step exactly at 0.1's precision (the shortest ratio, written with that precision), else the shortest
+ * A modular curve that reproduces a function's steps: first one that reproduces every step exactly at 0.1's precision (the shortest ratio, written with that precision), else the shortest
  * ratio that reproduces every step to within 0.5 at whole numbers (precision 0). Undefined when there is none.
  */
 function fitModular(seed: number, ladder: Ladder, values: Map<string, number>, precision: number): { ratio: number; precision: number } | undefined {

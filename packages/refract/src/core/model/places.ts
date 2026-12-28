@@ -16,7 +16,7 @@ import type { Condition, Context, StateInfo, Subject, Within } from "./types.js"
 
 const msg = (code: Code, path: string, problem: string, fix: string): Message => ({ code, level: CODES[code].level, path, problem, fix });
 
-/** Where an entry sorts (S0 §4.1): `layer` 1 for an accessibility `env` (Q869), then the band (0–3) and the position in it. */
+/** Where an entry sorts: `layer` 1 for an accessibility `env`, then the band (0–3) and the position in it. */
 export interface Place {
   readonly layer: 0 | 1;
   readonly band: number;
@@ -94,19 +94,19 @@ export interface Placed extends Composed {
   /** This entry's state is an `any` or alias holding `hover`/`active` on a part with a disabled entry (see `PlacedPart.negatesDisabled`). */
   readonly negatesDisabled?: true;
   readonly place: Place;
-  /** The identity as written (S0 §3: before `not` is added); `condition` may hold the added `not`. */
+  /** The identity as written (before `not` is added); `condition` may hold the added `not`. */
   readonly identity: string;
 }
 export interface PlacedPart extends Omit<ComposedPart, "entries"> {
   readonly entries: readonly Placed[];
-  /** An `any` or an alias holding `hover`/`active` sits on a part with a disabled entry: the printer negates `disabled` on its hover half (Q870, Q496). */
+  /** An `any` or an alias holding `hover`/`active` sits on a part with a disabled entry: the printer negates `disabled` on its hover half. */
   readonly negatesDisabled?: true;
 }
 
 export const POINTER = ["hover", "active"];
 /**
- * Places every composed entry and adds `not: ["disabled"]` where S0 §4.1 says (own `state.all` only; `has`/`within` reads keep theirs), per
- * box: a `disabled` entry on `::before` touches only the `::before` entries (Q878).
+ * Places every composed entry and adds `not: ["disabled"]` where the order rules say (own `state.all` only; `has`/`within` reads keep theirs), per
+ * box: a `disabled` entry on `::before` touches only the `::before` entries.
  */
 export function placeParts(parts: readonly ComposedPart[], context: Context): PlacedPart[] {
   const states = context.vocabulary.states;
@@ -130,7 +130,7 @@ export function placeParts(parts: readonly ComposedPart[], context: Context): Pl
   });
 }
 
-/** Two authored entries of one part or one mixin with one identity (A0004.4, A0004.6): `condition.duplicate` at the later one. */
+/** Two authored entries of one part or one mixin with one identity: `condition.duplicate` at the later one. */
 export function findDuplicates(entries: readonly Entry[], context: Context): Message[] {
   const out: Message[] = [];
   const seen = new Map<string, Entry>();
@@ -150,7 +150,7 @@ export function findDuplicates(entries: readonly Entry[], context: Context): Mes
 }
 
 /**
- * The checks of an entry's width range that need the theme's breakpoints (ADR 0002 decision 13, Q1016): a literal width equal to a declared breakpoint is a note
+ * The checks of an entry's width range that need the theme's breakpoints: a literal width equal to a declared breakpoint is a note
  * naming it; a range whose min is not below its max, or `max` 0, matches no width (`condition.range-empty`); a min of 0 holds everywhere (a note). A bound is read in px.
  */
 export function rangeChecks(entries: readonly Entry[], context: Context, applied: ReadonlyMap<string, unknown> = new Map()): Message[] {
@@ -180,7 +180,7 @@ export function rangeChecks(entries: readonly Entry[], context: Context, applied
 }
 
 const NEEDS_CONTENT = ["before", "after"];
-/** `before` and `after` must set `content` once composed (A0004.2): in the entry with no condition but the pseudo-element. */
+/** `before` and `after` must set `content` once composed: in the entry with no condition but the pseudo-element. */
 export function pseudoContent(parts: readonly ComposedPart[]): Message[] {
   const out: Message[] = [];
   for (const p of parts)

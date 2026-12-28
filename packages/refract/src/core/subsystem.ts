@@ -52,10 +52,10 @@ export interface KindCheckSettings {
   readonly multi?: true;
 }
 
-/** A printed structured value (ADR 0008 d3): text and token references, which every printer prints its own way. */
+/** A printed structured value: text and token references, which every printer prints its own way. */
 export type PrintedJoin = Extract<Expr, { kind: "derive" }>;
 /**
- * A printed at-rule block (ADR 0008 d3, a kind such as keyframes): an optional name and nested declarations, each a model-neutral pair of the property as the theme wrote it (camelCase)
+ * A printed at-rule block (a kind such as keyframes): an optional name and nested declarations, each a model-neutral pair of the property as the theme wrote it (camelCase)
  * and its value as an expression; how a property is spelled and a number gets its unit is the printer's.
  */
 export interface PrintedBlock {
@@ -63,9 +63,9 @@ export interface PrintedBlock {
 }
 
 /**
- * A kind: what a value of it is (ADR 0008 d2, d3). A subsystem declares its kinds once (`defineSubsystem({ kinds })`);
+ * A kind: what a value of it is. A subsystem declares its kinds once (`defineSubsystem({ kinds })`);
  * core ships the base ones (`kinds.ts`). A slot names its kind (`token("fontWeight")`) and adds only what differs per
- * slot: its generator and setting keys. M1.T3.S1 adds `check`, `print`, `fold` and `normalize` to the same entry.
+ * slot: its generator and setting keys. A later step adds `check`, `print`, `fold` and `normalize` to the same entry.
  */
 export interface KindSpec {
   /** The name the model gives this kind's tokens, when it is not the kind's own (`colour` is `color`, as `TypedValue` spells it). */
@@ -88,7 +88,7 @@ export interface KindSpec {
   /** Rows of reserved names for a slot's child and entry names only. */
   childReserved?: readonly ReservedRow[];
   /**
-   * How a reference to a token of the kind prints (ADR 0008 d3): `"var"` (the default) as `var(--…)`; `"name"` as the token's name (`animation-name: df-spin`),
+   * How a reference to a token of the kind prints: `"var"` (the default) as `var(--…)`; `"name"` as the token's name (`animation-name: df-spin`),
    * so a mode or a scope that re-values a token of the kind is a build error naming the token (`build.name-kind-revalued`).
    */
   reference?: "var" | "name";
@@ -143,9 +143,9 @@ export interface TokenOptions {
   seed?: string;
   /** The key of the seed's settings object that holds the parent's first seed when a child re-seeds (the merge writes it; the kind's generator reads it). */
   seedKeep?: string;
-  /** More data the merge writes beside `seedKeep`, from the parent's seed settings and its first seed (the colours' anchor label: a child that pins the parent's anchor must not move it, Q664). The merge reads no colour: the kind does. */
+  /** More data the merge writes beside `seedKeep`, from the parent's seed settings and its first seed (the colours' anchor label: a child that pins the parent's anchor must not move it). The merge reads no colour: the kind does. */
   seedKeepWith?: (parentSettings: unknown, parentSeed: string) => Readonly<Record<string, unknown>> | undefined;
-  /** The slot's values may be steps of a named scale (`{ step }`, and a number inside a token that names it, A0002.5): what the token needs, and the message when it doesn't. */
+  /** The slot's values may be steps of a named scale (`{ step }`, and a number inside a token that names it): what the token needs, and the message when it doesn't. */
   steps?: StepSpec;
   /** Extras that are child tokens (`on`): a value, or `{ base, modes?, when?, at? }`, in the token and in a mode entry. */
   asChild?: readonly string[];
@@ -153,17 +153,17 @@ export interface TokenOptions {
   reserved?: readonly ReservedRow[];
   /** The unit the slot's numbers are in when the token writes no `unit` (`fontSize`: `rem`, `letterSpacing`: `em`; absent: px). Data for the model's literals and the kind's `print`; never part of the types. */
   unit?: string;
-  /** The lowest a bare number of the slot may be (`0` where CSS forbids negatives: fontSize, blur, widths, radius, sizes; Q631). Data for the kind's `check`; never part of the types. */
+  /** The lowest a bare number of the slot may be (`0` where CSS forbids negatives: fontSize, blur, widths, radius, sizes). Data for the kind's `check`; never part of the types. */
   min?: number;
   /** Length keywords (`thin`, `auto`, …) the slot's CSS property cannot take: a literal that is one is an error. Data for the kind's `check`; never part of the types. */
   refuses?: readonly string[];
   /** The slot's CSS property takes up to four lengths, and a slash with up to four more: a `{ literal }` of that form passes the length check. Data for the kind's `check`; never part of the types. */
   multi?: true;
-  /** The slot's variable namespace: Tailwind v4's (`color`, `font`, `text`, `spacing`, ...), kebab (ADR 0010 decision 6, Q1013). A token prints `--<prefix>-<namespace>-<rest>`; absent: the path (`<subsystem>-<slot>`). */
+  /** The slot's variable namespace: Tailwind v4's (`color`, `font`, `text`, `spacing`, ...), kebab. A token prints `--<prefix>-<namespace>-<rest>`; absent: the path (`<subsystem>-<slot>`). */
   namespace?: string;
-  /** Path hints (ADR 0008): synonyms an importer reads to place a foreign token in this slot, each one or more whole path segments, lower-case, dot-joined (`radius`, `border-width`, `border.width`). Neutral data: core checks them at start-up (lower-case segments, none shared by two slots of one kind) and does nothing else with them. */
+  /** Path hints: synonyms an importer reads to place a foreign token in this slot, each one or more whole path segments, lower-case, dot-joined (`radius`, `border-width`, `border.width`). Neutral data: core checks them at start-up (lower-case segments, none shared by two slots of one kind) and does nothing else with them. */
   hints?: readonly string[];
-  /** Weak path hints: generic names (`size`, `width`, `weight`, `z`) an importer tries only when no other hint of any candidate slot matches (ADR 0008, Q1147). Same grammar and uniqueness as `hints`. */
+  /** Weak path hints: generic names (`size`, `width`, `weight`, `z`) an importer tries only when no other hint of any candidate slot matches. Same grammar and uniqueness as `hints`. */
   weakHints?: readonly string[];
 }
 
@@ -177,7 +177,7 @@ export interface TokenSlot extends TokenOptions {
 export interface Setting {
   readonly tag: "setting";
   readonly make: (source: Source) => AnyNode | Prop;
-  /** A setting of the theme root (typography's `fontFaces`): a brand may not write it (Q462). */
+  /** A setting of the theme root (typography's `fontFaces`): a brand may not write it. */
   readonly root?: true;
   /** The code a brand's refusal of a `root` setting carries (default `shape.wrong-form`): typography's `fontFaces` is `shape.face-placement` (C58). */
   readonly placement?: Code;
@@ -274,7 +274,7 @@ export interface RangeSpec {
 /**
  * What a function's argument is, as data (spec 72 section 4). `operand`: one value (`kind`: the kind it must have, `"same"`: the source's); a `{ ref }` and a nested derivation are
  * forms of it where the flags say so. `keys`: an object of numbers, literals only, at least one key. `candidates`: a list of at least `min` values of `kind` (a ref or a literal, never a
- * derivation), or `{ candidates, method?, over? }` with a method from `methods` (the first is the default) and `over` a list of `{ ref }` to more backgrounds of `kind` (Q1056).
+ * derivation), or `{ candidates, method?, over? }` with a method from `methods` (the first is the default) and `over` a list of `{ ref }` to more backgrounds of `kind`.
  * `describe` and `fix` are the words of the error.
  */
 export type ArgumentSpec =
@@ -307,7 +307,7 @@ export interface FnContext {
  * `functions`: a derivation modifier with a typed argument, a kind rule, a JS form and a format-neutral expression node. The kind rule is data: the source must be one of `takes`;
  * an operand's kind is `argument.kind`; the result is `returns` (`"same"`: the source's kind). `js` is self-contained and pure: it gets the value and the resolved argument
  * as plain data (a number, a record of numbers, `{ candidates, method, over? }`) and returns the value of the declared kind; the evaluator checks, resolves and wraps. The source is what the
- * function works on: a transform takes it as its input, and `contrast` takes it as the background and picks the candidate most readable on it (Q655).
+ * function works on: a transform takes it as its input, and `contrast` takes it as the background and picks the candidate most readable on it.
  */
 export interface FunctionSpec {
   /** The kind it returns (`"same"`: the source's). */
@@ -360,24 +360,24 @@ export interface CatalogueEntry {
   readonly keywords?: Readonly<Record<string, string>>;
   readonly domains?: readonly string[];
   readonly family?: string;
-  /** Its shorts take a negative (`-mt-md`, `-inset-x-sm`): `apply` reads the value negated, `calc(-1 * …)` (ADR 0008 decision 5, Q1028). */
+  /** Its shorts take a negative (`-mt-md`, `-inset-x-sm`): `apply` reads the value negated, `calc(-1 * …)`. */
   readonly negative?: true;
-  /** Its shorts take a bare number as a length in this unit (`outline-2` is `2px`, Q1378): a token of that name wins; only the rows that say so. */
+  /** Its shorts take a bare number as a length in this unit (`outline-2` is `2px`): a token of that name wins; only the rows that say so. */
   readonly bare?: "px";
-  /** Declarations a utility of this row adds when the same `apply` list under the same condition sets none of those properties (`outline-2` adds `outline-style: solid`, Q1378). */
+  /** Declarations a utility of this row adds when the same `apply` list under the same condition sets none of those properties (`outline-2` adds `outline-style: solid`). */
   readonly implies?: Readonly<Record<string, string>>;
-  /** What a name that starts with one of this entry's shorts but reads nothing is told (the words the short takes), in place of the token list (Q1381: an unknown `outline-*` word). */
+  /** What a name that starts with one of this entry's shorts but reads nothing is told (the words the short takes), in place of the token list (an unknown `outline-*` word). */
   readonly wordsHint?: string;
 }
 
-/** `structures`: owner data from the slice's settings (rules in core's shape, in generation order: core's order pass assigns `order` and `tier` later, M1.T4; until then each rule has its own). Brands do not run it. */
+/** `structures`: owner data from the slice's settings (rules in core's shape, in generation order: core's order pass assigns `order` and `tier` later; until then each rule has its own). Brands do not run it. */
 export type StructuresHook = (slice: Slice, context: HookContext) => readonly Rule[];
 
 /** What the values stage knows beyond the model's `computed` and `cells`: what its evaluator saw. Read by a check; it recomputes nothing. */
 export interface ValuesQuery {
   /** The tokens where the map happened: a literal, or the end of a chain, lowered into the kind's range (a colour mapped into sRGB), in any cell. A token that only reads one is not here. */
   readonly mapped: ReadonlySet<string>;
-  /** Each chain end the map moved, once per token and value: the value as the build holds it (mapped) and the end value before the map. A live expression is read over the printed seed, and the browser clips its end per channel (ADR 0008). */
+  /** Each chain end the map moved, once per token and value: the value as the build holds it (mapped) and the end value before the map. A live expression is read over the printed seed, and the browser clips its end per channel. */
   readonly ends: readonly { readonly token: string; readonly mapped: Computed; readonly unmapped: Computed }[];
   /** The cells where the map happened (`mapped`, per mode combination): the token and the modes it varies by, each at its value there (`{}` for a token with none), once each. A run's own cells: a brand-mode brand's are in its query, under `brands` of the theme's. */
   readonly cells: readonly { readonly token: string; readonly modes: Readonly<Record<string, string | boolean>> }[];
@@ -396,7 +396,7 @@ export interface CheckQuery {
   readonly model: ThemeModel;
   /** What the values stage saw (see `ValuesQuery`); absent where a run has no values stage. */
   readonly values?: ValuesQuery;
-  /** PROVISIONAL (removed in M1.T4, when component rules join the model and C56 reads the rules): the merged raw theme (of the brand, in a brand's run), frozen, for a check about what the model does not hold yet (a component's `css`). */
+  /** PROVISIONAL (removed in , when component rules join the model and C56 reads the rules): the merged raw theme (of the brand, in a brand's run), frozen, for a check about what the model does not hold yet (a component's `css`). */
   readonly theme: Readonly<Record<string, unknown>>;
   /** Set in a brand's own run: the brand's name. A check about the theme as a whole (a face no token names) skips it. */
   readonly brand?: string;
@@ -422,11 +422,11 @@ export interface Subsystem<K extends string = string, S extends Schema = Schema>
   readonly checks?: Readonly<Record<string, CheckSpec>>;
 }
 
-/** The eight hooks, in the order ADR 0008 decision 3 lists them. */
+/** The eight hooks, in the order the output table lists them. */
 export const HOOKS = ["schema", "kinds", "tokens", "generators", "functions", "catalogue", "structures", "checks"] as const satisfies readonly (keyof Subsystem)[];
 export type HookName = (typeof HOOKS)[number];
 
-/** `token("shadow")` names the slot's kind (ADR 0008 d2). */
+/** `token("shadow")` names the slot's kind. */
 export const token = (kind: string, options: TokenOptions = {}): TokenSlot => ({ tag: "token", kind, ...options });
 
 /** A non-token key of the slice. */
@@ -453,7 +453,7 @@ const unitMessage = (units: readonly string[]) => (v: unknown): IssueText => {
 const keySets = new Map<string, PropsFn>();
 /**
  * The generator and setting keys a kind takes beside `base`, `modes`, `when`, as one function made once per option set,
- * so slots written with equal options share one set of type names. `fluid` is `grammar/fluid.ts`'s. `at` is core's (every slot takes it, M1.T1.S14).
+ * so slots written with equal options share one set of type names. `fluid` is `grammar/fluid.ts`'s. `at` is core's (every slot takes it).
  */
 export const keys = (o: KeyOptions): PropsFn => {
   const id = JSON.stringify([o.scale, o.unit, o.live, o.fluid]);
@@ -506,7 +506,7 @@ export function slotData(subsystems: readonly Subsystem[]): Record<string, SlotD
     }
   return out;
 }
-/** The variable namespace of each token slot that names one, by `<key>.<slot>` (`typography.fontSize` → `text`) or `<key>` for a `"*"` slot (`colors` → `color`): core reads it, never a domain's name (goal 4). */
+/** The variable namespace of each token slot that names one, by `<key>.<slot>` (`typography.fontSize` → `text`) or `<key>` for a `"*"` slot (`colors` → `color`): core reads it, never a domain's name. */
 export function namespaceTable(subsystems: readonly Subsystem[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const sub of subsystems)
@@ -585,7 +585,7 @@ function checkHooks(sub: Record<string, unknown>): void {
 }
 
 const HINT = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*$/;
-/** The path hints (strong and weak) of the subsystems' token slots are kebab-case whole segments joined by `.`, and a hint names one slot of all the subsystems', whatever its kind (one DTCG type reaches slots of several kinds; ADR 0008, Q1148): a programming error, naming the subsystem, the slot and the hint. */
+/** The path hints (strong and weak) of the subsystems' token slots are kebab-case whole segments joined by `.`, and a hint names one slot of all the subsystems', whatever its kind (one DTCG type reaches slots of several kinds): a programming error, naming the subsystem, the slot and the hint. */
 export function checkHints(subsystems: readonly Subsystem[]): void {
   const seen = new Map<string, string>();
   for (const sub of subsystems)
@@ -757,14 +757,14 @@ export function domainOf(source: Source, sub: Subsystem, table: SlotTable): ObjN
 }
 type ObjNodeOf = ReturnType<typeof obj>;
 
-/** The token slots of a domain that have a `fluid` field (the scaled length slots; `*` is the domain's token slot): where a brand may write `fluid: null` (Q585, Q587). */
+/** The token slots of a domain that have a `fluid` field (the scaled length slots; `*` is the domain's token slot): where a brand may write `fluid: null`. */
 export function fluidSlotsOf(source: Source, sub: Subsystem): string[] {
   return Object.entries(sub.schema)
     .filter(([k, sp]) => sp.tag === "token" && "fluid" in (sp.extras?.(source, kindOf(sub, sp.kind, `${sub.key}.${k}`)) ?? {}))
     .map(([k]) => k);
 }
 
-/** What a brand says of a key it may not write (Q575): `root` settings are the theme root's, the rest are rules. */
+/** What a brand says of a key it may not write: `root` settings are the theme root's, the rest are rules. */
 const BRAND_TOKENS_ONLY: IssueText = { problem: "a brand changes token values only", fix: "make it a child file with a themes entry" };
 const brandRoot = (domain: string, key: string, code?: Code): IssueText => ({
   ...(code && { code }),
@@ -773,7 +773,7 @@ const brandRoot = (domain: string, key: string, code?: Code): IssueText => ({
 });
 
 /**
- * One subsystem's domain as a brand writes it (Q575): its token slots in their child (partial) form, nothing else. `mixins` and
+ * One subsystem's domain as a brand writes it: its token slots in their child (partial) form, nothing else. `mixins` and
  * the settings are refused with the rule (so the types hold only the slots). Run on the slots `domainOf` made, so a slot-name clash is found there.
  */
 export function brandDomainOf(source: Source, sub: Subsystem, table: SlotTable): ObjNodeOf {

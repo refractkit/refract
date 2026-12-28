@@ -31,7 +31,7 @@ export interface Responsive {
 
 interface Axis { name: string; values: string[]; bps: string[]; path: string }
 
-/** The responsive axes of a component as written: `$responsive` (`responsive` in the long form) `true` or a breakpoint list (Q426). */
+/** The responsive axes of a component as written: `$responsive` (`responsive` in the long form) `true` or a breakpoint list. */
 function responsiveAxes(c: Dict, base: string, breakpoints: readonly string[]): Axis[] {
   if (!isPlain(c["axes"])) return [];
   const out: Axis[] = [];
@@ -84,7 +84,7 @@ function intersect(r: (Range & { only?: string }) | undefined, bp: string, conte
 
 const revert: Declaration["value"] = { kind: "literal", value: { kind: "css", text: "revert-layer" } } as Declaration["value"];
 
-/** A part's entries with each `use` folded in (the mixin's declarations first, under the AND of both conditions), so a mixin's property counts (S13). */
+/** A part's entries with each `use` folded in (the mixin's declarations first, under the AND of both conditions), so a mixin's property counts. */
 function withMixins(own: readonly Entry[], all: readonly Entry[]): Entry[] {
   const mixin = (path: string, depth: number): Entry[] => (depth > 8 ? [] : all.filter((m) => m.owner.kind === "mixin" && m.owner.path === path).flatMap((m) => [...(m.use ?? []).flatMap((u) => mixin(u, depth + 1)), m]));
   const and = (a: Condition, b: Condition): Condition | undefined => (Object.keys(b).some((k) => k in a) ? undefined : ({ ...a, ...b } as Condition));
@@ -98,8 +98,8 @@ function withMixins(own: readonly Entry[], all: readonly Entry[]): Entry[] {
 }
 
 /**
- * The breakpoint rules of every responsive axis (S13), the generated axes, and the clash error (`size-md` beside a responsive `size`). `entries`
- * are the lowered entries (S1), mixins included; the breakpoints are the context's, in width order.
+ * The breakpoint rules of every responsive axis, the generated axes, and the clash error (`size-md` beside a responsive `size`). `entries`
+ * are the lowered entries, mixins included; the breakpoints are the context's, in width order.
  */
 export function responsive(raw: Dict, entries: readonly Entry[], context: Pick<Context, "breakpoints">): Responsive {
   const order = context.breakpoints.map((b) => b.name);

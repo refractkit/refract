@@ -37,7 +37,7 @@ export function timeProblem(v: unknown, settings: KindCheckSettings = {}): KindP
   return undefined;
 }
 
-/** A time in milliseconds, as the model holds it: `"0.2s"` is 200 (Q677). A value that is no time, or is CSS text, is returned as it is; a number already in ms is the same object. */
+/** A time in milliseconds, as the model holds it: `"0.2s"` is 200. A value that is no time, or is CSS text, is returned as it is; a number already in ms is the same object. */
 export function normalizeTime(v: unknown): unknown {
   const r = readTime(v);
   if (!("ms" in r)) return v;

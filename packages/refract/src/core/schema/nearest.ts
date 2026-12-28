@@ -1,7 +1,7 @@
 // The typo helpers (step 152): their own module so a reader that only spells a suggestion (the colour parser, `./query`) does not carry the schema builder.
 /**
  * Edit distance, restricted Damerau–Levenshtein (optimal string alignment): an insertion, a deletion, a substitution
- * or a swap of two neighbouring characters is one edit; no further edit inside a swapped pair (A0002.5, Q543).
+ * or a swap of two neighbouring characters is one edit; no further edit inside a swapped pair.
  */
 export function editDistance(a: string, b: string): number {
   const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);

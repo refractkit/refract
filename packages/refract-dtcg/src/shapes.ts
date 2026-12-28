@@ -188,7 +188,7 @@ const lengthText = (f: unknown): EntryValue | undefined => {
   const m = isDict(f) && f["kind"] === "string" && typeof f["value"] === "string" ? /^([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+))(px|rem)$/.exec(f["value"].trim()) : null;
   return m ? ({ kind: "length", value: Number(m[1]), unit: m[2] } as EntryValue) : undefined;
 };
-/** A shadow layer's `offsetX` and `spread` default to 0 and `inset` to false (ADR 0008, Q387: the DTCG export writes them), in DTCG's field order. */
+/** A shadow layer's `offsetX` and `spread` default to 0 and `inset` to false (the DTCG export writes them), in DTCG's field order. */
 const withShadowDefaults = (v: EntryValue): EntryValue => {
   const layers = raw(v);
   if (!Array.isArray(layers)) return v;
@@ -281,7 +281,7 @@ const colourRaw = (v: unknown, where: string): string => {
   return fail(`invalid ${where}`);
 };
 /** A length as the raw theme writes it: `"1.5rem"`, `"16px"`. */
-/** A length as the raw theme writes it: px as a number (the grammar's own form), a `rem` length the string it was (M1.T7.S3: the export writes the entry in the profile when the author wrote `"12px"`). */
+/** A length as the raw theme writes it: px as a number (the grammar's own form), a `rem` length the string it was (the export writes the entry in the profile when the author wrote `"12px"`). */
 const dimensionRaw = (v: unknown, where: string): string | number => (isDimension(v, ["px"]) ? ((v as Dict)["value"] as number) : isDimension(v, ["rem"]) ? `${(v as Dict)["value"]}rem` : fail(`invalid ${where}`));
 const shadowDimRaw = dimensionRaw;
 /** A time as the raw theme writes it: milliseconds as a number, seconds as the string they were. */
@@ -295,7 +295,7 @@ const weightRaw = (v: unknown, where: string): number | string => (valid("fontWe
 const numberRaw = (v: unknown, where: string): number => (typeof v === "number" && Number.isFinite(v) ? v : fail(`invalid ${where}`));
 const curveRaw = (v: unknown, where: string): string => (valid("cubicBezier", v) ? easingText(v as number[]) : fail(`invalid ${where}`));
 const LINE_CAPS = new Set(["round", "butt", "square"]);
-/** A stroke style: a keyword, or DTCG's `{ dashArray, lineCap }` object (checked), which imports as `dashed`, the object kept in the extensions (ADR 0008, Q377). */
+/** A stroke style: a keyword, or DTCG's `{ dashArray, lineCap }` object (checked), which imports as `dashed`, the object kept in the extensions. */
 const strokeRaw = (v: unknown, where: string, keep: (o: Dict) => void): string => {
   if (typeof v === "string") return STROKE_STYLES.has(v) ? v : fail(`invalid ${where}`);
   if (isDict(v) && Array.isArray(v["dashArray"]) && v["dashArray"].length > 0 && v["dashArray"].every((d) => isDimension(d, ["px", "rem"])) && typeof v["lineCap"] === "string" && LINE_CAPS.has(v["lineCap"])) {

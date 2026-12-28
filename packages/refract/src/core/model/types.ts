@@ -11,18 +11,18 @@ export type Mut<T> = { -readonly [K in keyof T]: T[K] };
 
 // ---- values and expressions
 
-/** A value the build computed: a `TypedValue`, except a colour is its numeric value (lightness 0-1, chroma, hue, alpha; mapped into sRGB), which a printer spells (ADR 0008 decision 3). */
+/** A value the build computed: a `TypedValue`, except a colour is its numeric value (lightness 0-1, chroma, hue, alpha; mapped into sRGB), which a printer spells. */
 export type Computed = TypedValue | { readonly kind: "color"; readonly value: ColourValue };
 
-/** Every CSS length unit; viewport and container units have no cascade-free form (ADR 0010 decision 10). */
+/** Every CSS length unit; viewport and container units have no cascade-free form. */
 export type LengthUnit =
   | "px" | "rem" | "em" | "%" | "ch" | "ex" | "lh" | "rlh" | "cap" | "ic" | "pt" | "pc" | "cm" | "mm" | "in"
   | "vw" | "vh" | "vi" | "vb" | "vmin" | "vmax" | "svw" | "svh" | "lvw" | "lvh" | "dvw" | "dvh"
   | "cqw" | "cqh" | "cqi" | "cqb" | "cqmin" | "cqmax";
 
-/** A value with its kind (ADR 0008 decision 3; ADR 0010 decision 10). The last member is a subsystem kind registered through the `kinds` hook. */
+/** A value with its kind. The last member is a subsystem kind registered through the `kinds` hook. */
 export type TypedValue =
-  /** `from: "string"`: the length was written as a string (`"9999px"`, `"1.5rem"`): it prints as written, where only a bare number converts to the slot's unit (ADR 0002 d6, Q361, Q632). A scale step derived from it keeps the flag. */
+  /** `from: "string"`: the length was written as a string (`"9999px"`, `"1.5rem"`): it prints as written, where only a bare number converts to the slot's unit. A scale step derived from it keeps the flag. */
   | { readonly kind: "length"; readonly value: number; readonly unit: LengthUnit; readonly from?: "string" | "literal" }
   | { readonly kind: "number"; readonly value: number }
   /** `"#rrggbb"` or `"rgb(r g b / a)"`, resolved and mapped by the build. */
@@ -31,7 +31,7 @@ export type TypedValue =
   | { readonly kind: "string"; readonly value: string; readonly from?: "literal" }
   /**
    * Opaque CSS text the build never parses (`clamp(...)`, `min(...)`, `calc(...)`, `cubic-bezier(...)`, `linear(...)`, `steps(...)`, a
-   * keyframe's `rotate(...)`, a join's text parts): CSS-family adapters print it as written, the others report it (Q593). It is
+   * keyframe's `rotate(...)`, a join's text parts): CSS-family adapters print it as written, the others report it. It is
    * the one place CSS text enters the model; a `length` token may hold it, so a token's `kind` is not always its literal's.
    */
   | { readonly kind: "css"; readonly text: string }
@@ -39,11 +39,11 @@ export type TypedValue =
 
 /** The derivation functions core ships (the raw theme's helpers). */
 export type CoreDeriveFn = "add" | "adjust" | "alpha" | "contrast" | "multiply" | "pow" | "round" | "shift";
-/** A derivation function's name: a core one, or one a subsystem's `derivations` hook adds (ADR 0008), so the set is open. */
+/** A derivation function's name: a core one, or one a subsystem's `derivations` hook adds, so the set is open. */
 export type DeriveFn = CoreDeriveFn | (string & {});
 
-/** What a value is, as data, never a CSS string (ADR 0001 decision 3, ADR 0010 decision 10). A derivation's named arguments are `params`; a `candidates`-form
- * derivation keeps its extra backgrounds after the candidates, `params.over` their count (Q1056: `splitOver` reads them). */
+/** What a value is, as data, never a CSS string. A derivation's named arguments are `params`; a `candidates`-form
+ * derivation keeps its extra backgrounds after the candidates, `params.over` their count (`splitOver` reads them). */
 export type Expr =
   | { readonly kind: "literal"; readonly value: TypedValue }
   | { readonly kind: "ref"; readonly path: string }
@@ -60,7 +60,7 @@ export type Expr =
 // ---- conditions
 
 /**
- * A breakpoint or container range; `"md"` is `{ min: "md" }` (ADR 0002 decision 13). Names are the theme's, not resolved here. A breakpoint bound is a
+ * A breakpoint or container range; `"md"` is `{ min: "md" }`. Names are the theme's, not resolved here. A breakpoint bound is a
  * name or a px width (`"700px"`: the model writes every literal width as px, `"40rem"` is `"640px"`); `boundPx` and `rangePx` read both.
  */
 export interface Range {
@@ -83,7 +83,7 @@ export interface StateSet {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly not?: readonly string[];
 }
-/** What `has` and `within.has` read of a descendant, and the base of a `within` (ADR 0004 decision 4): state, aria and axis. `part` is qualified (`button.input`). */
+/** What `has` and `within.has` read of a descendant, and the base of a `within`: state, aria and axis. `part` is qualified (`button.input`). */
 export interface Subject {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly part?: string;
@@ -94,7 +94,7 @@ export interface Subject {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly axis?: Readonly<Record<string, string>>;
 }
-/** An ancestor part's state (ADR 0004 decision 4). */
+/** An ancestor part's state. */
 export interface Within extends Subject {
   /**
    * Qualified with its component (`button.root`), so `"root"` and `"button.root"` are one identity.
@@ -107,7 +107,7 @@ export interface Within extends Subject {
    */
   readonly has?: Subject;
   /**
-   * An integer >= 1: a print setting of the read, not part of the identity (ADR 0004 decision 6).
+   * An integer >= 1: a print setting of the read, not part of the identity.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly depth?: number;
@@ -116,37 +116,37 @@ export interface Within extends Subject {
 }
 
 /**
- * The neutral read descriptor of a `within` subject (S0 §6, ADR 0004 decision 4): `chain` for a same-component read in a `nests: true` component (the
+ * The neutral read descriptor of a `within` subject: `chain` for a same-component read in a `nests: true` component (the
  * child chain to `depth`, then the plain fallback), else `plain` (another component's part, a component without `nests`, a plain `disabled` read);
  * `excludeDisabled`: a read of a pointer state (`hover`, `active`, an alias holding one) on a subject part whose composed list names `disabled`, without
- * `within.disabled: true` (question 208, Q887, Q888): the printer negates `disabled` on the pointer alternatives only.
+ * `within.disabled: true` (question 208): the printer negates `disabled` on the pointer alternatives only.
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
  */
 export type ReadForm = { readonly form: "plain"; readonly excludeDisabled: boolean } | { readonly form: "chain"; readonly depth: number; readonly excludeDisabled: boolean };
 
 /**
- * The canonical condition: one object shared by tokens (`overrides`) and rules (ADR 0001 decision 2). Every field is optional;
+ * The canonical condition: one object shared by tokens (`overrides`) and rules. Every field is optional;
  * `{}` is the base. Keys in the order of `MODEL_CONDITION_KEYS`; lists sorted and unique; scalars are strings (see `canonicalize`).
- * A token's override holds `mode` combinations and `at` (ADR 0001 decision 3); a token's `when` entry holds `at` only.
+ * A token's override holds `mode` combinations and `at`; a token's `when` entry holds `at` only.
  */
 export interface Condition {
   /**
-   * Core states and aliases, names as written. `not` is the disabled negation (Q238): set by the model builder, never authored.
+   * Core states and aliases, names as written. `not` is the disabled negation: set by the model builder, never authored.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly state?: StateSet;
   /**
-   * Attribute name to value; a bare name in the raw theme is `"true"` (ADR 0004 decision 4).
+   * Attribute name to value; a bare name in the raw theme is `"true"`.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly aria?: Readonly<Record<string, string>>;
   /**
-   * The component's own axes (ADR 0004); never shadows `mode`. Values are strings: `2` is `"2"`, `true` is `"true"`.
+   * The component's own axes; never shadows `mode`. Values are strings: `2` is `"2"`, `true` is `"true"`.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly axis?: Readonly<Record<string, string>>;
   /**
-   * Theme-wide modes (ADR 0003); never shadows `axis`. `true` is an on/off mode that is on.
+   * Theme-wide modes; never shadows `axis`. `true` is an on/off mode that is on.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly mode?: Readonly<Record<string, string | true>>;
@@ -178,10 +178,10 @@ export interface Condition {
 // ---- tokens
 
 /**
- * A value of a token under a condition (its modes, breakpoints and containers; ADR 0001 decision 3). Which override applies: those
+ * A value of a token under a condition (its modes, breakpoints and containers). Which override applies: those
  * whose condition holds; the winner order is
  *   1. the combination: the most mode keys (`theme=dark + tone=danger` beats `theme=dark`);
- *   2. then a single mode, whatever its width (a mode entry sits on the attribute's element, the media value on the root: the mode wins, Q592);
+ *   2. then a single mode, whatever its width (a mode entry sits on the attribute's element, the media value on the root: the mode wins);
  *   3. then the top-level `at` and container values (no mode);
  *   4. then the token's base.
  * Within one of these the narrower width wins (`at: lg` beats `at: md`; `max` and a range by the width they cover). Two cells of one
@@ -205,7 +205,7 @@ export interface Override {
    */
   readonly source: Source;
   /**
-   * The computed value of `value` under this condition, the other modes at their defaults; filled by the values stage (ADR 0001 decision 3). Absent over `{ external }` and `{ var }`.
+   * The computed value of `value` under this condition, the other modes at their defaults; filled by the values stage. Absent over `{ external }` and `{ var }`.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly computed?: Computed;
@@ -230,14 +230,14 @@ export interface Cell {
    */
   readonly computed?: Computed;
 }
-/** What a token reads: `by: "value"` when the printed value is computed from the source (a derivation that prints resolved), else `"reference"` (ADR 0003 decision 4). */
+/** What a token reads: `by: "value"` when the printed value is computed from the source (a derivation that prints resolved), else `"reference"`. */
 export interface Read {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly path: string;
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly by: "value" | "reference";
 }
-/** Which form each class of output prints, fixed here and never decided by a printer (ADR 0008 decision 3, "Both forms, one choice"). */
+/** Which form each class of output prints, fixed here and never decided by a printer ("Both forms, one choice"). */
 export interface Form {
   /**
    * CSS-printing outputs: the resolved value, or the expression (`var()`, `calc()`, relative colour).
@@ -257,14 +257,13 @@ export interface Form {
 }
 /**
  * A generator a token writes (`scale`, `ladder`, `harmony`, `fluid`), recorded as written and never expanded here: the model builder
- * only makes the token's own value (`data` is the raw theme's value of the key). M1.T3.S7 (scale, ladder), S13 (harmony) and S14
- * (fluid) expand them into child tokens.
+ * only makes the token's own value (`data` is the raw theme's value of the key). The generator stages (scale, ladder, harmony, fluid)
+ * expand them into child tokens.
  *
  * The rule for a cell: an override's generator data is its own `generators` where it has them (an entry that writes `ladder` replaces
  * the token's `ladder` for that cell), else the token's; every cell a light/dark pair spreads to carries the pair's generators. A
  * reference inside the data (`fluid.value`) is found by the grammar's `reads` marks on the raw theme (`referencesOf`), not by walking
- * `data`. The names a generator makes (`colors.brand.500`) are not tokens yet when references are checked (M1.T2.S5 runs before
- * M1.T3.S7): S5 asks the generator for its step names from this data; that seam is left to S7.
+ * `data`. The names a generator makes (`colors.brand.500`) are not tokens yet when references are checked (this runs before they are made): a later stage asks the generator for its step names from this data.
  */
 export interface GeneratorUse {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
@@ -275,8 +274,8 @@ export interface GeneratorUse {
   readonly source: Source;
 }
 /**
- * A token: what a value is and how it was made (ADR 0001 decision 3). `kind` is the slot's kind and is not always the literal's:
- * a `length` token may hold a `css` literal (`clamp(...)`) or a keyword (`auto`). ADR 0001's `unit?` is not a field here: a length
+ * A token: what a value is and how it was made. `kind` is the slot's kind and is not always the literal's:
+ * a `length` token may hold a `css` literal (`clamp(...)`) or a keyword (`auto`). The theme grammar's `unit?` is not a field here: a length
  * literal carries its own unit, and a `css` or keyword literal has none to carry.
  */
 export interface Token {
@@ -290,14 +289,14 @@ export interface Token {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly value: Expr;
   /**
-   * The computed value of `value` with every mode at its default, normalized (a colour mapped into sRGB); filled by the values stage (ADR 0001 decision 3). `value` is never rewritten. Absent over `{ external }` and `{ var }`.
+   * The computed value of `value` with every mode at its default, normalized (a colour mapped into sRGB); filled by the values stage. `value` is never rewritten. Absent over `{ external }` and `{ var }`.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly computed?: Computed;
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly overrides: readonly Override[];
   /**
-   * What the token reads, over the union of the theme and every brand (ADR 0003 decision 4); filled by the values stage.
+   * What the token reads, over the union of the theme and every brand; filled by the values stage.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly reads?: readonly Read[];
@@ -327,17 +326,17 @@ export interface Token {
    */
   readonly unit?: string;
   /**
-   * A seed marked live: it prints as variables, not as a resolved value (ADR 0003 decision 4).
+   * A seed marked live: it prints as variables, not as a resolved value.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly live?: true;
   /**
-   * `$description` as written (ADR 0009 goal 7).
+   * `$description` as written.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly description?: string;
   /**
-   * `$extensions` as written, kept for round trips (ADR 0009 goal 7).
+   * `$extensions` as written, kept for round trips.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly extensions?: Readonly<Record<string, unknown>>;
@@ -357,11 +356,11 @@ export interface Token {
 
 // ---- rules
 
-/** What a rule styles, as data (ADR 0001 decision 4). The subsystem's name appears only inside `path`. */
+/** What a rule styles, as data. The subsystem's name appears only inside `path`. */
 export interface Owner {
   /**
    * Rules of an owner of kind `global` sit in `model.rules` in key order (the order of `globals.elements`, an element's own entries in their sorted order), and that position is their
-   * print order. A part's or structure's rules sit in `model.rules` in entry order (step 139 section 1.2: the part's own entry, `states`, `at`, `when`, `pseudo`, then axis values; breakpoint entries of a responsive axis last): the manifest lists conditions and properties in that order. It carries no cascade meaning and a reader treats the list as a set; `band`, `order` and `tier` decide the cascade.
+   * print order. A part's or structure's rules sit in `model.rules` in entry order (section 1.2: the part's own entry, `states`, `at`, `when`, `pseudo`, then axis values; breakpoint entries of a responsive axis last): the manifest lists conditions and properties in that order. It carries no cascade meaning and a reader treats the list as a set; `band`, `order` and `tier` decide the cascade.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly kind: "part" | "mixin" | "global" | "structural";
@@ -376,17 +375,17 @@ export interface Owner {
    */
   readonly responsive?: readonly string[];
   /**
-   * A global element's `name` (the attribute of its axes is `data-<prefix>-<name>-<axis>`, ADR 0004 decision 9). Absent on every other owner.
+   * A global element's `name` (the attribute of its axes is `data-<prefix>-<name>-<axis>`). Absent on every other owner.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly name?: string;
 }
-/** The four state bands of ADR 0004 decision 7, in cascade order. */
+/** The four state bands, in cascade order. */
 export const BANDS = ["base", "interactive", "selected", "invalid-disabled"] as const;
 export type Band = (typeof BANDS)[number];
 
 /**
- * One declaration. It is *moded* (ADR 0001 decision 4) when its rule's condition holds `mode`: no separate flag, so adapters read
+ * One declaration. It is *moded* when its rule's condition holds `mode`: no separate flag, so adapters read
  * `rule.condition.mode`.
  */
 export interface Declaration {
@@ -397,10 +396,10 @@ export interface Declaration {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly source: Source;
 }
-/** The mode values a rule fixes for its owner's subtree (`{ tone: "neutral", size: "sm" }`; ADR 0001 decision 4). */
+/** The mode values a rule fixes for its owner's subtree (`{ tone: "neutral", size: "sm" }`). */
 export type SetsRef = Readonly<Record<string, string | true>>;
 
-/** One mode-dependent declaration of a carrier rule (ADR 0003 decision 5). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+/** One mode-dependent declaration of a carrier rule. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
 export interface Varying {
   /** The property as in `Declaration.property` (a component variable is `--<path>`). */
   readonly property: string;
@@ -408,15 +407,15 @@ export interface Varying {
   readonly suffix: string;
   /** The modes the cells read, in registry order: the toggle expression's nesting. */
   readonly modes: readonly string[];
-  /** One value per mode combination the entries write; a combination cell beats a single-mode one (ADR 0003 decision 3, the pair rule). */
+  /** One value per mode combination the entries write; a combination cell beats a single-mode one (the pair rule). */
   readonly cells: readonly { readonly mode: Readonly<Record<string, string | true>>; readonly value: Expr; readonly source: Source }[];
-  /** The value under a combination no cell covers: the carrier's own declaration, else what the part sets below the carrier as a value (Q891). */
+  /** The value under a combination no cell covers: the carrier's own declaration, else what the part sets below the carrier as a value. */
   readonly base?: Expr;
-  /** What the part sets below the carrier when it varies there (the carrier without its state, then the base condition): that variable's `suffix`, read where no cell covers (decision 5; Q891). */
+  /** What the part sets below the carrier when it varies there (the carrier without its state, then the base condition): that variable's `suffix`, read where no cell covers. */
   readonly fallback?: string;
-  /** Some combination has no value from the part (no cell, nothing below the carrier): the leaf there is `initial` and the declaration reads `var(--_…, revert-layer)` (Q890). */
+  /** Some combination has no value from the part (no cell, nothing below the carrier): the leaf there is `initial` and the declaration reads `var(--_…, revert-layer)`. */
   readonly unlisted?: true;
-  /** A global element's rule: the hash segment of its generated variable's name, `--_<prefix>-g-<hash>-<property>[-<condition>]` (ADR 0002 decision 13, C27–C29; `partVarName("g", hash, property)` spells it). */
+  /** A global element's rule: the hash segment of its generated variable's name, `--_<prefix>-g-<hash>-<property>[-<condition>]` (C27–C29; `partVarName("g", hash, property)` spells it). */
   readonly hash?: string;
   /** Where the pair (the variable, then the declaration reading it) prints among `declarations`: before the declaration at this index (its length: last). */
   readonly at: number;
@@ -425,7 +424,7 @@ export interface Varying {
 /** What a printer writes for a `Varying` under a full combination (the leaf of its toggle expression; `core.varyingAt`). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
 export type VaryingLeaf = { readonly kind: "value"; readonly value: Expr } | { readonly kind: "fallback"; readonly suffix: string } | { readonly kind: "unlisted" };
 
-/** A rule: which declarations apply to an owner under a condition (ADR 0001 decision 4; ADR 0010 decision 10's `Rule`). */
+/** A rule: which declarations apply to an owner under a condition. */
 export interface Rule {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly owner: Owner;
@@ -442,14 +441,14 @@ export interface Rule {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly condition: Condition;
   /**
-   * The state band of `condition`, computed by core. Informational for a reader of the order: `order` already ranks the bands and the env layer (Q897).
+   * The state band of `condition`, computed by core. Informational for a reader of the order: `order` already ranks the bands and the env layer.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly band: Band;
   /**
    * (A rule of a global element is ranked among its element's rules; the element rules sit in `model.rules` in key order and print in that order.)
    * The rank among the rules of one owner path and part (a component part, a mixin, a global element, a structural rule: every owner
-   * kind has one), computed once by core's order pass (ADR 0004 decision 7); later wins.
+   * kind has one), computed once by core's order pass; later wins.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly order: number;
@@ -463,18 +462,18 @@ export interface Rule {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly sets?: SetsRef;
   /**
-   * The rule's state is an `any` or an alias holding `hover` or `active`, on a part with a `disabled` entry: a printer negates `disabled`'s members on those alternatives only (Q238, Q496, Q884), never on the others (`checked`). Core
+   * The rule's state is an `any` or an alias holding `hover` or `active`, on a part with a `disabled` entry: a printer negates `disabled`'s members on those alternatives only, never on the others (`checked`). Core
    * puts no `not` on the condition for it; for an own `hover` or `active` it does.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly negatesDisabled?: true;
   /**
-   * How a printer reads the condition's `within` subject (S0 §6; ADR 0004 decision 4; Q886): present on a part rule with `within`.
+   * How a printer reads the condition's `within` subject: present on a part rule with `within`.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly read?: ReadForm;
   /**
-   * The declarations of this rule that depend on a mode (ADR 0003 decision 5, M1.T5.S8): each becomes a generated variable declared on this rule (the
+   * The declarations of this rule that depend on a mode: each becomes a generated variable declared on this rule (the
    * carrier: the entry's condition without `mode`) and read by the declaration. The moded part rules are not in `model.rules` (a mixin's moded entry is not built yet). A rule's
    * position in `model.rules` is the entry order (the manifest's order) and has no cascade meaning; `band`, `order` and `tier` decide that.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
@@ -489,7 +488,7 @@ export interface Rule {
 
 // ---- context and model
 
-/** A breakpoint, in ascending order of `min` (ADR 0002 decision 13). */
+/** A breakpoint, in ascending order of `min`. */
 export interface Breakpoint {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly name: string;
@@ -504,7 +503,7 @@ export interface Breakpoint {
    */
   readonly px: number;
 }
-/** A named container and its sizes (px; a rem size is converted by `rootSize`, ADR 0002 decision 13). */
+/** A named container and its sizes (px; a rem size is converted by `rootSize`). */
 export interface Container {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly name: string;
@@ -516,12 +515,12 @@ export interface Container {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly sizes: Readonly<Record<string, Extract<TypedValue, { kind: "length" }>>>;
   /**
-   * The parts that establish it (`container: "card"` or `container: true`; ADR 0004 decision 2), with the raw path of the key (`source`); absent when none does. A printer puts the shorthand `container: <name> / <type>` on those parts.
+   * The parts that establish it (`container: "card"` or `container: true`), with the raw path of the key (`source`); absent when none does. A printer puts the shorthand `container: <name> / <type>` on those parts.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly establishedBy?: readonly { readonly component: string; readonly part: string; readonly source: string }[];
 }
-/** What a `bind` stores for one value: the feature and its value, no CSS text (`{ feature: "prefers-color-scheme", value: "dark" }`; ADR 0003 decision 1). */
+/** What a `bind` stores for one value: the feature and its value, no CSS text (`{ feature: "prefers-color-scheme", value: "dark" }`). */
 export interface BindInfo {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly feature: string;
@@ -529,18 +528,18 @@ export interface BindInfo {
   readonly value: string;
 }
 /**
- * A theme-wide mode (ADR 0003 decision 1). A mode and a component axis may share a name: they never shadow each other (a `mode`
+ * A theme-wide mode. A mode and a component axis may share a name: they never shadow each other (a `mode`
  * condition names modes, an `axis` condition names axes), so no check or message treats the shared name as a clash.
  */
 export type ModeInfo = {
   /** The mode's place in the registry as written (implied-only modes follow, no gaps); it fixes the printed bytes, never the values. */
   order: number;
   pad?: boolean;
-  /** Set by the build when the mode prints padding (ADR 0003 decision 4): `pad: true`, or on by default for a user-flipped mode other than the theme mode that has non-colour tokens, and not `pad: false`. Absent: no padding. */
+  /** Set by the build when the mode prints padding: `pad: true`, or on by default for a user-flipped mode other than the theme mode that has non-colour tokens, and not `pad: false`. Absent: no padding. */
   padded?: true;
-  /** `false`: a mode only the build or a component sets, outside goal 11. */
+  /** `false`: a mode only the build or a component sets. */
   flip?: false;
-  /** Set on the mode the build generates (`brand`, ADR 0003 decision 7): the theme did not write it, and its values are the theme (`default`) and its brand-mode brands. */
+  /** Set on the mode the build generates (`brand`): the theme did not write it, and its values are the theme (`default`) and its brand-mode brands. */
   generated?: true;
 } & (
   | {
@@ -552,17 +551,17 @@ export type ModeInfo = {
       bind?: Readonly<Record<string, BindInfo>>;
       /** Value to the colour scheme it takes; the mode that has it is the theme mode (one only). */
       scheme?: Readonly<Record<string, "light" | "dark">>;
-      /** Value to one extra class or attribute selector that also applies it (`.acme`, `[data-tenant=acme]`): the generated `brand` mode's, from a brand-mode child's `selector` (ADR 0003 decision 7). */
+      /** Value to one extra class or attribute selector that also applies it (`.acme`, `[data-tenant=acme]`): the generated `brand` mode's, from a brand-mode child's `selector`. */
       selectors?: Readonly<Record<string, string>>;
     }
-  /** An on/off mode (`values: [true]`): `data-<mode>` present is on; off by default; no values, default or scheme (`bind` is allowed, Q858). */
+  /** An on/off mode (`values: [true]`): `data-<mode>` present is on; off by default; no values, default or scheme (`bind` is allowed). */
   | {
       kind: "onOff";
-      /** The query that turns the mode on while it holds and no attribute of the mode is set (`bind: { true: "(prefers-contrast: more)" }`, Q858). */
+      /** The query that turns the mode on while it holds and no attribute of the mode is set (`bind: { true: "(prefers-contrast: more)" }`). */
       bind?: BindInfo;
     }
 );
-/** A state member as the theme wrote it: one key, any member holds (ADR 0004 decision 5). */
+/** A state member as the theme wrote it: one key, any member holds. */
 export type StateMember = Readonly<{
   state?: string;
   /** An attribute name, a list of them, or name to value (`{ current: "page" }`). */
@@ -570,19 +569,19 @@ export type StateMember = Readonly<{
   data?: string | readonly string[] | Readonly<Record<string, string | undefined>>;
   class?: string;
 }>;
-/** A state the theme may use: a core state (with the members a theme or preset added) or an alias (ADR 0004 decision 5, additive only). */
+/** A state the theme may use: a core state (with the members a theme or preset added) or an alias (additive only). */
 export interface StateInfo {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly name: string;
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly core: boolean;
   /**
-   * The state band (ADR 0004 decision 7): a core state's own; an alias's from `as`, else the latest of its members in band order.
+   * The state band: a core state's own; an alias's from `as`, else the latest of its members in band order.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly band: Band;
   /**
-   * The place within the band (ADR 0004 decision 7, key 2): a core state's index in its band; an alias with `as` sits directly after it (a fraction between `as` and the next core state; aliases sharing one `as` in the order they're declared, Q1258), else at its latest member's; a member no core state owns sits at the base band's last place, after `autofill` (Q876).
+   * The place within the band (key 2): a core state's index in its band; an alias with `as` sits directly after it (a fraction between `as` and the next core state; aliases sharing one `as` in the order they're declared), else at its latest member's; a member no core state owns sits at the base band's last place, after `autofill`.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly position: number;
@@ -592,7 +591,7 @@ export interface StateInfo {
    */
   readonly as?: string;
   /**
-   * A member that marks a headless library's own elements (a core state's `guard`, ADR 0012 decision 1).
+   * A member that marks a headless library's own elements (a core state's `guard`).
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly guard?: StateMember;
@@ -604,7 +603,7 @@ export interface StateInfo {
    */
   readonly members?: readonly StateMember[];
 }
-/** A component axis: its values, default and place in the component's axis order (a later axis wins a tie, ADR 0004 decision 7). */
+/** A component axis: its values, default and place in the component's axis order (a later axis wins a tie). */
 export interface AxisInfo {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly values: readonly (string | number | boolean)[];
@@ -616,8 +615,8 @@ export interface AxisInfo {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly order: number;
   /**
-   * A responsive axis's breakpoint attribute (`size-md` for `size` at `md`, ADR 0004 decision 1, Q918): generated by the build, never written;
-   * its values are the axis's (an on/off axis's are `"true"`/`"false"`, Q919) and it has no default.
+   * A responsive axis's breakpoint attribute (`size-md` for `size` at `md`): generated by the build, never written;
+   * its values are the axis's (an on/off axis's are `"true"`/`"false"`) and it has no default.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly responsive?: { readonly axis: string; readonly breakpoint: string };
@@ -625,7 +624,7 @@ export interface AxisInfo {
 
 /** A font file's format as `@font-face` `format()` spells it, from the file extension (`woff2`, `woff`, `ttf` is `truetype`, `otf` is `opentype`). */
 export type FontFormat = "woff2" | "woff" | "truetype" | "opentype";
-/** One `@font-face` face of a family (ADR 0002 decision 9, Q674): the descriptors as written, with the defaults filled. */
+/** One `@font-face` face of a family: the descriptors as written, with the defaults filled. */
 export interface FontFace {
   /**
    * The font files as the page loads them (the config's `fontsBase` already in front of a root-absolute path; a full URL or a `data:` URL as written), each with its format: from the extension (a `data:` URL: from its MIME type); `null` for one the build does not know (the file is still listed, with no `format()`).
@@ -654,7 +653,7 @@ export interface FontFace {
    */
   readonly preload?: { href: string; type?: string; crossorigin: "anonymous" };
 }
-/** A family's fallback metrics: an `"<Family> Fallback"` face over `local()` (ADR 0002 decision 9). */
+/** A family's fallback metrics: an `"<Family> Fallback"` face over `local()`. */
 export interface FontFallback {
   /**
    * The fallback face's own family name, `"<Family> Fallback"`: what the stacks name and the print declares.
@@ -687,7 +686,7 @@ export interface FontFamilyFaces {
   readonly source: Source;
 }
 
-/** The shared definitions tokens and rules refer to (ADR 0001 decision 1). */
+/** The shared definitions tokens and rules refer to. */
 export interface Context {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly breakpoints: readonly Breakpoint[];
@@ -704,17 +703,17 @@ export interface Context {
    */
   readonly vocabulary: { states: readonly StateInfo[]; pseudoElements: readonly string[] };
   /**
-   * The registered value kinds (ADR 0001 decision 3).
+   * The registered value kinds.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly kinds: readonly string[];
   /**
-   * The component axes registry: owner path (`components.button`) to axis name to its info. Beside ADR 0001 decision 1, which puts axes on the component: the order pass and `resolve()` read them here (the ADR needs this amendment).
+   * The component axes registry: owner path (`components.button`) to axis name to its info. Beside the theme grammar, which puts axes on the component: the order pass and `resolve()` read them here.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly axes: Readonly<Record<string, Readonly<Record<string, AxisInfo>>>>;
   /**
-   * The font faces, one entry per family in written order (`typography.fontFaces`, normalised; the print is M1.T6.S21's).
+   * The font faces, one entry per family in written order (`typography.fontFaces`, normalised; the print is a later step's).
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly fontFaces: readonly FontFamilyFaces[];
@@ -729,27 +728,27 @@ export interface Context {
    */
   readonly external?: { readonly prefix: string };
   /**
-   * The unit media thresholds print in (ADR 0002 decision 13); container thresholds always print px.
+   * The unit media thresholds print in; container thresholds always print px.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly queryUnit: "px" | "em" | "rem";
   /**
-   * The containers in the order a container refinement ranks them (Q433): `containers` as written, then the ones a component names after itself (`container: true`), by name. Set by the build; `compose` reads it (Q939).
+   * The containers in the order a container refinement ranks them: `containers` as written, then the ones a component names after itself (`container: true`), by name. Set by the build; `compose` reads it.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly containerOrder?: readonly string[];
   /**
-   * The components marked `nests: true` (ADR 0004 decision 1): a same-component `within` read prints the child chain. Set by the build; `compose` reads it (Q939).
+   * The components marked `nests: true`: a same-component `within` read prints the child chain. Set by the build; `compose` reads it.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly nests?: readonly string[];
   /**
-   * The instance parts (ADR 0005 decision 4): a qualified part (`rail.item`) → the component whose root it sits on (`button`). Its rules print in `refract.<band>.instances`.
+   * The instance parts: a qualified part (`rail.item`) → the component whose root it sits on (`button`). Its rules print in `refract.<band>.instances`.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly instances?: Readonly<Record<string, string>>;
   /**
-   * The token paths to print, when the instance's `tokens` is `"used"` (ADR 0007 decision 8, Q1008): the tokens a rule, an alias, a structure or a scanned file reads, and what they read. The CSS adapter skips a token whose path is not in it (in every
+   * The token paths to print, when the instance's `tokens` is `"used"`: the tokens a rule, an alias, a structure or a scanned file reads, and what they read. The CSS adapter skips a token whose path is not in it (in every
    * block: the root, a mode, a brand, an island). Absent: print every token. Set per adapter instance, on the model the instance is handed; the build's own model never holds it. Core hands it only to the CSS adapter so far: another printer never receives it and prints every token.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
@@ -766,12 +765,12 @@ export interface ScopeCopy {
   readonly tokens: readonly string[];
 }
 /**
- * What an island prints (ADR 0003 decision 7, "Brand islands"; Q207): its own graph against the theme's, as data a printer reads. The theme's call lists every island's scope in `ThemeModel.scopes`; an island's call holds its own in `ThemeModel.scope`.
+ * What an island prints ("Brand islands"): its own graph against the theme's, as data a printer reads. The theme's call lists every island's scope in `ThemeModel.scopes`; an island's call holds its own in `ThemeModel.scope`.
  */
 export interface ScopeInfo {
   /** The island's name: its value of `data-<prefix>-brand`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly name: string;
-  /** N of `refract.scopes.dN`: 1 plus its island ancestors (a brand-mode ancestor does not count, Q813). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  /** N of `refract.scopes.dN`: 1 plus its island ancestors (a brand-mode ancestor does not count). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly depth: number;
   /** The deepest depth across the build's islands: the layer statement of every file lists `.d1` to `.d<deepest>`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly deepest: number;
@@ -779,9 +778,9 @@ export interface ScopeInfo {
   readonly changed: readonly string[];
   /** The mode blocks copied inside the island: mode registry order, the default value first; a copy no token needs is absent. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly copies: readonly ScopeCopy[];
-  /** The modes a printed declaration of the island reads through a toggle expression (the root block's over `dep`, a copy's over the other modes), in registry order: the theme's file prints those modes' toggle lines (Q774). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  /** The modes a printed declaration of the island reads through a toggle expression (the root block's over `dep`, a copy's over the other modes), in registry order: the theme's file prints those modes' toggle lines. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly reads: readonly string[];
-  /** The theme has brand-mode brands, and the island resets the brand (Q457, Q809): it re-declares every token they change, at its own value, so a page brand set outside does not reach it (its scope element cannot also carry this default: island and brand mode share one attribute). Present only then. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  /** The theme has brand-mode brands, and the island resets the brand: it re-declares every token they change, at its own value, so a page brand set outside does not reach it (its scope element cannot also carry this default: island and brand mode share one attribute). Present only then. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly resets?: { readonly mode: string; readonly value: string };
   /** The theme sets `globals.themeSurface`, which applies on the island's scope element too. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly themeSurface?: true;
@@ -793,7 +792,7 @@ export interface ScopeInfo {
   readonly model?: ThemeModel;
 }
 
-/** A seed of the derivations data (ADR 0008 decision 6): a token whose whole value is a literal, or a generator parameter (a scale's ratio), by raw-theme path. */
+/** A seed of the derivations data: a token whose whole value is a literal, or a generator parameter (a scale's ratio), by raw-theme path. */
 export interface DerivationSeed {
   /** The token it is (`colors.neutral`), or null for a generator parameter (`typography.fontSize.scale.ratio`). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly token: string | null;
@@ -817,7 +816,7 @@ export interface DerivationCell {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly colour: ColourValue;
 }
-/** One function of a chain: its name and arguments as data (an opacity, `adjust`'s dials, `[candidate token paths, method]` or `[candidate token paths, method, background token paths]` for `contrast`, Q1056; `[null]` when a candidate is a literal). */
+/** One function of a chain: its name and arguments as data (an opacity, `adjust`'s dials, `[candidate token paths, method]` or `[candidate token paths, method, background token paths]` for `contrast`; `[null]` when a candidate is a literal). */
 export interface DerivationStep {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly fn: string;
@@ -832,7 +831,7 @@ interface DerivationResolvedBase {
 }
 /**
  * A ladder step: `label`, `c` the share of the source's chroma kept, `h` the hue offset; and `l`, its absolute lightness 0-1, only when it does not follow the seed: a `linear` step or a pinned one (`pin: true`: `at` wrote it as these numbers).
- * A `table` step has no `l`: its lightness is the curve's for the cell's seed (the ladder's `anchor` and `row`, the module's `ladderLightness`; Q839). `anchor` marks the seed taken as a step.
+ * A `table` step has no `l`: its lightness is the curve's for the cell's seed (the ladder's `anchor` and `row`, the module's `ladderLightness`). `anchor` marks the seed taken as a step.
  */
 export interface DerivationLadderStep extends DerivationResolvedBase {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
@@ -874,7 +873,7 @@ export interface DerivationChain extends DerivationResolvedBase {
 }
 /** A resolved colour that is not a seed. */
 export type DerivationResolved = DerivationLadderStep | DerivationColourPin | DerivationApplied | DerivationChain;
-/** The ladder a seed writes, as the build read it. A `table` ladder also carries the inputs of its curve: the `anchor` label and the `row` of the table (`neutral` when the palette's seed had almost no chroma), fixed where the palette is defined (Q839). */
+/** The ladder a seed writes, as the build read it. A `table` ladder also carries the inputs of its curve: the `anchor` label and the `row` of the table (`neutral` when the palette's seed had almost no chroma), fixed where the palette is defined. */
 export interface DerivationLadder {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly anchor?: number;
@@ -919,7 +918,7 @@ export interface DerivationToken {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly dep: readonly string[];
 }
-/** One function the derivations use, as self-contained JS source (ESM, no import) a printer writes into the derivations module (ADR 0008 decision 6, "one set of functions"). */
+/** One function the derivations use, as self-contained JS source (ESM, no import) a printer writes into the derivations module ("one set of functions"). */
 export interface DerivationFunction {
   /** `color.normalize`, `color.parse`, `ladder.table`, `ladder`, `alpha`, `contrast`, `adjust`, `shift`, `scale.modular`, `scale.multiples`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly name: string;
@@ -929,7 +928,7 @@ export interface DerivationFunction {
   readonly exports: readonly string[];
 }
 /**
- * The neutral derivation data (ADR 0008 decision 6): what a printer needs to write the derivations module, no CSS text. Where each token is declared and how it prints are the printer's (it knows its selectors).
+ * The neutral derivation data: what a printer needs to write the derivations module, no CSS text. Where each token is declared and how it prints are the printer's (it knows its selectors).
  */
 export interface Derivations {
   /** By raw-theme path (`colors.neutral.base`). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
@@ -946,10 +945,10 @@ export interface Derivations {
   readonly functions: readonly DerivationFunction[];
 }
 
-/** The whole contract between core and adapters (ADR 0001 decision 1): three parts and nothing else (and, on a brand call or a theme with islands, the scope data). */
+/** The whole contract between core and adapters: three parts and nothing else (and, on a brand call or a theme with islands, the scope data). */
 export interface ThemeModel {
   /**
-   * The core version that built the model (Q756).
+   * The core version that built the model.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly version: string;
@@ -970,7 +969,7 @@ export interface ThemeModel {
    */
   readonly scopes?: readonly ScopeInfo[];
   /**
-   * The derivation data the derivations module is printed from (ADR 0008 decision 6, Q261): seeds, resolved colours, ladders, scales and the functions they use. On the theme's call only.
+   * The derivation data the derivations module is printed from: seeds, resolved colours, ladders, scales and the functions they use. On the theme's call only.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly derivations?: Derivations;
