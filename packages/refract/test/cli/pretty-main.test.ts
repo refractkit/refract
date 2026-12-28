@@ -26,7 +26,7 @@ const project = (files: Record<string, string>, link = true): string => {
 afterAll(() => {
   for (const d of made) rmSync(d, { recursive: true, force: true });
 });
-const norm = (t: string, dir: string): string => t.split(dir).join("<dir>").replace(/\b\d+ ms\b/g, "N ms").replace(/(pnpm exec|npx|yarn|bunx) refract check/g, "<runner> refract check").replace(/\n\s+(\.\/refract\/manifest\.json)/g, " $1").split(String.fromCharCode(27)).join("<ESC>");
+const norm = (t: string, dir: string): string => t.split(dir).join("<dir>").replace(/\brefract \d+\.\d+\.\d+(?:-[\w.]+)? /g, "refract <version> ").replace(/\b\d+ ms\b/g, "N ms").replace(/(pnpm exec|npx|yarn|bunx) refract check/g, "<runner> refract check").replace(/\n\s+(\.\/refract\/manifest\.json)/g, " $1").split(String.fromCharCode(27)).join("<ESC>");
 const NOW = (): Date => new Date(2026, 11, 26, 12, 4, 31);
 const run = async (dir: string, argv: string[], o: Partial<MainOptions> = {}) => {
   let out = "";

@@ -54,6 +54,7 @@ import type { PlatformPath } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveConfig } from "../config.js";
 import type { Message } from "../config.js";
+import { isPnpmWorkspace } from "./commands.js";
 import { CONFIG_FILES, loadConfig } from "./config.js";
 import { planThemePackage, planWiring, workspaceSpec } from "./wire.js";
 import type { WireInput, WirePlan } from "./wire.js";
@@ -103,10 +104,16 @@ export type Change =
   | { kind: "not-yet"; what: string; step: string };
 
 /** This package's name and version; a package.json that cannot be read is an internal error (never a made-up version). */
-function ownPackage(): { name: string; version: string } {
+/** The range init installs the packages at: the release line of core (`^0.2.0` for 0.2.x), not core's own patch: the packages release apart, so an adapter need not have core's patch version (0.2.1 found it). */
+export function lineRange(version: string): string {
+  const [major, minor] = version.split(".");
+  return `^${major}.${minor}.0`;
+}
+
+function ownPackage(): { name: string; version: string; range: string } {
   const j = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "package.json"), "utf8")) as { name?: string; version?: string };
   if (typeof j.name !== "string" || typeof j.version !== "string") throw new Error("refract's own package.json has no name or version");
-  return { name: j.name, version: j.version };
+  return { name: j.name, version: j.version, range: lineRange(j.version) };
 }
 
 /** The adapters this repo has a working package for (0.1's names, as `build` loads them); `css` is the default and needs no config. `scss` and `styled-components` are package.json stubs with no source yet (the build says
@@ -188,7 +195,7 @@ function marks(dir: string): Marks {
   const pkg = readJson(join(dir, "package.json"));
   const pnp = existsSync(join(dir, ".pnp.cjs"));
   const pnpmWorkspace = existsSync(join(dir, "pnpm-workspace.yaml"));
-  const workspace = pnpmWorkspace || (pkg !== undefined && pkg["workspaces"] !== undefined);
+  const workspace = isPnpmWorkspace(dir) || (pkg !== undefined && pkg["workspaces"] !== undefined);
   const field = pkg !== undefined && typeof pkg["packageManager"] === "string" ? named(pkg["packageManager"].split("@")[0]!) : undefined;
   const lock: Manager | undefined = existsSync(join(dir, "pnpm-lock.yaml")) ? "pnpm" : existsSync(join(dir, "yarn.lock")) || pnp ? "yarn" : existsSync(join(dir, "bun.lock")) || existsSync(join(dir, "bun.lockb")) ? "bun" : existsSync(join(dir, "package-lock.json")) ? "npm" : undefined;
   const manager = field ?? lock ?? (pnpmWorkspace ? "pnpm" : undefined);
@@ -664,7 +671,7 @@ function groupInstalls(plans: PackagePlan[]): void {
   }
 }
 
-async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: string; version: string }, hooks: InitHooks): Promise<number> {
+async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: string; version: string; range: string }, hooks: InitHooks): Promise<number> {
   const { cwd } = io;
   const fail = (code: number, id: string, problem: string, fix: string): number => ctx.finish(code, [msg(id, problem, fix)]);
   const odd = flags.starter ? "--starter" : flags.force ? "--force" : flags.adapters.join() !== "css" ? "--adapter" : flags.themeFormatGiven ? "--theme-format" : flags.configFormatGiven ? "--config-format" : undefined;
@@ -743,13 +750,13 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
       const have = deps(pkg);
       const missing: string[] = [];
       for (const n of [core, adapterPkg]) {
-        const range = `^${own.version}`;
+        const range = own.range;
         if (have[n] !== undefined && satisfies(have[n], range) && (m.yarnPnp || installedOk(dir, n, range))) changes.push({ kind: "keep", package: n, reason: "present" });
         else missing.push(n);
       }
       if (missing.length === 0) return undefined;
       const name = typeof pkg["name"] === "string" ? pkg["name"] : undefined;
-      const cmd = packageInstall(m.manager, m.root, dir, name, missing.map((n) => `${n}@^${own.version}`));
+      const cmd = packageInstall(m.manager, m.root, dir, name, missing.map((n) => `${n}@${own.range}`));
       changes.push({ kind: "install", command: cmd.display, packages: missing });
       return cmd;
     };
@@ -917,7 +924,7 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
   for (const p of plans) {
     if (p.role !== "app") continue;
     const dir = resolve(cwd, p.path);
-    if (!installedOk(dir, core, `^${own.version}`) || !installedOk(dir, adapterPkg, `^${own.version}`)) {
+    if (!installedOk(dir, core, own.range) || !installedOk(dir, adapterPkg, own.range)) {
       if (!ctx.json) io.stdout.write(`${p.path}: not built: install its packages first, then run \`${exec} refract build\` there\n`);
       continue;
     }
@@ -994,11 +1001,11 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   const have = deps(pkg);
   const missing: string[] = [];
   for (const n of wanted) {
-    const range = `^${own.version}`;
+    const range = own.range;
     if (have[n] !== undefined && satisfies(have[n], range) && (yarnPnp || installedOk(cwd, n, range))) changes.push({ kind: "keep", package: n, reason: "present" });
     else missing.push(n);
   }
-  const install = installCommand(manager, missing.map((n) => `${n}@^${own.version}`));
+  const install = installCommand(manager, missing.map((n) => `${n}@${own.range}`));
   if (missing.length > 0) changes.push({ kind: "install", command: install.display, packages: missing });
   // the config (R66): always written, holding what init chose; an existing one is kept
   const configFile = `refract.config.${flags.configFormat}`;

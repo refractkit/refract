@@ -37,6 +37,7 @@ import { dirname, join, matchesGlob, posix, relative, resolve, sep } from "node:
 import type { Message } from "../config.js";
 import { judged } from "./nearest.js";
 import type { Fix, PrintedNames } from "./nearest.js";
+import { isPnpmWorkspace } from "./commands.js";
 import { skipped } from "./scan.js";
 
 /** One output folder that differs from what a build would write; the paths are relative to the folder. */
@@ -100,10 +101,10 @@ export function gitIgnored(cwd: string, paths: readonly string[]): string[] | un
   return r.stdout.split("\0").filter((p) => p !== "");
 }
 
-/** The folder the project's workspace starts at: the nearest parent (or the project) with a `pnpm-workspace.yaml`, or a `package.json` with `workspaces`; else the project folder. */
+/** The folder the project's workspace starts at: the nearest parent (or the project) with a `pnpm-workspace.yaml` that lists `packages`, or a `package.json` with `workspaces`; else the project folder. */
 export function workspaceRoot(cwd: string): string {
   for (let d = cwd; ; d = dirname(d)) {
-    if (existsSync(join(d, "pnpm-workspace.yaml"))) return d;
+    if (isPnpmWorkspace(d)) return d;
     try {
       if ("workspaces" in (JSON.parse(readFileSync(join(d, "package.json"), "utf8")) as object)) return d;
     } catch {

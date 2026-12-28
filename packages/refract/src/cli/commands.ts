@@ -45,11 +45,20 @@ const readJson = (file: string): Record<string, unknown> | undefined => {
   }
 };
 
-/** The top of the lookup: the project folder, or the workspace root above it (a `pnpm-workspace.yaml`, or a `package.json` with `workspaces`), where hoisted packages live. */
+/** A `pnpm-workspace.yaml` that makes `dir` a workspace root: one with a `packages` list. pnpm also writes the file into a single project to hold settings alone (`minimumReleaseAgeExclude`, `onlyBuiltDependencies`, …): that one is no workspace. */
+export function isPnpmWorkspace(dir: string): boolean {
+  try {
+    return /^packages\s*:/m.test(readFileSync(join(dir, "pnpm-workspace.yaml"), "utf8"));
+  } catch {
+    return false;
+  }
+}
+
+/** The top of the lookup: the project folder, or the workspace root above it (a `pnpm-workspace.yaml` with `packages`, or a `package.json` with `workspaces`), where hoisted packages live. */
 export function lookupRoot(dir: string): string {
   const start = resolve(dir);
   for (let d = dirname(start); ; d = dirname(d)) {
-    if (existsSync(join(d, "pnpm-workspace.yaml")) || readJson(join(d, "package.json"))?.["workspaces"] !== undefined) return d;
+    if (isPnpmWorkspace(d) || readJson(join(d, "package.json"))?.["workspaces"] !== undefined) return d;
     if (dirname(d) === d) break;
   }
   return start;

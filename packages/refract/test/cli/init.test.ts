@@ -7,8 +7,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { main } from "../../src/cli/index";
+import { isPnpmWorkspace } from "../../src/cli/commands";
 import ts from "typescript";
-import { execOf, installCommand, isWorkspaceMember, posixRelative, spawnSpec, spawnRun, themeText } from "../../src/cli/init";
+import { execOf, installCommand, isWorkspaceMember, lineRange, posixRelative, spawnSpec, spawnRun, themeText } from "../../src/cli/init";
 import { insertFirstImport, planWiring, softScript, wrapDev } from "../../src/cli/wire";
 import { bunVersion, unlayeredElementRules } from "../../src/cli/wire-more";
 
@@ -195,7 +196,7 @@ describe("3. a real run", () => {
       const dir = project({ "package.json": '{"name":"acme-web"}', [lock]: "" }, { link: true });
       const r = await run(dir, ["init"]);
       expect(r.code, r.out + r.err).toBe(0);
-      expect(r.calls).toEqual([{ cmd: m, args: [...flags, `@refractkit/core@^${v}`, `@refractkit/css@^${v}`], cwd: dir }]);
+      expect(r.calls).toEqual([{ cmd: m, args: [...flags, `@refractkit/core@${lineRange(v)}`, `@refractkit/css@${lineRange(v)}`], cwd: dir }]);
     }
   });
   it("writes theme.ts as ADR 0006's block, a config naming it, and the first build prints --<prefix>-color-brand into ./refract/", async () => {
@@ -395,6 +396,21 @@ describe("5. monorepos", () => {
   it("a lockfile in a parent that is not a workspace root is not read", async () => {
     const root = project({ "pnpm-lock.yaml": "", "package.json": '{"name":"stray"}', "app/package.json": '{"name":"acme-web"}' });
     expect((await dry(join(root, "app"))).packageManager).toBe("npm");
+  });
+  it("0.2.1: the packages are installed at the release line of core (^0.2.0), not core's own patch: an adapter need not have core's patch version", () => {
+    expect(lineRange("0.2.1")).toBe("^0.2.0");
+    expect(lineRange("0.2.0")).toBe("^0.2.0");
+    expect(lineRange("1.4.7")).toBe("^1.4.0");
+  });
+  it("0.2.1: a pnpm-workspace.yaml that holds settings only (no packages list), as pnpm writes into a single project, is no workspace root", async () => {
+    const dir = project({ "package.json": '{"name":"acme-web"}', "pnpm-lock.yaml": "", "pnpm-workspace.yaml": "minimumReleaseAgeExclude:\n  - '@refractkit/core@0.2.0'\nonlyBuiltDependencies:\n  - esbuild\n" });
+    const r = await run(dir, ["init", "--dry-run"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(r.err).not.toContain("cli.init-workspace-root");
+    expect(r.out).toContain("refract init: a plain project, pnpm");
+    expect(isPnpmWorkspace(dir)).toBe(false);
+    const ws = project({ "package.json": '{"name":"r"}', "pnpm-workspace.yaml": "onlyBuiltDependencies:\n  - esbuild\npackages:\n  - apps/*\n" });
+    expect(isPnpmWorkspace(ws)).toBe(true);
   });
   it("a workspace root that is not an app is exit 2 naming the app folders; nothing is written", async () => {
     const { root } = workspace();
@@ -958,7 +974,7 @@ describe("9. monorepos (step 198a): init --theme and init --app", () => {
   it("the package install lines name the packages at this version", async () => {
     const dir = project({}, { fixture: "monorepo-pnpm", link: true });
     const r = await run(dir, ARGS);
-    for (const c of r.calls) expect(c.args.slice(-2)).toEqual([`${CORE}@^${V}`, `@refractkit/css@^${V}`]);
+    for (const c of r.calls) expect(c.args.slice(-2)).toEqual([`${CORE}@${lineRange(V)}`, `@refractkit/css@${lineRange(V)}`]);
   });
   it("a second run writes nothing (bytes equal) and lists everything present; --dry-run writes nothing", async () => {
     const dir = project({}, { fixture: "monorepo-pnpm", link: true });
@@ -1059,7 +1075,7 @@ describe("9. monorepos (step 198a): init --theme and init --app", () => {
     const d = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web", "--dry-run"]);
     expect(d.code, d.out + d.err).toBe(0);
     // npm takes several -w in one command, and both packages get the same list: one install
-    expect(d.out).toContain(`install   npm install -D -w packages/ui -w apps/web ${CORE}@^${V} @refractkit/css@^${V}`);
+    expect(d.out).toContain(`install   npm install -D -w packages/ui -w apps/web ${CORE}@${lineRange(V)} @refractkit/css@${lineRange(V)}`);
     expect(d.calls).toEqual([]);
     const r = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web"]);
     expect(r.code, r.out + r.err).toBe(0);
@@ -1071,10 +1087,10 @@ describe("9. monorepos (step 198a): init --theme and init --app", () => {
     const yarn = project({ "packages/ui/package.json": '{"name":"acme-ui"}' }, { fixture: "monorepo-npm", link: true });
     writeFileSync(join(yarn, "package.json"), '{"name":"r","private":true,"workspaces":["apps/*","packages/*"],"packageManager":"yarn@1.22.22"}');
     const y = await run(yarn, ["init", "--theme", "packages/ui", "--dry-run"]);
-    expect(y.out).toContain(`install   yarn workspace acme-ui add -D ${CORE}@^${V}`);
+    expect(y.out).toContain(`install   yarn workspace acme-ui add -D ${CORE}@${lineRange(V)}`);
     const bun = project({ "bun.lock": "" }, { fixture: "monorepo-npm", link: true });
     const b = await run(bun, ["init", "--theme", "packages/ui", "--dry-run"]);
-    expect(b.out).toContain(`install   bun add -d ${CORE}@^${V}`);
+    expect(b.out).toContain(`install   bun add -d ${CORE}@${lineRange(V)}`);
     const dir = project({}, { fixture: "monorepo-pnpm", link: true });
     const before = listing(dir);
     const bad = await run(dir, ARGS, { code: 1 });

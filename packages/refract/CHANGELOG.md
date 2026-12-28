@@ -1,5 +1,12 @@
 # @refractkit/core
 
+## 0.2.1
+
+### Patch Changes
+
+- `refract init` runs in a single pnpm project again. pnpm writes a `pnpm-workspace.yaml` into a plain project to hold settings alone (`minimumReleaseAgeExclude`, `onlyBuiltDependencies`, …); `init` took that file for a monorepo root and refused a folder with no framework ("this folder is a workspace root, not an app"). A `pnpm-workspace.yaml` now makes a workspace root only when it lists `packages`, in `init`, in the package lookup and in `refract check`.
+- `refract init` installs the packages at the release line of core (`@refractkit/css@^0.2.0`), not at core's own patch version: the packages release apart, so a core patch no longer asks for an adapter version that was never published.
+
 ## 0.2.0
 
 The core and the `refract` command: compiles a theme into a model, runs the adapters, writes the `./refract/` folder and its manifest, and sets a project up with `refract init`. Its output interface (`@refractkit/core/adapter`) is experimental through 0.2.x. It replaces `@theme-registry/refract`.
