@@ -409,7 +409,7 @@ packages and their versions, is left out:
 
 ```txt
 refract init: Vite, npm
-prefix: acme (from the package name "acme-web")
+prefix: acme (from the package name "acme-web"): your CSS variables are named --acme-…; set `prefix` in refract.config.ts to change it
 changes:
   write     refract.config.ts  (themes ./theme.ts, adapters css)
   write     theme.ts  (values only)

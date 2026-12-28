@@ -1027,7 +1027,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   }
   const built = existsSync(join(cwd, LEDGER));
   const place = (framework === "next" ? `Next.js (${router} router)` : NAMES[framework] ?? (framework === "vite" ? "Vite" : framework === "library" ? "a headless library" : "a plain project")) + `, ${manager}${yarnPnp ? " (Yarn PnP)" : ""}`;
-  const prefixLine = `prefix: ${prefix.value} (${prefix.from === "package" ? `from the package name ${JSON.stringify(prefix.name)}` : prefix.from === "config" ? `written to ${configs[0] ?? configFile}: the package name ${JSON.stringify(prefix.name)} gives none` : "no package name: the default"})`;
+  const prefixLine = `prefix: ${prefix.value} (${prefix.from === "package" ? `from the package name ${JSON.stringify(prefix.name)}` : prefix.from === "config" ? `written to ${configs[0] ?? configFile}: the package name ${JSON.stringify(prefix.name)} gives none` : "no package name: the default"})${withCss ? `: your CSS variables are named --${prefix.value}-…` : ""}; set \`prefix\` in ${configs[0] ?? configFile} to change it`;
   const base = { framework, ...(router !== undefined && { router }), packageManager: manager, ...(yarnPnp && { yarnPnp: true }), prefix: { value: prefix.value, from: prefix.from } };
   // the app wiring: planned from the files as they are, written below with the rest
   let wiredFiles = new Map<string, string>();
@@ -1149,11 +1149,11 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   const watchCmd = typeof finalScripts["dev"] === "string" && /^\s*refract\s+dev\b/.test(finalScripts["dev"]) ? runScript("dev") : typeof finalScripts["theme:dev"] === "string" ? runScript("theme:dev") : `${exec} refract build --watch`;
   const buildsBefore = [finalScripts["prebuild"], finalScripts["build"]].some((v) => typeof v === "string" && /\brefract\s+build\b/.test(v));
   if (!ctx.json) {
-    io.stdout.write(`${prefixLine}\nrun \`${watchCmd}\` to keep the output and token types fresh\nthe variable names (--${prefix.value}-…) are listed by \`${listCommand(exec)}\` and in the "tokens" of the manifest.json beside the output; an unknown one in your CSS is a \`check.unknown-variable\` warning with the nearest name\n`);
     const jobs = changes.filter((c): c is Extract<Change, { kind: "edit" }> => c.kind === "edit" && c.path === "package.json" && c.what.startsWith("script "));
     for (const c of jobs) io.stdout.write(`script ${c.what.slice(7)}: ${SCRIPT_JOBS[c.what.slice(7)] ?? "added"}\n`);
     for (const c of changes) if (c.kind === "not-yet") io.stdout.write(`${describe(c)}\n`);
     if (wired && buildsBefore) io.stdout.write(`note: \`${manager} ${manager === "npm" ? "ci && npm run build" : "install && " + manager + " run build"}\` builds twice, once from the install script and once before the build script; the second is cheap (nothing changed, nothing written)\n`);
+    io.stdout.write(`the variable names (--${prefix.value}-…) are listed by \`${listCommand(exec)}\` and in the "tokens" of the manifest.json beside the output; an unknown one in your CSS is a \`check.unknown-variable\` warning with the nearest name\nnext: run \`${watchCmd}\` to keep the output and token types fresh${withCss ? `, and use var(--${prefix.value}-…) in your CSS` : ""}\n`);
     // the build printed its own counts line: init adds none
     return 0;
   }

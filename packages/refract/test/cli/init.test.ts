@@ -219,6 +219,10 @@ export default {
     expect(r.out).toContain("run `npm run theme:dev` to keep");
     // step 201: the closing lines say where the variable names (--acme-…) are listed
     expect(r.out).toContain("the variable names (--acme-…) are listed by `npx refract check --list=variables` and in the \"tokens\" of the manifest.json beside the output");
+    // S10: the prefix line, printed once, says what the variables are called and where to change it; the output ends on the next step
+    expect(r.out.match(/^prefix: /gm)).toHaveLength(1);
+    expect(r.out).toContain("prefix: acme (from the package name \"acme-web\"): your CSS variables are named --acme-…; set `prefix` in refract.config.ts to change it");
+    expect(r.out.trimEnd().split("\n").pop()).toBe("next: run `npm run theme:dev` to keep the output and token types fresh, and use var(--acme-…) in your CSS");
     expect(r.out).toContain("do this yourself for now:");
     expect(r.out).not.toMatch(/M\d\.T\d|M3\.1|S15/);
   });
