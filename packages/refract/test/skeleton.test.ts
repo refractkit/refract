@@ -20,8 +20,8 @@ describe("0.2 skeleton", () => {
     await expect(load()).resolves.toBeDefined();
   });
 
-  it("declares exactly the subpaths ., ./adapter, ./build, ./config, the five schema files, ./query, ./node and ./package.json", () => {
-    expect(Object.keys(pkg.exports).sort()).toEqual([".", "./adapter", "./build", "./config", "./config.schema.json", "./diagnostics.schema.json", "./diagnostics.v1.schema.json", "./manifest.schema.json", "./manifest.v1.schema.json", "./node", "./package.json", "./query", "./slots.json", "./slots.v1.json", "./theme.schema.json"]);
+  it("declares exactly the subpaths ., ./adapter, ./build, ./config, the five schema files, ./query, ./options, ./node and ./package.json", () => {
+    expect(Object.keys(pkg.exports).sort()).toEqual([".", "./adapter", "./build", "./config", "./config.schema.json", "./diagnostics.schema.json", "./diagnostics.v1.schema.json", "./manifest.schema.json", "./manifest.v1.schema.json", "./node", "./options", "./package.json", "./query", "./slots.json", "./slots.v1.json", "./theme.schema.json"]);
   });
 
   // Runs after `pnpm -r build` (the gate order); skipped on a fresh clone with no dist.

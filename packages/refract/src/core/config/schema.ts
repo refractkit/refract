@@ -110,6 +110,9 @@ const useText = (v: string): IssueText => {
 const useName = (): StrNode =>
   str({ pattern: USE_PATTERN, what: "an adapter name", tsType: `${BUILT_INS.map((b) => JSON.stringify(b)).join(" | ")} | (string & {})`, patternMsg: useText });
 
+/** The keys of an instance core owns for every adapter (the rest of a package adapter's keys are its own schema's: the built-in option shapes below are not applied to them). */
+const CORE_INSTANCE_KEYS: readonly string[] = ["use", "name", "theme", "out", "skip", "minify", "banner", "tokens"];
+
 const AdapterInstance = def("AdapterInstance", () =>
   obj(
     {
@@ -157,7 +160,7 @@ const AdapterInstance = def("AdapterInstance", () =>
       meta: opt(bool()),
       modes: opt(bool()),
     },
-    { rest: { key: str(), value: unknown() }, what: "an adapter instance", missingAt: { problem: "an adapter instance names its adapter", fix: 'write { use: "css" }, or the name as a string ("css")' }, refine: instanceRules, skipForm: (k, v) => { const a = typeof v["use"] === "string" ? optionsOf(builtInName(v["use"])) : undefined; return !!a && !a.includes(k); } },
+    { rest: { key: str(), value: unknown() }, what: "an adapter instance", missingAt: { problem: "an adapter instance names its adapter", fix: 'write { use: "css" }, or the name as a string ("css")' }, refine: instanceRules, skipForm: (k, v) => { const a = typeof v["use"] === "string" ? optionsOf(builtInName(v["use"])) : undefined; return a ? !a.includes(k) : !CORE_INSTANCE_KEYS.includes(k); } },
   ),
 );
 
@@ -294,7 +297,7 @@ const configRules: RefineRule[] = [
       v["strategy"] !== "atomic" || !Array.isArray(v["adapters"])
         ? []
         : v["adapters"].flatMap((a, i) =>
-            isObj(a) && a["files"] !== undefined
+            isObj(a) && a["files"] !== undefined && typeof a["use"] === "string" && isBuiltIn(builtInName(a["use"]))
               ? [{ path: ["adapters", i, "files"], text: { problem: 'files: "components" is not available under strategy "atomic": atoms are shared across components', fix: 'remove files, or use strategy "composed"', code: "config.atomic-files" as const } }]
               : [],
           ),

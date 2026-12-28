@@ -24,6 +24,7 @@
 //
 // Core never imports a subsystem: the grammars (`RawTheme`, `RawThemeJson`) come in as arguments (`createBuild`), and the public `build` of the package
 // entry is `createBuild` with the six subsystems' grammars bound.
+import { isBuiltIn } from "../config/adapters.js";
 import { resolveConfig } from "../config/resolve.js";
 import type { ResolvedConfig, ResolvedInstance, ResolvedTheme, ResolveOptions } from "../config/resolve.js";
 import type { RefractConfig } from "../config/types.js";
@@ -394,6 +395,7 @@ function configNotYet(c: ResolvedConfig): Message[] {
   if (c.root === ":host") key(NOT_YET_KEYS["rootHost"]!, "config.root");
   if (isPlain(c.budget) && (c.budget as Dict)["classAtoms"] !== undefined) key(NOT_YET_KEYS["classAtoms"]!, "config.budget.classAtoms");
   c.adapters.forEach((a, i) => {
+    if (!isBuiltIn(a.use.replace(/^@refractkit\//, ""))) return; // a package adapter's own keys are its own
     if (a.options["shadow"] !== undefined) key(NOT_YET_KEYS["shadow"]!, formatPath(["config", "adapters", i, "shadow"]));
     if (a.options["prefix"] !== undefined) key(NOT_YET_KEYS["prefix"]!, formatPath(["config", "adapters", i, "prefix"]));
     if (a.options["sourceMap"] !== undefined && a.options["sourceMap"] !== false) key(NOT_YET_KEYS["sourceMap"]!, formatPath(["config", "adapters", i, "sourceMap"]));
@@ -1142,7 +1144,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       }
       const notYet = hasOwn(NOT_YET_ADAPTERS, use) ? NOT_YET_ADAPTERS[use]! : undefined;
       if (supplied === undefined && notYet !== undefined) return void found.push(msg("adapter.not-yet", at, `${notYet.feature} is not supported yet (arrives in ${whenOf(notYet)}): the instance ${instance.name} writes nothing`, "remove the instance for now"));
-      const values = instance.options["values"];
+      const values = isBuiltIn(use.replace(/^@refractkit\//, "")) ? instance.options["values"] : undefined;
       if (values === "baked" || (isPlain(values) && "baked" in values)) return void found.push(msg("adapter.not-yet", formatPath(["adapters", i, "values"]), `${NOT_YET_BAKED.feature} is not supported yet (arrives in ${whenOf(NOT_YET_BAKED)}): the instance ${instance.name} writes nothing`, "remove values for now"));
       if (atomic && CLASS_BASED.includes(use)) return; // said once, at `strategy`
       const adapter = supplied;
@@ -1326,6 +1328,44 @@ const shapeProblem = (a: Adapter): string | undefined => {
 };
 const REPORT_LEVELS = ["error", "warning", "note"];
 
+/** What is wrong with an adapter's `options`, if anything: it must be an object schema made with `@refractkit/core/options`. The adapter's author's mistake, not the user's. */
+const optionsProblem = (a: Adapter): string | undefined => {
+  const o = a.options as { tag?: unknown; check?: unknown } | undefined;
+  if (o === undefined) return undefined;
+  if (o === null || typeof o !== "object" || typeof o.check !== "function") return "its `options` is not a schema made with obj() from @refractkit/core/options";
+  if (o.tag !== "obj") return "its `options` is not an object schema: write obj({ … }) from @refractkit/core/options as the root";
+  return undefined;
+};
+
+/**
+ * An instance's options against the adapter's own schema. `skip` is core's own key (checked by the skip rules below), so the schema never sees it. A key the schema doesn't have, at the top of the options, is
+ * `config.adapter-option` as for a built-in, with the nearest option named; anything else keeps the shape messages.
+ */
+function adapterOptionIssues(adapter: Adapter, instance: ResolvedInstance, at: string): Message[] {
+  const { skip: _skip, ...own } = instance.options as Dict;
+  const schema = adapter.options!;
+  const keys = schema.tag === "obj" ? Object.keys(schema.props) : [];
+  return checkShape(schema, own).map((m) => {
+    const key = m.path;
+    const top = (m.code === "shape.unknown-key" || m.code === "shape.near-key") && key !== "" ? topKey(key, own) : undefined;
+    if (top === undefined) return { ...m, path: joinPath(at, m.path) };
+    const near = nearest(top, keys);
+    return msg("config.adapter-option", joinPath(at, key), `${adapter.name} takes no option "${top}"`, near !== undefined ? `did you mean "${near}"? its options are ${keys.join(", ")}` : keys.length > 0 ? `its options are ${keys.join(", ")}` : `${adapter.name} takes no options of its own`);
+  });
+}
+/** The key a formatted path (`header`, `["head.er"]`) names when it is one top-level key of the options; else undefined. */
+const topKey = (path: string, own: Dict): string | undefined => {
+  if (hasOwn(own, path)) return path;
+  const q = /^\[(".*")\]$/.exec(path);
+  if (q === null) return undefined;
+  try {
+    const k: unknown = JSON.parse(q[1]!);
+    return typeof k === "string" && hasOwn(own, k) ? k : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * One adapter instance, end to end: its options against its schema, the capability and unknowable-value checks over the theme and every brand (a gap fails the instance alone, every one
  * reported with its path; a brand reports only what the theme did not), then `print` once per layer (the theme, then each brand with `ctx.brand`). An error from the checks, from `ctx.report` or from a throw
@@ -1339,7 +1379,9 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     const bad = shapeProblem(adapter);
     if (bad !== undefined) return fail(`the instance ${instance.name} holds an adapter that was not made by defineAdapter (${bad})`, 'make it with defineAdapter({ name, capabilities, print }) from "@refractkit/core/adapter"');
     const caps = adapter.capabilities;
-    if (adapter.options !== undefined) for (const m of checkShape(adapter.options, instance.options)) messages.push({ ...m, path: joinPath(at, m.path) });
+    const wrongOptions = optionsProblem(adapter);
+    if (wrongOptions !== undefined) return fail(`the adapter ${adapter.name} cannot check the options of the instance ${instance.name}: ${wrongOptions}`, "this is a mistake in the adapter, not in your config: report it to the adapter's author");
+    if (adapter.options !== undefined) for (const m of adapterOptionIssues(adapter, instance, at)) messages.push(m);
     const skip = skipOf(instance.options);
     for (const k of skip) if (caps.kinds.includes(k)) messages.push(msg("adapter.skip-supported", at, `the instance ${instance.name} skips ${k}, which the adapter prints: its ${k} tokens are left out and anything that references them dangles`, `remove ${k} from skip, or leave it if the gap is intended`));
     // a skip entry is a token kind, a condition kind or a feature (ADR 0010 decision 10): anything else is a typo, said with the nearest name

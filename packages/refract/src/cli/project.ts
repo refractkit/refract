@@ -12,7 +12,7 @@ import type { BuildResult, Locator } from "../build.js";
 import { CONFIG_DEFAULTS, resolveConfig } from "../config.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
 import { coreClaims, packageDir } from "./commands.js";
-import { CONFIG_FILES, loadConfig } from "./config.js";
+import { at as atConfig, CONFIG_FILES, loadConfig } from "./config.js";
 import type { LoadedConfig } from "./config.js";
 import { importConfigModule } from "./load-module.js";
 import { makeLoad } from "./extends-loader.js";
@@ -395,6 +395,16 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
   if (resolved.config === undefined) return { stop: { code: 1, messages: [...messages, ...resolved.messages] } };
   const rc: ResolvedConfig = resolved.config;
   const { adapters, failed } = o.modelOnly === true ? { adapters: {} as Record<string, unknown>, failed: new Set<string>() } : await loadAdapters(cwd, usesOf(instances), messages);
+  // an adapter that gave an options schema checks its instances' options itself: the config check's note that they are not checked is dropped (the one of an adapter that gave none stays)
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]!;
+    if (m.code !== "config.adapter-unchecked") continue;
+    const n = /^adapters\[(\d+)\]$/.exec(m.path)?.[1];
+    const item = n === undefined ? undefined : instances[Number(n)];
+    const use = typeof item === "string" ? item : item !== null && typeof item === "object" ? (item as { use?: unknown }).use : undefined;
+    const a = typeof use === "string" ? (adapters[use] as { options?: unknown } | undefined) : undefined;
+    if (a !== undefined && a !== null && typeof a === "object" && a.options !== undefined) messages.splice(i, 1);
+  }
   // an instance that builds a theme with no folder of its own (`theme: "native"`) is not built yet: it would print into the first theme's folder
   (o.modelOnly === true ? [] : rc.adapters).forEach((instance, i) => {
     const target = instance.theme === undefined ? undefined : rc.themes.find((t) => t.name === instance.theme);
@@ -603,7 +613,12 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       }
     }
     for (const raw of result.messages) {
-      const m = placed(toMessage(raw));
+      let m = placed(toMessage(raw));
+      // what the build says about a package adapter's option (its schema) is about the config: its line, as for a built-in's
+      if (loaded.locate !== undefined && loaded.shown !== undefined && m.line === undefined && /^adapters\[\d+\]\./.test(m.path) && (m.code === "config.adapter-option" || m.code.startsWith("shape."))) {
+        const { theme: _theme, ...rest } = m;
+        m = atConfig({ ...rest, file: loaded.shown }, loaded.locate);
+      }
       // a model-only run loads no adapter: what an adapter instance says is not about the theme
       if (o.modelOnly === true && m.code.startsWith("adapter.")) continue;
       // an adapter that failed to load is said once, as `adapter.failed`

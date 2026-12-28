@@ -13,6 +13,7 @@ const lib = {
     config: 'src/config.ts',
     build: 'src/build.ts',
     query: 'src/query.ts',
+    options: 'src/options.ts',
     node: 'src/node.ts'
   },
   output: [

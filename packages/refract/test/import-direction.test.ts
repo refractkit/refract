@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const SRC = path.join(root, "packages/refract/src");
 
-type Kind = "core" | "adapter-kit" | "subsystems-barrel" | "subsystem" | "index" | "adapter" | "config" | "build" | "query" | "node" | "cli" | "outside";
+type Kind = "core" | "adapter-kit" | "subsystems-barrel" | "subsystem" | "index" | "adapter" | "config" | "build" | "query" | "options" | "node" | "cli" | "outside";
 interface Place {
   kind: Kind;
   name?: string; // the subsystem's folder name
@@ -33,6 +33,7 @@ function classify(abs: string): Place {
   if (segs.length === 1 && strip(segs[0]) === "config") return { kind: "config" };
   if (segs.length === 1 && strip(segs[0]) === "build") return { kind: "build" };
   if (segs.length === 1 && strip(segs[0]) === "query") return { kind: "query" };
+  if (segs.length === 1 && strip(segs[0]) === "options") return { kind: "options" };
   if (segs.length === 1 && strip(segs[0]) === "node") return { kind: "node" };
   if (segs[0] === "subsystems") {
     if (segs.length === 1 || (segs.length === 2 && strip(segs[1]) === "index")) return { kind: "subsystems-barrel" };
@@ -52,6 +53,7 @@ const ALLOWED: Record<string, Kind[]> = {
   config: ["core"], // the ./config entry: the config check, grammar and defaults
   build: ["core", "subsystems-barrel", "subsystem"], // the ./build entry: core's `build` bound to the subsystems' grammars
   query: ["core"], // the ./query entry: the part queries over a build() result (Q902)
+  options: ["core"], // the ./options entry: the schema builder a package adapter writes its options with
   node: ["cli", "config"], // the ./node entry (step 195, Q1090): `loadProject` over the CLI's own loader
   cli: ["index", "adapter", "config", "build", "query", "cli"],
 };
@@ -59,7 +61,7 @@ function refusal(from: Place, to: Place): string {
   if (to.kind === "outside") return "a file under src/ can't import outside src/";
   if (to.kind === "cli") return "cli/ is the command line: only src/node.ts (the ./node entry) imports it";
   if (to.kind === "adapter-kit") return "src/adapter-kit.ts is the printers' helper: no entry re-exports it yet (it needs core's css number rules without the grammar they sit beside)";
-  if (to.kind === "index" || to.kind === "adapter" || to.kind === "config" || to.kind === "build" || to.kind === "query" || to.kind === "node") return `src/${to.kind}.ts is a public entry: only cli/ imports it, so import core/ directly`;
+  if (to.kind === "index" || to.kind === "adapter" || to.kind === "config" || to.kind === "build" || to.kind === "query" || to.kind === "options" || to.kind === "node") return `src/${to.kind}.ts is a public entry: only cli/ imports it, so import core/ directly`;
   if (from.kind === "core") return "core can't import subsystems/: take it as a hook argument or read it from the model";
   if (from.kind === "subsystem" && to.kind === "subsystem") return "a subsystem can't import another subsystem: read it as a model reference";
   if (from.kind === "subsystem") return "a subsystem imports core/ only";

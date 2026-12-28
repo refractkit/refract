@@ -166,6 +166,30 @@ describe("defineAdapter checks its spec once", () => {
   });
 });
 
+describe("a package adapter's own options schema", () => {
+  const codes = (r: { messages: { code: string }[] }): string[] => r.messages.map((m) => m.code).filter((c) => c.startsWith("config.") || c.startsWith("shape."));
+  it("options it declares are checked: no unchecked note, a wrong value and an unknown key are reported", async () => {
+    const good = await run(theme(), { aliases: "keep" });
+    expect(codes(good.r)).toEqual([]);
+    expect(good.tokens()["colors.alias"].alias).toBe("colors.ink");
+    const bad = await run(theme(), { aliases: "maybe", nmaes: "path" });
+    const m = bad.r.messages.filter((x) => x.code.startsWith("config.") || x.code.startsWith("shape."));
+    expect(m.map((x) => `${x.code} ${x.path}`)).toEqual(expect.arrayContaining(["config.adapter-option adapters[0].nmaes"]));
+    const wrong = m.find((x) => x.path === "adapters[0].aliases")!;
+    expect(wrong.code).toBe("shape.wrong-form");
+    expect(wrong.problem).toContain('"maybe"');
+    expect(m.find((x) => x.code === "config.adapter-option")!.problem).toContain('"nmaes"');
+    expect(m.find((x) => x.code === "config.adapter-option")!.fix).toContain("names");
+    expect(bad.r.messages.some((x) => x.level === "error")).toBe(true);
+  });
+  it("an adapter with no options schema keeps the unchecked note, and names itself", async () => {
+    const plain = defineAdapter({ name: "toy-plain", capabilities: { kinds: ["color"], cascade: "tokens" }, print: () => [] });
+    const r = await build(theme(), { adapters: [{ use: plain, aliases: "keep" }] } as never);
+    const m = r.messages.find((x) => x.code === "config.adapter-unchecked");
+    expect(m?.problem).toContain('"toy-plain"');
+  });
+});
+
 describe("the worked example through the toy", () => {
   it("every token whose value can be known has its default value present, colours as hex; an easing is a known value (Q750)", async () => {
     const worked = (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;

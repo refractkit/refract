@@ -31,12 +31,15 @@ export interface LoadedConfig {
   /** The file read, absolute; absent when there is none. */
   file?: string;
   messages: Message[];
+  /** Where each key of a JSON config sits, and the name its messages show: what places a message the build made about an instance (a package adapter's option) on the config line. */
+  locate?: Locator;
+  shown?: string;
 }
 
 let loads = 0;
 /** The codes about a key (the rest are about the value): the same rule the build applies to a theme's messages. */
 const KEY_CODES = new Set(["shape.unknown-key", "shape.near-key", "shape.old-spelling"]);
-const at = (m: Message, locate: Locator): Message => {
+export const at = (m: Message, locate: Locator): Message => {
   const r = locate(m.path, KEY_CODES.has(m.code) ? "key" : "value");
   return r === undefined ? m : { ...m, line: r.line, col: r.col };
 };
@@ -108,5 +111,5 @@ export async function loadConfig(dir: string, load: (file: string) => Promise<Im
   }
   const checked = checkConfig(data, locate === undefined ? file : shown);
   const messages = [...extra, ...(locate === undefined ? checked : checked.map((m) => at(m, locate!)))];
-  return { file, messages, ...(!messages.some((m) => m.level === "error") && { config: data as RefractConfig }) };
+  return { file, messages, ...(locate !== undefined && { locate, shown }), ...(!messages.some((m) => m.level === "error") && { config: data as RefractConfig }) };
 }

@@ -74,7 +74,7 @@ layout.spacing.sm = 8px
 layout.spacing.md = 16px
 ```
 
-The build prints two notes that it cannot check the options of an adapter of your own (`config.adapter-unchecked`, one from the config and one from the adapter, which gave no options schema). They are notes, not errors, and there is no public options schema to silence them with yet.
+When an instance of an adapter of your own carries any key besides `use` (the `name` above is one), the build prints two notes that it cannot check its options (`config.adapter-unchecked`, one from the config and one from the adapter, which gave no options schema). They are notes, not errors; [Check its options](#check-its-options) silences them.
 
 A theme with a kind the adapter does not list, such as a shadow, fails that instance and writes nothing of it, with the fix in the message: `effects.shadow.card is a shadow token, and the adapter prints color, length, number, string (the instance plain); list shadow in the instance's skip to leave these tokens out, or use an adapter that prints shadow`. `{ use: "./adapters/plain.ts", name: "plain", skip: ["shadow"] }` leaves them out and the build says so in a note; the other instances still print either way.
 
@@ -131,6 +131,31 @@ codes are `<adapter name>.<code>`, so `plain.empty`; a code outside that namespa
 theme.ts: note[plain.empty] colors: the theme has no tokens; add a token
 ```
 
+## Check its options
+
+An option of the instance (`{ use: "./adapters/plain.ts", name: "plain", header: "tokens" }`) is read from `ctx.options`. Give the adapter an `options` schema, built with `@refractkit/core/options`, and the build checks it as it checks a built-in's:
+
+```diff
++import { obj, oneOf, opt, str } from "@refractkit/core/options";
++import type { Infer } from "@refractkit/core/options";
++
++const options = obj({ header: opt(str()), names: opt(oneOf(["path", "identifier"])) });
++
+ export const plain = defineAdapter({
+   name: "plain",
++  options,
+```
+
+In `print`, `ctx.options as Infer<typeof options>` is typed `{ header?: string; names?: "path" | "identifier" }`. A bare node in `obj` (`header: str()`) is a required key; `opt(…)` makes it optional.
+
+A wrong value (`names: "both"`) gets the shape messages, and a key the schema does not have is `config.adapter-option` with the nearest option named, so `{ use: "./adapters/plain.ts", name: "plain", hedaer: "tokens" }` prints:
+
+```txt
+refract.config.json:1:62: error[config.adapter-option] adapters[1].hedaer: plain takes no option "hedaer"; did you mean "header"? its options are header, names
+```
+
+The instance writes nothing, and the other instances still print. `config.adapter-unchecked` is gone. Leave the keys core owns (`use`, `name`, `theme`, `out`, `skip`, `minify`, `banner`, `tokens`) out of the schema; every other key is yours, whatever a built-in calls it ([the spec](contract.md#rule-spec-options-core-keys)).
+
 ## Print brands
 
 A theme with [brands](../../theme/brands.md) reaches the adapter in one of two ways. By default a brand is a mode: its values are entries in `t.modes`, and [Print a token that changes in a mode](#print-a-token-that-changes-in-a-mode) already prints them (`colors.brand [brand=ocean] = #0369a1`), in the one file. With `brands: "island"` in the config ([values](../../reference/values.md#values-brands); [Build config](../../theme/build-config.md#brands-and-scoped-themes)) each brand is a call of `print` of its own, before the theme's, and `ctx.brand` holds its name; an adapter names its files from it, or the brands would overwrite one another. Here is the whole file, with that path:
@@ -186,7 +211,7 @@ A published adapter is an ordinary package whose default export is the value `de
 
 - **The name** is `@scope/name` or an unscoped name with a dash (`acme-plain`): a bare `plain` is read as a built-in name and refused. The first-party packages carry the keyword `refract-adapter`; use it, so a search for adapters finds yours.
 - **The export** is the default. A named export is read only when it is the package's name in camel case (`acmePlain`), so export the adapter as the default (`export default plain;`, as the walkthrough does).
-- **The notes** your users see: `config.adapter-unchecked` twice per build, because there is no public options schema yet ([the spec](contract.md#rule-spec-options)). Document your options in your own README: the config does not check them.
+- **The options**: give the adapter an `options` schema ([the spec](contract.md#rule-spec-options)) so the build checks them; without one your users see `config.adapter-unchecked` twice per build, and your README is the only check.
 
 ## Common mistakes
 

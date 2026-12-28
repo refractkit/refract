@@ -94,6 +94,16 @@
         "default": "./dist/query.cjs"
       }
     },
+    "./options": {
+      "import": {
+        "types": "./dist/options.d.ts",
+        "default": "./dist/options.esm.js"
+      },
+      "require": {
+        "types": "./dist/options.d.cts",
+        "default": "./dist/options.cjs"
+      }
+    },
     "./node": {
       "import": {
         "types": "./dist/node.d.ts",

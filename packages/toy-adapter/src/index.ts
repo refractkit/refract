@@ -1,6 +1,7 @@
 // The toy token adapter (docs/output-interface-0.2.md, "The toy adapter"): the output interface's test. It prints `tokens.json` from `core.values()` and nothing else, and it imports core
 // through the package's `exports` only, never a source path. Options (the instance's own keys): `aliases: "keep" | "resolve"` (default resolve) and `names: "path" | "identifier"` (default path).
 import { defineAdapter } from "@refractkit/core/adapter";
+import { obj, oneOf, opt } from "@refractkit/core/options";
 import type { Core, EntryValue, Expr, ValueEntry } from "@refractkit/core/adapter";
 
 /** A value as plain JSON: a colour as hex, a length as text, a structured value field by field. */
@@ -23,6 +24,8 @@ const derivationOf = (core: Core, e: Expr): { expression: unknown; reads: string
 
 export const toy = defineAdapter({
   name: "toy",
+  // the options a package adapter checks: the build reports a key outside these as `config.adapter-option`, and a wrong value with the shape messages
+  options: obj({ aliases: opt(oneOf(["keep", "resolve"])), names: opt(oneOf(["path", "identifier"])) }),
   capabilities: { kinds: ["color", "length", "number", "string", "shadow", "fontFamily", "fontWeight", "lineHeight", "opacity", "time", "easing", "ratio", "strokeStyle"], cascade: "tokens" },
   print(model, core, ctx) {
     const keep = ctx.options["aliases"] === "keep";

@@ -18,6 +18,8 @@ export type {
   AxisInfo, BindInfo, Band, Breakpoint, Cell, Computed, Condition, Container, Context, CoreDeriveFn, Declaration, DerivationCell, DerivationFunction, DerivationLadder, DerivationResolved, DerivationScale, DerivationSeed, DerivationToken, Derivations, DeriveFn, Env, Expr, FontFace, FontFallback, FontFamilyFaces, Form, GeneratorUse, LengthUnit,
   ModeInfo, Override, Owner, Range, Read, ReadForm, Rule, Varying, VaryingLeaf, ScopeCopy, ScopeInfo, SetsRef, Source, StateInfo, StateMember, StateSet, Subject, ThemeModel, Token, TypedValue, Within,
 } from "./core/model/types.js";
+/** The node types an adapter's `options` schema is made of (build one with `@refractkit/core/options`), and the type a node accepts. @experimental */
+export type { AnyNode, ArrNode, BoolNode, Infer, LitNode, NumNode, ObjNode, OneOfNode, StrNode, UnknownNode } from "./core/schema/builder.js";
 export { isColor, isLength, isNumber, isString } from "./core/output/index.js";
 // The naming helpers (ADR 0010 decision 6); also on `core` for an adapter that is handed it.
 /** @experimental */

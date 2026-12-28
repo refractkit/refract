@@ -24,6 +24,10 @@
     "maxGzip": 17920,
     "measuredGzip": 0
   },
+  "@refractkit/core/options": {
+    "entry": "packages/refract/dist/options.esm.js",
+    "maxGzip": 5632
+  },
   "generated helper JS (golden: button + scope)": {
     "bundle": {
       "packages/theme-fixtures/golden/expected/full/components/button.js": [
