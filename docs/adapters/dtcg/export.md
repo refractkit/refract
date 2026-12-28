@@ -139,12 +139,13 @@ mixin's path, so a DTCG tool sees the text style. The profile marks it, so impor
 A token the build cannot compute is left out of the token files whole, together with every token that reads it: a value
 over `{ external }` or `{ var }` in any cell (base, a mode, a combination). Exporting the rest would show a reader the
 base in the wrong mode. It is written in the root profile only, and each one is listed in a `dtcg.left-out` note. A live
-seed's tree has values and exports them.
+seed's tree has values and exports them. A `live` scale's steps are written as dimensions, in the slot's unit (px, or rem in a rem slot),
+the value the CSS resolves to; with `profile: true` the group's `raw` entry keeps `live: true`.
 
 ### Read the adapter's messages
 
 <a id="rule-dtcg-messages"></a>
-The adapter's messages are notes with the code `dtcg.<code>`, explained on [Messages](../../reference/messages.md): [`dtcg.left-out`](../../reference/messages.md#dtcg.left-out) and [`dtcg.left-out-count`](../../reference/messages.md#dtcg.left-out-count) (a token left out of the token files, with the reason), [`dtcg.combination`](../../reference/messages.md#dtcg.combination) (a token two modes change together), [`dtcg.field-dropped`](../../reference/messages.md#dtcg.field-dropped) (a plain file leaves out a field DTCG's type cannot carry: a gradient's type, angle, shape or position, which `profile: true` writes), [`dtcg.near-composite`](../../reference/messages.md#dtcg.near-composite) (a mixin that sets part of a typography or border composite) and the three `dtcg.partial-…` codes of [`partial`](#rule-dtcg-partial): [`dtcg.partial-no-parent`](../../reference/messages.md#dtcg.partial-no-parent) (a theme that extends nothing, so every token is written), [`dtcg.partial-registry`](../../reference/messages.md#dtcg.partial-registry) (the child changes the registry, so every token is written) and [`dtcg.partial-removed`](../../reference/messages.md#dtcg.partial-removed) (the child removes tokens, which a token file cannot say; read them from the profile's `own`). The converters `@refractkit/dtcg` writes with are internal until the freeze ([the contract](../custom/contract.md#rule-package-exports)).
+The adapter's messages are notes with the code `dtcg.<code>`, explained on [Messages](../../reference/messages.md): [`dtcg.left-out`](../../reference/messages.md#dtcg.left-out) and [`dtcg.left-out-count`](../../reference/messages.md#dtcg.left-out-count) (a token left out of the token files, with the reason), [`dtcg.combination`](../../reference/messages.md#dtcg.combination) (a token two modes change together), [`dtcg.field-dropped`](../../reference/messages.md#dtcg.field-dropped) (a plain file leaves out a field DTCG's type cannot carry: a gradient's type, angle, shape or position, or a transition's `property`, which `profile: true` writes), [`dtcg.partial-alias`](../../reference/messages.md#dtcg.partial-alias) (a partial export keeps an alias to a token the files do not hold), [`dtcg.near-composite`](../../reference/messages.md#dtcg.near-composite) (a mixin that sets part of a typography or border composite) and the three `dtcg.partial-…` codes of [`partial`](#rule-dtcg-partial): [`dtcg.partial-no-parent`](../../reference/messages.md#dtcg.partial-no-parent) (a theme that extends nothing, so every token is written), [`dtcg.partial-registry`](../../reference/messages.md#dtcg.partial-registry) (the child changes the registry, so every token is written) and [`dtcg.partial-removed`](../../reference/messages.md#dtcg.partial-removed) (the child removes tokens, which a token file cannot say; read them from the profile's `own`). The converters `@refractkit/dtcg` writes with are internal until the freeze ([the contract](../custom/contract.md#rule-package-exports)).
 
 ## Export modes and brands
 
@@ -174,6 +175,8 @@ parent's export the same way, with its stub (`route`, `selector`, `extends`) and
 <a id="rule-dtcg-partial"></a>
 `partial: true` on the instance writes only the child's own tokens and the tokens derived from them, for a tool that
 reads the child on top of the parent's export. On a theme that extends nothing it writes everything and says so.
+An alias to a token the child did not write stays an alias (`{colors.brand}`): it resolves on the parent's export, not in the
+partial files alone, and one `dtcg.partial-alias` note lists them.
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";

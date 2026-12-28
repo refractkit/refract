@@ -174,10 +174,31 @@ describe("2. the importer is chosen by the file's name", () => {
     const r = await run(dir, "import", "design.json");
     console.log(`$ refract import design.json (no match)\nstderr:\n${r.err}exit ${r.code}`);
     expect(r.code).toBe(2);
-    expect(r.err).toContain("dtcg for *.tokens.json, *.resolver.json, resolver.json (@refractkit/dtcg-import)");
+    expect(r.err).toContain("dtcg for *.tokens.json, *.resolver.json, resolver.json, tokens.json (@refractkit/dtcg-import)");
     expect(r.err).toContain("--with <kind>");
     const none = await run(project({ "design.json": "{}" }, []), "import", "design.json");
     expect(none.err).toContain("none is installed");
+  });
+
+  it("tokens.json, the file the dtcg adapter writes, is read without --with (step 313)", async () => {
+    const dir = project(exporting);
+    expect((await run(dir, "export", "dtcg")).code).toBe(0);
+    const r = await run(dir, "import", "refract/dtcg/tokens.json", "--out", "tokens-only/theme.json");
+    expect(r.err).not.toContain("no installed importer");
+    expect(r.code, r.err).toBe(0);
+    expect(r.out + r.err).toContain("import.resolver-beside"); // the export names tokens.json in its resolver
+  });
+
+  it("a token file a resolver.json beside it names gets a note pointing at the resolver; the resolver itself gets none (F3)", async () => {
+    const modes = { format: 2, modes: { theme: ["light", "dark"] }, colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } } } };
+    const dir = project({ "refract.config.json": JSON.stringify({ adapters: [{ use: "dtcg" }], themes: [{ name: "main", theme: "./base.json" }] }), "base.json": JSON.stringify(modes) });
+    expect((await run(dir, "export", "dtcg")).code).toBe(0);
+    const t = await run(dir, "import", "refract/dtcg/tokens.json", "--out", "a/theme.json");
+    expect(t.code, t.err).toBe(0);
+    expect(t.out + t.err).toContain("import.resolver-beside");
+    expect(t.out + t.err).toContain("refract import refract/dtcg/resolver.json");
+    const r = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "b/theme.json");
+    expect(r.out + r.err).not.toContain("import.resolver-beside");
   });
 
   it("--with overrides the pattern; an unknown kind names the installed ones", async () => {

@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 304 codes: 230 of the core and 74 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 307 codes: 230 of the core and 77 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and only of those: an error stays an error, and the codes marked † and the codes of the packages (`css`, `dtcg`, `import`, `migrate`) are refused there today.
 
@@ -56,8 +56,8 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | [check](#check-the-check-command) | The check command | 3 |
 | [cli](#cli-the-command-line) | The command line | 21 |
 | [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 4 |
-| [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 8 |
-| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 41 |
+| [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 9 |
+| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 43 |
 | [migrate](#migrate-refract-migrate) | refract migrate (`@refractkit/migrate`) | 21 |
 
 ## shape: The form of a key or a value
@@ -368,10 +368,11 @@ Printed by `@refractkit/dtcg`. `messages` in the config cannot set these codes t
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
 | <a id="dtcg.combination"></a>`dtcg.combination` | note | a token has a value for a combination of modes that a resolver reader does not see | export with `profile: true` so a profile reader restores it, or read it from the raw theme | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
-| <a id="dtcg.field-dropped"></a>`dtcg.field-dropped` | note | a plain DTCG file leaves out a field its type cannot carry (a gradient's type, angle, shape or position) | export with `profile: true` so the profile carries it, or leave it if the stops are enough | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
+| <a id="dtcg.field-dropped"></a>`dtcg.field-dropped` | note | a plain DTCG file leaves out a field its type cannot carry (a gradient's type, angle, shape or position, a transition's property) | export with `profile: true` so the profile carries it, or leave it if the stops or the timing are enough | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
 | <a id="dtcg.left-out"></a>`dtcg.left-out` | note | a token has no DTCG form and is left out of the token files | nothing to do; the message names the reason and the fix per token | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
 | <a id="dtcg.left-out-count"></a>`dtcg.left-out-count` | note | the total of the tokens left out of the files (each is listed as `dtcg.left-out`) | nothing to do | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
 | <a id="dtcg.near-composite"></a>`dtcg.near-composite` | note | a token sets part of a composite (a shadow, a border) and lacks a member, so it is not exported as one | set the missing members to export it as a DTCG composite | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
+| <a id="dtcg.partial-alias"></a>`dtcg.partial-alias` | note | a partial export keeps an alias to a token the files do not hold | read the files on top of the parent's export, or export without `partial` | [export](../adapters/dtcg/export.md#export-a-child-theme) |
 | <a id="dtcg.partial-no-parent"></a>`dtcg.partial-no-parent` | note | `partial: true` on a theme that extends nothing, so every token is written | remove `partial`, or use it on a child theme | [export](../adapters/dtcg/export.md#export-a-child-theme) |
 | <a id="dtcg.partial-registry"></a>`dtcg.partial-registry` | note | a child's layer moves values the token files do not show, so every token is written | read the root's registry for what changed | [export](../adapters/dtcg/export.md#export-a-child-theme) |
 | <a id="dtcg.partial-removed"></a>`dtcg.partial-removed` | note | a child removes a token, which a token file cannot say | an overlay reader takes removals from the root's own entry | [export](../adapters/dtcg/export.md#export-a-child-theme) |
@@ -414,7 +415,9 @@ Printed by `@refractkit/dtcg-import` and by the command `refract import`. `messa
 | <a id="import.prefix-kept"></a>`import.prefix-kept` | note | a prefix stays in the name because dropping it would clash with another token | add a `groupMapping` entry to choose the names | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.profile-version"></a>`import.profile-version` | error | the file carries a profile version this importer does not read | run `refract migrate <file>` on a version 1 file | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.renamed"></a>`import.renamed` | note | names were written as the name rule needs them | rename in the source, or add a `groupMapping` entry | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
+| <a id="import.resolver-beside"></a>`import.resolver-beside` | note | the file is a token file that a resolver.json beside it names, so its modes and brands are not read | import the resolver: `refract import <folder>/resolver.json` | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.resolver-skipped"></a>`import.resolver-skipped` | warning | a part of the resolver is not read | the message names it; write it as a set or a modifier | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.root-steps"></a>`import.root-steps` | note | a seed and its steps are written as the group's own value and literals; a plain file does not carry a scale or ladder that made them | with a Refract export, export with `profile: true` to restore it, or write it in the raw theme | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.scheme-guessed"></a>`import.scheme-guessed` | note | the theme mode needs a colour scheme for each value and the importer guessed it from the name | write `modes.theme.scheme.<value>` in the raw theme | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.summary"></a>`import.summary` | note | the counts: placed, unplaced, renamed | nothing to do unless a count is not what you expected | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.tokens-studio"></a>`import.tokens-studio` | warning | tokens use Tokens Studio's own `$type`s, kept under `unplaced` | convert the file with `@tokens-studio/sd-transforms`, or write DTCG types | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |

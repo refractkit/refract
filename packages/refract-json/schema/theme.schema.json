@@ -251,6 +251,10 @@
             "var"
           ]
         },
+        "var": {
+          "type": "string",
+          "description": "With `unknown: \"var\"`: the CSS variable the token is (or a plain alias of); absent for a value derived from one (`--host-fg`)."
+        },
         "value": true,
         "responsive": {
           "type": "array",
@@ -271,6 +275,9 @@
                   "external",
                   "var"
                 ]
+              },
+              "var": {
+                "type": "string"
               }
             },
             "oneOf": [
@@ -311,6 +318,9 @@
                   "external",
                   "var"
                 ]
+              },
+              "var": {
+                "type": "string"
               },
               "in": {
                 "type": "array",
@@ -1175,6 +1185,19 @@
             "$ref": "#/$defs/mode"
           }
         },
+        "options": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "meta": {
+              "const": true
+            },
+            "modes": {
+              "const": true
+            }
+          },
+          "description": "The adapter options that changed this file's shape, present only when one is on: `meta` (kind, description, extensions, source, alias, derivation on each token) and `modes` (each token's `values`). Absent: the default shape."
+        },
         "fonts": {
           "$ref": "#/$defs/fonts"
         },
@@ -1225,6 +1248,19 @@
           "additionalProperties": {
             "$ref": "#/$defs/token"
           }
+        },
+        "options": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "meta": {
+              "const": true
+            },
+            "modes": {
+              "const": true
+            }
+          },
+          "description": "The adapter options that changed this file's shape, present only when one is on: `meta` (kind, description, extensions, source, alias, derivation on each token) and `modes` (each token's `values`). Absent: the default shape."
         },
         "route": {
           "const": "island"

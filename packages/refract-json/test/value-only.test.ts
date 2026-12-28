@@ -96,8 +96,8 @@ describe("value-only token part (step 250)", () => {
   it("a token that reads an unknowable token: the reason is what it reads, and the default prints no derivation tree", async () => {
     const t = { format: 2, colors: { v: { var: "--host" }, av: { ref: "colors.v" }, k: "currentColor", dk: { ref: "colors.k", modifiers: [{ alpha: 0.5 }] } } };
     const { doc } = await run(t);
-    expect(doc.tokens["colors.v"]).toEqual({ unknown: "var" });
-    expect(doc.tokens["colors.av"]).toEqual({ unknown: "var" });
+    expect(doc.tokens["colors.v"]).toEqual({ unknown: "var", var: "--host" }); // step 313: names the variable
+    expect(doc.tokens["colors.av"]).toEqual({ unknown: "var", var: "--host" });
     expect(doc.tokens["colors.k"]).toEqual({ unknown: "keyword", derivation: "currentColor" });
     expect(doc.tokens["colors.dk"]).toEqual({ unknown: "keyword" });
     const meta = (await run(t, { meta: true })).doc;

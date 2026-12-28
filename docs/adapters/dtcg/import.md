@@ -122,6 +122,13 @@ each with its original name in the profile, and prints the note `import.summary`
 A token's name is written as the raw theme's name rule needs it: kebab-cased, and a name the grammar reserves gets a
 trailing `_`. Each change is an `import.renamed` note.
 
+<a id="rule-import-root"></a>
+A group's `$root` token is the group's own value. When the group is a slot (`layout.spacing`, `colors.brand`), the `$root` is that
+slot's token (`layout.spacing: { base: 4, … }`) and the steps beside it are written as literals; a plain file does not say whether a
+scale or ladder made them. Each such group is one `import.root-steps` note, naming the group and its step count. If the file is a
+Refract export, `profile: true` brings the scale or ladder back. A group you place with `groupMapping` is named as before, and a
+second group named like the slot keeps its own name (`beta-spacing`, with an `import.prefix-kept` note).
+
 <a id="rule-figma-not-yet"></a>
 > **Not built yet:** a Figma plugin for 0.2. A theme from a design tool comes through DTCG files, as above; [Files from other tools](#files-from-other-tools) says what each producer's file gives.
 
@@ -152,7 +159,7 @@ Refract writes DTCG 2025.10 and reads it back; a design tool is in the loop when
 ### A file with another name
 
 <a id="rule-import-file-names"></a>
-The command picks the importer by the file's name: `*.tokens.json`, `*.resolver.json` and `resolver.json` are the DTCG importer's. A file with another name (`tokens.json` from a plugin, `variables.json`) is refused with `cli.usage` until you rename it or write `--with dtcg`, which runs the importer on any file:
+The command picks the importer by the file's name: `*.tokens.json`, `*.resolver.json`, `resolver.json` and `tokens.json` (the name the DTCG adapter writes) are the DTCG importer's. For a Refract export, import `resolver.json`: the other files hold the values of one set (`tokens.json` the base values, no modes or brands), and importing one that a resolver beside it names gives the note `import.resolver-beside`. A file with another name (`variables.json` from a plugin) is refused with `cli.usage` until you rename it or write `--with dtcg`, which runs the importer on any file:
 
 ```sh
 refract import figma-variables.json --with dtcg --out imported/theme.json
@@ -188,7 +195,7 @@ required to build.
 ```json
 {
   "refract": {
-    "importers": [{ "kind": "dtcg", "patterns": ["*.tokens.json", "*.resolver.json", "resolver.json"] }]
+    "importers": [{ "kind": "dtcg", "patterns": ["*.tokens.json", "*.resolver.json", "resolver.json", "tokens.json"] }]
   }
 }
 ```

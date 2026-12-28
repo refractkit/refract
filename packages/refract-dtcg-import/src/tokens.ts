@@ -308,6 +308,8 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     let slot: Row;
     let prefix: string[] = [];
     let member: string[];
+    let seed = false; // an unmapped `$root` whose group is the slot itself (`layout.spacing`): the slot's own token, its `base`, with the steps beside it (R-25); a mapped group is named as in 0.2.1
+    let old: { member: string[]; prefix: string[] } | undefined; // the name the group had without the seed rule, when the seed's address is already taken
     if (m !== undefined) {
       const row = rowOf(m.slot);
       if (row === undefined) {
@@ -329,7 +331,11 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
       slot = p.slot;
       prefix = segs.slice(0, p.start);
       member = segs.slice(p.end);
-      if (member.length === 0) {
+      if (member.length === 0 && t.root && slot.kind !== "colour" && hintForm(segs[segs.length - 1]!) === hintForm(slot.path.split(".").pop()!)) {
+        seed = true;
+        if (p.start > 0) old = { member: [segs[p.start - 1]!, ...segs.slice(p.start, p.end)], prefix: segs.slice(0, p.start - 1) };
+      } // the group is named as the slot is (`layout.spacing`), not a word the slot also answers to (`borders.width` in `layout.sizes`)
+      else if (member.length === 0) {
         // the hint is the path's last segment (`control.padding`): the token is named by the segment before it and the hint word (`control-padding`)
         if (p.start === 0) {
           no("its whole path is the hint, so nothing names it");
@@ -340,12 +346,25 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
       }
     }
     // the first address drops the prefix before the hint; when that clashes, the prefix stays in the name
-    let { named, own } = namesOf(slot, member, t.root);
+    let { named, own } = seed ? { named: [] as string[], own: true } : namesOf(slot, member, t.root);
     let kept = member;
     let address = [slot.path, ...named].join(".");
     let clash = claim(address, own, t.path);
     let keptPrefix = false;
-    if (clash !== undefined && prefix.length > 0) {
+    if (clash !== undefined && seed && old !== undefined) {
+      // another group named like the slot already holds its own value: this one keeps the name it had before the seed rule (`beta-spacing`), and says so
+      seed = false;
+      ({ member, prefix } = old);
+      ({ named, own } = namesOf(slot, member, t.root));
+      kept = member;
+      address = [slot.path, ...named].join(".");
+      clash = claim(address, own, t.path);
+      if (clash === undefined) {
+        keptPrefix = true;
+        note("import.prefix-kept", `the prefix \`${segs.slice(0, -1).join(".")}\` stays in the name, because the slot's own value is already taken by another group`, "add a `groupMapping` entry for the group to choose its names", `${t.path} → ${address}`);
+      }
+    }
+    if (clash !== undefined && prefix.length > 0 && !seed) {
       const again = namesOf(slot, [...prefix, ...member], t.root);
       const second = [slot.path, ...again.named].join(".");
       if (claim(second, again.own, t.path) === undefined) {
@@ -362,8 +381,14 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
       continue;
     }
     if (prefix.length > 0 && m === undefined && !keptPrefix) note("import.prefix-dropped", `the prefix \`${prefix.join(".")}\` before the path hint is dropped`, "add a `groupMapping` entry to place the group under another name", t.path);
-    const changed = kept.some((s) => kebab(s) !== s) || named.some((n) => n.endsWith("_") && !kept.some((s) => kebab(s) === n));
+    const changed = !seed && kept.some((s) => kebab(s) !== s) || named.some((n) => n.endsWith("_") && !kept.some((s) => kebab(s) === n));
     placed.set(t.path, { tok: t, address, row: slot, own, ...(changed && { name: kept.join(".") }) });
+  }
+  // a `$root` with tokens of its own type beside it is a seed and its steps (a live scale's `ratio` and `px` helpers are numbers, not steps); a plain file does not say whether a scale or ladder made them, so the steps are literals (R-25)
+  for (const p of placed.values()) {
+    if (!p.tok.root || !p.own) continue;
+    const steps = [...placed.values()].filter((c) => c !== p && !c.tok.root && c.tok.type === p.tok.type && c.tok.path.startsWith(`${p.tok.path}.`));
+    if (steps.length > 0) note("import.root-steps", "if a scale or ladder made these steps, a plain file does not carry it, so the seed is the group's own value and each step a literal", "with a Refract export, export with `profile: true` to restore the ladder or scale; otherwise write it in the raw theme by hand", `${p.address} (the seed, and ${steps.length} step${steps.length === 1 ? "" : "s"})`);
   }
   const renamed = [...placed.values()].filter((p) => p.name !== undefined).map((p) => `${p.tok.path} → ${p.address}`);
   for (const r of renamed) note("import.renamed", "names were written as the grammar's name rule needs them (letters, digits, `-`, `_`; a name the grammar reserves gets a trailing `_`)", "add a `groupMapping` entry for a group to choose where it goes", r);

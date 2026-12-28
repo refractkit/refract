@@ -17,6 +17,10 @@
       "default": "light"
     }
   },
+  "options": {
+    "meta": true,
+    "modes": true
+  },
   "registry": {
     "queryUnit": "px",
     "breakpoints": [

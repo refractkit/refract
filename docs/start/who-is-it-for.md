@@ -85,7 +85,7 @@ npx refract import figma.tokens.json --out imported/theme.json
 npx refract export dtcg
 ```
 
-`import` needs `npm install -D @refractkit/dtcg-import`. It picks the importer from the file name (`*.tokens.json`, `*.resolver.json` or `resolver.json`); for any other name add `--with dtcg`. Give `--out` a file of its own (the default `theme.json` is a second theme file beside a `theme.ts`), and see [DTCG import and export](../adapters/dtcg/import.md) for what to do with it, the round trip back into the same names, and what an import cannot carry.
+`import` needs `npm install -D @refractkit/dtcg-import`. It picks the importer from the file name (`*.tokens.json`, `*.resolver.json`, `resolver.json` or `tokens.json`); for any other name add `--with dtcg`. Give `--out` a file of its own (the default `theme.json` is a second theme file beside a `theme.ts`), and see [DTCG import and export](../adapters/dtcg/import.md) for what to do with it, the round trip back into the same names, and what an import cannot carry.
 
 ## A UI-library or white-label team
 

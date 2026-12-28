@@ -532,7 +532,7 @@ refract import <file> [--with <kind>] [--out <path>]
 `--out <path>`: the file to write; its extension (`.json` or `.ts`) is the format and must agree with `--format`. The default is `theme.json`, or `theme.ts` with `--format ts`, the names `build` reads; it is refused when a theme file is already there (two would fail the build with `config.two-files`), so write `--out` another file (`--out imported.theme.json`) and name it in `themes`.
 
 <a id="rule-import-patterns"></a>
-Without `--with`, the importer is chosen by the file's name: `@refractkit/dtcg-import` takes `*.tokens.json`, `*.resolver.json` and `resolver.json`.
+Without `--with`, the importer is chosen by the file's name: `@refractkit/dtcg-import` takes `*.tokens.json`, `*.resolver.json`, `resolver.json` and `tokens.json`.
 
 <a id="rule-import-force"></a>
 `--force`: replace an existing output.

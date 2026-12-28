@@ -30,7 +30,7 @@ It prints `theme.json` in the folder of the build (`refract/`). A second JSON in
 ## What is in it
 
 <a id="rule-json-keys"></a>
-One object with up to seven keys (`fonts` is there only when the theme has font faces). The picture shows the five main ones; the table lists all of them, in this order:
+One object with up to eight keys (`fonts` is there only when the theme has font faces, `options` only when an option that changes the shape is on). The picture shows the five main ones; the table lists all of them, in this order:
 
 <!-- diagram: json-shape -->
 
@@ -41,6 +41,7 @@ What each holds:
 | `version` | the format version of the file (`0` while it is experimental) |
 | `rootSize` | the root font size in px, which `rem` values are measured against |
 | `modes` | each mode with its `values` and its `default` |
+| `options` | the adapter options that printed the file: `{ "meta": true }`, `{ "modes": true }` or both; absent when neither is on (the default shape) |
 | `registry` | the query unit, the breakpoints, containers, states and axes, in the order the build uses them |
 | `fonts` | each font family with its faces |
 | `tokens` | every token, by its path in the theme (`"colors.brand"`, `"layout.spacing.sm"`) |
@@ -62,11 +63,13 @@ A token prints its default value and nothing else (a token with a breakpoint ent
 
 (The file itself is indented one value to a line; the lists are folded here.)
 
+A step of a `live` scale prints as the length the CSS resolves to, in the slot's unit, as a `{ value, unit }` length like the base: px, or rem in a rem slot such as a font size.
+
 <a id="rule-json-keyframes"></a>
 A keyframes block travels as data: its value is the list of frames, `[{ "selector": "to", "declarations": [{ "transform": { "css": "rotate(45deg)" } }] }]`, a number or a colour as any token prints it and a CSS text as `{ "css": "<text as written>" }`. It is known, so it gets no `adapter.unknowable` warning. The DTCG adapter has no type for keyframes and leaves them out of its token files with a `dtcg.left-out` note ([DTCG export](dtcg/export.md)); read them from `theme.json`.
 
 <a id="rule-json-unknown"></a>
-A token whose value the build cannot know (written `{ var }` or `{ external }`) has no value to print. It prints `{ "unknown": "var" }` (or `"external"`, or `"keyword"`) in place of `value`, and the build warns with `adapter.unknowable` naming the token and the instance. A theme that reads a variable owned by another system gets these. To silence the warning, set `messages: { "adapter.unknowable": "off" }` in the config ([Config](../reference/config.md#rule-config-messages)) or write a literal; `skip` is not a way to quiet it, because it leaves out every token of the kind, the known ones too.
+A token whose value the build cannot know (written `{ var }` or `{ external }`) has no value to print. It prints `{ "unknown": "var", "var": "--host-fg" }` (`unknown` is `"var"`, or `"external"`, or `"keyword"`) in place of `value`; `var` names the variable when the token is the variable or a plain alias of it, and a value derived from one (an `alpha` over it) prints only `{ "unknown": "var" }`, and the build warns with `adapter.unknowable` naming the token and the instance. A theme that reads a variable owned by another system gets these. To silence the warning, set `messages: { "adapter.unknowable": "off" }` in the config ([Config](../reference/config.md#rule-config-messages)) or write a literal; `skip` is not a way to quiet it, because it leaves out every token of the kind, the known ones too.
 
 <a id="rule-json-brand-mode"></a>
 A brand that switches like a mode (the default) is a mode named `brand`, with the values `default` and the brand names, so with `modes: true` a token a brand changes lists its value per brand:
@@ -91,7 +94,9 @@ import theme from "./refract/theme.json" with { type: "json" };
 export function tokenAt(path, combo = {}) {
   const t = theme.tokens[path];
   const hit = (t.values ?? []).find((v) => v.in.some((c) => Object.entries(c).every(([k, x]) => combo[k] === x)));
-  return (hit ?? t).value;
+  const cell = hit ?? t;
+  if (cell.unknown === "var" && cell.var) return `var(${cell.var})`; // a value the build cannot know: the variable it is
+  return cell.value;
 }
 
 console.log(tokenAt("colors.surface", { theme: "dark" }).hex); // "#0e1117"

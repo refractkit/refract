@@ -29,6 +29,10 @@
       "default": "md"
     }
   },
+  "options": {
+    "meta": true,
+    "modes": true
+  },
   "tokens": {
     "colors.accent": {
       "kind": "color",

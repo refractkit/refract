@@ -81,7 +81,8 @@
         "patterns": [
           "*.tokens.json",
           "*.resolver.json",
-          "resolver.json"
+          "resolver.json",
+          "tokens.json"
         ]
       }
     ]

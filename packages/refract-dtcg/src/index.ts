@@ -6,13 +6,13 @@
 // recording `extends` and the child's own layer verbatim (`own`), each token `from` ("child": the layer wrote its entry or its generator's); `partial: true` writes what the child wrote and what derives from it, an overlay on the parent's export.
 import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import type { Core, EntryValue, Expr, ModeInfo, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
-import { DTCG_TYPES, dtcgConvert, dtcgShape, dtcgValue, fromDTCGValue } from "./shapes.js";
+import { DTCG_TYPES, dtcgConvert, dtcgShape, dtcgValue, fromDTCGValue, slotValue } from "./shapes.js";
 import { compositesOf } from "./composites.js";
 import { childrenOf, wrote } from "./children.js";
 import type { From } from "./children.js";
 import { GENERATORS, cellKey, headOf, isPlain, leftOutOf, literalsOf, madeOf, rawAt, rootOf, same, withoutChildren } from "./profile.js";
 
-export { DTCG_TYPES, dtcgConvert, dtcgShape, dtcgValue, fromDTCGValue };
+export { DTCG_TYPES, dtcgConvert, dtcgShape, dtcgValue, fromDTCGValue, slotValue };
 export type { DtcgResult, FromDtcg } from "./shapes.js";
 
 type Combo = Record<string, string | boolean>;
@@ -240,7 +240,7 @@ export const dtcg = defineAdapter({
     const isDerive = (x: Expr | undefined): boolean => { let found = false; if (x !== undefined) core.walk(x, (n) => { if (n.kind === "derive") found = true; }); return found; };
     const cellOf = (e: ValueEntry): { cell?: Cell; bad?: string } => {
       if (e.value === undefined) return {};
-      const r = dtcgConvert(core, e.value as EntryValue, e.kind, e.derivation);
+      const r = dtcgConvert(core, slotValue(tokenOf.get(e.path), e.value as EntryValue, ctx.rootSize), e.kind, e.derivation); // a live step is a length in its slot's unit (R-08)
       if (!("ok" in r)) return { bad: r.why };
       const typed = r.ok;
       const value: unknown = e.alias !== undefined ? `{${e.alias}}` : typed.$value;
@@ -440,6 +440,12 @@ export const dtcg = defineAdapter({
     const islandWhole = island && (children[islandName] !== undefined || (isDict(brandsOwn) && isDict(brandsOwn[islandName])));
     const inFiles = wantsPartial && movers.length === 0 && !islandWhole ? printed.filter((e) => childTokens.has(e.path) || derives.has(e.path) || islandKept.has(e.path)) : printed;
     const kept = new Set(inFiles.map((e) => e.path));
+    // an island's partial file can dangle too (a child token that aliases a token the island's changes do not touch), so its call reports as well, naming the island
+    // a partial file keeps an alias as it is: it resolves on the parent's export (the overlay, ADR 0009 decision 1), and says so when the target is not in the files, so a reader of the file alone is not left with an unexplained dangling alias
+    if (wantsPartial && inFiles.length < printed.length) {
+      const dangling = inFiles.flatMap((e) => [...(aliasOf.get(e.path) ?? [])].filter((t) => !kept.has(t)).map((t) => `${e.path} -> ${t}`));
+      if (dangling.length > 0) ctx.report({ code: "dtcg.partial-alias", path: "tokens", level: "note", problem: `${island ? `the island ${islandName}'s partial file` : "a partial export"} keeps ${dangling.length === 1 ? "an alias" : `${dangling.length} aliases`} to ${dangling.length === 1 ? "a token" : "tokens"} the files do not hold (${dangling.slice(0, 5).join(", ")}${dangling.length > 5 ? `, and ${dangling.length - 5} more` : ""}): the alias resolves on the parent's export, not in these files alone`, fix: "read the files on top of the parent's export, or export without partial so the files hold every token" });
+    }
     // a brand's cells of the main call: the cells the child wrote and what derives from them in that brand
     const brandKept = new Map<string, Set<string>>();
     const inBrand = (e: ValueEntry, v: string): boolean => {
@@ -626,9 +632,13 @@ export const dtcg = defineAdapter({
     // a composite that has its shape and cannot be written counts as a token left out; a near one is said once, with what it lacks
     for (const c of composites.left) ctx.report({ code: "dtcg.left-out", path: c.path, level: "note", problem: `${c.path} is left out of the DTCG token files (${c.why})`, fix: c.fix });
     for (const c of composites.near) ctx.report({ code: "dtcg.near-composite", path: c.path, level: "note", problem: `${c.path} sets part of a ${c.type} and lacks ${c.missing.join(", ")}, so it is not exported as one`, fix: `set ${c.missing.join(", ")} to export it as a DTCG ${c.type}` });
-    // plain DTCG 2025.10's gradient is its stops only: the type, angle, shape and position ride in the profile, so a plain file says once per token what it does not carry
+    // plain DTCG 2025.10's gradient is its stops only: the type, angle, shape and position ride in the profile, so a plain file says once per token what it does not carry; a transition has no `property` field, so its `property` rides there too
     if (!withProfile)
       for (const e of printed) {
+        if (e.kind === "transition") {
+          if ([base.get(e.path), ...(single.get(e.path)?.values() ?? [])].some((c) => c?.profile?.["property"] !== undefined)) ctx.report({ code: "dtcg.field-dropped", path: e.source, level: "note", problem: `${e.path} is a transition with a property, which DTCG 2025.10's transition (duration, delay, timingFunction) cannot carry: the plain file holds the timing`, fix: "export with `profile: true` so the profile carries it, or leave it if the timing is enough" });
+          continue;
+        }
         if (e.kind !== "gradient") continue;
         const dropped = new Set<string>();
         for (const c of [base.get(e.path), ...(single.get(e.path)?.values() ?? [])]) for (const k of ["type", "angle", "shape", "position"]) if (c?.profile?.[k] !== undefined && !(k === "type" && c.profile[k] === "linear")) dropped.add(k);

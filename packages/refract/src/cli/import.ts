@@ -381,6 +381,17 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   if ("code" in checked) return hooks.finish(1, [checked]);
   const result = checked;
   const messages = userMessages(result.messages, cwd, input);
+  // a token file a `resolver.json` beside it names holds the base values only: the modes and the brands are in the resolver
+  const beside = join(dirname(input), "resolver.json");
+  if (basename(input) !== "resolver.json" && existsSync(beside)) {
+    let names = false;
+    try {
+      names = [...refsOf(JSON.parse(readFileSync(beside, "utf8")))].some((r) => !isAbsolute(r) && resolve(dirname(beside), r) === input);
+    } catch {
+      /* a resolver that is not JSON names nothing */
+    }
+    if (names) messages.push({ code: "import.resolver-beside", level: "note", path: "", file: shown, problem: `${shown} is a token file that ${shownPath(cwd, beside)} names: it holds the base values only, and the modes and brands are in resolver.json`, fix: `import the resolver: refract import ${shownPath(cwd, beside)}` });
+  }
   const children = Object.entries(result.themes ?? {});
   const childFile = (name: string): string => join(dirname(outPath), `${basename(outPath, `.${format}`)}.${name.replace(/[^A-Za-z0-9._-]/g, "-")}.${format}`);
   // core's check of the raw theme (the build with no adapters), as a hand-written one is checked: its errors stop the write

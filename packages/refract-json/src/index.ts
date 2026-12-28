@@ -4,7 +4,7 @@
 // Written against `@refractkit/core/adapter` only. Experimental until M2.1 (`version: 0`). A token's breakpoint (`at`) entries print as `responsive`: `[{ condition, value }]`, each value resolved like the default.
 import { CORE_STATE_MEMBERS, defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import type { Core, EntryValue, Expr, Rule, ThemeModel, Token, ValueEntry } from "@refractkit/core/adapter";
-import { dtcgShape as plain } from "@refractkit/dtcg";
+import { dtcgShape as plain, slotValue } from "@refractkit/dtcg";
 
 type Combo = Record<string, string | boolean>;
 type Json = unknown;
@@ -29,32 +29,44 @@ const hasNonLiteral = (core: Core, e: Expr): boolean => {
   return found;
 };
 
-/** What makes an expression unknowable: the first `external` or `var` it holds or reads (through `{ ref }`s to other tokens' written values), else a keyword. */
-const reason = (core: Core, e: Expr, tokenOf: Map<string, Token>, seen = new Set<string>()): "external" | "var" | undefined => {
-  let found: "external" | "var" | undefined;
+/** The first `external` or `var` an expression holds or reads (through `{ ref }`s to other tokens' written values): what makes it unknowable. */
+const unknowable = (core: Core, e: Expr, tokenOf: Map<string, Token>, seen = new Set<string>()): { kind: "external" | "var"; name: string } | undefined => {
+  let found: { kind: "external" | "var"; name: string } | undefined;
   core.walk(e, (n) => {
     if (found !== undefined) return;
-    if (n.kind === "external" || n.kind === "var") found = n.kind;
+    if (n.kind === "external" || n.kind === "var") found = { kind: n.kind, name: n.name };
     else if (n.kind === "ref" && !seen.has(n.path)) {
       seen.add(n.path);
       const t = tokenOf.get(n.path);
-      if (t !== undefined) found = reason(core, t.value, tokenOf, seen);
+      if (t !== undefined) found = unknowable(core, t.value, tokenOf, seen);
     }
   });
   return found;
 };
+/** The variable an expression is: the `{ var }` itself, or a plain `{ ref }` (no modifiers) to a token that is, through any chain of plain refs. A derived value (`alpha` over a variable) is not the variable, so it names none. */
+const plainVar = (e: Expr | undefined, tokenOf: Map<string, Token>, seen = new Set<string>()): string | undefined => {
+  if (e === undefined) return undefined;
+  if (e.kind === "var") return e.name;
+  if (e.kind !== "ref" || seen.has(e.path)) return undefined;
+  seen.add(e.path);
+  const t = tokenOf.get(e.path);
+  return t === undefined ? undefined : plainVar(t.value, tokenOf, seen);
+};
 
 /** What a token or one of its mode entries says about itself: its alias, or its derivation (only when it holds a non-literal node), or what makes it unknowable. */
-const describe = (core: Core, e: ValueEntry, tokenOf: Map<string, Token>, written?: Expr): Record<string, Json> => {
+const describe = (core: Core, e: ValueEntry, tokenOf: Map<string, Token>, rootSize: number, written?: Expr): Record<string, Json> => {
   const out: Record<string, Json> = {};
   const d = e.derivation;
   if (e.alias !== undefined) out["alias"] = e.alias;
   else if (d !== undefined && hasNonLiteral(core, d)) out["derivation"] = exprData(core, d);
   if (e.value === undefined) {
-    const why = (d !== undefined ? reason(core, d, tokenOf) : undefined) ?? (written !== undefined ? reason(core, written, tokenOf) : undefined) ?? "keyword";
+    const cause = (d !== undefined ? unknowable(core, d, tokenOf) : undefined) ?? (written !== undefined ? unknowable(core, written, tokenOf) : undefined);
+    const why = cause?.kind ?? "keyword";
     out["unknown"] = why;
+    const name = cause?.kind === "var" ? plainVar(d ?? written, tokenOf) : undefined;
+    if (name !== undefined) out["var"] = name; // the variable it is (or a plain alias of), so a reader can name it; a value derived from one names none
     if (why === "keyword" && out["derivation"] === undefined) { const k = d ?? written; if (k !== undefined) out["derivation"] = exprData(core, k); }
-  } else out["value"] = plain(core, e.value, undefined, e.kind);
+  } else out["value"] = plain(core, slotValue(tokenOf.get(e.path), e.value, rootSize), undefined, e.kind); // a live step as a length in its slot's unit (R-08)
   return out;
 };
 
@@ -182,11 +194,11 @@ export const json = defineAdapter({
       const model_t = tokenOf.get(t.path);
       // default: the value and nothing else (a token with no computable value: why, and the keyword it is); `meta` adds what the entry says about itself; `modes` adds the distinct non-default cells (`in`: the combinations that hold each)
       const shape = (e: ValueEntry, written?: Expr): Record<string, Json> => {
-        const d = describe(core, e, tokenOf, written);
+        const d = describe(core, e, tokenOf, ctx.rootSize, written);
         if (meta) return d;
         const out: Record<string, Json> = {};
         if ("value" in d) out["value"] = d["value"];
-        else { out["unknown"] = d["unknown"]; if (typeof d["derivation"] === "string") out["derivation"] = d["derivation"]; } // only the bare keyword: it is what makes the value unknowable, not metadata
+        else { out["unknown"] = d["unknown"]; if (typeof d["var"] === "string") out["var"] = d["var"]; if (typeof d["derivation"] === "string") out["derivation"] = d["derivation"]; } // only what makes the value unknowable (the keyword, or the variable it reads), not metadata
         return out;
       };
       const entry: Record<string, unknown> = {};
@@ -203,7 +215,7 @@ export const json = defineAdapter({
         entry["responsive"] = responsive.map((o) => {
           const c = o.computed as { kind: string; value?: unknown; unit?: string; from?: string } | undefined;
           const slot = (t.value as { kind?: string; unit?: string } | undefined)?.unit === "rem" && c?.kind === "length" && c.unit === "px" && c.from !== "literal";
-          return { condition: o.condition, ...(c === undefined ? { unknown: reason(core, o.value, tokenOf) ?? "keyword" } : { value: plain(core, (slot ? { kind: "length", value: Math.round(((c.value as number) / ctx.rootSize) * 1e4) / 1e4, unit: "rem" } : c) as EntryValue, undefined, t.kind) }) };
+          return { condition: o.condition, ...(c === undefined ? (() => { const u = unknowable(core, o.value, tokenOf); return { unknown: u?.kind ?? "keyword", ...(u?.kind === "var" && plainVar(o.value, tokenOf) !== undefined && { var: plainVar(o.value, tokenOf) }) }; })() : { value: plain(core, (slot ? { kind: "length", value: Math.round(((c.value as number) / ctx.rootSize) * 1e4) / 1e4, unit: "rem" } : c) as EntryValue, undefined, t.kind) }) };
         });
       const vary = model_t?.vary ?? [];
       if (withModes && vary.length > 0) {
@@ -236,8 +248,10 @@ export const json = defineAdapter({
     const scope = model.scope === undefined ? {} : { route: "island", name: model.scope.name, depth: model.scope.depth };
     // the theme's file carries `registry` and `rules`; an island's file carries neither: the model holds no per-island rule difference to print (D7, step 162 Open 2), and the registry is the theme's
     const rest = model.scope === undefined ? { registry: registryOf(model), rules: rulesOf(model, core) } : {};
+    // which options printed the file, when any that changes its shape is on (`meta` adds the token metadata, `modes` the per-mode `values`): a reader sees what to expect; none on is the default shape
+    const printedWith = meta || withModes ? { ...(meta && { meta: true }), ...(withModes && { modes: true }) } : undefined;
     const fonts = model.scope === undefined && model.context.fontFaces.length > 0 ? fontsOf(model) : undefined;
     const { registry, ...afterTokens } = rest;
-    return [{ path: ctx.brand === undefined ? "theme.json" : `scopes/${ctx.brand}.json`, contents: `${JSON.stringify({ version: 0, ...scope, rootSize: ctx.rootSize, modes, ...(registry !== undefined && { registry }), ...(fonts !== undefined && { fonts }), tokens, ...afterTokens }, null, 2)}\n` }];
+    return [{ path: ctx.brand === undefined ? "theme.json" : `scopes/${ctx.brand}.json`, contents: `${JSON.stringify({ version: 0, ...scope, rootSize: ctx.rootSize, modes, ...(printedWith !== undefined && { options: printedWith }), ...(registry !== undefined && { registry }), ...(fonts !== undefined && { fonts }), tokens, ...afterTokens }, null, 2)}\n` }];
   },
 });
