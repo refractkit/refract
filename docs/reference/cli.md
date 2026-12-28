@@ -92,7 +92,7 @@ Not in 0.2.0: the commands `lint`, `diff`, `names`, `add`, `requires`, `skills` 
 theme and config keys `utilities`, `presets`, `fluid`, `root: ":host"`, the `shadow` option, `budget.classAtoms`,
 `sourceMap` and `strategy: "atomic"` ([the values of these keys](values.md#values-strategy)). A key not built yet is skipped with a warning that names it
 ([`--strict`](#rule-check-strict) makes that warning an error). A command in that list is a usage error (exit 2) that says
-"`refract lint` is not in 0.2.0: it arrives in a later release of `@refractkit/tools`"; no package runs it yet, so there is nothing to install. The adapter option `values: "baked"` ([its word](values.md#values-adapters-values)) is the exception to the skipped-with-a-warning rule: it fails its instance with `adapter.not-yet` and the build exits 1 (remove the option).
+"`refract lint` is not in 0.2.1: it arrives in a later release of `@refractkit/tools`" (it names the version that runs); no package runs it yet, so there is nothing to install. When `@refractkit/tools` is installed, the message says so instead ("`@refractkit/tools 0.2.0` is installed; `refract lint` is not in it yet (a later release brings it)"). The adapter option `values: "baked"` ([its word](values.md#values-adapters-values)) is the exception to the skipped-with-a-warning rule: it fails its instance with `adapter.not-yet` and the build exits 1 (remove the option).
 
 ## Flags at a glance
 
@@ -356,7 +356,7 @@ For a TypeScript theme the edits are placed with the `typescript` package (an op
 | Section | Lists |
 | --- | --- |
 | `modes` | each mode, its values with the default first, and `flips` when visitors may flip it |
-| `seeds` | the generator inputs: a ladder's seed, a scale's base and ratio |
+| `seeds` | the generator inputs: a ladder's seed with the step it lands on, a scale's base and ratio |
 | `tokens` | every token path with its value per mode and its CSS variable |
 | `mapped` | each colour that was lowered into sRGB, with the source it reads |
 | `variables` | every variable name an app may read, with what it names |
@@ -370,8 +370,10 @@ For a TypeScript theme the edits are placed with the `typescript` package (an op
 modes
   theme  light (default), dark  flips
 seeds
-  colors.brand  #3b5bdb
+  colors.brand  #3b5bdb  seed → 600
 ```
+
+A ladder's seed line ends with the step the seed lands on (`seed → 600`), and so does each brand or mode value that re-seeds it (a value that sets its own `ladder.anchor` shows that anchor); with `--json` it is `step` on the seed and on each of its `modes`.
 
 <a id="rule-check-list-variables"></a>
 `refract check --list=variables` is where to look up a variable name. It lists tokens and component variables with

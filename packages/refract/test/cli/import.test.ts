@@ -277,7 +277,8 @@ describe("4. refract export dtcg", () => {
       const r = await run(dir, "export", "dtcg");
       console.log(`$ refract export dtcg (no dtcg instance)\nstderr:\n${r.err}exit ${r.code}`);
       expect(r.code).toBe(2);
-      expect(r.err).toContain('add "dtcg" to adapters in refract.config.ts: adapters: ["css", "dtcg"]');
+      // the line names the config file the project has, in its syntax: the second project has a refract.config.json
+      expect(r.err).toContain("refract.config.json" in files ? 'add "dtcg" to adapters in refract.config.json: "adapters": ["css", "dtcg"]' : 'add "dtcg" to adapters in refract.config.ts: adapters: ["css", "dtcg"]');
       expect(existsSync(join(dir, "refract"))).toBe(false);
     }
     const dir = project(exporting);
@@ -478,13 +479,13 @@ describe("8. output, messages and ease of use", () => {
     const r = await run(dir, "import", "refract/dtcg/resolver.json", "--format", "ts");
     expect(r.out).toContain("wrote theme.ts");
     // the config names `themes`, so the build would not read theme.ts by itself: the line says to add it
-    expect(r.out).toContain('next: add it to refract.config.ts: themes: [{ name: "main", theme: "./theme.ts" }]');
+    expect(r.out).toContain('next: add it to refract.config.json: "themes": [{ "name": "main", "theme": "./theme.ts" }]');
     const plain = project({});
     const raw = JSON.stringify({ colors: { $type: "color", a: { $value: { colorSpace: "srgb", components: [0.1, 0.1, 0.1] } } } });
     writeFileSync(join(plain, "in.tokens.json"), raw);
     expect((await run(plain, "import", "in.tokens.json")).out).toContain("next: refract build reads it as it is");
     const o = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "mine/t.json");
-    expect(o.out).toContain('next: add it to refract.config.ts: themes: [{ name: "main", theme: "./mine/t.json" }]');
+    expect(o.out).toContain('next: add it to refract.config.json: "themes": [{ "name": "main", "theme": "./mine/t.json" }]');
   });
 
   it("a dangling symlink at the output is an existing file; --json has input and written", async () => {
@@ -567,7 +568,8 @@ describe("8. output, messages and ease of use", () => {
     console.log(`$ refract import refract/dtcg/resolver.json --out main.json (with an island)\nstdout:\n${r.out}stderr:\n${r.err}exit ${r.code}`);
     expect(r.code, r.err).toBe(0);
     expect(r.out).toContain("wrote main.blue.json");
-    expect(r.out).toContain('  { name: "blue", route: "island", theme: "./main.blue.json" },');
+    // the project's config is JSON, so the line is JSON too
+    expect(r.out).toContain('  { "name": "blue", "route": "island", "theme": "./main.blue.json" },');
     expect(JSON.parse(read(dir, "main.blue.json"))).toMatchObject({ extends: "./theme.ts", colors: { brand: "#0000ff" } });
     expect((await run(dir, "import", "refract/dtcg/resolver.json", "--out", "main.json")).code).toBe(2); // main.json exists
     // elsewhere, the child's relative extends no longer reaches its parent: core's check says so and nothing is written

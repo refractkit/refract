@@ -17,8 +17,23 @@ import type { Message } from "../config.js";
 import { importers, matchesPattern, packageDir } from "./commands.js";
 import type { ImporterEntry } from "./commands.js";
 import { makeLoad } from "./extends-loader.js";
-import { CONFIG_FILES, loadConfig } from "./config.js";
+import { CONFIG_FILES, configFileOf, loadConfig } from "./config.js";
 import { entryOf, nativeImport } from "./project.js";
+
+/** One child theme's `themes` entry, in the syntax of the config the project has. */
+const childLine = (root: string, name: string, c: { route: unknown; selector?: unknown }, file: string): string => {
+  const j = JSON.stringify;
+  return configFileOf(root).json
+    ? `  { "name": ${j(name)}, "route": ${j(c.route)}${c.selector !== undefined ? `, "selector": ${j(c.selector)}` : ""}, "theme": ${j(file)} },`
+    : `  { name: ${j(name)}, route: ${j(c.route)}${c.selector !== undefined ? `, selector: ${j(c.selector)}` : ""}, theme: ${j(file)} },`;
+};
+
+/** The closing line that says where the theme goes, in the syntax of the config the project has. */
+const configLine = (root: string, out: string): string => {
+  const { file, json } = configFileOf(root);
+  return `next: add it to ${file}: ${json ? `"themes": [{ "name": "main", "theme": ${JSON.stringify(`./${out}`)} }]` : `themes: [{ name: "main", theme: ${JSON.stringify(`./${out}`)} }]`}`;
+};
+
 
 /** The config's `messages` levels over import's own messages: an error is never lowered, `"off"` drops the message (core's rule, kept local: cli/ reaches core only through ../index.js). */
 function effectiveLevels(messages: readonly Message[], levels: Readonly<Record<string, string>>): Message[] {
@@ -416,10 +431,10 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   for (const w of written.slice(1)) lines.push(`wrote ${w.file} (${w.bytes} bytes)`);
   for (const p of result.pins ?? []) lines.push(`pinned ${p.path} (${p.cell}): ${p.old} -> ${p.new}; to unpin: ${p.unpin}`);
   const own = basename(outPath) === `theme.${format}` && dirname(outPath) === cwd;
-  lines.push(own && cfg?.themes === undefined ? "next: refract build reads it as it is" : `next: add it to refract.config.ts: themes: [{ name: "main", theme: ${JSON.stringify(`./${out}`)} }]`);
+  lines.push(own && cfg?.themes === undefined ? "next: refract build reads it as it is" : configLine(root, out));
   if (children.length > 0) {
     lines.push("and these themes, each beside it:");
-    children.forEach(([name, c], i) => lines.push(`  { name: ${JSON.stringify(name)}, route: ${JSON.stringify(c.route)}${c.selector !== undefined ? `, selector: ${JSON.stringify(c.selector)}` : ""}, theme: ${JSON.stringify(`./${written[i + 1]!.file}`)} },`));
+    children.forEach(([name, c], i) => lines.push(childLine(root, name, c, `./${written[i + 1]!.file}`)));
   }
   return hooks.finish(0, shownMessages, { ...info, input: shown, written: out, bytes: written[0]!.bytes, files: written.map((w) => w.file) }, lines.join("\n"));
 }

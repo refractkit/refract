@@ -780,7 +780,10 @@ for (const f of pages) {
       const dir = project(`theme-${id}`);
       const file = json ? "theme.json" : "theme.ts";
       writeFileSync(join(dir, file), text + "\n");
-      writeFileSync(join(dir, "refract.config.json"), JSON.stringify({ themes: [{ name: "docs", theme: `./${file}` }], adapters: [{ use: "css" }] }));
+      // the pages describe a TS project, so a message that names the config file names refract.config.ts; a JSON theme block gets the JSON config
+      const config = { themes: [{ name: "docs", theme: `./${file}` }], adapters: [{ use: "css" }] };
+      if (json) writeFileSync(join(dir, "refract.config.json"), JSON.stringify(config));
+      else writeFileSync(join(dir, "refract.config.ts"), `export default ${JSON.stringify(config)};\n`);
       const r = buildTheme(dir);
       if (r.broke) fail(f, block.line, "build", r.broke);
       else if (info.fails) {

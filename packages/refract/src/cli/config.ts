@@ -44,6 +44,21 @@ const fileIn = (dir: string, f: string): boolean => {
   const p = join(dir, f);
   return existsSync(p) && statSync(p).isFile();
 };
+/** The config file the project has (ts, js or json), `refract.config.ts` when there is none; `json` for the syntax of a message's example. */
+export const configFileOf = (dir: string): { file: string; json: boolean } => {
+  const file = CONFIG_FILES.find((f) => fileIn(dir, f)) ?? CONFIG_FILES[0];
+  return { file, json: file.endsWith(".json") };
+};
+/** A message that names `refract.config.ts` names the config the project has, and shows a key in its syntax (the lists of all three file names stay). */
+export const nameConfigFile = (dir: string, messages: Message[]): Message[] => {
+  const { file, json } = configFileOf(dir);
+  if (file === "refract.config.ts") return messages;
+  const text = (t: string): string => {
+    const named = t.replace(/refract\.config\.ts(?!, refract\.config\.js)/g, file);
+    return json ? named.replace(': prefix: "ds"', ': "prefix": "ds"') : named;
+  };
+  return messages.map((m) => ({ ...m, problem: text(m.problem), ...(m.fix !== undefined && { fix: text(m.fix) }) }));
+};
 const failed = (file: string, problem: string, fix: string, at: Partial<Message> = {}): LoadedConfig => ({ file, messages: [{ code: "config.load-failed", level: "error", path: "", problem, fix, file, ...at }] });
 
 /** Finds, reads and checks the config in `dir`; `load` imports a `.ts` or `.js` one (the watch gives a fresh worker's). Never throws for a fault in the file. */

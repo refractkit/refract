@@ -52,7 +52,7 @@ describe("5: the md: prefix reads the implied standard set as at does", () => {
 describe("a bare prefix that is a mode value, an on/off mode, a token table's value or an alias, with no breakpoints declared (S6, Q1385)", () => {
   const p = (extra: R) => errors({ components: { b: { apply: "md:p-md" } }, ...extra });
   it("a value of a values mode: the prefix is a breakpoint and a mode value; write size=md", async () => {
-    expect(await p({ modes: { size: ["sm", "md", "lg"] } })).toEqual([{ code: "value.unknown-utility", path: "components.b.apply", problem: 'md:p-md: "md" is a breakpoint and a value of the mode size', fix: 'write "size=md" for the mode' }]);
+    expect(await p({ modes: { size: ["sm", "md", "lg"] } })).toEqual([{ code: "value.unknown-utility", path: "components.b.apply", problem: 'md:p-md: "md" is a breakpoint and a value of the mode size', fix: "for the width, write it in the `at` group or as `min-[768px]:`; for the mode, write \"size=md:\"" }]);
   });
   it("an on/off mode named like a breakpoint", async () => {
     const e = await errors({ modes: { xl: [true] }, components: { b: { apply: "xl:p-md" } } });
@@ -60,7 +60,7 @@ describe("a bare prefix that is a mode value, an on/off mode, a token table's va
   });
   it("a value a token's table implies", async () => {
     const e = await p({ layout: { spacing: { base: 16, modes: { density: { md: 12 } } } } });
-    expect(e.map((x) => [x.problem, x.fix])).toEqual([['md:p-md: "md" is a breakpoint and a value of the mode density', 'write "density=md" for the mode']]);
+    expect(e.map((x) => [x.problem, x.fix])).toEqual([['md:p-md: "md" is a breakpoint and a value of the mode density', 'for the width, write it in the `at` group or as `min-[768px]:`; for the mode, write "density=md:"']]);
   });
   it("an alias named md: the clash, and the prefix is a state and a breakpoint", async () => {
     const e = await p({ states: { md: [{ data: "md" }] } });

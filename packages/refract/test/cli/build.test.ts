@@ -188,7 +188,7 @@ describe("3. discovery", () => {
       expect(n.code).toBe(2);
       const m = envelope(n.out).messages[0];
       expect(m.code).toBe("cli.usage");
-      expect(m.problem).toContain(`refract ${c} is not in 0.2.0: it arrives in a later release of @refractkit/`);
+      expect(m.problem).toContain(`refract ${c} is not in ${JSON.parse(readFileSync(join(PKG, "../refract/package.json"), "utf8")).version}: it arrives in a later release of @refractkit/`);
       expect(n.err + n.out).not.toContain("npm install");
     }
   });

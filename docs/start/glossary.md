@@ -11,8 +11,8 @@ The words the docs use, one spelling each.
 `@refract-theme/components/button`), set in the app's tsconfig by `init` for Next.js and Vite ([Your framework](your-framework.md) has the rest).
 
 <a id="rule-glossary-apply"></a>
-**`apply`.** A string of utility words (`px-md bg-accent hover:bg-accent-hover`) on a component, read against the
-theme's tokens; it builds the same rules as `css`. See [With the starter](first-hour.md#5-with-the-starter).
+**`apply`.** A string of utility words (`py-sm px-md bg-brand hover:bg-brand-800`) on a component, read against the
+theme's tokens; it builds the same rules as `css`. See [Getting started](getting-started.md#rule-apply-words).
 
 <a id="rule-glossary-axis"></a>
 **Axis.** A choice a component offers (`kind` on a button), set in markup by an attribute

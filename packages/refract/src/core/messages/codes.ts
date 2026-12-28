@@ -97,6 +97,7 @@ export const CODES = {
   "build.part-unknown": code("error", "build", "part-unknown"),
   "build.mixin-cycle": code("error", "build", "mixin-cycle"),
   "build.axis-unknown": code("error", "build", "axis-unknown"),
+  "build.axis-not-carried": code("warning", "build", "axis-not-carried"),
   "condition.use-merge": code("error", "condition", "use-merge"),
   "condition.duplicate": code("error", "condition", "duplicate"),
   "condition.literal-width-is-breakpoint": code("note", "condition", "literal-width-is-breakpoint"),

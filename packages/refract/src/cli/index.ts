@@ -46,7 +46,7 @@ import { fileURLToPath } from "node:url";
 import { formatMessage, packageFiles, tokenTypes, tokenTypesName } from "../build.js";
 import type { BuildResult, BuildSummary, CssSummary } from "../build.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
-import { CORE_COMMANDS, lookup } from "./commands.js";
+import { CORE_COMMANDS, installedVersion, lookup } from "./commands.js";
 import { checkFolder, checkProject, gitIgnored, manifestPeers, partsOf, peerCopies, peerStarts, scssUnlayered, workspaceRoot } from "./check.js";
 import type { PartInfo, Stale } from "./check.js";
 import { startLoader } from "./fresh-loader.js";
@@ -62,6 +62,7 @@ import { runInit } from "./init.js";
 import { IMPORT_HELP, runImport } from "./import.js";
 import { EXPORT_HELP, runExport } from "./export.js";
 import type { LoadedConfig } from "./config.js";
+import { nameConfigFile } from "./config.js";
 import type { InitHooks } from "./init.js";
 import { countMessages, kB, NOTE_CAP, detectStyle, plural, renderMessages, renderReport, renderWatchEvent, renderWatching, renderWatchStart } from "./pretty.js";
 import type { Chunk, Report, Style, WatchEvent } from "./pretty.js";
@@ -286,6 +287,7 @@ function trimLines(summary: BuildSummary, prefix = "", scanNote = ""): string[] 
 
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
 function finish(r: Run, code: number, messages: Message[], result?: unknown, summary?: string, view?: Report): number {
+  messages = nameConfigFile(r.out.cwd, messages);
   let softened = 0;
   if (r.soft === true && code === 1) {
     softened = messages.filter((m) => m.level === "error").length;
@@ -1142,8 +1144,11 @@ export async function main(argv: readonly string[], o: MainOptions): Promise<num
     const found = lookup(o.cwd, command);
     r.json = rest.includes("--json");
     if (found.kind === "conflict") return finish(r, 2, [msg("cli.usage", `the command ${command} is declared by ${found.packages.join(" and ")}`, `remove one of them from the project's dependencies`)]);
-    if (found.kind === "unknown" && found.notYet !== undefined)
-      return finish(r, 2, [msg("cli.usage", `refract ${command} is not in 0.2.0: it arrives in a later release of ${found.notYet}`, "run refract --help for the commands 0.2.0 runs; there is nothing to install for it yet")]);
+    if (found.kind === "unknown" && found.notYet !== undefined) {
+      const have = installedVersion(o.cwd, found.notYet);
+      if (have !== undefined) return finish(r, 2, [msg("cli.usage", `${found.notYet} ${have} is installed; refract ${command} is not in it yet (a later release brings it)`, "run refract --help for the commands this version runs")]);
+      return finish(r, 2, [msg("cli.usage", `refract ${command} is not in ${VERSION}: it arrives in a later release of ${found.notYet}`, `run refract --help for the commands ${VERSION} runs; there is nothing to install for it yet`)]);
+    }
     if (found.kind === "unknown")
       return finish(r, 2, [msg("cli.usage", `unknown command ${command}`, found.install !== undefined ? `install ${found.install} (npm install -D ${found.install}) to get it` : "run refract --help for the commands")]);
     const p = found.package;

@@ -22,13 +22,13 @@
 //      `trimmed`  (R13, asked for by name: a bare `--list` leaves it out) the tokens a `tokens: "used"` instance left out of its sheet, one per line: `colors.unused  css`. `--json`: `trimmed: [{ instance, path }]`.
 //      `breakpoints`, `containers`  (asked for by name, like `trimmed`) the theme's widths, one per line: `md  48em (768px)`, `card.md  384px` (a container's size is `<container>.<size>`, in px: the model keeps it so, a rem size by the theme's root size; narrowest first; a breakpoint written in rem or em shows its px beside it).
 //                `--json`: `breakpoints: [{ name, width }]`, `containers: [{ name, width }]`.
-//  - `--json`: `result.list = { themes: [{ theme, modes?, seeds?, tokens?, mapped?, variables?, breakpoints?, containers?, trimmed? }] }` (`variables: [{ name, kind, source }]`) (the picked sections). `modes: [{ name, values, default, flip, generated? }]`; `seeds: [{ path, value, kind, modes?, live? }]`;
+//  - `--json`: `result.list = { themes: [{ theme, modes?, seeds?, tokens?, mapped?, variables?, breakpoints?, containers?, trimmed? }] }` (`variables: [{ name, kind, source }]`) (the picked sections). `modes: [{ name, values, default, flip, generated? }]`; `seeds: [{ path, value, kind, step?, modes?, live? }]` (`step`: the palette step a ladder's seed lands on, also on each mode cell);
 //    `tokens: [{ path, name, value, kind, live?, modes?: [{ when, value, kind }], at?: [{ when, value, kind }] }]` (`name` is the variable, null when none; an `at` entry's `when` holds the width range
 //    as text under `at` (`container.<name>` for a container) and the modes of its cell); `mapped: [{ path, when, value, kind, sources: [] }]`. A prefix that matches nothing adds `unmatched: { prefix, nearest? }`.
 //    `kind` is the model's kind of the value (`color`, `length`, `number`, `string`, `shadow`, ...); `value` is its display text.
 // The cli reaches core only through the public entries (import-direction C34): `./query` gives `mappedTokens` and `colourHex`. A theme whose build stopped has no model and no entry here; nothing is written.
 import type { BuildResult } from "../build.js";
-import { colourHex, mappedTokens, tokenCells } from "../query.js";
+import { colourHex, mappedTokens, tokenCells, valueAt } from "../query.js";
 import { readableOf } from "./nearest.js";
 import type { VarKind } from "./nearest.js";
 
@@ -65,8 +65,10 @@ export interface ListedToken extends Val {
 }
 export interface ListedSeed extends Val {
   path: string;
+  /** The palette step the seed lands on (a ladder's anchor): kept in every mode cell and brand re-seed. */
+  step?: number;
   live?: true;
-  modes?: Cells;
+  modes?: (Cells[number] & { step?: number })[];
 }
 export interface ListedMapped extends Val {
   path: string;
@@ -265,8 +267,25 @@ export function listTheme(theme: string, result: BuildResult, sections: readonly
       if (typeof s.px === "number" && s.unit !== undefined && s.unit !== null) seed = { value: formatValue({ kind: "length", value: s.px, unit: "px" }, s.unit, rootSize)!, kind: "length" };
       else seed = { value: String(s.value ?? ""), kind: t?.kind ?? (typeof s.value === "number" ? "number" : "string") };
       const entry: ListedSeed = { path: s.token ?? key, ...seed, ...((s.live === true || t?.live === true) && { live: true as const }) };
+      const ladderPath = s.token ?? key;
+      const step = (d?.ladders[ladderPath] ?? d?.ladders[key])?.anchor;
+      if (step !== undefined) entry.step = step;
       const modes = t === undefined ? [] : differing(t, true);
-      if (modes.length > 0) entry.modes = modes;
+      if (modes.length > 0) {
+        // a cell's own `ladder.anchor` moves the step its seed lands on: the step of the ladder whose value in that cell is the seed's
+        const steps = model.tokens.filter((x) => x.path.startsWith(`${ladderPath}.`) && /^\d+$/.test(x.path.slice(ladderPath.length + 1)));
+        const textOf = (path: string, m: Readonly<Record<string, Mode>>, unit: string | null | undefined): string | null => formatValue(valueAt(model, path, m), unit ?? undefined, rootSize);
+        const effective = (m: When): number | undefined => {
+          const seedText = textOf(ladderPath, m as Record<string, Mode>, t?.unit);
+          if (seedText === null) return undefined;
+          const hits = steps.filter((x) => textOf(x.path, m as Record<string, Mode>, x.unit) === seedText).map((x) => Number(x.path.slice(ladderPath.length + 1)));
+          return hits.length === 1 ? hits[0] : hits.length > 1 && step !== undefined && hits.includes(step) ? step : undefined;
+        };
+        entry.modes = step === undefined ? modes : modes.map((m) => {
+          const at = effective(m.when);
+          return at === undefined ? m : { ...m, step: at };
+        });
+      }
       out.seeds.push(entry);
     }
   }
@@ -334,8 +353,9 @@ export function listLines(lists: readonly ThemeList[]): string[] {
       lines.push(head("seeds"));
       for (const s of l.seeds) {
         const pair = s.modes?.length === 1 && Object.keys(s.modes[0]!.when).join() === "theme" ? s.modes[0] : undefined;
-        lines.push(`  ${s.path}  ${s.value}${pair === undefined ? "" : ` / ${pair.value}`}${s.live === true ? "  live" : ""}`);
-        if (pair === undefined) for (const c of s.modes ?? []) lines.push(`  ${tag(s.path, c.when)}  ${c.value}`);
+        const at = (n: number | undefined): string => (n === undefined ? "" : `  seed → ${n}`);
+        lines.push(`  ${s.path}  ${s.value}${pair === undefined ? "" : ` / ${pair.value}`}${at(s.step)}${s.live === true ? "  live" : ""}`);
+        if (pair === undefined) for (const c of s.modes ?? []) lines.push(`  ${tag(s.path, c.when)}  ${c.value}${at(c.step)}`);
       }
     }
     if (l.tokens !== undefined) {

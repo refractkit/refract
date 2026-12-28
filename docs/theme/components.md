@@ -517,7 +517,7 @@ export default {
 
 ### Style two choices together
 
-A rule that holds only for one combination of axis values is a `when` entry with `if: { axis: { kind: "solid", size: "lg" } }`; adding a `state` to the same `if` makes it hold for the combination in that state. This is the way out of a tie, and the way to write a "large solid" button.
+A rule that holds only for one combination of axis values is a `when` entry with `if: { axis: { kind: "solid", size: "lg" } }`; adding a `state` to the same `if` makes it hold for the combination in that state. This is the way out of a tie, and the way to write a "large solid" button. `axis` reads the attribute of the part the entry is on (and `within` or `has` the attribute of the part they name), so a part that does not carry the axis never matches, and the build warns (`build.axis-not-carried`). Read the axis through `within: { part: "root", axis }` on the carrier, or make that part the carrier with `$part` (or `part` in the long form), which moves the attribute to it in markup.
 
 ```ts theme
 import { ref } from "@refractkit/core";

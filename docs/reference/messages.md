@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 303 codes: 229 of the core and 74 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 304 codes: 230 of the core and 74 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and only of those: an error stays an error, and the codes marked † and the codes of the packages (`css`, `dtcg`, `import`, `migrate`) are refused there today.
 
@@ -49,7 +49,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | [cascade](#cascade-which-rule-wins) | Which rule wins | 13 |
 | [value](#value-values-and-functions) | Values and functions | 29 |
 | [merge](#merge-child-themes) | Child themes | 17 |
-| [build](#build-the-build-of-a-whole-theme) | The build of a whole theme | 48 |
+| [build](#build-the-build-of-a-whole-theme) | The build of a whole theme | 49 |
 | [adapter](#adapter-adapters) | Adapters | 8 |
 | [config](#config-the-config-file-and-the-theme-list) | The config file and the theme list | 29 |
 | [project](#project-the-committed-output) | The committed output | 7 |
@@ -194,7 +194,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | <a id="merge.removed-condition"></a>`merge.removed-condition` | note | a state block or entry read something the child removes, so it is dropped | keep the removed thing in the child, or write the block again for another | [child themes](../theme/child-themes.md#remove-a-component-part-axis-or-value) |
 | <a id="merge.additions"></a>`merge.additions` | note | a child adds paths its parent lacks (the count) | nothing: it is a note | [child themes](../theme/child-themes.md#add-remove-and-replace) |
 | <a id="merge.addition"></a>`merge.addition` | note | a child adds one token its parent lacks | write `$new: true` to say so on purpose | [child themes](../theme/child-themes.md#add-remove-and-replace) |
-| <a id="merge.hidden-base"></a>`merge.hidden-base` | warning | a child writes a bare value over a parent's pair or table, hiding the other values | write the pair or table again | [child themes](../theme/child-themes.md#what-the-merge-does) |
+| <a id="merge.hidden-base"></a>`merge.hidden-base` | warning | a child writes a bare value over a parent's pair or table, hiding the other values | write what the base hid again beside it: the pair `[light, dark]`, the entries it names (at a width or a mode), or the kept literals it lists | [child themes](../theme/child-themes.md#what-the-merge-does) |
 | <a id="merge.container-size"></a>`merge.container-size` | error | a scoped child changes the sizes of the shared containers | change the sizes in the parent | [child themes](../theme/child-themes.md#what-a-scoped-child-may-change) |
 | <a id="merge.replace-nothing"></a>`merge.replace-nothing` | note | `$replace` is written where the parent has nothing | drop `$replace` | [child themes](../theme/child-themes.md#add-remove-and-replace) |
 | <a id="merge.scoped-structure"></a>`merge.scoped-structure` | error | a scoped child writes a structure (layout columns, stacks, grids, container) | move it to the parent | [child themes](../theme/child-themes.md#what-a-scoped-child-may-change) |
@@ -213,6 +213,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | <a id="build.part-unknown"></a>`build.part-unknown` | error | a condition or `$part` names a part the component does not have, or an `instance` names a component the theme does not have | write a part the component declares, or remove the instance part (or keep the component) | [components](../theme/components.md) |
 | <a id="build.mixin-cycle"></a>`build.mixin-cycle` | error | mixins `use` each other in a ring | break the ring | [components](../theme/components.md#share-rules-from-a-foundation) |
 | <a id="build.axis-unknown"></a>`build.axis-unknown` | error | a condition reads an axis the component does not have | write an axis of the component | [components](../theme/components.md#choose-the-form-of-an-axis) |
+| <a id="build.axis-not-carried"></a>`build.axis-not-carried` | warning | a part reads an axis, with `if: { axis }` or through `within` or `has`, that another part carries, so the rule never matches | read it through `within` on the carrier, or make the part the carrier with `$part` (`part` in the long form) | [components](../theme/components.md#read-a-part-inside-or-above) |
 | <a id="build.pseudo-content"></a>`build.pseudo-content` | error | a `before` or `after` pseudo-element sets no `content` | write `content: '""'` for a decorative box | [components](../theme/components.md#add-a-pseudo-element) |
 | <a id="build.mode-bind-default"></a>`build.mode-bind-default` | error | a mode's `default` is a value that `bind` also selects | choose one of them | [modes](../theme/modes.md#set-the-keys-of-a-mode) |
 | <a id="build.mode-bind-overlap"></a>`build.mode-bind-overlap` | note | two values of a mode are bound to the same query; the later one in `values` wins | bind one of them to another query, or reorder `values` | [modes](../theme/modes.md#bind-a-mode-to-a-media-query) |

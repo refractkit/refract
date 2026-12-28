@@ -119,7 +119,7 @@ describe("prefixes", () => {
   it("asks for mode=value when a bare name is also a breakpoint, and names the nearest prefix", () => {
     const p = problem("sm:px-md");
     expect(p.problem).toContain("a breakpoint");
-    expect(p.fix).toContain('"size=sm"');
+    expect(p.fix).toContain('"size=sm:"');
     expect(one("size=sm:px-md").condition).toEqual({ mode: { size: "sm" } });
     expect(problem("hovr:px-md").fix).toContain('"hover"');
     expect(problem("focusVisible:px-md").fix).toContain("focus-visible");

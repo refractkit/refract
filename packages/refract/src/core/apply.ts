@@ -45,6 +45,8 @@ export interface ApplyEnv {
   /** Every token path of the theme (generated steps included). */
   readonly tokens: readonly string[];
   readonly breakpoints: readonly string[];
+  /** Breakpoint name → its width in px, for the message that names the width. */
+  readonly breakpointPx?: Readonly<Record<string, number>>;
   /** Container name → its size names. */
   readonly containers: Readonly<Record<string, readonly string[]>>;
   /** Mode name → its values (an on/off mode: `[true, false]`). */
@@ -353,7 +355,7 @@ function readPrefix(p: string, env: ApplyEnv, into: Into): { problem: string; fi
   const flag = Object.keys(env.modes).find((m) => onOff.includes(m) && kebab(m) === p);
   const modes = Object.entries(env.modes).filter(([m, vs]) => !onOff.includes(m) && vs.map((v) => kebab(String(v))).includes(p));
   const meanings = [state !== undefined && "a state", bp && "a breakpoint", flag !== undefined && `the on/off mode ${flag}`, ...modes.map(([m]) => `a value of the mode ${m}`)].filter((x): x is string => typeof x === "string");
-  if (meanings.length > 1) return { problem: `${q(p)} is ${meanings.join(" and ")}`, fix: modes.length > 0 ? `write ${modes.map(([m]) => q(`${kebab(m)}=${p}`)).join(" or ")} for the mode` : "rename one" };
+  if (meanings.length > 1) return { problem: `${q(p)} is ${meanings.join(" and ")}`, fix: modes.length > 0 ? `${bp ? `for the width, write it in the \`at\` group or as \`min-[${env.breakpointPx?.[p] ?? "<width>"}px]:\`; ` : ""}for the mode, write ${modes.map(([m]) => q(`${kebab(m)}=${p}:`)).join(" or ")}` : "rename one" };
   if (state !== undefined) {
     into.state.push(state);
     return undefined;

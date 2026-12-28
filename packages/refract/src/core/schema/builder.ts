@@ -482,6 +482,8 @@ export interface ObjOptions<V extends AnyNode = AnyNode> {
    * Runtime-only: the JSON Schema and the types are looser. `partial()` drops it (a child theme is merged before it's read).
    */
   refine?: Refine;
+  /** A prop whose form is not checked for this data: another rule names it (an option the named adapter doesn't take). Runtime-only. */
+  skipForm?: (key: string, data: Record<string, unknown>) => boolean;
   /** A rule that `partial()` keeps (and adds to `refine`'s absence): it reads the child form's own keys (the markers). Runtime-only. */
   partialRefine?: Refine;
   /**
@@ -553,7 +555,7 @@ function objImpl(propsIn: Record<string, AnyNode | AnyProp>, o: ObjOptions): Obj
         if (x === undefined) continue;
         if (once && strays.includes(k)) continue;
         if (o.internal?.includes(k) && (e as CheckSink).authored === true) push(e, [...p, k], "unknown-key", `unknown key${o.where ? ` in ${o.where}` : ""}`, INTERNAL_FIX);
-        else if (has(props, k)) props[k]!.node.check(x, [...p, k], e);
+        else if (has(props, k)) { if (!o.skipForm?.(k, v)) props[k]!.node.check(x, [...p, k], e); }
         else if (o.deny && has(o.deny, k)) pushMessage(e, [...p, k], "unknown-key", o.deny[k]!, "remove it");
         else if (o.rest) {
           const before = e.length;

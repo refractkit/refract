@@ -74,6 +74,13 @@ export function packageDir(dir: string, name: string): string | undefined {
   }
 }
 
+/** The version of an installed package, `undefined` when it is not installed. */
+export function installedVersion(dir: string, name: string): string | undefined {
+  const where = packageDir(dir, name);
+  const v = where === undefined ? undefined : readJson(join(where, "package.json"))?.["version"];
+  return typeof v === "string" ? v : undefined;
+}
+
 /** The `refract` field of a package's `package.json`, as a `CommandPackage`; undefined when it adds no command. */
 function describe(name: string, dir: string): CommandPackage | undefined {
   const json = readJson(join(dir, "package.json"));

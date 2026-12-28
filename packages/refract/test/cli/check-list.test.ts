@@ -61,7 +61,7 @@ describe("refract check --list: tokens, modes and seeds", () => {
     expect(tokens).toContain("  colors.fill  #2563eb  --st-color-fill");
     expect(tokens).toContain("  colors.fill[theme=dark]  #60a5fa");
     expect(tokens).toContain("  colors.white  #ffffff  --st-color-white");
-    expect(section(r.out, "seeds")).toEqual(["  colors.accent  #3366cc / #99bbff"]);
+    expect(section(r.out, "seeds")).toEqual(["  colors.accent  #3366cc / #99bbff  seed → 600"]);
     expect(names(dir)).toEqual(before);
   });
 
@@ -109,7 +109,7 @@ describe("refract check --list: tokens, modes and seeds", () => {
     expect(tokens).toContain("  colors.v  var(--x, #fff)  --st-color-v");
     expect(tokens).toContain("  colors.lv  #7c3aed  --st-color-lv  live");
     expect(tokens).toContain("  colors.lv.500  #9365ff  --st-color-lv-500  live");
-    expect(section(r.out, "seeds")).toEqual(["  colors.lv  #7c3aed  live"]);
+    expect(section(r.out, "seeds")).toEqual(["  colors.lv  #7c3aed  seed → 600  live"]);
     const j = await list(dir);
     const shadow = j.tokens.find((x: J) => x.path === "effects.shadow.soft");
     expect(shadow).toMatchObject({ kind: "shadow", name: "--st-shadow-soft" });
@@ -139,7 +139,7 @@ describe("refract check --list: mapped", () => {
     expect(Number(/^(\d+) of \d+ colours/.exec(note.problem)![1])).toBe(new Set(t.mapped.map((m: J) => m.path)).size);
     expect(t.mapped.every((m: J) => Array.isArray(m.sources) && m.source === undefined && m.kind === "color")).toBe(true);
     // the seed itself: its light cell is inside sRGB
-    expect(t.seeds[0]).toEqual({ path: "colors.hot", value: "#00aa33", kind: "color", modes: [{ when: { theme: "dark" }, value: "oklch(70% 0.35 145)", kind: "color" }] });
+    expect(t.seeds[0]).toEqual({ path: "colors.hot", value: "#00aa33", kind: "color", step: 500, modes: [{ when: { theme: "dark" }, value: "oklch(70% 0.35 145)", kind: "color", step: 500 }] });
   });
 
   it("a brand: its mapped cells are [brand=...], the count per brand agrees with its note, and the brand mode is listed", async () => {

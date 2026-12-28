@@ -216,10 +216,14 @@ interface Ctx {
   messages: Message[];
   /** Each component's parts and axes, for the checks of a part's own `if` (step 140b); absent in a mixin (checked where it is used). */
   names?: Names;
+  /** The part is an `instance`: it reads its parent's axis from the parent's root, so it is no carrier to judge. */
+  instance?: boolean;
 }
 interface Names {
   parts: Map<string, string[]>;
   axes: Record<string, Record<string, AxisInfo>>;
+  /** Component → axis → the parts that carry its attribute. */
+  carriers: Record<string, Record<string, { by: string[]; form: "array" | "long" | "map"; written: unknown }>>;
 }
 
 /** A `{ local }` name as the variable's path: a full path (a used component mixin's variable) as written, else under the owner's path. */
@@ -309,7 +313,7 @@ function block(b: Dict, c: Condition, src: string, ctx: Ctx, pseudo: boolean, or
         const n = hasNesting(cond, ctx.component);
         if (n) ctx.messages.push(msg("cascade.has-nesting", sub(at, "if", ...n.keys), n.problem, n.fix));
       }
-      if (ctx.names && ctx.component !== undefined) ctx.messages.push(...readChecks(cond, ctx.component, ctx.names, (...keys) => sub(at, "if", ...keys)));
+      if (ctx.names && ctx.component !== undefined) ctx.messages.push(...readChecks(cond, ctx.component, ctx.names, (...keys) => sub(at, "if", ...keys), ctx.instance ? undefined : ctx.part));
       nest(cond, (...keys) => sub(at, "if", ...keys), e, at, (k) => sub(at, "if", k));
     });
   if (pseudo && isPlain(b["pseudo"]))
@@ -335,7 +339,10 @@ function mixins(node: unknown, path: string, out: Entry[], messages: Message[]):
  * `components.mixins`), then the components in written order, each part's block followed by the axis-value content addressed to it.
  */
 export function lowerComponents(raw: Dict): Lowered {
-  const registry: Names = { parts: partsOf(raw), axes: axesRegistry(raw) };
+  const carriers: Names["carriers"] = {};
+  for (const [n, c] of Object.entries(isPlain(raw["components"]) ? (raw["components"] as Dict) : {}))
+    if (n !== "mixins" && isPlain(c) && isPlain(c["axes"])) carriers[n] = Object.fromEntries(Object.entries(c["axes"] as Dict).map(([a, v]) => [a, { by: readAxis(v).carriers, form: Array.isArray(v) ? "array" : isPlain(v) && "values" in v ? "long" : "map", written: v }]));
+  const registry: Names = { parts: partsOf(raw), axes: axesRegistry(raw), carriers };
   const out: Entry[] = [];
   const messages: Message[] = [];
   const responsive: string[] = [];
@@ -391,7 +398,7 @@ export function lowerComponents(raw: Dict): Lowered {
         }
       }
     for (const [p, b, src] of parts) {
-      const ctx: Ctx = { owner: { kind: "part", path: base }, part: p, component: name, nests, out, messages, names: registry };
+      const ctx: Ctx = { owner: { kind: "part", path: base }, part: p, component: name, nests, out, messages, names: registry, instance: typeof b["instance"] === "string" };
       const from = out.length;
       block(b, {}, src, ctx, true);
       for (const [cb, cond, csrc, origins] of byPart.get(p) ?? []) block(cb, cond, csrc, ctx, false, { axis: { path: csrc }, ...origins });
@@ -720,13 +727,14 @@ function partsOf(raw: Dict): Map<string, string[]> {
       .map(([n, c]) => [n, isPlain((c as Dict)["parts"]) ? Object.keys((c as Dict)["parts"] as Dict) : ["root"]]),
   );
 }
-/** The axis names a condition reads, with the component each belongs to (`within`/`has` of a qualified part read that part's component). */
-function axesRead(c: Condition, here: string): [string, string, string][] {
-  const out: [string, string, string][] = Object.keys(c.axis ?? {}).map((a) => [here, a, "axis"]);
+/** The axis names a condition reads: component, axis, where it is read, and (for `within`/`has`) the part that is read (`within`/`has` of a qualified part read that part's component). */
+function axesRead(c: Condition, here: string): [string, string, string, string?][] {
+  const out: [string, string, string, string?][] = Object.keys(c.axis ?? {}).map((a) => [here, a, "axis"]);
   const subj = (s: Subject | undefined, key: string): void => {
     if (!s) return;
     const comp = s.part?.includes(".") ? s.part.split(".")[0]! : here;
-    for (const a of Object.keys(s.axis ?? {})) out.push([comp, a, `${key}.axis`]);
+    const part = s.part === undefined ? undefined : s.part.includes(".") ? s.part.slice(s.part.indexOf(".") + 1) : s.part;
+    for (const a of Object.keys(s.axis ?? {})) out.push([comp, a, `${key}.axis`, part]);
     subj((s as Within).has, `${key}.has`);
   };
   subj(c.has, "has");
@@ -763,10 +771,30 @@ const axisFix = (comp: string, a: string, axes: Record<string, Record<string, Ax
   return near ? `did you mean ${q(near)}?` : `declare it in components.${comp}.axes${have.length ? `, or read one of: ${have.join(", ")}` : ""}`;
 };
 /** A part's own condition, where it is written: the axes and parts it reads must exist (`build.axis-unknown`, `build.part-unknown`, P13). */
-function readChecks(c: Condition, here: string, names: Names, at: (...keys: string[]) => string): Message[] {
+function readChecks(c: Condition, here: string, names: Names, at: (...keys: string[]) => string, part?: string): Message[] {
   const out: Message[] = [];
-  for (const [comp, a, key] of axesRead(c, here))
-    if (!(a in (names.axes[`components.${comp}`] ?? {}))) out.push(msg("build.axis-unknown", at(...key.split("."), a), `${comp} has no axis ${q(a)}`, axisFix(comp, a, names.axes)));
+  for (const [comp, a, key, read] of axesRead(c, here)) {
+    if (!(a in (names.axes[`components.${comp}`] ?? {}))) {
+      out.push(msg("build.axis-unknown", at(...key.split("."), a), `${comp} has no axis ${q(a)}`, axisFix(comp, a, names.axes)));
+      continue;
+    }
+    // an own `if: { axis }` reads the part's own attribute, and `within`/`has` read the named part's: a part that does not carry the axis never has it (ADR 0004: read it with `within` on the carrier)
+    const at_ = key === "axis" ? part : read;
+    const info = names.carriers[comp]?.[a];
+    if (at_ === undefined || info === undefined || info.by.includes(at_)) continue;
+    const via = key === "axis" ? "on itself" : `through ${key.startsWith("has") || key.includes(".has") ? "has" : "within"} on ${at_}`;
+    const where = key === "axis" ? `${comp}.${part}` : `${comp}.${at_}`;
+    const first = q(info.by[0]!);
+    const carry = info.form === "array" ? `rewrite the axis as { values: ${JSON.stringify(info.written)}, part: ${q(at_)} }` : info.form === "long" ? `set part: ${q(at_)} in the axis` : `add $part: ${q(at_)} to the axis`;
+    out.push(
+      msg(
+        "build.axis-not-carried",
+        at(...key.split("."), a),
+        `${where} reads the axis ${q(a)} ${via}, but ${q(a)} is carried by ${info.by.map(q).join(", ")}: the attribute is never on ${at_}, so this rule never matches`,
+        `read it through within: { part: ${first}, axis: { ${a}: … } }; or make ${at_} the carrier: ${carry} (the attribute then moves to ${at_} in markup)`,
+      ),
+    );
+  }
   for (const [qp, key] of partsRead(c)) if (!partKnown(qp, here, names.parts)) out.push(msg("build.part-unknown", at(...key.split(".")), `${q(qp)} names no part`, partFix(qp, here, names.parts)));
   return out;
 }

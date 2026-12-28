@@ -62,9 +62,12 @@ const outFolder = str({
   patternMsg: (v) => ({ problem: `${JSON.stringify(v)} is not a folder under the theme's own`, fix: 'write a relative folder that stays inside it ("./public")' }),
 });
 
+/** `@refractkit/dtcg` is the built-in `dtcg`: the package name of a built-in is another spelling of it. */
+const builtInName = (use: string): string => (typeof use === "string" && use.startsWith("@refractkit/") && optionsOf(use.slice("@refractkit/".length)) !== undefined ? use.slice("@refractkit/".length) : use);
+
 /** The options a built-in adapter takes are checked here; another adapter's own are accepted, and the config's rules note it. */
 const instanceRules = (v: Record<string, unknown>): RefineIssue[] => {
-  const use = v["use"] as string;
+  const use = builtInName(v["use"] as string);
   const allowed = optionsOf(use);
   const out: RefineIssue[] = [];
   if (typeof v["name"] === "string" && isReservedName(v["name"], use))
@@ -154,7 +157,7 @@ const AdapterInstance = def("AdapterInstance", () =>
       meta: opt(bool()),
       modes: opt(bool()),
     },
-    { rest: { key: str(), value: unknown() }, what: "an adapter instance", missingAt: { problem: "an adapter instance names its adapter", fix: 'write { use: "css" }, or the name as a string ("css")' }, refine: instanceRules },
+    { rest: { key: str(), value: unknown() }, what: "an adapter instance", missingAt: { problem: "an adapter instance names its adapter", fix: 'write { use: "css" }, or the name as a string ("css")' }, refine: instanceRules, skipForm: (k, v) => { const a = typeof v["use"] === "string" ? optionsOf(builtInName(v["use"])) : undefined; return !!a && !a.includes(k); } },
   ),
 );
 

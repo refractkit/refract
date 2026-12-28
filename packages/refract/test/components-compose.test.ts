@@ -128,7 +128,7 @@ describe("U ∧ M, an intersection (Q867)", () => {
   it("condition.use-merge at the use site, naming the mixin entry; a dropped contribution is silent", () => {
     const r = compose({
       colors: { mixins: { pick: { when: [{ if: { within: { part: "item", state: "hover" } }, css: { color: "red" } }] }, soft: { when: [{ if: { axis: { kind: "soft" } }, css: { color: "gray" } }] } } },
-      components: { menu: { axes: { kind: ["solid", "soft"] }, parts: { root: {}, item: {}, label: { when: [{ if: { within: { part: "root", state: "focus" } }, use: ["colors.mixins.pick"] }, { if: { axis: { kind: "solid" } }, use: ["colors.mixins.soft"] }] } } } },
+      components: { menu: { axes: { kind: { $part: "label", solid: {}, soft: {} } }, parts: { root: {}, item: {}, label: { when: [{ if: { within: { part: "root", state: "focus" } }, use: ["colors.mixins.pick"] }, { if: { axis: { kind: "solid" } }, use: ["colors.mixins.soft"] }] } } } },
     });
     expect(r.messages.map((m) => [m.code, m.path])).toEqual([["condition.use-merge", "components.menu.parts.label.when[0].use[0]"]]);
     expect(r.messages[0]!.problem).toContain("colors.mixins.pick.when[0]");

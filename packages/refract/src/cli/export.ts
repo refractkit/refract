@@ -2,7 +2,7 @@
 // adapter (`dtcg` or `@refractkit/dtcg` as `use`, whatever its `name`) is built, as `refract build --only <those names>`: the files are the ones that build writes
 // (`<out>/dtcg/`, or the instance's own folder). With none it is an error naming the line to add. `--only` and `--watch` are refused: this verb names the instances itself.
 import type { Message, RefractConfig } from "../config.js";
-import { loadConfig } from "./config.js";
+import { configFileOf, loadConfig } from "./config.js";
 import type { LoadedConfig } from "./config.js";
 import { UNREADABLE } from "./project.js";
 
@@ -43,7 +43,7 @@ export async function runExport(args: readonly string[], cwd: string, build: (ar
   if (names.length === 0)
     return usage(
       "the config has no dtcg adapter instance, so there is nothing to export with",
-      'add "dtcg" to adapters in refract.config.ts: adapters: ["css", "dtcg"] (and install @refractkit/dtcg)',
+      `add "dtcg" to adapters in ${configFileOf(cwd).file}: ${configFileOf(cwd).json ? '"adapters"' : "adapters"}: ["css", "dtcg"] (and install @refractkit/dtcg)`,
     );
   return build(["--only", [...new Set(names)].join(","), ...rest], loaded);
 }

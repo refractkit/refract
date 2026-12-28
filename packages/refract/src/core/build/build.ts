@@ -542,7 +542,26 @@ function brandFound(s: State, b: BrandRun, found: readonly Message[]): Message[]
   const known = new Set(s.messages.map((m) => JSON.stringify([m.code, m.path, m.problem])));
   const placed = new Set(s.messages.map((m) => `${m.code}|${m.path}`)); // the theme's own pass already reads a brand's tables and says what it finds there
   const under = (p: string): string => (p === "" ? `brands.${b.name}` : `brands.${b.name}.${p}`);
+  // a light/dark pair the brand wrote is read as a mode entry the build makes (`<token>.ladder`): the note names the token the author wrote, and the pair
+  const wrote = (m: Message): Message => {
+    if (m.code !== "value.far-seed" || !m.path.endsWith(".ladder") || m.path.includes(".modes.")) return m;
+    const at = m.path.slice(0, -".ladder".length).split(".");
+    let v: unknown = ((s.merged as Record<string, unknown> | undefined)?.["brands"] as Record<string, unknown> | undefined)?.[b.name];
+    for (const k of at) v = v !== null && typeof v === "object" ? (v as Record<string, unknown>)[k] : undefined;
+    if (v === undefined || (v !== null && typeof v === "object" && "ladder" in v)) return m;
+    // the far side of the pair is the dark one: its colour, and the full form that moves the palette's anchor
+    const pair = Array.isArray(v) ? v : v !== null && typeof v === "object" && Array.isArray((v as Record<string, unknown>)["base"]) ? ((v as Record<string, unknown>)["base"] as unknown[]) : undefined;
+    const n = /anchor: (\d+)/.exec(m.fix ?? "")?.[1];
+    if (pair?.length !== 2 || typeof pair[1] !== "string" || n === undefined) return { ...m, path: at.join(".") };
+    return {
+      ...m,
+      path: at.join("."),
+      problem: m.problem.replace("this seed (lightness", `the dark side of the pair (${pair[1]}, lightness`),
+      fix: `fine if intended; to have the roles follow it, write ${at[at.length - 1]}: { base: [light, dark], ladder: { anchor: ${n} } } (the anchor is the palette's, so it moves the light side too)`,
+    };
+  };
   return found
+    .map(wrote)
     .filter((m) => m.code !== "build.implied" && !known.has(JSON.stringify([m.code, m.path, m.problem])) && !placed.has(`${m.code}|${under(m.path)}`))
     .map((m) => ({ ...m, path: under(m.path), ...(m.sources && { sources: m.sources.map((x) => ({ ...x, path: under(x.path) })) }), ...(m.edit && { edit: { ...m.edit, path: ["brands", b.name, ...m.edit.path] } }) }));
 }
@@ -635,6 +654,7 @@ const applyStage: StageFn = (s) => {
     catalogue,
     tokens: tokens.map((t) => t.path),
     breakpoints: context.breakpoints.map((b) => b.name),
+    breakpointPx: Object.fromEntries(context.breakpoints.map((b) => [b.name, b.px])),
     containers: Object.fromEntries(context.containers.map((c) => [c.name, Object.keys(c.sizes)])),
     modes: Object.fromEntries(Object.entries(context.modes).map(([m, i]) => [m, "values" in i ? i.values : [true, false]])),
     onOff: Object.entries(context.modes).filter(([, i]) => !("values" in i)).map(([m]) => m),
