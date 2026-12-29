@@ -1,0 +1,3080 @@
+{
+  "version": 1,
+  "families": [
+    "spacing",
+    "colors",
+    "radii",
+    "typography",
+    "borders",
+    "shadows",
+    "filters",
+    "opacity",
+    "motion",
+    "sizing",
+    "layout",
+    "interaction"
+  ],
+  "properties": {
+    "accentColor": {
+      "shorts": [
+        {
+          "short": "accent",
+          "properties": [
+            "accentColor"
+          ],
+          "domains": [
+            "colors"
+          ],
+          "family": "colors",
+          "keywords": {
+            "current": "currentColor",
+            "inherit": "inherit",
+            "transparent": "transparent"
+          }
+        }
+      ],
+      "keywords": {
+        "current": "currentColor",
+        "inherit": "inherit",
+        "transparent": "transparent"
+      },
+      "domains": [
+        "colors"
+      ],
+      "family": "colors",
+      "kind": "colour",
+      "owner": "colors"
+    },
+    "alignItems": {
+      "shorts": [],
+      "keywords": {
+        "items-baseline": "baseline",
+        "items-center": "center",
+        "items-end": "flex-end",
+        "items-start": "flex-start",
+        "items-stretch": "stretch"
+      },
+      "domains": [],
+      "family": "layout",
+      "kind": null,
+      "owner": "core"
+    },
+    "alignSelf": {
+      "shorts": [],
+      "keywords": {
+        "self-auto": "auto",
+        "self-center": "center",
+        "self-end": "flex-end",
+        "self-start": "flex-start",
+        "self-stretch": "stretch"
+      },
+      "domains": [],
+      "family": "layout",
+      "kind": null,
+      "owner": "core"
+    },
+    "animation": {
+      "shorts": [
+        {
+          "short": "animate",
+          "properties": [
+            "animation"
+          ],
+          "domains": [
+            "animation.animations"
+          ],
+          "family": "motion",
+          "keywords": {
+            "none": "none"
+          }
+        }
+      ],
+      "keywords": {
+        "none": "none"
+      },
+      "domains": [
+        "animation.animations"
+      ],
+      "family": "motion",
+      "kind": "animation",
+      "owner": "animation",
+      "list": true
+    },
+    "animationDelay": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [
+        "animation.delay"
+      ],
+      "family": null,
+      "kind": "time",
+      "owner": "animation"
+    },
+    "animationDuration": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [
+        "animation.duration"
+      ],
+      "family": null,
+      "kind": "time",
+      "owner": "animation"
+    },
+    "animationName": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [
+        "animation.keyframes"
+      ],
+      "family": null,
+      "kind": "keyframes",
+      "owner": "animation"
+    },
+    "animationTimingFunction": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [
+        "animation.easing"
+      ],
+      "family": null,
+      "kind": "easing",
+      "owner": "animation"
+    },
+    "aspectRatio": {
+      "shorts": [
+        {
+          "short": "aspect",
+          "properties": [
+            "aspectRatio"
+          ],
+          "domains": [
+            "layout.aspectRatio"
+          ],
+          "family": "layout",
+          "keywords": {
+            "auto": "auto",
+            "square": "1/1",
+            "video": "16/9"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto",
+        "square": "1/1",
+        "video": "16/9"
+      },
+      "domains": [
+        "layout.aspectRatio"
+      ],
+      "family": "layout",
+      "kind": "ratio",
+      "owner": "layout"
+    },
+    "backdropFilter": {
+      "shorts": [
+        {
+          "short": "backdrop-blur",
+          "properties": [
+            "backdropFilter"
+          ],
+          "domains": [
+            "effects.blur"
+          ],
+          "family": "filters",
+          "keywords": {},
+          "wrap": "blur"
+        }
+      ],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": null,
+      "owner": "effects"
+    },
+    "backgroundColor": {
+      "shorts": [
+        {
+          "short": "bg",
+          "properties": [
+            "backgroundColor"
+          ],
+          "domains": [
+            "colors"
+          ],
+          "family": "colors",
+          "keywords": {
+            "current": "currentColor",
+            "inherit": "inherit",
+            "transparent": "transparent"
+          }
+        }
+      ],
+      "keywords": {
+        "current": "currentColor",
+        "inherit": "inherit",
+        "transparent": "transparent"
+      },
+      "domains": [
+        "colors"
+      ],
+      "family": "colors",
+      "kind": "colour",
+      "owner": "colors"
+    },
+    "backgroundImage": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [
+        "effects.gradient"
+      ],
+      "family": null,
+      "kind": "gradient",
+      "owner": "effects",
+      "list": true
+    },
+    "blockSize": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "borderBlockColor": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "colour",
+      "owner": "core"
+    },
+    "borderBlockEndColor": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "colour",
+      "owner": "core"
+    },
+    "borderBlockEndWidth": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "borderBlockStartColor": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "colour",
+      "owner": "core"
+    },
+    "borderBlockStartWidth": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "borderBlockWidth": {
+      "shorts": [
+        {
+          "short": "border-y",
+          "properties": [
+            "borderBlockWidth"
+          ],
+          "domains": [
+            "borders.width"
+          ],
+          "family": "borders",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "borders.width"
+      ],
+      "family": "borders",
+      "kind": "length",
+      "owner": "borders"
+    },
+    "borderBottomColor": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "colour",
+      "owner": "core"
+    },
+    "borderBottomLeftRadius": {
+      "shorts": [
+        {
+          "short": "rounded-bl",
+          "properties": [
+            "borderBottomLeftRadius"
+          ],
+          "domains": [
+            "borders.radius"
+          ],
+          "family": "radii",
+          "keywords": {
+            "full": "9999px",
+            "none": "0"
+          }
+        },
+        {
+          "short": "rounded-b",
+          "properties": [
+            "borderBottomLeftRadius",
+            "borderBottomRightRadius"
+          ],
+          "domains": [
+            "borders.radius"
+          ],
+          "family": "radii",
+          "keywords": {
+            "full": "9999px",
+            "none": "0"
+          }
+        }
+      ],
+      "keywords": {
+        "full": "9999px",
+        "none": "0"
+      },
+      "domains": [
+        "borders.radius"
+      ],
+      "family": "radii",
+      "kind": "length",
+      "owner": "borders"
+    },
+    "borderBottomRightRadius": {
+      "shorts": [
+        {
+          "short": "rounded-br",
+          "properties": [
+            "borderBottomRightRadius"
+          ],
+          "domains": [
+            "borders.radius"
+          ],
+          "family": "radii",
+          "keywords": {
+            "full": "9999px",
+            "none": "0"
+          }
+        }
+      ],
+      "keywords": {
+        "full": "9999px",
+        "none": "0"
+      },
+      "domains": [
+        "borders.radius"
+      ],
+      "family": "radii",
+      "kind": "length",
+      "owner": "borders"
+    },
+    "borderBottomWidth": {
+      "shorts": [
+        {
+          "short": "border-b",
+          "properties": [
+            "borderBottomWidth"
+          ],
+          "domains": [
+            "borders.width"
+          ],
+          "family": "borders",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "borders.width"
+      ],
+      "family": "borders",
+      "kind": "length",
+      "owner": "borders"
+    },
+    "borderColor": {
+      "shorts": [
+        {
+          "short": "border",
+          "properties": [
+            "borderColor"
+          ],
+          "domains": [
+            "colors"
+          ],
+          "family": "colors",
+          "keywords": {
+            "current": "currentColor",
+            "inherit": "inherit",
+            "transparent": "transparent"
+          }
+        }
+      ],
+      "keywords": {
+        "current": "currentColor",
+        "inherit": "inherit",
+        "transparent": "transparent"
+      },
+      "domains": [
+        "colors"
+      ],
+      "family": "colors",
+      "kind": "colour",
+      "owner": "borders"
+    },
+    "borderEndEndRadius": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "borderEndStartRadius": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "borderInlineColor": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "colour",
+      "owner": "core"
+    },
+    "borderInlineEndColor": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "colour",
+      "owner": "core"
+    },
+    "borderInlineEndWidth": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "borderInlineStartColor": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "colour",
+      "owner": "core"
+    },
+    "borderInlineStartWidth": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "borderInlineWidth": {
+      "shorts": [
+        {
+          "short": "border-x",
+          "properties": [
+            "borderInlineWidth"
+          ],
+          "domains": [
+            "borders.width"
+          ],
+          "family": "borders",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "borders.width"
+      ],
+      "family": "borders",
+      "kind": "length",
+      "owner": "borders"
+    },
+    "borderLeftColor": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "colour",
+      "owner": "core"
+    },
+    "borderLeftWidth": {
+      "shorts": [
+        {
+          "short": "border-l",
+          "properties": [
+            "borderLeftWidth"
+          ],
+          "domains": [
+            "borders.width"
+          ],
+          "family": "borders",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "borders.width"
+      ],
+      "family": "borders",
+      "kind": "length",
+      "owner": "borders"
+    },
+    "borderRadius": {
+      "shorts": [
+        {
+          "short": "rounded",
+          "properties": [
+            "borderRadius"
+          ],
+          "domains": [
+            "borders.radius"
+          ],
+          "family": "radii",
+          "keywords": {
+            "full": "9999px",
+            "none": "0"
+          }
+        }
+      ],
+      "keywords": {
+        "full": "9999px",
+        "none": "0"
+      },
+      "domains": [
+        "borders.radius"
+      ],
+      "family": "radii",
+      "kind": "length",
+      "owner": "borders"
+    },
+    "borderRightColor": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "colour",
+      "owner": "core"
+    },
+    "borderRightWidth": {
+      "shorts": [
+        {
+          "short": "border-r",
+          "properties": [
+            "borderRightWidth"
+          ],
+          "domains": [
+            "borders.width"
+          ],
+          "family": "borders",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "borders.width"
+      ],
+      "family": "borders",
+      "kind": "length",
+      "owner": "borders"
+    },
+    "borderStartEndRadius": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "borderStartStartRadius": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "borderStyle": {
+      "shorts": [],
+      "keywords": {
+        "border-dashed": "dashed",
+        "border-dotted": "dotted",
+        "border-none": "none",
+        "border-solid": "solid"
+      },
+      "domains": [
+        "borders.style"
+      ],
+      "family": "borders",
+      "kind": "strokeStyle",
+      "owner": "borders"
+    },
+    "borderTopColor": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "colour",
+      "owner": "core"
+    },
+    "borderTopLeftRadius": {
+      "shorts": [
+        {
+          "short": "rounded-tl",
+          "properties": [
+            "borderTopLeftRadius"
+          ],
+          "domains": [
+            "borders.radius"
+          ],
+          "family": "radii",
+          "keywords": {
+            "full": "9999px",
+            "none": "0"
+          }
+        },
+        {
+          "short": "rounded-t",
+          "properties": [
+            "borderTopLeftRadius",
+            "borderTopRightRadius"
+          ],
+          "domains": [
+            "borders.radius"
+          ],
+          "family": "radii",
+          "keywords": {
+            "full": "9999px",
+            "none": "0"
+          }
+        },
+        {
+          "short": "rounded-l",
+          "properties": [
+            "borderTopLeftRadius",
+            "borderBottomLeftRadius"
+          ],
+          "domains": [
+            "borders.radius"
+          ],
+          "family": "radii",
+          "keywords": {
+            "full": "9999px",
+            "none": "0"
+          }
+        }
+      ],
+      "keywords": {
+        "full": "9999px",
+        "none": "0"
+      },
+      "domains": [
+        "borders.radius"
+      ],
+      "family": "radii",
+      "kind": "length",
+      "owner": "borders"
+    },
+    "borderTopRightRadius": {
+      "shorts": [
+        {
+          "short": "rounded-tr",
+          "properties": [
+            "borderTopRightRadius"
+          ],
+          "domains": [
+            "borders.radius"
+          ],
+          "family": "radii",
+          "keywords": {
+            "full": "9999px",
+            "none": "0"
+          }
+        },
+        {
+          "short": "rounded-r",
+          "properties": [
+            "borderTopRightRadius",
+            "borderBottomRightRadius"
+          ],
+          "domains": [
+            "borders.radius"
+          ],
+          "family": "radii",
+          "keywords": {
+            "full": "9999px",
+            "none": "0"
+          }
+        }
+      ],
+      "keywords": {
+        "full": "9999px",
+        "none": "0"
+      },
+      "domains": [
+        "borders.radius"
+      ],
+      "family": "radii",
+      "kind": "length",
+      "owner": "borders"
+    },
+    "borderTopWidth": {
+      "shorts": [
+        {
+          "short": "border-t",
+          "properties": [
+            "borderTopWidth"
+          ],
+          "domains": [
+            "borders.width"
+          ],
+          "family": "borders",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "borders.width"
+      ],
+      "family": "borders",
+      "kind": "length",
+      "owner": "borders"
+    },
+    "borderWidth": {
+      "shorts": [
+        {
+          "short": "border",
+          "properties": [
+            "borderWidth"
+          ],
+          "domains": [
+            "borders.width"
+          ],
+          "family": "borders",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "borders.width"
+      ],
+      "family": "borders",
+      "kind": "length",
+      "owner": "borders"
+    },
+    "bottom": {
+      "shorts": [
+        {
+          "short": "bottom",
+          "properties": [
+            "bottom"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "layout",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "layout",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "boxShadow": {
+      "shorts": [
+        {
+          "short": "shadow",
+          "properties": [
+            "boxShadow"
+          ],
+          "domains": [
+            "effects.shadow"
+          ],
+          "family": "shadows",
+          "keywords": {
+            "none": "none"
+          }
+        }
+      ],
+      "keywords": {
+        "none": "none"
+      },
+      "domains": [
+        "effects.shadow"
+      ],
+      "family": "shadows",
+      "kind": "shadow",
+      "owner": "effects",
+      "list": true
+    },
+    "caretColor": {
+      "shorts": [
+        {
+          "short": "caret",
+          "properties": [
+            "caretColor"
+          ],
+          "domains": [
+            "colors"
+          ],
+          "family": "colors",
+          "keywords": {
+            "current": "currentColor",
+            "inherit": "inherit",
+            "transparent": "transparent"
+          }
+        }
+      ],
+      "keywords": {
+        "current": "currentColor",
+        "inherit": "inherit",
+        "transparent": "transparent"
+      },
+      "domains": [
+        "colors"
+      ],
+      "family": "colors",
+      "kind": "colour",
+      "owner": "colors"
+    },
+    "color": {
+      "shorts": [
+        {
+          "short": "text",
+          "properties": [
+            "color"
+          ],
+          "domains": [
+            "colors"
+          ],
+          "family": "colors",
+          "keywords": {
+            "current": "currentColor",
+            "inherit": "inherit",
+            "transparent": "transparent"
+          }
+        }
+      ],
+      "keywords": {
+        "current": "currentColor",
+        "inherit": "inherit",
+        "transparent": "transparent"
+      },
+      "domains": [
+        "colors"
+      ],
+      "family": "colors",
+      "kind": "colour",
+      "owner": "colors"
+    },
+    "columnGap": {
+      "shorts": [
+        {
+          "short": "gap-x",
+          "properties": [
+            "columnGap"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "columnRuleColor": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "colour",
+      "owner": "core"
+    },
+    "columnWidth": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "cursor": {
+      "shorts": [
+        {
+          "short": "cursor",
+          "properties": [
+            "cursor"
+          ],
+          "domains": [],
+          "family": "interaction",
+          "keywords": {
+            "default": "default",
+            "not-allowed": "not-allowed",
+            "pointer": "pointer"
+          }
+        }
+      ],
+      "keywords": {
+        "default": "default",
+        "not-allowed": "not-allowed",
+        "pointer": "pointer"
+      },
+      "domains": [],
+      "family": "interaction",
+      "kind": null,
+      "owner": "core"
+    },
+    "display": {
+      "shorts": [],
+      "keywords": {
+        "block": "block",
+        "contents": "contents",
+        "flex": "flex",
+        "grid": "grid",
+        "hidden": "none",
+        "inline": "inline",
+        "inline-block": "inline-block",
+        "inline-flex": "inline-flex",
+        "inline-grid": "inline-grid"
+      },
+      "domains": [],
+      "family": "layout",
+      "kind": null,
+      "owner": "core"
+    },
+    "fill": {
+      "shorts": [
+        {
+          "short": "fill",
+          "properties": [
+            "fill"
+          ],
+          "domains": [
+            "colors"
+          ],
+          "family": "colors",
+          "keywords": {
+            "current": "currentColor",
+            "inherit": "inherit",
+            "transparent": "transparent"
+          }
+        }
+      ],
+      "keywords": {
+        "current": "currentColor",
+        "inherit": "inherit",
+        "transparent": "transparent"
+      },
+      "domains": [
+        "colors"
+      ],
+      "family": "colors",
+      "kind": "colour",
+      "owner": "colors"
+    },
+    "filter": {
+      "shorts": [
+        {
+          "short": "drop-shadow",
+          "properties": [
+            "filter"
+          ],
+          "domains": [
+            "effects.shadow"
+          ],
+          "family": "shadows",
+          "keywords": {},
+          "wrap": "drop-shadow"
+        },
+        {
+          "short": "blur",
+          "properties": [
+            "filter"
+          ],
+          "domains": [
+            "effects.blur"
+          ],
+          "family": "filters",
+          "keywords": {},
+          "wrap": "blur"
+        }
+      ],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": null,
+      "owner": "effects"
+    },
+    "flex": {
+      "shorts": [],
+      "keywords": {
+        "flex-1": "1 1 0%",
+        "flex-auto": "1 1 auto",
+        "flex-none": "none"
+      },
+      "domains": [],
+      "family": "layout",
+      "kind": null,
+      "owner": "core"
+    },
+    "flexBasis": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "flexDirection": {
+      "shorts": [],
+      "keywords": {
+        "flex-col": "column",
+        "flex-col-reverse": "column-reverse",
+        "flex-row": "row",
+        "flex-row-reverse": "row-reverse"
+      },
+      "domains": [],
+      "family": "layout",
+      "kind": null,
+      "owner": "core"
+    },
+    "flexGrow": {
+      "shorts": [],
+      "keywords": {
+        "grow": "1"
+      },
+      "domains": [],
+      "family": "layout",
+      "kind": "number",
+      "owner": "core"
+    },
+    "flexShrink": {
+      "shorts": [],
+      "keywords": {
+        "shrink-0": "0"
+      },
+      "domains": [],
+      "family": "layout",
+      "kind": "number",
+      "owner": "core"
+    },
+    "flexWrap": {
+      "shorts": [],
+      "keywords": {
+        "flex-nowrap": "nowrap",
+        "flex-wrap": "wrap"
+      },
+      "domains": [],
+      "family": "layout",
+      "kind": null,
+      "owner": "core"
+    },
+    "fontFamily": {
+      "shorts": [
+        {
+          "short": "font",
+          "properties": [
+            "fontFamily"
+          ],
+          "domains": [
+            "typography.fontFamily"
+          ],
+          "family": "typography",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "typography.fontFamily"
+      ],
+      "family": "typography",
+      "kind": "fontFamily",
+      "owner": "typography"
+    },
+    "fontSize": {
+      "shorts": [
+        {
+          "short": "text",
+          "properties": [
+            "fontSize"
+          ],
+          "domains": [
+            "typography.fontSize"
+          ],
+          "family": "typography",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "typography.fontSize"
+      ],
+      "family": "typography",
+      "kind": "length",
+      "owner": "typography"
+    },
+    "fontStyle": {
+      "shorts": [],
+      "keywords": {
+        "italic": "italic",
+        "not-italic": "normal"
+      },
+      "domains": [],
+      "family": "typography",
+      "kind": null,
+      "owner": "typography"
+    },
+    "fontWeight": {
+      "shorts": [
+        {
+          "short": "font",
+          "properties": [
+            "fontWeight"
+          ],
+          "domains": [
+            "typography.fontWeight"
+          ],
+          "family": "typography",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "typography.fontWeight"
+      ],
+      "family": "typography",
+      "kind": "fontWeight",
+      "owner": "typography"
+    },
+    "gap": {
+      "shorts": [
+        {
+          "short": "gap",
+          "properties": [
+            "gap"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "height": {
+      "shorts": [
+        {
+          "short": "h",
+          "properties": [
+            "height"
+          ],
+          "domains": [
+            "layout.sizes",
+            "layout.spacing"
+          ],
+          "family": "sizing",
+          "keywords": {
+            "auto": "auto",
+            "fit": "fit-content",
+            "full": "100%",
+            "max": "max-content",
+            "min": "min-content",
+            "screen": "100vh"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto",
+        "fit": "fit-content",
+        "full": "100%",
+        "max": "max-content",
+        "min": "min-content",
+        "screen": "100vh"
+      },
+      "domains": [
+        "layout.sizes",
+        "layout.spacing"
+      ],
+      "family": "sizing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "inlineSize": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "inset": {
+      "shorts": [
+        {
+          "short": "inset",
+          "properties": [
+            "inset"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "layout",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "layout",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "insetBlock": {
+      "shorts": [
+        {
+          "short": "inset-y",
+          "properties": [
+            "insetBlock"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "layout",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "layout",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "insetBlockEnd": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "insetBlockStart": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "insetInline": {
+      "shorts": [
+        {
+          "short": "inset-x",
+          "properties": [
+            "insetInline"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "layout",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "layout",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "insetInlineEnd": {
+      "shorts": [
+        {
+          "short": "end",
+          "properties": [
+            "insetInlineEnd"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "layout",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "layout",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "insetInlineStart": {
+      "shorts": [
+        {
+          "short": "start",
+          "properties": [
+            "insetInlineStart"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "layout",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "layout",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "justifyContent": {
+      "shorts": [],
+      "keywords": {
+        "justify-around": "space-around",
+        "justify-between": "space-between",
+        "justify-center": "center",
+        "justify-end": "flex-end",
+        "justify-evenly": "space-evenly",
+        "justify-start": "flex-start"
+      },
+      "domains": [],
+      "family": "layout",
+      "kind": null,
+      "owner": "core"
+    },
+    "left": {
+      "shorts": [
+        {
+          "short": "left",
+          "properties": [
+            "left"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "layout",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "layout",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "letterSpacing": {
+      "shorts": [
+        {
+          "short": "tracking",
+          "properties": [
+            "letterSpacing"
+          ],
+          "domains": [
+            "typography.letterSpacing"
+          ],
+          "family": "typography",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "typography.letterSpacing"
+      ],
+      "family": "typography",
+      "kind": "length",
+      "owner": "typography",
+      "negative": true
+    },
+    "lineHeight": {
+      "shorts": [
+        {
+          "short": "leading",
+          "properties": [
+            "lineHeight"
+          ],
+          "domains": [
+            "typography.lineHeight"
+          ],
+          "family": "typography",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "typography.lineHeight"
+      ],
+      "family": "typography",
+      "kind": "lineHeight",
+      "owner": "typography"
+    },
+    "margin": {
+      "shorts": [
+        {
+          "short": "m",
+          "properties": [
+            "margin"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "marginBlock": {
+      "shorts": [
+        {
+          "short": "my",
+          "properties": [
+            "marginBlock"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "marginBlockEnd": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "marginBlockStart": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "marginBottom": {
+      "shorts": [
+        {
+          "short": "mb",
+          "properties": [
+            "marginBottom"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "marginInline": {
+      "shorts": [
+        {
+          "short": "mx",
+          "properties": [
+            "marginInline"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "marginInlineEnd": {
+      "shorts": [
+        {
+          "short": "me",
+          "properties": [
+            "marginInlineEnd"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "marginInlineStart": {
+      "shorts": [
+        {
+          "short": "ms",
+          "properties": [
+            "marginInlineStart"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "marginLeft": {
+      "shorts": [
+        {
+          "short": "ml",
+          "properties": [
+            "marginLeft"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "marginRight": {
+      "shorts": [
+        {
+          "short": "mr",
+          "properties": [
+            "marginRight"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "marginTop": {
+      "shorts": [
+        {
+          "short": "mt",
+          "properties": [
+            "marginTop"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "maxBlockSize": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "maxHeight": {
+      "shorts": [
+        {
+          "short": "max-h",
+          "properties": [
+            "maxHeight"
+          ],
+          "domains": [
+            "layout.sizes",
+            "layout.spacing"
+          ],
+          "family": "sizing",
+          "keywords": {
+            "fit": "fit-content",
+            "full": "100%",
+            "max": "max-content",
+            "min": "min-content",
+            "none": "none",
+            "screen": "100vh"
+          }
+        }
+      ],
+      "keywords": {
+        "fit": "fit-content",
+        "full": "100%",
+        "max": "max-content",
+        "min": "min-content",
+        "none": "none",
+        "screen": "100vh"
+      },
+      "domains": [
+        "layout.sizes",
+        "layout.spacing"
+      ],
+      "family": "sizing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "maxInlineSize": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "maxWidth": {
+      "shorts": [
+        {
+          "short": "max-w",
+          "properties": [
+            "maxWidth"
+          ],
+          "domains": [
+            "layout.sizes",
+            "layout.spacing"
+          ],
+          "family": "sizing",
+          "keywords": {
+            "fit": "fit-content",
+            "full": "100%",
+            "max": "max-content",
+            "min": "min-content",
+            "none": "none",
+            "screen": "100vw"
+          }
+        }
+      ],
+      "keywords": {
+        "fit": "fit-content",
+        "full": "100%",
+        "max": "max-content",
+        "min": "min-content",
+        "none": "none",
+        "screen": "100vw"
+      },
+      "domains": [
+        "layout.sizes",
+        "layout.spacing"
+      ],
+      "family": "sizing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "minBlockSize": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "minHeight": {
+      "shorts": [
+        {
+          "short": "min-h",
+          "properties": [
+            "minHeight"
+          ],
+          "domains": [
+            "layout.sizes",
+            "layout.spacing"
+          ],
+          "family": "sizing",
+          "keywords": {
+            "auto": "auto",
+            "fit": "fit-content",
+            "full": "100%",
+            "max": "max-content",
+            "min": "min-content",
+            "screen": "100vh"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto",
+        "fit": "fit-content",
+        "full": "100%",
+        "max": "max-content",
+        "min": "min-content",
+        "screen": "100vh"
+      },
+      "domains": [
+        "layout.sizes",
+        "layout.spacing"
+      ],
+      "family": "sizing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "minInlineSize": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "minWidth": {
+      "shorts": [
+        {
+          "short": "min-w",
+          "properties": [
+            "minWidth"
+          ],
+          "domains": [
+            "layout.sizes",
+            "layout.spacing"
+          ],
+          "family": "sizing",
+          "keywords": {
+            "auto": "auto",
+            "fit": "fit-content",
+            "full": "100%",
+            "max": "max-content",
+            "min": "min-content",
+            "screen": "100vw"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto",
+        "fit": "fit-content",
+        "full": "100%",
+        "max": "max-content",
+        "min": "min-content",
+        "screen": "100vw"
+      },
+      "domains": [
+        "layout.sizes",
+        "layout.spacing"
+      ],
+      "family": "sizing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "objectFit": {
+      "shorts": [],
+      "keywords": {
+        "object-contain": "contain",
+        "object-cover": "cover",
+        "object-fill": "fill",
+        "object-none": "none",
+        "object-scale-down": "scale-down"
+      },
+      "domains": [],
+      "family": "layout",
+      "kind": null,
+      "owner": "core"
+    },
+    "opacity": {
+      "shorts": [
+        {
+          "short": "opacity",
+          "properties": [
+            "opacity"
+          ],
+          "domains": [
+            "effects.opacity"
+          ],
+          "family": "opacity",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "effects.opacity"
+      ],
+      "family": "opacity",
+      "kind": "opacity",
+      "owner": "effects"
+    },
+    "order": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "number",
+      "owner": "core"
+    },
+    "outlineColor": {
+      "shorts": [
+        {
+          "short": "outline",
+          "properties": [
+            "outlineColor"
+          ],
+          "domains": [
+            "colors"
+          ],
+          "family": "colors",
+          "keywords": {
+            "current": "currentColor",
+            "inherit": "inherit",
+            "transparent": "transparent"
+          }
+        }
+      ],
+      "keywords": {
+        "current": "currentColor",
+        "inherit": "inherit",
+        "transparent": "transparent"
+      },
+      "domains": [
+        "colors"
+      ],
+      "family": "colors",
+      "kind": "colour",
+      "owner": "borders"
+    },
+    "outlineOffset": {
+      "shorts": [
+        {
+          "short": "outline-offset",
+          "properties": [
+            "outlineOffset"
+          ],
+          "domains": [
+            "borders.offset"
+          ],
+          "family": "borders",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "borders.offset"
+      ],
+      "family": "borders",
+      "kind": "length",
+      "owner": "borders",
+      "negative": true,
+      "bare": "px"
+    },
+    "outlineStyle": {
+      "shorts": [],
+      "keywords": {
+        "outline-dashed": "dashed",
+        "outline-dotted": "dotted",
+        "outline-double": "double",
+        "outline-none": "none",
+        "outline-solid": "solid"
+      },
+      "domains": [
+        "borders.style"
+      ],
+      "family": "borders",
+      "kind": "strokeStyle",
+      "owner": "borders"
+    },
+    "outlineWidth": {
+      "shorts": [
+        {
+          "short": "outline",
+          "properties": [
+            "outlineWidth"
+          ],
+          "domains": [
+            "borders.width"
+          ],
+          "family": "borders",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "borders.width"
+      ],
+      "family": "borders",
+      "kind": "length",
+      "owner": "borders",
+      "bare": "px",
+      "implies": {
+        "outlineStyle": "solid"
+      }
+    },
+    "overflow": {
+      "shorts": [
+        {
+          "short": "overflow",
+          "properties": [
+            "overflow"
+          ],
+          "domains": [],
+          "family": "layout",
+          "keywords": {
+            "auto": "auto",
+            "clip": "clip",
+            "hidden": "hidden",
+            "scroll": "scroll",
+            "visible": "visible"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto",
+        "clip": "clip",
+        "hidden": "hidden",
+        "scroll": "scroll",
+        "visible": "visible"
+      },
+      "domains": [],
+      "family": "layout",
+      "kind": null,
+      "owner": "core"
+    },
+    "overflowX": {
+      "shorts": [
+        {
+          "short": "overflow-x",
+          "properties": [
+            "overflowX"
+          ],
+          "domains": [],
+          "family": "layout",
+          "keywords": {
+            "auto": "auto",
+            "clip": "clip",
+            "hidden": "hidden",
+            "scroll": "scroll",
+            "visible": "visible"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto",
+        "clip": "clip",
+        "hidden": "hidden",
+        "scroll": "scroll",
+        "visible": "visible"
+      },
+      "domains": [],
+      "family": "layout",
+      "kind": null,
+      "owner": "core"
+    },
+    "overflowY": {
+      "shorts": [
+        {
+          "short": "overflow-y",
+          "properties": [
+            "overflowY"
+          ],
+          "domains": [],
+          "family": "layout",
+          "keywords": {
+            "auto": "auto",
+            "clip": "clip",
+            "hidden": "hidden",
+            "scroll": "scroll",
+            "visible": "visible"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto",
+        "clip": "clip",
+        "hidden": "hidden",
+        "scroll": "scroll",
+        "visible": "visible"
+      },
+      "domains": [],
+      "family": "layout",
+      "kind": null,
+      "owner": "core"
+    },
+    "padding": {
+      "shorts": [
+        {
+          "short": "p",
+          "properties": [
+            "padding"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "paddingBlock": {
+      "shorts": [
+        {
+          "short": "py",
+          "properties": [
+            "paddingBlock"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "paddingBlockEnd": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "paddingBlockStart": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "paddingBottom": {
+      "shorts": [
+        {
+          "short": "pb",
+          "properties": [
+            "paddingBottom"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "paddingInline": {
+      "shorts": [
+        {
+          "short": "px",
+          "properties": [
+            "paddingInline"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "paddingInlineEnd": {
+      "shorts": [
+        {
+          "short": "pe",
+          "properties": [
+            "paddingInlineEnd"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "paddingInlineStart": {
+      "shorts": [
+        {
+          "short": "ps",
+          "properties": [
+            "paddingInlineStart"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "paddingLeft": {
+      "shorts": [
+        {
+          "short": "pl",
+          "properties": [
+            "paddingLeft"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "paddingRight": {
+      "shorts": [
+        {
+          "short": "pr",
+          "properties": [
+            "paddingRight"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "paddingTop": {
+      "shorts": [
+        {
+          "short": "pt",
+          "properties": [
+            "paddingTop"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "pointerEvents": {
+      "shorts": [
+        {
+          "short": "pointer-events",
+          "properties": [
+            "pointerEvents"
+          ],
+          "domains": [],
+          "family": "interaction",
+          "keywords": {
+            "auto": "auto",
+            "none": "none"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto",
+        "none": "none"
+      },
+      "domains": [],
+      "family": "interaction",
+      "kind": null,
+      "owner": "core"
+    },
+    "position": {
+      "shorts": [],
+      "keywords": {
+        "absolute": "absolute",
+        "fixed": "fixed",
+        "relative": "relative",
+        "static": "static",
+        "sticky": "sticky"
+      },
+      "domains": [],
+      "family": "layout",
+      "kind": null,
+      "owner": "core"
+    },
+    "right": {
+      "shorts": [
+        {
+          "short": "right",
+          "properties": [
+            "right"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "layout",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "layout",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "rowGap": {
+      "shorts": [
+        {
+          "short": "gap-y",
+          "properties": [
+            "rowGap"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "spacing",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "spacing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "scrollMargin": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollMarginBlock": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollMarginBlockEnd": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollMarginBlockStart": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollMarginBottom": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollMarginInline": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollMarginInlineEnd": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollMarginInlineStart": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollMarginLeft": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollMarginRight": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollMarginTop": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollPadding": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollPaddingBlock": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollPaddingBlockEnd": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollPaddingBlockStart": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollPaddingBottom": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollPaddingInline": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollPaddingInlineEnd": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollPaddingInlineStart": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollPaddingLeft": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollPaddingRight": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "scrollPaddingTop": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "stroke": {
+      "shorts": [
+        {
+          "short": "stroke",
+          "properties": [
+            "stroke"
+          ],
+          "domains": [
+            "colors"
+          ],
+          "family": "colors",
+          "keywords": {
+            "current": "currentColor",
+            "inherit": "inherit",
+            "transparent": "transparent"
+          }
+        }
+      ],
+      "keywords": {
+        "current": "currentColor",
+        "inherit": "inherit",
+        "transparent": "transparent"
+      },
+      "domains": [
+        "colors"
+      ],
+      "family": "colors",
+      "kind": "colour",
+      "owner": "colors"
+    },
+    "textAlign": {
+      "shorts": [],
+      "keywords": {
+        "text-center": "center",
+        "text-end": "end",
+        "text-justify": "justify",
+        "text-left": "left",
+        "text-right": "right",
+        "text-start": "start"
+      },
+      "domains": [],
+      "family": "typography",
+      "kind": null,
+      "owner": "typography"
+    },
+    "textDecorationColor": {
+      "shorts": [
+        {
+          "short": "decoration",
+          "properties": [
+            "textDecorationColor"
+          ],
+          "domains": [
+            "colors"
+          ],
+          "family": "colors",
+          "keywords": {
+            "current": "currentColor",
+            "inherit": "inherit",
+            "transparent": "transparent"
+          }
+        }
+      ],
+      "keywords": {
+        "current": "currentColor",
+        "inherit": "inherit",
+        "transparent": "transparent"
+      },
+      "domains": [
+        "colors"
+      ],
+      "family": "colors",
+      "kind": "colour",
+      "owner": "typography"
+    },
+    "textDecorationLine": {
+      "shorts": [],
+      "keywords": {
+        "line-through": "line-through",
+        "no-underline": "none",
+        "overline": "overline",
+        "underline": "underline"
+      },
+      "domains": [],
+      "family": "typography",
+      "kind": null,
+      "owner": "typography"
+    },
+    "textDecorationThickness": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "textEmphasisColor": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "colour",
+      "owner": "core"
+    },
+    "textIndent": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "textShadow": {
+      "shorts": [
+        {
+          "short": "text-shadow",
+          "properties": [
+            "textShadow"
+          ],
+          "domains": [
+            "effects.shadow"
+          ],
+          "family": "shadows",
+          "keywords": {
+            "none": "none"
+          }
+        }
+      ],
+      "keywords": {
+        "none": "none"
+      },
+      "domains": [
+        "effects.shadow"
+      ],
+      "family": "shadows",
+      "kind": "shadow",
+      "owner": "effects",
+      "list": true
+    },
+    "textTransform": {
+      "shorts": [],
+      "keywords": {
+        "capitalize": "capitalize",
+        "lowercase": "lowercase",
+        "normal-case": "none",
+        "uppercase": "uppercase"
+      },
+      "domains": [
+        "typography.textTransform"
+      ],
+      "family": "typography",
+      "kind": "textTransform",
+      "owner": "typography"
+    },
+    "textUnderlineOffset": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "length",
+      "owner": "core"
+    },
+    "top": {
+      "shorts": [
+        {
+          "short": "top",
+          "properties": [
+            "top"
+          ],
+          "domains": [
+            "layout.spacing"
+          ],
+          "family": "layout",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "layout.spacing"
+      ],
+      "family": "layout",
+      "kind": "length",
+      "owner": "layout",
+      "negative": true
+    },
+    "transition": {
+      "shorts": [
+        {
+          "short": "transition",
+          "properties": [
+            "transition"
+          ],
+          "domains": [
+            "animation.transitions"
+          ],
+          "family": "motion",
+          "keywords": {
+            "none": "none"
+          }
+        }
+      ],
+      "keywords": {
+        "none": "none"
+      },
+      "domains": [
+        "animation.transitions"
+      ],
+      "family": "motion",
+      "kind": "transition",
+      "owner": "animation",
+      "list": true
+    },
+    "transitionDelay": {
+      "shorts": [
+        {
+          "short": "delay",
+          "properties": [
+            "transitionDelay"
+          ],
+          "domains": [
+            "animation.delay"
+          ],
+          "family": "motion",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "animation.delay"
+      ],
+      "family": "motion",
+      "kind": "time",
+      "owner": "animation"
+    },
+    "transitionDuration": {
+      "shorts": [
+        {
+          "short": "duration",
+          "properties": [
+            "transitionDuration"
+          ],
+          "domains": [
+            "animation.duration"
+          ],
+          "family": "motion",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "animation.duration"
+      ],
+      "family": "motion",
+      "kind": "time",
+      "owner": "animation"
+    },
+    "transitionProperty": {
+      "shorts": [],
+      "keywords": {},
+      "domains": [],
+      "family": null,
+      "kind": "string",
+      "owner": "animation"
+    },
+    "transitionTimingFunction": {
+      "shorts": [
+        {
+          "short": "ease",
+          "properties": [
+            "transitionTimingFunction"
+          ],
+          "domains": [
+            "animation.easing"
+          ],
+          "family": "motion",
+          "keywords": {}
+        }
+      ],
+      "keywords": {},
+      "domains": [
+        "animation.easing"
+      ],
+      "family": "motion",
+      "kind": "easing",
+      "owner": "animation"
+    },
+    "userSelect": {
+      "shorts": [
+        {
+          "short": "select",
+          "properties": [
+            "userSelect"
+          ],
+          "domains": [],
+          "family": "interaction",
+          "keywords": {
+            "all": "all",
+            "none": "none",
+            "text": "text"
+          }
+        }
+      ],
+      "keywords": {
+        "all": "all",
+        "none": "none",
+        "text": "text"
+      },
+      "domains": [],
+      "family": "interaction",
+      "kind": null,
+      "owner": "core"
+    },
+    "visibility": {
+      "shorts": [],
+      "keywords": {
+        "collapse": "collapse",
+        "invisible": "hidden",
+        "visible": "visible"
+      },
+      "domains": [],
+      "family": "layout",
+      "kind": null,
+      "owner": "core"
+    },
+    "whiteSpace": {
+      "shorts": [],
+      "keywords": {
+        "whitespace-break-spaces": "break-spaces",
+        "whitespace-normal": "normal",
+        "whitespace-nowrap": "nowrap",
+        "whitespace-pre": "pre",
+        "whitespace-pre-line": "pre-line",
+        "whitespace-pre-wrap": "pre-wrap"
+      },
+      "domains": [],
+      "family": "typography",
+      "kind": null,
+      "owner": "typography"
+    },
+    "width": {
+      "shorts": [
+        {
+          "short": "w",
+          "properties": [
+            "width"
+          ],
+          "domains": [
+            "layout.sizes",
+            "layout.spacing"
+          ],
+          "family": "sizing",
+          "keywords": {
+            "1-2": "50%",
+            "1-3": "33.333333%",
+            "1-4": "25%",
+            "2-3": "66.666667%",
+            "3-4": "75%",
+            "auto": "auto",
+            "fit": "fit-content",
+            "full": "100%",
+            "max": "max-content",
+            "min": "min-content",
+            "screen": "100vw"
+          }
+        },
+        {
+          "short": "size",
+          "properties": [
+            "width",
+            "height"
+          ],
+          "domains": [
+            "layout.sizes",
+            "layout.spacing"
+          ],
+          "family": "sizing",
+          "keywords": {
+            "auto": "auto",
+            "fit": "fit-content",
+            "full": "100%",
+            "max": "max-content",
+            "min": "min-content"
+          }
+        }
+      ],
+      "keywords": {
+        "1-2": "50%",
+        "1-3": "33.333333%",
+        "1-4": "25%",
+        "2-3": "66.666667%",
+        "3-4": "75%",
+        "auto": "auto",
+        "fit": "fit-content",
+        "full": "100%",
+        "max": "max-content",
+        "min": "min-content",
+        "screen": "100vw"
+      },
+      "domains": [
+        "layout.sizes",
+        "layout.spacing"
+      ],
+      "family": "sizing",
+      "kind": "length",
+      "owner": "layout"
+    },
+    "zIndex": {
+      "shorts": [
+        {
+          "short": "z",
+          "properties": [
+            "zIndex"
+          ],
+          "domains": [
+            "effects.zIndex"
+          ],
+          "family": "layout",
+          "keywords": {
+            "auto": "auto"
+          }
+        }
+      ],
+      "keywords": {
+        "auto": "auto"
+      },
+      "domains": [
+        "effects.zIndex"
+      ],
+      "family": "layout",
+      "kind": "integer",
+      "owner": "effects",
+      "negative": true
+    }
+  }
+}

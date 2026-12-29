@@ -621,6 +621,7 @@ export const VALUE_DOCS: readonly ValueSetDoc[] = [
       "utilities.layout.env",
       "utilities.radii.env",
       "utilities.shadows.env",
+      "utilities.filters.env",
       "utilities.opacity.env",
       "utilities.motion.env",
       "utilities.interaction.env",

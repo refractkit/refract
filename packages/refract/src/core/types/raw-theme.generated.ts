@@ -7430,6 +7430,7 @@ export type Utilities = true | {
   typography?: true | null | UtilityFamily;
   borders?: true | null | UtilityFamily;
   shadows?: true | null | UtilityFamily;
+  filters?: true | null | UtilityFamily;
   opacity?: true | null | UtilityFamily;
   motion?: true | null | UtilityFamily;
   sizing?: true | null | UtilityFamily;
@@ -9133,6 +9134,7 @@ export type UtilitiesPartial = true | {
   typography?: true | null | UtilityFamilyPartial;
   borders?: true | null | UtilityFamilyPartial;
   shadows?: true | null | UtilityFamilyPartial;
+  filters?: true | null | UtilityFamilyPartial;
   opacity?: true | null | UtilityFamilyPartial;
   motion?: true | null | UtilityFamilyPartial;
   sizing?: true | null | UtilityFamilyPartial;
