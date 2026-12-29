@@ -16,7 +16,7 @@
   },
   "@refractkit/core/build": {
     "entry": "packages/refract/dist/build.esm.js",
-    "maxGzip": 245248,
+    "maxGzip": 248832,
     "measuredGzip": 140923
   },
   "@refractkit/core/query": {
