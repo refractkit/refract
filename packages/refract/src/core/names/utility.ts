@@ -194,8 +194,8 @@ function valueName(v: UtilityValue, catalogue: CatalogueData, tokens: Iterable<s
 }
 
 // ADR 0002 decision 13, ADR 0006 decision 4, Q419
-/** What `utilities: true` asks of its starter families beyond the whole family: `hover` and `focusVisible` on the colours. */
-export const STARTER_SETTINGS: Readonly<Record<string, UtilityFamilyNames & { readonly states?: readonly string[] }>> = { colors: { states: ["hover", "focusVisible"] } };
+/** What `utilities: true` asks of its starter families: of the colours the `bg-`, `text-` and `border-` shorts, with `hover` and `focusVisible`; the other colour shorts come by listing `colors`. */
+export const STARTER_SETTINGS: Readonly<Record<string, UtilityFamilyNames & { readonly states?: readonly string[] }>> = { colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] } };
 /** A family as `utilities` writes it, the parts that choose names: `include` (a token list, or `{ properties, tokens }`) and `exclude`. */
 export interface UtilityFamilyNames {
   readonly include?: readonly string[] | { readonly properties?: readonly string[]; readonly tokens?: readonly string[] | Readonly<Record<string, readonly string[]>> };
@@ -273,9 +273,10 @@ export function utilityNames(utilities: unknown, catalogue: CatalogueData, token
     }
   }
   // a token named like a keyword of the same property, with the keyword's value, is one class reading the token: the keyword's entry goes (a different value, or another property, is a clash)
+  const words = names.filter((e) => e.keyword !== undefined);
   const gone = new Set(
     names.flatMap((e) => {
-      const k = e.token === undefined || e.negative ? undefined : names.find((x) => x.keyword !== undefined && x.property === e.property && x.value === e.value);
+      const k = e.token === undefined || e.negative ? undefined : words.find((x) => x.property === e.property && x.value === e.value);
       return k !== undefined && o.values?.get(e.token!) === keywordCss.get(`${k.property}|${k.value}`) ? [k] : [];
     }),
   );

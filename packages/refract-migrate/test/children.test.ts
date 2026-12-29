@@ -305,7 +305,8 @@ describe("4. utilities (Q1233)", () => {
     expect(u["colors"]).toEqual({ states: ["hover", "busy", "stateOpen"], env: ["print", "reduced-motion"], containers: true, include: { properties: ["bg", "text"] }, exclude: ["chart"] });
     expect(u["shadows"]).toEqual({ include: { properties: ["shadow"] } });
     expect(u["interaction"]).toBe(true);
-    expect(Object.keys(u).sort()).toEqual(["colors", "interaction", "shadows", "spacing"]);
+    expect(u["filters"]).toEqual({ include: { properties: ["blur"] } });
+    expect(Object.keys(u).sort()).toEqual(["colors", "filters", "interaction", "shadows", "spacing"]);
   });
 
   it("a 0.1 aria or data state reads the alias 220a writes, declared once; peer- and motion-safe are cut and listed", () => {
@@ -317,23 +318,23 @@ describe("4. utilities (Q1233)", () => {
     expect(r.items.find((i) => i.kind === "dropped" && i.what.includes("peer-focus"))!.entries).toEqual(["spacing: <was>-utilities-peer-focus-<family>-<value>"]);
   });
 
-  it("the class names are one rule with every family's name; blur is dropped; stack and the hover/md order are listed once", () => {
+  it("the class names are one rule with every family's name; no effects class is dropped; stack and the hover/md order are listed once", () => {
     const rule = r.items.find((i) => i.kind === "utility" && i.path === "utilities" && i.what.includes("named another way"))!;
     expect(rule.entries.some((e) => e.startsWith("spacing: ") && e.includes("padding-<token> → p-<token>"))).toBe(true);
     expect(rule.entries).toContain("<was>-utilities-<breakpoint>-<family>-<token> → <prefix>-<breakpoint>:<short>-<token>");
-    expect(r.items.find((i) => i.kind === "dropped" && i.path === "utilities.effects")?.what).toContain("blur");
+    expect(r.items.filter((i) => i.kind === "dropped" && i.path === "utilities.effects")).toEqual([]);
     expect(r.items.filter((i) => i.kind === "utility" && i.what.startsWith("stack: true"))).toHaveLength(1);
     expect(r.items.filter((i) => i.kind === "utility" && i.what.includes("hover: beats md:"))).toHaveLength(1);
     // the family-level include narrowed text only: 0.2 narrows the whole family, so the superset is written (no token narrowing) and the extra classes are listed (finding 8)
     expect(r.items.some((i) => i.kind === "utility" && i.entries.some((e) => e.includes("text: 0.1 made only ink, muted; 0.2 also makes every other token of the scale")))).toBe(true);
   });
 
-  it("the written theme builds; the build's not-yet warning for utilities is a check line of the report, and the names carry the real prefix", () => {
+  it("the written theme builds; the build's not-yet warning for a utility prefix is a check line of the report, and the names carry the real prefix", () => {
     const dir = project(["utilities.json"]);
     const out = run(dir, "utilities.json");
     ok(out);
     const its = itemsOf(out.stdout);
-    expect(its).toContainEqual(expect.objectContaining({ kind: "check", path: "utilities", what: expect.stringContaining("utilities is not supported yet") }));
+    expect(its).toContainEqual(expect.objectContaining({ kind: "check", path: "utilities.spacing", what: expect.stringContaining("mode and group- prefixes on utilities is not supported yet") }));
     const names = its.find((i) => i.kind === "utility" && i.path === "utilities" && i.what.includes("named another way"))!;
     // the rule is told once, with the real prefixes, and each category's names after it
     expect(names.entries.some((e) => e.startsWith("spacing: ") && e.includes("padding-<token> → p-<token>") && e.endsWith("(each as dt-utilities-<name> → acme-<new name>)"))).toBe(true);

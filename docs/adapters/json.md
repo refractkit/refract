@@ -45,7 +45,7 @@ What each holds:
 | `registry` | the query unit, the breakpoints, containers, states and axes, in the order the build uses them |
 | `fonts` | each font family with its faces |
 | `tokens` | every token, by its path in the theme (`"colors.brand"`, `"layout.spacing.sm"`) |
-| `rules` | every owner's rules (a component's parts, the globals) as data: conditions, declarations and the token each one reads, with no class names |
+| `rules` | every owner's rules (a component's parts, the globals) as data: conditions, declarations and the token each one reads; a utility rule also has its class |
 
 <a id="rule-json-tokens"></a>
 A token prints its default value and nothing else (a token with a breakpoint entry, or one that reads a responsive token such as an alias of it, also lists them in `responsive`, as `[{ condition, value }]`, each value resolved like the default; the list is ordered wide to narrow and the last entry that holds wins, so a reader that applies them in order gets the right value, and an entry that depends on modes also names its `modes`), in the shapes of DTCG 2025.10: a colour is `{ colorSpace, components, alpha, hex }`, a length is `{ value, unit }`. For a theme with `colors: { brand: "#3b5bdb" }` and `layout: { spacing: { sm: 8 } }`, the `tokens` key is:
@@ -122,7 +122,9 @@ With `modes: true`, the surface of the Quick start theme (`["#ffffff", "#0e1117"
 }
 ```
 
-(Trimmed to two rules.) A rule has no class name or selector; the cascade is yours to apply with `band` and `order`.
+(Trimmed to two rules.) A part's rule has no class name or selector; the cascade is yours to apply with `band` and `order`.
+
+With the [`utilities` key](../theme/utilities.md#the-utilities-key) each family is an owner (`utilities.spacing`, `"kind": "utility"`) with a flat `rules` list, one rule per class. Such a rule also has `name`, the class as markup writes it (`acme-md:p-md`), and `selector`, the class escaped (`.acme-md\:p-md`). Its `order` ranks it among the utilities of every family.
 
 <a id="rule-json-schema"></a>
 `@refractkit/json/theme.schema.json` is the JSON Schema of the file, theme file and island file alike, for validation in a pipeline or types in a generator.

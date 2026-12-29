@@ -1423,10 +1423,10 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     const layers = [{ model: s.model!, brand: undefined as string | undefined }, ...s.brandModels.map((b) => ({ model: b.model, brand: b.name }))];
     // the rules that `skip` leaves out are not in the adapter's view of the model (as `values()` leaves out the token kinds); the view keeps the registered values of the model it copies
     const views = new Map<readonly Rule[], ThemeModel>();
-    // an adapter that prints no utilities (`capabilities.utilities: false`) gets no utility rules, with one note (interface doc: absent means printed)
+    // an adapter that prints no utilities (`capabilities.utilities: false`) gets no utility rules, with one warning; the brands share the theme's rules, so its count is the whole (interface doc: absent means printed)
     const out0 = caps.utilities === false ? new Set([...skip, "utilities"]) : skip;
     const dropped = skip.has("utilities") ? 0 : s.model!.rules.filter((r) => r.owner.kind === "utility").length;
-    if (out0 !== skip && dropped > 0) messages.push(msg("adapter.skipped", at, `the adapter ${adapter.name} prints no utilities, so the instance ${instance.name} leaves out ${dropped} utility rule${dropped === 1 ? "" : "s"}`, "nothing to do: use an adapter that prints utilities to print them"));
+    if (out0 !== skip && dropped > 0) messages.push(msg("build.not-yet", at, `utilities are built but ${adapter.name} doesn't print them yet: the instance ${instance.name} leaves out the theme's ${dropped} utility rule${dropped === 1 ? "" : "s"}`, 'list "utilities" in the instance\'s skip to accept it, or remove utilities until then'));
     const viewOf = (m: ThemeModel): ThemeModel => {
       if (trim === undefined && !m.rules.some((r) => ruleSkipped(r, out0))) return m;
       const cached = views.get(m.rules);

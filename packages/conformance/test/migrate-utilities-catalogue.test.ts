@@ -67,10 +67,9 @@ describe("every row of the table is a row of core's catalogue", () => {
       for (const cls of r.gone ?? []) if (r.words === undefined) expect(new Set(here.flatMap((m) => [...m.classes])).has(cls), `${cls} is said gone and the catalogue has it`).toBe(false);
     });
   }
-  it("the families 0.2 has no room for are blur and backdrop-blur, which the catalogue lists under filters and the grammar lacks", () => {
-    expect(ROWS.filter((r) => r.fam === "").map((r) => r.name)).toEqual(["blur", "backdrop-blur"]);
-    expect(inFamily("filters").flatMap((m) => [...m.shorts]).sort()).toEqual(["backdrop-blur", "blur"]);
-    expect(FAMILIES as readonly string[]).not.toContain("filters");
+  it("every row has a family, blur and backdrop-blur included (the family `filters`)", () => {
+    expect(ROWS.filter((r) => r.fam === "")).toEqual([]);
+    expect(ROWS.filter((r) => r.fam === "filters").map((r) => r.name)).toEqual(["blur", "backdrop-blur"]);
   });
 });
 
@@ -146,9 +145,13 @@ describe("the options 0.1 had are read as 0.1 read them", () => {
     expect(rule).toContain("padding-base is p");
     expect(rule).toContain("w-layout-spacing-md");
   });
-  it("blur is dropped with the reason the catalogue and the grammar disagree", () => {
-    const x = migrate({ utilities: { effects: { families: ["shadow", "blur"] } } });
-    expect(x.items.find((i) => i.kind === "dropped" && i.path === "utilities.effects")?.what).toContain("filters");
+  it("blur and backdrop-blur are written under filters, and their classes are built", async () => {
+    const x = migrate({ effects: { blur: { sm: 4 } }, utilities: { effects: { families: ["shadow", "blur", "backdrop-blur"] } } });
+    expect(x.items.filter((i) => i.kind === "dropped" && i.path === "utilities.effects")).toEqual([]);
+    expect(((x.raw as Dict)["utilities"] as Dict)["filters"]).toEqual({ include: { properties: ["blur", "backdropFilter"] } });
+    const built = await build(x.raw as never, { prefix: "df", adapters: [] } as never, { json: true, adapters: [] } as never);
+    const classes = (built.model as unknown as { rules: { owner: { kind: string; name?: string } }[] }).rules.filter((q) => q.owner.kind === "utility").map((q) => q.owner.name);
+    expect(classes).toEqual(expect.arrayContaining(["df-blur-sm", "df-backdrop-blur-sm"]));
   });
 });
 
@@ -209,10 +212,10 @@ describe("keep names are the 0.2 class names, or listed (finding 7)", () => {
       expect(hit[1], c).toBe(to);
     }
   });
-  it("a peer class, a blur class, a tone class, a keyword 0.2 lacks and a family that is not written are listed with a reason", () => {
+  it("a peer class, a tone class, a keyword 0.2 lacks and a family that is not written are listed with a reason", () => {
     const why = (c: string): string => listed.find(([x]) => x === c)?.[1] ?? "(rewritten)";
     expect(why("peer-focus-padding-sm")).toContain("peer");
-    expect(why("blur-lg")).toContain("filters");
+    expect(rewritten.find(([x]) => x === "blur-lg")?.[1]).toBe("blur-lg");
     expect(why("background-ink-lighter")).toContain("tone");
     expect(why("cursor-wait")).toContain("0.2 has no such class");
     expect(keepName("df-utilities-padding-sm", "df", r.utilityNames, { format: 2 })).toEqual({ why: "the spacing family is not written in utilities" });
@@ -251,10 +254,16 @@ describe("rewritten keep names say what 0.1's CSS said (222b)", () => {
   it("a rewritten name has the declarations and the condition of its 0.1 class; a name that cannot is listed", async () => {
     const effects = { ...(raw["effects"] as Dict) };
     const built = await build({ ...raw, effects } as never, { prefix: "df", adapters: [] } as never, { json: true, adapters: [] } as never);
-    expect((built.messages as { level: string; problem: string }[]).filter((m) => m.level === "error").map((m) => m.problem)).toEqual([]);
+    expect((built.messages as { level: string; problem: string }[]).filter((m) => m.level === "error").map((m) => m.problem)).toEqual([
+      // two tokens of one name on a short two properties share: 0.1 named the property in the class, 0.2's build asks for a choice (`migrate` does not list it yet)
+      expect.stringContaining('"df-text-muted" would be printed for two tokens, colors.muted (color) and typography.fontSize.muted (font-size)'),
+      expect.stringContaining('"df-border-muted" would be printed for two tokens, colors.muted (border-color) and borders.width.muted (border-width)'),
+    ]);
+    // a build with an error gives no model: the tokens are read from the theme without its utilities
+    const plain = await build({ ...raw, effects, utilities: undefined } as never, { prefix: "df", adapters: [] } as never, { json: true, adapters: [] } as never);
     const env: ApplyEnv = {
       catalogue: cat,
-      tokens: (built.model as unknown as { tokens: { path: string }[] }).tokens.map((t) => t.path),
+      tokens: (plain.model as unknown as { tokens: { path: string }[] }).tokens.map((t) => t.path),
       breakpoints: ["md"],
       containers: { card: ["sm"] },
       modes: { theme: ["light", "dark"], tone: ["neutral", "danger"] },

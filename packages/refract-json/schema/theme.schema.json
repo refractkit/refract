@@ -783,6 +783,14 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "name": {
+          "type": "string",
+          "description": "A utility rule's class as markup writes it (`df-md:p-md`); absent on every other owner's rules."
+        },
+        "selector": {
+          "type": "string",
+          "description": "A utility rule's class as a selector, escaped (`.df-md\\:p-md`); the condition is not in it. Absent on every other owner's rules."
+        },
         "key": {
           "type": "string"
         },
@@ -918,7 +926,8 @@
               "enum": [
                 "mixin",
                 "global",
-                "structural"
+                "structural",
+                "utility"
               ]
             },
             "name": {

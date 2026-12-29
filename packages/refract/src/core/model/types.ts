@@ -364,9 +364,9 @@ export interface Owner {
    *
    * `utility` (level 1): one utility class, always atomic: one rule per class, one value of one family under at most one prefix. Utility rules sit in
    * `model.rules` after every structure, part, mixin and global rule, sorted by `order`. A printer reads `name` (the class as markup writes it), `selector`, `condition` (written with the
-   * fields a part's rule of that condition gets: `state`, `aria`, `data`, `at`, `container`, `env`), `band` and `declarations` (a token as `ref`, a keyword as a `string` literal, a
+   * fields a part's rule of that condition gets: `state`, `aria`, `data`, `at`, `container`, `env`), `band` and `declarations` (a token as `ref`, a keyword as the literal a part's `css` value gives, so `100%` is a `length`, a
    * negative or a CSS function as a `join`). Its layer is `refract.<band>.utilities`, or `refract.env.utilities` when the condition's `env` holds an accessibility environment
-   * (`reduced-motion`, `forced-colors`, `more-contrast`): so a utility beats the part in its own band and loses to the part's later bands. `order` and `tier` rank every utility rule
+   * (`reduced-motion`, `forced-colors`, `more-contrast`; `isA11yEnv(condition)` says it, `band` does not): so a utility beats the part in its own band and loses to the part's later bands. `order` and `tier` rank every utility rule
    * against every other (any two may meet on one element), never against a part: rules sort by the key tuple parts sort by (each distinct tuple a tier), then its in-tier
    * refinements (the narrower range last), and rules still tied sort shorthand before longhand (the more longhands a utility's properties cover, the earlier: `p-md` before `px-lg`
    * before `pl-sm`), then by `name`; later wins. An adapter whose `capabilities.utilities` is `false`, or an instance that skips `utilities`, gets no utility rules.

@@ -4,6 +4,7 @@
 // one identity (`condition.duplicate`) and a `before` / `after` with no `content` (A0004.2). The order pass (T5.S3) sorts on these keys.
 import { STATE_ARIA } from "../grammar/conditions.js";
 import { widthPx } from "../grammar/width.js";
+import { isA11yEnv } from "./a11y-env.js";
 import { boundPx } from "./bound-px.js";
 import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
@@ -22,7 +23,6 @@ export interface Place {
   readonly band: number;
   readonly position: number;
 }
-const A11Y_ENV = new Set(["reduced-motion", "motion-safe", "forced-colors", "more-contrast"]);
 /** A key no state owns (`data`, another `aria`, a state the vocabulary lacks): the base band's last place, after `autofill`. */
 const BASE_LAST = (states: readonly StateInfo[]) => ({ band: 0, position: Math.max(-1, ...states.filter((s) => s.core && s.band === "base").map((s) => s.position)) + 1 });
 
@@ -79,7 +79,7 @@ export function placeOf(c: Condition, context: Context): Place {
   if (c.data && Object.keys(c.data).length > 0) take(BASE_LAST(states));
   subject(c.has);
   subject(c.within);
-  const layer = (c.env ?? []).some((e) => typeof e === "string" && A11Y_ENV.has(e)) ? 1 : 0;
+  const layer = isA11yEnv(c) ? 1 : 0;
   return { layer, ...best };
 }
 

@@ -10,6 +10,7 @@ import { canonicalize, conditionKey } from "./condition.js";
 import { descendants, isLeaf } from "./longhands.js";
 import { keyTuple, orderContextOf, refine } from "./order.js";
 import { placeOf } from "./places.js";
+import { cssExpr } from "./tokens.js";
 import { BANDS } from "./types.js";
 import type { Condition, Context, Declaration, Expr, Rule } from "./types.js";
 
@@ -62,25 +63,61 @@ function prefixesOf(f: Dict, context: Context, at: string): { list: Prefix[]; la
   return { list, later };
 }
 
-/** The declarations of one class: each property its row sets reads the token (`var(--…)`; a negative `calc(-1 * …)`, a CSS function around it) or the keyword's value, then the row's `implies`. */
+/** The declarations of one class: each property its row sets reads the token (`var(--…)`; a negative `calc(-1 * …)`, a CSS function around it) or the keyword's value, read as a part's `css` value is (`100%` a length), then the row's `implies`. */
 function declarationsOf(e: UtilityNameEntry, catalogue: CatalogueData, source: string): { properties: readonly string[]; declarations: Declaration[] } {
   const entry = catalogue.properties[e.property]!;
   const short = entry.shorts.find((s) => s.short === e.short);
   const properties = short?.properties ?? [e.property];
   let value: Expr;
-  if (e.keyword !== undefined) value = { kind: "literal", value: { kind: "string", value: (short?.keywords ?? entry.keywords)[e.keyword] ?? "" } };
-  else {
+  if (e.keyword !== undefined) {
+    const word = (short?.keywords ?? entry.keywords)[e.keyword];
+    if (word === undefined) throw new Error(`internal: ${e.name}: the catalogue has no keyword ${e.keyword}`);
+    value = cssExpr(word);
+  } else {
     value = { kind: "ref", path: e.token! };
     if (short?.wrap !== undefined) value = { kind: "derive", fn: "join", args: [css(`${short.wrap}(`), value, css(")")] };
     if (e.negative) value = { kind: "derive", fn: "join", args: [css("calc(-1 * "), value, css(")")] };
   }
   const declarations: Declaration[] = properties.map((property) => ({ property, value, source }));
-  for (const [property, v] of Object.entries(entry.implies ?? {})) if (!properties.includes(property)) declarations.push({ property, value: { kind: "literal", value: { kind: "string", value: v } }, source });
+  for (const [property, v] of Object.entries(entry.implies ?? {})) if (!properties.includes(property)) declarations.push({ property, value: cssExpr(v), source });
   return { properties, declarations };
 }
 
 /** How many longhands the properties cover: a shorthand covers more than each of its longhands, so sorting on it puts a shorthand first (`padding` 4, `paddingInline` 2, `paddingLeft` 1). */
 const breadth = (properties: readonly string[]): number => properties.reduce((n, p) => n + (descendants(p).filter(isLeaf).length || 1), 0);
+
+/** One class to rank: how many longhands it covers, and its name. */
+export interface Ranked {
+  readonly breadth: number;
+  readonly name: string;
+}
+/** The classes of one condition; `before`: the buckets of its tier whose classes all come first (a refinement: `md` before `lg`). */
+export interface Bucket<T extends Ranked> {
+  readonly list: T[];
+  before?: readonly Bucket<T>[];
+}
+/**
+ * One tier in order: the smallest class (shorthand before longhand, then by name) of the buckets whose `before` have none left, again and again. Each bucket is sorted once and only the
+ * buckets' first classes are compared, so the work is the sort and one comparison per class and open bucket.
+ */
+export function mergeBuckets<T extends Ranked>(buckets: readonly Bucket<T>[]): T[] {
+  const tie = (a: T, b: T): number => b.breadth - a.breadth || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+  const at = new Map(buckets.map((b) => [b, 0]));
+  for (const b of buckets) b.list.sort(tie);
+  const more = (b: Bucket<T>): boolean => at.get(b)! < b.list.length;
+  const isOpen = (b: Bucket<T>): boolean => more(b) && !b.before?.some(more);
+  const out: T[] = [];
+  for (let open = buckets.filter(isOpen); open.length > 0; ) {
+    const head = (b: Bucket<T>): T => b.list[at.get(b)!]!;
+    const next = open.reduce((a, b) => (tie(head(b), head(a)) < 0 ? b : a));
+    out.push(head(next));
+    at.set(next, at.get(next)! + 1);
+    if (!more(next)) open = buckets.filter(isOpen);
+  }
+  // each refinement orders one coordinate with the rest equal, so no cycle can form; a class is never dropped silently
+  if (buckets.some(more)) throw new Error("internal: the refinements of the utilities form a cycle");
+  return out;
+}
 
 /**
  * The utility rules of a theme's `utilities` (`true` or family → `true` | settings): `names` is `utilityNames`' list (the value names each family prints); every name becomes one rule
@@ -95,9 +132,9 @@ export function utilityRules(utilities: unknown, names: readonly UtilityNameEntr
     utilities === true
       ? catalogue.starter.map((f) => [f, (STARTER_SETTINGS[f] ?? {}) as Dict, "utilities"])
       : Object.entries((utilities ?? {}) as Dict).flatMap(([f, v]) => (!catalogue.families.includes(f) || v === null || (v !== true && typeof v !== "object") ? [] : [[f, v === true ? {} : (v as Dict), `utilities.${f}`]]));
-  interface U { rule: Omit<Rule, "order" | "tier">; tuple: string; id: string; breadth: number; name: string }
-  const all: U[] = [];
-  const tuples = new Map<string, readonly number[]>();
+  interface U extends Ranked { rule: Omit<Rule, "order" | "tier"> }
+  interface B extends Bucket<U> { condition: Condition; tuple: readonly number[] }
+  const buckets = new Map<string, B>();
   for (const [family, f, at] of families) {
     const { list, later: l } = prefixesOf(f, context, at);
     if (l) later.push(family);
@@ -107,41 +144,29 @@ export function utilityRules(utilities: unknown, names: readonly UtilityNameEntr
       if (typeof pre !== "string") continue;
       const id = conditionKey(p.condition);
       const place = placeOf(p.condition, context);
-      const tuple = keyTuple({ condition: p.condition, place });
-      tuples.set(id, tuple);
+      let bucket = buckets.get(id);
+      if (bucket === undefined) buckets.set(id, (bucket = { condition: p.condition, tuple: keyTuple({ condition: p.condition, place }), list: [] }));
       for (const e of names) {
         if (e.family !== family) continue;
         const c = utilityClass(e.value, pre, { prefix });
         const { properties, declarations } = declarationsOf(e, catalogue, p.source);
-        all.push({
+        bucket.list.push({
           rule: { owner: { kind: "utility", path: `utilities.${family}`, name: c.name, selector: c.selector! }, condition: p.condition, band: BANDS[place.band]!, declarations, source: p.source },
-          tuple: tuple.join(),
-          id,
           breadth: breadth(properties),
           name: c.name,
         });
       }
     }
   }
-  const cmp = (a: readonly number[], b: readonly number[]): number => a.reduce((d, x, i) => d || x - b[i]!, 0);
-  const tie = (a: U, b: U): number => b.breadth - a.breadth || (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  const tiers = new Map<string, U[]>();
-  for (const u of all) tiers.set(u.tuple, [...(tiers.get(u.tuple) ?? []), u]);
   const rules: Rule[] = [];
   let tier = 0;
-  for (const list of [...tiers.values()].sort((a, b) => cmp(tuples.get(a[0]!.id)!, tuples.get(b[0]!.id)!))) {
-    // the refinements order two conditions of one tier (`lg` after `md`); a rule goes when every condition that must come before its own has no rule left
-    const ids = [...new Set(list.map((u) => u.id))];
-    const conds = new Map(list.map((u) => [u.id, u.rule.condition] as const));
-    const before = new Map(ids.map((id) => [id, ids.filter((x) => x !== id && refine(conds.get(id)!, conds.get(x)!, "utilities", o).result > 0)] as const));
-    const left = new Map(ids.map((id) => [id, list.filter((u) => u.id === id).length] as const));
-    const queue = list.sort(tie);
-    while (queue.length > 0) {
-      const i = Math.max(0, queue.findIndex((u) => before.get(u.id)!.every((x) => left.get(x) === 0)));
-      const u = queue.splice(i, 1)[0]!;
-      left.set(u.id, left.get(u.id)! - 1);
-      rules.push({ ...u.rule, order: rules.length, tier });
-    }
+  const cmp = (a: B, b: B): number => a.tuple.reduce((d, x, i) => d || x - b.tuple[i]!, 0);
+  const sorted = [...buckets.values()].sort(cmp);
+  while (sorted.length > 0) {
+    // the conditions of one key tuple: one tier; the refinements order two of them (`lg` after `md`)
+    const same = sorted.splice(0, sorted.filter((b) => cmp(b, sorted[0]!) === 0).length);
+    for (const b of same) b.before = same.filter((x) => x !== b && refine(b.condition, x.condition, "utilities", o).result > 0);
+    for (const u of mergeBuckets<U>(same)) rules.push({ ...u.rule, order: rules.length, tier });
     tier++;
   }
   return { rules, later };

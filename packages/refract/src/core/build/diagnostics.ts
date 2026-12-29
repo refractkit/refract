@@ -19,7 +19,7 @@ export function diagnosticsOf(model: ThemeModel, components: Dict, elements: Dic
   const context = model.context;
   const lists = listsOf(model);
   const byOwner = new Map<string, Rule[]>();
-  for (const r of model.rules) byOwner.set(r.owner.path, [...(byOwner.get(r.owner.path) ?? []), r]);
+  for (const r of model.rules) if (r.owner.kind !== "utility") byOwner.set(r.owner.path, [...(byOwner.get(r.owner.path) ?? []), r]);
   const rules: Record<string, { kind: string; rules: Identity[] }> = {};
   const used = new Set<string>();
   const mark = (owner: string, axes: Record<string, string> | undefined): void => {

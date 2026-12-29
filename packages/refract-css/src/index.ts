@@ -110,7 +110,8 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
 
 export const css = defineAdapter({
   name: "css",
-  capabilities: { kinds: KINDS, cascade: "layers" },
+  // the utility rules print with M2.5.T2.S1: until then core leaves them out with one warning per instance
+  capabilities: { kinds: KINDS, cascade: "layers", utilities: false },
   print: (model, core, ctx) => finish(printFiles(model, core, ctx), ctx),
   // the manifest's class side (ADR 0005 decision 1): each part's class string, and the file of each island that prints one (`print` prints none for an island that changes nothing)
   markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter((x) => x.changed.length > 0).map((x) => [x.name, `./scopes/${kebab(x.name)}.css`])) }),

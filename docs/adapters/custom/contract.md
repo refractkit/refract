@@ -105,7 +105,8 @@ how the target cascades:
 <a id="rule-spec-tier2"></a>
 With `cascade: "layers"` or `"resolve"` an adapter also states what it prints beyond tokens: `rules`, `conditions` (the
 condition kinds it prints), `pseudoElements`, `utilities`, `instanceParts` and `strategies`. A `"tokens"` adapter that
-sets any of them is refused by `defineAdapter`, because a token adapter prints no rules.
+sets any of them is refused by `defineAdapter`, because a token adapter prints no rules. With `utilities: false` core
+leaves the utility rules out of the model and gives one `build.not-yet` warning per instance.
 
 <a id="rule-spec-capability-check"></a>
 Capabilities are checked per adapter instance, before `print` runs. An instance that cannot print something in the
@@ -280,7 +281,7 @@ The naming helpers return the build's own spelling, so two adapters agree:
 | `componentVarName(component, name)`, `mixinVarName(mixin, name)`, `partVarName(component, part, property)` | a component's own variable, a mixin's, a part's |
 | `keyframesName(name)`, `containerAnchorName(name)` | a keyframes name, a container's anchor class |
 
-`./adapter` also exports these values besides `defineAdapter`, the type guards and `FIRST_PARTY_KINDS`: `BANDS` (the cascade bands in order), `CORE_STATE_MEMBERS` (the core states with their selectors), `layerNames(depth?)` (the cascade layer names in order), `boundPx(bound, context)` (a width or a breakpoint name in px) and `rangePx(range, context)` (a breakpoint range as the px interval it covers), and 14 of the 17 naming helpers as plain functions (`variableName`, `padName` and `pxSeedName` are on `core` only).
+`./adapter` also exports these values besides `defineAdapter`, the type guards and `FIRST_PARTY_KINDS`: `BANDS` (the cascade bands in order), `CORE_STATE_MEMBERS` (the core states with their selectors), `layerNames(depth?)` (the cascade layer names in order), `boundPx(bound, context)` (a width or a breakpoint name in px) and `rangePx(range, context)` (a breakpoint range as the px interval it covers), `isA11yEnv(condition)` (whether a rule sits in the `refract.env` layer: an accessibility setting such as `reduced-motion`, not `print` or `dir`), and 14 of the 17 naming helpers as plain functions (`variableName`, `padName` and `pxSeedName` are on `core` only).
 
 <a id="rule-package-exports"></a>
 The first-party packages' own exports are not part of the contract: `@refractkit/css` exports `floorOf`, `FLOOR_FEATURES`, `layerStatement`, `selector`, `fontsFile`, `forcedColorsFixes` and more, and `@refractkit/dtcg` exports `dtcgShape`, `dtcgValue`, `fromDTCGValue` and `DTCG_TYPES`. They are internal until the freeze and can change in a 0.2.x patch; an adapter of yours reads the model through `core`.

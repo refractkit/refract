@@ -125,6 +125,8 @@ const ruleEntry = (model: ThemeModel, core: Core, r: Rule): Record<string, Json>
   });
   for (const v of vs) if (v.at >= r.declarations.length) declarations.push(varying(v));
   return {
+    // a utility rule is one class: as markup writes it, and as a selector
+    ...(r.owner.kind === "utility" && { name: r.owner.name!, selector: r.owner.selector! }),
     key,
     condition,
     band: r.band,
@@ -138,11 +140,11 @@ const ruleEntry = (model: ThemeModel, core: Core, r: Rule): Record<string, Json>
   };
 };
 
-/** `rules` (D1): keyed by owner path in model order; a component's parts under `parts.<part>`, every other owner a flat `rules` list; each list sorted by `order` (later wins). */
+/** `rules` (D1): keyed by owner path in model order; a component's parts under `parts.<part>`, every other owner a flat `rules` list; each list sorted by `order` (later wins). A utility family's rules each carry their class; their `order` ranks them across the families. */
 const rulesOf = (model: ThemeModel, core: Core): Record<string, Json> => {
   const out: Record<string, Json> = {};
   const owners = new Map<string, Rule[]>();
-  for (const r of core.compose(model)) owners.set(r.owner.path, [...(owners.get(r.owner.path) ?? []), r]);
+  for (const r of core.compose(model)) (owners.get(r.owner.path) ?? owners.set(r.owner.path, []).get(r.owner.path)!).push(r); // in place: a utility family holds thousands
   for (const [path, list] of owners) {
     const o = list[0]!.owner;
     const byOrder = (xs: Rule[]): Json[] => xs.map((r, i) => [r, i] as const).sort(([a, i], [b, j]) => a.order - b.order || i - j).map(([r]) => ruleEntry(model, core, r));
@@ -154,7 +156,7 @@ const rulesOf = (model: ThemeModel, core: Core): Record<string, Json> => {
       const name = path.slice("components.".length);
       const instances = Object.fromEntries(Object.entries(model.context.instances ?? {}).filter(([k]) => k.startsWith(`${name}.`)).map(([k, v]) => [k.slice(name.length + 1), v])); // every instance part of the component, with or without rules
       out[path] = { kind: "component", parts, ...(Object.keys(instances).length > 0 && { instances }), ...responsive };
-    } else out[path] = { kind: o.kind, ...(o.name !== undefined && { name: o.name }), ...responsive, rules: byOrder(list) };
+    } else out[path] = { kind: o.kind, ...(o.name !== undefined && o.kind !== "utility" && { name: o.name }), ...responsive, rules: byOrder(list) };
   }
   return out;
 };

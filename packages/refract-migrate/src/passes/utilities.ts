@@ -1,6 +1,6 @@
 // The utilities block (step 222, Q1233, ADR 0002 decision 13, ADR 0007 decision 4 and 6, ADR 0008 `catalogue`): 0.1's `utilities` is a map of categories (spacing, colors, typography, borders, effects, motion, sizing, aspect, layout,
-// interaction), each `true` or its options; 0.2's is a map of families (spacing, colors, radii, typography, borders, shadows, opacity, motion, sizing, layout, interaction), each `true` or its settings.
-//  - A 0.1 category is cut into the 0.2 families that own its properties (`effects` is shadows, opacity and layout's `z`; `aspect` and `layout` are layout; the insets of `spacing` are layout's). `families` (a list, or a map with
+// interaction), each `true` or its options; 0.2's is a map of families (spacing, colors, radii, typography, borders, shadows, filters, opacity, motion, sizing, layout, interaction), each `true` or its settings.
+//  - A 0.1 category is cut into the 0.2 families that own its properties (`effects` is shadows, filters, opacity and layout's `z`; `aspect` and `layout` are layout; the insets of `spacing` are layout's). `families` (a list, or a map with
 //    `false` to leave one out) is `include.properties` (the catalogue's short name, or the CSS property where a short has a hyphen); a category's or a family's `include` / `exclude` are 0.2's token narrowing.
 //  - `states` is sorted by what each name is: a state (`hover`, `focus-visible` as `focusVisible`), an aria or data state (the alias 220a writes, `group-<alias>` for a group form), an `env` (`print`, `rtl`, `ltr`, `motion-reduce` as
 //    `reduced-motion`), or a registry mode value (`modes`). `peer-` and `motion-safe` are cut and listed. `breakpoints` is `at`, `containers` is `containers`, `stack` is the scan (0.2 prints a stacked class when the content
@@ -73,9 +73,8 @@ export const ROWS: readonly Row[] = [
   tok("effects", "shadow", "shadows", "shadow", "shadow", "shadow"),
   tok("effects", "opacity", "opacity", "opacity", "opacity", "opacity"),
   tok("effects", "z", "layout", "z", "z", "zIndex"),
-  // the catalogue lists blur and backdrop-blur (its family `filters`), and utilities' grammar has no such family: the classes cannot be asked for
-  tok("effects", "blur", "", "", "blur", "blur"),
-  tok("effects", "backdrop-blur", "", "", "backdrop-blur", "blur"),
+  tok("effects", "blur", "filters", "blur", "blur", "blur"),
+  tok("effects", "backdrop-blur", "filters", "backdropFilter", "backdrop-blur", "blur"),
   tok("motion", "transition", "motion", "transition", "transition", "transitions"),
   tok("motion", "duration", "motion", "duration", "duration", "duration"),
   tok("motion", "ease", "motion", "ease", "ease", "easing"),
@@ -108,7 +107,7 @@ export const ROWS: readonly Row[] = [
 const CATEGORIES: readonly string[] = ["spacing", "colors", "typography", "borders", "effects", "motion", "sizing", "aspect", "layout", "interaction"];
 /** The 0.2 families a 0.1 category leaves whole when every row of it is selected (0.2's family has nothing more): the others list their properties. */
 const WHOLE: ReadonlySet<string> = new Set(["spacing", "interaction"]);
-const FAMILY_ORDER = ["spacing", "colors", "radii", "typography", "borders", "shadows", "opacity", "motion", "sizing", "layout", "interaction"];
+const FAMILY_ORDER = ["spacing", "colors", "radii", "typography", "borders", "shadows", "filters", "opacity", "motion", "sizing", "layout", "interaction"];
 
 /** What a 0.1 state name is in 0.2. */
 type StateName = { to: "states"; name: string } | { to: "env"; name: string } | { to: "modes"; name: string } | { cut: string };
@@ -324,7 +323,7 @@ export function migrateUtilities(ctx: Ctx, book: AliasBook): void {
   for (const cat of Object.keys(u)) {
     const raw = u[cat];
     if (!CATEGORIES.includes(cat)) {
-      item(cat, `the 0.1 utilities category ${cat} is not one 0.1 builds`, "remove it: 0.2's utilities has families spacing, colors, radii, typography, borders, shadows, opacity, motion, sizing, layout and interaction", [JSON.stringify(raw)]);
+      item(cat, `the 0.1 utilities category ${cat} is not one 0.1 builds`, "remove it: 0.2's utilities has families spacing, colors, radii, typography, borders, shadows, filters, opacity, motion, sizing, layout and interaction", [JSON.stringify(raw)]);
       ctx.claim(["utilities", cat]);
       continue;
     }
@@ -361,11 +360,6 @@ export function migrateUtilities(ctx: Ctx, book: AliasBook): void {
     const picked = rows.filter((r) => selected.has(r.name));
     const flags: string[] = [];
 
-    // blur and backdrop-blur: the catalogue has them (family `filters`), and utilities' grammar has no such family
-    const noFamily = picked.filter((r) => r.fam === "");
-    if (noFamily.length > 0)
-      item(cat, `${noFamily.map((r) => r.name).join(" and ")} (the filter classes) are not written: core's catalogue lists blur and backdrop-blur (its family filters), and 0.2's utilities has no filters family to ask for them`, "write blur(...) in a part's css, or in a mixin the part uses, until the utilities grammar names the family", noFamily.map((r) => `${OLD}${r.name}-<token> → ${NEW}${r.stem}-<token> (core's catalogue, no utilities family)`), "dropped");
-    const real = picked.filter((r) => r.fam !== "");
     ctx.utilityNames.classes += countCategory(ctx.old, o, fams, picked);
     for (const r of picked) {
       pickedRows.add(r.name);
@@ -405,8 +399,8 @@ export function migrateUtilities(ctx: Ctx, book: AliasBook): void {
       const c = key === "breakpoints" ? bp : cq;
       return Array.isArray(c) ? c.includes(r.name) : c === true;
     };
-    const anyBp = real.some((r) => rowOn(r, "breakpoints"));
-    const anyCq = real.some((r) => rowOn(r, "containers"));
+    const anyBp = picked.some((r) => rowOn(r, "breakpoints"));
+    const anyCq = picked.some((r) => rowOn(r, "containers"));
     if (anyBp && !bpCats.includes(cat)) bpCats.push(cat);
     if (anyBp) prefixes.add("breakpoint");
     if (anyCq) prefixes.add("container");
@@ -426,7 +420,7 @@ export function migrateUtilities(ctx: Ctx, book: AliasBook): void {
 
     // the 0.2 families
     for (const fam of FAMILY_ORDER) {
-      const mine = real.filter((r) => r.fam === fam);
+      const mine = picked.filter((r) => r.fam === fam);
       if (mine.length === 0) continue;
       const e: Fam = out.get(fam) ?? { props: [], states: new Set(), env: new Set(), modes: new Set(), at: false, containers: false, narrow: new Map(), excludes: [], flags: [], from: [], options: "" };
       for (const r of mine) if (!e.props.includes(r.prop)) e.props.push(r.prop);
@@ -461,22 +455,22 @@ export function migrateUtilities(ctx: Ctx, book: AliasBook): void {
       out.set(fam, e);
     }
     // font is one short for the weight and the family
-    if (real.some((r) => r.name === "font-weight") !== real.some((r) => r.name === "font-family") && real.some((r) => r.prop === "font"))
+    if (picked.some((r) => r.name === "font-weight") !== picked.some((r) => r.name === "font-family") && picked.some((r) => r.prop === "font"))
       flags.push("font-weight and font-family are both the short font in 0.2: the one written makes the classes of both");
 
     // the class names of a family are told once, below; what is different from the rule is the category's
     const told: string[] = naming.get(cat) ?? [];
-    for (const r of real) {
+    for (const r of picked) {
       if (r.words !== undefined) told.push(...new Set(Object.entries(r.words).filter(([, c]) => !(r.gone ?? []).includes(c)).map(([k, c]) => `${r.name}-${k} → ${c}`)));
       else told.push(`${r.name}-<token> → ${r.stem}-<token>`);
     }
     naming.set(cat, [...new Set(told)]);
-    const lost = real.flatMap((r) => (r.gone ?? []).map((c) => `${OLD}${(r.words !== undefined ? r.name : r.name)}-${r.words !== undefined ? Object.keys(r.words).find((k) => r.words![k] === c)! : c.slice((r.stem ?? "").length + 1)} → (no class: 0.2's ${r.prop} has no ${c})`));
+    const lost = picked.flatMap((r) => (r.gone ?? []).map((c) => `${OLD}${(r.words !== undefined ? r.name : r.name)}-${r.words !== undefined ? Object.keys(r.words).find((k) => r.words![k] === c)! : c.slice((r.stem ?? "").length + 1)} → (no class: 0.2's ${r.prop} has no ${c})`));
     if (lost.length > 0) item(cat, `${cat}: classes 0.1 made that 0.2 does not`, "use a part with the css for them, or the nearest keyword", lost, "dropped");
-    const changed = real.filter((r) => r.note !== undefined).map((r) => r.note!);
+    const changed = picked.filter((r) => r.note !== undefined).map((r) => r.note!);
     if (changed.length > 0) item(cat, `${cat}: a keyword class has another value`, "check what the page needs: the class is kept, its value is not 0.1's", changed);
     // 0.1 made `auto`, `full`, `none` ... only with keywords: true; 0.2 makes a family's keywords with it
-    if (o["keywords"] !== true && ["spacing", "sizing", "motion"].includes(cat) && real.length > 0)
+    if (o["keywords"] !== true && ["spacing", "sizing", "motion"].includes(cat) && picked.length > 0)
       flags.push("0.1 made the keyword classes (m-auto, w-full, transition-none, ...) only with keywords: true: 0.2 makes them with the family");
     if (flags.length > 0) item(cat, `${cat}: 0.2 cannot say some of what 0.1's options said`, "check the written family, and narrow it by hand (include.properties, include.tokens, exclude) if the extra classes matter", flags);
     for (const n of names) stateRenames.add(n);
@@ -642,7 +636,6 @@ export function keepName(name: string, was: string, names: UtilityNames | undefi
     }
     const state = conds.join("-");
     // the family and the property
-    if (row.fam === "") return { why: `${row.name} has no family in 0.2's utilities (no filters family)` };
     const spec = block[row.fam];
     if (spec === undefined) return { why: `the ${row.fam} family is not written in utilities` };
     const sp: Dict = isObj(spec) ? spec : {};

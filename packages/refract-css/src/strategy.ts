@@ -6,7 +6,7 @@
 // for every part, ADR 0007 decision 6); ties across parts by the `at` range's edges, then part order (P4); inside one part two rules with one key reading the same axes with different
 // values (never on one element together) follow the `at` edges, then the values as written; else the part's `Rule.order`. A rule's hover-media selector comes before its plain one.
 // Inside a rule the component variables print first (`--…`, the golden's), then the declarations in composed order; `compose` itself keeps the authored order.
-import { boundPx, className } from "@refractkit/core/adapter";
+import { boundPx, className, isA11yEnv } from "@refractkit/core/adapter";
 import type { Core, PrintContext, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { forcedColorsFixes } from "./forced-colors.js";
 import { layerNames } from "./layers.js";
@@ -30,9 +30,6 @@ export interface StrategyResult {
   readonly skipped: readonly { readonly rule: Rule; readonly why: string }[];
 }
 
-const A11Y = new Set(["reduced-motion", "motion-safe", "forced-colors", "more-contrast"]);
-const a11y = (r: Rule): boolean => (r.condition.env ?? []).some((e) => typeof e === "string" && A11Y.has(e));
-
 /**
  * The one leaf layer of a rule, for every rule kind a CSS printer writes:
  * - a component part: `refract.env.parts` for an accessibility env (`dir` and `print` sort in their band), else its band's `instances` for an instance part (`context.instances`), else its band's `parts`;
@@ -46,10 +43,10 @@ export function layerOf(r: Rule, model: ThemeModel): string {
   if (kind === "global") {
     if (r.owner.path.startsWith("globals.reset.")) return "refract.reset";
     if (r.owner.path === "globals.reducedMotion" || r.owner.path.startsWith("globals.reducedMotion.")) return "refract.env.floor";
-    return a11y(r) ? "refract.env.globals" : "refract.globals.rules";
+    return isA11yEnv(r.condition) ? "refract.env.globals" : "refract.globals.rules";
   }
   if (kind === "mixin") throw new Error(`the rule ${r.source} is a mixin's: it prints folded into the parts that use it (core.compose), never in a layer of its own`);
-  if (a11y(r)) return "refract.env.parts";
+  if (isA11yEnv(r.condition)) return "refract.env.parts";
   if (kind === "structural") return `refract.${r.band}.parts`;
   const part = `${r.owner.path.slice("components.".length)}.${r.part ?? "root"}`;
   return `refract.${r.band}.${model.context.instances?.[part] !== undefined ? "instances" : "parts"}`;

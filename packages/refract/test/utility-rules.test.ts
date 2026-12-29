@@ -5,9 +5,12 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { golden } from "@theme-registry/theme-fixtures";
-import { defineAdapter, FIRST_PARTY_KINDS } from "../src/adapter";
+import { defineAdapter, FIRST_PARTY_KINDS, isA11yEnv } from "../src/adapter";
 import type { Rule, ThemeModel } from "../src/adapter";
 import { build } from "../src/build";
+import { conditionKey } from "../src/core/model/condition";
+import { mergeBuckets } from "../src/core/model/utilities";
+import type { Bucket } from "../src/core/model/utilities";
 import { ref } from "../src/index";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -88,6 +91,12 @@ describe("1. a class is a rule: owner, condition, band, layer", () => {
     expect([u("print:text-ink").condition, u("print:text-ink").band]).toEqual([{ env: ["print"] }, "base"]);
     expect(u("print:text-ink").order).toBeLessThan(u("hover:text-ink").order);
     expect(u("rtl:px-lg").condition).toEqual({ env: [{ dir: "rtl" }] });
+    // `band` does not say the env layer: `isA11yEnv` does, and it agrees with the rank (its rules are the last ones)
+    const all = utilityRules(r.model);
+    const env = all.filter((x) => isA11yEnv(x.condition));
+    expect(new Set(env.map((x) => conditionKey(x.condition)))).toEqual(new Set([rm, fc].map((x) => conditionKey(x.condition))));
+    expect(all.slice(-env.length)).toEqual(env);
+    expect([{}, { env: ["print"] }, { env: [{ dir: "rtl" as const }] }, { env: ["motion-safe"] }, { env: ["print", "more-contrast"] }].map((c) => isA11yEnv(c as never))).toEqual([false, false, false, true, true]);
   });
 
   it("step 08 and 09: md:p-md is a base rule with at: md, after p-md, before lg:p-lg; @card/md:p-md has the container condition", async () => {
@@ -111,10 +120,45 @@ describe("1. a class is a rule: owner, condition, band, layer", () => {
     expect(errors(r)).toEqual([]);
     expect(notYet(r)).not.toContain("utilities");
     const u = utilityRules(r.model);
-    expect(u.length).toBeGreaterThan(0);
+    // the starter colours are bg-, text- and border-, each plain, on hover and on focus-visible (ADR 0002 decision 13); every other colour short comes by listing the family
+    const heads = (m: ThemeModel | undefined): string[] => [...new Set(utilityRules(m).filter((x) => x.owner.path === "utilities.colors").map((x) => x.declarations[0]!.property))].sort();
+    expect(heads(r.model)).toEqual(["backgroundColor", "borderColor", "color"]);
+    const colours = u.filter((x) => x.owner.path === "utilities.colors");
+    const tokens = r.model!.tokens.filter((x) => x.path.startsWith("colors.")).length;
+    // per property and prefix: each colour token, and the keywords current, inherit and transparent
+    expect(colours).toHaveLength((tokens + 3) * 3 * 3);
+    expect(u.length).toBe(colours.length + u.filter((x) => x.owner.path === "utilities.spacing").length);
+    const listed = await build({ ...structuredClone(worked), utilities: { spacing: true, colors: { states: ["hover", "focusVisible"] } } }, NONE);
+    expect(errors(listed)).toEqual([]);
+    expect(heads(listed.model)).toEqual(["accentColor", "backgroundColor", "borderColor", "caretColor", "color", "fill", "outlineColor", "stroke", "textDecorationColor"]);
+    expect(utilityRules(listed.model).filter((x) => x.owner.path === "utilities.colors")).toHaveLength((tokens + 3) * 9 * 3);
     expect(new Set(u.map((x) => x.band))).toEqual(new Set(["base", "interactive"]));
     expect(u.find((x) => x.owner.name === "df-p-md")!.condition).toEqual({});
     expect(u.find((x) => x.owner.name === "df-hover:bg-accent")!.condition).toEqual({ state: { all: ["hover"] } });
+  });
+
+  it("a keyword's value is the literal a part's css value gives", async () => {
+    const values = { width: "100%", height: "100vh", flexGrow: "1", alignItems: "center" };
+    const r = await build({ layout: { spacing: SPACING }, components: { box: { css: values } }, utilities: { sizing: true, layout: true } }, NONE);
+    expect(errors(r)).toEqual([]);
+    const part = r.model!.rules.find((x) => x.owner.path === "components.box")!;
+    for (const [property, css] of Object.entries(values)) {
+      const own = part.declarations.find((d) => d.property === property)!.value;
+      const same = utilityRules(r.model).filter((x) => x.condition.at === undefined && x.declarations.length === 1 && x.declarations[0]!.property === property && JSON.stringify(x.declarations[0]!.value) === JSON.stringify(own));
+      expect(same.length, `${property}: ${css}`).toBeGreaterThan(0);
+    }
+  });
+
+  it("at: true with no breakpoints written reads the standard set, and the build notes it once", async () => {
+    const t = { colors: COLORS, layout: { spacing: SPACING }, utilities: { spacing: { at: true }, colors: { at: true } } };
+    const r = await build(t, NONE);
+    expect(errors(r)).toEqual([]);
+    expect([...new Set(utilityRules(r.model).map((x) => x.condition.at?.min))].sort()).toEqual(["2xl", "lg", "md", "sm", "xl", undefined]);
+    const implied = r.messages.filter((m) => m.code === "build.implied");
+    expect(implied.map((m) => [m.level, m.problem])).toEqual([["note", "implied: breakpoints: standard set (sm 640, md 768, lg 1024, xl 1280, 2xl 1536)"]]);
+    const written = await build({ ...t, breakpoints: { md: 768 } }, NONE);
+    expect(written.messages.filter((m) => m.code === "build.implied")).toEqual([]);
+    expect([...new Set(utilityRules(written.model).map((x) => x.condition.at?.min))]).toEqual([undefined, "md"]);
   });
 
   it("declarations: a keyword's value, a negative as calc(-1 * …), a CSS function around the token, a compound short's two properties, implied declarations", async () => {
@@ -123,7 +167,7 @@ describe("1. a class is a rule: owner, condition, band, layer", () => {
     const u = byName(r.model);
     const lit = (value: string) => ({ kind: "literal", value: { kind: "string", value } });
     const css = (text: string) => ({ kind: "literal", value: { kind: "css", text } });
-    expect(u("w-full").declarations.map((d) => [d.property, d.value])).toEqual([["width", lit("100%")]]);
+    expect(u("w-full").declarations.map((d) => [d.property, d.value])).toEqual([["width", { kind: "literal", value: { kind: "length", value: 100, unit: "%", from: "string" } }]]);
     expect(u("-m-md").declarations[0]!.value).toEqual({ kind: "derive", fn: "join", args: [css("calc(-1 * "), { kind: "ref", path: "layout.spacing.md" }, css(")")] });
     expect(u("blur-sm").declarations[0]).toEqual({ property: "filter", value: { kind: "derive", fn: "join", args: [css("blur("), { kind: "ref", path: "effects.blur.sm" }, css(")")] }, source: "utilities.filters" });
     expect(u("size-page").declarations.map((d) => d.property)).toEqual(["width", "height"]);
@@ -144,6 +188,79 @@ describe("2. the tie order: shorthand before longhand, then by name", () => {
     const at = byName((await build({ breakpoints: { md: 768 }, layout: { spacing: SPACING }, utilities: { spacing: { at: ["md"] } } }, NONE)).model);
     expect(at("md:p-md").order).toBeLessThan(at("md:px-lg").order);
     expect(at("md:p-md").tier).toBe(at("md:px-lg").tier);
+  });
+});
+
+describe("2b. ties of the other shorthands, and the merge of the conditions", () => {
+  it("inset, gap, border, rounded, size and the negatives: each shorthand before its longhands, in one tier", async () => {
+    const r = await build({ layout: { spacing: SPACING, sizes: { page: 1152 } }, borders: { width: { thick: 2 }, radius: { md: 8 } }, utilities: { spacing: true, sizing: true, borders: true, radii: true, layout: true } }, NONE);
+    expect(errors(r)).toEqual([]);
+    const u = byName(r.model);
+    for (const chain of [
+      ["inset-md", "inset-x-md", "left-md"],
+      ["-inset-md", "-inset-x-md", "-left-md"],
+      ["gap-md", "gap-x-md"],
+      ["border-thick", "border-x-thick", "border-l-thick"],
+      ["rounded-md", "rounded-t-md", "rounded-tl-md"],
+      ["size-page", "h-page"],
+      ["size-page", "w-page"],
+      ["-m-md", "-mx-md", "-ml-md"],
+      ["m-md", "-mx-md"], // a negative ranks as its property, whatever its name
+      ["-m-md", "mx-md"],
+    ]) {
+      const orders = chain.map((n) => u(n).order);
+      expect(orders, chain.join(" < ")).toEqual([...orders].sort((a, b) => a - b));
+      expect(new Set(chain.map((n) => u(n).tier)).size).toBe(1);
+    }
+  });
+
+  it("conditions no refinement orders interleave: a shorthand under one comes before a longhand under another", async () => {
+    const r = await build({ layout: { spacing: SPACING }, utilities: { spacing: { states: ["data-b", "data-a"] } } }, NONE);
+    const u = byName(r.model);
+    expect(u("data-b:p-md").tier).toBe(u("data-a:pl-sm").tier);
+    expect(u("data-b:p-md").order).toBeLessThan(u("data-a:px-sm").order);
+    expect(u("data-a:p-md").order).toBeLessThan(u("data-b:p-lg").order);
+  });
+
+  interface Item { breadth: number; name: string; id: number }
+  /** The order as first written (step 113): scan the sorted list for the first class whose condition waits for none; quadratic. */
+  const slow = (lists: Item[][], waits: number[][]): Item[] => {
+    const queue = lists.flat().sort((a, b) => b.breadth - a.breadth || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    const left = lists.map((l) => l.length);
+    const out: Item[] = [];
+    while (queue.length > 0) {
+      const u = queue.splice(queue.findIndex((x) => waits[x.id]!.every((k) => left[k] === 0)), 1)[0]!;
+      left[u.id]!--;
+      out.push(u);
+    }
+    return out;
+  };
+  /** A synthetic family under 8 conditions: a chain of five (breakpoints, whose names sort against their order) and three nothing orders. */
+  const family = (per: number): { lists: Item[][]; waits: number[][] } => ({
+    lists: ["2xl", "xl", "lg", "md", "a", "b", "c", "d"].map((k, id) => Array.from({ length: per }, (_, i) => ({ breadth: [1, 2, 4][(i * 7 + id) % 3]!, name: `${k}:p-${(i * 7919) % per}`, id }))),
+    waits: [[], [0], [0, 1], [0, 1, 2], [0, 1, 2, 3], [], [], []],
+  });
+  const merged = (lists: Item[][], waits: number[][]): Item[] => {
+    const buckets: Bucket<Item>[] = lists.map((list) => ({ list: [...list] }));
+    buckets.forEach((b, i) => (b.before = waits[i]!.map((k) => buckets[k]!)));
+    return mergeBuckets(buckets);
+  };
+  it("the merge gives the order the scan gave", () => {
+    const { lists, waits } = family(60);
+    expect(merged(lists, waits)).toEqual(slow(lists, waits));
+    expect(() => merged([lists[0]!, lists[1]!], [[1], [0]])).toThrow(/cycle/); // never a class left out
+    // an empty condition blocks nothing
+    expect(merged([[], lists[1]!], [[], [0]])).toEqual(slow([[], lists[1]!], [[], [0]]));
+  });
+  it("the work grows with n log n, not n squared: reads of the classes, counted", () => {
+    const { lists, waits } = family(2500);
+    const n = lists.flat().length;
+    let reads = 0;
+    const counted = lists.map((l) => l.map((x) => new Proxy(x, { get: (t, k) => (reads++, Reflect.get(t, k) as unknown) })));
+    expect(merged(counted, waits)).toHaveLength(n);
+    // a comparison reads at most 6 fields; the sort makes under log2(n) of them per class, the merge one per open condition
+    expect(reads).toBeLessThan(6 * n * (Math.log2(n) + lists.length));
+    expect(6 * n * (Math.log2(n) + lists.length)).toBeLessThan((n * n) / 50); // the bound is far below a quadratic scan
   });
 });
 
@@ -193,38 +310,82 @@ describe("4. an adapter that prints no utilities", () => {
   const seen: Record<string, number> = {};
   const make = (name: string, capabilities: R = {}) =>
     defineAdapter({ name, capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers", ...capabilities } as never, print: (m) => ((seen[name] = utilityRules(m).length), [{ path: `${name}.txt`, contents: name }]) });
-  it("utilities: false gets one note and no utility rules; absent means printed; skip: [\"utilities\"] leaves them out with the skip note", async () => {
+  it("utilities: false gets one warning and no utility rules; absent means printed; skip: [\"utilities\"] leaves them out with the skip note", async () => {
     const t = { colors: COLORS, layout: { spacing: SPACING }, utilities: true };
-    const r = await build(t, { prefix: "df", adapters: [{ use: make("none", { utilities: false }) }, { use: make("all") }, { use: make("skips"), skip: ["utilities"] }] } as never);
+    const r = await build(t, { prefix: "df", adapters: [{ use: make("none", { utilities: false }) }, { use: make("all") }, { use: make("skips"), skip: ["utilities"] }, { use: make("both", { utilities: false }), skip: ["utilities"] }] } as never);
     expect(errors(r)).toEqual([]);
-    expect(Object.keys(r.outputs).sort()).toEqual(["all", "none", "skips"]);
+    expect(Object.keys(r.outputs).sort()).toEqual(["all", "both", "none", "skips"]);
     const total = utilityRules(r.model).length;
     expect(total).toBeGreaterThan(0);
-    expect(seen).toEqual({ none: 0, all: total, skips: 0 });
-    const notes = r.messages.filter((m) => m.code === "adapter.skipped");
-    expect(notes.map((m) => [m.level, m.path, m.problem])).toEqual([
-      ["note", "adapters[0]", `the adapter none prints no utilities, so the instance none leaves out ${total} utility rules`],
-      ["note", "adapters[2]", `the instance skips leaves out what its skip names: ${total} rules (utilities)`],
+    expect(seen).toEqual({ none: 0, all: total, skips: 0, both: 0 });
+    const said = r.messages.filter((m) => m.path.startsWith("adapters[") && m.code !== "config.adapter-unchecked");
+    expect(said.map((m) => [m.level, m.code, m.path, m.problem])).toEqual([
+      ["warning", "build.not-yet", "adapters[0]", `utilities are built but none doesn't print them yet: the instance none leaves out the theme's ${total} utility rules`],
+      ["note", "adapter.skipped", "adapters[2]", `the instance skips leaves out what its skip names: ${total} rules (utilities)`],
+      ["note", "adapter.skipped", "adapters[3]", `the instance both leaves out what its skip names: ${total} rules (utilities)`],
     ]);
+    // a theme without utilities: nothing to say
+    const plain = await build({ colors: COLORS }, { prefix: "df", adapters: [{ use: make("none", { utilities: false }) }] } as never);
+    expect(plain.messages.filter((m) => m.path.startsWith("adapters[")).map((m) => m.code)).toEqual(["config.adapter-unchecked"]);
+  });
+
+  it("a brand's model carries the theme's utility rules, the same ones: the warning is said once, with the theme's count", async () => {
+    const calls: [string, string | undefined, readonly Rule[]][] = [];
+    const spy = (name: string, capabilities: R = {}) =>
+      defineAdapter({ name, capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers", ...capabilities } as never, print: (m, _core, ctx) => (calls.push([name, ctx.brand, utilityRules(m)]), []) });
+    const t = { colors: COLORS, layout: { spacing: SPACING }, utilities: true, brands: { ocean: { colors: { ink: "#0369a1" } } } };
+    const r = await build(t, { prefix: "df", brands: "island", adapters: [{ use: spy("none", { utilities: false }) }, { use: spy("all") }] } as never);
+    expect(errors(r)).toEqual([]);
+    const of = (name: string) => calls.filter((c) => c[0] === name).map((c) => [c[1], c[2].length]);
+    const total = utilityRules(r.model).length;
+    expect(of("all")).toEqual([["ocean", total], [undefined, total]]);
+    expect(of("none")).toEqual([["ocean", 0], [undefined, 0]]);
+    expect(r.messages.filter((m) => m.code === "build.not-yet").map((m) => m.path)).toEqual(["adapters[0]"]);
   });
 });
 
-// ---- the reference corpus (read-only, in the notes repo): every utilities step builds with no error
-describe("5. the utilities steps of the examples corpus", () => {
-  const candidates = [process.env["REFRACT_EXAMPLES_DIR"], fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url)), fileURLToPath(new URL("../../../../scratch/subsystem-examples", import.meta.url))];
-  const corpus = candidates.find((c) => c !== undefined && existsSync(join(c, "utilities")));
-  (corpus ? it : it.skip)("each step's themes build: no error, utility rules (but step 13's mixins), no build.not-yet for utilities", async () => {
-    const files = readdirSync(join(corpus!, "utilities")).filter((f) => /^\d\d-.*\.ts$/.test(f));
-    expect(files.length).toBeGreaterThanOrEqual(15);
-    for (const f of files) {
-      const mod = (await import(/* @vite-ignore */ pathToFileURL(join(corpus!, "utilities", f)).href)) as R;
+// ---- the utilities steps of the examples: the bundled copies always, and the reference corpus (read-only, in the notes repo) when it is there
+describe("5. the utilities steps of the examples", () => {
+  type Want = { has?: Record<string, [Rule["band"], R]>; not?: string[]; notYet?: string[] };
+  const WANT: Record<string, Want> = {
+    "01-starter-set.ts:default": { has: { "p-md": ["base", {}], "m-auto": ["base", {}], "bg-brand-600": ["base", {}], "border-ink": ["base", {}], "hover:bg-brand-600": ["interactive", { state: { all: ["hover"] } }], "focus-visible:text-ink": ["interactive", { state: { all: ["focusVisible"] } }] }, not: ["fill-ink", "accent-ink", "outline-ink", "hover:p-md"] },
+    "02-one-family.ts:default": { has: { "rounded-md": ["base", {}], "rounded-tl-sm": ["base", {}] } },
+    "03-sizing-and-layout.ts:default": { has: { "w-page": ["base", {}], "w-full": ["base", {}], "z-modal": ["base", {}] }, not: ["p-md"] },
+    "04-beating-the-part.ts:default": { has: { "bg-ink": ["base", {}], "hover:bg-ink": ["interactive", { state: { all: ["hover"] } }] } },
+    "05-states.ts:default": { has: { "active:bg-ink": ["interactive", { state: { all: ["active"] } }], "pressed:bg-ink": ["selected", { state: { all: ["pressed"] } }], "current:text-ink": ["selected", { state: { all: ["current"] } }] }, not: ["hover:p-md"] },
+    "06-environments.ts:default": { has: { "reduced-motion:opacity-faint": ["base", { env: ["reduced-motion"] }], "forced-colors:bg-ink": ["base", { env: ["forced-colors"] }], "print:bg-ink": ["base", { env: ["print"] }], "rtl:px-md": ["base", { env: [{ dir: "rtl" }] }] } },
+    "07-attribute-and-group-forms.ts:default": { has: { "aria-busy:bg-ink": ["base", { aria: { busy: "true" } }], "data-state=open:bg-ink": ["base", { data: { state: "open" } }], "loading:bg-ink": ["base", { state: { all: ["loading"] } }] }, not: ["group-hover:bg-ink"], notYet: ["utilities.colors"] },
+    "08-breakpoints.ts:default": { has: { "md:p-md": ["base", { at: { min: "md" } }], "lg:text-ink": ["base", { at: { min: "lg" } }] }, not: ["sm:text-ink"] },
+    "09-containers.ts:default": { has: { "@card/md:p-md": ["base", { container: { card: { min: "md" } } }] }, not: ["@card/sm:p-md"] },
+    "10-modes.ts:default": { has: { "bg-ink": ["base", {}], "p-md": ["base", {}] }, not: ["dark:bg-ink", "size=sm:p-md"], notYet: ["utilities.colors", "utilities.spacing"] },
+    "11-include-and-exclude.ts:default": { has: { "bg-brand-600": ["base", {}], "p-sm": ["base", {}], "text-sm": ["base", {}], "rounded-md": ["base", {}] }, not: ["bg-muted", "border-ink", "p-xs", "m-md", "text-lg", "rounded-lg"] },
+    "12-stacked-prefixes-and-keep.ts:default": { has: { "md:bg-brand-600": ["base", { at: { min: "md" } }], "hover:bg-brand-600": ["interactive", { state: { all: ["hover"] } }], "p-lg": ["base", {}] }, not: ["md:hover:bg-brand-600"], notYet: ["utilities.keep"] },
+    "13-mixins-as-classes.ts:default": { notYet: ["utilities.mixins"] },
+    "14-brands-and-child-themes.ts:default": { has: { "focus-visible:bg-ink": ["interactive", { state: { all: ["focusVisible"] } }], "rounded-md": ["base", {}] }, not: ["md:p-md", "text-md"] },
+    "14-brands-and-child-themes.ts:child": { has: { "md:p-md": ["base", { at: { min: "md" } }], "text-md": ["base", {}], "hover:bg-ink": ["interactive", { state: { all: ["hover"] } }] }, not: ["rounded-md", "focus-visible:bg-ink"] },
+    "15-beast-mode.ts:default": { has: { "pressed:bg-ink": ["selected", { state: { all: ["pressed"] } }], "@card/md:gap-md": ["base", { container: { card: { min: "md" } } }], "lg:p-md": ["base", { at: { min: "lg" } }] }, not: ["p-xs", "bg-white", "lg:bg-ink"], notYet: ["utilities.colors", "utilities.mixins", "utilities.spacing"] },
+    "15-beast-mode.ts:child": { has: { "lg:bg-ink": ["base", { at: { min: "lg" } }], "hover:shadow-md": ["interactive", { state: { all: ["hover"] } }] }, not: ["md:bg-ink"], notYet: ["utilities.colors", "utilities.mixins", "utilities.spacing"] },
+  };
+  const bundled = fileURLToPath(new URL("./fixtures/utilities", import.meta.url));
+  const corpus = [process.env["REFRACT_EXAMPLES_DIR"], fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url)), fileURLToPath(new URL("../../../../scratch/subsystem-examples", import.meta.url))].find((c) => c !== undefined && existsSync(join(c, "utilities")));
+  it.each([["the bundled copies", bundled], ...(corpus === undefined ? [] : [["the corpus", join(corpus, "utilities")]])])("%s: each step's themes build the rules the step names", async (_name, dir) => {
+    const done: string[] = [];
+    for (const f of readdirSync(dir!).filter((x) => /^\d\d-.*\.ts$/.test(x)).sort()) {
+      const mod = (await import(/* @vite-ignore */ pathToFileURL(join(dir!, f)).href)) as R;
       for (const [name, t] of Object.entries<R>(mod)) {
+        const at = `${f}:${name}`;
+        done.push(at);
         const r = await build(structuredClone(t), NONE);
-        expect(errors(r), `${f}:${name}`).toEqual([]);
-        expect(notYet(r), `${f}:${name}`).not.toContain("utilities");
-        // step 13 lists mixins alone: mixins as classes are not built yet (a warning at utilities.mixins)
-        if (!notYet(r).includes("utilities.mixins")) expect(utilityRules(r.model).length, `${f}:${name}`).toBeGreaterThan(0);
+        expect(errors(r), at).toEqual([]);
+        const want = WANT[at] ?? {};
+        expect(notYet(r).sort(), at).toEqual(want.notYet ?? []);
+        const rules = new Map(utilityRules(r.model).map((x) => [x.owner.name!, x] as const));
+        for (const [n, [band, condition]] of Object.entries(want.has ?? {})) expect([rules.get(`df-${n}`)?.band, rules.get(`df-${n}`)?.condition], `${at} ${n}`).toEqual([band, condition]);
+        for (const n of want.not ?? []) expect(rules.has(`df-${n}`), `${at} ${n}`).toBe(false);
+        if (want.has === undefined) expect(rules.size, at).toBe(0);
       }
     }
+    // a step or a theme added to the examples needs its own row
+    expect(done.sort()).toEqual(Object.keys(WANT).sort());
   });
 });
