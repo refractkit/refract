@@ -107,7 +107,16 @@ export interface ImporterEntry {
   kind: string;
   /** Basename globs, `*` only. */
   patterns: readonly string[];
+  /** The message codes the importer reports, each `import.<name>` with its level and doc (R50): the config's `messages` can set them. An entry of another shape is left out. */
+  codes?: Readonly<Record<string, { level: "note" | "warning" | "error"; doc: string }>>;
 }
+
+/** An importer's code: in the `import` area, as the config's `messages` keys are written. */
+const IMPORT_CODE = /^import\.[a-z][a-z0-9-]*$/;
+
+/** The codes the importers declare, by code with the declaring package: what `build` and `import` add to the codes the config's `messages` may set. */
+export const importerCodes = (all: readonly ImporterEntry[]): Record<string, { level: "note" | "warning" | "error"; doc: string; package: string }> =>
+  Object.fromEntries(all.flatMap((i) => Object.entries(i.codes ?? {}).map(([k, d]) => [k, { level: d.level, doc: d.doc, package: i.name }] as const)).reverse());
 
 /** Every importer the project's direct dependencies declare, in the order `package.json` lists the packages. A package that is not installed or declares none adds nothing. */
 export function importers(dir: string): ImporterEntry[] {
@@ -126,9 +135,10 @@ export function importers(dir: string): ImporterEntry[] {
     if (where === undefined || !Array.isArray(list)) continue;
     for (const e of list) {
       if (typeof e !== "object" || e === null) continue;
-      const { kind, patterns } = e as { kind?: unknown; patterns?: unknown };
+      const { kind, patterns, codes } = e as { kind?: unknown; patterns?: unknown; codes?: unknown };
       if (typeof kind !== "string" || kind === "" || !Array.isArray(patterns)) continue;
-      found.push({ name, dir: where, kind, patterns: patterns.filter((p): p is string => typeof p === "string" && p !== "") });
+      const declared = typeof codes === "object" && codes !== null ? Object.entries(codes).filter(([k, d]) => IMPORT_CODE.test(k) && typeof d === "object" && d !== null && ["note", "warning", "error"].includes(d.level) && typeof d.doc === "string") : [];
+      found.push({ name, dir: where, kind, patterns: patterns.filter((p): p is string => typeof p === "string" && p !== ""), ...(declared.length > 0 && { codes: Object.fromEntries(declared) }) });
     }
   }
   return found;

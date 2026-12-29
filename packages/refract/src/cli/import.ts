@@ -13,8 +13,9 @@ import { createRequire } from "node:module";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "../build.js";
+import { checkConfig } from "../config.js";
 import type { Message } from "../config.js";
-import { importers, matchesPattern, packageDir } from "./commands.js";
+import { importerCodes, importers, matchesPattern, packageDir } from "./commands.js";
 import type { ImporterEntry } from "./commands.js";
 import { makeLoad } from "./extends-loader.js";
 import { CONFIG_FILES, configFileOf, loadConfig } from "./config.js";
@@ -258,6 +259,11 @@ const present = (p: string): boolean => {
   }
 };
 
+/** Whether the run is a test (`VITEST`, or `NODE_ENV=test`): an undeclared code is a thrown error there. */
+const underTest = (): boolean => process.env["VITEST"] !== undefined || process.env["NODE_ENV"] === "test";
+/** Whether a code is core's or a declared one: the config check takes it as a `messages` key without a word (`"error"` is never a lowering). */
+const known = (code: string, declared: Parameters<typeof checkConfig>[2]): boolean => checkConfig({ messages: { [code]: "error" } }, undefined, declared).length === 0;
+
 interface Result {
   raw: unknown;
   messages: Message[];
@@ -342,7 +348,8 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   }
   if (!st.isFile()) return hooks.finish(2, [usage(`${flags.file} is not a file`, "pass the file to import (a resolver, or a tokens file)")]);
   const root = projectRoot(cwd);
-  const found = pick(importers(root), input, flags.with);
+  const installed = importers(root);
+  const found = pick(installed, input, flags.with);
   if ("problem" in found) return hooks.finish(2, [found]);
 
   // the output: the format is `--out`'s extension (`--format` must agree), else json; the default names are the ones build reads
@@ -380,6 +387,11 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   const checked = checkResult(found.name, raw);
   if ("code" in checked) return hooks.finish(1, [checked]);
   const result = checked;
+  // an importer that declares its codes reports only those and core's: another code is a dev error under tests, a plain message in production (R50)
+  const declared = importerCodes(installed);
+  if (found.codes !== undefined && underTest())
+    for (const code of new Set(result.messages.map((m) => m.code)))
+      if (!found.codes[code] && !known(code, declared)) throw new Error(`${found.name} reported the code ${code}, which it does not declare: add it to the codes of its "refract": { "importers" } entry ({ "${code}": { "level": …, "doc": … } })`);
   const messages = userMessages(result.messages, cwd, input);
   // a token file a `resolver.json` beside it names holds the base values only: the modes and the brands are in the resolver
   const beside = join(dirname(input), "resolver.json");
@@ -412,6 +424,8 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   // the config's `messages` levels apply to import's codes as they do to a build's (a registered import.* code can be lowered or switched off)
   const cfg = CONFIG_FILES.some((f) => existsSync(join(root, f))) ? ((await loadConfig(root)).config as { messages?: Record<string, "off" | "error" | "warning" | "note">; themes?: unknown } | undefined) : undefined;
   const levels = cfg?.messages;
+  // the map's codes against core's and the installed importers' declared codes, as the build checks them after its adapters load (an importer's error can't be lowered, a misspelling gets the nearest)
+  if (levels !== undefined) messages.push(...checkConfig({ messages: levels }, undefined, declared).filter((m) => m.code.startsWith("config.message-")));
   if (levels !== undefined) messages.splice(0, messages.length, ...effectiveLevels(messages, levels));
   const shownMessages = hooks.json ? messages : messages.filter((m) => m.code !== "import.pinned");
   const info = { input: shown, kind: found.kind, package: found.name, ...(result.pins !== undefined && { pins: result.pins }) };
