@@ -242,7 +242,7 @@ export function scan(i: ScanInput): ScanResult {
       else put(cls, null, `the 0.1 class ${cls} is a layout recipe class: ${NO_CLASS}; the recipe is a mixin (layout.mixins) a part uses`, "write the css in a part that uses the mixin, or the component helper that carries it", at);
     } else if (sub[1] === "components") {
       // the component first, then the recipe: the class is `<component>-<recipe>` as 0.1 spelled them (case aside)
-      const grouped = (i.axisClasses ?? []).find((g) => `${g.component}-${g.recipe}`.toLowerCase() === sub[2]!.toLowerCase());
+      const grouped = (i.axisClasses ?? []).find((g) => `${g.was?.component ?? g.component}-${g.recipe}`.toLowerCase() === sub[2]!.toLowerCase());
       if (grouped !== undefined) {
         const attr = `data-${[i.prefix, kebab(grouped.component), kebab(grouped.axis)].filter((x) => x !== "").join("-")}${grouped.value === true ? "" : `="${grouped.value}"`}`;
         put(cls, attr, `the 0.1 recipe class ${cls} is ${grouped.value === true ? `the on/off axis ${grouped.axis}` : `a value of the axis ${grouped.axis}`} in 0.2: the attribute ${attr} on the element of the part ${grouped.part}`, `write ${attr} on the element of the part ${grouped.part} (or use the component's helper) instead of the class`, at);

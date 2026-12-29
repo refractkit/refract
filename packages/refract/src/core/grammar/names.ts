@@ -3,7 +3,7 @@ import { kebab } from "../names/index.js";
 import { str } from "../schema/builder.js";
 import type { IssueText, Path, StrNode } from "../schema/builder.js";
 import type { Code } from "../messages/codes.js";
-import { AXIS_OUTPUT_NAMES, COLOUR_CHILD_NAMES, COLOUR_TOKEN_NAMES, DOMAIN_TOKEN_NAMES, MIXINS_NAMES, SCALE_SEED_CHILD_NAMES, SC_EXPORT_NAMES, SC_EXPORT_WHY, SCSS_FUNCTION_NAMES, SCSS_MEMBER_WHY, SCSS_MIXIN_NAMES, SCSS_VARIABLE_NAMES, SCSS_VARIABLE_WHY, VALUE_FORM_NAMES } from "./reserved-names.js";
+import { AXIS_OUTPUT_NAMES, COLOUR_CHILD_NAMES, COLOUR_TOKEN_NAMES, DOMAIN_TOKEN_NAMES, MIXINS_NAMES, SCALE_SEED_CHILD_NAMES, SC_EXPORT_NAMES, SC_EXPORT_WHY, SCSS_MEMBER_WHY, SCSS_MIXIN_NAMES, SCSS_VARIABLE_NAMES, SCSS_VARIABLE_WHY, VALUE_FORM_NAMES } from "./reserved-names.js";
 
 export interface ReservedRow {
   names: readonly string[];
@@ -99,8 +99,8 @@ export const RESERVED = {
   },
   /** A token whose printed name (without the prefix) is a variable of the SCSS module: `$tokens` would be the token's variable and the module's map at once. */
   scssVariable: { names: SCSS_VARIABLE_NAMES, why: SCSS_VARIABLE_WHY },
-  /** A component or part whose anchor name (without the prefix) is a mixin or function of the SCSS module: the part mixin `@include df.<anchor>` would be that member. */
-  scssMember: { names: [...SCSS_MIXIN_NAMES, ...SCSS_FUNCTION_NAMES], why: SCSS_MEMBER_WHY },
+  /** A component or part whose anchor name (without the prefix) is a mixin of the SCSS module: the part mixin `@include df.<anchor>` would be that member. */
+  scssMember: { names: SCSS_MIXIN_NAMES, why: SCSS_MEMBER_WHY },
   /** A component or part whose styled-components export is an export of the module itself (`GlobalStyle`, `globalStyles`, `theme`, ...). */
   scExport: { names: SC_EXPORT_NAMES, why: SC_EXPORT_WHY },
   /** A mode name. */

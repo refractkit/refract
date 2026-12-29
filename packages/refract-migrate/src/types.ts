@@ -83,13 +83,15 @@ export type Segment = string | number;
 export type UtilityState = { to: "states" | "env" | "modes"; name: string } | { cut: string };
 /** A 0.1 recipe class that is one value of a grouped axis: in 0.2 the attribute `data-<prefix>-<component>-<axis>="<value>"` on the carrier part. */
 export interface AxisClass {
-  /** The 0.1 component group and recipe. */
+  /** The 0.2 component (the 0.1 component group, or the name it was renamed to: see `was`) and the 0.1 recipe. */
   component: string;
   recipe: string;
+  /** Set when the component was renamed because an output reserves its name: the 0.1 component and recipe, which the 0.1 class names spell. */
+  was?: { component: string; recipe: string };
   axis: string;
   /** `true`: the axis is on/off (one value). */
   value: string | true;
-  /** The 0.2 part the attribute sits on. */
+  /** The 0.2 part the attribute sits on (after any rename). */
   part: string;
 }
 /** What the utilities pass learned that `keep` names need: each state's 0.2 name, the theme's breakpoints and containers, and how many classes 0.1 made. */

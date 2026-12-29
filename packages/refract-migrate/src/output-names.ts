@@ -6,14 +6,45 @@
 import { kebab } from "@refractkit/core/adapter";
 import { reservedComponentName } from "@refractkit/core/query";
 import { isObj } from "./path.js";
-import type { Dict, ReportItem } from "./types.js";
+import type { AxisClass, Dict, ReportItem, WinnerPlan } from "./types.js";
 
 const FOLLOWED = new Set(["part", "$part", "instance"]);
 
-/** The 0.2 theme with its reserved component and part names renamed (in place on a copy of `components`), and the report lines. */
-export function renameReservedComponents(theme: Dict, add: (i: ReportItem) => void): void {
+/** What was renamed, by the OLD component name: the new component names and each component's new part names. Empty: nothing was reserved. */
+export interface Renames {
+  comp: ReadonlyMap<string, string>;
+  part: ReadonlyMap<string, ReadonlyMap<string, string>>;
+  /** A 0.2 path (`components.mode`, `components.media.parts.up`, anything below) with the old names replaced by the new ones; other paths unchanged. */
+  path(p: string): string;
+}
+const NONE: Renames = { comp: new Map(), part: new Map(), path: (p) => p };
+
+/** The renames applied to what the passes recorded with the old names: the call-site classes, the winner plans and the report items (the written theme and the report lines are `renameReservedComponents`' own). */
+export function followRenames(r: Renames, out: { axisClasses: AxisClass[]; winners: WinnerPlan[]; items: ReportItem[] }): void {
+  if (r.comp.size === 0 && r.part.size === 0) return;
+  const c = (n: string): string => r.comp.get(n) ?? n;
+  const p = (owner: string, n: string): string => r.part.get(owner)?.get(n) ?? n;
+  for (const g of out.axisClasses) {
+    const to = c(g.component);
+    const part = p(g.component, g.part);
+    if (to !== g.component) g.was = { component: g.component, recipe: g.recipe };
+    g.component = to;
+    g.part = part;
+  }
+  for (const w of out.winners) {
+    const old = w.component;
+    w.component = c(old);
+    w.parts = w.parts.map((x) => p(old, x));
+    for (const rule of w.rules) rule.part = p(old, rule.part);
+    if (w.instances !== undefined) w.instances = Object.fromEntries(Object.entries(w.instances).map(([part, child]) => [p(old, part), c(child)]));
+  }
+  for (const i of out.items) i.path = r.path(i.path);
+}
+
+/** The 0.2 theme with its reserved component and part names renamed (in place on a copy of `components`), and the report lines; what was renamed. */
+export function renameReservedComponents(theme: Dict, add: (i: ReportItem) => void): Renames {
   const comps = theme["components"];
-  if (!isObj(comps)) return;
+  if (!isObj(comps)) return NONE;
   const compNames = Object.keys(comps).filter((k) => k !== "mixins" && isObj(comps[k]));
   const taken = new Set(compNames.map(kebab));
   const free = (name: string, suffix: string, used: Set<string>): string => {
@@ -33,7 +64,7 @@ export function renameReservedComponents(theme: Dict, add: (i: ReportItem) => vo
     for (const p of parts)
       if (reservedComponentName(compMap.get(c) ?? c, p).length > 0) (partMaps.get(c) ?? partMaps.set(c, new Map()).get(c)!).set(p, free(p, "part", used));
   }
-  if (compMap.size === 0 && partMaps.size === 0) return;
+  if (compMap.size === 0 && partMaps.size === 0) return NONE;
   // 2. the rewrite: keys of `components` and of each `parts`, and the strings that name them
   const part = (owner: string, p: string): string => partMaps.get(owner)?.get(p) ?? p;
   const ref = (v: string, owner: string, key: string): string => {
@@ -70,24 +101,33 @@ export function renameReservedComponents(theme: Dict, add: (i: ReportItem) => vo
   }
   theme["components"] = written;
   // 3. the report: one line for each rename, and what could not be followed (a string anywhere in the theme that still names an old component)
-  const leftovers = (names: Set<string>): string[] => {
+  const leftovers = (names: Set<string>, partRefs: Set<string>, partNames: Set<string>): string[] => {
     const found: string[] = [];
     const scan = (n: unknown, path: string): void => {
       if (typeof n === "string") {
-        if (names.has(n) && !path.startsWith("components.")) found.push(path);
+        // a component name anywhere, a `<component>.<part>` reference anywhere, a bare part name where a key names a part; none inside `components` (those are followed)
+        if (!path.startsWith("components.") && (names.has(n) || partRefs.has(n) || (partNames.has(n) && /(^|\.)\$?part$/.test(path)))) found.push(path);
       } else if (Array.isArray(n)) n.forEach((x, i) => scan(x, `${path}[${i}]`));
       else if (isObj(n)) for (const [k, v] of Object.entries(n)) scan(v, path === "" ? k : `${path}.${k}`);
     };
     scan(theme, "");
     return found;
   };
-  const left = leftovers(new Set(compMap.keys()));
+  const left = leftovers(new Set(compMap.keys()), new Set([...partMaps].flatMap(([o, m]) => [...m.keys()].map((x) => `${o}.${x}`))), new Set([...partMaps.values()].flatMap((m) => [...m.keys()])));
   const why = "the SCSS and styled-components outputs spell names of their own, so 0.2 refuses the ones they would meet in every build";
   for (const [from, to] of compMap)
     add({ kind: "check", path: `components.${to}`, source: {}, what: `the component ${JSON.stringify(from)} is renamed ${JSON.stringify(to)}, and the part references that name it follow (${why}: ${reservedComponentName(from).map(([, s]) => s).join(", ")})`, fix: `keep ${JSON.stringify(to)}, or rename it to a name of your own; the class and the attributes change with it, so markup and call sites that spell ${JSON.stringify(from)} are not in the theme`, entries: left });
   for (const [owner, m] of partMaps)
     for (const [from, to] of m) {
       const c = compMap.get(owner) ?? owner;
-      add({ kind: "check", path: `components.${c}.parts.${to}`, source: {}, what: `the part ${JSON.stringify(from)} of ${JSON.stringify(owner)} is renamed ${JSON.stringify(to)}, and the part references that name it follow (${why}: ${reservedComponentName(c, from).map(([, s]) => s).join(", ")})`, fix: `keep ${JSON.stringify(to)}, or rename it to a name of your own; markup that spells the old class is not in the theme`, entries: [] });
+      add({ kind: "check", path: `components.${c}.parts.${to}`, source: {}, what: `the part ${JSON.stringify(from)} of ${JSON.stringify(owner)} is renamed ${JSON.stringify(to)}, and the part references that name it follow (${why}: ${reservedComponentName(c, from).map(([, s]) => s).join(", ")})`, fix: `keep ${JSON.stringify(to)}, or rename it to a name of your own; markup that spells the old class is not in the theme`, entries: left });
     }
+  const path = (p: string): string => {
+    const m = /^components\.([A-Za-z0-9_-]+)(?:\.parts\.([A-Za-z0-9_-]+))?/.exec(p);
+    if (m === null) return p;
+    const rest = p.slice(m[0].length);
+    const owner = m[1]!;
+    return `components.${compMap.get(owner) ?? owner}${m[2] === undefined ? "" : `.parts.${part(owner, m[2])}`}${rest}`;
+  };
+  return { comp: compMap, part: partMaps, path };
 }

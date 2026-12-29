@@ -21,6 +21,7 @@
 // `draftAxes` writes the modifiers of one axis as siblings named `<part>-<axis>-<value>` (rule 4a, Q1339, Q1340): named deltas of the longest recipe that prefixes them, grouped by `<axis>` ('<axis>-variant' for a reserved name).
 // `checkAxes(map, raw01)` returns one message per fault (an error, with the map's path and "did you mean" where a name is near). `draftAxes(raw01)` applies 203 §4's nine rules, in order, per component,
 // and writes one `axis-guess` item per entry it drafts, naming the rule and the evidence. It reads the 0.1 theme as plain data and nothing else: no markup.
+import { kebab } from "@refractkit/core/adapter";
 import type { Locator, Message } from "@refractkit/core/build";
 import { formatPath, isObj } from "./path.js";
 import type { AxisMap, ComponentAxes, Dict, ReportItem, Segment } from "./types.js";
@@ -28,6 +29,8 @@ import type { AxisMap, ComponentAxes, Dict, ReportItem, Segment } from "./types.
 export const AXIS_KEYS = ["axes", "root", "rootAxis", "modifiers", "defaults", "rename", "fromModes", "instances"] as const;
 /** The names no axis may take: they are the props of a component's helper and its markup. */
 export const RESERVED = ["as", "className", "style", "children", "ref", "key", "theme", "overrides", "instance", "unlayered", "forwardedAs", "css"] as const;
+/** Whether an axis name is one of RESERVED, compared in kebab form as core does (`forwardedAs` and `forwarded-as`, `CSS` and `css`, `className` and `class-name`). */
+export const isReservedAxis = (axis: string): boolean => RESERVED.some((r) => kebab(r) === kebab(axis));
 /** Axis rule 3: two alternatives share at least this share of their properties. */
 export const JACCARD = 0.64;
 /** Rules 3-4 compare sets of at least this many properties. */
@@ -332,7 +335,7 @@ function checkEntry(name: string, entry: Dict, recs: Recipe[], comps: Map<string
   }
   // modifiers that name an axis: its values (Q1337)
   const reserved = (path: readonly Segment[], axis: string): void => {
-    if ((RESERVED as readonly string[]).includes(axis)) err("reserved", path, `${JSON.stringify(axis)} is reserved: an axis cannot take it (${RESERVED.join(", ")})`, `name it ${JSON.stringify(`${axis}-variant`)}`);
+    if (isReservedAxis(axis)) err("reserved", path, `${JSON.stringify(axis)} is reserved: an axis cannot take it (${RESERVED.join(", ")})`, `name it ${JSON.stringify(`${axis}-variant`)}`);
   };
   const grouped = new Map<string, { recipe: string; value: string }[]>();
   for (const [r, v] of Object.entries(modifiers)) {
@@ -559,7 +562,7 @@ export function draftAxes(raw01: unknown, options: DraftOptions = {}): Draft {
     const used = new Set<string>(entry.rootAxis !== undefined ? Object.keys(entry.rootAxis) : []);
     for (const [axis, members] of groupsOf) {
       let final = axis;
-      if ((RESERVED as readonly string[]).includes(axis) || used.has(axis)) {
+      if (isReservedAxis(axis) || used.has(axis)) {
         final = `${axis}-variant`;
         for (let i = 2; used.has(final); i++) final = `${axis}-variant${i}`;
       }
