@@ -285,7 +285,11 @@
         "borders.width"
       ],
       "family": "borders",
-      "kind": "length"
+      "kind": "length",
+      "bare": "px",
+      "bareRange": {
+        "min": 0
+      }
     },
     "borderBottomColor": {
       "shorts": [],
@@ -382,7 +386,11 @@
         "borders.width"
       ],
       "family": "borders",
-      "kind": "length"
+      "kind": "length",
+      "bare": "px",
+      "bareRange": {
+        "min": 0
+      }
     },
     "borderColor": {
       "shorts": [
@@ -481,7 +489,11 @@
         "borders.width"
       ],
       "family": "borders",
-      "kind": "length"
+      "kind": "length",
+      "bare": "px",
+      "bareRange": {
+        "min": 0
+      }
     },
     "borderLeftColor": {
       "shorts": [],
@@ -509,7 +521,11 @@
         "borders.width"
       ],
       "family": "borders",
-      "kind": "length"
+      "kind": "length",
+      "bare": "px",
+      "bareRange": {
+        "min": 0
+      }
     },
     "borderRadius": {
       "shorts": [
@@ -564,7 +580,11 @@
         "borders.width"
       ],
       "family": "borders",
-      "kind": "length"
+      "kind": "length",
+      "bare": "px",
+      "bareRange": {
+        "min": 0
+      }
     },
     "borderStartEndRadius": {
       "shorts": [],
@@ -719,7 +739,11 @@
         "borders.width"
       ],
       "family": "borders",
-      "kind": "length"
+      "kind": "length",
+      "bare": "px",
+      "bareRange": {
+        "min": 0
+      }
     },
     "borderWidth": {
       "shorts": [
@@ -1981,6 +2005,9 @@
       "family": "borders",
       "kind": "length",
       "bare": "px",
+      "bareRange": {
+        "min": 0
+      },
       "implies": {
         "outlineStyle": "solid"
       }

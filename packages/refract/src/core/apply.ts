@@ -122,7 +122,7 @@ interface ShortRow {
   readonly short: MergedShort;
   readonly property: string;
   readonly kind?: string;
-  /** The entry's `bare` flag: a bare number after the short is a length in this unit. */
+  /** The entry's `bare` flag: what a bare number after the short means. */
   readonly bare?: "px" | "percent" | "number";
   readonly bareRange?: { readonly min?: number; readonly max?: number; readonly int?: true };
   readonly hint?: string;
@@ -224,7 +224,7 @@ function readUtility(name: string, ix: ApplyIndex): Read {
     return out;
   }
   if (/\/\d+$/.test(name)) return { problem: `${q(name)} has an opacity modifier`, fix: "write a colour token with its alpha (a colour's alpha variant), or an arbitrary value (bg-[oklch(60%_0.1_250_/_50%)])" };
-  const hits = new Map<string, { decls: readonly ApplyDeclaration[]; kind?: string; literal?: string; arbitrary?: true }>();
+  const hits = new Map<string, { decls: readonly ApplyDeclaration[]; kind?: string; literal?: string; arbitrary?: true; far?: boolean }>();
   const clashes: string[] = [];
   const bares = new Map<string, { decls: readonly ApplyDeclaration[]; kind?: string }>();
   const bareHit = ix.bare.get(name);
@@ -259,21 +259,43 @@ function readUtility(name: string, ix: ApplyIndex): Read {
     }
     if (keyword !== undefined && own === undefined) hits.set(key, { decls: decls(keyword), ...(kind !== undefined && { kind }) });
     else if (own !== undefined) hits.set(key, { decls: decls({ ref: own }), ...(kind !== undefined && { kind }) });
-    else if (ix.full.has(rest)) hits.set(key, { decls: decls({ ref: ix.full.get(rest)! }), ...(kind !== undefined && { kind }) });
-    else if (bare && /^-?\d*\.?\d+$/.test(rest)) {
+    else if (ix.full.has(rest)) {
+      const path = ix.full.get(rest)!;
+      hits.set(key, { decls: decls({ ref: path }), ...(kind !== undefined && { kind }), far: !short.domains.some((d) => path.startsWith(`${d}.`)) });
+    } else if (/^-?\d*\.?\d+$/.test(rest)) {
       const n = Number(rest);
-      const lo = bareRange?.min ?? (bare === "percent" ? 0 : undefined);
-      const hi = bareRange?.max ?? (bare === "percent" ? 100 : undefined);
-      const range = `${bareRange?.int ? "a whole number " : ""}${lo !== undefined && hi !== undefined ? `from ${lo} to ${hi}` : lo !== undefined ? `of ${lo} or more` : hi !== undefined ? `of ${hi} or less` : ""}`.trim();
-      if ((lo !== undefined && n < lo) || (hi !== undefined && n > hi) || (bareRange?.int && !Number.isInteger(n))) {
-        outOfRange ??= { problem: `${q(name)}: ${rest} is out of range, ${short.short} takes ${range}`, fix: `write ${short.short}-<${range}>, a token of ${domain ?? "its domain"}, or an arbitrary value (${short.short}-[…])` };
+      const signed = rest.startsWith("-") && ix.negative.has(property);
+      // a bare 0 is a zero length after any length short
+      const unit = bare ?? (kind === "length" && n === 0 && (signed || !rest.startsWith("-")) ? "number" : undefined);
+      if (unit === undefined) continue;
+      // one spelling of a negative: the minus before the utility
+      if (signed) {
+        outOfRange ??= { problem: `${q(name)}: the minus goes before the utility`, fix: `write -${short.short}-${rest.slice(1)}` };
         continue;
       }
-      const value = bare === "px" ? `${rest}px` : bare === "percent" ? String(+(n / 100).toFixed(6)) : String(n);
+      const lo = bareRange?.min ?? (bare === "percent" ? 0 : undefined);
+      const hi = bareRange?.max ?? (bare === "percent" ? 100 : undefined);
+      if ((lo !== undefined && n < lo) || (hi !== undefined && n > hi) || (bareRange?.int && !Number.isInteger(n))) {
+        const range = `${bareRange?.int ? "a whole number" : "a number"}${lo === undefined ? (hi === undefined ? "" : `, at most ${hi}`) : hi === undefined ? `, ${lo} or more` : ` from ${lo} to ${hi}`}`;
+        outOfRange ??= { problem: `${q(name)}: ${rest} is out of range, ${short.short} takes ${range}`, fix: `after ${short.short}- write ${range}; or a token of ${domain ?? "its domain"}, or an arbitrary value (${short.short}-[…])` };
+        continue;
+      }
+      const value = unit === "px" ? `${n}px` : unit === "percent" ? String(+(n / 100).toFixed(6)) : String(n);
       bares.set(key, { decls: decls(value), ...(kind !== undefined && { kind }) });
     }
   }
-  // a bare number is read only where the catalogue says (`bare`), and only where no row reads the name (`colors: { 2 }` keeps `outline-2` the colour)
+  // a full path on a short several properties share: the property that lists the token's domain
+  if ([...hits.values()].some((h) => !h.far)) for (const [k, h] of hits) if (h.far) hits.delete(k);
+  // a number one property reads and a token another reads is an error naming both (`colors: { 2 }` and `border-2`); a token of the number's own property was read above
+  const num = [...bares.values()][0]?.decls[0];
+  if (num !== undefined) {
+    const t = [...hits.values()].map((h) => h.decls[0]!).find((d) => typeof d.value === "object" && "ref" in d.value);
+    if (t !== undefined) {
+      const path = (t.value as { ref: string }).ref;
+      const head = name.slice(0, name.lastIndexOf("-") + 1);
+      return { problem: `${q(name)} is both a number (${num.property}: ${num.value as string}) and the token ${path} (${t.property})`, fix: `for the number write ${head}[${num.value as string}], for the token ${head}${classPath(path)}` };
+    }
+  }
   if (hits.size === 0) for (const [k, h] of bares) hits.set(k, h);
   if (hits.size === 0 && outOfRange !== undefined) return outOfRange;
   if (clashes.length > 0) return { problem: clashes[0]!, fix: "a keyword and a token can't share a utility name" };
@@ -304,22 +326,19 @@ function readUtility(name: string, ix: ApplyIndex): Read {
       if (path !== undefined) return { problem: `${q(name)} names ${path}, outside ${s.short.short}'s domain ${s.short.domains[0]}`, fix: `write its full path: ${s.short.short}-${classPath(path)}` };
     }
   }
-  // a bare number on a short whose row does not take one: say where numbers are read, and the token form
-  if (s !== undefined && !ix.shorts.some((r) => r.short.short === s.short.short && r.bare) && /^-?\d*\.?\d+$/.test(name.slice(s.short.short.length + 1))) {
-    const ds = [...new Set(ix.shorts.filter((r) => r.short.short === s.short.short).flatMap((r) => r.short.domains.slice(0, 1)))];
-    const takes = [...new Set(ix.shorts.filter((r) => r.bare).map((r) => r.short.short))].sort();
-    return { problem: `${q(name)} is not a utility of this theme: ${s.short.short} takes no bare number`, fix: `write a token${ds.length > 0 ? ` (${ds.map((d) => `${d}.…`).join(" or ")})` : ""} or an arbitrary value (${s.short.short}-[…]); a bare number is read by ${takes.join(", ")}` };
-  }
-  const near = nearest(name, ix.known);
-  if (near !== undefined) return { problem: `${q(name)} is not a utility of this theme`, fix: `did you mean ${q(near)}?` };
+  // a number on a short none of whose rows takes one says so, with the tokens the short reads
+  const noNumber = s !== undefined && /^-?\d*\.?\d+$/.test(name.slice(s.short.short.length + 1)) && !ix.shorts.some((r) => r.short.short === s.short.short && r.bare);
+  const problem = `${q(name)} is not a utility of this theme${noNumber ? `: ${s.short.short} takes no bare number` : ""}`;
+  const near = noNumber ? undefined : nearest(name, ix.known);
+  if (near !== undefined) return { problem, fix: `did you mean ${q(near)}?` };
   const hint = ix.shorts.find((r) => r.hint && r.short.short === s?.short.short)?.hint;
-  if (hint) return { problem: `${q(name)} is not a utility of this theme`, fix: hint };
+  if (hint) return { problem, fix: hint };
   const d = s?.short.domains[0];
   if (s !== undefined && d !== undefined) {
     const list = [...(ix.names.get(d)?.keys() ?? [])];
-    return { problem: `${q(name)} is not a utility of this theme`, fix: list.length > 0 ? `${s.short.short} reads ${d}: ${list.slice(0, 10).join(", ")}${list.length > 10 ? ", …" : ""}` : `${s.short.short} reads ${d}, which has no tokens: add one, or write an arbitrary value (${s.short.short}-[…])${s.bare ? `, or ${s.bare === "px" ? "a px number" : "a number"} (${s.short.short}-2)` : ""}` };
+    return { problem, fix: list.length > 0 ? `${s.short.short} reads ${d}: ${list.slice(0, 10).join(", ")}${list.length > 10 ? ", …" : ""}` : `${s.short.short} reads ${d}, which has no tokens: add one, or write an arbitrary value (${s.short.short}-[…])${s.bare ? `, or ${s.bare === "px" ? "a px number" : "a number"} (${s.short.short}-2)` : ""}` };
   }
-  return { problem: `${q(name)} is not a utility of this theme`, fix: "write the declaration in css" };
+  return { problem, fix: "write the declaration in css" };
 }
 
 interface Into {

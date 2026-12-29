@@ -1022,12 +1022,12 @@ The kind is the name of an installed importer package; the command names the ins
 
 ## The `apply` words
 
-`apply` on a part writes utility words, as in `apply: "p-sm rounded-md shadow-md text-brand"` ([Utilities](../theme/utilities.md)). The tables are written from the library's catalogue, so a word that works is in them and a word that is not (`border-2`, `w-12`, `bg-gradient-x`) is an error that names the closest. A token name after a short is a step or a key of the token's domain (`p-sm`, `border-thick`, `text-brand`); a keyword is only the ones listed. A prefix before a word puts it under a condition: see [Utilities](../theme/utilities.md#write-a-word-under-a-state-or-a-width). A short alone reads the token named `base` of its domain (`border`, `rounded` and `shadow` read `borders.width.base`, `borders.radius.base` and `effects.shadow.base`). The CSS property column shows the camelCase key you would write in `css`.
+`apply` on a part writes utility words, as in `apply: "p-sm rounded-md shadow-md text-brand"` ([Utilities](../theme/utilities.md)). The tables are written from the library's catalogue, so a word that works is in them and a word that is not (`p-4`, `w-12`, `bg-gradient-x`) is an error that names the closest. A token name after a short is a step or a key of the token's domain (`p-sm`, `border-thick`, `text-brand`); a keyword is only the ones listed. A prefix before a word puts it under a condition: see [Utilities](../theme/utilities.md#write-a-word-under-a-state-or-a-width). A short alone reads the token named `base` of its domain (`border`, `rounded` and `shadow` read `borders.width.base`, `borders.radius.base` and `effects.shadow.base`). The CSS property column shows the camelCase key you would write in `css`.
 
 <!-- values-docs: apply -->
 ### Words that read a token
 
-A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spacing.sm`), a keyword in the last column, or a value in brackets (`p-[10px]`, `bg-[var(--x)]`).
+A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spacing.sm`), a keyword in the last column, or a value in brackets (`p-[10px]`, `bg-[var(--x)]`). After a short that reads a length, a bare `0` is a zero length (`p-0`, `inset-0`).
 
 | Short | CSS property | Reads | Also takes |
 | --- | --- | --- | --- |
@@ -1077,7 +1077,7 @@ A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spaci
 | `aspect-…` | `aspectRatio` | `layout.aspectRatio` | `auto`, `square`, `video` |
 | `text-…` | `fontSize` | `typography.fontSize` |  |
 | `font-…` | `fontFamily` | `typography.fontFamily` |  |
-| `font-…` | `fontWeight` | `typography.fontWeight` | a bare number (as it is) |
+| `font-…` | `fontWeight` | `typography.fontWeight` | a bare number (as it is, whole, 1 to 1000) |
 | `leading-…` | `lineHeight` | `typography.lineHeight` |  |
 | `tracking-…` | `letterSpacing` | `typography.letterSpacing` | a leading `-` |
 | `decoration-…` | `textDecorationColor` | `colors` | `current`, `transparent`, `inherit` |
@@ -1089,14 +1089,14 @@ A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spaci
 | `caret-…` | `caretColor` | `colors` | `current`, `transparent`, `inherit` |
 | `border-…` | `borderColor` | `colors` | `current`, `transparent`, `inherit` |
 | `outline-…` | `outlineColor` | `colors` | `current`, `transparent`, `inherit` |
-| `border-…` | `borderWidth` | `borders.width` | a bare number (px) |
-| `border-t-…` | `borderTopWidth` | `borders.width` |  |
-| `border-r-…` | `borderRightWidth` | `borders.width` |  |
-| `border-b-…` | `borderBottomWidth` | `borders.width` |  |
-| `border-l-…` | `borderLeftWidth` | `borders.width` |  |
-| `border-x-…` | `borderInlineWidth` | `borders.width` |  |
-| `border-y-…` | `borderBlockWidth` | `borders.width` |  |
-| `outline-…` | `outlineWidth` | `borders.width` | a bare number (px) |
+| `border-…` | `borderWidth` | `borders.width` | a bare number (px, 0 or more) |
+| `border-t-…` | `borderTopWidth` | `borders.width` | a bare number (px, 0 or more) |
+| `border-r-…` | `borderRightWidth` | `borders.width` | a bare number (px, 0 or more) |
+| `border-b-…` | `borderBottomWidth` | `borders.width` | a bare number (px, 0 or more) |
+| `border-l-…` | `borderLeftWidth` | `borders.width` | a bare number (px, 0 or more) |
+| `border-x-…` | `borderInlineWidth` | `borders.width` | a bare number (px, 0 or more) |
+| `border-y-…` | `borderBlockWidth` | `borders.width` | a bare number (px, 0 or more) |
+| `outline-…` | `outlineWidth` | `borders.width` | a bare number (px, 0 or more) |
 | `outline-offset-…` | `outlineOffset` | `borders.offset` | a leading `-`, a bare number (px) |
 | `rounded-…` | `borderRadius` | `borders.radius` | `none`, `full` |
 | `rounded-tl-…` | `borderTopLeftRadius` | `borders.radius` | `none`, `full` |
@@ -1113,7 +1113,7 @@ A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spaci
 | `blur-…` | `filter` | `effects.blur` |  |
 | `backdrop-blur-…` | `backdropFilter` | `effects.blur` |  |
 | `opacity-…` | `opacity` | `effects.opacity` | a bare number (a percentage, 0 to 100) |
-| `z-…` | `zIndex` | `effects.zIndex` | a leading `-`, a bare number (as it is), `auto` |
+| `z-…` | `zIndex` | `effects.zIndex` | a leading `-`, a bare number (as it is, whole), `auto` |
 | `duration-…` | `transitionDuration` | `animation.duration` |  |
 | `delay-…` | `transitionDelay` | `animation.delay` |  |
 | `ease-…` | `transitionTimingFunction` | `animation.easing` |  |

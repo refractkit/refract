@@ -163,11 +163,13 @@ describe("the focus ring is three words (the state's block, built whole)", () =>
   });
 });
 
-describe("a bare number is read only where no row reads the name (S4)", () => {
-  it("a numeric colour keeps outline-2 as the colour; a token of the width domain still wins", () => {
+describe("a bare number beside a token of that name (S4)", () => {
+  it("a numeric colour makes outline-2 an error naming both; a token of the width domain still wins", () => {
     const num = applyIndex({ ...env, tokens: ["colors.1", "colors.2"] });
-    expect(parseApply("outline-2", num).utilities[0]!.declarations).toEqual([{ property: "outlineColor", value: { ref: "colors.2" } }]);
+    expect(parseApply("outline-2", num).problems[0]!.problem).toBe('"outline-2" is both a number (outlineWidth: 2px) and the token colors.2 (outlineColor)');
     expect(parseApply("outline-4", num).utilities[0]!.declarations).toEqual([{ property: "outlineWidth", value: "4px" }]);
+    const width = applyIndex({ ...env, tokens: ["borders.width.2"] });
+    expect(parseApply("outline-2", width).utilities[0]!.declarations).toEqual([{ property: "outlineWidth", value: { ref: "borders.width.2" } }]);
   });
   it("a token named like a style keyword is the generic two-properties error, not a clash message (S5)", () => {
     const none = applyIndex({ ...env, tokens: ["borders.width.none", "borders.width.thin"] });

@@ -422,6 +422,13 @@ function entryText(e, model) {
   return lines.join("\n");
 }
 
+/** What a bare number after the short means, with the range the catalogue gives (a percentage without one is 0 to 100). */
+function bareText({ bare, bareRange }) {
+  const { min, max, int } = { ...(bare === "percent" && { min: 0, max: 100 }), ...bareRange };
+  const range = min === undefined ? (max === undefined ? "" : `at most ${max}`) : max === undefined ? `${min} or more` : `${min} to ${max}`;
+  return `a bare number (${[bare === "px" ? "px" : bare === "percent" ? "a percentage" : "as it is", int ? "whole" : "", range].filter(Boolean).join(", ")})`;
+}
+
 /**
  * The `apply` words, from the library's catalogue (one entry per CSS property: its shorts, the token domains it reads, the keywords it takes), as two tables: the words that read a token
  * (`p-sm`, `rounded-md`) and the words that are one keyword (`grid`, `items-center`). Nothing is copied by hand: a short added to a subsystem is a row at the next `pnpm docs:values`.
@@ -433,14 +440,14 @@ function applyBlock(catalogue) {
   for (const e of Object.values(catalogue.entries)) {
     for (const sh of e.shorts) {
       const kw = Object.keys(sh.keywords ?? {});
-      const extra = [...(e.negative ? ["a leading `-`"] : []), ...(e.bare ? [`a bare number (${e.bare === "px" ? "px" : e.bare === "percent" ? "a percentage, 0 to 100" : "as it is"})`] : []), ...kw.map(code)].join(", ");
+      const extra = [...(e.negative ? ["a leading `-`"] : []), ...(e.bare ? [bareText(e)] : []), ...kw.map(code)].join(", ");
       reads.push({ owner: e.owner, short: sh.short, props: sh.properties.map((p) => code(p)).join(" and "), reads: sh.domains.length > 0 ? sh.domains.map(code).join(" or ") : "no token: keywords only", extra });
     }
     if (e.shorts.length === 0 && e.keywords && Object.keys(e.keywords).length > 0) for (const k of names(e.keywords)) words.push({ owner: e.owner, word: k.split("=")[0], prints: `${code(e.property)}: ${code(k.includes("=") ? k.slice(k.indexOf("=") + 1) : k)}` });
   }
   const order = ["core", "layout", "typography", "colors", "borders", "effects", "animation"];
   const byOwner = (a, b) => order.indexOf(a.owner) - order.indexOf(b.owner);
-  const lines = ["### Words that read a token", "", "A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spacing.sm`), a keyword in the last column, or a value in brackets (`p-[10px]`, `bg-[var(--x)]`).", "", "| Short | CSS property | Reads | Also takes |", "| --- | --- | --- | --- |"];
+  const lines = ["### Words that read a token", "", "A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spacing.sm`), a keyword in the last column, or a value in brackets (`p-[10px]`, `bg-[var(--x)]`). After a short that reads a length, a bare `0` is a zero length (`p-0`, `inset-0`).", "", "| Short | CSS property | Reads | Also takes |", "| --- | --- | --- | --- |"];
   for (const r of reads.sort(byOwner)) lines.push(`| ${code(`${r.short}-…`)} | ${r.props} | ${r.reads} | ${safe(r.extra)} |`);
   lines.push("", "### Words that are one keyword", "", "These words take nothing after them: the word is the whole declaration.", "", "| Word | Prints |", "| --- | --- |");
   for (const w of words.sort(byOwner)) lines.push(`| ${code(w.word)} | ${w.prints} |`);

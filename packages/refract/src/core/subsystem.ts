@@ -364,7 +364,7 @@ export interface CatalogueEntry {
   readonly family?: string;
   /** Its shorts take a negative (`-mt-md`, `-inset-x-sm`): `apply` reads the value negated, `calc(-1 * …)`. */
   readonly negative?: true;
-  /** What a bare number after its shorts means: `"px"` a length (`border-2` is `2px`), `"percent"` a percentage written as a number of the property's scale (`opacity-50` is `0.5`, 0 to 100), `"number"` the number as it is (`font-600`, `z-10`). A token of that name wins; only the rows that say so. */
+  /** What a bare number after its shorts means: `"px"` a length (`border-2` is `2px`), `"percent"` a percentage written as a number of the property's scale (`opacity-50` is `0.5`, 0 to 100), `"number"` the number as it is (`font-600`, `z-10`). A token of the property's own domain wins, and one another property reads is an error. Only the rows that say so, but a bare `0` is read on every `length` row. */
   readonly bare?: "px" | "percent" | "number";
   /** The numbers `bare` accepts (`percent` is 0 to 100 unless it says): a lower and an upper bound, and `int` for whole numbers only. A number outside it is an error naming the range. */
   readonly bareRange?: { readonly min?: number; readonly max?: number; readonly int?: true };

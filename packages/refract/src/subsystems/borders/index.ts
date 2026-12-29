@@ -11,6 +11,8 @@ const TL = "borderTopLeftRadius";
 const RADIUS = { kind: "length", domains: ["borders.radius"], family: "radii", keywords: kw("none=0 full=9999px") } as const;
 // border-radius and outline-offset take a length, and no keyword but the CSS-wide ones: `thin` is a border-width word
 const NO_WORDS = ["auto", "none", "normal", "stretch", "thin", "medium", "thick", "fit-content", "min-content", "max-content"] as const;
+/** A stroke width takes a bare number in px. */
+const PX = { bare: "px", bareRange: { min: 0 } } as const;
 const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true }), entryExtras: keys({ scale: "length", fluid: "entry" }) };
 
 export const borders = defineSubsystem({
@@ -18,12 +20,12 @@ export const borders = defineSubsystem({
   catalogue: {
     ...rows("borderColor:border outlineColor:outline", colourRow(["colors"])),
     // `border` is the width's: its root token is the bare `border` (Tailwind 4.1), the colour's is `border-color`
-    borderWidth: { kind: "length", shorts: [{ short: "border", root: true }], domains: ["borders.width"], family: "borders", bare: "px", bareRange: { min: 0 } },
+    borderWidth: { kind: "length", shorts: [{ short: "border", root: true }], domains: ["borders.width"], family: "borders", ...PX },
     ...rows("borderTopWidth:border-t borderRightWidth:border-r borderBottomWidth:border-b borderLeftWidth:border-l borderInlineWidth:border-x borderBlockWidth:border-y", {
-      kind: "length", domains: ["borders.width"], family: "borders",
+      kind: "length", domains: ["borders.width"], family: "borders", ...PX,
     }),
     // an outline width word also sets `outline-style: solid` unless the list writes a style word (Q1378, as Tailwind v4); a bare number is px
-    outlineWidth: { kind: "length", shorts: [{ short: "outline", root: true }], domains: ["borders.width"], family: "borders", bare: "px", implies: { outlineStyle: "solid" },
+    outlineWidth: { kind: "length", shorts: [{ short: "outline", root: true }], domains: ["borders.width"], family: "borders", ...PX, implies: { outlineStyle: "solid" },
       wordsHint: "outline reads a colour, a width (outline-2) or a style (-solid -dashed -dotted -double -none)" },
     outlineOffset: { kind: "length", shorts: ["outline-offset"], domains: ["borders.offset"], family: "borders", negative: true, bare: "px" },
     borderStyle: { kind: "strokeStyle", domains: ["borders.style"], family: "borders", keywords: kw("border-solid=solid border-dashed=dashed border-dotted=dotted border-none=none") },
