@@ -24,7 +24,7 @@ const own = (name: string, what: string, example: string) => ({ problem: `"${nam
 const valueForm = (name: string, example: string) => ({ problem: `"${name}" makes its parent a value`, fix: `name the token and put ${name} inside it (${example})` });
 const COLOR = 'colors.accent: { palette: "violet", base: 400 }';
 
-/** The reserved-names table, one row per position. Only `domainToken`, `colorToken`, `valueForm` and `everyName` are wired; the other positions are not yet. */
+/** The reserved-names table, one row per position. `everyName` applies to every name node; the others are wired at their position. */
 export const RESERVED = {
   /** A token or child name in a domain. */
   domainToken: {
@@ -85,6 +85,10 @@ export const RESERVED = {
   },
   /** An axis name. */
   axis: { names: ["theme", "as", "className", "style", "children", "ref", "key", "overrides", "instance"], why: "a helper or component prop" },
+  /** An axis name, beside `axis`: the SCSS part mixins take it as their argument (`$unlayered`). */
+  axisOutput: { names: ["unlayered"], why: "the argument of the SCSS part mixins (`$unlayered`) in the SCSS output" },
+  /** A breakpoint name: the media helpers of the SCSS and styled-components outputs are spelled with these. */
+  breakpoint: { names: ["up", "down", "between", "only", "widths"], why: "the media helpers of the SCSS and styled-components outputs (df.media-up, media.up, media.widths)" },
   /** A mode name. */
   mode: { names: ["brand", "theme"], why: "the generated brand mode; `theme` only for the theme mode (the one that declares `scheme`)", conditional: "`theme` is reserved only for a mode that is not the theme mode" },
   /** An axis-value or state map key. */

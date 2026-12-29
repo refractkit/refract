@@ -5,7 +5,7 @@ import { arr, choice, def, lit, num, obj, oneOf, opt, rec, req, str } from "../s
 import type { IssueText, RefineIssue } from "../schema/builder.js";
 import { STATES } from "./conditions.js";
 import { META } from "./meta.js";
-import { name } from "./names.js";
+import { name, RESERVED } from "./names.js";
 import type { Source } from "./values.js";
 
 const LENGTH = /^\d+(?:\.\d+)?(?:px|rem|em)$/;
@@ -46,9 +46,11 @@ const sameWidth = (v: Record<string, unknown>): RefineIssue[] => {
   return out;
 };
 const plainName = name();
+const bpReserved = name({ reserved: [RESERVED.breakpoint] });
 /** A breakpoint's name is not shaped like a width: `"40em"` in an `at` key would be the width, so the name would never be read. */
 const bpName = str({
   ...plainName.opts,
+  ...bpReserved.opts,
   pattern: /^(?!\d*\.?\d+(?:px|rem|em)$)[A-Za-z0-9][A-Za-z0-9_-]*$/,
   patternMsg: (v): IssueText => (/^\d*\.?\d+(?:px|rem|em)$/.test(v) ? { problem: `${JSON.stringify(v)} is shaped like a width, so an at key would read it as one`, fix: `name it for what it is (breakpoints: { tablet: ${JSON.stringify(parseFloat(v) * (v.endsWith("px") ? 1 : 16))} })`, code: "name.invalid" } : plainName.opts.patternMsg!(v)),
 });

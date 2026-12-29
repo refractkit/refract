@@ -2,6 +2,7 @@
 // (ADR 0009 decision 5: a one-shot data transform, not syntax-preserving). It touches no file: the CLI loads, checks and writes.
 import { componentsOf, draftAxes } from "./axes.js";
 import { deriveAxes } from "./parent-axes.js";
+import { renameReservedBreakpoints } from "./output-names.js";
 import { PASSES } from "./passes/index.js";
 import { clone, formatPath, isObj } from "./path.js";
 import { orderItems, renderReport } from "./report.js";
@@ -101,10 +102,12 @@ const LAST = /(?:\.[A-Za-z0-9_-]+|\[(?:\d+|"(?:[^"\\]|\\.)*")\])$/;
 export function migrateWith(passes: readonly Pass[], raw01: unknown, options: MigrateOptions = {}): MigrateResult {
   if (!isObj(raw01)) throw new MigrateUsageError("the 0.1 theme must be an object of its subsystems", "pass the raw theme itself (colors, typography, layout, ...), not an array or a value");
   if (Object.prototype.hasOwnProperty.call(raw01, "format")) throw new MigrateUsageError("this theme has a format key: it is not a 0.1 theme", "refract migrate reads 0.1 themes, which have no format; a 0.2 theme needs no migration");
-  const old = raw01;
+  const { theme: old, renamed: renamedBreakpoints } = renameReservedBreakpoints(raw01);
   for (let i = 1; i < passes.length; i++) if (passes[i - 1]!.finishing === true && passes[i]!.finishing !== true) throw new Error(`the pass ${passes[i]!.name} runs after the finishing pass ${passes[i - 1]!.name}: a finishing pass comes last`);
   const next: Dict = {};
   const items: ReportItem[] = [];
+  for (const [from, to] of renamedBreakpoints)
+    items.push({ kind: "check", path: `breakpoints.${to}`, source: {}, what: `the breakpoint ${JSON.stringify(from)} is a name the media helpers of the SCSS and styled-components outputs use (df.media-up, media.up, media.widths); renamed ${JSON.stringify(to)}, in breakpoints and in every breakpoint entry`, fix: `keep ${JSON.stringify(to)}, or rename it to a name of your own; call sites that name the breakpoint ${JSON.stringify(from)} are not in the theme`, entries: [] });
   const colours: ColourChange[] = [];
   const rewrites: Record<string, number> = {};
   const dropped: Dropped[] = [];

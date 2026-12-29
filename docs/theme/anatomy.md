@@ -220,7 +220,8 @@ Some words are keys of the grammar, so they cannot be names where a key could be
 | a colour token | `palette`, `step`, `harmony`; a child named `on` is the text colour |
 | a size, spacing, gutter or width token (`fontSize`, `spacing`, `gutters`, `sizes`) | `ratio` and `px`, which a live scale makes ([Typography](typography.md#a-scale-from-one-base), [Layout](layout.md#generate-a-scale-from-one-seed)) |
 | a step of a scale | `curve`, `ratio`, `factors`, `steps`, `anchor`, `precision`, `at`, `px`, `fluid` |
-| an axis of a component | `theme`, `as`, `className`, `style`, `children`, `ref`, `key` (props of a component's helper) |
+| an axis of a component | `theme`, `as`, `className`, `style`, `children`, `ref`, `key`, `overrides`, `instance` (props of a component's helper), and `unlayered` (the argument of the SCSS part mixins) |
+| a breakpoint | `up`, `down`, `between`, `only`, `widths` (the media helpers of the SCSS and styled-components outputs: `df.media-up`, `media.up`, `media.widths`); the same in every build, whichever adapters it lists |
 | a mode | `brand` (the generated brand mode) |
 | a state of your own | a name that prints as `group-`, `max-`, `only-`, `data-`, `aria-` or `not-` followed by more (`groupOpen`, `dataOpen`, `notBusy`), which would read as a utility prefix |
 | a mixin or a group of mixins | `css`, `apply`, `use`, `when`, `vars`, `pseudo`, `states`, `at` |

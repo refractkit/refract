@@ -156,7 +156,9 @@ same name. The same name twice from one recipe, or from parts that are not root 
 Without `--axes`, `migrate` applies the drafted map and lists each guess in the report. `--draft-axes` writes that map
 instead of migrating, as a preview to edit: writing the map becomes reviewing it. The draft reads sibling recipes named
 `<part>-<axis>-<value>` (`label-type-nav`, `root-position-first`) as the values of one axis per `<axis>`, with a default when
-there are two or more (root alternatives that declare the same variants are drafted as one axis; a name another part declares too is written for every alternative's pair); an axis named like a reserved prop (`style`) is drafted as `style-variant`. A name alone is not
+there are two or more (root alternatives that declare the same variants are drafted as one axis; a name another part declares too is written for every alternative's pair); an axis named like a reserved prop or helper argument (`style`, `unlayered`) is drafted as `style-variant`.
+
+A 0.1 breakpoint named like a media helper of the SCSS and styled-components outputs (`up`, `down`, `between`, `only`, `widths`) is renamed `<name>-bp` (`up-bp`; `up-bp2` if that is taken), in `breakpoints` and in every `breakpoint:` entry, and the report has one line for each rename (call sites that spell the old name in code are not rewritten). A name alone is not
 enough: the recipe must be a delta of the root (one that sets no typography or display), or set a proper subset of its
 part's properties, or share its axis and value with a recipe that does; a recipe that has children of its own stays a
 part, and each guess says which evidence it used. Rule 4 does not draft a modifier when both the part and the recipe

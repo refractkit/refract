@@ -356,7 +356,7 @@ const axisNodes = memoBy((g: Groups, sfx: string, extra: ValueExtra | undefined)
   );
   return def(`Axes${sfx}`, () => rec(axisName, axis, { what: "axes", kebabUnique: true }));
 });
-const axisName = name({ reserved: [RESERVED.axis] });
+const axisName = name({ reserved: [RESERVED.axis, RESERVED.axisOutput] });
 const ROOT_FORM = ["css", "vars", "use", "when", "states", "at", "sets"];
 
 const keyList = (v: Record<string, unknown>) => Object.keys(v).filter((k) => !SETTINGS.includes(k));

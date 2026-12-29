@@ -93,7 +93,7 @@ describe("2. shapes", () => {
   });
   it("axes: reserved names, empty lists, the long form's own errors", () => {
     expect(at(ts(comp({ axes: { as: ["a"] } })))).toEqual(["name.reserved components.card.axes.as"]);
-    for (const n of ["className", "style", "children", "ref", "key", "theme", "overrides", "instance"]) expect(at(ts(comp({ axes: { [n]: ["a"] } })))).toEqual([`name.reserved components.card.axes.${n}`]);
+    for (const n of ["className", "style", "children", "ref", "key", "theme", "overrides", "instance", "unlayered"]) expect(at(ts(comp({ axes: { [n]: ["a"] } })))).toEqual([`name.reserved components.card.axes.${n}`]);
     expect(at(ts(comp({ axes: { kind: [] } })))).toEqual(["shape.empty components.card.axes.kind"]);
     expect(at(ts(comp({ axes: { kind: { values: [] } } })))).toEqual(["shape.empty components.card.axes.kind.values"]);
     expect(at(ts(comp({ axes: { kind: { values: ["a"], part: [] } } })))).toEqual(["shape.empty components.card.axes.kind.part"]);

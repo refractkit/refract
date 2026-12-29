@@ -27,7 +27,7 @@ import type { AxisMap, ComponentAxes, Dict, ReportItem, Segment } from "./types.
 
 export const AXIS_KEYS = ["axes", "root", "rootAxis", "modifiers", "defaults", "rename", "fromModes", "instances"] as const;
 /** The names no axis may take: they are the props of a component's helper and its markup. */
-export const RESERVED = ["as", "className", "style", "children", "ref", "key", "theme", "overrides", "instance"] as const;
+export const RESERVED = ["as", "className", "style", "children", "ref", "key", "theme", "overrides", "instance", "unlayered"] as const;
 /** Axis rule 3: two alternatives share at least this share of their properties. */
 export const JACCARD = 0.64;
 /** Rules 3-4 compare sets of at least this many properties. */
