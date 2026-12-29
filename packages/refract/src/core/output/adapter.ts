@@ -2,6 +2,7 @@
 // An adapter is `print(model, core, ctx)` returning files; core checks what the adapter says it prints before it is called (`build/adapter-core.ts`). Only `defineAdapter` is runtime
 // here, the rest are types, so the `./adapter` entry stays small. Tier 2 (rules: `compose`, `contexts`, `resolve`, `renderPart`) comes with M1.T5.
 import type { ColourValue } from "../colour/convert.js";
+import type { CodeDeclaration, CodeDeclarations } from "../messages/declared.js";
 import type { Message } from "../messages/message.js";
 import type { ObjNode } from "../schema/builder.js";
 import type { Condition, Expr, Rule, Source, ThemeModel, TypedValue, Varying, VaryingLeaf } from "../model/types.js";
@@ -352,6 +353,12 @@ export interface AdapterSpec<O extends ObjNode | undefined = ObjNode | undefined
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   floor?(files: Readonly<Record<string, string | Uint8Array>>): AdapterFloor | undefined;
+  /**
+   * The message codes the adapter reports through `ctx.report`, each with its level and the page that explains it: `<name>.<code>`, in the adapter's own area (its `name`, lowercase letters only), the code
+   * part lowercase letters, digits and hyphens (`toy.lossy-colour`). The config's `messages` can set a declared code as it sets core's (an `"error"` can't be lowered, a misspelling gets the nearest).
+   * An adapter that declares `codes` reports only those and core's: another code is a thrown error under tests, a plain message in production.
+   */
+  codes?: CodeDeclarations;
 }
 
 /** A browser floor: the version of each engine's line (Edge follows Chrome; three desktop engines for now), the feature that set each line, and every feature found with its own lines (a tie shows here). @experimental */
@@ -369,19 +376,22 @@ export interface Adapter<O extends ObjNode | undefined = ObjNode | undefined> ex
 }
 export type { Message };
 export type { SurfaceSubjects };
+export type { CodeDeclaration, CodeDeclarations };
 
 /** One mark across copies of core (ESM beside CJS): a registered symbol, not a class. */
 export const ADAPTER: unique symbol = Symbol.for("@refractkit/core/adapter");
 
 const CASCADES = ["tokens", "layers", "resolve"];
+/** Core's message areas (`AREAS` in messages/codes.ts; a test keeps the two equal) as one string, so this entry does not carry the registry. */
+const CORE_AREAS = " shape ref name condition cascade value merge build adapter config project check lint cli import ";
 const TIER_2 = ["rules", "conditions", "pseudoElements", "utilities", "instanceParts", "strategies"];
 const bad = (what: string, fix: string): never => {
   throw new Error(`defineAdapter: ${what}; ${fix}`);
 };
 
 /**
- * Checks the spec once and returns the adapter `build()` runs. It throws on a spec that can't print: a missing name, kinds or `print`, an unknown cascade, or a tier-2 key
- * with `cascade: "tokens"` (a token adapter prints no rules).
+ * Checks the spec once and returns the adapter `build()` runs. It throws on a spec that can't print: a missing name, kinds or `print`, an unknown cascade, a tier-2 key
+ * with `cascade: "tokens"` (a token adapter prints no rules), or a declared code outside the adapter's own area (a core area's included) or without a level and a doc.
  */
 export function defineAdapter<O extends ObjNode | undefined = undefined>(spec: AdapterSpec<O>): Adapter<O> {
   const c = spec?.capabilities;
@@ -393,5 +403,9 @@ export function defineAdapter<O extends ObjNode | undefined = undefined>(spec: A
   const unknown = extra.find((k) => !TIER_2.includes(k));
   if (unknown !== undefined) bad(`${spec.name}'s capabilities.${unknown} is not a capability`, `the keys are kinds, cascade and, with cascade "layers" or "resolve", ${TIER_2.join(", ")}`);
   if (c.cascade === "tokens" && extra.length > 0) bad(`${spec.name} is a token adapter (cascade "tokens") and sets capabilities.${extra[0]}`, "remove it: a token adapter prints no rules");
+  // a declared code is `<name>.<code>` in the adapter's own area, never a core area, with a level (the config check reads it; `doc` is the type's to require)
+  for (const [k, d] of Object.entries(spec.codes ?? {}))
+    if (CORE_AREAS.includes(` ${spec.name} `) || !k.startsWith(`${spec.name}.`) || !/^[a-z]+\.[a-z][a-z0-9-]*$/.test(k) || !/^(note|warning|error)$/.test(d?.level))
+      bad(`${spec.name} declares ${k}`, `declare ${spec.name}.<name>: { level, doc }, outside core's areas`);
   return Object.freeze({ ...spec, [ADAPTER]: true as const }) as Adapter<O>;
 }

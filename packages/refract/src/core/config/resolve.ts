@@ -20,6 +20,7 @@
 //    `config.tokens-used-without-scan` note and `all`.
 import { CODES } from "../messages/index.js";
 import type { Level, Message } from "../messages/index.js";
+import type { DeclaredCodes } from "../messages/declared.js";
 import { formatPath, nearest } from "../schema/index.js";
 import { instanceName } from "./adapters.js";
 import { checkConfig } from "./check.js";
@@ -56,6 +57,11 @@ export interface ResolveOptions {
   file?: string;
   /** There is no scan of the content to trim by (the CLI read no file, or the config says `content: []`, or the build is in memory): `tokens` defaults to `all`, and a written `used` or `keep` is a note. */
   noScan?: boolean;
+  /**
+   * The codes the loaded adapters and importers declare (R50): the `messages` maps may set them as they set core's (`checkConfig`'s `declared`). `build` passes them, after the adapters load. `false`: the adapters are
+   * not loaded yet (the CLI's first read of the config), so the codes core does not own wait for that check. Absent: no package declares any.
+   */
+  codes?: DeclaredCodes | false;
 }
 
 export type MessageLevel = "off" | "note" | "warning" | "error";
@@ -179,7 +185,7 @@ export function prefixFromPackageName(name: string): string | undefined {
 
 export function resolveConfig(written: RefractConfig | undefined, options: ResolveOptions = {}): Resolved {
   const w: Rec = (written ?? {}) as Rec;
-  const messages = checkConfig(w, options.file);
+  const messages = checkConfig(w, options.file, options.codes);
   if (messages.some((m) => m.level === "error")) return { messages };
   const add = (code: keyof typeof CODES, path: Path, problem: string, fix: string, extra: Partial<Message> = {}): void => {
     messages.push({ code, level: CODES[code].level as Level, path: formatPath(path), problem, fix, ...(options.file !== undefined && { file: options.file }), ...extra });

@@ -239,6 +239,7 @@ export const CODES = {
   "import.bad-result": code("error", "import", "bad-result"),
   "import.failed": code("error", "import", "failed"),
   "import.outside-project": code("note", "import", "outside-project"),
+  "import.resolver-beside": code("note", "import", "resolver-beside"),
   "import.ref-refused": code("error", "import", "ref-refused"),
   "import.too-big": code("error", "import", "too-big"),
   "project.stale": code("error", "project", "stale"),

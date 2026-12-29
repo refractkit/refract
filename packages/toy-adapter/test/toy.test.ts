@@ -209,3 +209,81 @@ describe("the worked example through the toy", () => {
     expect(Object.keys(t).filter((k) => model.tokens.find((x) => x.path === k)!.kind === "color").length).toBe(85);
   });
 });
+
+describe("declared codes (R50): the toy's `toy.alias-resolved` is a code the config's messages can set", () => {
+  const withMessages = (messages: R, adapters: R[] = [{ use: toy }]) => build(theme(), { adapters, messages } as never);
+  const config = (r: Awaited<ReturnType<typeof build>>) => r.messages.filter((m) => m.code.startsWith("config.message-"));
+  it("the toy reports its declared code, and messages: { \"toy.alias-resolved\": \"off\" } silences it with no config message", async () => {
+    const { r } = await run(theme());
+    expect(r.messages.find((m) => m.code === "toy.alias-resolved")).toMatchObject({ level: "note", path: "", fix: 'write aliases: "keep" to print each as its alias' });
+    const off = await withMessages({ "toy.alias-resolved": "off" });
+    expect(config(off)).toEqual([]);
+    expect(off.messages.some((m) => m.code === "toy.alias-resolved")).toBe(false);
+    const raised = await withMessages({ "toy.alias-resolved": "warning" });
+    expect(raised.messages.find((m) => m.code === "toy.alias-resolved")?.level).toBe("warning");
+  });
+  it("a misspelling gets the nearest declared code, naming the adapter", async () => {
+    const r = await withMessages({ "toy.alias-resolvd": "off" });
+    expect(config(r)).toMatchObject([{ code: "config.message-unknown", level: "warning", path: 'messages["toy.alias-resolvd"]', problem: "toy.alias-resolvd is not a message code of toy", fix: 'did you mean "toy.alias-resolved"?' }]);
+  });
+  it("a code declared as an error can't be lowered, at the top level or in a themes entry", async () => {
+    const strict = defineAdapter({ name: "strict", codes: { "strict.lossy": { level: "error", doc: "#strict.lossy" } }, capabilities: { kinds: ["color"], cascade: "tokens" }, print: () => [] });
+    const r = await withMessages({ "strict.lossy": "warning" }, [{ use: strict }]);
+    expect(config(r)).toMatchObject([{ code: "config.message-level", level: "error", path: 'messages["strict.lossy"]', problem: 'strict.lossy is an error and can\'t be lowered to "warning"' }]);
+    expect(config(await withMessages({ "strict.lossy": "error" }, [{ use: strict }]))).toEqual([]);
+    const entry = await build(theme(), { adapters: [{ use: strict }], themes: [{ name: "main", theme: theme(), messages: { "strict.lossy": "off" } }] } as never, { theme: "main" } as never);
+    expect(config(entry).map((m) => `${m.code} ${m.path}`)).toEqual(['config.message-level themes[0].messages["strict.lossy"]']);
+  });
+  it("without the adapter that declares it, the code's area is no message area", async () => {
+    const r = await build(theme(), { adapters: [], messages: { "toy.alias-resolved": "off" } } as never);
+    expect(config(r)).toMatchObject([{ code: "config.message-code", level: "error" }]);
+  });
+  it("a code in a package area whose package declares nothing yet stays config.message-package, naming the package", async () => {
+    const r = await withMessages({ "css.brand-selector": "off" });
+    expect(config(r)).toMatchObject([{ code: "config.message-package", level: "note", path: 'messages["css.brand-selector"]' }]);
+    expect(config(r)[0]!.problem).toContain("@refractkit/css");
+  });
+});
+
+describe("a declared code is checked when the adapter reports it", () => {
+  const sayer = (code: string) =>
+    defineAdapter({ name: "say", codes: { "say.clash": { level: "warning", doc: "#say.clash" } }, capabilities: { kinds: ["color", "length", "number", "string", "shadow"], cascade: "tokens" }, print: (_m, _c, ctx) => (ctx.report({ code, path: "colors.ink", level: "warning", problem: "two names clash", fix: "rename one" }), [{ path: "s.txt", contents: "s" }]) });
+  it("a declared code prints as reported", async () => {
+    const r = await build(theme(), { adapters: [{ use: sayer("say.clash") }] } as never);
+    expect(r.messages.find((m) => m.code === "say.clash")).toMatchObject({ level: "warning", path: "colors.ink" });
+  });
+  it("an undeclared code is a thrown dev error under tests (VITEST), naming the code and the adapter: the instance fails with it", async () => {
+    const r = await build(theme(), { adapters: [{ use: sayer("say.other") }] } as never);
+    expect(r.outputs).toEqual({});
+    expect(r.messages.find((m) => m.code === "adapter.failed")!.problem).toContain("say reported the code say.other, which it does not declare");
+  });
+  it("in production the undeclared code is a plain message at the level the adapter gave, and the instance prints", async () => {
+    const saved = { VITEST: process.env["VITEST"], NODE_ENV: process.env["NODE_ENV"] };
+    delete process.env["VITEST"];
+    process.env["NODE_ENV"] = "production";
+    try {
+      const r = await build(theme(), { adapters: [{ use: sayer("say.other") }] } as never);
+      expect(Object.keys(r.outputs)).toEqual(["say"]);
+      expect(r.messages.find((m) => m.code === "say.other")).toMatchObject({ level: "warning", path: "colors.ink", problem: "two names clash" });
+      expect(r.messages.some((m) => m.code === "adapter.failed")).toBe(false);
+    } finally {
+      for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+});
+
+describe("defineAdapter checks the codes it declares", () => {
+  const ok = { name: "x", capabilities: { kinds: ["color"], cascade: "tokens" as const }, print: () => [] };
+  const level = { level: "note" as const, doc: "#x.y" };
+  it("accepts codes in the adapter's own area", () => {
+    expect(defineAdapter({ ...ok, codes: { "x.lossy-colour": level } }).codes).toEqual({ "x.lossy-colour": level });
+  });
+  it("refuses a code outside its own area, a core area's code, a malformed code and one with no level, naming it", () => {
+    expect(() => defineAdapter({ ...ok, codes: { "shape.near-key": level } })).toThrow(/x declares shape\.near-key/);
+    expect(() => defineAdapter({ ...ok, name: "build", codes: { "build.lossy": level } })).toThrow(/build declares build\.lossy.*outside core's areas/);
+    expect(() => defineAdapter({ ...ok, codes: { "x.Lossy": level } })).toThrow(/x declares x\.Lossy/);
+    expect(() => defineAdapter({ ...ok, name: "x-y", codes: { "x-y.lossy": level } })).toThrow(/x-y declares x-y\.lossy/);
+    expect(() => defineAdapter({ ...ok, codes: { "x.lossy": { level: "info", doc: "#" } as never } })).toThrow(/x declares x\.lossy/);
+  });
+});

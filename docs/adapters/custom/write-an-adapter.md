@@ -149,6 +149,34 @@ codes are `<adapter name>.<code>`, so `plain.empty`; a code outside that namespa
 theme.ts: note[plain.empty] colors: the theme has no tokens; add a token
 ```
 
+### Declare your message codes
+
+<a id="rule-contract-codes"></a>
+List the codes the adapter reports in `codes`, each with its level and the page that explains it. A declared code is one your users can set in the config's `messages`, as they set core's:
+
+```diff
+ export const plain = defineAdapter({
+   name: "plain",
++  codes: { "plain.empty": { level: "note", doc: "https://acme.dev/plain#empty" } },
+```
+
+In the walkthrough's config, a line turns the note off:
+
+```diff
+ export default {
+   adapters: ["css", { use: "./adapters/plain.ts", name: "plain" }],
++  messages: { "plain.empty": "off" },
+ } satisfies RefractConfig;
+```
+
+The rules, checked once by `defineAdapter`, which throws on a code that breaks one:
+
+- **The area is the adapter's `name`**: `plain.<code>`, the code part in lowercase letters, digits and hyphens, and the name in lowercase letters only (a code of `acme-plain` could never be written in `messages`). A core area (`shape`, `build`, `adapter`, … [the areas](../../reference/messages.md#the-areas)) is never an adapter's, even under that name.
+- **`level`** is `"note"`, `"warning"` or `"error"`: the level the config's check reads. A code declared `"error"` can't be lowered in `messages`, and a misspelled code gets the nearest declared one (`did you mean "plain.empty"?`).
+- **`doc`** is the page that explains the code: your README's anchor until you have a site.
+
+The config's `messages` map is checked after the adapters load, so a declared code is valid only while the adapter is installed and in `adapters`; without it, `plain.empty` is `config.message-code`. An adapter that declares `codes` reports only those and core's: another code is a thrown error in your tests (`VITEST`, or `NODE_ENV=test`), so a missing declaration shows up there, and a plain message at the level you gave in production. An adapter with no `codes` is not checked yet.
+
 ## Check its options
 
 An option of the instance (`{ use: "./adapters/plain.ts", name: "plain", header: "tokens" }`) is read from `ctx.options`. Give the adapter an `options` schema, built with `@refractkit/core/options`, and the build checks it as it checks a built-in's:
@@ -245,6 +273,14 @@ The config is the walkthrough's, `adapters: ["css", { use: "./adapters/plain.ts"
 
 ```txt
 error[adapter.failed] adapters[1]: the instance plain failed: ctx.report was given the code "other.thing": use a registered code or one in the adapter's namespace (plain.<name>); check the instance's options, or report it to the adapter's author
+```
+
+### A code the adapter does not declare
+
+The adapter declares `codes: { "plain.empty": … }` and reports `ctx.report({ code: "plain.other", … })`. Under your tests the report throws, and the instance fails with it; declare the code:
+
+```txt
+error[adapter.failed] adapters[1]: the instance plain failed: plain reported the code plain.other, which it does not declare: add it to its codes ({ "plain.other": { level, doc } }); check the instance's options, or report it to the adapter's author
 ```
 
 ## Next steps

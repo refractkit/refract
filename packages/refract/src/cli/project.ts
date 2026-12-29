@@ -11,7 +11,7 @@ import { build, mergeIncludes, packageFiles, parseJson } from "../build.js";
 import type { BuildResult, Locator } from "../build.js";
 import { CONFIG_DEFAULTS, resolveConfig } from "../config.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
-import { coreClaims, packageDir } from "./commands.js";
+import { coreClaims, importerCodes, importers, packageDir } from "./commands.js";
 import { at as atConfig, CONFIG_FILES, loadConfig } from "./config.js";
 import type { LoadedConfig } from "./config.js";
 import { importConfigModule } from "./load-module.js";
@@ -152,7 +152,7 @@ export async function loadAdapters(cwd: string, uses: readonly string[], message
  */
 async function typesOnlyCss(cwd: string, config: RefractConfig, more: { packageJson?: { name?: string }; defaultTheme?: string }): Promise<{ config: RefractConfig; rc: ResolvedConfig; adapters: Record<string, unknown>; name: string; messages: Message[] } | undefined> {
   const full = { ...config, adapters: [{ use: "css" }] } as RefractConfig;
-  const resolved = resolveConfig(full, { dir: cwd, ...more });
+  const resolved = resolveConfig(full, { dir: cwd, ...more, codes: false });
   if (resolved.config === undefined || resolved.config.adapters[0] === undefined) return undefined;
   const messages: Message[] = [];
   const { adapters, failed } = await loadAdapters(cwd, ["css"], messages);
@@ -391,9 +391,11 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
   // `build` prints with no adapter when none is written: the list core's defaults name is handed to it
   const full = { ...config, adapters: instances } as RefractConfig;
   const packageJson = readPackageName(cwd);
-  const resolved = resolveConfig(full, { dir: cwd, ...(packageJson !== undefined && { packageJson }), ...(defaultTheme !== undefined && { defaultTheme }), ...(o.modelOnly !== true && strictOnly.length > 0 && { only: [...strictOnly] }) });
+  // the adapters are not loaded yet: the `messages` codes core does not own are checked by the build, with the codes the adapters and importers declare (R50)
+  const resolved = resolveConfig(full, { dir: cwd, codes: false, ...(packageJson !== undefined && { packageJson }), ...(defaultTheme !== undefined && { defaultTheme }), ...(o.modelOnly !== true && strictOnly.length > 0 && { only: [...strictOnly] }) });
   if (resolved.config === undefined) return { stop: { code: 1, messages: [...messages, ...resolved.messages] } };
   const rc: ResolvedConfig = resolved.config;
+  const declared = importerCodes(importers(cwd));
   const { adapters, failed } = o.modelOnly === true ? { adapters: {} as Record<string, unknown>, failed: new Set<string>() } : await loadAdapters(cwd, usesOf(instances), messages);
   // an adapter that gave an options schema checks its instances' options itself: the config check's note that they are not checked is dropped (the one of an adapter that gave none stays)
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -575,6 +577,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       ...(src.file !== undefined && { file: src.file }),
       ...(src.locate !== undefined && { locate: src.locate }),
       ...(packageJson !== undefined && { packageJson }),
+      codes: o.modelOnly === true ? (false as const) : declared,
     };
     const result = await build(themeRaw, full, { ...buildOptions, ...(o.onModel !== undefined && { onModel: (model: ThemeModel) => o.onModel!({ theme: t, rc, model, messages, dir: loaded.file !== undefined ? dirname(loaded.file) : cwd }) }) });
     if (css !== undefined && result.model !== undefined) {
@@ -618,6 +621,11 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       if (loaded.locate !== undefined && loaded.shown !== undefined && m.line === undefined && ((/^adapters\[\d+\]\./.test(m.path) && (m.code === "config.adapter-option" || m.code.startsWith("shape."))) || (m.code === "config.adapter-unchecked" && /^adapters\[\d+\]$/.test(m.path)))) {
         const { theme: _theme, ...rest } = m;
         m = atConfig({ ...rest, file: loaded.shown }, loaded.locate);
+      }
+      // the `messages` map is checked by the build, after the adapters load (R50): what it says is about the config file, at the key's line when the config is JSON
+      if (m.code.startsWith("config.message-") && /^(?:themes\[\d+\]\.)?messages\[/.test(m.path) && loaded.file !== undefined) {
+        const { theme: _theme, ...rest } = m;
+        m = loaded.locate !== undefined && loaded.shown !== undefined ? atConfig({ ...rest, file: loaded.shown }, loaded.locate) : { ...rest, file: relative(cwd, loaded.file) };
       }
       // a model-only run loads no adapter: what an adapter instance says is not about the theme
       if (o.modelOnly === true && m.code.startsWith("adapter.")) continue;

@@ -1,5 +1,6 @@
 // The toy token adapter (docs/output-interface-0.2.md, "The toy adapter"): the output interface's test. It prints `tokens.json` from `core.values()` and nothing else, and it imports core
 // through the package's `exports` only, never a source path. Options (the instance's own keys): `aliases: "keep" | "resolve"` (default resolve) and `names: "path" | "identifier"` (default path).
+// It declares its one message code (`codes`), the worked example of a package code the config's `messages` can set: `toy.alias-resolved`, a note on the theme's call when aliases were printed resolved.
 import { defineAdapter } from "@refractkit/core/adapter";
 import { obj, oneOf, opt } from "@refractkit/core/options";
 import type { Core, EntryValue, Expr, ValueEntry } from "@refractkit/core/adapter";
@@ -27,11 +28,15 @@ export const toy = defineAdapter({
   // the options a package adapter checks: the build reports a key outside these as `config.adapter-option`, and a wrong value with the shape messages
   options: obj({ aliases: opt(oneOf(["keep", "resolve"])), names: opt(oneOf(["path", "identifier"])) }),
   capabilities: { kinds: ["color", "length", "number", "string", "shadow", "fontFamily", "fontWeight", "lineHeight", "opacity", "time", "easing", "ratio", "strokeStyle"], cascade: "tokens" },
+  // the codes it reports through ctx.report, in its own area (`toy.*`): `messages: { "toy.alias-resolved": "off" }` in the config silences this one
+  codes: { "toy.alias-resolved": { level: "note", doc: "#toy.alias-resolved" } },
   print(model, core, ctx) {
     const keep = ctx.options["aliases"] === "keep";
     const named = (path: string): string => (ctx.options["names"] === "identifier" ? core.identifier(path) : path);
     const out: Record<string, unknown> = {};
+    let resolved = 0;
     for (const t of core.values(model) as ValueEntry[]) {
+      if (!keep && t.alias !== undefined) resolved++;
       out[named(t.path)] = {
         ...(keep && t.alias !== undefined ? { alias: named(t.alias) } : { value: plain(core, t.value) }),
         ...(t.modes.length > 0 && { modes: t.modes.map((m) => ({ combo: m.combo, value: plain(core, m.value) })) }),
@@ -39,6 +44,8 @@ export const toy = defineAdapter({
         ...(t.derivation !== undefined && t.derivation.kind !== "ref" && { derivation: derivationOf(core, t.derivation) }),
       };
     }
+    if (resolved > 0 && ctx.brand === undefined)
+      ctx.report({ code: "toy.alias-resolved", path: "", level: "note", problem: `${resolved} alias${resolved === 1 ? " is" : "es are"} printed as the value ${resolved === 1 ? "it reaches" : "they reach"}`, fix: 'write aliases: "keep" to print each as its alias' });
     return [{ path: ctx.brand === undefined ? "tokens.json" : `brands/${ctx.brand}/tokens.json`, contents: `${JSON.stringify(out, null, 2)}\n` }];
   },
 });

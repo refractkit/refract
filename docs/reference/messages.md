@@ -4,9 +4,9 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 307 codes: 230 of the core and 77 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 307 codes: 231 of the core and 76 of the adapter and importer packages.
 
-A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and only of those: an error stays an error, and the codes marked † and the codes of the packages (`css`, `dtcg`, `import`, `migrate`) are refused there today.
+A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error, a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. The packages below (`css`, `dtcg`, `import`, `migrate`) do not declare theirs yet.
 
 ```ts theme fails
 export default {
@@ -57,7 +57,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | [cli](#cli-the-command-line) | The command line | 21 |
 | [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 4 |
 | [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 9 |
-| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 43 |
+| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 42 |
 | [migrate](#migrate-refract-migrate) | refract migrate (`@refractkit/migrate`) | 21 |
 
 ## shape: The form of a key or a value
@@ -286,10 +286,10 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | <a id="config.link-package"></a>`config.link-package` | error | `link` and `package` are both set | keep one | [build config](../theme/build-config.md) |
 | <a id="config.atomic-files"></a>`config.atomic-files` | error | an atomic instance is given a per-component `files` option | remove `files` | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="config.unknown-theme"></a>`config.unknown-theme` | error | an instance names a theme the config does not list | write a name from `themes` | [build config](../theme/build-config.md) |
-| <a id="config.message-code"></a>`config.message-code` | error | the part before the dot in `messages` is not a message area | write a code of an area: shape, ref, name, condition, cascade, value, merge, build, adapter, config, project, check, lint, cli | [build config](../theme/build-config.md#checks-in-ci) |
-| <a id="config.message-level"></a>`config.message-level` | error | `messages` lowers a code that is registered as an error | remove the entry, or write error | [build config](../theme/build-config.md#checks-in-ci) |
-| <a id="config.message-package"></a>`config.message-package` | note | `messages` names a code of an installed package (css, dtcg, import, migrate); the config cannot set those yet | remove the line; package codes become configurable in 0.2.x | [build config](../theme/build-config.md#checks-in-ci) |
-| <a id="config.message-unknown"></a>`config.message-unknown` | warning | `messages` names a code of a known area that this version does not have | write the code the message suggests; only the codes of the core areas can be set | [build config](../theme/build-config.md#checks-in-ci) |
+| <a id="config.message-code"></a>`config.message-code` | error | the part before the dot in `messages` is neither a core area nor the area of an installed adapter or importer that declares codes | write a code of an area: shape, ref, name, condition, cascade, value, merge, build, adapter, config, project, check, lint, cli, import, or of an installed package's | [build config](../theme/build-config.md#checks-in-ci) |
+| <a id="config.message-level"></a>`config.message-level` | error | `messages` lowers a code that is registered (or a package declares) as an error | remove the entry, or write error | [build config](../theme/build-config.md#checks-in-ci) |
+| <a id="config.message-package"></a>`config.message-package` | note | `messages` names a code in a package's area (css, dtcg, import, migrate) that no installed package declares: the package is not installed, or does not declare its codes yet | install the package that declares it, or remove the line; until then the message prints at its own level | [build config](../theme/build-config.md#checks-in-ci) |
+| <a id="config.message-unknown"></a>`config.message-unknown` | warning | `messages` names a code of a known area that this version, or the package that declares the area's codes, does not have | write the code the message suggests | [build config](../theme/build-config.md#checks-in-ci) |
 | <a id="config.prefix-fallback"></a>`config.prefix-fallback` | note | no prefix is set, so the build takes the package name | set `prefix` in the config | [build config](../theme/build-config.md) |
 | <a id="config.prefix-needed"></a>`config.prefix-needed` | error | the package name is not a usable prefix | write `prefix` in the config | [build config](../theme/build-config.md) |
 | <a id="config.theme-name-needed"></a>`config.theme-name-needed` | error | a theme given as an object has no name | write the long form with `name` | [build config](../theme/build-config.md) |
@@ -352,7 +352,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 
 ## css: The CSS adapter
 
-Printed by `@refractkit/css`. `messages` in the config cannot set these codes today.
+Printed by `@refractkit/css`. `messages` in the config can set these codes once the package declares them; it does not yet, so a line for one is `config.message-package`.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
@@ -363,7 +363,7 @@ Printed by `@refractkit/css`. `messages` in the config cannot set these codes to
 
 ## dtcg: The DTCG export
 
-Printed by `@refractkit/dtcg`. `messages` in the config cannot set these codes today.
+Printed by `@refractkit/dtcg`. `messages` in the config can set these codes once the package declares them; it does not yet, so a line for one is `config.message-package`.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
@@ -379,7 +379,7 @@ Printed by `@refractkit/dtcg`. `messages` in the config cannot set these codes t
 
 ## import: The DTCG import
 
-Printed by `@refractkit/dtcg-import` and by the command `refract import`. `messages` in the config cannot set these codes today.
+Printed by `@refractkit/dtcg-import` and by the command `refract import`. `messages` in the config can set these codes once the package declares them; it does not yet, so a line for one is `config.message-package`.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
@@ -415,7 +415,6 @@ Printed by `@refractkit/dtcg-import` and by the command `refract import`. `messa
 | <a id="import.prefix-kept"></a>`import.prefix-kept` | note | a prefix stays in the name because dropping it would clash with another token | add a `groupMapping` entry to choose the names | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.profile-version"></a>`import.profile-version` | error | the file carries a profile version this importer does not read | run `refract migrate <file>` on a version 1 file | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.renamed"></a>`import.renamed` | note | names were written as the name rule needs them | rename in the source, or add a `groupMapping` entry | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
-| <a id="import.resolver-beside"></a>`import.resolver-beside` | note | the file is a token file that a resolver.json beside it names, so its modes and brands are not read | import the resolver: `refract import <folder>/resolver.json` | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.resolver-skipped"></a>`import.resolver-skipped` | warning | a part of the resolver is not read | the message names it; write it as a set or a modifier | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.root-steps"></a>`import.root-steps` | note | a seed and its steps are written as the group's own value and literals; a plain file does not carry a scale or ladder that made them | with a Refract export, export with `profile: true` to restore it, or write it in the raw theme | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.scheme-guessed"></a>`import.scheme-guessed` | note | the theme mode needs a colour scheme for each value and the importer guessed it from the name | write `modes.theme.scheme.<value>` in the raw theme | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
@@ -429,7 +428,7 @@ Printed by `@refractkit/dtcg-import` and by the command `refract import`. `messa
 
 ## migrate: refract migrate
 
-Printed by `@refractkit/migrate`. `messages` in the config cannot set these codes today.
+Printed by `@refractkit/migrate`. `messages` in the config can set these codes once the package declares them; it does not yet, so a line for one is `config.message-package`.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
