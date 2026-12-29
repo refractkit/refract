@@ -50,10 +50,10 @@ describe("conditionPrefix: one prefix kind per row of the table", () => {
     expect(pre({ aria: { sort: "ascending" } })).toBe("aria-sort=ascending");
     expect(pre({ aria: { invalid: true } })).toBe("aria-invalid");
     expect(pre({ aria: { invalid: "true" } })).toBe("aria-invalid");
-    expect(pre({ aria: { pressed: true } })).toBe("pressed");
-    expect(pre({ aria: { pressed: "true" } })).toBe("pressed");
-    expect(pre({ aria: { checked: "mixed" } })).toBe("indeterminate");
-    expect(pre({ aria: { busy: true } })).toBe("busy");
+    expect(fails({ aria: { pressed: true } })).toBe('"aria-pressed" is a member of the state pressed; write "pressed"');
+    expect(fails({ aria: { pressed: "true" } })).toBe('"aria-pressed" is a member of the state pressed; write "pressed"');
+    expect(fails({ aria: { checked: "mixed" } })).toBe('"aria-checked=mixed" is a member of the state indeterminate; write "indeterminate"');
+    expect(fails({ aria: { busy: true } })).toBe('"aria-busy" is a member of the state busy; write "busy"');
   });
   it("mode: a bare value; name=value when the value is also a breakpoint, container size, state or another mode's value", () => {
     expect(pre({ mode: { theme: "dark" } })).toBe("dark");
@@ -74,12 +74,25 @@ describe("conditionPrefix: one prefix kind per row of the table", () => {
     expect(pre({ group: { state: ["hover"] } })).toBe("group-hover");
     expect(pre({ group: { state: ["busy"] } })).toBe("group-busy");
     expect(pre({ group: { data: { state: "closed" } } })).toBe("group-data-state=closed");
-    expect(pre({ group: { data: { state: "open" } } })).toBe("group-open");
+    expect(fails({ group: { data: { state: "open" } } })).toBe('"group-data-state=open" is a member of the state open; write "group-open"');
+    expect(fails({ group: { aria: { busy: true } } })).toBe('"group-aria-busy" is a member of the state busy; write "group-busy"');
     expect(pre({ group: { aria: { sort: "ascending" } } })).toBe("group-aria-sort=ascending");
   });
   it("group- never over env or print", () => {
     expect(fails({ group: { state: ["print"] } })).toContain("group- never reads env or print (print)");
     expect(fails({ group: { state: ["reduced-motion"] } })).toContain("group- never reads env or print (reduced-motion)");
+  });
+  it("print and env outside group- are not states, with the way to write them", () => {
+    expect(fails({ state: ["print"] })).toBe('"print" is not a state; set print: true');
+    expect(fails({ state: ["rtl"] })).toBe('"rtl" is not a state; set dir: "rtl"');
+    expect(fails({ state: ["reduced-motion"] })).toBe('"reduced-motion" is an env value, not a state; write it under env');
+  });
+  it("inside group-: data, then aria, then states in state order", () => {
+    expect(pre({ group: { state: ["disabled", "hover"], aria: { sort: "ascending" }, data: { side: "top" } } })).toBe("group-data-side=top:group-aria-sort=ascending:group-hover:group-disabled");
+  });
+  it("a colon in an attribute value would read as two conditions", () => {
+    expect(fails({ data: { x: "a:hover" } })).toBe('"data-x=a:hover" holds ":", which reads as two conditions; write the value without a colon');
+    expect(fails({ group: { aria: { x: "a:b" } } })).toContain('"group-aria-x=a:b" holds ":"');
   });
   it("state or alias: kebab case of the raw-theme name, several in state order", () => {
     expect(pre({ state: ["focusVisible"] })).toBe("focus-visible");
@@ -88,12 +101,12 @@ describe("conditionPrefix: one prefix kind per row of the table", () => {
     expect(pre({ state: ["checked", "hover", "focusVisible"] })).toBe("hover:focus-visible:checked");
     expect(pre({ state: ["busy", "hover"] })).toBe("hover:busy");
   });
-  it("print and dir: print, rtl, ltr, sorted like at", () => {
+  it("print and dir: print, rtl, ltr; print comes before the direction", () => {
     expect(pre({ print: true })).toBe("print");
     expect(pre({ dir: "rtl" })).toBe("rtl");
     expect(pre({ dir: "ltr" })).toBe("ltr");
     expect(pre({ dir: "rtl", print: true })).toBe("print:rtl");
-    expect(pre({ dir: "ltr", print: true })).toBe("ltr:print");
+    expect(pre({ dir: "ltr", print: true })).toBe("print:ltr");
   });
   it("env: reduced-motion, forced-colors, more-contrast, alphabetical", () => {
     expect(pre({ env: ["reduced-motion"] })).toBe("reduced-motion");
@@ -127,9 +140,8 @@ describe("conditionPrefix: the table's order, several keys of one kind alphabeti
     expect(pre({ aria: { sort: "ascending", current: "page" } })).toBe("aria-current=page:aria-sort=ascending");
     expect(pre({ mode: { theme: "dark", density: "compact" } })).toBe("compact:dark");
   });
-  it("a member folded into the state list sorts in state order", () => {
-    expect(pre({ state: ["hover"], data: { state: "open" } })).toBe("hover:open");
-    expect(pre({ state: ["hover", "pressed"], aria: { pressed: true } })).toBe("hover:pressed");
+  it("a state's member is not folded into the state list: the one-spelling error", () => {
+    expect(fails({ state: ["hover"], data: { state: "open" } })).toBe('"data-state=open" is a member of the state open; write "open"');
   });
   it("no condition is the empty string", () => {
     expect(pre({})).toBe("");
@@ -141,9 +153,11 @@ describe("conditionPrefix: the table's order, several keys of one kind alphabeti
     expect(fails({ mode: { theme: "dim" } })).toBe('"theme=dim" is not a mode value of this theme; name a mode and one of its values');
     expect(fails({ state: ["busyish"] })).toBe('"busyish" is not a state of this theme; name a core state or an alias declared in states');
     expect(fails({ env: ["motion-safe"] })).toBe('"motion-safe" is not an env value; write one of forced-colors, more-contrast, reduced-motion');
+    expect(fails({ env: ["motion-reduce"] })).toBe('"motion-reduce" is not an env value; write "reduced-motion"');
+    expect(fails({ env: ["contrast-more"] })).toBe('"contrast-more" is not an env value; write "more-contrast"');
   });
   it("without a namespace: the standard breakpoints and the core states", () => {
-    expect(conditionPrefix({ at: { min: "2xl" }, state: ["focusWithin"], aria: { pressed: true } })).toBe("2xl:focus-within:pressed");
+    expect(conditionPrefix({ at: { min: "2xl" }, state: ["focusWithin"] })).toBe("2xl:focus-within");
   });
 });
 
@@ -221,8 +235,19 @@ describe("prefixNamespace: from the model's context", () => {
 });
 
 describe("the shared-namespace errors (every build with utilities)", () => {
-  const base = { layout: { spacing: { md: 16 } }, colors: { surface: { base: "#fff", modes: { theme: { dark: "#000" }, size: { sm: "#eee", lg: "#ddd" } } } } };
-  const errors = async (theme: object) => (await build(theme, { prefix: "df" })).messages.filter((m) => m.code === "name.clash" || m.code === "condition.one-spelling");
+  const base = { layout: { spacing: { md: 16 } }, colors: { surface: { base: "#fff", modes: { theme: { dark: "#000" } } }, tint: { base: "#fff", modes: { size: { sm: "#eee", lg: "#ddd" } } } } };
+  const PREFIX_CODES = ["name.clash", "condition.one-spelling", "name.reserved", "name.invalid"];
+  // any other error (a theme that doesn't build for another reason) fails the test, so an empty list is a successful build
+  const errors = async (theme: object, also: string[] = []) => {
+    const r = (await build(theme, { prefix: "df" })).messages;
+    expect(r.filter((m) => m.level === "error" && !PREFIX_CODES.concat(also).includes(m.code)).map((m) => `${m.code} ${m.path}`)).toEqual([]);
+    return r.filter((m) => PREFIX_CODES.includes(m.code));
+  };
+  it("the base theme builds without an error, so an empty list is a successful build", async () => {
+    const r = await build({ ...base, utilities: { colors: { modes: ["size=sm", "dark"] } } }, { prefix: "df" });
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    expect(r.model).toBeDefined();
+  });
   it("a bare mode value that is also a breakpoint takes name=value", async () => {
     expect(await errors({ ...base, utilities: { colors: { modes: ["sm"] } } })).toEqual([
       expect.objectContaining({ level: "error", code: "name.clash", path: "utilities.colors.modes[0]", problem: 'the mode value "sm" of size is also the breakpoint "sm", and they share one namespace', fix: 'write "size=sm"' }),
@@ -234,8 +259,8 @@ describe("the shared-namespace errors (every build with utilities)", () => {
     expect((await errors({ ...base, breakpoints: { sm: 600 }, utilities: { colors: { modes: ["sm"] } } })).map((m) => m.fix)).toEqual(['write "size=sm"']);
   });
   it("a bare mode value that is also a core state, or another mode's value", async () => {
-    const theme = { ...base, colors: { surface: { base: "#fff", modes: { tone: { hover: "#eee" }, mood: { calm: "#ddd" }, feel: { calm: "#ccc" } } } } };
-    expect((await errors({ ...theme, utilities: { colors: { modes: ["hover", "calm"] } } })).map((m) => `${m.path}: ${m.problem}; ${m.fix}`)).toEqual([
+    const theme = { ...base, colors: { surface: { base: "#fff", modes: { tone: { hover: "#eee" } } }, a: { base: "#fff", modes: { mood: { calm: "#ddd" } } }, b: { base: "#fff", modes: { feel: { calm: "#ccc" } } } } };
+    expect((await errors({ ...theme, utilities: { colors: { modes: ["hover", "calm"] } } }, ["build.mode-value-unknown"])).map((m) => `${m.path}: ${m.problem}; ${m.fix}`)).toEqual([
       'utilities.colors.modes[0]: the mode value "hover" of tone is also the core state "hover", and they share one namespace; write "tone=hover"',
       'utilities.colors.modes[1]: the mode value "calm" of mood is also a value of the mode feel "calm", and they share one namespace; write "mood=calm" or "feel=calm"',
     ]);
@@ -255,5 +280,62 @@ describe("the shared-namespace errors (every build with utilities)", () => {
   it("a guarded member is not equal to a bare prefix", async () => {
     const theme = { ...base, states: { hover: { guard: { data: "rac" }, members: [{ data: "hovered" }] } } };
     expect(await errors({ ...theme, utilities: { colors: { states: ["data-hovered"] } } })).toEqual([]);
+  });
+  it("every fix text is spelled with the raw names, and written back it builds clean", async () => {
+    const theme = (modes: string[]) => ({
+      layout: base.layout,
+      colors: { surface: { base: "#fff", modes: { toneKind: { sm: "#eee" } } }, other: { base: "#fff", modes: { m: { focusVisible: "#ddd" } } } },
+      utilities: { colors: { modes } },
+    });
+    const first = await errors(theme(["sm", "focusVisible"]));
+    expect(first.map((m) => m.fix)).toEqual(['write "toneKind=sm"', 'write "m=focusVisible"']);
+    expect(await errors(theme(["toneKind=sm", "m=focusVisible"]))).toEqual([]);
+  });
+  it("the fix of a group- or aria-true spelling error builds back clean", async () => {
+    const theme = (states: string[]) => ({ ...base, states: { busy: [{ aria: "busy" }] }, utilities: { colors: { states } } });
+    const first = await errors(theme(["group-aria-busy", "aria-busy=true"]));
+    expect(first.map((m) => m.fix)).toEqual(['write "group-busy"', 'write "busy"']);
+    expect(await errors(theme(["group-busy", "busy"]))).toEqual([]);
+  });
+  it("aria-x and aria-x=true in one family are one condition spelt twice, group- forms too", async () => {
+    const r = await errors({ ...base, utilities: { colors: { states: ["aria-live", "aria-live=true", "group-aria-atomic", "group-aria-atomic=true", "aria-sort=ascending"] } } });
+    expect(r.map((m) => `${m.code} ${m.path}: ${m.problem}; ${m.fix}`)).toEqual([
+      'condition.one-spelling utilities.colors.states[1]: "aria-live=true" and "aria-live" are one condition; write "aria-live"',
+      'condition.one-spelling utilities.colors.states[3]: "group-aria-atomic=true" and "group-aria-atomic" are one condition; write "group-aria-atomic"',
+    ]);
+  });
+  it("a colon in a prefix attribute value is an error", async () => {
+    const r = await errors({ ...base, utilities: { colors: { states: ["data-x=a:hover", "group-aria-y=b:c"] } } });
+    expect(r.map((m) => `${m.code} ${m.path}`)).toEqual(["name.invalid utilities.colors.states[0]", "name.invalid utilities.colors.states[1]"]);
+  });
+
+  describe("a breakpoint, container size, mode name or mode value that reads as a condition prefix", () => {
+    const u = { utilities: { colors: { states: ["hover"] } } };
+    const hit = async (theme: object) => (await errors({ ...base, ...theme, ...u })).filter((m) => m.code === "name.reserved").map((m) => `${m.path}: ${m.problem}; ${m.fix}`);
+    it("breakpoints: max-md, only-md, sm-to-md, group-hover, data-open", async () => {
+      expect(await hit({ breakpoints: { "max-md": 600 } })).toEqual(['breakpoints.max-md: the breakpoint "max-md" prints as "max-md", which is also the condition max-<breakpoint>; rename it']);
+      expect(await hit({ breakpoints: { "only-md": 600 } })).toEqual(['breakpoints.only-md: the breakpoint "only-md" prints as "only-md", which is also the condition only-<breakpoint>; rename it']);
+      expect(await hit({ breakpoints: { "sm-to-md": 600 } })).toEqual(['breakpoints.sm-to-md: the breakpoint "sm-to-md" prints as "sm-to-md", which is also the condition <breakpoint>-to-<breakpoint>; rename it']);
+      expect(await hit({ breakpoints: { "group-hover": 600 } })).toEqual(['breakpoints.group-hover: the breakpoint "group-hover" prints as "group-hover", which is also the condition group-<state>; rename it']);
+      expect(await hit({ breakpoints: { "data-open": 600 } })).toEqual(['breakpoints.data-open: the breakpoint "data-open" prints as "data-open", which is also the condition data-<attribute>; rename it']);
+      expect(await hit({ breakpoints: { "aria-busy": 600 } })).toHaveLength(1);
+    });
+    it("container sizes", async () => {
+      expect(await hit({ containers: { card: { sizes: { "max-md": 400, "sm-to-md": 500, md: 600 } } } })).toEqual([
+        'containers.card.sizes.max-md: the container size "max-md" prints as "max-md", which is also the condition max-<breakpoint>; rename it',
+        'containers.card.sizes.sm-to-md: the container size "sm-to-md" prints as "sm-to-md", which is also the condition <breakpoint>-to-<breakpoint>; rename it',
+      ]);
+    });
+    it("mode values, listed bare or not", async () => {
+      const surface = (v: string) => ({ colors: { surface: { base: "#fff", modes: { tone: { [v]: "#eee" } } } } });
+      for (const v of ["max-md", "only-md", "group-hover", "data-open", "dataOpen"]) expect(await hit(surface(v)), v).toHaveLength(1);
+      expect((await hit(surface("max-md")))[0]).toMatch(/^modes\.tone\.values\[\d\]: the mode value/);
+    });
+    it("a mode name", async () => {
+      expect(await hit({ colors: { surface: { base: "#fff", modes: { dataDensity: { compact: "#eee" } } } } })).toEqual(['modes.dataDensity: the mode "dataDensity" prints as "data-density", which is also the condition data-<attribute>; rename it']);
+    });
+    it("ordinary names are fine", async () => {
+      expect(await hit({ breakpoints: { tablet: 700, wide: 1200 }, containers: { card: { sizes: { sm: 300, md: 500 } } } })).toEqual([]);
+    });
   });
 });

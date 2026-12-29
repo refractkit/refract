@@ -246,7 +246,7 @@ What builds, and is on [Components](components.md): `use`, which folds a mixin i
 <!-- level: advanced personas=5,6 -->
 ## The utilities key
 
-> **Not built yet:** The `utilities` key. A theme that has it builds, with a warning, and prints no utility class (try none of what follows yet). The key is still checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, two classes with one name are `name.clash`, a bare mode value that is also another name of the prefixes is `name.clash`, and a `data-` or `aria-` prefix that a state holds is `condition.one-spelling`.
+> **Not built yet:** The `utilities` key. A theme that has it builds, with a warning, and prints no utility class (try none of what follows yet). The key is still checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, two classes with one name are `name.clash`, a bare mode value that is also another name of the prefixes is `name.clash`, a breakpoint, container size or mode name that reads as a prefix is `name.reserved`, and a `data-` or `aria-` prefix that a state holds, or `aria-x` beside `aria-x=true`, is `condition.one-spelling`.
 
 This is the form that is not built, as in `utilities: { spacing: true, colors: { states: ["hover"] } }`. It is accepted, so a theme written for the next release keeps building, as long as what it names exists. The build skips it, warns with `build.not-yet`, and prints your tokens and parts as usual.
 
@@ -298,15 +298,15 @@ A class under a condition starts with its prefixes, each followed by `:` (`md:ho
 | container | `@card/md`, `@card/max-md`, `@card/only-md`, `@card/sm-to-md` |
 | `data` attribute | `data-state=open`; a name alone means the attribute is present: `data-loading` |
 | `aria` attribute | `aria-sort=ascending`; a name alone means `="true"`: `aria-busy`. A form a state holds is written by the state's name: `pressed`, not `aria-pressed` |
-| mode | `dark`, `compact`: the value alone. `size=sm` (the mode, `=`, the value) is always allowed, and needed when the value is also a breakpoint, a container size, a state, an env value or another mode's value |
-| group | `group-` before a state, an alias, a `data-` or an `aria-` form: `group-hover`, `group-busy`, `group-data-state=open`. Never before an env value or `print` |
+| mode | `dark`, `compact`: the value alone. `size=sm` (the mode, `=`, the value) is needed when the value is also a breakpoint, a container size, a core state, an env value, `print`, `rtl`, `ltr` or another mode's value. Written where the bare value would clash with nothing, `size=sm` is accepted and prints the bare class (`sm:`): one condition has one name. An on/off mode prints its name (`dense:`), or `dense=on:` when that name clashes |
+| group | `group-` before a state, an alias, a `data-` or an `aria-` form: `group-hover`, `group-busy`, `group-data-state=open`. Inside it the order is `data-`, then `aria-`, then states in state order (`group-data-side=top:group-aria-sort=ascending:group-hover:group-disabled`). Never before an env value or `print` |
 | state or alias | `hover`, `focus-visible`, `disabled`: the state's name in kebab case. Several states come in state order (`hover:disabled`) |
-| print and direction | `print`, `rtl`, `ltr` |
+| print and direction | `print`, `rtl`, `ltr`, with `print` first: `print:rtl` |
 | env | `reduced-motion`, `forced-colors`, `more-contrast` |
 
 So a class with every kind is `md:@card/md:data-side=top:aria-sort=ascending:dark:group-focus:hover:disabled:print:rtl:reduced-motion:p-md`. In markup you write the name as it is (`class="md:p-md"`); the stylesheet escapes it in its selector (`.md\:p-md`), as `CSS.escape` does, and the manifest lists the plain name.
 
-Breakpoint, container, alias, state, env and mode-value names share these prefixes, so one name can't mean two things. A mode value that is also another name is written `name=value`, and a `data-` or `aria-` prefix that a state holds is written by the state's name: with `open` holding `data-state="open"`, write `open`, not `data-state=open`.
+Breakpoint, container, alias, state, env and mode-value names share these prefixes, so one name can't mean two things. A mode value that is also another name is written `name=value` (the class prints `tone-kind=sm:` for a mode `toneKind`, and the entry you write is `toneKind=sm`). A `data-` or `aria-` prefix that a state holds is written by the state's name: with `open` holding `data-state="open"`, write `open`, not `data-state=open`; `aria-busy` and `aria-busy=true` are one condition, write `aria-busy`. A value can't hold a colon. A breakpoint, container size, mode name or mode value can't start with `max-`, `only-`, `group-`, `data-` or `aria-`, or hold `-to-` (`max-md` the breakpoint would print like `max-md` the range), and the build says which condition it would be taken for. The Tailwind spellings `motion-reduce` and `contrast-more` are `reduced-motion` and `more-contrast` here.
 
 Here `sm` is a value of the mode `size` and one of the standard breakpoints, so `sm:` would read two ways:
 
