@@ -17,11 +17,13 @@ export const borders = defineSubsystem({
   key: "borders",
   catalogue: {
     ...rows("borderColor:border outlineColor:outline", colourRow(["colors"])),
-    ...rows("borderWidth:border borderTopWidth:border-t borderRightWidth:border-r borderBottomWidth:border-b borderLeftWidth:border-l borderInlineWidth:border-x borderBlockWidth:border-y", {
+    // `border` is the width's: its root token is the bare `border` (Tailwind 4.1), the colour's is `border-color`
+    borderWidth: { kind: "length", shorts: [{ short: "border", root: true }], domains: ["borders.width"], family: "borders" },
+    ...rows("borderTopWidth:border-t borderRightWidth:border-r borderBottomWidth:border-b borderLeftWidth:border-l borderInlineWidth:border-x borderBlockWidth:border-y", {
       kind: "length", domains: ["borders.width"], family: "borders",
     }),
     // an outline width word also sets `outline-style: solid` unless the list writes a style word (Q1378, as Tailwind v4); a bare number is px
-    outlineWidth: { kind: "length", shorts: ["outline"], domains: ["borders.width"], family: "borders", bare: "px", implies: { outlineStyle: "solid" },
+    outlineWidth: { kind: "length", shorts: [{ short: "outline", root: true }], domains: ["borders.width"], family: "borders", bare: "px", implies: { outlineStyle: "solid" },
       wordsHint: "outline reads a colour, a width (outline-2) or a style (-solid -dashed -dotted -double -none)" },
     outlineOffset: { kind: "length", shorts: ["outline-offset"], domains: ["borders.offset"], family: "borders", negative: true, bare: "px" },
     borderStyle: { kind: "strokeStyle", domains: ["borders.style"], family: "borders", keywords: kw("border-solid=solid border-dashed=dashed border-dotted=dotted border-none=none") },

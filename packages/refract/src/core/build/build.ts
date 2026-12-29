@@ -66,6 +66,7 @@ import { checkLocalVarNames, checkPrintedNames, padNames, tokenNames, toggleName
 import { rawThemeOf } from "../grammar/top.js";
 import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { catalogueData } from "../catalogue-data.js";
+import { tokenValues } from "../names/css-text.js";
 import { utilityNames } from "../names/utility.js";
 import { checkUtilityPrefixes } from "../names/prefixes.js";
 import { applyIndex, kindReads } from "../apply.js";
@@ -659,6 +660,7 @@ const applyStage: StageFn = (s) => {
   const env = (tokens: readonly Token[], context: Context): ApplyEnv => ({
     catalogue,
     tokens: tokens.map((t) => t.path),
+    values: tokenValues(tokens),
     breakpoints: context.breakpoints.map((b) => b.name),
     breakpointPx: Object.fromEntries(context.breakpoints.map((b) => [b.name, b.px])),
     containers: Object.fromEntries(context.containers.map((c) => [c.name, Object.keys(c.sizes)])),
@@ -963,7 +965,8 @@ const rulesStage: StageFn = (s) => {
   if (t["utilities"] === true || (isPlain(t["utilities"]) && Object.keys(t["utilities"]).length > 0)) {
     found.push(notYetKey(NOT_YET_KEYS["utilities"]!, "utilities"));
     // two classes with one name are an error naming both (ADR 0007 decision 4, Q420), whichever adapters run: nothing is renamed
-    const named = utilityNames(t["utilities"], catalogueData(s.grammars.subsystems), (s.tokens ?? []).map((x) => x.path), { prefix: s.config?.prefix ?? "" });
+    // a brand changes values and may add a font family (nothing else), so its tokens are read too
+    const named = utilityNames(t["utilities"], catalogueData(s.grammars.subsystems), [...new Set([...(s.tokens ?? []), ...s.brands.flatMap((x) => x.tokens ?? [])].map((x) => x.path))], { prefix: s.config?.prefix ?? "", values: tokenValues(s.tokens ?? []) });
     for (const c of named.clashes) found.push(msg("name.clash", t["utilities"] === true ? "utilities" : `utilities.${c.second.family}`, c.problem, c.fix));
     // the condition prefixes share one namespace (ADR 0007 decision 4, ADR 0012 decision 2)
     for (const p of checkUtilityPrefixes(t["utilities"], s.context!)) found.push(msg(p.code, p.path, p.problem, p.fix));

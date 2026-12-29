@@ -5,6 +5,7 @@ import { golden } from "@theme-registry/theme-fixtures";
 import catalogueJson from "../schema/catalogue.v1.json";
 import type { CatalogueData } from "../src/query";
 import { build } from "../src/build";
+import { tokenValues } from "../src/core/names/css-text";
 import { utilityName, utilityNames } from "../src/core/names/utility";
 import type { UtilityNameResult, UtilityValue } from "../src/core/names/utility";
 import { FAMILIES, STARTER_FAMILIES } from "../src/core/grammar/utilities";
@@ -96,46 +97,69 @@ describe("utilityName: a short serving several properties is picked by the token
     expect(utilityName({ short: "border", token: "colors.ink" }, catalogue, TOKENS)).toMatchObject({ name: "border-ink", property: "borderColor" });
   });
   it("a token in no domain of the short is an error: name the property for the full path form", () => {
-    expect(fails({ short: "text", token: "layout.spacing.md" })).toMatchObject({ kind: "unknown-short" });
+    expect(fails({ short: "text", token: "layout.spacing.md" })).toMatchObject({ kind: "no-domain" });
     expect(name({ property: "color", token: "layout.spacing.md" })).toBe("text-layout-spacing-md");
   });
 });
 
-describe("utilityName: a keyword and a token of one name", () => {
-  const tokens = [...TOKENS, "layout.sizes.full", "layout.spacing.auto", "typography.fontSize.current"];
-  it("the keyword wins (form 1 comes first): w-full stays the keyword, and the token layout.sizes.full takes its full path", () => {
-    expect(name({ property: "width", keyword: "full" }, {}, tokens)).toBe("w-full");
-    const t = utilityName({ property: "width", token: "layout.sizes.full" }, catalogue, tokens);
-    expect(t).toMatchObject({ name: "w-layout-sizes-full", form: 3 });
-    // its negative follows it
-    expect(name({ property: "margin", token: "layout.spacing.auto", negative: true }, {}, tokens)).toBe("-m-layout-spacing-auto");
-    expect(name({ property: "margin", token: "layout.spacing.auto" }, {}, tokens)).toBe("m-layout-spacing-auto");
+describe("utilityName and utilityNames: a keyword and a token of one name (ADR 0007 decision 4, amended M2.5.T1.S2)", () => {
+  const tokens = ["layout.sizes.full", "typography.fontSize.current", "borders.radius.full", "colors.left", "typography.fontSize.left"];
+  it("a token of a keyword's name prints the keyword's class (the clash, or the same value, is utilityNames')", () => {
+    expect(utilityName({ property: "width", token: "layout.sizes.full" }, catalogue, tokens)).toMatchObject({ name: "w-full", form: 2 });
+    expect(name({ property: "borderRadius", token: "borders.radius.full" }, {}, tokens)).toBe("rounded-full");
   });
-  it("any keyword of the short counts, whichever property it serves (text-current is color's)", () => {
-    expect(name({ short: "text", token: "typography.fontSize.current" }, {}, tokens)).toBe("text-typography-font-size-current");
-  });
-  it("utilityNames: no clash, the keyword and the token each have a class", () => {
-    const { clashes, names } = utilityNames({ sizing: true, radii: true }, catalogue, [...tokens, "borders.radius.full"]);
+  it("A, the same value: one class reading the token, no error, the keyword's entry gone", () => {
+    const { clashes, names } = utilityNames({ radii: true }, catalogue, ["borders.radius.full"], { values: new Map([["borders.radius.full", "9999px"]]) });
     expect(clashes).toEqual([]);
-    const set = new Set(names.map((n) => n.name));
-    for (const n of ["w-full", "w-layout-sizes-full", "rounded-full", "rounded-borders-radius-full"]) expect(set.has(n), n).toBe(true);
+    expect(names.filter((n) => n.name === "rounded-full").map((n) => n.token ?? n.keyword)).toEqual(["borders.radius.full"]);
+    // every short that has the keyword: the token's class replaces the keyword's in each (rounded-t-full ... too)
+    expect(names.some((n) => n.keyword === "full" && n.property === "borderRadius")).toBe(false);
   });
-  it("a keyword of another property (text-left is text-align's) and a token named like it is a clash", () => {
-    const { clashes } = utilityNames({ colors: true, typography: true }, catalogue, ["colors.left"]);
+  it("A, a different value is an error naming the token and the keyword", () => {
+    const { clashes } = utilityNames({ radii: true }, catalogue, ["borders.radius.full"], { values: new Map([["borders.radius.full", "12px"]]) });
+    expect(clashes).toHaveLength(1);
+    expect(clashes[0]!.names).toContain("rounded-full");
+    expect(clashes[0]!.problem).toMatch(/the keyword full \(border-[a-z-]*radius: 9999px\) and the token borders\.radius\.full \(border-[a-z-]*radius\)/);
+  });
+  it("A, a token whose value is unknown (a reference) is an error too", () => {
+    expect(utilityNames({ radii: true }, catalogue, ["borders.radius.full"]).clashes).toHaveLength(1);
+  });
+  it("a token named like another property's keyword is always an error (text-left is text-align's), even with that keyword's value", () => {
+    const { clashes } = utilityNames({ colors: true, typography: true }, catalogue, ["colors.left"], { values: new Map([["colors.left", "left"]]) });
     expect(clashes.map((c) => c.problem)).toEqual(['the utility class "text-left" is the keyword text-left (text-align: left) and the token colors.left (color)']);
+  });
+  it("a three-way clash: the keyword and two tokens print text-left, one error per pair", () => {
+    const { clashes } = utilityNames({ colors: true, typography: true }, catalogue, ["colors.left", "typography.fontSize.left"]);
+    expect(clashes).toHaveLength(2);
+    expect(clashes.map((c) => [c.first, c.second].map((e) => e.keyword ?? e.token).sort())).toEqual([["colors.left", "typography.fontSize.left"], ["colors.left", "text-left"]]);
+    expect(clashes.every((c) => c.names.includes("text-left"))).toBe(true);
   });
 });
 
-describe("utilityName: the root of a short several properties share", () => {
-  it("prints the property's CSS name (font-family, ADR 0007 decision 4): no value picks the property", () => {
-    const tokens = ["typography.fontFamily", "typography.fontWeight", "borders.width", "colors"];
+describe("utilityName: the root of a short several properties share (the catalogue marks the owner)", () => {
+  const tokens = ["typography.fontFamily", "typography.fontWeight", "typography.fontSize", "borders.width", "colors", "borders.radius"];
+  it("the owner's root prints the bare short, the others' their CSS name", () => {
+    expect(name({ property: "fontWeight", token: "typography.fontWeight" }, {}, tokens)).toBe("font");
     expect(name({ property: "fontFamily", token: "typography.fontFamily" }, {}, tokens)).toBe("font-family");
-    expect(name({ short: "font", token: "typography.fontWeight" }, {}, tokens)).toBe("font-weight");
-    expect(name({ property: "borderWidth", token: "borders.width" }, {}, tokens)).toBe("border-width");
-    expect(utilityNames({ typography: true, borders: true }, catalogue, tokens).clashes).toEqual([]);
+    expect(name({ property: "borderWidth", token: "borders.width" }, {}, tokens)).toBe("border");
+    expect(name({ property: "borderColor", token: "colors" }, {}, tokens)).toBe("border-color");
+    expect(name({ property: "fontSize", token: "typography.fontSize" }, {}, tokens)).toBe("text");
+    expect(name({ property: "color", token: "colors" }, {}, tokens)).toBe("color");
+    expect(utilityNames({ typography: true, borders: true, colors: true }, catalogue, tokens).clashes).toEqual([]);
   });
-  it("a short of one property keeps the bare short (p, rounded)", () => {
+  it("the owner is data: exactly one property of each shared short has root, the catalogue's field", () => {
+    const by = new Map<string, string[]>();
+    for (const [p, e] of Object.entries(catalogue.properties)) for (const s of e.shorts) by.set(s.short, [...(by.get(s.short) ?? []), `${p}${s.root ? "*" : ""}`]);
+    const shared = [...by].filter(([, ps]) => ps.length > 1);
+    expect(shared.map(([s]) => s).sort()).toEqual(["border", "font", "outline", "text"]);
+    for (const [s, ps] of shared) expect(ps.filter((x) => x.endsWith("*")), s).toHaveLength(1);
+  });
+  it("a short of one property keeps the bare short (p, rounded), and the owner needs no rename when a property joins", () => {
     expect(name({ property: "borderRadius", token: "borders.radius" }, {}, ["borders.radius"])).toBe("rounded");
+  });
+  it("a root clashes with a token of the same name: font-family is the root of typography.fontFamily and typography.fontWeight.family", () => {
+    const { clashes } = utilityNames({ typography: true }, catalogue, ["typography.fontFamily", "typography.fontWeight.family"]);
+    expect(clashes.map((c) => c.names)).toEqual([["font-family"]]);
   });
 });
 
@@ -208,6 +232,17 @@ describe("utilityNames: a theme's families", () => {
     expect(set.has("text-sm")).toBe(true);
     expect(set.has("text-lg")).toBe(false);
   });
+  it("a token map keyed by a domain matches only that domain: sizes: [md] never prints w-layout-spacing-md (review finding 4)", () => {
+    const tokens = ["layout.sizes.md", "layout.sizes.lg", "layout.spacing.md", "layout.spacing.sm"];
+    const { names } = utilityNames({ sizing: { include: { properties: ["w"], tokens: { sizes: ["md"] } } } }, catalogue, tokens);
+    const set = new Set(names.filter((n) => n.token !== undefined).map((n) => n.name));
+    expect([...set]).toEqual(["w-md"]);
+    // the keywords stay: include.tokens narrows tokens only
+    expect(names.some((n) => n.name === "w-full")).toBe(true);
+    // a list names tokens by path, relative to any domain of the row: md reaches both
+    const flat = utilityNames({ sizing: { include: { properties: ["w"], tokens: ["md"] } } }, catalogue, tokens).names.filter((n) => n.token !== undefined).map((n) => n.name);
+    expect(flat.sort()).toEqual(["w-layout-spacing-md", "w-md"]);
+  });
   it("a null family is not printed (a child removed it)", () => {
     expect(utilityNames({ spacing: null, colors: true }, catalogue, TOKENS).names.some((n) => n.family === "spacing")).toBe(false);
   });
@@ -272,15 +307,30 @@ describe("adding a token renames nothing (ADR 0007 decision 4)", () => {
 
 describe("the worked example's tokens, every family listed: names, no error", () => {
   it.each([
-    ["the worked example", golden("theme", "theme.ts")],
-    ["the extras shapes (brands, utilities)", golden("extras", "theme", "shapes.ts")],
-  ])("%s", async (_, file) => {
+    ["the worked example", golden("theme", "theme.ts"), 1723, ["df-p-md", "df-flex", "df-rounded-full", "df-w-full"]],
+    ["the extras shapes (brands, utilities)", golden("extras", "theme", "shapes.ts"), 239, ["df-flex", "df-w-full"]],
+  ])("%s", async (_, file, COUNT, samples) => {
     const theme = (await import(pathToFileURL(file).href)).default as Record<string, unknown>;
     const r = await build({ ...theme, utilities: Object.fromEntries(FAMILIES.map((f) => [f, true])) }, { prefix: "df" });
     expect(r.model, r.messages.filter((m) => m.level === "error").map((m) => `${m.code} ${m.path}: ${m.problem}`).join("\n")).toBeDefined();
     expect(r.messages.filter((m) => m.code === "name.clash")).toEqual([]);
-    const { names, clashes } = utilityNames(Object.fromEntries(FAMILIES.map((f) => [f, true])), catalogue, r.model!.tokens.map((t) => t.path), { prefix: "df" });
+    const { names, clashes } = utilityNames(Object.fromEntries(FAMILIES.map((f) => [f, true])), catalogue, r.model!.tokens.map((t) => t.path), { prefix: "df", values: tokenValues(r.model!.tokens) });
     expect(clashes).toEqual([]);
-    expect(names.length).toBeGreaterThan(100);
+    expect(names.length).toBe(COUNT);
+    const set = new Set(names.map((n) => n.name));
+    for (const n of samples) expect(set.has(n), n).toBe(true);
+  });
+});
+
+describe("the clash check reads the brands' tokens (ADR 0003: a brand changes values; it may add a font family, nothing else)", () => {
+  const base = { format: 2, typography: { fontWeight: { bold: 700 }, fontFamily: { sans: "Inter, sans-serif" } }, colors: { ink: "#111111" }, utilities: { typography: true } };
+  const run = async (brands: object) => (await build({ ...base, brands } as never, { adapters: [] } as never)).messages;
+  it("a brand cannot add a colour (merge.scoped-structure), so only a family can add a class", async () => {
+    const m = await run({ acme: { colors: { fresh: "#222222" } } });
+    expect(m.filter((x) => x.level === "error").map((x) => x.code)).toEqual(["merge.scoped-structure"]);
+  });
+  it("a font family added by a brand that is named like a weight clashes: font-bold", async () => {
+    const m = await run({ acme: { typography: { fontFamily: { bold: "Bold Sans, sans-serif" } } } });
+    expect(m.filter((x) => x.code === "name.clash").map((x) => x.problem)).toEqual([expect.stringContaining('font-bold"')]);
   });
 });

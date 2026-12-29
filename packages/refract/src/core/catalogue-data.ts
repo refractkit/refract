@@ -3,7 +3,7 @@
 // `UPDATE_CATALOGUE=1 pnpm --filter @refractkit/core test catalogue-data` (never in CI) and held by a drift test. Read by no runtime entry: plain JSON, no functions, stable key order.
 import { mergeCatalogue } from "./catalogue.js";
 import { CORE_SUBSYSTEM } from "./registry.js";
-import { FAMILIES } from "./grammar/utilities.js";
+import { FAMILIES, STARTER_FAMILIES } from "./grammar/utilities.js";
 import type { Subsystem } from "./subsystem.js";
 
 /** One short of a property: the name a utility starts with, the properties it sets, the domains it reads (ordered; the first is its one short domain), its family and keywords (`{}` when none), and the CSS function written around a token's value. */
@@ -15,6 +15,8 @@ export interface CatalogueDataShort {
   /** `string | undefined`: a JSON import types an array of objects with different keys that way. */
   readonly keywords: Readonly<Record<string, string | undefined>>;
   readonly wrap?: string;
+  /** The property owns the bare short of a short several properties share: its root token prints the short, the others' their CSS name. Absent: not the owner. */
+  readonly root?: boolean;
 }
 
 /**
@@ -39,6 +41,8 @@ export interface CatalogueDataEntry {
 export interface CatalogueData {
   readonly version: number;
   readonly families: readonly string[];
+  /** The families `utilities: true` prints (the starter set). */
+  readonly starter: readonly string[];
   readonly properties: Readonly<Record<string, CatalogueDataEntry>>;
 }
 
@@ -51,7 +55,7 @@ export function catalogueData(subsystems: readonly Subsystem[]): CatalogueData {
   for (const name of Object.keys(entries).sort()) {
     const e = entries[name]!;
     properties[name] = {
-      shorts: e.shorts.map((s) => ({ short: s.short, properties: [...s.properties], domains: [...s.domains], family: s.family ?? null, keywords: sorted(s.keywords), ...(s.wrap !== undefined && { wrap: s.wrap }) })),
+      shorts: e.shorts.map((s) => ({ short: s.short, properties: [...s.properties], domains: [...s.domains], family: s.family ?? null, keywords: sorted(s.keywords), ...(s.root && { root: true }), ...(s.wrap !== undefined && { wrap: s.wrap }) })),
       keywords: sorted(e.keywords),
       domains: [...(e.domains ?? [])],
       family: e.family ?? null,
@@ -62,5 +66,5 @@ export function catalogueData(subsystems: readonly Subsystem[]): CatalogueData {
       ...(e.implies !== undefined && { implies: sorted(e.implies) }),
     };
   }
-  return { version: 1, families: [...FAMILIES], properties };
+  return { version: 1, families: [...FAMILIES], starter: [...STARTER_FAMILIES], properties };
 }

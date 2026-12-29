@@ -2,7 +2,6 @@
 // `schema/catalogue.v1.json`) and the theme's token paths, so any implementation derives the same names from the same two. Conditions (`md:`, `hover:`) are M2.5.T1.S6's, bare
 // numbers (`outline-2`) M2.5.T1.S5's. Pure and core-internal: the build entry's clash check reads it; no runtime entry imports it.
 import type { CatalogueData, CatalogueDataEntry, CatalogueDataShort } from "../catalogue-data.js";
-import { STARTER_FAMILIES } from "../grammar/utilities.js";
 import { kebab } from "./kebab.js";
 import { conditionPrefix, cssEscape } from "./prefixes.js";
 import type { PrefixNamespace, UtilityConditions } from "./prefixes.js";
@@ -33,7 +32,7 @@ export interface UtilityNameConditionOptions extends UtilityNameOptions {
 }
 /** Why a value has no name. */
 export interface UtilityNameError {
-  readonly kind: "unknown-property" | "unknown-short" | "no-short" | "no-value" | "unknown-token" | "unknown-keyword" | "no-negative" | "unknown-condition";
+  readonly kind: "unknown-property" | "unknown-short" | "no-domain" | "no-short" | "no-value" | "unknown-token" | "unknown-keyword" | "no-negative" | "unknown-condition";
   readonly problem: string;
   readonly fix: string;
 }
@@ -66,22 +65,14 @@ interface Row {
   readonly short?: CatalogueDataShort;
   /** The short serves more than one property (`text`, `font`, `border`, `outline`): only a token's domain picks the property. */
   readonly shared?: true;
-  /** Every keyword word of the short, across the properties it serves (`text`: `current`, `inherit`, `transparent`). */
-  readonly words?: ReadonlySet<string>;
 }
-const shortCache = new WeakMap<CatalogueData, ReadonlyMap<string, { count: number; words: Set<string> }>>();
-/** Per short: how many properties list it, and its keyword words. */
-const shortsOf = (catalogue: CatalogueData): ReadonlyMap<string, { count: number; words: Set<string> }> => {
+const shortCache = new WeakMap<CatalogueData, ReadonlyMap<string, number>>();
+/** Per short: how many properties list it. */
+const shortsOf = (catalogue: CatalogueData): ReadonlyMap<string, number> => {
   let m = shortCache.get(catalogue);
   if (m === undefined) {
-    const made = new Map<string, { count: number; words: Set<string> }>();
-    for (const e of Object.values(catalogue.properties))
-      for (const x of e.shorts) {
-        const one = made.get(x.short) ?? { count: 0, words: new Set<string>() };
-        one.count++;
-        for (const w of Object.keys(x.keywords)) one.words.add(w);
-        made.set(x.short, one);
-      }
+    const made = new Map<string, number>();
+    for (const e of Object.values(catalogue.properties)) for (const x of e.shorts) made.set(x.short, (made.get(x.short) ?? 0) + 1);
     shortCache.set(catalogue, (m = made));
   }
   return m;
@@ -91,8 +82,7 @@ const entryRows = (catalogue: CatalogueData, property: string, entry: CatalogueD
   entry.shorts.length === 0
     ? [{ property, entry }]
     : entry.shorts.map((short) => {
-        const info = shortsOf(catalogue).get(short.short)!;
-        return { property, entry, short, words: info.words, ...(info.count > 1 && { shared: true as const }) };
+        return { property, entry, short, ...(shortsOf(catalogue).get(short.short)! > 1 && { shared: true as const }) };
       });
 const rowsOf = (catalogue: CatalogueData, property: string): Row[] => {
   const entry = catalogue.properties[property];
@@ -106,35 +96,38 @@ const keywordsOf = (r: Row): Readonly<Record<string, string | undefined>> => r.s
 /** What a name starts with: the short, or the CSS name (kebab) of a property with no short. */
 const headOf = (r: Row): string => r.short?.short ?? kebab(r.property);
 
+/** Why `nameRow` has no name; `explain` words it, so the build entry (which only names values that exist) carries no message text. */
+type Bad = "unknown-keyword" | "no-negative-keyword" | "unknown-token" | "no-negative";
+const explain = (bad: Bad, r: Row, v: UtilityValue): UtilityNameResult => {
+  const head = headOf(r);
+  const error = (kind: UtilityNameError["kind"], problem: string, fix: string): UtilityNameResult => ({ error: { kind, problem, fix } });
+  if (bad === "unknown-token") return error(bad, `${v.token} is not a token of this theme`, "name an existing token by its full path");
+  if (bad === "no-negative") return error(bad, `${r.property} takes no negative`, `write ${head} without the leading -`);
+  if (bad === "no-negative-keyword") return error("no-negative", `the keyword ${q(v.keyword!)} has no negative`, `write ${r.short === undefined ? v.keyword! : `${head}-${v.keyword}`}`);
+  const known = Object.keys(keywordsOf(r));
+  return error(bad, `${q(v.keyword!)} is not a keyword of ${head}`, known.length > 0 ? `${head} takes ${known.join(", ")}` : `${head} takes no keyword: name a token`);
+};
 /** The value part of one row and value; `tokens` only answers whether a token exists. */
-function nameRow(r: Row, v: UtilityValue, has: (path: string) => boolean, o: UtilityNameOptions): UtilityNameResult {
+function nameRow(r: Row, v: UtilityValue, has: (path: string) => boolean, o: UtilityNameOptions): UtilityName | { readonly bad: Bad } {
   const head = headOf(r);
   const sign = (value: string): string => (v.negative ? `-${value}` : value);
   const done = (value: string, form: 1 | 2 | 3): UtilityName => ({ name: printed(sign(value), o), value: sign(value), form, property: r.property, ...(r.short !== undefined && { short: r.short.short }) });
-  const keywords = keywordsOf(r);
   if (v.keyword !== undefined) {
-    const css = keywords[v.keyword];
-    if (css === undefined) {
-      const known = Object.keys(keywords);
-      return { error: { kind: "unknown-keyword", problem: `${q(v.keyword)} is not a keyword of ${head}`, fix: known.length > 0 ? `${head} takes ${known.join(", ")}` : `${head} takes no keyword: name a token` } };
-    }
-    if (v.negative) return { error: { kind: "no-negative", problem: `the keyword ${q(v.keyword)} has no negative`, fix: `write ${r.short === undefined ? v.keyword : `${head}-${v.keyword}`}` } };
+    const css = keywordsOf(r)[v.keyword];
+    if (css === undefined) return { bad: "unknown-keyword" };
+    if (v.negative) return { bad: "no-negative-keyword" };
     // value form 1: the catalogue gives the whole name
     return done(r.short === undefined ? v.keyword : `${head}-${v.keyword}`, 1);
   }
   const path = v.token!;
-  if (!has(path)) return { error: { kind: "unknown-token", problem: `${path} is not a token of this theme`, fix: "name an existing token by its full path" } };
-  if (v.negative && r.entry.negative !== true) return { error: { kind: "no-negative", problem: `${r.property} takes no negative`, fix: `write ${head} without the leading -` } };
+  if (!has(path)) return { bad: "unknown-token" };
+  if (v.negative && r.entry.negative !== true) return { bad: "no-negative" };
   const first = domainsOf(r)[0];
   if (first !== undefined && inDomain(path, first)) {
-    // value form 2: the path inside the short domain. The domain's root has no value part: the short, or, for a short several properties share, the property's CSS name, since
-    // no value picks the property (`font-family`, ADR 0007 decision 4; a bare `font` would be the family's and the weight's root alike)
-    if (path === first) return done(r.shared ? kebab(r.property) : head, 2);
-    const rest = classPath(path.slice(first.length + 1));
-    // a keyword names the class first (form 1 before form 2): a token of a keyword's name (any keyword of the short, whichever property it serves) takes its full path, so the
-    // keyword's class never changes (`rounded-full` stays the keyword, the token `borders.radius.full` is `rounded-borders-radius-full`); its negative follows it
-    if (r.words?.has(rest)) return done(`${head}-${classPath(path)}`, 3);
-    return done(`${head}-${rest}`, 2);
+    // value form 2: the path inside the short domain. The domain's root has no value part: the short, or, for a short several properties share, the bare short only for the property the
+    // catalogue marks `root`, the others' CSS name (`font-family`, ADR 0007 decision 4). A token named like a keyword of the short prints the keyword's class: `utilityNames` reports the clash
+    if (path === first) return done(r.shared && r.short?.root !== true ? kebab(r.property) : head, 2);
+    return done(`${head}-${classPath(path.slice(first.length + 1))}`, 2);
   }
   // value form 3: any other token, a later default domain's included, by its full path
   return done(`${head}-${classPath(path)}`, 3);
@@ -156,6 +149,10 @@ export function utilityName(v: UtilityValue, catalogue: CatalogueData, tokens: I
   const name = printed(value, o);
   return { ...r, name, value, selector: `.${cssEscape(name)}`, ...(pre !== "" && { conditions: pre }) };
 }
+const named = (r: Row, v: UtilityValue, set: ReadonlySet<string>, o: UtilityNameOptions): UtilityNameResult => {
+  const n = nameRow(r, v, (p) => set.has(p), o);
+  return "bad" in n ? explain(n.bad, r, v) : n;
+};
 function valueName(v: UtilityValue, catalogue: CatalogueData, tokens: Iterable<string>, o: UtilityNameOptions): UtilityNameResult {
   const set = tokens instanceof Set ? (tokens as ReadonlySet<string>) : new Set(tokens);
   if ((v.token === undefined) === (v.keyword === undefined)) return { error: { kind: "no-value", problem: v.token === undefined ? "neither a token nor a keyword" : "both a token and a keyword", fix: "name one token (token) or one keyword (keyword)" } };
@@ -168,7 +165,7 @@ function valueName(v: UtilityValue, catalogue: CatalogueData, tokens: Iterable<s
       if (own.length === 0) return { error: { kind: "unknown-short", problem: `${q(v.short)} is not a short of ${v.property}`, fix: rows[0]!.short === undefined ? `${v.property} has no short: leave short out` : `${v.property}'s shorts: ${rows.map((r) => r.short!.short).join(", ")}` } };
       rows = own;
     }
-    return nameRow(rows[0]!, v, (p) => set.has(p), o);
+    return named(rows[0]!, v, set, o);
   }
   if (v.short === undefined) return { error: { kind: "no-short", problem: "neither a property nor a short", fix: "name the CSS property, or a short" } };
   rows = rowsOfShort(catalogue, v.short);
@@ -182,14 +179,14 @@ function valueName(v: UtilityValue, catalogue: CatalogueData, tokens: Iterable<s
     if (pick === undefined)
       return {
         error: {
-          kind: "unknown-short",
+          kind: v.keyword !== undefined ? "unknown-short" : "no-domain",
           problem: v.keyword !== undefined ? `${q(v.keyword)} is a keyword of no property of ${v.short}` : `${v.token} is in no domain of ${v.short} (${rows.map((r) => `${r.property}: ${domainsOf(r).join(", ")}`).join("; ")})`,
           fix: "name the property, so its full path form applies",
         },
       };
     rows = [pick];
   }
-  return nameRow(rows[0]!, v, (p) => set.has(p), o);
+  return named(rows[0]!, v, set, o);
 }
 
 /** A family as `utilities` writes it, the parts that choose names: `include` (a token list, or `{ properties, tokens }`) and `exclude`. */
@@ -217,10 +214,10 @@ export interface UtilityClash {
 
 /** Whether a token list entry (`ink`, a group `brand`, a full path) covers `path`: relative to one of the domains, or as a full path. A group covers its children. */
 const covers = (entry: string, path: string, domains: readonly string[]): boolean => inDomain(path, entry) || domains.some((d) => inDomain(path, `${d}.${entry}`));
-/** The list a token map keys by a domain or a slot name (`fontSize` for `typography.fontSize`), for this row's domains; `undefined` when the map names none of them. */
-const keyedFor = (map: Readonly<Record<string, readonly string[]>>, domains: readonly string[]): readonly string[] | undefined => {
-  const keys = Object.keys(map).filter((k) => domains.some((d) => d === k || d.endsWith(`.${k}`)));
-  return keys.length === 0 ? undefined : keys.flatMap((k) => map[k]!);
+/** Whether a token map, keyed by a domain or a slot name (`fontSize` for `typography.fontSize`), lists `path`: each key's list is read against its own domain only (`sizes: ["md"]` never covers `layout.spacing.md`). */
+const keyedCovers = (map: Readonly<Record<string, readonly string[]>>, path: string, domains: readonly string[]): boolean => {
+  const d = domains.find((x) => inDomain(path, x));
+  return d !== undefined && Object.keys(map).some((k) => (d === k || d.endsWith(`.${k}`)) && map[k]!.some((e) => covers(e, path, [d])));
 };
 
 /**
@@ -228,10 +225,10 @@ const keyedFor = (map: Readonly<Record<string, readonly string[]>>, domains: rea
  * `utilities` value (`true`, or family → `true` | `null` | settings); a family prints each property of its family (`include.properties`: by short or CSS name) × its keywords and the tokens of its
  * default domains (`include.tokens` / `exclude` narrow them), and the negative of each token where the entry takes one. `tokens` is every token path of the theme.
  */
-export function utilityNames(utilities: unknown, catalogue: CatalogueData, tokens: readonly string[], o: UtilityNameOptions = {}): { names: UtilityNameEntry[]; clashes: UtilityClash[] } {
+export function utilityNames(utilities: unknown, catalogue: CatalogueData, tokens: readonly string[], o: UtilityNameOptions & { readonly values?: ReadonlyMap<string, string> } = {}): { names: UtilityNameEntry[]; clashes: UtilityClash[] } {
   const families: [string, UtilityFamilyNames][] =
     utilities === true
-      ? STARTER_FAMILIES.map((f) => [f, {}])
+      ? catalogue.starter.map((f) => [f, {}])
       : typeof utilities === "object" && utilities !== null
         ? Object.entries(utilities as Record<string, unknown>).filter(([f, v]) => catalogue.families.includes(f) && (v === true || (typeof v === "object" && v !== null))).map(([f, v]) => [f, v === true ? {} : (v as UtilityFamilyNames)])
         : [];
@@ -246,18 +243,19 @@ export function utilityNames(utilities: unknown, catalogue: CatalogueData, token
       for (const r of rows) {
         if (inc.properties !== undefined && !inc.properties.some((p) => p === r.short?.short || p === property || p === kebab(property))) continue;
         const domains = domainsOf(r);
-        const listed = inc.tokens === undefined ? undefined : Array.isArray(inc.tokens) ? (inc.tokens as readonly string[]) : keyedFor(inc.tokens as Readonly<Record<string, readonly string[]>>, domains);
-        // a keyed token map that names none of this row's domains leaves the row's tokens out, and its keywords stay
-        const keyedOut = inc.tokens !== undefined && !Array.isArray(inc.tokens) && listed === undefined;
+        const list = inc.tokens;
+        // `include.tokens` narrows tokens, never keywords: a keyed map that names none of this row's domains leaves its tokens out, and the keywords stay
+        const listsIt = (path: string): boolean =>
+          list === undefined || (Array.isArray(list) ? (list as readonly string[]).some((e) => covers(e, path, domains)) : keyedCovers(list as Readonly<Record<string, readonly string[]>>, path, domains));
         for (const [keyword, css] of Object.entries(keywordsOf(r))) {
           const n = nameRow(r, { keyword }, () => false, o) as UtilityName;
           names.push({ ...n, family, keyword });
-          keywordCss.set(n.value, css ?? "");
+          keywordCss.set(`${property}|${n.value}`, css ?? "");
         }
-        if (domains.length === 0 || keyedOut) continue;
+        if (domains.length === 0) continue;
         for (const path of tokens) {
           if (!domains.some((d) => inDomain(path, d))) continue;
-          if (listed !== undefined && !listed.some((e) => covers(e, path, domains))) continue;
+          if (!listsIt(path)) continue;
           if (cfg.exclude?.some((e) => covers(e, path, domains))) continue;
           for (const negative of r.entry.negative === true ? [false, true] : [false]) {
             const n = nameRow(r, { token: path, negative }, (p) => set.has(p), o) as UtilityName;
@@ -267,6 +265,14 @@ export function utilityNames(utilities: unknown, catalogue: CatalogueData, token
       }
     }
   }
+  // a token named like a keyword of the same property, with the keyword's value, is one class reading the token: the keyword's entry goes (a different value, or another property, is a clash)
+  const gone = new Set(
+    names.flatMap((e) => {
+      const k = e.token === undefined || e.negative ? undefined : names.find((x) => x.keyword !== undefined && x.property === e.property && x.value === e.value);
+      return k !== undefined && o.values?.get(e.token!) === keywordCss.get(`${k.property}|${k.value}`) ? [k] : [];
+    }),
+  );
+  if (gone.size > 0) names.splice(0, names.length, ...names.filter((e) => !gone.has(e)));
   // every pair with one name, then one clash per pair of values (`colors.sm` and `borders.width.sm` meet as `border-sm` and `outline-sm`: one message)
   const seen = new Map<string, UtilityNameEntry>();
   const groups = new Map<string, { first: UtilityNameEntry; second: UtilityNameEntry; names: string[] }>();
@@ -298,8 +304,7 @@ export function utilityNames(utilities: unknown, catalogue: CatalogueData, token
       names: ns,
       first,
       second,
-      // a keyword of another property (`text-left` is text-align's): within one short the keyword keeps its name and the token takes its full path, across properties it is a clash
-      problem: `${listed(ns)} ${ns.length === 1 ? "is" : "are"} the keyword ${kw.keyword} (${kebab(kw.property)}: ${keywordCss.get(kw.value) ?? ""}) and ${tok.token !== undefined ? `the token ${tok.token} (${kebab(tok.property)})` : `the keyword ${tok.keyword}`}`,
+      problem: `${listed(ns)} ${ns.length === 1 ? "is" : "are"} the keyword ${kw.keyword} (${kebab(kw.property)}: ${keywordCss.get(`${kw.property}|${kw.value}`) ?? ""}) and ${tok.token !== undefined ? `the token ${tok.token} (${kebab(tok.property)})` : `the keyword ${tok.keyword}`}`,
       fix: tok.token !== undefined ? "rename the token, or leave it out of its family with exclude" : "a catalogue error: report it",
     };
   });
