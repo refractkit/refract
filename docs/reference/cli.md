@@ -450,7 +450,7 @@ same list: each entry has a `kind` (`install`, `write`, `edit`, `keep`, `build`,
 <a id="rule-init-change-list"></a>
 `init` also:
 
-- installs `@refractkit/core` and the CSS adapter `@refractkit/css` as dev dependencies (and `@refractkit/vite` in a Vite app or a Vite Storybook, `@refractkit/next` in a Next app);
+- installs `@refractkit/core` and the CSS adapter `@refractkit/css` as dev dependencies (and `@refractkit/vite` in a Vite app or a Vite Storybook, `@refractkit/next` in a Next 16 app; below 16 the `refract dev --` wrapper stays);
 - writes `theme.ts` (or the format `--theme-format` names), the file you edit, and `refract.config.ts` (or the format `--config-format` names), which lists that theme and the adapters you chose; an existing config is kept;
 - runs the first build into `./refract/`;
 - adds one script per job (the table below) and wraps `dev` as `refract dev -- <your dev command>` when that command

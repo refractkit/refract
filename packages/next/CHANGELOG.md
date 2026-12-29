@@ -9,4 +9,4 @@ The Refract plugin for Next.js. First release.
 - Writes `resolve.alias` (webpack) and `turbopack.resolveAlias` for every package in the manifests' `peers`, resolved from the app's folder; a key the user's config already has is never replaced.
 - Builds in the Next process through `@refractkit/core/node` (`build`, `watch`): no child process, one build and one watch per process and project folder (Next loads the config more than once, and forks processes that inherit a marker), an app's build writes only its own folder.
 - Under Vitest it builds once and does not watch; an invalid theme fails the run.
-- Peers on `@refractkit/core` (the range it was built against) and on `next` 15.3 or later; a core outside that range is an error naming both versions.
+- Peers on `@refractkit/core` (the range it was built against) and on `next` 16; a core outside that range is an error naming both versions.

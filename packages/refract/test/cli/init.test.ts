@@ -1782,7 +1782,7 @@ describe("S76: config file, one script per job, format and adapter flags (R66-R6
     expect(readFileSync(join(dir, "refract.config.ts"), "utf8")).toBe(before);
   });
   it("an app with build and dev scripts: prebuild written, dev left as it is (the bundler plugin runs the watch), no theme:dev", async () => {
-    const dir = project({ "package.json": '{"name":"acme-web","dependencies":{"next":"15.0.0","react":"19.0.0"},"scripts":{"build":"next build","dev":"next dev"}}', "app/layout.tsx": "" }, { link: true });
+    const dir = project({ "package.json": '{"name":"acme-web","dependencies":{"next":"16.0.0","react":"19.0.0"},"scripts":{"build":"next build","dev":"next dev"}}', "app/layout.tsx": "" }, { link: true });
     const r = await run(dir, ["init"]);
     expect(r.code, r.out + r.err).toBe(0);
     const s = scripts(dir);
@@ -1791,7 +1791,7 @@ describe("S76: config file, one script per job, format and adapter flags (R66-R6
     expect(s["theme:dev"]).toBeUndefined();
     expect(s["theme:build"]).toBe("refract build");
     // a dev script and no build script: dev wrapped, and no prebuild (nothing to run before)
-    const dev = project({ "package.json": '{"name":"acme-web","dependencies":{"next":"15.0.0","react":"19.0.0"},"scripts":{"dev":"next dev"}}', "app/layout.tsx": "" }, { link: true });
+    const dev = project({ "package.json": '{"name":"acme-web","dependencies":{"next":"16.0.0","react":"19.0.0"},"scripts":{"dev":"next dev"}}', "app/layout.tsx": "" }, { link: true });
     expect((await run(dev, ["init"])).code).toBe(0);
     expect(Object.keys(scripts(dev)).sort()).toEqual(["dev", "prepare", "theme:build"]);
   });
@@ -2212,7 +2212,7 @@ describe("13. the bundler plugin for Next (M2.8.T1.S3; ADR 0006 decision 1): @re
     const wired = (text: string): boolean => nextPluginWired(ts, "next.config.ts", text);
     expect(wired(cfg("const c = {};\nexport default withRefract(c);"))).toBe(true);
     expect(wired(cfg("const c = withRefract({});\nexport default c;"))).toBe(true);
-    expect(wired(cfg("export default compose(other(), withRefract({}));"))).toBe(true);
+    expect(wired(cfg("export default compose(other(), withRefract({}));"))).toBe(false); // another wrapper is outside
     expect(wired(cfg("const c = {};\nexport default c;"))).toBe(false);
     expect(wired(cfg('const note = "withRefract(c)";\nexport default {};'))).toBe(false);
     expect(wired(cfg("// export default withRefract(c);\nexport default {};"))).toBe(false);
@@ -2224,5 +2224,77 @@ describe("13. the bundler plugin for Next (M2.8.T1.S3; ADR 0006 decision 1): @re
     const r = await run(dir, ["init"]);
     expect(rd(dir, "next.config.ts")).toBe(cfg("export default withRefract({ reactStrictMode: true });"));
     expect(r.out).toContain(`${PLUGIN} present`);
+  });
+  it("below Next 16 (the installed copy wins over the declared range) init installs no plugin, writes no next.config, keeps `refract dev --` and says why in one line", async () => {
+    const declared = project({ "package.json": '{"name":"acme-web","dependencies":{"next":"15.5.0","react":"19.0.0"},"scripts":{"dev":"next dev"}}', "app/layout.tsx": "" }, { link: true });
+    const installed = project({ "package.json": '{"name":"acme-web","dependencies":{"next":"^16.0.0","react":"19.0.0"},"scripts":{"dev":"next dev"}}', "app/layout.tsx": "", "node_modules/next/package.json": '{"name":"next","version":"14.2.3"}' }, { link: true });
+    for (const [dir, version] of [[declared, "15.5.0"], [installed, "14.2.3"]] as const) {
+      const r = await run(dir, ["init"]);
+      expect(r.code, r.out + r.err).toBe(0);
+      expect(r.calls.flatMap((c) => c.args).some((a) => a.startsWith(PLUGIN))).toBe(false);
+      expect(["js", "mjs", "ts", "mts"].some((x) => existsSync(join(dir, `next.config.${x}`)))).toBe(false);
+      expect(scripts(dir)["dev"]).toBe("refract dev -- next dev");
+      const why = r.out.split("\n").filter((l) => l.includes("below 16"));
+      expect(why, r.out).toHaveLength(1);
+      expect(why[0]).toContain(`Next ${version} is below 16: ${PLUGIN} is not installed and next.config is not written; \`dev\` stays \`refract dev -- next dev\``);
+    }
+    // a config already there is left as it is
+    const config = "export default { reactStrictMode: true };\n";
+    const kept = project({ "package.json": '{"name":"acme-web","dependencies":{"next":"15.0.0"}}', "next.config.mjs": config, "app/layout.tsx": "" }, { link: true });
+    expect((await run(kept, ["init"])).code).toBe(0);
+    expect(rd(kept, "next.config.mjs")).toBe(config);
+    // an installed Next 16 under an older declared range gets the plugin
+    const newer = project({ "package.json": '{"name":"acme-web","dependencies":{"next":">=15"}}', "app/layout.tsx": "", "node_modules/next/package.json": '{"name":"next","version":"16.5.3"}' }, { link: true });
+    const r = await run(newer, ["init"]);
+    expect(r.calls.flatMap((c) => c.args)).toContain(`${PLUGIN}@${NEXT_PLUGIN_RANGE}`);
+    expect(existsSync(join(newer, "next.config.mjs"))).toBe(true);
+  });
+  it("the config files are picked in Next's order (js, mjs, ts, mts), and `.cjs` is not one", async () => {
+    const dir = project({}, { fixture: "cna-ts", link: true });
+    writeFileSync(join(dir, "next.config.js"), "const nextConfig = {};\nmodule.exports = nextConfig;\n");
+    const ts = rd(dir, "next.config.ts");
+    await run(dir, ["init"]);
+    expect(rd(dir, "next.config.js")).toContain("module.exports = withRefract(nextConfig);");
+    expect(rd(dir, "next.config.ts")).toBe(ts);
+    const mts = project({ "next.config.mts": "export default {};\n" }, { fixture: "next", dirs: ["app"], link: true });
+    await run(mts, ["init"]);
+    expect(rd(mts, "next.config.mts")).toContain("export default withRefract({});");
+    const cjs = project({ "next.config.cjs": "module.exports = {};\n" }, { fixture: "next", dirs: ["app"], link: true });
+    await run(cjs, ["init"]);
+    expect(rd(cjs, "next.config.cjs")).toBe("module.exports = {};\n");
+  });
+  it("`export default function` gets its own reason and no edit, with and without the compiler", async () => {
+    for (const noTypescript of [false, true]) {
+      const config = "export default function config() {\n  return {};\n}\n";
+      const dir = project({}, { fixture: "cna-js", link: true });
+      writeFileSync(join(dir, "next.config.mjs"), config);
+      const r = await run(dir, ["init"], { noTypescript });
+      expect(rd(dir, "next.config.mjs")).toBe(config);
+      const line = todoLines(r.out).find((l) => l.includes("next.config.mjs"));
+      expect(line, r.out).toContain("declared as `export default function`");
+      expect(line).not.toContain("no `export default`");
+    }
+  });
+  it("a `withRefract` inside another wrapper is not wired: init edits nothing and prints the line that moves it out", async () => {
+    const inline = `import { withRefract } from "${PLUGIN}";\nimport withBundle from "@next/bundle-analyzer";\n\nexport default withBundle({ enabled: false })(withRefract({ reactStrictMode: true }));\n`;
+    const variable = `import { withRefract } from "${PLUGIN}";\nimport withBundle from "@next/bundle-analyzer";\n\nconst config = withRefract({});\nexport default withBundle({})(config);\n`;
+    for (const [text, line] of [
+      [inline, "move `withRefract(…)` to the outside: `export default withRefract(withBundle({ enabled: false })({ reactStrictMode: true }))`"],
+      [variable, "move `withRefract(…)` to the outside: `export default withRefract(withBundle({})(config))` (and drop the call in `config`)"],
+    ] as const) {
+      const dir = project({}, { fixture: "cna-ts", link: true });
+      writeFileSync(join(dir, "next.config.ts"), text);
+      const r = await run(dir, ["init"]);
+      expect(rd(dir, "next.config.ts")).toBe(text);
+      expect(todoLines(r.out).join("\n"), r.out).toContain(line);
+      expect(scripts(dir)["dev"]).toBe("refract dev -- next dev");
+    }
+    // without the compiler: the move is still asked for, nothing is wrapped twice
+    const dir = project({}, { fixture: "cna-js", link: true });
+    writeFileSync(join(dir, "next.config.mjs"), variable);
+    const r = await run(dir, ["init"], { noTypescript: true });
+    expect(rd(dir, "next.config.mjs")).toBe(variable);
+    expect(todoLines(r.out).join("\n"), r.out).toContain("to the outside");
+    expect(nextPluginWired(undefined, "next.config.ts", inline)).toBe(false);
   });
 });

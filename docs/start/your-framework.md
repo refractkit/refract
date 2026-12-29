@@ -32,7 +32,7 @@ For Astro, SvelteKit and Remix `init` prints one general line under "do this you
 ## The Next plugin
 
 <a id="rule-next-plugin"></a>
-`init` installs `@refractkit/next` in a Next app and wraps the export of `next.config.ts`, `.mjs` or `.js` (it creates `next.config.ts`, or `.mjs` with no tsconfig, when there is none):
+`init` installs `@refractkit/next` in a Next 16 app and wraps the export of `next.config.js`, `.mjs`, `.ts` or `.mts`, the first of these as Next picks it (it creates `next.config.ts`, or `.mjs` with no tsconfig, when there is none). Below Next 16 it installs no plugin, writes no config, keeps `refract dev -- next dev` and says why. A `withRefract` already sitting inside another wrapper is not edited: `init` prints the line that moves it out.
 
 ```txt
 // next.config.ts
@@ -44,12 +44,24 @@ const nextConfig: NextConfig = {};
 export default withRefract(nextConfig);
 ```
 
-`withRefract(nextConfig, options?)` takes the config as an object or as Next's function form (`(phase, { defaultConfig }) => config`, sync or async) and returns the function form. It runs `refract build` for you, in the Next process (no child process, nothing left running when you stop `next dev`): `next dev` builds once and then rebuilds on every save of the config, the theme or a file it imports; `next build` builds once and fails with the messages on an invalid theme; `next start` and every other phase do nothing. Next loads the config more than once (Turbopack twice in the dev server), and the plugin builds and watches in one process only: later loads share the first one's result. It adds no transform; the import still resolves through the alias. It also:
+`withRefract(nextConfig, options?)` takes the config as an object or as Next's function form (`(phase, { defaultConfig }) => config`, sync or async) and returns the function form. It runs `refract build` for you, in the Next process (no child process, nothing left running when you stop `next dev`): `next dev` builds once and then rebuilds on every save of the config, the theme or a file it imports; `next build` builds once and fails with the messages on an invalid theme; `next start` and every other phase and command (`next typegen`, `next upgrade`, `next test`, `next request-insights`, a custom server) do nothing: they get your config untouched. Next loads the config more than once (Turbopack twice in the dev server), and the plugin builds and watches in one process only: later loads share the first one's result. It adds no transform; the import still resolves through the alias. It also:
 
-- shows an invalid theme's messages where your bundler shows errors: with webpack (`next dev --webpack`) as a compilation error in Next's error overlay, cleared by the next valid save; with Turbopack (Next 16's default), which has no build hook, in the terminal (`[refract] the theme is invalid; the last output is kept:` and the messages, then `[refract] the theme is valid again: rebuilt`, and each warning once). The server keeps serving the last output either way;
+- shows an invalid theme's messages where your bundler shows errors: with webpack (`next dev --webpack`) as a compilation error in Next's error overlay, cleared by the next valid save; with Turbopack (Next 16's default), which has no build hook, in the terminal (`[refract] the theme is invalid; the last output is kept:` and the messages, then `[refract] the theme is valid again: rebuilt`, and each warning once; webpack gets the warnings as compilation warnings). The server keeps serving the last output either way;
 - under Vitest builds once, does not watch, and fails the run on an invalid theme;
-- adds every package in the manifests' `peers` to webpack's `resolve.alias` and to `turbopack.resolveAlias`, resolved from the app's folder; a key your config already has is never replaced. It always sets `turbopack` (at least `{}`): Next 16 refuses a `webpack` key beside none;
+- adds every package in the manifests' `peers` except `react` and `react-dom` (Next resolves one React per layer) to webpack's `resolve.alias` and to `turbopack.resolveAlias`, resolved from the app's folder; a key your config already has is never replaced. It always sets `turbopack` (at least `{}`): Next 16 refuses a `webpack` key beside none. When the peers change while `next dev` runs, it prints `[refract] restart next dev to pick up …`;
+- sets `experimental.webpackBuildWorker: true` unless you set it or have a `webpack` function of your own (the plugin's `webpack` key would otherwise turn the build worker off);
 - peers on `@refractkit/core` at the range its own `package.json` publishes: another line is an error naming both versions.
+
+`withRefract` returns a function, so it has to be the **outermost** wrapper: a wrapper around it gets a function it cannot spread, and the whole config is silently dropped.
+
+```txt
+// wrong: the bundle analyzer spreads a function
+export default withBundleAnalyzer({ enabled })(withRefract(nextConfig));
+// right
+export default withRefract(withBundleAnalyzer({ enabled })(nextConfig));
+```
+
+The same holds the other way round: if your config is itself a function, a wrapper inside `withRefract` cannot spread it either; wrap what the function returns (`withRefract((phase, context) => withBundleAnalyzer({ enabled })(config))`). The result is not a `NextConfig`, so `const config: NextConfig = withRefract(…)` is a type error: annotate the object you pass in, and leave the result to be inferred (or write `ReturnType<typeof withRefract>`).
 
 `withRefract` takes two options, both optional: `cwd` (the app's folder, default the folder Next runs in) and `only` (a theme or adapter instance name, or a list, as `refract build --only`). A webpack-based Storybook (`@storybook/nextjs`) gets no plugin: it relies on `prebuild` and `refract build --watch`. Keep `prebuild`: the second build is a no-op because unchanged files are not rewritten, and `tsc` still needs the output.
 

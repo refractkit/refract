@@ -1,10 +1,11 @@
 // The unit tests: `withRefract` against a stub core (a folder with the `./node` entry the plugin looks for, its build and watch are the test's), and one real-core test for the monorepo rule.
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CORE_RANGE, activeWatches, closeAll, markerName, satisfiesCaret, withRefract } from "../src/index.ts";
+import { CORE_RANGE, activeWatches, closeAll, listenerCount, markerName, satisfiesCaret, withRefract } from "../src/index.ts";
 
 type Report = { ok: boolean; messages: unknown[]; findings: unknown[]; folders: string[]; refract: string; command: string; counts: object };
 interface Stub {
@@ -21,6 +22,7 @@ const DEV = "phase-development-server";
 const BUILD = "phase-production-build";
 const made: string[] = [];
 let vitestEnv: string | undefined;
+let argv: string[];
 let stub: Stub;
 
 const msg = (level: string, code: string, problem: string): unknown => ({ level, code, problem, file: "theme.json", line: 1, col: 2 });
@@ -58,12 +60,18 @@ beforeEach(() => {
   // the plugin acts as under Vitest while VITEST is set: it is off for these, which are the dev server and the build (the Vitest behaviour has its own test)
   vitestEnv = process.env["VITEST"];
   delete process.env["VITEST"];
+  // the two commands the plugin acts for: the dev server `next dev` starts, and `next build`
+  process.env["__NEXT_DEV_SERVER"] = "1";
+  argv = process.argv;
+  process.argv = [argv[0]!, "next", "build"];
   stub = { builds: 0, watches: 0, closed: 0, report: () => report([]) };
   (globalThis as { __refractStub?: Stub }).__refractStub = stub;
 });
 afterEach(async () => {
   await closeAll();
   delete process.env["TURBOPACK"];
+  delete process.env["__NEXT_DEV_SERVER"];
+  process.argv = argv;
   if (vitestEnv !== undefined) process.env["VITEST"] = vitestEnv;
   vi.restoreAllMocks();
   for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
@@ -73,37 +81,49 @@ type Webpack = (c: Record<string, unknown>, o: Record<string, unknown>) => { res
 type Cfg = { webpack: Webpack; turbopack: { resolveAlias: Record<string, string> }; reactStrictMode?: boolean };
 
 describe("aliases (ADR 0010 decision 10: one key for every package in the manifest's peers)", () => {
-  it("every peer of a manifest with two peers gets a webpack and a Turbopack key, merged with the user's, which are never overwritten", async () => {
+  it("every peer of a manifest but react and react-dom gets a webpack and a Turbopack key, merged with the user's, which are never overwritten", async () => {
     const dir = app();
-    stub.report = () => report([output(dir, { react: ">=18", "styled-components": "^6" })]);
+    stub.report = () => report([output(dir, { react: ">=18", "react-dom": ">=18", "styled-components": "^6", "@emotion/styled": "^11" })]);
     const user = {
       reactStrictMode: true,
-      turbopack: { resolveAlias: { react: "./mine/react", other: "./other" }, root: dir },
-      webpack: (c: { resolve?: { alias?: Record<string, string> } }) => ({ ...c, resolve: { alias: { react: "/mine/react", other: "/other" } } }),
+      turbopack: { resolveAlias: { "@emotion/styled": "./mine/styled", other: "./other" }, root: dir },
+      webpack: (c: { resolve?: { alias?: Record<string, string> } }) => ({ ...c, resolve: { alias: { "@emotion/styled": "/mine/styled", other: "/other" } } }),
     };
     const cfg = (await withRefract(user, { cwd: dir })(DEV, { defaultConfig: {} })) as unknown as Cfg;
     expect(cfg.reactStrictMode).toBe(true);
     // Turbopack: the user's key stays, the other peer is added (project-relative), the user's other keys and `root` stay
-    expect(cfg.turbopack.resolveAlias).toEqual({ react: "./mine/react", other: "./other", "styled-components": "./node_modules/styled-components" });
+    expect(cfg.turbopack.resolveAlias).toEqual({ "@emotion/styled": "./mine/styled", other: "./other", "styled-components": "./node_modules/styled-components" });
     expect((cfg.turbopack as { root?: string }).root).toBe(dir);
     // webpack: the user's function ran first; the user's keys stay, the other peer is the app's copy
     const wp = cfg.webpack({}, { dev: true, isServer: true });
-    expect(wp.resolve.alias).toEqual({ react: "/mine/react", other: "/other", "styled-components": join(dir, "node_modules", "styled-components") });
-    // with no user webpack and no user alias both peers are added
+    expect(wp.resolve.alias).toEqual({ "@emotion/styled": "/mine/styled", other: "/other", "styled-components": join(dir, "node_modules", "styled-components") });
+    // with no user webpack and no user alias both are added, and neither react nor react-dom
     const plain = (await withRefract({}, { cwd: dir })(DEV, { defaultConfig: {} })) as unknown as Cfg;
-    expect(plain.webpack({}, { dev: true, isServer: true }).resolve.alias).toEqual({ react: join(dir, "node_modules", "react"), "styled-components": join(dir, "node_modules", "styled-components") });
-    expect(plain.turbopack.resolveAlias).toEqual({ react: "./node_modules/react", "styled-components": "./node_modules/styled-components" });
+    expect(plain.webpack({}, { dev: true, isServer: true }).resolve.alias).toEqual({ "@emotion/styled": join(dir, "node_modules", "@emotion/styled"), "styled-components": join(dir, "node_modules", "styled-components") });
+    expect(plain.turbopack.resolveAlias).toEqual({ "@emotion/styled": "./node_modules/@emotion/styled", "styled-components": "./node_modules/styled-components" });
   });
 
   it("a webpack alias in array form is extended without replacing a user's entry; a peer not installed is not aliased", async () => {
     const dir = app();
-    stub.report = () => report([output(dir, { react: ">=18", missing: "^1" }, ["react"])]);
-    const user = { webpack: (c: object) => ({ ...c, resolve: { alias: [{ name: "react", alias: "/mine", onlyModule: false }] } }) };
+    stub.report = () => report([output(dir, { lib: ">=1", missing: "^1" }, ["lib"])]);
+    const user = { webpack: (c: object) => ({ ...c, resolve: { alias: [{ name: "lib", alias: "/mine", onlyModule: false }] } }) };
     const cfg = (await withRefract(user, { cwd: dir })(DEV, { defaultConfig: {} })) as unknown as Cfg;
     const alias = cfg.webpack({}, { dev: true, isServer: false }).resolve.alias as unknown as { name: string; alias: string }[];
-    expect(alias).toEqual([{ name: "react", alias: "/mine", onlyModule: false }]);
-    expect(cfg.turbopack.resolveAlias).toEqual({ react: "./node_modules/react" });
+    expect(alias).toEqual([{ name: "lib", alias: "/mine", onlyModule: false }]);
+    expect(cfg.turbopack.resolveAlias).toEqual({ lib: "./node_modules/lib" });
     expect(Object.keys(cfg.turbopack.resolveAlias)).not.toContain("missing");
+  });
+
+  it("webpack's build worker stays on (setting `webpack` would turn it off), unless the config says", async () => {
+    const dir = app();
+    type W = { experimental: Record<string, unknown> };
+    const on = (await withRefract({ experimental: { typedEnv: true } } as never, { cwd: dir })(DEV, { defaultConfig: {} })) as unknown as W;
+    expect(on.experimental).toEqual({ typedEnv: true, webpackBuildWorker: true });
+    const off = (await withRefract({ experimental: { webpackBuildWorker: false } } as never, { cwd: dir })(BUILD, { defaultConfig: {} })) as unknown as W;
+    expect(off.experimental).toEqual({ webpackBuildWorker: false });
+    // a `webpack` function of the app's own may not work in the worker: Next's rule (off, unless the config says) holds
+    const own = (await withRefract({ webpack: (c: unknown) => c } as never, { cwd: dir })(BUILD, { defaultConfig: {} })) as unknown as W;
+    expect(own.experimental).toBeUndefined();
   });
 
   it("a config with no webpack function still gets `turbopack` (Next 16 refuses a webpack key beside none)", async () => {
@@ -151,20 +171,64 @@ describe("one process builds and watches (ADR 0006 decision 3)", () => {
     expect(activeWatches()).toEqual([]);
   });
 
-  it("a process Next forked after the first load (it inherits the marker) builds and watches nothing, and takes the aliases from the marker", async () => {
+  it("a process Next forked after the first load (it inherits the marker of a live one) builds and watches nothing, and takes the aliases from the marker", async () => {
     const dir = app();
-    output(dir, { react: ">=18" });
-    // what a first process left in the environment (another pid)
-    process.env[markerName(dir)] = JSON.stringify({ pid: process.pid + 1, peers: ["react"] });
+    output(dir, { lib: ">=1" });
+    // what a first process left in the environment (another live pid); a build worker's argv holds no `build`
+    process.env[markerName(dir)] = JSON.stringify({ pid: process.ppid, root: dir, mode: "dev", peers: ["lib"] });
+    delete process.env["__NEXT_DEV_SERVER"];
     const cfg = (await withRefract({}, { cwd: dir })(DEV, { defaultConfig: {} })) as unknown as Cfg;
     expect(stub.builds + stub.watches).toBe(0);
-    expect(cfg.turbopack.resolveAlias).toEqual({ react: "./node_modules/react" });
+    expect(cfg.turbopack.resolveAlias).toEqual({ lib: "./node_modules/lib" });
+    process.env[markerName(dir)] = JSON.stringify({ pid: process.ppid, root: dir, mode: "build", peers: ["lib"] });
+    process.argv = [argv[0]!, "jest-worker"];
+    const worker = (await withRefract({}, { cwd: dir })(BUILD, { defaultConfig: {} })) as unknown as Cfg;
+    expect(worker.turbopack.resolveAlias).toEqual({ lib: "./node_modules/lib" });
+    expect(stub.builds + stub.watches).toBe(0);
     // the first load leaves a marker of its own
+    process.env["__NEXT_DEV_SERVER"] = "1";
     delete process.env[markerName(dir)];
-    stub.report = () => report([output(dir, { react: ">=18" })]);
+    stub.report = () => report([output(dir, { lib: ">=1" })]);
     await withRefract({}, { cwd: dir })(DEV, { defaultConfig: {} });
-    expect(JSON.parse(process.env[markerName(dir)]!)).toEqual({ pid: process.pid, peers: ["react"] });
+    expect(JSON.parse(process.env[markerName(dir)]!)).toEqual({ pid: process.pid, root: dir, mode: "dev", peers: ["lib"] });
     expect(stub.watches).toBe(1);
+  });
+
+  it("a marker of a dead process, of another folder or of another mode is taken over", async () => {
+    const dead = spawnSync(process.execPath, ["-e", ""]).pid;
+    const dir = app();
+    for (const [n, marker] of [
+      { pid: dead, root: dir, mode: "dev" },
+      { pid: process.ppid, root: `${dir}-other`, mode: "dev" },
+      { pid: process.ppid, root: dir, mode: "build" },
+    ].entries()) {
+      process.env[markerName(dir)] = JSON.stringify({ ...marker, peers: [] });
+      await withRefract({}, { cwd: dir })(DEV, { defaultConfig: {} });
+      expect(stub.watches, JSON.stringify(marker)).toBe(n + 1);
+      expect(JSON.parse(process.env[markerName(dir)]!)).toMatchObject({ pid: process.pid, root: dir, mode: "dev" });
+      await closeAll();
+    }
+  });
+
+  it("the marker's name is a hash of the whole path: two folders with the same ending differ", () => {
+    expect(markerName("/x/apps/website")).not.toBe(markerName("/y/apps/website"));
+    expect(markerName("/x/apps/website")).toMatch(/^REFRACT_NEXT_OWNER_[0-9a-f]{24}$/);
+  });
+
+  it("commands other than `next dev` and `next build` load the same phases and get the config untouched", async () => {
+    const dir = app();
+    const user = { reactStrictMode: true };
+    // `next typegen`, `next upgrade`, `next post-build`, `next test` load the build phase
+    for (const command of ["typegen", "upgrade", "post-build", "test"]) {
+      process.argv = [argv[0]!, "next", command];
+      expect(await withRefract(user, { cwd: dir })(BUILD, { defaultConfig: {} }), command).toBe(user);
+    }
+    // `next request-insights` loads the dev phase, outside the dev server
+    delete process.env["__NEXT_DEV_SERVER"];
+    process.argv = [argv[0]!, "next", "request-insights"];
+    expect(await withRefract(user, { cwd: dir })(DEV, { defaultConfig: {} })).toBe(user);
+    expect(stub.builds + stub.watches).toBe(0);
+    expect(process.env[markerName(dir)]).toBeUndefined();
   });
 
   it("a different folder is its own build and its own watch", async () => {
@@ -256,6 +320,82 @@ describe("failure and recovery", () => {
     expect(compile()).toEqual([]);
     // the plugin shows the messages in the overlay: the terminal does not repeat them
     expect(err).not.toHaveBeenCalled();
+  });
+});
+
+describe("what changes after the first result, and the webpack plugin's warnings and listener", () => {
+  type Compilation = { errors: unknown[]; warnings: Error[]; compiler?: { isChild(): boolean } };
+  function compiler() {
+    const taps: Record<string, (c?: Compilation) => void> = {};
+    const hook = (n: string) => ({ tap: (_: string, f: (c?: Compilation) => void) => (taps[n] = f) });
+    const it = { hooks: { afterCompile: hook("afterCompile"), shutdown: hook("shutdown"), watchClose: hook("watchClose") }, watching: { invalidate: vi.fn() } };
+    const compile = (child = false): Compilation => {
+      const c: Compilation = { errors: [], warnings: [], compiler: { isChild: () => child } };
+      taps["afterCompile"]!(c);
+      return c;
+    };
+    return { it, taps, compile };
+  }
+  const plugin = async (dir: string) => {
+    const cfg = (await withRefract({}, { cwd: dir })(DEV, { defaultConfig: {} })) as unknown as Cfg;
+    return cfg.webpack({}, { dev: true, isServer: false }).plugins![0]!;
+  };
+
+  it("webpack: warnings are warnings of the compilation, once per distinct set, and ask for a compilation when they change", async () => {
+    const dir = app();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const careful = msg("warning", "check.x", "careful");
+    stub.report = () => report([], true, [careful]);
+    const c = compiler();
+    (await plugin(dir)).apply(c.it);
+    warn.mockClear();
+    expect(c.compile(true).warnings).toEqual([]);
+    const first = c.compile().warnings;
+    expect(first.map((w) => w.message)).toEqual(["[refract] theme.json:1:2: warning check.x: careful"]);
+    expect(c.compile().warnings).toEqual([]);
+    stub.push!(report([], true, [careful]));
+    expect(c.it.watching.invalidate).not.toHaveBeenCalled();
+    stub.push!(report([], true, [careful, msg("warning", "check.y", "more")]));
+    expect(c.it.watching.invalidate).toHaveBeenCalledTimes(1);
+    expect(c.compile().warnings.map((w) => w.message)).toEqual(["[refract] theme.json:1:2: warning check.x: careful\ntheme.json:1:2: warning check.y: more"]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("webpack: the watch listener is registered once per compiler and removed when the compiler closes", async () => {
+    const dir = app();
+    const p = await plugin(dir);
+    for (const hook of ["shutdown", "watchClose"]) {
+      const c = compiler();
+      p.apply(c.it);
+      p.apply(c.it);
+      expect(listenerCount(dir)).toBe(1);
+      c.taps[hook]!();
+      expect(listenerCount(dir)).toBe(0);
+      stub.push!(report([], false, [msg("error", "shape.json-syntax", "bad")]));
+      expect(c.it.watching.invalidate).not.toHaveBeenCalled();
+    }
+  });
+
+  it("peers that change after the first result print one line asking for a restart", async () => {
+    const dir = app();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    stub.report = () => report([output(dir, { lib: "^1" })]);
+    await withRefract({}, { cwd: dir })(DEV, { defaultConfig: {} });
+    stub.push!(report([join(dir, "refract")]));
+    expect(warn).not.toHaveBeenCalled();
+    // an invalid result says nothing about the peers
+    stub.push!(report([], false, [msg("error", "shape.json-syntax", "bad")]));
+    expect(warn).not.toHaveBeenCalled();
+    // react is never aliased, so it needs no restart
+    output(dir, { lib: "^1", react: ">=18" });
+    stub.push!(report([join(dir, "refract")]));
+    expect(warn).not.toHaveBeenCalled();
+    output(dir, { "styled-components": "^6" });
+    stub.push!(report([join(dir, "refract")]));
+    stub.push!(report([join(dir, "refract")]));
+    expect(warn.mock.calls).toEqual([["[refract] restart next dev to pick up the changed packages of the theme's output: +styled-components, -lib"]]);
   });
 });
 

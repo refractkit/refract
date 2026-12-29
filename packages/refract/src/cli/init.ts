@@ -9,7 +9,7 @@
 //
 // The bundler plugin (M2.8.T1.S2, ADR 0006 decision 1): a Vite app, or a Storybook that builds with Vite, also gets `@refractkit/vite` as a dev dependency and `refract()` in its `plugins` (`vite.config`) or in `viteFinal` (`.storybook/main`), and its `dev` script is
 // not wrapped in `refract dev --` (the plugin runs the watch); the wrapper stays for Astro, Nuxt, SvelteKit and Remix commands (wire-more.ts `planMore`). A Next app (M2.8.T1.S3) gets `@refractkit/next` and `withRefract(…)` around the export of
-// `next.config.{ts,mjs,js}` the same way; a `@storybook/nextjs` Storybook (webpack) gets no wiring and a line saying it relies on `prebuild` and `refract build --watch`.
+// `next.config.{js,mjs,ts,mts}` the same way, outermost (below Next 16 the wrapper stays and nothing Next is written); a `@storybook/nextjs` Storybook (webpack) gets no wiring and a line saying it relies on `prebuild` and `refract build --watch`.
 //
 // Rules decided here for monorepos (step 198a; ADR 0006 decision 1):
 //  - `init --theme packages/ui` (a bare `--theme` is `packages/ui`) wires the theme package: the core and the CSS adapter as its dev dependencies, `theme.ts` (kept when a theme file exists), its own tolerant `prepare`
@@ -756,7 +756,7 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
     const needs = (dir: string, pkg: Record<string, unknown>, m: ReturnType<typeof room>, changes: Change[], app = false): InstallPlan | undefined => {
       const have = deps(pkg);
       const missing: string[] = [];
-      for (const n of [core, adapterPkg, ...(app && needsVitePlugin(dir, pkg, detectFramework(dir, pkg).framework) ? [VITE_PLUGIN] : []), ...(app && needsNextPlugin(detectFramework(dir, pkg).framework) ? [NEXT_PLUGIN] : [])]) {
+      for (const n of [core, adapterPkg, ...(app && needsVitePlugin(dir, pkg, detectFramework(dir, pkg).framework) ? [VITE_PLUGIN] : []), ...(app && needsNextPlugin(detectFramework(dir, pkg).framework, dir, pkg) ? [NEXT_PLUGIN] : [])]) {
         const range = rangeOf(n, own.range);
         if (have[n] !== undefined && satisfies(have[n], range) && (m.yarnPnp || installedOk(dir, n, range))) changes.push({ kind: "keep", package: n, reason: "present" });
         else missing.push(n);
@@ -1004,7 +1004,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   const changes: Change[] = [];
   // a kept theme is not rewritten, so the starter is not started from (its partials would not build against a theme that does not extend it): a line says so below
   const starterOn = flags.starter && !themeKept;
-  const wanted = [own.name, ...adapterPkgs, ...(needsVitePlugin(cwd, pkg, framework) ? [VITE_PLUGIN] : []), ...(needsNextPlugin(framework) ? [NEXT_PLUGIN] : []), ...(starterOn ? [STARTER] : [])];
+  const wanted = [own.name, ...adapterPkgs, ...(needsVitePlugin(cwd, pkg, framework) ? [VITE_PLUGIN] : []), ...(needsNextPlugin(framework, cwd, pkg) ? [NEXT_PLUGIN] : []), ...(starterOn ? [STARTER] : [])];
   const have = deps(pkg);
   const missing: string[] = [];
   for (const n of wanted) {

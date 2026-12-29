@@ -449,7 +449,7 @@ function wireLink(i: WireInput, cur: (rel: string) => string | undefined, files:
   // the helper lines, for the bundlers found: printed, never written
   const all = new Set(["dependencies", "devDependencies", "optionalDependencies"].flatMap((k) => (typeof i.pkg[k] === "object" && i.pkg[k] !== null ? Object.keys(i.pkg[k] as object) : [])));
   const later = "(the helper arrives in a later release; the peers of the linked package resolve from its real folder, outside this app)";
-  if (all.has("next")) items.push({ kind: "not-yet", what: `Next (next.config): wrap the config as withRefract(nextConfig) from ${NEXT_PLUGIN} (the peers of the linked package resolve from its real folder, outside this app: the plugin aliases them)` });
+  if (all.has("next") && !oldNext(nextVersionOf(cwd, i.pkg))) items.push({ kind: "not-yet", what: `Next (next.config): wrap the config as withRefract(nextConfig) from ${NEXT_PLUGIN} (the peers of the linked package resolve from its real folder, outside this app: the plugin aliases them)` });
   if (all.has("vite") || firstFile(cwd, ["vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs"]) !== undefined) items.push({ kind: "not-yet", what: `Vite (vite.config): add refract() from ${VITE_PLUGIN} to plugins (the peers of the linked package resolve from its real folder, outside this app: the plugin dedupes them)` });
   if (existsSync(join(cwd, ".storybook")) || [...all].some((d) => d === "storybook" || d.startsWith("@storybook/"))) items.push({ kind: "not-yet", what: `Storybook (.storybook/main): add refract() from ${VITE_PLUGIN} in viteFinal's plugins (the peers of the linked package resolve from its real folder, outside this app: the plugin dedupes them)` });
   if (firstFile(cwd, JEST_FILES) !== undefined || all.has("jest") || typeof i.pkg["jest"] === "object") items.push({ kind: "not-yet", what: `Jest: add moduleDirectories: ["node_modules", "<rootDir>/node_modules"] to the config ${later}` });
@@ -862,7 +862,8 @@ function wireVitePlugin(ts: Ts | undefined, i: WireInput, cur: (rel: string) => 
 export const NEXT_PLUGIN = "@refractkit/next";
 /** The range `init` installs the Next plugin at: its own release line, like the Vite plugin's (a test keeps this equal to `packages/next`'s version line). */
 export const NEXT_PLUGIN_RANGE = "^0.2.0";
-const NEXT_CONFIG_FILES = ["next.config.ts", "next.config.mts", "next.config.mjs", "next.config.js", "next.config.cjs"];
+/** Next's own list, in its order (it loads no `.cjs`). */
+const NEXT_CONFIG_FILES = ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.mts"];
 
 /** The export of a Next config file: `export default <expr>` or `module.exports = <expr>`. */
 function nextExport(ts: Ts, sf: SourceFile): { expr: import("typescript").Expression; stmt: import("typescript").Statement; cjs: boolean } | undefined {
@@ -873,20 +874,40 @@ function nextExport(ts: Ts, sf: SourceFile): { expr: import("typescript").Expres
   return undefined;
 }
 
+/** `export default function …`: a shape that has an export but no expression to wrap. */
+function exportsFunction(ts: Ts | undefined, file: string, text: string): boolean {
+  if (ts === undefined) return /^\s*export\s+default\s+(?:async\s+)?function\b/m.test(uncommented(text));
+  const has = (st: import("typescript").Statement, kind: number): boolean => ts.canHaveModifiers(st) && (ts.getModifiers(st) ?? []).some((m) => m.kind === kind);
+  return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true).statements.some((st) => ts.isFunctionDeclaration(st) && has(st, ts.SyntaxKind.DefaultKeyword));
+}
+
+/** Where `withRefract(…)` sits: around the whole export, inside it (another wrapper is outside), or nowhere (with the call and the variable holding it, when the compiler found them). */
+type NextWiring = { at: "outer" } | { at: "none" } | { at: "inside"; line?: string; variable?: string };
+
 /**
- * Is the export of the Next config wrapped in `withRefract(…)` from the plugin package? An import (or `require`) of it and a call of that name inside the exported expression (or the initializer of the variable it names):
- * a comment, a string or an import nothing calls is not wired. With the TypeScript compiler the file is parsed; without it the same two facts are read from the text with the comments removed.
+ * Is the export of the Next config wrapped in `withRefract(…)` from the plugin package, outermost? It returns Next's function form, so a wrapper outside it gets a function it cannot spread and drops the config. An
+ * import (or `require`) of it is needed and a call of that name: a comment, a string or an import nothing calls is not wired. With the TypeScript compiler the file is parsed; without it the same facts are read from
+ * the text with the comments removed.
  */
-export function nextPluginWired(ts: Ts | undefined, file: string, text: string): boolean {
+export const nextPluginWired = (ts: Ts | undefined, file: string, text: string): boolean => nextWiring(ts, file, text).at === "outer";
+
+function nextWiring(ts: Ts | undefined, file: string, text: string): NextWiring {
+  const none: NextWiring = { at: "none" };
   if (ts === undefined) {
     const code = uncommented(text);
     const imp = /\bimport\s*\{([^}]*)\}\s*from\s*["']@refractkit\/next["']/.exec(code);
     const req = /\b(?:const|let|var)\s*\{([^}]*)\}\s*=\s*require\(\s*["']@refractkit\/next["']\s*\)/.exec(code);
     const list = imp?.[1] ?? req?.[1];
-    if (list === undefined) return false;
+    if (list === undefined) return none;
     const local = list.split(",").map((x) => x.trim()).map((x) => /^withRefract(?:\s+as\s+(\w+)|\s*:\s*(\w+))?$/.exec(x)).find((m) => m !== null);
-    if (local === undefined || local === null) return false;
-    return new RegExp(`\\b${local[1] ?? local[2] ?? "withRefract"}\\s*\\(`).test(code);
+    if (local === undefined || local === null) return none;
+    const call = `${local[1] ?? local[2] ?? "withRefract"}\\s*\\(`;
+    if (!new RegExp(`\\b${call}`).test(code)) return none;
+    const exported = `^\\s*(?:export\\s+default|module\\.exports\\s*=)\\s*`;
+    if (new RegExp(`${exported}${call}`, "m").test(code)) return { at: "outer" };
+    const name = new RegExp(`${exported}([A-Za-z_$][\\w$]*)\\s*;?[ \\t]*$`, "m").exec(code)?.[1];
+    if (name !== undefined && new RegExp(`\\b(?:const|let|var)\\s+${name}\\b[^=;\n]*=\\s*${call}`).test(code)) return { at: "outer" };
+    return { at: "inside" };
   }
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const names = new Set<string>();
@@ -905,27 +926,40 @@ export function nextPluginWired(ts: Ts | undefined, file: string, text: string):
       }
     }
   }
-  if (names.size === 0) return false;
+  if (names.size === 0) return none;
   const target = nextExport(ts, sf);
-  if (target === undefined) return false;
-  const calls = (n: import("typescript").Node, depth: number): boolean => {
-    let found = false;
-    const visit = (x: import("typescript").Node): void => {
-      if (found) return;
-      if (ts.isCallExpression(x) && names.has(x.expression.getText(sf))) found = true;
-      else if (ts.isIdentifier(x) && depth < 3 && x !== n) {
-        // one variable away: `const config = withRefract({...}); export default config;`
-        for (const st of sf.statements) if (ts.isVariableStatement(st)) for (const d of st.declarationList.declarations) if (ts.isIdentifier(d.name) && d.name.text === x.text && d.initializer !== undefined && calls(d.initializer, depth + 1)) found = true;
-      } else ts.forEachChild(x, visit);
-    };
-    if (ts.isIdentifier(n)) {
-      for (const st of sf.statements) if (ts.isVariableStatement(st)) for (const d of st.declarationList.declarations) if (ts.isIdentifier(d.name) && d.name.text === n.text && d.initializer !== undefined && calls(d.initializer, depth + 1)) return true;
-      return false;
-    }
-    visit(n);
-    return found;
+  if (target === undefined) return none;
+  type TsNode = import("typescript").Node;
+  const initializerOf = (name: string): import("typescript").Expression | undefined => {
+    for (const st of sf.statements) if (ts.isVariableStatement(st)) for (const d of st.declarationList.declarations) if (ts.isIdentifier(d.name) && d.name.text === name) return d.initializer;
+    return undefined;
   };
-  return calls(target.expr, 0);
+  const isCall = (n: TsNode): n is import("typescript").CallExpression => ts.isCallExpression(n) && names.has(n.expression.getText(sf));
+  /** The call is the export itself, through parentheses, `as`, `satisfies`, `!` and variables. */
+  const outer = (n: TsNode, depth: number): boolean => {
+    if (ts.isParenthesizedExpression(n) || ts.isAsExpression(n) || ts.isNonNullExpression(n) || ts.isSatisfiesExpression(n)) return outer(n.expression, depth);
+    if (isCall(n)) return true;
+    const init = ts.isIdentifier(n) && depth < 3 ? initializerOf(n.text) : undefined;
+    return init !== undefined && outer(init, depth + 1);
+  };
+  if (outer(target.expr, 0)) return { at: "outer" };
+  /** The first call inside the export, with the variable it was found in. */
+  const find = (n: TsNode, depth: number, variable?: string): { call: import("typescript").CallExpression; variable?: string } | undefined => {
+    if (isCall(n)) return { call: n, ...(variable !== undefined && { variable }) };
+    if (ts.isIdentifier(n)) {
+      const init = depth < 3 ? initializerOf(n.text) : undefined;
+      return init === undefined ? undefined : find(init, depth + 1, n.text);
+    }
+    return ts.forEachChild(n, (x) => find(x, depth, variable));
+  };
+  const found = find(target.expr, 0);
+  if (found === undefined) return none;
+  const expr = text.slice(target.expr.getStart(sf), target.expr.end);
+  const arg = found.call.arguments[0];
+  // the call is written in the export: its argument takes its place; held in a variable, the export is wrapped and the inner call is dropped
+  const rest = found.variable === undefined ? `${text.slice(target.expr.getStart(sf), found.call.getStart(sf))}${arg === undefined ? "{}" : arg.getText(sf)}${text.slice(found.call.end, target.expr.end)}` : expr;
+  const line = `${target.cjs ? "module.exports =" : "export default"} withRefract(${rest.replace(/\s+/g, " ")})`;
+  return { at: "inside", line, ...(found.variable !== undefined && { variable: found.variable }) };
 }
 
 const importsWithRefract = (text: string): boolean => /\bimport\s*\{[^}]*\bwithRefract\b(?!\s+as\b)[^}]*\}\s*from\s*["']@refractkit\/next["']/.test(uncommented(text)) || /\b(?:const|let|var)\s*\{[^}]*\bwithRefract\b(?!\s*:)[^}]*\}\s*=\s*require\(\s*["']@refractkit\/next["']\s*\)/.test(uncommented(text));
@@ -951,15 +985,46 @@ export function storybookNextjs(cwd: string, pkg: Record<string, unknown>): stri
   return deps.includes("@storybook/nextjs") || /["']@storybook\/nextjs["']/.test(read(cwd, main) ?? "") ? main : undefined;
 }
 
-/** Does the project need `@refractkit/next`: a Next app? */
-export const needsNextPlugin = (framework: string | undefined): boolean => framework === "next";
+/** The plugin's peer is Next 16: below it `init` keeps the `refract dev --` wrapper. */
+const NEXT_MAJOR = 16;
+/** The Next an app has: the installed copy (found from the app's folder up), else the version its `package.json` declares; undefined when neither names a number. */
+export function nextVersionOf(cwd: string, pkg: Record<string, unknown>): string | undefined {
+  for (let dir = cwd; ; dir = dirname(dir)) {
+    const text = read(dir, "node_modules/next/package.json");
+    if (text !== undefined) {
+      try {
+        const v = (JSON.parse(text) as { version?: unknown }).version;
+        if (typeof v === "string") return v;
+      } catch {
+        // not JSON: the declared range is read
+      }
+      break;
+    }
+    if (dirname(dir) === dir) break;
+  }
+  for (const k of ["dependencies", "devDependencies"]) {
+    const declared = (pkg[k] as Record<string, unknown> | undefined)?.["next"];
+    const m = typeof declared === "string" ? /\d+(?:\.\d+){0,2}/.exec(declared) : null;
+    if (m !== null) return m[0];
+  }
+  return undefined;
+}
+const oldNext = (version: string | undefined): boolean => version !== undefined && Number(version.split(".")[0]) < NEXT_MAJOR;
+
+/** Does the project need `@refractkit/next`: a Next app on Next 16 or later (an unknown version counts as current)? */
+export const needsNextPlugin = (framework: string | undefined, cwd: string, pkg: Record<string, unknown>): boolean => framework === "next" && !oldNext(nextVersionOf(cwd, pkg));
 
 function wireNextPlugin(ts: Ts | undefined, i: WireInput, cur: (rel: string) => string | undefined, files: Map<string, string>, items: WireItem[], all: WireItem[]): void {
   const { cwd } = i;
   const handled: string[] = [];
   let wired = false;
   const failure = (file: string, why: string): void => void items.push({ kind: "not-yet", what: `${file}: wrap the export in \`withRefract(…)\` (${why}; \`import { withRefract } from "${NEXT_PLUGIN}"\`)` });
-  if (i.framework === "next") {
+  const version = i.framework === "next" ? nextVersionOf(cwd, i.pkg) : undefined;
+  if (i.framework === "next" && oldNext(version)) {
+    // no plugin below Next 16: nothing is installed or written, and `dev` stays as the first plan made it
+    const wrapper = /"dev"\s*:\s*"(refract dev -- next(?![\w-])[^"]*)"/.exec(cur("package.json") ?? "")?.[1];
+    items.push({ kind: "keep", path: "package.json", reason: `Next ${version} is below ${NEXT_MAJOR}: ${NEXT_PLUGIN} is not installed and next.config is not written; ${wrapper !== undefined ? `\`dev\` stays \`${wrapper}\`` : "run `refract build --watch` beside `next dev`"}` });
+  } else if (i.framework === "next") {
     const file = firstFile(cwd, NEXT_CONFIG_FILES);
     if (file === undefined) {
       // a Next app may have no config at all: one is created (TypeScript where the project has a tsconfig)
@@ -980,9 +1045,16 @@ function wireNextPlugin(ts: Ts | undefined, i: WireInput, cur: (rel: string) => 
       const has = importsWithRefract(text);
       const lines = (cjs: boolean): string[] => (has ? ["export default withRefract(…)"] : [cjs ? `const { withRefract } = require(${st.str(NEXT_PLUGIN)})${st.semi}` : `import { withRefract } from ${st.str(NEXT_PLUGIN)}${st.semi}`, cjs ? "module.exports = withRefract(…)" : "export default withRefract(…)"]);
       const what = "next.config: withRefract(…) (the build and the watch run inside the dev server)";
-      if (nextPluginWired(ts, file, text)) {
+      const wiring = nextWiring(ts, file, text);
+      if (wiring.at === "outer") {
         items.push({ kind: "keep", path: file, reason: `${NEXT_PLUGIN} present` });
         wired = true;
+      } else if (wiring.at === "inside") {
+        // a wrapper outside `withRefract` gets a function and drops the config: the user moves it (no edit)
+        const line = wiring.line ?? "export default withRefract(<the other wrappers and your config>)";
+        items.push({ kind: "not-yet", what: `${file}: move \`withRefract(…)\` to the outside: \`${line}\`${wiring.variable !== undefined ? ` (and drop the call in \`${wiring.variable}\`)` : ""}` });
+      } else if (exportsFunction(ts, file, text)) {
+        failure(file, "the config is declared as `export default function`: give it a name and end with `export default withRefract(name)`");
       } else if (ts !== undefined) {
         const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
         const target = nextExport(ts, sf);

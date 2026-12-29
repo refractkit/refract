@@ -9,17 +9,21 @@
 // `withRefract(nextConfig, options?)` takes the config as an object or as Next's function form (`(phase, { defaultConfig }) => config`, sync or async) and returns the function form: Next reads the phase from it.
 //
 // What it does:
-//  - `next dev` (`phase-development-server`): builds once, then watches (core watches the config, the theme and every file the build read); `next build` (`phase-production-build`) builds once and throws with the
-//    messages when the theme is invalid; every other phase (`next start`, `next export`, `next info`) does nothing;
+//  - `next dev` (`phase-development-server` in the dev server Next starts, `__NEXT_DEV_SERVER`): builds once, then watches (core watches the config, the theme and every file the build read); `next build`
+//    (`phase-production-build` with `build` in `process.argv`) builds once and throws with the messages when the theme is invalid; every other phase and command (`next start`, `next typegen`, `next upgrade`,
+//    `next request-insights`, a custom server, …) does nothing;
 //  - one build and one watch per process and per project folder: Next loads the config more than once (Turbopack loads it twice in the dev server), and the later loads share the first one's result. The first load also
-//    leaves a marker in `process.env` (keyed by the folder), so a process forked afterwards by Next builds and watches nothing and only reads the aliases from it;
+//    leaves a marker in `process.env` (keyed by a hash of the folder: pid, folder, mode and peers), so a process forked afterwards by Next, while that process is alive, builds and watches nothing and only reads the
+//    aliases from it;
 //  - webpack (`next dev --webpack`): a plugin adds the last invalid result to the client compilation as an error, which Next's overlay shows, and clears it on the next valid result (it invalidates the compilation
 //    itself, since an invalid theme writes nothing for webpack to see). Turbopack (the default in Next 16) has no build hook: the terminal gets the messages (failed, valid again, each warning once) and the server keeps
-//    serving the last output;
-//  - `resolve.alias` (webpack) and `turbopack.resolveAlias` hold every package in the manifests' `peers`, resolved from the app's folder; a key the user's config already has is never replaced, and a Turbopack key
-//    (`turbopack: {}` at least) is always set, as Next 16 refuses a `webpack` key beside none;
+//    serving the last output. Setting `webpack` would turn off Next's webpack build worker, so `experimental.webpackBuildWorker` is `true` unless the config sets it or has a `webpack` function of its own;
+//  - `resolve.alias` (webpack) and `turbopack.resolveAlias` hold every package in the manifests' `peers` but `react` and `react-dom` (Next resolves one React per layer), resolved from the app's folder; a key the user's
+//    config already has is never replaced, and a Turbopack key (`turbopack: {}` at least) is always set, as Next 16 refuses a `webpack` key beside none. The aliases are the first result's: a later change of the peers
+//    prints a line asking for a restart;
 //  - under Vitest (`process.env.VITEST`) it builds once and never watches; an invalid theme throws with the messages;
 //  - a core outside the range this plugin was built against is an error naming both versions.
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -130,6 +134,11 @@ interface Entry {
   /** The webpack plugin has been applied in this process: Next's overlay shows the messages, so the terminal does not repeat them. */
   webpack: boolean;
   lastWarned: string;
+  /** The compilers the webpack plugin is registered on. */
+  compilers: WeakSet<object>;
+  /** The aliased peers of the first result (the config holds these), and the last ones seen since. */
+  aliased: string;
+  seen: string;
 }
 const REGISTRY = Symbol.for("@refractkit/next.registry");
 type Registry = Map<string, Entry>;
@@ -137,8 +146,20 @@ type Registry = Map<string, Entry>;
 const registry: Registry = ((globalThis as { [REGISTRY]?: Registry })[REGISTRY] ??= new Map());
 /** The project folders being watched now. @internal (a test asks it) */
 export const activeWatches = (): string[] => [...registry].filter(([, e]) => e.watch !== undefined).map(([k]) => k);
-/** The name of the environment variable that marks a project folder as owned by a process. @internal */
-export const markerName = (root: string): string => `REFRACT_NEXT_OWNER_${Buffer.from(root).toString("hex").slice(-24)}`;
+/** How many watch listeners a project folder has. @internal (a test asks it) */
+export const listenerCount = (root: string): number => registry.get(root)?.listeners.size ?? 0;
+/** The name of the environment variable that marks a project folder as owned by a process: a hash of the whole path. @internal */
+export const markerName = (root: string): string => `REFRACT_NEXT_OWNER_${createHash("sha256").update(root).digest("hex").slice(0, 24)}`;
+
+/** Is a process running? (`EPERM`: it is, and belongs to someone else.) */
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
+};
 /** Stops every watch of this process and forgets its folders. @internal (a test closes what it started) */
 export async function closeAll(): Promise<void> {
   for (const [root, e] of [...registry]) {
@@ -150,6 +171,23 @@ export async function closeAll(): Promise<void> {
 
 const vitest = (): boolean => process.env["VITEST"] !== undefined;
 const turbopack = (e: Entry): boolean => process.env["TURBOPACK"] !== undefined && !e.webpack;
+
+/** Next resolves one React per layer (RSC, SSR, client), so these two are never aliased. */
+const NEXT_OWNS: readonly string[] = ["react", "react-dom"];
+const aliasable = (peers: Record<string, string>): string[] => Object.keys(peers).filter((p) => !NEXT_OWNS.includes(p)).sort();
+
+/** The config holds the first result's aliases: a later change of the peers needs a restart, said once per change. */
+const peersChanged = (e: Entry, o: Outcome): void => {
+  if (e.mode !== "dev" || !o.ok) return;
+  const now = aliasable(o.peers);
+  const key = now.join(", ");
+  if (key === e.seen) return;
+  e.seen = key;
+  if (key === e.aliased) return;
+  const had = e.aliased === "" ? [] : e.aliased.split(", ");
+  const changes = [...now.filter((p) => !had.includes(p)).map((p) => `+${p}`), ...had.filter((p) => !now.includes(p)).map((p) => `-${p}`)];
+  console.warn(`[refract] restart next dev to pick up the changed packages of the theme's output: ${changes.join(", ")}`);
+};
 
 const report = (e: Entry, o: Outcome, before: Outcome | undefined): void => {
   if (e.mode === "dev" && turbopack(e)) {
@@ -168,8 +206,10 @@ function start(root: string, mode: Entry["mode"], only: RefractOptions["only"]):
   const have = registry.get(root);
   if (have !== undefined) return have;
   const core = findCore(root);
-  const e: Entry = { root, mode, ready: undefined as never, latest: undefined, watch: undefined, listeners: new Set(), webpack: false, lastWarned: "" };
+  const e: Entry = { root, mode, ready: undefined as never, latest: undefined, watch: undefined, listeners: new Set(), webpack: false, lastWarned: "", compilers: new WeakSet(), aliased: "", seen: "" };
   registry.set(root, e);
+  // one line for each watch opened, so that two of them would be seen
+  if (mode === "dev") console.info("[refract] watching the theme");
   const opts = { cwd: root, ...(only !== undefined && { only }) };
   e.ready =
     mode === "dev"
@@ -180,11 +220,13 @@ function start(root: string, mode: Entry["mode"], only: RefractOptions["only"]):
             e.latest = o;
             if (!got) {
               got = true;
+              e.aliased = e.seen = aliasable(o.peers).join(", ");
               done(o);
               report(e, o, undefined);
               return;
             }
             report(e, o, before);
+            peersChanged(e, o);
             for (const l of [...e.listeners]) l();
           };
           e.watch = core.node.watch({
@@ -205,29 +247,60 @@ function start(root: string, mode: Entry["mode"], only: RefractOptions["only"]):
 }
 
 // ---- the webpack plugin ----
+interface Compilation {
+  errors: unknown[];
+  warnings: unknown[];
+  compiler?: { isChild?(): boolean };
+}
 interface Compiler {
-  hooks: { afterCompile: { tap(n: string, f: (c: { errors: unknown[] }) => void): void } };
+  hooks: {
+    afterCompile: { tap(n: string, f: (c: Compilation) => void): void };
+    shutdown?: { tap(n: string, f: () => void): void };
+    watchClose?: { tap(n: string, f: () => void): void };
+  };
   watching?: { invalidate(): void };
   webpack?: { WebpackError?: new (m: string) => Error };
 }
-/** Adds the last invalid result to the compilation as an error, and asks webpack to compile again when the result changes (an invalid theme writes nothing for it to see). */
 const want = (o: Outcome | undefined): string => (o === undefined || o.ok ? "" : o.errors);
+const warningsOf = (o: Outcome | undefined): string => o?.warnings.join("\n") ?? "";
+/**
+ * Adds the last invalid result to the compilation as an error, and each distinct set of warnings once as a warning; asks webpack to compile again when either changes (an invalid theme writes nothing for it to see).
+ * Its watch listener is registered once per compiler and removed when the compiler closes.
+ */
 class RefractWebpackPlugin {
   constructor(private readonly entry: Entry) {}
   apply(compiler: Compiler): void {
     const e = this.entry;
+    if (e.compilers.has(compiler)) return;
+    e.compilers.add(compiler);
     e.webpack = true;
-    /** What the last compilation showed: nothing, or the messages. */
+    /** What the last compilation showed: nothing, or the messages; and the last set of warnings handed to webpack. */
     let shown = "";
-    e.listeners.add(() => {
+    let warned = "";
+    const listener = (): void => {
       // a valid result rewrites the output and webpack sees it; an invalid one writes nothing, so webpack is asked to compile again
-      if (want(e.latest) !== shown) compiler.watching?.invalidate();
-    });
+      const warnings = warningsOf(e.latest);
+      if (want(e.latest) !== shown || (warnings !== "" && warnings !== warned)) compiler.watching?.invalidate();
+    };
+    e.listeners.add(listener);
+    const off = (): void => {
+      e.listeners.delete(listener);
+      e.compilers.delete(compiler);
+    };
+    compiler.hooks.shutdown?.tap("refract", off);
+    compiler.hooks.watchClose?.tap("refract", off);
     compiler.hooks.afterCompile.tap("refract", (compilation) => {
+      // a child compilation (a loader's own) would use up the once-only warning, which Next never shows from there
+      if (compilation.compiler?.isChild?.() === true) return;
       const o = e.latest;
+      const Err = compiler.webpack?.WebpackError ?? Error;
+      const warnings = warningsOf(o);
+      if (warnings !== warned) {
+        warned = warnings;
+        if (warnings !== "") compilation.warnings.push(new Err(`[refract] ${warnings}`));
+      }
       shown = want(o);
       if (o === undefined || o.ok) return;
-      const Err = compiler.webpack?.WebpackError ?? Error;
       const err = new Err(`[refract] the theme is invalid; the last output is kept:\n${o.errors}`);
       if (o.file !== undefined) (err as { file?: string }).file = resolve(e.root, o.file);
       compilation.errors.push(err);
@@ -250,6 +323,7 @@ const posix = (p: string): string => p.split(sep).join("/");
 function aliasesFor(root: string, peers: string[]): { webpack: Record<string, string>; turbopack: Record<string, string> } {
   const out = { webpack: {} as Record<string, string>, turbopack: {} as Record<string, string> };
   for (const p of peers) {
+    if (NEXT_OWNS.includes(p)) continue;
     const at = installedAt(root, p);
     if (at === undefined) continue;
     out.webpack[p] = at;
@@ -283,7 +357,9 @@ function merge(user: NextConfig, root: string, peers: string[], entry: Entry | u
     if (entry !== undefined && entry.mode === "dev" && options.dev === true && options.isServer !== true) (cfg.plugins ??= []).push(new RefractWebpackPlugin(entry));
     return cfg;
   };
-  return { ...u, turbopack: { ...(u.turbopack ?? {}), resolveAlias }, webpack: hook } as NextConfig;
+  // Next turns its webpack build worker off for any `webpack` function. This plugin's own works in the worker, so it stays on; a user's own function may not, so Next's rule holds for it
+  const experimental = typeof u.webpack === "function" ? u.experimental : { ...(u.experimental ?? {}), webpackBuildWorker: u.experimental?.webpackBuildWorker ?? true };
+  return { ...u, ...(experimental !== undefined && { experimental }), turbopack: { ...(u.turbopack ?? {}), resolveAlias }, webpack: hook } as NextConfig;
 }
 
 const DEV = "phase-development-server";
@@ -292,9 +368,12 @@ const BUILD = "phase-production-build";
 /** The invalid theme as one error: `next build` and Vitest stop with it. */
 const invalid = (o: Outcome): Error => new Error(`[refract] the theme is invalid:\n${o.errors}`);
 
+/** Is this load part of a command the plugin acts for: the dev server `next dev` starts, or `next build`? (`typegen`, `upgrade`, `request-insights` and others load the same phases.) */
+const commandRuns = (mode: Entry["mode"]): boolean => (mode === "dev" ? process.env["__NEXT_DEV_SERVER"] !== undefined : process.argv.includes("build"));
+
 /**
  * The Refract plugin for Next.js: wraps the config (an object, or Next's function form) so that `next dev` builds the theme and watches it, and `next build` builds it once and fails with the messages on an invalid theme.
- * It returns Next's function form; every phase but the dev server and the production build returns the config unchanged.
+ * It returns Next's function form, so it must be the outermost wrapper; every phase and command but `next dev` and `next build` returns the config unchanged.
  */
 export function withRefract(nextConfig: NextConfigInput = {}, options: RefractOptions = {}): (phase: string, context: { defaultConfig: NextConfig }) => Promise<NextConfig> {
   return async (phase, context) => {
@@ -302,21 +381,23 @@ export function withRefract(nextConfig: NextConfigInput = {}, options: RefractOp
     const root = options.cwd === undefined ? process.cwd() : resolve(options.cwd);
     const mode: Entry["mode"] | undefined = vitest() ? "once" : phase === DEV ? "dev" : phase === BUILD ? "build" : undefined;
     if (mode === undefined) return user;
-    // a process that Next forked after the first load: nothing to build or watch, the aliases come from the marker
+    // a process that Next forked after the first load, while that one lives: nothing to build or watch, the aliases come from the marker
     const marker = process.env[markerName(root)];
     if (marker !== undefined && !registry.has(root)) {
       try {
-        const m = JSON.parse(marker) as { pid: number; peers: string[] };
-        if (m.pid !== process.pid) return merge(user, root, m.peers, undefined);
+        const m = JSON.parse(marker) as { pid: number; root: string; mode: string; peers: string[] };
+        if (m.pid !== process.pid && m.root === root && m.mode === mode && alive(m.pid)) return merge(user, root, m.peers, undefined);
       } catch {
         // an unreadable marker is no marker
       }
     }
+    if (mode !== "once" && !registry.has(root) && !commandRuns(mode)) return user;
     const entry = start(root, mode, options.only);
     const first = await entry.ready;
-    process.env[markerName(root)] = JSON.stringify({ pid: process.pid, peers: Object.keys(first.peers).sort() });
+    const peers = aliasable(first.peers);
+    process.env[markerName(root)] = JSON.stringify({ pid: process.pid, root, mode, peers });
     // `next build` and Vitest stop on an invalid theme; the dev server starts, shows the messages and recovers on the next valid save
     if (mode !== "dev" && !first.ok) throw invalid(first);
-    return merge(user, root, Object.keys(first.peers).sort(), entry);
+    return merge(user, root, peers, entry);
   };
 }
