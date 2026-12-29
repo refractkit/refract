@@ -1,13 +1,13 @@
 // The two readers that ship with the suite: the DTCG-shaped JSON file (`refract-json`) and CSS custom properties (`refract-css`). A third-party adapter whose files look like either can pass these to `runTokenConformance`;
-// otherwise it writes its own (README). `scalar` and `kebab` are the helpers a flat reader needs.
+// otherwise it writes its own (README). `scalar` is the helper a flat reader needs.
 import postcss from "postcss";
 import type { AtRule, ChildNode, Container } from "postcss";
-import type { Combo, ReadEnv, ReadValue, TokenReader } from "./index.js";
+import type { Combo, ReadEnv, ReadValue, TokenReader } from "./compare.js";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Files = Readonly<Record<string, string | Uint8Array>>;
 const text = (f: string | Uint8Array | undefined): string => (f === undefined ? "" : typeof f === "string" ? f : new TextDecoder().decode(f));
-export const kebab = (s: string): string => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+const kebab = (s: string): string => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const px = (v: string, rootSize: number): number => { const m = v.match(/^(-?[\d.]+)(px|rem)?$/); if (!m) return NaN; return Number(m[1]) * (m[2] === "rem" ? rootSize : 1); };
 
 /** The text of a scalar value as a `ReadValue`, by the token's kind (a CSS-ish text: `16px`, `200ms`, `1.5`, `#336699`). */

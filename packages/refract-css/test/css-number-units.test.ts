@@ -1,5 +1,5 @@
 // M1.T6.S24 (step 186): the CSS adapter prints the units core gave a bare number in `css` (the rule, vars, join, rounding and keyword checks are core's: packages/refract/test/css-number-units.test.ts;
-// the exhaustive table over the catalogue and UNITLESS, and the worked example's model, are packages/adapter-conformance/test/css-number-units.test.ts: they need the catalogue, which an adapter package may not import).
+// the exhaustive table over the catalogue and UNITLESS, and the worked example's model, are packages/conformance/test/css-number-units.test.ts: they read core's catalogue from its source, which an adapter package's own tests do not do).
 import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
 import { css } from "../src/index.ts";

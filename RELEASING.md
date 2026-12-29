@@ -5,15 +5,15 @@ Each versions on its own: there is no lockstep group (the `fixed` group is gone)
 
 | Package | Version | What it is |
 |---|---|---|
-| `@refractkit/core` | 0.2.0 | the core and the `refract` command |
-| `@refractkit/css` | 0.2.0 | the CSS adapter |
-| `@refractkit/json` | 0.2.0 | the JSON adapter (depends on `@refractkit/dtcg`) |
-| `@refractkit/dtcg` | 0.2.0 | the DTCG adapter |
-| `@refractkit/dtcg-import` | 0.2.0 | the DTCG importer (depends on `@refractkit/dtcg`) |
-| `@refractkit/migrate` | 0.2.0 | `refract migrate`, 0.1 to 0.2 |
+| `@refractkit/core` | 0.2.2 | the core and the `refract` command |
+| `@refractkit/css` | 0.2.1 | the CSS adapter |
+| `@refractkit/json` | 0.2.1 | the JSON adapter (depends on `@refractkit/dtcg`) |
+| `@refractkit/dtcg` | 0.2.1 | the DTCG adapter |
+| `@refractkit/dtcg-import` | 0.2.1 | the DTCG importer (depends on `@refractkit/dtcg`) |
+| `@refractkit/migrate` | 0.2.1 | `refract migrate`, 0.1 to 0.2 |
 | `@refractkit/starter` | 0.2.0 | the starter theme |
-| `@refractkit/tools` | 0.2.0 | `refract audit` and `refract explain` |
-| `@refractkit/conformance` | 0.1.0 (0.2.0 at its first release, through its changeset) | the adapter conformance suite (first publish; peers on core, `vitest` and `playwright-core` optional) |
+| `@refractkit/tools` | 0.2.1 | `refract audit` and `refract explain` |
+| `@refractkit/conformance` | 0.2.0 | the adapter conformance suite (first publish, versioned by hand with an empty changeset; peers on core, `vitest` and `playwright-core` optional) |
 | `@refractkit/manifest` | 0.2.0 | a stub that throws "link your theme's manifest: run `refract init`"; no dependencies, no build |
 
 The 0.1 packages (`@theme-registry/refract-scss`,

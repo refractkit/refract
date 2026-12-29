@@ -8,6 +8,8 @@ The conformance suite for Refract output adapters. It builds a set of themes wit
 
 ## Install
 
+Requires Node >= 22.18.
+
 ```sh
 pnpm add -D @refractkit/conformance vitest
 # the layers form only:
@@ -32,10 +34,11 @@ With your own format, `read` turns your files back into values:
 
 ```ts
 import { describeConformance } from "@refractkit/conformance/vitest";
+import type { Read } from "@refractkit/conformance/vitest";
 import { myAdapter } from "../src/index.ts";
 
 // a flat JSON file { "<path>": { value, modes: [{ combo, value }] } }: a complete reader
-const read = (files, env) => {
+const read: Read = (files, env) => {
   const doc = JSON.parse(String(files["tokens.json"]));
   return {
     names: () => Object.keys(doc),                       // the token paths your files hold
@@ -52,7 +55,13 @@ describeConformance(myAdapter, read);
 ```
 
 `@refractkit/conformance/readers` has two readers you can reuse: `readJson` (DTCG 2025.10 shapes, `theme.json`) and `readCssVariables` (custom properties with the cascade emulated), plus `scalar(kind, text)` for CSS-like text.
-`runTokenConformance(options)` returns `{ failures, counts, skipped }` for any test runner. The fixtures (the worked example and five small themes) are bundled in the package.
+`runTokenConformance(options)` returns `{ failures, counts, skipped }` for any test runner (`lines(report)` turns the failures into one line each). The fixtures (the worked example and five small themes) are bundled in the package.
+
+A failing run names the fixture, the token and who is at fault (your adapter, or core):
+
+```txt
+[default] worked-example typography.fontSize (adapter): at the defaults: 1rem vs 2rem
+```
 
 ## Rules
 
@@ -63,12 +72,25 @@ describeConformance(myAdapter, read);
 - **`opaque`** says a value is there and you can't read its shape: presence only, counted in `presenceOnly` (gradient, transition, animation, keyframes today).
 - **`undefined`, not a throw.** `value` returns undefined when your files print no value (it is a failure for a known value, required for an unknowable one). `name` returns the name as printed; with `expectedName(path, core, env)` it must equal it (the CSS adapter passes `core.variableName`). Printed names must be unique.
 - **`names()`** lists what your files hold; a path the model does not have is a ghost and fails. **`alias?(path)`** is checked against the model's alias when it returns one.
-- **Kinds.** An out-of-kind token makes core refuse the instance (ADR 0010 d10), so the suite builds with `skip` set to every kind outside your `kinds` and lists each in `skipped`; a separate check pins core's refusal.
+- **Kinds.** An out-of-kind token makes core refuse the instance, so the suite builds with `skip` set to every kind outside your `kinds` and lists each in `skipped`; a separate check pins core's refusal.
 - **Unknowable** values (token adapters, `cascade: "tokens"`): core reports them (`adapter.unknowable`), your files hold no value. Under a combination, an unknowable value is listed in `skipped`.
 - **Isolation, determinism, clash.** Stubs that stop "not built yet" or fail sit beside your instance and it prints the same files; two builds print equal bytes; two paths with one kebab form yield core's `name.clash`. A failure says whether your adapter or core is at fault.
 - Not checked yet: responsive values (`when`) (planned). `only: [...]` runs some checks.
 
 ## The layers form
+
+```ts
+// test/layers.test.ts (install playwright-core and the browsers first)
+import { expect, it } from "vitest";
+import { layerLines, layersConformance } from "@refractkit/conformance";
+import { layersRunner } from "@refractkit/conformance/playwright";
+import { myCssAdapter } from "../src/index.ts";
+
+it.each(["chromium", "firefox", "webkit"] as const)("computed styles match the model in %s", async (engine) => {
+  const report = await layersConformance({ adapter: myCssAdapter, run: layersRunner(engine) });
+  expect(layerLines(report)).toEqual([]);
+}, 120_000);
+```
 
 For an adapter that prints CSS (`capabilities.cascade: "layers"`; any other value is an error). `layersConformance({ adapter, run, fixtures? })` builds each fixture with your adapter, makes pages from the manifest's class and attribute names and asks `run` for the computed style of every probe. The fixtures default to the suite's own (`layersFixtures()`: the golden with its island, a moded part rule, a conditioned `sets` part as a brand mode and as an island).
 

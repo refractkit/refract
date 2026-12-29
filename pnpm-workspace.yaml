@@ -23,5 +23,5 @@ packages:
   - "packages/refract-starter"
   - "packages/refract-manifest"
   - "packages/toy-adapter"
-  - "packages/adapter-conformance"
+  - "packages/conformance"
   - "packages/browser-tests"

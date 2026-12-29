@@ -1,4 +1,4 @@
-// The Playwright runner of the layers form (M1.T6.S16, Q998): `layersRunner(engine)` renders a `LayersPage` in Chromium, Firefox or WebKit and returns `readProbeInPage` for each probe. Private-surface until M2.1; `playwright-core` is an optional peer: only a
+// The Playwright runner of the layers form (layers form): `layersRunner(engine)` renders a `LayersPage` in Chromium, Firefox or WebKit and returns `readProbeInPage` for each probe. `playwright-core` is an optional peer: only a
 // caller of this subpath needs it, and the browsers are the ones its cache holds (nothing is downloaded here). An engine that cannot launch throws an error naming it: there is no silent skip.
 import { chromium, firefox, webkit } from "playwright-core";
 import type { Page } from "playwright-core";

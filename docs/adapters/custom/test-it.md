@@ -3,7 +3,7 @@
 
 Two ways to check an adapter: a quick build of a theme in a script, and the conformance suite, which compares everything your adapter prints with what the model holds.
 
-Use them once an adapter prints something you do not want to check by eye: a wrong value in one mode, or a token that goes missing, shows up as a failing line. The conformance suite is private to the repository in 0.2.0 and is published with the contract freeze, so the second way means working in a checkout of the repository until then.
+Use them once an adapter prints something you do not want to check by eye: a wrong value in one mode, or a token that goes missing, shows up as a failing line. The conformance suite is the package `@refractkit/conformance`: install it next to your adapter and run it with your test runner.
 
 ## Quick start
 
@@ -56,8 +56,14 @@ This shows that an adapter prints and what it prints. It does not show that the 
 
 ### Get the conformance suite
 
-<a id="rule-conformance-private"></a>
-The conformance suite is not public in 0.2.0: it is a private package of the Refract repository, `@refractkit/conformance` (`packages/adapter-conformance`), and is published with the contract freeze. The repository's smallest adapter, `packages/toy-adapter`, is tested with it, so its tests are a worked example.
+<a id="rule-conformance-install"></a>
+The suite is the package `@refractkit/conformance` (Node 22.18 or later). Install it as a dev dependency, with `vitest` for the token form; `@refractkit/core` is its peer, the one your adapter is written against:
+
+```sh
+pnpm add -D @refractkit/conformance vitest
+```
+
+`playwright-core` and the browsers are only for the layers form (see [Check an adapter that prints CSS](#check-an-adapter-that-prints-css)).
 
 <a id="rule-conformance-suite"></a>
 What it checks: the suite says what "the same theme in every format" means for a third-party adapter. It has one form for
@@ -70,15 +76,15 @@ The `"tokens"` and `"layers"` forms are built. The `"resolve"` form is not built
 
 ### Run the token form on your adapter
 
-The token form builds its fixtures with your adapter, beside a probe that reads the model. The fixtures are the worked example, a two-mode theme, a theme with every kind of value, a theme with values only the app knows (an external value) and a theme with a name clash. You write one function, `read`, that turns your files back into values. Put the adapter and a test file in the suite's `test` folder; for the `plain` adapter of [Write an adapter](write-an-adapter.md), whose file has a line `<path> = <value>` and `<path> [<mode>=<value>] = <value>` for a value that changes in a mode:
+The token form builds its fixtures with your adapter, beside a probe that reads the model. The fixtures are the worked example, a two-mode theme, a theme with every kind of value, a theme with values only the app knows (an external value) and a theme with a name clash. You write one function, `read`, that turns your files back into values. Put a test file next to your adapter; for the `plain` adapter of [Write an adapter](write-an-adapter.md), whose file has a line `<path> = <value>` and `<path> [<mode>=<value>] = <value>` for a value that changes in a mode:
 
-<!-- docs-check: skip imports the repository's private suite, which no package of the docs check provides -->
+<!-- docs-check: skip imports the published suite and the adapter file of the page, which the docs check does not install -->
 ```ts
-// packages/adapter-conformance/test/plain.test.ts
-import { describeConformance } from "../src/vitest.ts";
-import { scalar } from "../src/readers.ts";
-import type { Read } from "../src/index.ts";
-import { plain } from "./plain.ts";
+// test/plain.test.ts
+import { describeConformance } from "@refractkit/conformance/vitest";
+import type { Read } from "@refractkit/conformance/vitest";
+import { scalar } from "@refractkit/conformance/readers";
+import { plain } from "../src/plain.ts";
 
 const read: Read = (files, env) => {
   const tokens = new Map<string, { value: string; modes: { combo: Record<string, string>; value: string }[] }>();
@@ -108,7 +114,6 @@ describeConformance(plain, read);
 ```
 
 ```sh
-cd packages/adapter-conformance
 pnpm exec vitest run test/plain.test.ts
 ```
 
@@ -130,7 +135,7 @@ Not checked yet: values that change at a breakpoint (`when`). The suite's report
 
 ### Check an adapter that prints CSS
 
-An adapter with `cascade: "layers"` has a second form, `layersConformance`, which asks a browser. It builds each fixture with your adapter, makes pages from the manifest's class and attribute names, and compares the computed style of every part, in every state, mode and scope, with what the model says should win. Its runner drives Chromium, Firefox and WebKit through `playwright-core`, which is an optional peer; the repository's `packages/browser-tests` runs it for the CSS adapter (`pnpm browser:install` once, then `pnpm browser:check`). Use it when your adapter prints rules; a token adapter does not need it.
+An adapter with `cascade: "layers"` has a second form, `layersConformance`, which asks a browser. It builds each fixture with your adapter, makes pages from the manifest's class and attribute names, and compares the computed style of every part, in every state, mode and scope, with what the model says should win. Its runner drives Chromium, Firefox and WebKit through `playwright-core`, which is an optional peer; install `playwright-core` and the browsers once (`pnpm add -D playwright-core`, then `pnpm exec playwright-core install chromium firefox webkit`), import `layersRunner` from `@refractkit/conformance/playwright` and pass `run: layersRunner("chromium")`. The suite's README has a full test. Use it when your adapter prints rules; a token adapter does not need it.
 
 ## Common mistakes
 

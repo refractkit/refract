@@ -10,7 +10,7 @@ import { build } from "@refractkit/core/build";
 import { css } from "@refractkit/css";
 import { ENGINES, withPage } from "../src/index.ts";
 import { readAll, wanted } from "../src/parts-oracle.ts";
-import { delta, parent, withBrands } from "@refractkit/conformance";
+import { delta, parent, withBrands } from "../../conformance/src/layers-fixtures.ts";
 import { pageOf } from "../src/worked.ts";
 
 const PROPS = ["paddingLeft", "paddingTop"];

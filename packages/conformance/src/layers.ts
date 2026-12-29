@@ -10,8 +10,8 @@ import { build } from "@refractkit/core/build";
 import { resolve, uncovered, valueAt } from "@refractkit/core/query";
 import type { PartContext } from "@refractkit/core/query";
 import Color from "colorjs.io";
-import { colourDiffers } from "./index.js";
-import type { AdapterUnderTest } from "./index.js";
+import { colourDiffers } from "./compare.js";
+import type { AdapterUnderTest } from "./compare.js";
 import { layersFixtures } from "./layers-fixtures.js";
 
 /** What a page emulates before it is read: the OS settings an OS-bound mode and `env` rules follow. */

@@ -1,6 +1,6 @@
 // The toy's reader: tokens.json, `{ value, modes: [{ combo, value }] }`, values plain (hex, "16px", numbers, layer objects). A flat reader is this long.
 import { scalar } from "../src/readers.ts";
-import type { ReadEnv, ReadValue, TokenReader } from "../src/index.ts";
+import type { ReadEnv, ReadValue, TokenReader } from "../src/compare.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const fromToy = (kind: string, v: unknown): ReadValue | undefined => {

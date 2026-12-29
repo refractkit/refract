@@ -1,4 +1,4 @@
-// The conformance fixtures: the worked example and two small themes (two modes; an external value). A third-party adapter runs the same three.
+// The conformance fixtures: the worked example and five small themes (two modes, every kind, external values, brands, an island). A third-party adapter runs the same set.
 import { goldenTheme } from "./fixtures-data.js";
 
 export interface Fixture {

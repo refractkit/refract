@@ -1,4 +1,4 @@
-// The in-page half of the layers form (M1.T6.S16, Q998): the function a runner evaluates in the page, so a runner only drives a browser. It is self-contained (Playwright and others send it as source text): no import, no closure.
+// The in-page half of the layers form (layers form): the function a runner evaluates in the page, so a runner only drives a browser. It is self-contained (Playwright and others send it as source text): no import, no closure.
 // For one probe it reads the computed value of each property (`got`) and what the same engine computes for the model's literal on a bare sibling (`want`): same parent (so inherited values are the same), the probe's own font size and
 // colour (an em, a unitless line height, `currentcolor`), a border and outline style (a width reads 0 beside `none`) and a box a transform and a width apply to.
 import type { LayersReading } from "./layers.js";
