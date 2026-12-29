@@ -67,6 +67,7 @@ import { rawThemeOf } from "../grammar/top.js";
 import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { catalogueData } from "../catalogue-data.js";
 import { utilityNames } from "../names/utility.js";
+import { checkUtilityPrefixes } from "../names/prefixes.js";
 import { applyIndex, kindReads } from "../apply.js";
 import type { ApplyEnv } from "../apply.js";
 import { expandApply, remapApply } from "../model/apply-expand.js";
@@ -964,6 +965,8 @@ const rulesStage: StageFn = (s) => {
     // two classes with one name are an error naming both (ADR 0007 decision 4, Q420), whichever adapters run: nothing is renamed
     const named = utilityNames(t["utilities"], catalogueData(s.grammars.subsystems), (s.tokens ?? []).map((x) => x.path), { prefix: s.config?.prefix ?? "" });
     for (const c of named.clashes) found.push(msg("name.clash", t["utilities"] === true ? "utilities" : `utilities.${c.second.family}`, c.problem, c.fix));
+    // the condition prefixes share one namespace (ADR 0007 decision 4, ADR 0012 decision 2)
+    for (const p of checkUtilityPrefixes(t["utilities"], s.context!)) found.push(msg(p.code, p.path, p.problem, p.fix));
   }
   // one warning per preset: its states and members are not in the context's vocabulary yet, so a rule that reads one is not printed (Q949)
   if (isPlain(t["presets"]))

@@ -246,7 +246,7 @@ What builds, and is on [Components](components.md): `use`, which folds a mixin i
 <!-- level: advanced personas=5,6 -->
 ## The utilities key
 
-> **Not built yet:** The `utilities` key. A theme that has it builds, with a warning, and prints no utility class (try none of what follows yet). The key is still checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, and two classes with one name are `name.clash`.
+> **Not built yet:** The `utilities` key. A theme that has it builds, with a warning, and prints no utility class (try none of what follows yet). The key is still checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, two classes with one name are `name.clash`, a bare mode value that is also another name of the prefixes is `name.clash`, and a `data-` or `aria-` prefix that a state holds is `condition.one-spelling`.
 
 This is the form that is not built, as in `utilities: { spacing: true, colors: { states: ["hover"] } }`. It is accepted, so a theme written for the next release keeps building, as long as what it names exists. The build skips it, warns with `build.not-yet`, and prints your tokens and parts as usual.
 
@@ -287,6 +287,39 @@ A class is `<property>-<value>`: the property's short (`p`, `bg`, `text`), or it
 A short that several properties share is picked by the token's domain: `text-ink` is a colour, `text-sm` a font size, `font-bold` a weight, `border-thin` a width. A keyword names a class before a token does, so a token with a keyword's name takes its full path: with a radius token `full`, `rounded-full` stays the keyword and the token is `rounded-borders-radius-full`. A negative starts with `-` where the property takes one (`-m-md`). The prefix comes first on the printed class (`acme-p-md`, and `acme--m-md` for a negative).
 
 Adding a token never renames a class: each name comes from its own token's path, so a new token only adds classes. Two classes that would print one name are an error that names both tokens, and nothing is renamed for you ([the mistake below](#two-classes-with-one-name)).
+
+### How the prefixes are named
+
+A class under a condition starts with its prefixes, each followed by `:` (`md:hover:p-md`), after the theme prefix (`acme-md:p-md`). The prefixes always come in this order, so one set of conditions has one name however you list them; several of one kind are in alphabetical order:
+
+| Kind | Prefixes |
+|---|---|
+| width | `md` (from `md` up), `max-md` (below `md`), `only-md` (from `md` to the next breakpoint), `md-to-lg` |
+| container | `@card/md`, `@card/max-md`, `@card/only-md`, `@card/sm-to-md` |
+| `data` attribute | `data-state=open`; a name alone means the attribute is present: `data-loading` |
+| `aria` attribute | `aria-sort=ascending`; a name alone means `="true"`: `aria-busy`. A form a state holds is written by the state's name: `pressed`, not `aria-pressed` |
+| mode | `dark`, `compact`: the value alone. `size=sm` (the mode, `=`, the value) is always allowed, and needed when the value is also a breakpoint, a container size, a state, an env value or another mode's value |
+| group | `group-` before a state, an alias, a `data-` or an `aria-` form: `group-hover`, `group-busy`, `group-data-state=open`. Never before an env value or `print` |
+| state or alias | `hover`, `focus-visible`, `disabled`: the state's name in kebab case. Several states come in state order (`hover:disabled`) |
+| print and direction | `print`, `rtl`, `ltr` |
+| env | `reduced-motion`, `forced-colors`, `more-contrast` |
+
+So a class with every kind is `md:@card/md:data-side=top:aria-sort=ascending:dark:group-focus:hover:disabled:print:rtl:reduced-motion:p-md`. In markup you write the name as it is (`class="md:p-md"`); the stylesheet escapes it in its selector (`.md\:p-md`), as `CSS.escape` does, and the manifest lists the plain name.
+
+Breakpoint, container, alias, state, env and mode-value names share these prefixes, so one name can't mean two things. A mode value that is also another name is written `name=value`, and a `data-` or `aria-` prefix that a state holds is written by the state's name: with `open` holding `data-state="open"`, write `open`, not `data-state=open`.
+
+Here `sm` is a value of the mode `size` and one of the standard breakpoints, so `sm:` would read two ways:
+
+```ts theme fails
+export default {
+  colors: { surface: { base: "#ffffff", modes: { size: { sm: "#f4f4f5" } } } },
+  utilities: { colors: { modes: ["sm"] } },
+};
+```
+
+```txt
+theme.ts: error[name.clash] utilities.colors.modes[0]: the mode value "sm" of size is also the breakpoint "sm", and they share one namespace; write "size=sm"
+```
 
 ## Common mistakes
 
