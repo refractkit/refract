@@ -651,7 +651,7 @@ function warnDocker(i: WireInput, items: WireItem[]): void {
 }
 
 // ---- the bundler plugin: Vite and a Vite Storybook (M2.8.T1.S2; ADR 0006 decision 1 "the thin plugins") ----
-/** The package of the Vite bundler plugin: one package for every adapter (ADR 0010 decision 10). */
+/** The package of the Vite bundler plugin: one package for every adapter. */
 export const VITE_PLUGIN = "@refractkit/vite";
 /** The range `init` installs the plugin at: its own release line (`packages/vite` releases apart from core, so core's line is not its line; a test keeps this equal to that package's version). */
 export const VITE_PLUGIN_RANGE = "^0.2.0";
