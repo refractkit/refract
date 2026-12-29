@@ -49,8 +49,7 @@ describe("a bare number is px on the outline width and the offset", () => {
     expect(decls("outline-offset-near")).toEqual([[{ property: "outlineOffset", value: { ref: "borders.offset.near" } }]]);
     expect(decls("outline-[3px]")).toEqual([[{ property: "outlineWidth", value: "3px" }]]);
   });
-  it("only these rows: border-3 and rounded-2 are not read as px", () => {
-    expect(parseApply("border-3", ix).problems).toHaveLength(1);
+  it("only the rows that say so: rounded-2 is not read as px", () => {
     expect(parseApply("rounded-2", ix).problems).toHaveLength(1);
   });
   it("a bare number on the colour is not a width: outline-brand-500 is the colour", () => {

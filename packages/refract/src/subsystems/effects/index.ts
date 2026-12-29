@@ -26,8 +26,8 @@ export const effects = defineSubsystem({
     textShadow: { ...SHADOW, kind: "shadow", list: true, shorts: ["text-shadow"], keywords: kw("none") },
     filter: { shorts: [{ short: "drop-shadow", wrap: "drop-shadow", ...SHADOW }, { short: "blur", wrap: "blur", ...BLUR }] },
     backdropFilter: { shorts: [{ short: "backdrop-blur", wrap: "blur", ...BLUR }] },
-    opacity: { kind: "opacity", shorts: ["opacity"], domains: ["effects.opacity"], family: "opacity" },
-    zIndex: { kind: "integer", shorts: ["z"], domains: ["effects.zIndex"], family: "layout", keywords: kw("auto"), negative: true },
+    opacity: { kind: "opacity", shorts: ["opacity"], domains: ["effects.opacity"], family: "opacity", bare: "percent" },
+    zIndex: { kind: "integer", shorts: ["z"], domains: ["effects.zIndex"], family: "layout", keywords: kw("auto"), negative: true, bare: "number", bareRange: { int: true } },
     backgroundImage: { kind: "gradient", list: true, domains: ["effects.gradient"] },
   },
   kinds: {

@@ -18,7 +18,7 @@ export const borders = defineSubsystem({
   catalogue: {
     ...rows("borderColor:border outlineColor:outline", colourRow(["colors"])),
     // `border` is the width's: its root token is the bare `border` (Tailwind 4.1), the colour's is `border-color`
-    borderWidth: { kind: "length", shorts: [{ short: "border", root: true }], domains: ["borders.width"], family: "borders" },
+    borderWidth: { kind: "length", shorts: [{ short: "border", root: true }], domains: ["borders.width"], family: "borders", bare: "px", bareRange: { min: 0 } },
     ...rows("borderTopWidth:border-t borderRightWidth:border-r borderBottomWidth:border-b borderLeftWidth:border-l borderInlineWidth:border-x borderBlockWidth:border-y", {
       kind: "length", domains: ["borders.width"], family: "borders",
     }),

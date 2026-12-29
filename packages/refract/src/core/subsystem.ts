@@ -364,8 +364,10 @@ export interface CatalogueEntry {
   readonly family?: string;
   /** Its shorts take a negative (`-mt-md`, `-inset-x-sm`): `apply` reads the value negated, `calc(-1 * …)`. */
   readonly negative?: true;
-  /** Its shorts take a bare number as a length in this unit (`outline-2` is `2px`): a token of that name wins; only the rows that say so. */
-  readonly bare?: "px";
+  /** What a bare number after its shorts means: `"px"` a length (`border-2` is `2px`), `"percent"` a percentage written as a number of the property's scale (`opacity-50` is `0.5`, 0 to 100), `"number"` the number as it is (`font-600`, `z-10`). A token of that name wins; only the rows that say so. */
+  readonly bare?: "px" | "percent" | "number";
+  /** The numbers `bare` accepts (`percent` is 0 to 100 unless it says): a lower and an upper bound, and `int` for whole numbers only. A number outside it is an error naming the range. */
+  readonly bareRange?: { readonly min?: number; readonly max?: number; readonly int?: true };
   /** Declarations a utility of this row adds when the same `apply` list under the same condition sets none of those properties (`outline-2` adds `outline-style: solid`). */
   readonly implies?: Readonly<Record<string, string>>;
   /** What a name that starts with one of this entry's shorts but reads nothing is told (the words the short takes), in place of the token list (an unknown `outline-*` word). */

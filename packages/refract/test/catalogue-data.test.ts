@@ -20,7 +20,7 @@ if (process.env["UPDATE_CATALOGUE"]) {
 }
 const data = (): CatalogueData => JSON.parse(readFileSync(FILE, "utf8")) as CatalogueData;
 /** The optional keys of an entry, in the order the file writes them. */
-const OPTIONAL = ["negative", "bare", "list", "implies"];
+const OPTIONAL = ["negative", "bare", "bareRange", "list", "implies"];
 const props = () => Object.entries(data().properties);
 /** A property's families: its own and its shorts'. */
 const familiesOf = (e: CatalogueData["properties"][string]): string[] => [...new Set([e.family, ...e.shorts.map((s) => s.family)].filter((f): f is string => f !== null))];
