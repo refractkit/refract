@@ -152,7 +152,7 @@ export function utilityRules(utilities: unknown, names: readonly UtilityNameEntr
         const { properties, declarations } = declarationsOf(e, catalogue, p.source);
         bucket.list.push({
           rule: { owner: { kind: "utility", path: `utilities.${family}`, name: c.name, selector: c.selector! }, condition: p.condition, band: BANDS[place.band]!, declarations, source: p.source },
-          breadth: breadth(properties),
+          breadth: breadth(properties) + (declarations.length > properties.length ? 100 : 0), // a class with implied declarations before those that set them: `border-dashed` beats the `solid` of `border-thin`
           name: c.name,
         });
       }

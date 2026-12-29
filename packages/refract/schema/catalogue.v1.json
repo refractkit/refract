@@ -289,6 +289,9 @@
       "bare": "px",
       "bareRange": {
         "min": 0
+      },
+      "implies": {
+        "borderBlockStyle": "solid"
       }
     },
     "borderBottomColor": {
@@ -390,6 +393,9 @@
       "bare": "px",
       "bareRange": {
         "min": 0
+      },
+      "implies": {
+        "borderBottomStyle": "solid"
       }
     },
     "borderColor": {
@@ -493,6 +499,9 @@
       "bare": "px",
       "bareRange": {
         "min": 0
+      },
+      "implies": {
+        "borderInlineStyle": "solid"
       }
     },
     "borderLeftColor": {
@@ -525,6 +534,9 @@
       "bare": "px",
       "bareRange": {
         "min": 0
+      },
+      "implies": {
+        "borderLeftStyle": "solid"
       }
     },
     "borderRadius": {
@@ -584,6 +596,9 @@
       "bare": "px",
       "bareRange": {
         "min": 0
+      },
+      "implies": {
+        "borderRightStyle": "solid"
       }
     },
     "borderStartEndRadius": {
@@ -743,6 +758,9 @@
       "bare": "px",
       "bareRange": {
         "min": 0
+      },
+      "implies": {
+        "borderTopStyle": "solid"
       }
     },
     "borderWidth": {
@@ -769,6 +787,9 @@
       "bare": "px",
       "bareRange": {
         "min": 0
+      },
+      "implies": {
+        "borderStyle": "solid"
       }
     },
     "bottom": {

@@ -51,6 +51,7 @@ import type { ImpliedRegistry } from "../model/context.js";
 import { buildMerged, mergeBrands, mergeTheme } from "../model/merge.js";
 import type { BrandMerge, Layer } from "../model/merge.js";
 import type { ExtendsTarget } from "../model/merge.js";
+import { longhandsOf, overlaps } from "../model/longhands.js";
 import { impliedRegistry } from "../model/registry.js";
 import { buildTokens, tokenSlotsOf } from "../model/tokens.js";
 import type { Context, Rule, ScopeInfo, ThemeModel, Token } from "../model/types.js";
@@ -701,15 +702,16 @@ const applyStage: StageFn = (s) => {
       }).theme;
     s.merged = acc;
   } else s.merged = layer(s.merged!);
-  // a row's `implies` (`outline-2` brings `outline-style: solid`, Q1384): added once the layers are merged, to each block a utility wrote the width in, where no rule of the part sets it under any condition (read as text: a component's own block also counts its parts)
+  // a row's `implies` (`outline-2` brings `outline-style: solid`, Q1384): added once the layers are merged, to each block a utility wrote the width in, where no rule of the part sets it, or a property that meets it (`border`, one side's style), under any condition (read as text: a component's own block also counts its parts)
   const todo = [...words].flatMap(([path, o]) => {
     const [, block = "", prop = ""] = /^(.+)\.css\.(\w+)$/.exec(path) ?? [];
     if (!mainIx.env.catalogue.entries[prop]?.implies || valueAt(s.merged, path) === undefined) return [];
     const part = JSON.stringify(valueAt(s.merged, block.replace(/\.(?:states|at|when|axes)\b.*/, "")));
     const text = part + (part.match(/"use":\[[^\]]*\]/g) ?? []).flatMap((u) => JSON.parse(`{${u}}`).use as string[]).map((m) => JSON.stringify(valueAt(s.merged, m)));
-    return Object.entries(mainIx.env.catalogue.entries[prop]!.implies!).filter(([p]) => !text.includes(`"${p}":`)).map(([p, v]) => [block, p, v, o] as const);
+    return Object.entries(mainIx.env.catalogue.entries[prop]!.implies!).filter(([p]) => ![...text.matchAll(/"(\w+)":/g)].some(([, k]) => overlaps(p, k!))).map(([p, v]) => [block, p, v, o] as const);
   });
   for (const [block, p, v, o] of todo) {
+    if (todo.some(([x, q]) => x === block && overlaps(p, q) && longhandsOf(q).size > longhandsOf(p).size)) continue; // `border-2 border-t-4`: the whole border's style covers the side's
     const b = valueAt(s.merged, block) as Dict;
     b["css"] = { ...(b["css"] as Dict), [p]: v };
     origins.set(`${block}.css.${p}`, o);

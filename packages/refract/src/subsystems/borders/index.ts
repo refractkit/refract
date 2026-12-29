@@ -19,12 +19,13 @@ export const borders = defineSubsystem({
   key: "borders",
   catalogue: {
     ...rows("borderColor:border outlineColor:outline", colourRow(["colors"])),
+    // a border or outline width word also sets the style of its sides to `solid`, unless the part sets one (Q1378: `reset: true` and the browser give `none`); a bare number is px
     // `border` is the width's: its root token is the bare `border` (Tailwind 4.1), the colour's is `border-color`
-    borderWidth: { kind: "length", shorts: [{ short: "border", root: true }], domains: ["borders.width"], family: "borders", ...PX },
-    ...rows("borderTopWidth:border-t borderRightWidth:border-r borderBottomWidth:border-b borderLeftWidth:border-l borderInlineWidth:border-x borderBlockWidth:border-y", {
-      kind: "length", domains: ["borders.width"], family: "borders", ...PX,
-    }),
-    // an outline width word also sets `outline-style: solid` unless the list writes a style word (Q1378, as Tailwind v4); a bare number is px
+    borderWidth: { kind: "length", shorts: [{ short: "border", root: true }], domains: ["borders.width"], family: "borders", ...PX, implies: { borderStyle: "solid" } },
+    ...Object.fromEntries("Top:t Right:r Bottom:b Left:l Inline:x Block:y".split(" ").map((x) => x.split(":")).map(([side, k]) => [
+      `border${side}Width`,
+      { kind: "length", shorts: [`border-${k}`], domains: ["borders.width"], family: "borders", ...PX, implies: { [`border${side}Style`]: "solid" } } as const,
+    ])),
     outlineWidth: { kind: "length", shorts: [{ short: "outline", root: true }], domains: ["borders.width"], family: "borders", ...PX, implies: { outlineStyle: "solid" },
       wordsHint: "outline reads a colour, a width (outline-2) or a style (-solid -dashed -dotted -double -none)" },
     outlineOffset: { kind: "length", shorts: ["outline-offset"], domains: ["borders.offset"], family: "borders", negative: true, bare: "px" },
