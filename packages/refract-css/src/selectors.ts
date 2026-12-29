@@ -4,8 +4,8 @@
 // The compound form is C20b's: a key with several alternatives (a state's members, an axis default's "absent or equal") is alone the `:where()` list, and next to other keys one `:is(…)` in the key's place; a one-member
 // key stays bare. Keys in C10's order (data, aria, axis, state, env `:dir()`, has), then the negation (Q238).
 import { attributeName, className, containerAnchorName, CORE_STATE_MEMBERS, kebab, modeAttributeName, boundPx } from "@refractkit/core/adapter";
-import { selectorItems } from "./specificity.js";
-import type { Condition, Container, Context, Core, Range, ReadForm, Rule, StateInfo, StateMember, StateSet, SurfaceSubjects, Subject, ThemeModel, Within } from "@refractkit/core/adapter";
+import { assertTokenSelector, selectorItems, specificityOf } from "./specificity.js";
+import type { Condition, Container, Context, Core, ModeInfo, Range, ReadForm, Rule, StateInfo, StateMember, StateSet, SurfaceSubjects, Subject, ThemeModel, Within } from "@refractkit/core/adapter";
 
 /**
  * One selector of a printed rule and the at-rules it sits in, outermost first (`"@media (hover: hover)"`, `"@media (width >= 768px)"`, `"@container ex-panel (width >= 480px)"`), each its own block (C20b). The order is fixed: the
@@ -150,14 +150,15 @@ function hasPiece(subject: Subject, context: Context, ownerComponent: string, pr
 
 /**
  * A `within` subject: its text inside the `:where()`, `.P` then its keys (aria, axis, states, a `has` kept inside the
- * subject, P11), with `disabled`'s members negated on the pointer alternatives when the read excludes it (question 208). Split as the pointer cuts
- * it: `rest` (no hover alternative), `hover` (the hover alternatives where a piece holds them).
+ * subject, P11), with `disabled`'s members negated on the pointer alternatives when the read excludes it (question 208). A utility's group (`group`) is the
+ * marker attribute in place of `.P`, and may read `data`. Split as the pointer cuts it: `rest` (no hover alternative), `hover` (the hover alternatives where a piece holds them).
  */
-function subjectTexts(w: Within, read: ReadForm, context: Context, ownerComponent: string, prefix: string): { rest?: string; hover?: string; plain: string } {
+function subjectTexts(w: Within, read: ReadForm, context: Context, ownerComponent: string, prefix: string, group: boolean): { rest?: string; hover?: string; plain: string } {
   const [component, part] = w.part.includes(".") ? (w.part.split(".") as [string, string]) : [ownerComponent, w.part];
-  const plain = `.${className(component, { prefix, part })}`;
+  const plain = group ? `[${modeAttributeName("group", { prefix })}]` : `.${className(component, { prefix, part })}`;
   const states = context.vocabulary.states;
   const pieces: Piece[] = [];
+  for (const [n, v] of Object.entries(w.data ?? {})) pieces.push([{ sel: attr(`data-${n}`, v === "" ? undefined : v), hover: false }]);
   for (const [n, v] of Object.entries(w.aria ?? {})) pieces.push([{ sel: attr(`aria-${n}`, v), hover: false }]);
   for (const [axis, v] of Object.entries(w.axis ?? {})) pieces.push(axisPiece(context, `components.${component}`, component, axis, v, prefix));
   pieces.push(...statePieces(w.state ?? {}, states));
@@ -324,10 +325,14 @@ export function containerRules(container: Container, prefix: string): { selector
  * the rest first, then the hover half with the hover media in its `wrappers`. `undefined` for a rule holding `within` or `mode` (a mode prints through variables). The at-rules come in `wrappers`.
  */
 export function printPartRule(rule: Rule, context: Context, prefix: string): PrintedSelector[] | undefined {
-  const c: Condition = rule.condition;
-  if (c.mode !== undefined) return undefined;
+  if (rule.condition.mode !== undefined) return undefined;
   const component = rule.owner.path.replace(/^components\./, "");
-  const base = `.${className(component, { prefix, part: rule.part ?? "root" })}`;
+  return printOn(rule, `.${className(component, { prefix, part: rule.part ?? "root" })}`, context, component, prefix);
+}
+/** The selectors of a rule on the class `base`, whatever its `mode`: a part's, or a utility's. */
+function printOn(rule: Rule, base: string, context: Context, component: string, prefix: string): PrintedSelector[] {
+  const c: Condition = rule.condition;
+  const utility = rule.owner.kind === "utility";
   const states = context.vocabulary.states;
 
   const pieces = conditionPieces(c, context, rule.owner.path, component, prefix);
@@ -337,8 +342,9 @@ export function printPartRule(rule: Rule, context: Context, prefix: string): Pri
   const wrap = wrappersOf(c, context, prefix);
 
   if (c.within !== undefined) {
-    const read: ReadForm = rule.read ?? bad(`read descriptor on the part rule ${rule.source} holding within (core puts one on every such rule)`);
-    const subject = subjectTexts(c.within, read, context, component, prefix);
+    // any ancestor marked as a group counts, a disabled one too
+    const read: ReadForm = utility ? { form: "plain", excludeDisabled: false } : rule.read ?? bad(`read descriptor on the part rule ${rule.source} holding within (core puts one on every such rule)`);
+    const subject = subjectTexts(c.within, read, context, component, prefix, utility);
     const own: { rest?: Piece[]; hover?: Piece[] } = pieces.length === 0 && tail === "" ? { rest: [] } : halves(pieces);
     const x = (ps: Piece[]): string => (ps.length === 0 && tail === "" ? base : `${base}:where(${compound(ps, tail, negate)})`);
     const out: PrintedSelector[] = [];
@@ -359,6 +365,84 @@ export function printPartRule(rule: Rule, context: Context, prefix: string): Pri
   if (rest !== undefined) out.push({ selector: written(rest), wrappers: wrap });
   if (hover !== undefined) out.push({ selector: written(hover), wrappers: [HOVER_MEDIA, ...wrap] });
   return out;
+}
+
+// ---- modes, as the tokens layer and the utilities read them
+
+export type Mode = string | boolean;
+/** The query a mode value is bound to: a named value's `bind` entry, an on/off mode's `bind` for `true` (on while the query holds and no attribute is set). */
+export const boundBy = (info: ModeInfo, value: Mode): { feature: string; value: string } | undefined => (info.kind === "values" ? (typeof value === "string" ? info.bind?.[value] : undefined) : value === true ? info.bind : undefined);
+/** The selector of one mode value's block: `[data-<prefix>-<mode>="<value>"]`, an on/off mode's on block `[data-m]:not(:where([data-m="false"]))` and off block `[data-m="false"]`. Asserts (0,1,0). */
+export function modeSelector(core: Pick<Core, "modeAttributeName" | "kebab">, prefix: string, mode: string, value: Mode): string {
+  const attr = core.modeAttributeName(mode, { prefix });
+  return assertTokenSelector(value === true ? `[${attr}]:not(:where([${attr}="false"]))` : `[${attr}="${core.kebab(String(value))}"]`);
+}
+/** A binding's selector: the root with no attribute of the mode. Asserts (0,1,0). */
+export function bindingSelector(core: Pick<Core, "modeAttributeName">, prefix: string, mode: string): string {
+  return assertTokenSelector(`:root:not(:where([${core.modeAttributeName(mode, { prefix })}]))`);
+}
+/** The part rules of a model that hold `sets`, found once: a mode-prefixed utility family asks for each of its thousands of classes. */
+const SETTERS = new WeakMap<readonly Rule[], readonly Rule[]>();
+function settersOf(model: ThemeModel): readonly Rule[] {
+  const known = SETTERS.get(model.rules);
+  if (known !== undefined) return known;
+  const list = model.rules.filter((r) => r.owner.kind === "part" && r.sets !== undefined);
+  SETTERS.set(model.rules, list);
+  return list;
+}
+/**
+ * The selectors of the parts whose `sets` fixes `mode` to `value`, in rule order; `conditioned` picks the rules with a condition (printed after the unconditioned ones). A `within` read prints a list: it is split at its top-level commas and each item must be one selector at (0,1,0) (a comma inside `:where()` is fine).
+ */
+export function setsSelectors(model: ThemeModel, prefix: string, mode: string, value: Mode, conditioned: boolean): string[] {
+  const items = new Set<string>();
+  for (const r of settersOf(model)) {
+    const fixed = r.sets![mode];
+    if (fixed === undefined || String(fixed) !== String(value) || (Object.keys(r.condition).length > 0) !== conditioned) continue;
+    const printed = printPartRule(r, model.context, prefix);
+    // core refuses every condition on a `sets` that would print no selector or at-rules (state, mode, at, env, aria, data, has)
+    if (printed === undefined || printed.some((p) => p.wrappers.length > 0)) throw new Error(`a sets rule of ${r.source} printed no selector or at-rules: core lets only axis and within conditions through`);
+    for (const p of printed)
+      for (const item of selectorItems(p.selector)) {
+        const [a, b, c] = specificityOf(item);
+        if (a !== 0 || b !== 1 || c !== 0) throw new Error(`a sets selector prints at (0,1,0), and ${item} is (${a},${b},${c})`);
+        items.add(item);
+      }
+  }
+  return [...items];
+}
+
+/**
+ * The selectors of a utility rule (owner kind `utility`): its class (`owner.selector`), its own states, `data`, `aria` and direction in one `:where()` as a part's, its at-rules in `wrappers`, every item at (0,1,0).
+ * - a mode (`dark:`): below or on an element that carries the attribute's value, or a part whose `sets` fixes it: `:where([data-<prefix>-theme="dark"]) .x, .x:where([data-<prefix>-theme="dark"])`, two items for each.
+ *   A bound value is a second entry in its media query, on a root with no attribute of the mode. Every element that carries the value counts, not the nearest;
+ * - a group (`group-hover:`): `:where([data-<prefix>-group]:hover) .x`, below the marked element, never on it.
+ * A mode beside another mode or a group is `:where(<m>, <m> *)` on the class, so the elements may nest in any order.
+ */
+export function printUtilityRule(rule: Rule, model: ThemeModel, prefix: string): PrintedSelector[] {
+  const x = rule.owner.selector ?? bad(`selector on the utility rule ${rule.source}`);
+  const on = (base: string): PrintedSelector[] => printOn(rule, base, model.context, "", prefix);
+  const names = { modeAttributeName, kebab };
+  // one way per mode and source of its value (the attribute, the media query), multiplied
+  let ways: { modes: string[][]; media: string[] }[] = [{ modes: [], media: [] }];
+  for (const [mode, value] of Object.entries(rule.condition.mode ?? {})) {
+    const bound = boundBy(model.context.modes[mode] ?? bad(`the mode ${mode}`), value);
+    const carriers = [modeSelector(names, prefix, mode, value), ...setsSelectors(model, prefix, mode, value, false), ...setsSelectors(model, prefix, mode, value, true)];
+    ways = ways.flatMap((w) => [
+      { modes: [...w.modes, [...new Set(carriers)]], media: w.media },
+      ...(bound === undefined ? [] : [{ modes: [...w.modes, [bindingSelector(names, prefix, mode)]], media: [...w.media, `@media (${bound.feature}: ${bound.value})`] }]),
+    ]);
+  }
+  return ways.flatMap(({ modes, media }) => {
+    const alone = modes.length === 1 && rule.condition.within === undefined;
+    // each base prints the same halves in the same order
+    const printed = alone
+      ? modes[0]!.flatMap((m) => [on(x).map((p) => ({ ...p, selector: `:where(${m}) ${p.selector}` })), on(`${x}:where(${m})`)])
+      : [on(x + modes.map((ms) => `:where(${ms.flatMap((m) => [m, `${m} *`]).join(", ")})`).join(""))];
+    return printed[0]!.map((p, i) => ({
+      selector: printed.map((list) => list[i]!.selector).join(", "),
+      wrappers: p.wrappers[0] === HOVER_MEDIA ? [HOVER_MEDIA, ...media, ...p.wrappers.slice(1)] : [...media, ...p.wrappers],
+    }));
+  });
 }
 
 /** The anchor a structure owner's rules print on, from the owner's path (`layout.structures.columns.row`, `.stacks.bar`, `.container`): a local copy of core's rule (`core/names/structure.ts`; the adapter entry does not export it). A test holds it equal to the manifest's. */
@@ -394,10 +478,10 @@ export interface SelectorOptions {
 }
 
 /**
- * Returns the rule's selectors, each with its at-rules outermost first (`PrintedSelector[]`), the hover-media half first (it leads an `any` in canonical state order, the golden's); `undefined` for a rule
+ * Returns the rule's selectors, each with its at-rules outermost first (`PrintedSelector[]`), the hover-media half first (it leads an `any` in canonical state order, the golden's); `undefined` for a part or global rule
  * holding `mode` (it prints through variables). The CSS family's own `selector` helper, mirroring `layerOf(rule, model)`: a component part's selector (`printPartRule`: the part
  * class with its condition in one `:where()`, a `within` read plain or chained and nesting-safe per its `read` form) or a global rule's (`printGlobalRule`), with the context, the surface subjects
- * (`core.surfaceSubjects`) and the islands taken from the model, so `themeSurface` always lists every subject. A structural rule's (`printStructuralRule`: the anchor and its axis attributes). A mixin's rule has no selector (it prints folded into its parts, `compose`): it throws, as does `atomic`.
+ * (`core.surfaceSubjects`) and the islands taken from the model, so `themeSurface` always lists every subject. A structural rule's (`printStructuralRule`: the anchor and its axis attributes) and a utility rule's (`printUtilityRule`: its class, under its prefix's condition). A mixin's rule has no selector (it prints folded into its parts, `compose`): it throws, as does `atomic`.
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
  */
 export function selector(rule: Rule, model: ThemeModel, core: Pick<Core, "surfaceSubjects">, options: SelectorOptions): PrintedSelector[] | undefined {
@@ -405,7 +489,7 @@ export function selector(rule: Rule, model: ThemeModel, core: Pick<Core, "surfac
   if (strategy !== "composed") throw new Error(`strategy ${JSON.stringify(strategy)} is not printed yet: atomic arrives in a later release (M4.1); use "composed"`);
   const kind = rule.owner.kind;
   if (kind === "structural") return printStructuralRule(rule, model.context, prefix);
-  if (kind !== "part" && kind !== "global") throw new Error(`selector() prints part, global and structural rules; ${rule.source} is a ${kind} rule (it prints folded into the parts that use it, core.compose)`);
-  const out = kind === "part" ? printPartRule(rule, model.context, prefix) : printGlobalRule(rule, model.context, prefix, { subjects: core.surfaceSubjects(model), ...(options.root !== undefined && { root: options.root }) });
+  if (kind !== "part" && kind !== "global" && kind !== "utility") throw new Error(`selector() prints part, global, structural and utility rules; ${rule.source} is a ${kind} rule (it prints folded into the parts that use it, core.compose)`);
+  const out = kind === "utility" ? printUtilityRule(rule, model, prefix) : kind === "part" ? printPartRule(rule, model.context, prefix) : printGlobalRule(rule, model.context, prefix, { subjects: core.surfaceSubjects(model), ...(options.root !== undefined && { root: options.root }) });
   return out === undefined ? undefined : [...out].sort((a, b) => Number(b.wrappers[0] === HOVER_MEDIA) - Number(a.wrappers[0] === HOVER_MEDIA));
 }

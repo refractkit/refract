@@ -248,7 +248,7 @@ What builds, and is on [Components](components.md): `use`, which folds a mixin i
 <!-- level: advanced personas=5,6 -->
 ## The utilities key
 
-> **Not built yet:** Printing. The build makes a rule for every class the key asks for, and the CSS adapter does not print them yet (it will in a later 0.2 release): it leaves them out with one `build.not-yet` warning per instance. The [JSON adapter](../adapters/json.md) lists them. Mode prefixes (`modes`), `group-` prefixes, `keep` and `utilities.mixins` are not made yet either: each warns with `build.not-yet` (a family that lists a mode or `group-` prefix warns once and makes the rest). The key is checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, two classes with one name are `name.clash`, a bare mode value that is also another name of the prefixes is `name.clash`, a breakpoint, container size or mode name that reads as a prefix is `name.reserved`, and a `data-` or `aria-` prefix that a state holds, or `aria-x` beside `aria-x=true`, is `condition.one-spelling`.
+> **Not built yet:** Printing. The build makes a rule for every class the key asks for, and the CSS adapter does not print them yet (it will in a later 0.2 release): it leaves them out with one `build.not-yet` warning per instance. The [JSON adapter](../adapters/json.md) lists them. `keep` and `utilities.mixins` are not made yet either: each warns with `build.not-yet`. The key is checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, two classes with one name are `name.clash`, a bare mode value that is also another name of the prefixes is `name.clash`, a breakpoint, container size or mode name that reads as a prefix is `name.reserved`, and a `data-` or `aria-` prefix that a state holds, or `aria-x` beside `aria-x=true`, is `condition.one-spelling`.
 
 This is the form, as in `utilities: { spacing: true, colors: { states: ["hover"] } }`. The build makes each class of each family as a rule of the model, plain and under each prefix the family lists, and prints your tokens and parts as usual. An adapter of your own can read the rules today ([the contract](../adapters/custom/contract.md)): each has `owner.kind` `"utility"`, the class in `owner.name` and as a selector in `owner.selector`. An adapter whose capabilities say `utilities: false`, as the CSS adapter's do today, gets none of them, with a warning; an instance with `skip: ["utilities"]` gets none either, with a note, so list it to accept the gap.
 
@@ -270,6 +270,23 @@ What the key will hold:
 A class sits with the state of its prefix: `bg-ink` with the base rules, `hover:bg-ink` with the hover rules, after the parts of the same state. So a class beats the part in its own state and loses to the part's later states: `bg-ink` on a button replaces its background and keeps its hover, and `hover:bg-ink` replaces its hover and keeps its disabled look. A width, a container, `print` or a direction keeps the class with the base rules (`md:p-md`); a state comes later, so `hover:` beats `md:`, where Tailwind has `md:` beat `hover:`. The visitor's settings (`reduced-motion:`, `forced-colors:`, `more-contrast:`) come after every state.
 
 Two classes that tie (one state, and neither range inside the other) go shorthand first, then by name: in `class="p-md px-lg"`, `px-lg` keeps its inline padding whatever order you write them in, as in Tailwind. A narrower range comes later: `md:p-sm lg:p-lg` gives `p-lg` from `lg` up.
+
+### What a mode or group prefix matches
+
+These two prefixes read an element around the class, for markup you write by hand. The table is what an adapter prints for them (the CSS adapter's sheet does not have them yet); `acme` is the theme prefix.
+
+| Prefix | The class holds |
+| --- | --- |
+| `dark:` | on or below an element with `data-acme-theme="dark"`, and on or below a part whose [`sets`](modes.md) fixes that value (a `sets` under a condition only while its condition holds) |
+| `dark:`, a mode bound to the visitor's setting | also under that setting's media query, while the root element has no `data-acme-theme`: an attribute on the root always wins over the setting |
+| `size=md:`, a mode with no binding | under the attribute and `sets` only |
+| `group-hover:`, `group-busy:` | below an element you mark with `data-acme-group`, while that element is in the state. `group-hover:` prints in the hover media query, as `hover:` does |
+| `group-data-state=open:`, `group-aria-sort=ascending:` | below a marked element that has the attribute |
+
+- **Any element around the class counts, not the nearest.** Inside a `light` section of a `dark` page both `dark:` and `light:` hold, and so for two marked groups, one in the other.
+- **A mode's default value needs the attribute.** `light:` holds where `data-acme-theme="light"` is written, not on a page with no attribute. Write the plain class for the default and `dark:` for the change.
+- **A colour written as a pair needs no `dark:`.** With `surface: ["#ffffff", "#0b1020"]`, `bg-surface` is already light and dark. `dark:` is for a value the token does not change by itself, such as `dark:bg-brand-900`.
+- **A group's own element does not match**, only what is below it. The mark is an attribute with no value, `<a data-acme-group>`; it is not a component's part, so a part named `group` is something else.
 
 ### The catalogue is the contract
 

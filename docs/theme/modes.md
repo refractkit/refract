@@ -609,7 +609,7 @@ theme.ts: error[build.mode-scheme-twice] modes.tone.scheme: modes "time" and "to
 
 A mode named `theme` beside it is refused too (`name.reserved`).
 
-> **Not built yet:** Mode prefixes on utilities, `utilities: { colors: { modes: ["dark"] } }`: the build warns and skips the `utilities` key.
+> **Not built yet:** printing the `utilities` key's classes, mode prefixes (`utilities: { colors: { modes: ["dark"] } }`) included: the build makes them, and the CSS adapter leaves them out with a warning ([what `dark:` matches](utilities.md#what-a-mode-or-group-prefix-matches)).
 
 ## Common mistakes
 

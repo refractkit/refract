@@ -29,6 +29,33 @@ describe("utility rules in theme.json", () => {
     expect(all.sort((a, b) => (a["order"] as number) - (b["order"] as number)).map((x) => x["name"])).toEqual(model.map((x) => x.owner.name));
   });
 
+  it("a mode and a group prefix print their conditions, with the group's data; the file validates, and a part's within takes no other key", async () => {
+    const { r, doc } = await run({ breakpoints: { md: 768 }, modes: { size: ["sm", "md"], dense: [true] }, colors: { ink: ["#0e1117", "#f3f4f6"] }, utilities: { colors: { states: ["group-hover", "group-data-state=open", "group-data-pinned"], modes: ["dark", "size=md", "dense"] } } });
+    expect(r.messages.filter((m) => m.level !== "note")).toEqual([]);
+    expect(validateSchema(schema, doc)).toEqual([]);
+    const rules = doc["rules"]["utilities.colors"]["rules"] as R[];
+    const of = (n: string) => { const x = rules.find((y) => y["name"] === `df-${n}:bg-ink`)!; return [x["key"], x["condition"], x["band"]]; };
+    expect(of("dark")).toEqual(["mode.theme=dark", { mode: { theme: "dark" } }, "base"]);
+    expect(of("size=md")).toEqual(["mode.size=md", { mode: { size: "md" } }, "base"]);
+    expect(of("dense")).toEqual(["mode.dense", { mode: { dense: true } }, "base"]);
+    expect(of("group-hover")).toEqual(["group-hover", { within: { part: "group", state: { all: ["hover"] } } }, "interactive"]);
+    expect(of("group-data-state=open")).toEqual(["group-data-state=open", { within: { part: "group", data: { state: "open" } } }, "base"]);
+    expect(of("group-data-pinned")).toEqual(["group-data-pinned", { within: { part: "group", data: { pinned: "" } } }, "base"]);
+    const wrong = structuredClone(doc);
+    (wrong["rules"]["utilities.colors"]["rules"] as R[]).find((x) => x["condition"]["within"])!["condition"]["within"]["mark"] = "x";
+    expect(validateSchema(schema, wrong).length).toBeGreaterThan(0);
+  });
+
+  it.each(["07-attribute-and-group-forms", "10-modes", "12-stacked-prefixes-and-keep", "14-brands-and-child-themes"])("the example %s validates, and says nothing of prefixes that are not built", async (name) => {
+    const mod = (await import(new URL(`../../refract/test/fixtures/utilities/${name}.ts`, import.meta.url).href)) as Record<string, R>;
+    for (const theme of Object.values(mod)) {
+      const { r, doc } = await run(structuredClone(theme));
+      expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+      expect(r.messages.filter((m) => m.code === "build.not-yet" && m.path !== "utilities.keep")).toEqual([]);
+      expect(validateSchema(schema, doc)).toEqual([]);
+    }
+  });
+
   it("the schema refuses an unknown owner kind and a selector that is no text", async () => {
     const { doc } = await run({ layout: { spacing: { md: 16 } }, utilities: { spacing: true } });
     const kind = structuredClone(doc);

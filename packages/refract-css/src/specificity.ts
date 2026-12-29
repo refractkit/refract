@@ -45,7 +45,8 @@ export function specificityOf(selector: string): Specificity {
 }
 
 function one(selector: string): Specificity {
-  let s = selector.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');
+  // an escaped character is part of its name (`.df-dark\:bg-ink` is one class), so it goes first
+  let s = selector.replace(/\\(?:[\da-f]{1,6}\s?|.)/gi, "x").replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');
   s = withoutWhere(s);
   for (let prev = ""; prev !== s; ) {
     prev = s;

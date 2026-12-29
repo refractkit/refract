@@ -73,10 +73,11 @@ export function placeOf(c: Condition, context: Context): Place {
     if (!s) return;
     for (const x of [...(s.state?.all ?? []), ...(s.state?.any ?? [])]) take(rank(x));
     aria(s.aria as Readonly<Record<string, string>> | undefined);
+    // a condition's own `data`, and a utility group's
+    if (Object.keys((s as Within).data ?? {}).length > 0) take(BASE_LAST(states));
     subject((s as Within).has);
   };
   subject(c);
-  if (c.data && Object.keys(c.data).length > 0) take(BASE_LAST(states));
   subject(c.has);
   subject(c.within);
   const layer = isA11yEnv(c) ? 1 : 0;

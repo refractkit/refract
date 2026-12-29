@@ -1085,9 +1085,8 @@ const rulesStage: StageFn = (s) => {
     }
   }
   // the utilities (ADR 0007 decision 6): one rule per class, after every other rule, ranked among themselves (M2.5.T1.S3)
-  const utility = named === undefined ? { rules: [], later: [] } : utilityRules(u, named.names, catalogue, s.context!, s.config?.prefix ?? "");
-  emit(s, utility.later.map((f) => notYetKey(NOT_YET_UTILITY.prefixes, `utilities.${f}`)));
-  s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules, ...globalVaried.rules, ...utility.rules] };
+  const utility = named === undefined ? [] : utilityRules(u, named.names, catalogue, s.context!, s.config?.prefix ?? "");
+  s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules, ...globalVaried.rules, ...utility] };
   return "stub";
 };
 

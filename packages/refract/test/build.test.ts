@@ -636,8 +636,8 @@ describe("the examples (build-config, child-themes, brands, states)", () => {
     },
     "build-config/05-utilities-and-content.ts": { says: ["`content` is a config key"], cases: [["default", [COUNT, "warning[build.not-yet] utilities.keep"]]] }, // utilities build since M2.5.T1.S3; keep waits for the content scan
     "states/05-data-aria-and-class-forms.ts": { says: ["stale"], cases: [["default", [COUNT]]] }, // `stale: 0.6` is a token, not a misspelt `scale`
-    "states/11-beast-mode.ts": { says: ["stale"], cases: [["default", [COUNT, "warning[build.not-yet] utilities.colors"]]] }, // the group- prefixes wait for M2.5.T1.S4; the rest of colors builds
-    "states/09-utilities-and-globals.ts": { says: ["utilities"], cases: [["default", [COUNT, "warning[build.not-yet] utilities.colors"]]] }, // the group- prefixes wait for M2.5.T1.S4; the rest of colors builds
+    "states/11-beast-mode.ts": { says: ["stale"], cases: [["default", [COUNT]]] }, // the group- prefixes build since M2.5.T1.S4
+    "states/09-utilities-and-globals.ts": { says: ["utilities"], cases: [["default", [COUNT]]] },
     "states/10-brands-and-child-themes.ts": { says: ["highlighted"], cases: [["default", [COUNT]], ["child", ["note[merge.additions] ", COUNT, "note[merge.removed-condition] components.option.states.highlighted"]]] },
     "child-themes/07-scoped-and-unscoped.ts": { says: ["`presets`"], cases: [["default", ["warning[build.not-yet] presets.radix", COUNT]], ["rebuilt", [COUNT]]] }, // S16: card's tone=brand has its own hover since step 158 (ADR 0004 d2)
   };

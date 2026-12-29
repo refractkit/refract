@@ -1026,7 +1026,12 @@
       "additionalProperties": false,
       "properties": {
         "part": {
-          "type": "string"
+          "type": "string",
+          "description": "The ancestor part (`card.root`); `group` on a utility rule: an ancestor marked `data-<prefix>-group`."
+        },
+        "data": {
+          "$ref": "#/$defs/stringMap",
+          "description": "The `data-` attributes a utility's group reads, name to value (an empty value: the attribute is present)."
         },
         "state": {
           "$ref": "#/$defs/stateSet"

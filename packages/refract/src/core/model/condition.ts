@@ -103,8 +103,9 @@ function canonSubject(path: string, s: Subject, o: CanonicalOptions, extra: read
   return out;
 }
 function canonWithin(path: string, w: Within, o: CanonicalOptions): Within {
-  const base = canonSubject(path, { ...w, part: w.part }, o, ["has", "depth", "disabled"]);
+  const base = canonSubject(path, { ...w, part: w.part }, o, ["data", "has", "depth", "disabled"]);
   const out: Mut<Within> = { ...base, part: base.part ?? qualify(w.part, o) };
+  if (w.data) out.data = canonStrings(w.data);
   if (w.has) {
     const h = canonSubject(`${path}.has`, w.has, o);
     if (nonEmpty(h)) out.has = h;
@@ -301,6 +302,8 @@ export interface TextOptions {
   readonly rank?: (state: string) => number;
   /** The axes registry: an on/off axis (`values: [true]`) prints its name alone (`elevated`); without it every axis prints `name=value`. */
   readonly axes?: Readonly<Record<string, Readonly<Record<string, { readonly values: readonly unknown[] }>>>>;
+  /** A utility's condition: its `within` is the group, written as its prefix (`group-hover`), never as a part read. */
+  readonly utility?: boolean;
 }
 /**
  * A condition as its C13 short string, keys in C10 order joined by `:` (`kind=soft:hover`, `within(root/hover)`, `md-to-lg`,
@@ -319,8 +322,12 @@ export function conditionText(c: Condition, o: TextOptions = {}): string {
     return v !== undefined && v.length === 1 && v[0] === true;
   };
   const axisTerms = (m: Subject["axis"], comp: string | undefined) => pairs(m, (k, v) => (onOff(comp, k) && String(v) === "true" ? k : `${k}=${v}`));
-  const subject = (s: Subject): string[] => [
+  const attrs = (s: Pick<Condition, "data" | "aria">): string[] => [
+    ...pairs(s.data, (k, v) => (v === "" || v === true ? `data-${k}` : `data-${k}=${v}`)),
     ...pairs(s.aria, (k, v) => (v === "true" ? `aria-${k}` : `aria-${k}=${v}`)),
+  ];
+  const subject = (s: Subject): string[] => [
+    ...attrs(s),
     ...axisTerms(s.axis, s.part?.includes(".") ? s.part.split(".")[0] : o.component),
     ...states(s.state),
     ...((s as Within).has ? [`has(${inner((s as Within).has!)})`] : []),
@@ -334,14 +341,14 @@ export function conditionText(c: Condition, o: TextOptions = {}): string {
   const terms: string[] = [
     ...(c.at ? [rangeText(c.at)] : []),
     ...Object.keys(c.container ?? {}).sort().map((n) => `@${n}/${rangeText(c.container![n]!)}`),
-    ...pairs(c.data as Readonly<Record<string, string | true>> | undefined, (k, v) => (v === "" || v === true ? `data-${k}` : `data-${k}=${v}`)),
-    ...pairs(c.aria, (k, v) => (v === "true" ? `aria-${k}` : `aria-${k}=${v}`)),
+    ...attrs(c),
     ...axisTerms(c.axis, o.component),
     ...pairs(c.mode as Readonly<Record<string, string | true>> | undefined, (k, v) => (v === true ? `mode.${k}` : `mode.${k}=${v}`)),
+    ...(o.utility && c.within ? subject(c.within).map((t) => `group-${t}`) : []),
     ...states(c.state),
     ...(c.env ?? []).map((e) => (typeof e === "string" ? e : e.dir)),
     ...(c.has ? [`has(${inner(c.has)})`] : []),
-    ...(c.within ? [`within(${inner(c.within)})`] : []),
+    ...(!o.utility && c.within ? [`within(${inner(c.within)})`] : []),
   ];
   const text = terms.join(":");
   return c.pseudo !== undefined ? `${text}::${c.pseudo}` : text || "base";

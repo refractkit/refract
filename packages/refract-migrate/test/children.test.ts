@@ -329,12 +329,12 @@ describe("4. utilities (Q1233)", () => {
     expect(r.items.some((i) => i.kind === "utility" && i.entries.some((e) => e.includes("text: 0.1 made only ink, muted; 0.2 also makes every other token of the scale")))).toBe(true);
   });
 
-  it("the written theme builds; the build's not-yet warning for a utility prefix is a check line of the report, and the names carry the real prefix", () => {
+  it("the written theme builds, its mode and group prefixes with it (no not-yet line for them), and the names carry the real prefix", () => {
     const dir = project(["utilities.json"]);
     const out = run(dir, "utilities.json");
     ok(out);
     const its = itemsOf(out.stdout);
-    expect(its).toContainEqual(expect.objectContaining({ kind: "check", path: "utilities.spacing", what: expect.stringContaining("mode and group- prefixes on utilities is not supported yet") }));
+    expect(its.filter((i) => i.kind === "check" && i.path?.startsWith("utilities.") && /prefixes|not supported yet/.test(i.what))).toEqual([]);
     const names = its.find((i) => i.kind === "utility" && i.path === "utilities" && i.what.includes("named another way"))!;
     // the rule is told once, with the real prefixes, and each category's names after it
     expect(names.entries.some((e) => e.startsWith("spacing: ") && e.includes("padding-<token> → p-<token>") && e.endsWith("(each as dt-utilities-<name> → acme-<new name>)"))).toBe(true);

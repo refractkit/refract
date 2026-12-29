@@ -654,10 +654,11 @@ function cutSubject<S extends Subject>(a: S | undefined, b: S | undefined): S | 
   if (state === "drop") return "drop";
   const aria = cutMap(a.aria, b.aria, false);
   const axis = cutMap(a.axis, b.axis, false);
-  if (aria === "drop" || axis === "drop") return "drop";
-  const r: Record<string, unknown> = { ...(a as Record<string, unknown>), ...(b as Record<string, unknown>), ...(state && { state }), ...(aria && { aria }), ...(axis && { axis }) };
   const wa = a as Partial<Within>;
   const wb = b as Partial<Within>;
+  const data = cutMap(wa.data, wb.data, true);
+  if (aria === "drop" || axis === "drop" || data === "drop") return "drop";
+  const r: Record<string, unknown> = { ...(a as Record<string, unknown>), ...(b as Record<string, unknown>), ...(state && { state }), ...(aria && { aria }), ...(axis && { axis }), ...(data && { data }) };
   if (wa.depth !== undefined) r["depth"] = wa.depth; // the use site's depth wins over the mixin's (Q875)
   if (wa.has || wb.has) {
     const has = cutSubject(wa.has, wb.has);

@@ -32,7 +32,7 @@ export function keyTuple(e: Pick<Placed, "condition" | "place">): readonly numbe
 /** Key 4 of the tuple: each state of `all` and `any`, each map entry, each env item, `at`, `pseudo`; inside a subject also `part` and `within.disabled`; never `depth`. */
 function countOf(c: Condition): number {
   const subject = (s: Subject | undefined): number =>
-    !s ? 0 : (s.part !== undefined ? 1 : 0) + (s.state?.all?.length ?? 0) + (s.state?.any?.length ?? 0) + Object.keys(s.aria ?? {}).length + Object.keys(s.axis ?? {}).length + ((s as Within).disabled ? 1 : 0) + subject((s as Within).has);
+    !s ? 0 : (s.part !== undefined ? 1 : 0) + (s.state?.all?.length ?? 0) + (s.state?.any?.length ?? 0) + Object.keys(s.aria ?? {}).length + Object.keys(s.axis ?? {}).length + ((s as Within).disabled ? 1 : 0) + Object.keys((s as Within).data ?? {}).length + subject((s as Within).has);
   return (
     (c.state?.all?.length ?? 0) + (c.state?.any?.length ?? 0) +
     (["aria", "data", "axis", "mode", "container"] as const).reduce((n, k) => n + Object.keys(c[k] ?? {}).length, 0) +
@@ -549,4 +549,4 @@ export function readForm(w: Within, ownerPath: string, parts: readonly PlacedPar
 }
 
 /** A rule's short condition string, for messages (C13). */
-export const ruleText = (r: Rule, context: Context): string => conditionText(r.condition, textOptions(context, r.owner.kind === "part" ? r.owner.path.slice("components.".length) : undefined));
+export const ruleText = (r: Rule, context: Context): string => conditionText(r.condition, { ...textOptions(context, r.owner.kind === "part" ? r.owner.path.slice("components.".length) : undefined), utility: r.owner.kind === "utility" });

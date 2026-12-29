@@ -3,12 +3,15 @@
 // value. The number rule is the interface's: a length is kept in px and printed in its slot's unit (`entry.unit`, `model.context.rootSize`), a time is ms, a colour is `core.spell(…, "oklch")`.
 import type { Core, EntryValue, Expr, ModeInfo, ThemeModel, Token, ValueEntry, WhenValue } from "@refractkit/core/adapter";
 import { exprText, literalText, NoForm } from "./expression.js";
-import { printPartRule, windowText } from "./selectors.js";
+import { bindingSelector, boundBy, modeSelector, setsSelectors, windowText } from "./selectors.js";
+import type { Mode } from "./selectors.js";
 import { emitFor, oneLine } from "./emit.js";
 import type { Emit } from "./emit.js";
 import { keyframesBlock, STRUCTURED_KINDS, structuredText } from "./structured.js";
-import { assertTokenSelector, selectorItems, specificityOf } from "./specificity.js";
+import { assertTokenSelector } from "./specificity.js";
 import type { Names } from "./expression.js";
+
+export { bindingSelector, modeSelector };
 
 const digits = (n: number): string => {
   const s = String(n);
@@ -172,15 +175,12 @@ export interface Block {
   notYet: { entry: ValueEntry; why: string; noForm: boolean }[];
 }
 
-type Mode = string | boolean;
 export type Combo = Readonly<Record<string, Mode>>;
 export interface ModeRef {
   name: string;
   info: ModeInfo;
 }
 
-/** The query a mode value is bound to: a named value's `bind` entry, an on/off mode's `bind` for `true` (on while the query holds and no attribute is set). */
-const boundBy = (info: ModeInfo, value: Mode): { feature: string; value: string } | undefined => (info.kind === "values" ? (typeof value === "string" ? info.bind?.[value] : undefined) : value === true ? info.bind : undefined);
 /** A mode's values in the order a block list uses: the default first, the rest in registry order (the padding ladder's order); an on/off mode is off, then on. */
 const blockValues = (info: ModeInfo): Mode[] => (info.kind === "values" ? [info.default, ...info.values.filter((v) => v !== info.default)] : [false, true]);
 /** A mode's values in registry order, for toggle lines and toggle expressions; an on/off mode is `on`, `off`. */
@@ -189,16 +189,6 @@ export const defaultOf = (info: ModeInfo): Mode => (info.kind === "values" ? inf
 /** The word a mode value is in a toggle variable: kebab, and an on/off mode's `on` / `off`. */
 const wordOf = (v: Mode): string => (v === true ? "on" : v === false ? "off" : v);
 
-
-/** The selector of one mode value's block: `[data-<prefix>-<mode>="<value>"]`, an on/off mode's on block `[data-m]:not(:where([data-m="false"]))` and off block `[data-m="false"]`. Asserts (0,1,0). */
-export function modeSelector(core: Core, prefix: string, mode: string, value: Mode): string {
-  const attr = core.modeAttributeName(mode, { prefix });
-  return assertTokenSelector(value === true ? `[${attr}]:not(:where([${attr}="false"]))` : `[${attr}="${core.kebab(String(value))}"]`);
-}
-/** A binding's selector: the root with no attribute of the mode. Asserts (0,1,0). */
-export function bindingSelector(core: Core, prefix: string, mode: string): string {
-  return assertTokenSelector(`:root:not(:where([${core.modeAttributeName(mode, { prefix })}]))`);
-}
 
 /**
  * A toggle expression over `rest` (modes in registry order, the first outermost) with the other modes fixed by `combo`: `var(--B-v1, X) var(--B-v2, Y) …`, `leaf` giving the
@@ -482,27 +472,6 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   }
   const selectors: Block["selectors"] = [];
   const setsPrinted: Block["sets"] = [];
-  /**
-   * The selectors of the parts whose `sets` fixes `mode` to `value`, in rule order; `conditioned` picks the rules with a condition (printed after the unconditioned ones). A `within` read prints a list: it is split at its top-level commas and each item must be one selector at (0,1,0) (a comma inside `:where()` is fine).
-   */
-  const setters = (mode: ModeRef, value: Mode, conditioned: boolean): string[] => {
-    const items = new Set<string>();
-    for (const r of model.rules) {
-      if (r.owner.kind !== "part" || r.sets === undefined) continue;
-      const fixed = r.sets[mode.name];
-      if (fixed === undefined || String(fixed) !== String(value) || (Object.keys(r.condition).length > 0) !== conditioned) continue;
-      const printed = printPartRule(r, model.context, prefix);
-      // core refuses every condition on a `sets` that would print no selector or at-rules (state, mode, at, env, aria, data, has)
-      if (printed === undefined || printed.some((p) => p.wrappers.length > 0)) throw new Error(`a sets rule of ${r.source} printed no selector or at-rules: core lets only axis and within conditions through`);
-      for (const p of printed)
-        for (const item of selectorItems(p.selector)) {
-          const [a, b, c] = specificityOf(item);
-          if (a !== 0 || b !== 1 || c !== 0) throw new Error(`a sets selector prints at (0,1,0), and ${item} is (${a},${b},${c})`);
-          items.add(item);
-        }
-    }
-    return [...items];
-  };
   for (const mode of ordered) {
     // a brand's configured selector (one class or one attribute, (0,1,0)) is its own rule repeating the brand block's declarations, so the brand applies without its attribute. Equal specificity: the later rule wins, so every
     // selector rule comes before the first block of the mode and the brand attribute on the same element wins over a class (Q804). They are in the mode's `sets` position, before the part `sets` rules (a part never fixes the brand: `sets: { brand }` is an unknown mode).
@@ -519,7 +488,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     // the unconditioned rules first, then the conditioned ones, so a part's axis or within `sets` beats its own base `sets` (Q889; two conditioned `sets` that can both hold are core's error)
     for (const conditioned of [false, true])
       for (const value of blockValues(mode.info)) {
-        const list = setters(mode, value, conditioned);
+        const list = setsSelectors(model, prefix, mode.name, value, conditioned);
         if (list.length === 0) continue;
         const decls = valueDecls(mode, value);
         if (decls.length === 0) continue;
@@ -580,7 +549,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
         }
       for (const conditioned of [false, true])
         for (const value of blockValues(mode.info)) {
-          const list = setters(mode, value, conditioned);
+          const list = setsSelectors(model, prefix, mode.name, value, conditioned);
           const d = declsOf(mode, value);
           if (list.length > 0 && d.length > 0) items.push({ sel: list, decls: d });
         }

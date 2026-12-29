@@ -1,6 +1,6 @@
 // Utilities as rules (ADR 0007 decisions 1, 4, 6; ADR 0002 decision 13; ADR 0004 decision 7; M2.5.T1.S3): each class a family prints, plain and under each prefix it lists, becomes one
-// `Rule` owned by `{ kind: "utility" }`, its condition in the fields a part's rule of that condition gets, placed and ranked by the comparator parts use. Mode and `group-` prefixes are
-// M2.5.T1.S4's: a family that lists one is returned in `later` and builds the rest. Prefixes are not stacked here (a stacked class needs the content scan or `keep`, M2.5.T4).
+// `Rule` owned by `{ kind: "utility" }`, its condition in the fields a part's rule of that condition gets, placed and ranked by the comparator parts use. A mode
+// prefix is the plain `mode` condition (a printer reads `bind` from the context), a `group-` prefix a `within` of the reserved part `group` (M2.5.T1.S4). Prefixes are not stacked here (a stacked class needs the content scan or `keep`, M2.5.T4).
 import type { CatalogueData } from "../catalogue-data.js";
 import { STARTER_SETTINGS, utilityClass } from "../names/utility.js";
 import type { UtilityNameEntry } from "../names/utility.js";
@@ -11,7 +11,7 @@ import { descendants, isLeaf } from "./longhands.js";
 import { keyTuple, orderContextOf, refine } from "./order.js";
 import { placeOf } from "./places.js";
 import { cssExpr } from "./tokens.js";
-import { BANDS } from "./types.js";
+import { BANDS, GROUP_PART } from "./types.js";
 import type { Condition, Context, Declaration, Expr, Rule } from "./types.js";
 
 type Dict = Record<string, unknown>;
@@ -28,10 +28,9 @@ interface Prefix {
   readonly source: string;
 }
 
-/** The prefixes of one family (plain first), and whether it lists a mode or `group-` prefix. */
-function prefixesOf(f: Dict, context: Context, at: string): { list: Prefix[]; later: boolean } {
+/** The prefixes of one family, plain first. */
+function prefixesOf(f: Dict, context: Context, at: string): Prefix[] {
   const list: Prefix[] = [{ condition: {}, pre: {}, source: at }];
-  let later = ((f["modes"] as unknown[] | undefined)?.length ?? 0) > 0;
   // `utilities: true` has no family path: its rules point at `utilities`
   const src = (s: string): string => (at === "utilities" ? at : at + s);
   // an entry listed twice (or in two spellings of one condition) makes its classes once
@@ -41,12 +40,26 @@ function prefixesOf(f: Dict, context: Context, at: string): { list: Prefix[]; la
   };
   ((f["states"] as string[] | undefined) ?? []).forEach((v, i) => {
     const source = `.states[${i}]`;
-    if (v.startsWith("group-")) later = true;
-    else if (/^(data|aria)-/.test(v)) {
-      const kind = v.slice(0, 4) as "data" | "aria";
-      const [k, x] = attr(v.slice(5));
-      add({ [kind]: { [k]: x === true ? (kind === "data" ? "" : "true") : x } }, { [kind]: { [k]: x } }, source);
-    } else add({ state: { all: [v] } }, { state: [v] }, source);
+    const group = v.startsWith("group-");
+    const s = group ? v.slice(6) : v;
+    let c: Condition = { state: { all: [s] } };
+    let pre: UtilityConditions = { state: [s] };
+    if (/^(data|aria)-/.test(s)) {
+      const kind = s.slice(0, 4) as "data" | "aria";
+      const [k, x] = attr(s.slice(5));
+      c = { [kind]: { [k]: x === true ? (kind === "data" ? "" : "true") : x } };
+      pre = { [kind]: { [k]: x } };
+    }
+    if (group) add({ within: { part: GROUP_PART, ...c } }, { group: pre }, source);
+    else add(c, pre, source);
+  });
+  ((f["modes"] as string[] | undefined) ?? []).forEach((v, i) => {
+    // `name=value`, or the value alone (an on/off mode: its name); a name no mode has is the reference pass's error
+    const [m, x] = attr(v);
+    const found = Object.entries(context.modes).find(([n, info]) => (info.kind === "onOff" ? n === m : x === true ? info.values.includes(v) : n === m));
+    if (found === undefined) return;
+    const mode = { [found[0]]: found[1].kind === "onOff" || (x === true ? v : x) };
+    add({ mode }, { mode }, `.modes[${i}]`);
   });
   ((f["env"] as string[] | undefined) ?? []).forEach((v, i) => {
     const dir = v === "rtl" || v === "ltr";
@@ -60,7 +73,7 @@ function prefixesOf(f: Dict, context: Context, at: string): { list: Prefix[]; la
     const [c, z] = v.split("/") as [string, string];
     add({ container: { [c]: { min: z } } }, { container: { [c]: { min: z } } }, cs === true ? ".containers" : `.containers[${i}]`);
   });
-  return { list, later };
+  return list;
 }
 
 /** The declarations of one class: each property its row sets reads the token (`var(--…)`; a negative `calc(-1 * …)`, a CSS function around it) or the keyword's value, read as a part's `css` value is (`100%` a length), then the row's `implies`. */
@@ -122,12 +135,11 @@ export function mergeBuckets<T extends Ranked>(buckets: readonly Bucket<T>[]): T
 /**
  * The utility rules of a theme's `utilities` (`true` or family → `true` | settings): `names` is `utilityNames`' list (the value names each family prints); every name becomes one rule
  * plain and one per prefix its family lists. Ordered as `Owner.kind: "utility"` says: the parts' key tuple (a tier per tuple), its in-tier refinements, then
- * shorthand before longhand, then the name. `later`: the families that list a mode or `group-` prefix (not built yet: their other prefixes build).
+ * shorthand before longhand, then the name.
  */
-export function utilityRules(utilities: unknown, names: readonly UtilityNameEntry[], catalogue: CatalogueData, context: Context, prefix: string): { rules: Rule[]; later: string[] } {
+export function utilityRules(utilities: unknown, names: readonly UtilityNameEntry[], catalogue: CatalogueData, context: Context, prefix: string): Rule[] {
   const ns = prefixNamespace(context);
   const o = orderContextOf(context);
-  const later: string[] = [];
   const families: [string, Dict, string][] =
     utilities === true
       ? catalogue.starter.map((f) => [f, (STARTER_SETTINGS[f] ?? {}) as Dict, "utilities"])
@@ -136,9 +148,7 @@ export function utilityRules(utilities: unknown, names: readonly UtilityNameEntr
   interface B extends Bucket<U> { condition: Condition; tuple: readonly number[] }
   const buckets = new Map<string, B>();
   for (const [family, f, at] of families) {
-    const { list, later: l } = prefixesOf(f, context, at);
-    if (l) later.push(family);
-    for (const p of list) {
+    for (const p of prefixesOf(f, context, at)) {
       const pre = conditionPrefix(p.pre, ns);
       // a prefix with no name (an unknown state, a member written as an attribute) is the reference pass's or the prefix check's error: nothing to build
       if (typeof pre !== "string") continue;
@@ -169,5 +179,5 @@ export function utilityRules(utilities: unknown, names: readonly UtilityNameEntr
     for (const u of mergeBuckets<U>(same)) rules.push({ ...u.rule, order: rules.length, tier });
     tier++;
   }
-  return { rules, later };
+  return rules;
 }

@@ -35,9 +35,8 @@ export const NOT_YET_ADAPTERS: Readonly<Record<string, NotYet>> = {
   swift: { feature: "the swift adapter", milestone: "M4.3", outside02: true },
   kotlin: { feature: "the kotlin adapter", milestone: "M4.3", outside02: true },
 };
-/** The parts of `utilities` not built yet: a warning per family (`prefixes`) or at the key (`utilities.mixins`, `utilities.keep`). */
-export const NOT_YET_UTILITY: Readonly<Record<"prefixes" | "mixins" | "keep", NotYet>> = {
-  prefixes: { feature: "mode and group- prefixes on utilities", milestone: "M2.5.T1.S4" },
+/** The parts of `utilities` not built yet: a warning at the key (`utilities.mixins`, `utilities.keep`). */
+export const NOT_YET_UTILITY: Readonly<Record<"mixins" | "keep", NotYet>> = {
   mixins: { feature: "mixins as utility classes (utilities.mixins)", milestone: "M2.5" },
   keep: { feature: "keep (until the content scan, every listed class prints)", milestone: "M2.5.T4" },
 };

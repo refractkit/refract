@@ -8,7 +8,8 @@ import { golden } from "@theme-registry/theme-fixtures";
 import { defineAdapter, FIRST_PARTY_KINDS, isA11yEnv } from "../src/adapter";
 import type { Rule, ThemeModel } from "../src/adapter";
 import { build } from "../src/build";
-import { conditionKey } from "../src/core/model/condition";
+import { canonicalize, conditionKey, parseIf } from "../src/core/model/condition";
+import { canBothMatch } from "../src/core/model/overlap";
 import { mergeBuckets } from "../src/core/model/utilities";
 import type { Bucket } from "../src/core/model/utilities";
 import { ref } from "../src/index";
@@ -265,7 +266,7 @@ describe("2b. ties of the other shorthands, and the merge of the conditions", ()
 });
 
 describe("3. what is built and what is not yet", () => {
-  it("utilities gives no build.not-yet; mode and group- prefixes give one per family and the rest builds; keep and mixins warn at their keys", async () => {
+  it("utilities gives no build.not-yet, mode and group- prefixes included; keep and mixins warn at their keys", async () => {
     const r = await build(
       {
         breakpoints: { md: 768 },
@@ -277,13 +278,12 @@ describe("3. what is built and what is not yet", () => {
       NONE,
     );
     expect(errors(r)).toEqual([]);
-    expect(notYet(r)).toEqual(["utilities.colors", "utilities.spacing", "utilities.mixins", "utilities.keep"]); // document order
-    const m = r.messages.find((x) => x.path === "utilities.colors")!;
-    expect([m.level, m.problem]).toEqual(["warning", "mode and group- prefixes on utilities is not supported yet (arrives in a later 0.2 release)"]);
+    expect(notYet(r)).toEqual(["utilities.mixins", "utilities.keep"]); // document order
     const u = byName(r.model);
     expect(u("hover:bg-ink").band).toBe("interactive");
     expect(u("md:p-md").condition).toEqual({ at: { min: "md" } });
-    expect(utilityRules(r.model).some((x) => /size|group/.test(x.owner.name!))).toBe(false);
+    // `sm` and `lg` are no breakpoints here: the value alone is the prefix
+    expect(["group-hover:bg-ink", "sm:bg-ink", "lg:p-md"].map((n) => u(n).source)).toEqual(["utilities.colors.states[1]", "utilities.colors.modes[0]", "utilities.spacing.modes[0]"]);
     const plain = await build({ colors: COLORS, utilities: true }, NONE);
     expect(notYet(plain)).toEqual([]);
   });
@@ -344,6 +344,75 @@ describe("4. an adapter that prints no utilities", () => {
   });
 });
 
+describe("4b. mode and group- prefixes", () => {
+  const T = (utilities: R, more: R = {}): R => ({ colors: { ...COLORS, surface: ["#ffffff", "#0b1020"] }, layout: { spacing: SPACING }, modes: { size: ["sm", "md"], dense: [true] }, breakpoints: { md: 768 }, utilities, ...more });
+  it("a mode entry is the plain mode condition, in the parts' band and order; a value that is also a breakpoint keeps name=value; an on/off mode is true", async () => {
+    const r = await build(T({ colors: { modes: ["dark"], states: ["hover"], at: ["md"] }, spacing: { modes: ["size=sm", "size=md", "dense", "sm"] } }), NONE);
+    expect(errors(r)).toEqual([]);
+    const u = byName(r.model);
+    const dark = u("dark:bg-surface");
+    expect([dark.condition, dark.band, dark.source, dark.owner.selector, "read" in dark]).toEqual([{ mode: { theme: "dark" } }, "base", "utilities.colors.modes[0]", ".df-dark\\:bg-surface", false]);
+    expect(u("size=md:p-md").condition).toEqual({ mode: { size: "md" } });
+    expect(u("dense:p-md").condition).toEqual({ mode: { dense: true } });
+    // `size=sm` and `sm` are one condition: one class
+    expect(utilityRules(r.model).filter((x) => x.owner.name === "df-sm:p-md").map((x) => x.source)).toEqual(["utilities.spacing.modes[0]"]);
+    const order = ["bg-ink", "md:bg-ink", "dark:bg-ink", "hover:bg-ink"].map((n) => u(n).order);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it("a group- entry is a within of the reserved part, in the band a part's read of that state gets; data and aria forms sit with the attributes no state owns", async () => {
+    const r = await build(T({ colors: { states: ["hover", "group-hover", "group-busy", "group-data-state=open", "group-data-pinned", "group-aria-sort=ascending", "group-disabled"] } }, { states: { busy: { as: "pressed", members: [{ aria: "busy" }] } }, components: { card: { parts: { root: {}, icon: { when: [{ if: { within: { part: "root", state: "hover" } }, css: { opacity: 1 } }] } } } } }), NONE);
+    expect(errors(r)).toEqual([]);
+    const u = byName(r.model);
+    const group = (n: string) => [u(`group-${n}:bg-ink`).condition, u(`group-${n}:bg-ink`).band];
+    expect(group("hover")).toEqual([{ within: { part: "group", state: { all: ["hover"] } } }, "interactive"]);
+    expect(u("group-hover:bg-ink").band).toBe(r.model!.rules.find((x) => x.part === "icon")!.band);
+    expect(group("busy")).toEqual([{ within: { part: "group", state: { all: ["busy"] } } }, "selected"]);
+    expect(group("disabled")[1]).toBe("invalid-disabled");
+    expect(group("data-state=open")).toEqual([{ within: { part: "group", data: { state: "open" } } }, "base"]);
+    expect(group("data-pinned")).toEqual([{ within: { part: "group", data: { pinned: "" } } }, "base"]);
+    expect(group("aria-sort=ascending")).toEqual([{ within: { part: "group", aria: { sort: "ascending" } } }, "base"]);
+    // the relation comes after the element's own state, as for parts
+    expect(u("group-hover:bg-ink").order).toBeGreaterThan(u("hover:bg-ink").order);
+  });
+
+  it("two values of one attribute can both match (an element sits under two groups), and a bare attribute comes before its value", async () => {
+    const r = await build(T({ colors: { states: ["group-data-side=a", "group-data-side=b", "group-data-side", "group-data-x"] } }), NONE);
+    expect(errors(r)).toEqual([]);
+    const u = byName(r.model);
+    const c = (n: string) => u(`group-data-${n}:bg-ink`).condition;
+    expect(canBothMatch(c("side=a"), c("side=b"), r.model!.context)).toBe(true);
+    const last = Math.max(...utilityRules(r.model).filter((x) => x.source.endsWith("states[2]")).map((x) => x.order));
+    expect(u("group-data-side=a:bg-ink").order).toBeGreaterThan(last);
+    expect(conditionKey(c("side"))).not.toBe(conditionKey(c("side=a")));
+  });
+
+  it("the condition string writes the group as its prefix; a part called group, in a component and read by a mixin, stays a part read", async () => {
+    const seen: Record<string, string> = {};
+    const spy = defineAdapter({ name: "spy", capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers" } as never, print: (m, core) => (m.rules.forEach((x) => (seen[x.owner.kind === "utility" ? x.owner.name! : x.source] = core.conditionOf(m, x).key)), core.contexts(m, "card.icon"), [{ path: "a.txt", contents: "a" }]) });
+    const theme = T(
+      { colors: { states: ["group-data-state=open", "group-hover"], modes: ["dark"] } },
+      { components: { mixins: { lit: { when: [{ if: { within: { part: "group", state: "hover" } }, css: { opacity: 1 } }] } }, card: { parts: { root: {}, group: {}, icon: { use: ["components.mixins.lit"], when: [{ if: { within: { part: "group", state: "active" } }, css: { opacity: 0.5 } }] } } } } },
+    );
+    const r = await build(theme, { prefix: "df", adapters: [{ use: spy }] } as never);
+    expect(errors(r)).toEqual([]);
+    expect([seen["df-group-data-state=open:bg-ink"], seen["df-group-hover:bg-ink"], seen["df-dark:bg-ink"]]).toEqual(["group-data-state=open", "group-hover", "mode.theme=dark"]);
+    expect(seen["components.card.parts.icon.when[0]"]).toBe("within(group/active)");
+    expect(seen["components.mixins.lit.when[0]"]).toBe("within(group/hover)");
+    expect(r.model!.rules.find((x) => x.part === "icon" && x.condition.within)!.condition.within!.part).toBe("card.group");
+  });
+
+  it("the raw theme's within still refuses data", async () => {
+    const r = await build({ components: { card: { parts: { root: {}, icon: { when: [{ if: { within: { part: "group", data: "open" } }, css: { opacity: 1 } }] } } } } }, NONE);
+    expect(errors(r).length).toBeGreaterThan(0);
+    expect(() => parseIf({ within: { part: "group", data: "open" } } as never)).toThrow(/data is not a condition key here/);
+    // the canonical form: keys sorted, values strings, twice the same
+    const c = canonicalize({ within: { part: "group", data: { b: "1", a: "" } } });
+    expect(JSON.stringify(c)).toBe('{"within":{"part":"group","data":{"a":"","b":"1"}}}');
+    expect(canonicalize(c)).toEqual(c);
+  });
+});
+
 // ---- the utilities steps of the examples: the bundled copies always, and the reference corpus (read-only, in the notes repo) when it is there
 describe("5. the utilities steps of the examples", () => {
   type Want = { has?: Record<string, [Rule["band"], R]>; not?: string[]; notYet?: string[] };
@@ -354,17 +423,17 @@ describe("5. the utilities steps of the examples", () => {
     "04-beating-the-part.ts:default": { has: { "bg-ink": ["base", {}], "hover:bg-ink": ["interactive", { state: { all: ["hover"] } }] } },
     "05-states.ts:default": { has: { "active:bg-ink": ["interactive", { state: { all: ["active"] } }], "pressed:bg-ink": ["selected", { state: { all: ["pressed"] } }], "current:text-ink": ["selected", { state: { all: ["current"] } }] }, not: ["hover:p-md"] },
     "06-environments.ts:default": { has: { "reduced-motion:opacity-faint": ["base", { env: ["reduced-motion"] }], "forced-colors:bg-ink": ["base", { env: ["forced-colors"] }], "print:bg-ink": ["base", { env: ["print"] }], "rtl:px-md": ["base", { env: [{ dir: "rtl" }] }] } },
-    "07-attribute-and-group-forms.ts:default": { has: { "aria-busy:bg-ink": ["base", { aria: { busy: "true" } }], "data-state=open:bg-ink": ["base", { data: { state: "open" } }], "loading:bg-ink": ["base", { state: { all: ["loading"] } }] }, not: ["group-hover:bg-ink"], notYet: ["utilities.colors"] },
+    "07-attribute-and-group-forms.ts:default": { has: { "aria-busy:bg-ink": ["base", { aria: { busy: "true" } }], "data-state=open:bg-ink": ["base", { data: { state: "open" } }], "loading:bg-ink": ["base", { state: { all: ["loading"] } }], "group-hover:bg-brand-600": ["interactive", { within: { part: "group", state: { all: ["hover"] } } }], "group-expanded:text-ink": ["selected", { within: { part: "group", state: { all: ["expanded"] } } }] }, not: ["group-loading:bg-ink"] },
     "08-breakpoints.ts:default": { has: { "md:p-md": ["base", { at: { min: "md" } }], "lg:text-ink": ["base", { at: { min: "lg" } }] }, not: ["sm:text-ink"] },
     "09-containers.ts:default": { has: { "@card/md:p-md": ["base", { container: { card: { min: "md" } } }] }, not: ["@card/sm:p-md"] },
-    "10-modes.ts:default": { has: { "bg-ink": ["base", {}], "p-md": ["base", {}] }, not: ["dark:bg-ink", "size=sm:p-md"], notYet: ["utilities.colors", "utilities.spacing"] },
+    "10-modes.ts:default": { has: { "bg-ink": ["base", {}], "p-md": ["base", {}], "dark:bg-surface": ["base", { mode: { theme: "dark" } }], "dark:text-ink": ["base", { mode: { theme: "dark" } }], "sm:p-lg": ["base", { mode: { size: "sm" } }], "size=md:p-xs": ["base", { mode: { size: "md" } }], "size=md:px-lg": ["base", { mode: { size: "md" } }] }, not: ["light:bg-ink", "lg:p-md"] },
     "11-include-and-exclude.ts:default": { has: { "bg-brand-600": ["base", {}], "p-sm": ["base", {}], "text-sm": ["base", {}], "rounded-md": ["base", {}] }, not: ["bg-muted", "border-ink", "p-xs", "m-md", "text-lg", "rounded-lg"] },
     "12-stacked-prefixes-and-keep.ts:default": { has: { "md:bg-brand-600": ["base", { at: { min: "md" } }], "hover:bg-brand-600": ["interactive", { state: { all: ["hover"] } }], "p-lg": ["base", {}] }, not: ["md:hover:bg-brand-600"], notYet: ["utilities.keep"] },
     "13-mixins-as-classes.ts:default": { notYet: ["utilities.mixins"] },
     "14-brands-and-child-themes.ts:default": { has: { "focus-visible:bg-ink": ["interactive", { state: { all: ["focusVisible"] } }], "rounded-md": ["base", {}] }, not: ["md:p-md", "text-md"] },
     "14-brands-and-child-themes.ts:child": { has: { "md:p-md": ["base", { at: { min: "md" } }], "text-md": ["base", {}], "hover:bg-ink": ["interactive", { state: { all: ["hover"] } }] }, not: ["rounded-md", "focus-visible:bg-ink"] },
-    "15-beast-mode.ts:default": { has: { "pressed:bg-ink": ["selected", { state: { all: ["pressed"] } }], "@card/md:gap-md": ["base", { container: { card: { min: "md" } } }], "lg:p-md": ["base", { at: { min: "lg" } }] }, not: ["p-xs", "bg-white", "lg:bg-ink"], notYet: ["utilities.colors", "utilities.mixins", "utilities.spacing"] },
-    "15-beast-mode.ts:child": { has: { "lg:bg-ink": ["base", { at: { min: "lg" } }], "hover:shadow-md": ["interactive", { state: { all: ["hover"] } }] }, not: ["md:bg-ink"], notYet: ["utilities.colors", "utilities.mixins", "utilities.spacing"] },
+    "15-beast-mode.ts:default": { has: { "pressed:bg-ink": ["selected", { state: { all: ["pressed"] } }], "@card/md:gap-md": ["base", { container: { card: { min: "md" } } }], "lg:p-md": ["base", { at: { min: "lg" } }], "dark:bg-ink": ["base", { mode: { theme: "dark" } }], "size=sm:p-md": ["base", { mode: { size: "sm" } }], "group-hover:bg-ink": ["interactive", { within: { part: "group", state: { all: ["hover"] } } }] }, not: ["p-xs", "bg-white", "lg:bg-ink"], notYet: ["utilities.mixins"] },
+    "15-beast-mode.ts:child": { has: { "lg:bg-ink": ["base", { at: { min: "lg" } }], "hover:shadow-md": ["interactive", { state: { all: ["hover"] } }] }, not: ["md:bg-ink"], notYet: ["utilities.mixins"] },
   };
   const bundled = fileURLToPath(new URL("./fixtures/utilities", import.meta.url));
   const corpus = [process.env["REFRACT_EXAMPLES_DIR"], fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url)), fileURLToPath(new URL("../../../../scratch/subsystem-examples", import.meta.url))].find((c) => c !== undefined && existsSync(join(c, "utilities")));

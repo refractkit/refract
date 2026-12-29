@@ -94,13 +94,21 @@ export interface Subject {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly axis?: Readonly<Record<string, string>>;
 }
-/** An ancestor part's state. */
+/** The `within.part` of a utility's `group-` prefix (`group-hover:`): the ancestor is an element marked `data-<prefix>-group`, not a component part. */
+export const GROUP_PART = "group";
+/** An ancestor part's state; in a utility rule (`owner.kind` `utility`) the state of an ancestor marked `data-<prefix>-group`. */
 export interface Within extends Subject {
   /**
-   * Qualified with its component (`button.root`), so `"root"` and `"button.root"` are one identity.
+   * Qualified with its component (`button.root`), so `"root"` and `"button.root"` are one identity. `"group"` in a utility rule: the element marked `data-<prefix>-group`,
+   * never a part (a component's part `group` is `card.group`), so a reader that looks parts up skips utility rules.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly part: string;
+  /**
+   * Attribute name to value, `""` for a bare name (`group-data-state=open:` is `{ state: "open" }`). Only a utility's group has it: a part's `within` never does.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly data?: Readonly<Record<string, string>>;
   /**
    * A descendant of the ancestor part.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
@@ -364,7 +372,7 @@ export interface Owner {
    *
    * `utility` (level 1): one utility class, always atomic: one rule per class, one value of one family under at most one prefix. Utility rules sit in
    * `model.rules` after every structure, part, mixin and global rule, sorted by `order`. A printer reads `name` (the class as markup writes it), `selector`, `condition` (written with the
-   * fields a part's rule of that condition gets: `state`, `aria`, `data`, `at`, `container`, `env`), `band` and `declarations` (a token as `ref`, a keyword as the literal a part's `css` value gives, so `100%` is a `length`, a
+   * fields a part's rule of that condition gets: `state`, `aria`, `data`, `at`, `container`, `env`; a mode prefix is `mode`, its media query in the context's `bind`; a `group-` prefix a `within` whose part is `"group"`), `band` and `declarations` (a token as `ref`, a keyword as the literal a part's `css` value gives, so `100%` is a `length`, a
    * negative or a CSS function as a `join`). Its layer is `refract.<band>.utilities`, or `refract.env.utilities` when the condition's `env` holds an accessibility environment
    * (`reduced-motion`, `forced-colors`, `more-contrast`; `isA11yEnv(condition)` says it, `band` does not): so a utility beats the part in its own band and loses to the part's later bands. `order` and `tier` rank every utility rule
    * against every other (any two may meet on one element), never against a part: rules sort by the key tuple parts sort by (each distinct tuple a tier), then its in-tier
@@ -483,7 +491,7 @@ export interface Rule {
    */
   readonly negatesDisabled?: true;
   /**
-   * How a printer reads the condition's `within` subject: present on a part rule with `within`.
+   * How a printer reads the condition's `within` subject: present on a part rule with `within`. A utility's `group` has none: any ancestor marked as a group counts.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly read?: ReadForm;
