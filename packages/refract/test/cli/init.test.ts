@@ -11,7 +11,7 @@ import { isPnpmWorkspace } from "../../src/cli/commands";
 import ts from "typescript";
 import { execOf, installCommand, isWorkspaceMember, lineRange, posixRelative, spawnSpec, spawnRun, themeText } from "../../src/cli/init";
 import { insertFirstImport, planWiring, softScript, wrapDev } from "../../src/cli/wire";
-import { bunVersion, pluginWired, unlayeredElementRules, VITE_PLUGIN_RANGE } from "../../src/cli/wire-more";
+import { bunVersion, nextPluginWired, NEXT_PLUGIN_RANGE, pluginWired, unlayeredElementRules, VITE_PLUGIN_RANGE } from "../../src/cli/wire-more";
 
 const PKG = fileURLToPath(new URL("../..", import.meta.url));
 const FIXTURES = join(PKG, "test", "cli", "fixtures", "init");
@@ -22,6 +22,7 @@ const LINKS: Record<string, string> = {
   dtcg: join(PKG, "..", "refract-dtcg"),
   starter: join(PKG, "..", "refract-starter"),
   vite: join(PKG, "..", "vite"),
+  next: join(PKG, "..", "next"),
 };
 const CORE = "@refractkit/core";
 const made: string[] = [];
@@ -165,7 +166,7 @@ describe("2. --dry-run", () => {
     expect(j.prefix).toEqual({ value: "acme", from: "package" });
     const kinds = new Set(j.changes.map((c: R) => c.kind));
     expect([...kinds].sort()).toEqual(["build", "edit", "install", "keep", "not-yet", "write"]);
-    expect(j.changes.find((c: R) => c.kind === "install").packages).toHaveLength(3);
+    expect(j.changes.find((c: R) => c.kind === "install").packages).toHaveLength(4);
     expect(j.changes.filter((c: R) => c.kind === "write").map((c: R) => c.path)).toEqual(["refract.config.ts", "theme.ts", "src/components/field.theme.ts", "src/components/card.theme.ts", "src/components/dialog.theme.ts", "src/components/menu.theme.ts"]);
     expect(j.changes.find((c: R) => c.kind === "keep").path).toBe("src/components/button.theme.ts");
   });
@@ -523,7 +524,7 @@ const SOFT = "refract build --soft || exit 0";
 const withDeps = (dir: string): void => {
   const v = (JSON.parse(readFileSync(join(PKG, "package.json"), "utf8")) as { version: string }).version;
   const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as R;
-  pkg["devDependencies"] = { ...pkg["devDependencies"], [CORE]: `^${v}`, "@refractkit/css": `^${v}`, "@refractkit/vite": "^0.2.0" };
+  pkg["devDependencies"] = { ...pkg["devDependencies"], [CORE]: `^${v}`, "@refractkit/css": `^${v}`, "@refractkit/vite": "^0.2.0", "@refractkit/next": "^0.2.0" };
   writeFileSync(join(dir, "package.json"), `${JSON.stringify(pkg, null, 2)}\n`);
 };
 const rd = (dir: string, f: string): string => readFileSync(join(dir, f), "utf8");
@@ -546,7 +547,7 @@ describe("7. the wiring (step 197): what the real templates write", () => {
     const r = await run(dir, ["init"]);
     expect(r.code, r.out + r.err).toBe(0);
     expect(todoLines(r.out)).toEqual([]);
-    expect(scripts(dir)).toMatchObject({ dev: "refract dev -- next dev", build: "next build", prepare: SOFT, prebuild: "refract build", "theme:build": "refract build" });
+    expect(scripts(dir)).toMatchObject({ dev: "next dev", build: "next build", prepare: SOFT, prebuild: "refract build", "theme:build": "refract build" });
     // paths: the template's own entry stays, the alias is added; include already matches **/*.ts
     expect(jsonc(rd(dir, "tsconfig.json")).compilerOptions.paths).toEqual({ "@/*": ["./*"], "@refract-theme": ["./refract/index"], "@refract-theme/*": ["./refract/*"] });
     expect(rd(dir, "tsconfig.json")).toContain('"include": [\n    "next-env.d.ts",\n    "**/*.ts",');
@@ -566,7 +567,7 @@ describe("7. the wiring (step 197): what the real templates write", () => {
     expect(jsonc(rd(dir, "jsconfig.json")).compilerOptions.paths).toEqual({ "@/*": ["./*"], "@refract-theme": ["./refract/index"], "@refract-theme/*": ["./refract/*"] });
     expect(rd(dir, "app/layout.js").split("\n")[0]).toBe('import "@refract-theme/theme.css";');
     expect(rd(dir, "eslint.config.mjs")).toContain('  ]),\n  { ignores: ["refract/", "*.tokens.d.ts"] },\n]);');
-    expect(scripts(dir)["dev"]).toBe("refract dev -- next dev");
+    expect(scripts(dir)["dev"]).toBe("next dev");
   });
   it("create-vite react-ts (oxlint, no ESLint config): wired, no line left; single quotes and no semicolons are kept in every inserted line", async () => {
     const dir = project({}, { fixture: "cv-react-ts", link: true });
@@ -900,9 +901,10 @@ describe("9. monorepos (step 198a): init --theme and init --app", () => {
     const dir = project({}, { fixture: "monorepo-pnpm", link: true });
     const r = await run(dir, ARGS);
     expect(r.code, r.out + r.err).toBe(0);
-    // pnpm takes several --filter in one command, and the packages that get the same list share it: the theme package and the Next app take the core and the CSS adapter; the Vite app also takes @refractkit/vite, so it is its own command
+    // pnpm takes several --filter in one command, and the packages that get the same list share it: the theme package takes the core and the CSS adapter; the Next app also takes @refractkit/next and the Vite app @refractkit/vite, so each is its own command
     expect(r.calls.map((c) => [c.cmd, c.args.filter((a) => !a.startsWith("@refractkit/")), c.cwd])).toEqual([
-      ["pnpm", ["add", "-D", "--filter", "acme-ui", "--filter", "acme-web"], dir],
+      ["pnpm", ["add", "-D", "--filter", "acme-ui"], dir],
+      ["pnpm", ["add", "-D", "--filter", "acme-web"], dir],
       ["pnpm", ["add", "-D", "--filter", "acme-admin"], dir],
     ]);
     // the theme package
@@ -934,7 +936,7 @@ describe("9. monorepos (step 198a): init --theme and init --app", () => {
     // admin's own theme.ts is kept as it is
     expect(rd(admin, "theme.ts")).toBe(readFileSync(join(FIXTURES, "monorepo-pnpm", "apps", "admin", "theme.ts"), "utf8"));
     expect(existsSync(join(web, "theme.ts"))).toBe(false);
-    expect(scripts(join(dir, "apps", "web"))["dev"]).toBe("refract dev -- next dev");
+    expect(scripts(join(dir, "apps", "web"))["dev"]).toBe("next dev"); // @refractkit/next runs the watch
     expect(jsonc(rd(join(dir, "apps", "web"), "tsconfig.json")).compilerOptions.paths).toEqual({ "@refract-theme": ["./refract/index"], "@refract-theme/*": ["./refract/*"] });
     expect(rd(join(dir, "apps", "web"), "app/layout.tsx").split("\n")[0]).toBe('import "@refract-theme/theme.css";');
     expect(rd(join(dir, "apps", "admin"), "src/main.tsx").split("\n")[0]).toBe('import "@refract-theme/theme.css";');
@@ -983,7 +985,7 @@ describe("9. monorepos (step 198a): init --theme and init --app", () => {
     const dir = project({}, { fixture: "monorepo-pnpm", link: true });
     const r = await run(dir, ARGS);
     const lists = r.calls.map((c) => c.args.filter((a) => a.startsWith("@refractkit/")));
-    expect(lists).toEqual([[`${CORE}@${lineRange(V)}`, `@refractkit/css@${lineRange(V)}`], [`${CORE}@${lineRange(V)}`, `@refractkit/css@${lineRange(V)}`, `@refractkit/vite@${VITE_PLUGIN_RANGE}`]]);
+    expect(lists).toEqual([[`${CORE}@${lineRange(V)}`, `@refractkit/css@${lineRange(V)}`], [`${CORE}@${lineRange(V)}`, `@refractkit/css@${lineRange(V)}`, `@refractkit/next@${NEXT_PLUGIN_RANGE}`], [`${CORE}@${lineRange(V)}`, `@refractkit/css@${lineRange(V)}`, `@refractkit/vite@${VITE_PLUGIN_RANGE}`]]);
   });
   it("a second run writes nothing (bytes equal) and lists everything present; --dry-run writes nothing", async () => {
     const dir = project({}, { fixture: "monorepo-pnpm", link: true });
@@ -1083,12 +1085,13 @@ describe("9. monorepos (step 198a): init --theme and init --app", () => {
     const dir = project({}, { fixture: "monorepo-npm", link: true });
     const d = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web", "--dry-run"]);
     expect(d.code, d.out + d.err).toBe(0);
-    // npm takes several -w in one command, and both packages get the same list: one install
-    expect(d.out).toContain(`install   npm install -D -w packages/ui -w apps/web ${CORE}@${lineRange(V)} @refractkit/css@${lineRange(V)}`);
+    // npm takes several -w in one command, and the packages that get the same list share it: the Next app also takes @refractkit/next, so each is its own command
+    expect(d.out).toContain(`install   npm install -D -w packages/ui ${CORE}@${lineRange(V)} @refractkit/css@${lineRange(V)}`);
+    expect(d.out).toContain(`install   npm install -D -w apps/web ${CORE}@${lineRange(V)} @refractkit/css@${lineRange(V)} @refractkit/next@${NEXT_PLUGIN_RANGE}`);
     expect(d.calls).toEqual([]);
     const r = await run(dir, ["init", "--theme", "packages/ui", "--app", "apps/web"]);
     expect(r.code, r.out + r.err).toBe(0);
-    expect(r.calls.map((c) => [c.cmd, c.args.slice(0, 6), c.cwd])).toEqual([["npm", ["install", "-D", "-w", "packages/ui", "-w", "apps/web"], dir]]);
+    expect(r.calls.map((c) => [c.cmd, c.args.filter((a) => !a.startsWith("@refractkit/")), c.cwd])).toEqual([["npm", ["install", "-D", "-w", "packages/ui"], dir], ["npm", ["install", "-D", "-w", "apps/web"], dir]]);
     expect(JSON.parse(rd(join(dir, "apps", "web"), "package.json")).devDependencies).toEqual({ "acme-ui": "*" });
     expect(rd(join(dir, "apps", "web"), "refract.config.ts")).toContain('themes: [{ theme: "../../packages/ui/theme.ts" }]');
   });
@@ -1481,7 +1484,9 @@ describe("10. more wiring (step 198b): Jest, unlayered app rules, .dockerignore,
       expect(existsSync(join(pnpm, "theme", "out", "manifest", "package.json"))).toBe(true);
       const lines = todoLines(r.out);
       expect(lines.some((l) => l.includes("run `pnpm install` once theme/out/manifest is built") && l.includes("fails an install"))).toBe(true);
-      for (const frag of ["Next (next.config)", "Jest: add moduleDirectories"]) expect(lines.some((l) => l.includes(frag) && l.includes("later release")), frag).toBe(true);
+      for (const frag of ["Jest: add moduleDirectories"]) expect(lines.some((l) => l.includes(frag) && l.includes("later release")), frag).toBe(true);
+      // the Next line is no longer a line to do: init wraps the config in withRefract(…) (M2.8.T1.S3)
+      expect(lines.some((l) => l.includes("Next (next.config)"))).toBe(false);
       expect(r.out).not.toContain("M2.3");
       expect(lines.some((l) => l.includes("Metro") || l.includes("Storybook"))).toBe(false);
       const snap = snapshot(pnpm);
@@ -1776,13 +1781,13 @@ describe("S76: config file, one script per job, format and adapter flags (R66-R6
     expect((await run(dir, ["init"])).code).toBe(0);
     expect(readFileSync(join(dir, "refract.config.ts"), "utf8")).toBe(before);
   });
-  it("an app with build and dev scripts: prebuild written, dev wrapped, no theme:dev", async () => {
+  it("an app with build and dev scripts: prebuild written, dev left as it is (the bundler plugin runs the watch), no theme:dev", async () => {
     const dir = project({ "package.json": '{"name":"acme-web","dependencies":{"next":"15.0.0","react":"19.0.0"},"scripts":{"build":"next build","dev":"next dev"}}', "app/layout.tsx": "" }, { link: true });
     const r = await run(dir, ["init"]);
     expect(r.code, r.out + r.err).toBe(0);
     const s = scripts(dir);
     expect(s["prebuild"]).toBe("refract build");
-    expect(s["dev"]).toMatch(/^refract dev -- /);
+    expect(s["dev"]).toBe("next dev");
     expect(s["theme:dev"]).toBeUndefined();
     expect(s["theme:build"]).toBe("refract build");
     // a dev script and no build script: dev wrapped, and no prebuild (nothing to run before)
@@ -2013,14 +2018,11 @@ describe("12. the bundler plugin (M2.8.T1.S2; ADR 0006 decision 1): @refractkit/
     expect(fixed.code, fixed.out + fixed.err).toBe(0);
     expect(scripts(dir)["dev"]).toBe("vite");
   });
-  it("Astro, Next, Nuxt and the other commands keep the dev wrapper and do not install the plugin", async () => {
+  it("Astro and the other commands keep the dev wrapper and do not install a bundler plugin", async () => {
     const astro = project({ "package.json": '{"name":"acme-web","scripts":{"dev":"astro dev"},"dependencies":{"astro":"5.0.0"}}' }, { link: true });
     const r = await run(astro, ["init"]);
     expect(scripts(astro)["dev"]).toBe("refract dev -- astro dev");
     expect(r.calls[0]!.args.some((a) => a.startsWith(PLUGIN))).toBe(false);
-    const next = project({}, { fixture: "cna-ts", link: true });
-    await run(next, ["init"]);
-    expect(scripts(next)["dev"]).toBe("refract dev -- next dev");
   });
   it("a Storybook with the Vite builder and no vite.config gets refract() in viteFinal; the plugin is installed for it", async () => {
     const dir = project({ ".storybook/main.ts": SB_MAIN }, { fixture: "cna-ts", link: true });
@@ -2098,5 +2100,129 @@ describe("12. the bundler plugin (M2.8.T1.S2; ADR 0006 decision 1): @refractkit/
     const r = await run(dir, ["init"]);
     expect(r.code, r.out + r.err).toBe(0);
     expect(scripts(dir)["dev"]).toBe("refract dev -- vite-node server.ts");
+  });
+});
+
+describe("13. the bundler plugin for Next (M2.8.T1.S3; ADR 0006 decision 1): @refractkit/next wraps the export of next.config", () => {
+  const PLUGIN = "@refractkit/next";
+  const SB_NEXTJS = `import type { StorybookConfig } from "@storybook/nextjs";\n\nconst config: StorybookConfig = {\n  stories: ["../src/**/*.stories.tsx"],\n  framework: "@storybook/nextjs",\n};\nexport default config;\n`;
+  it("a Next app installs the plugin, wraps next.config.ts in withRefract, and its dev script is not wrapped", async () => {
+    const dir = project({}, { fixture: "cna-ts", link: true });
+    const r = await run(dir, ["init"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(r.calls[0]!.args).toContain(`${PLUGIN}@${NEXT_PLUGIN_RANGE}`);
+    // the plugin has its own line, not core's: the constant is the line of packages/next's version
+    expect(NEXT_PLUGIN_RANGE).toBe(lineRange((JSON.parse(readFileSync(join(PKG, "..", "next", "package.json"), "utf8")) as { version: string }).version));
+    expect(rd(dir, "next.config.ts")).toBe(`import type { NextConfig } from "next";\nimport { withRefract } from "${PLUGIN}";\n\nconst nextConfig: NextConfig = {\n  /* config options here */\n};\n\nexport default withRefract(nextConfig);\n`);
+    expect(scripts(dir)["dev"]).toBe("next dev");
+    expect(r.out).toContain("script dev stays `next dev`");
+    expect(r.out).toContain("run `npm run dev` to keep");
+    expect(r.out).not.toContain("refract dev -- next dev");
+    expect(todoLines(r.out)).toEqual([]);
+  });
+  it("a next.config.mjs is wrapped the same way; a re-run keeps it and changes nothing; a dev script an earlier init wrapped is unwrapped", async () => {
+    const dir = project({}, { fixture: "cna-js", link: true });
+    withDeps(dir);
+    const r = await run(dir, ["init"], { noTypescript: false });
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(rd(dir, "next.config.mjs")).toBe(`/** @type {import('next').NextConfig} */\nimport { withRefract } from "${PLUGIN}";\n\nconst nextConfig = {\n  /* config options here */\n};\n\nexport default withRefract(nextConfig);\n`);
+    const snap = snapshot(dir);
+    const again = await run(dir, ["init"]);
+    expect(again.out).toMatch(/nothing to (do|change)/);
+    expect(snapshot(dir)).toEqual(snap);
+    const old = JSON.parse(rd(dir, "package.json")) as R;
+    old["scripts"]["dev"] = "refract dev -- next dev";
+    writeFileSync(join(dir, "package.json"), `${JSON.stringify(old, null, 2)}\n`);
+    const fixed = await run(dir, ["init"]);
+    expect(fixed.code, fixed.out + fixed.err).toBe(0);
+    expect(scripts(dir)["dev"]).toBe("next dev");
+  });
+  it("without the TypeScript compiler the stock `export default config;` and `module.exports = config;` are still wrapped (as text); anything else is a printed line", async () => {
+    const esm = project({}, { fixture: "cna-js", link: true });
+    expect((await run(esm, ["init"], { noTypescript: true })).code).toBe(0);
+    expect(rd(esm, "next.config.mjs")).toContain("export default withRefract(nextConfig);");
+    expect(rd(esm, "next.config.mjs")).toContain(`import { withRefract } from "${PLUGIN}";`);
+    const cjs = project({ "next.config.js": "/** @type {import('next').NextConfig} */\nconst nextConfig = {};\n\nmodule.exports = nextConfig;\n" }, { fixture: "cna-js", link: true });
+    rmSync(join(cjs, "next.config.mjs"));
+    expect((await run(cjs, ["init"], { noTypescript: true })).code).toBe(0);
+    expect(rd(cjs, "next.config.js")).toBe(`/** @type {import('next').NextConfig} */\nconst nextConfig = {};\n\nconst { withRefract } = require("${PLUGIN}");\nmodule.exports = withRefract(nextConfig);\n`);
+    const odd = project({}, { fixture: "cna-js", link: true });
+    writeFileSync(join(odd, "next.config.mjs"), "const nextConfig = { reactStrictMode: true };\nexport default { ...nextConfig };\n");
+    const r = await run(odd, ["init"], { noTypescript: true });
+    expect(rd(odd, "next.config.mjs")).not.toContain(PLUGIN);
+    expect(todoLines(r.out).some((l) => l.includes("next.config.mjs") && l.includes("withRefract"))).toBe(true);
+    expect(scripts(odd)["dev"]).toBe("refract dev -- next dev"); // not wired: the wrapper stays
+  });
+  it("with the compiler: an inline object, another wrapper around the config, and `module.exports` are wrapped around the whole export", async () => {
+    const inline = project({}, { fixture: "cna-ts", link: true });
+    writeFileSync(join(inline, "next.config.ts"), 'import withBundle from "@next/bundle-analyzer";\n\nexport default withBundle({ enabled: false })({ reactStrictMode: true });\n');
+    await run(inline, ["init"]);
+    expect(rd(inline, "next.config.ts")).toBe(`import withBundle from "@next/bundle-analyzer";\nimport { withRefract } from "${PLUGIN}";\n\nexport default withRefract(withBundle({ enabled: false })({ reactStrictMode: true }));\n`);
+    const cjs = project({}, { fixture: "cna-js", link: true });
+    rmSync(join(cjs, "next.config.mjs"));
+    writeFileSync(join(cjs, "next.config.js"), "const nextConfig = { reactStrictMode: true };\n\nmodule.exports = nextConfig;\n");
+    await run(cjs, ["init"]);
+    expect(rd(cjs, "next.config.js")).toBe(`const nextConfig = { reactStrictMode: true };\n\nconst { withRefract } = require("${PLUGIN}");\nmodule.exports = withRefract(nextConfig);\n`);
+  });
+  it("a Next app with no config gets one: TypeScript where the project has a tsconfig, else .mjs", async () => {
+    const ts = project({}, { fixture: "next", dirs: ["app"], link: true });
+    writeFileSync(join(ts, "tsconfig.json"), "{}\n");
+    const r = await run(ts, ["init"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(rd(ts, "next.config.ts")).toBe(`import type { NextConfig } from "next";\nimport { withRefract } from "${PLUGIN}";\n\nconst nextConfig: NextConfig = {};\n\nexport default withRefract(nextConfig);\n`);
+    expect(todoLines(r.out).some((l) => l.includes("next.config"))).toBe(false);
+    const js = project({}, { fixture: "next", dirs: ["app"], link: true });
+    await run(js, ["init"]);
+    expect(rd(js, "next.config.mjs")).toBe(`import { withRefract } from "${PLUGIN}";\n\nexport default withRefract({});\n`);
+    expect(existsSync(join(js, "next.config.ts"))).toBe(false);
+  });
+  it("--dry-run lists the plugin lines and writes nothing", async () => {
+    const dir = project({}, { fixture: "cna-ts", link: true });
+    const before = snapshot(dir);
+    const r = await run(dir, ["init", "--dry-run"]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("next.config: withRefract(…)");
+    expect(r.out).toContain(`+ import { withRefract } from "${PLUGIN}";`);
+    expect(r.out).toContain("script dev stays `next dev`");
+    expect(snapshot(dir)).toEqual(before);
+  });
+  it("a Storybook on @storybook/nextjs (webpack) gets no wiring and a line saying it relies on prebuild and refract build --watch", async () => {
+    const dir = project({ ".storybook/main.ts": SB_NEXTJS }, { fixture: "cna-ts", link: true });
+    const r = await run(dir, ["init"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(rd(dir, ".storybook/main.ts")).toBe(SB_NEXTJS);
+    expect(r.out).toContain("a webpack Storybook (@storybook/nextjs) gets no bundler plugin: it relies on `prebuild` and `refract build --watch`");
+    // the plugin is for the app; no Vite plugin line, no viteFinal
+    expect(r.calls[0]!.args.some((a) => a.startsWith("@refractkit/vite"))).toBe(false);
+    expect(rd(dir, ".storybook/main.ts")).not.toContain("viteFinal");
+  });
+  it("\"already wired\" is read from the code: a comment, a string or an import nothing calls is not wired; an aliased import, a variable and a wrapper around the call are", () => {
+    const wrapped = 'import { withRefract } from "@refractkit/next";\nconst cfg = {};\nexport default withRefract(cfg);\n';
+    // no compiler: the same two facts are read from the text
+    expect(nextPluginWired(undefined, "next.config.ts", wrapped)).toBe(true);
+    expect(nextPluginWired(undefined, "next.config.ts", wrapped.replace("withRefract(cfg)", "cfg"))).toBe(false); // an import nothing calls
+    expect(nextPluginWired(undefined, "next.config.ts", `// ${wrapped.split("\n")[0]}\nexport default {};\n`)).toBe(false);
+    expect(nextPluginWired(undefined, "next.config.ts", wrapped.replace("{ withRefract }", "{ withRefract as wr }").replace("withRefract(cfg)", "wr(cfg)"))).toBe(true);
+    expect(nextPluginWired(undefined, "next.config.js", 'const { withRefract } = require("@refractkit/next");\nmodule.exports = withRefract({});\n')).toBe(true);
+  });
+  it("\"already wired\" with the compiler: the call must be in the exported expression (or the variable it names), not in a string, a comment or elsewhere", async () => {
+    const cfg = (body: string): string => `import { withRefract } from "@refractkit/next";\n${body}\n`;
+    const dir = project({}, { fixture: "cna-ts", link: true });
+    const ts = (await import("typescript")).default;
+    const wired = (text: string): boolean => nextPluginWired(ts, "next.config.ts", text);
+    expect(wired(cfg("const c = {};\nexport default withRefract(c);"))).toBe(true);
+    expect(wired(cfg("const c = withRefract({});\nexport default c;"))).toBe(true);
+    expect(wired(cfg("export default compose(other(), withRefract({}));"))).toBe(true);
+    expect(wired(cfg("const c = {};\nexport default c;"))).toBe(false);
+    expect(wired(cfg('const note = "withRefract(c)";\nexport default {};'))).toBe(false);
+    expect(wired(cfg("// export default withRefract(c);\nexport default {};"))).toBe(false);
+    expect(wired(cfg("withRefract({});\nexport default {};"))).toBe(false); // called, but not the export
+    expect(wired('import { withRefract } from "other";\nexport default withRefract({});\n')).toBe(false);
+    expect(wired('import * as r from "@refractkit/next";\nexport default r.withRefract({});\n')).toBe(true);
+    // a wired file is kept by init
+    writeFileSync(join(dir, "next.config.ts"), cfg("export default withRefract({ reactStrictMode: true });"));
+    const r = await run(dir, ["init"]);
+    expect(rd(dir, "next.config.ts")).toBe(cfg("export default withRefract({ reactStrictMode: true });"));
+    expect(r.out).toContain(`${PLUGIN} present`);
   });
 });

@@ -102,6 +102,8 @@ export async function planMore(i: WireInput, base: WirePlan): Promise<WirePlan> 
   }
   // the bundler plugin (M2.8.T1.S2): a Vite app, or a Storybook with the Vite builder, gets `refract()` from @refractkit/vite instead of the `dev` wrapper
   await part("bundler plugin", `add refract() from ${VITE_PLUGIN} to the Vite plugins`, (f, it) => wireVitePlugin(ts, i, cur, f, it, items));
+  // and a Next app gets `withRefract(…)` from @refractkit/next around the export of next.config (M2.8.T1.S3)
+  await part("bundler plugin", `wrap the export of next.config in withRefract(…) from ${NEXT_PLUGIN}`, (f, it) => wireNextPlugin(ts, i, cur, f, it, items));
 
   // an edit whose result does not parse is not written: it is printed as the lines to add
   for (const rel of added) {
@@ -447,7 +449,7 @@ function wireLink(i: WireInput, cur: (rel: string) => string | undefined, files:
   // the helper lines, for the bundlers found: printed, never written
   const all = new Set(["dependencies", "devDependencies", "optionalDependencies"].flatMap((k) => (typeof i.pkg[k] === "object" && i.pkg[k] !== null ? Object.keys(i.pkg[k] as object) : [])));
   const later = "(the helper arrives in a later release; the peers of the linked package resolve from its real folder, outside this app)";
-  if (all.has("next")) items.push({ kind: "not-yet", what: `Next (next.config): wrap the config as withRefract(nextConfig) from ${ADAPTER}/next ${later}` });
+  if (all.has("next")) items.push({ kind: "not-yet", what: `Next (next.config): wrap the config as withRefract(nextConfig) from ${NEXT_PLUGIN} (the peers of the linked package resolve from its real folder, outside this app: the plugin aliases them)` });
   if (all.has("vite") || firstFile(cwd, ["vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs"]) !== undefined) items.push({ kind: "not-yet", what: `Vite (vite.config): add refract() from ${VITE_PLUGIN} to plugins (the peers of the linked package resolve from its real folder, outside this app: the plugin dedupes them)` });
   if (existsSync(join(cwd, ".storybook")) || [...all].some((d) => d === "storybook" || d.startsWith("@storybook/"))) items.push({ kind: "not-yet", what: `Storybook (.storybook/main): add refract() from ${VITE_PLUGIN} in viteFinal's plugins (the peers of the linked package resolve from its real folder, outside this app: the plugin dedupes them)` });
   if (firstFile(cwd, JEST_FILES) !== undefined || all.has("jest") || typeof i.pkg["jest"] === "object") items.push({ kind: "not-yet", what: `Jest: add moduleDirectories: ["node_modules", "<rootDir>/node_modules"] to the config ${later}` });
@@ -852,5 +854,185 @@ function wireVitePlugin(ts: Ts | undefined, i: WireInput, cur: (rel: string) => 
     }
   }
   // the link's printed helper lines for what this plan wrote are dropped
+  for (const h of handled) for (let n = all.length - 1; n >= 0; n--) if (all[n]!.kind === "not-yet" && (all[n] as { what: string }).what.startsWith(h)) all.splice(n, 1);
+}
+
+// ---- the bundler plugin: Next (M2.8.T1.S3; ADR 0006 decision 1 "the thin plugins", "a `next.config` wrapper") ----
+/** The package of the Next bundler plugin: one package for every adapter (ADR 0010 decision 10). */
+export const NEXT_PLUGIN = "@refractkit/next";
+/** The range `init` installs the Next plugin at: its own release line, like the Vite plugin's (a test keeps this equal to `packages/next`'s version line). */
+export const NEXT_PLUGIN_RANGE = "^0.2.0";
+const NEXT_CONFIG_FILES = ["next.config.ts", "next.config.mts", "next.config.mjs", "next.config.js", "next.config.cjs"];
+
+/** The export of a Next config file: `export default <expr>` or `module.exports = <expr>`. */
+function nextExport(ts: Ts, sf: SourceFile): { expr: import("typescript").Expression; stmt: import("typescript").Statement; cjs: boolean } | undefined {
+  for (const st of sf.statements) {
+    if (ts.isExportAssignment(st) && st.isExportEquals !== true) return { expr: st.expression, stmt: st, cjs: false };
+    if (ts.isExpressionStatement(st) && ts.isBinaryExpression(st.expression) && st.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken && st.expression.left.getText(sf) === "module.exports") return { expr: st.expression.right, stmt: st, cjs: true };
+  }
+  return undefined;
+}
+
+/**
+ * Is the export of the Next config wrapped in `withRefract(…)` from the plugin package? An import (or `require`) of it and a call of that name inside the exported expression (or the initializer of the variable it names):
+ * a comment, a string or an import nothing calls is not wired. With the TypeScript compiler the file is parsed; without it the same two facts are read from the text with the comments removed.
+ */
+export function nextPluginWired(ts: Ts | undefined, file: string, text: string): boolean {
+  if (ts === undefined) {
+    const code = uncommented(text);
+    const imp = /\bimport\s*\{([^}]*)\}\s*from\s*["']@refractkit\/next["']/.exec(code);
+    const req = /\b(?:const|let|var)\s*\{([^}]*)\}\s*=\s*require\(\s*["']@refractkit\/next["']\s*\)/.exec(code);
+    const list = imp?.[1] ?? req?.[1];
+    if (list === undefined) return false;
+    const local = list.split(",").map((x) => x.trim()).map((x) => /^withRefract(?:\s+as\s+(\w+)|\s*:\s*(\w+))?$/.exec(x)).find((m) => m !== null);
+    if (local === undefined || local === null) return false;
+    return new RegExp(`\\b${local[1] ?? local[2] ?? "withRefract"}\\s*\\(`).test(code);
+  }
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const names = new Set<string>();
+  for (const st of sf.statements) {
+    if (ts.isImportDeclaration(st) && ts.isStringLiteral(st.moduleSpecifier) && st.moduleSpecifier.text === NEXT_PLUGIN) {
+      const nb = st.importClause?.namedBindings;
+      if (nb !== undefined && ts.isNamedImports(nb)) for (const e of nb.elements) if ((e.propertyName ?? e.name).text === "withRefract") names.add(e.name.text);
+      if (nb !== undefined && ts.isNamespaceImport(nb)) names.add(`${nb.name.text}.withRefract`);
+    }
+    if (ts.isVariableStatement(st)) {
+      for (const d of st.declarationList.declarations) {
+        const init = d.initializer;
+        if (init === undefined || !ts.isCallExpression(init) || init.expression.getText(sf) !== "require" || !ts.isStringLiteral(init.arguments[0] ?? init) || (init.arguments[0] as import("typescript").StringLiteral).text !== NEXT_PLUGIN) continue;
+        if (ts.isObjectBindingPattern(d.name)) for (const e of d.name.elements) if (((e.propertyName ?? e.name) as import("typescript").Identifier).text === "withRefract") names.add((e.name as import("typescript").Identifier).text);
+        if (ts.isIdentifier(d.name)) names.add(`${d.name.text}.withRefract`);
+      }
+    }
+  }
+  if (names.size === 0) return false;
+  const target = nextExport(ts, sf);
+  if (target === undefined) return false;
+  const calls = (n: import("typescript").Node, depth: number): boolean => {
+    let found = false;
+    const visit = (x: import("typescript").Node): void => {
+      if (found) return;
+      if (ts.isCallExpression(x) && names.has(x.expression.getText(sf))) found = true;
+      else if (ts.isIdentifier(x) && depth < 3 && x !== n) {
+        // one variable away: `const config = withRefract({...}); export default config;`
+        for (const st of sf.statements) if (ts.isVariableStatement(st)) for (const d of st.declarationList.declarations) if (ts.isIdentifier(d.name) && d.name.text === x.text && d.initializer !== undefined && calls(d.initializer, depth + 1)) found = true;
+      } else ts.forEachChild(x, visit);
+    };
+    if (ts.isIdentifier(n)) {
+      for (const st of sf.statements) if (ts.isVariableStatement(st)) for (const d of st.declarationList.declarations) if (ts.isIdentifier(d.name) && d.name.text === n.text && d.initializer !== undefined && calls(d.initializer, depth + 1)) return true;
+      return false;
+    }
+    visit(n);
+    return found;
+  };
+  return calls(target.expr, 0);
+}
+
+const importsWithRefract = (text: string): boolean => /\bimport\s*\{[^}]*\bwithRefract\b(?!\s+as\b)[^}]*\}\s*from\s*["']@refractkit\/next["']/.test(uncommented(text)) || /\b(?:const|let|var)\s*\{[^}]*\bwithRefract\b(?!\s*:)[^}]*\}\s*=\s*require\(\s*["']@refractkit\/next["']\s*\)/.test(uncommented(text));
+
+/** Does the project's Next config wrap its export in the plugin? (The closing line of `init` names the `dev` script as the watch only then.) */
+export const nextConfigHasPlugin = async (cwd: string): Promise<boolean> => {
+  const f = firstFile(cwd, NEXT_CONFIG_FILES);
+  if (f === undefined) return false;
+  let ts: Ts | undefined;
+  try {
+    ts = await loadTypescriptFrom(cwd);
+  } catch {
+    ts = undefined;
+  }
+  return nextPluginWired(ts, f, read(cwd, f) ?? "");
+};
+
+/** The Storybook main file of a project whose Storybook is `@storybook/nextjs` (webpack): it gets no bundler plugin. */
+export function storybookNextjs(cwd: string, pkg: Record<string, unknown>): string | undefined {
+  const main = firstFile(cwd, STORYBOOK_MAINS);
+  if (main === undefined) return undefined;
+  const deps = ["dependencies", "devDependencies"].flatMap((k) => (typeof pkg[k] === "object" && pkg[k] !== null ? Object.keys(pkg[k] as object) : []));
+  return deps.includes("@storybook/nextjs") || /["']@storybook\/nextjs["']/.test(read(cwd, main) ?? "") ? main : undefined;
+}
+
+/** Does the project need `@refractkit/next`: a Next app? */
+export const needsNextPlugin = (framework: string | undefined): boolean => framework === "next";
+
+function wireNextPlugin(ts: Ts | undefined, i: WireInput, cur: (rel: string) => string | undefined, files: Map<string, string>, items: WireItem[], all: WireItem[]): void {
+  const { cwd } = i;
+  const handled: string[] = [];
+  let wired = false;
+  const failure = (file: string, why: string): void => void items.push({ kind: "not-yet", what: `${file}: wrap the export in \`withRefract(…)\` (${why}; \`import { withRefract } from "${NEXT_PLUGIN}"\`)` });
+  if (i.framework === "next") {
+    const file = firstFile(cwd, NEXT_CONFIG_FILES);
+    if (file === undefined) {
+      // a Next app may have no config at all: one is created (TypeScript where the project has a tsconfig)
+      handled.push("Next (next.config)");
+      const typed = cur("tsconfig.json") !== undefined;
+      const name = typed ? "next.config.ts" : "next.config.mjs";
+      const body = typed
+        ? `import type { NextConfig } from "next";\nimport { withRefract } from "${NEXT_PLUGIN}";\n\nconst nextConfig: NextConfig = {};\n\nexport default withRefract(nextConfig);\n`
+        : `import { withRefract } from "${NEXT_PLUGIN}";\n\nexport default withRefract({});\n`;
+      files.set(name, body);
+      items.push({ kind: "edit", path: name, what: "created: withRefract(…) (the build and the watch run inside the dev server)", lines: [`import { withRefract } from "${NEXT_PLUGIN}";`, typed ? "export default withRefract(nextConfig);" : "export default withRefract({});"], created: true });
+      wired = true;
+    }
+    if (file !== undefined) {
+      handled.push("Next (next.config)");
+      const text = cur(file)!;
+      const st = scriptStyle(text);
+      const has = importsWithRefract(text);
+      const lines = (cjs: boolean): string[] => (has ? ["export default withRefract(…)"] : [cjs ? `const { withRefract } = require(${st.str(NEXT_PLUGIN)})${st.semi}` : `import { withRefract } from ${st.str(NEXT_PLUGIN)}${st.semi}`, cjs ? "module.exports = withRefract(…)" : "export default withRefract(…)"]);
+      const what = "next.config: withRefract(…) (the build and the watch run inside the dev server)";
+      if (nextPluginWired(ts, file, text)) {
+        items.push({ kind: "keep", path: file, reason: `${NEXT_PLUGIN} present` });
+        wired = true;
+      } else if (ts !== undefined) {
+        const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+        const target = nextExport(ts, sf);
+        if (target === undefined) failure(file, "the config has no `export default` or `module.exports =`");
+        else {
+          const expr = text.slice(target.expr.getStart(sf), target.expr.end);
+          const wrapped = `${text.slice(0, target.expr.getStart(sf))}withRefract(${expr})${text.slice(target.expr.end)}`;
+          let next: string;
+          if (target.cjs) {
+            const at = wrapped.lastIndexOf("\n", target.stmt.getStart(sf)) + 1;
+            next = has ? wrapped : `${wrapped.slice(0, at)}const { withRefract } = require(${st.str(NEXT_PLUGIN)})${st.semi}${eolOf(text)}${wrapped.slice(at)}`;
+          } else next = has ? wrapped : importAfterLast(ts, file, wrapped, `import { withRefract } from ${st.str(NEXT_PLUGIN)}${st.semi}`);
+          files.set(file, next);
+          items.push({ kind: "edit", path: file, what, lines: lines(target.cjs) });
+          wired = true;
+        }
+      } else {
+        // No compiler API: the stock `export default config;` / `module.exports = config;` is edited as text, any other shape is a printed line.
+        const esm = /^(export\s+default\s+)(\w+)(\s*;?[ \t]*)$/m.exec(text);
+        const cjs = /^(module\.exports\s*=\s*)(\w+)(\s*;?[ \t]*)$/m.exec(text);
+        const m = esm ?? cjs;
+        if (m === null) failure(file, "TypeScript could not be loaded, and the export is not the stock `export default config;`");
+        else {
+          const wrapped = `${text.slice(0, m.index)}${m[1]}withRefract(${m[2]})${m[3]}${text.slice(m.index + m[0].length)}`;
+          let next: string;
+          if (esm === null) next = has ? wrapped : `${wrapped.slice(0, m.index)}const { withRefract } = require(${st.str(NEXT_PLUGIN)})${st.semi}${eolOf(text)}${wrapped.slice(m.index)}`;
+          else next = has ? wrapped : insertFirstImport(wrapped, `import { withRefract } from ${st.str(NEXT_PLUGIN)}${st.semi}`);
+          files.set(file, next);
+          items.push({ kind: "edit", path: file, what, lines: lines(esm === null) });
+          wired = true;
+        }
+      }
+    }
+    // the plugin runs the build and the watch: the dev script is not wrapped (where the plugin is not wired, the wrapper stays)
+    const pkgText = cur("package.json");
+    const wrapRe = /("dev"\s*:\s*")refract dev -- (next(?![\w-])[^"]*")/;
+    if (pkgText !== undefined && wired && wrapRe.test(pkgText)) {
+      files.set("package.json", pkgText.replace(wrapRe, "$1$2"));
+      const was = /("dev"\s*:\s*")refract dev -- (next(?![\w-])[^"]*)"/.exec(pkgText)![2]!;
+      const n = all.findIndex((x) => x.kind === "edit" && x.path === "package.json" && x.what === "script dev");
+      // planWiring's own edit of `dev` (the wrapper) is replaced in place by a note; a wrapper an earlier init wrote is unwrapped with an edit line
+      if (n !== -1) all[n] = { kind: "keep", path: "package.json", reason: `script dev stays \`${was}\`: ${NEXT_PLUGIN} runs the watch` };
+      else items.push({ kind: "edit", path: "package.json", what: "script dev", lines: [`"dev": "refract dev -- ${was}" -> "${was}" (${NEXT_PLUGIN} runs the watch)`] });
+    }
+  }
+  // a Storybook on webpack (`@storybook/nextjs`) has no bundler plugin: it relies on `prebuild` and `refract build --watch`
+  const main = storybookNextjs(cwd, i.pkg);
+  if (main !== undefined) {
+    handled.push("Storybook (.storybook/main)");
+    items.push({ kind: "keep", path: main, reason: "a webpack Storybook (@storybook/nextjs) gets no bundler plugin: it relies on `prebuild` and `refract build --watch`" });
+  }
   for (const h of handled) for (let n = all.length - 1; n >= 0; n--) if (all[n]!.kind === "not-yet" && (all[n] as { what: string }).what.startsWith(h)) all.splice(n, 1);
 }

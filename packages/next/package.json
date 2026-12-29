@@ -1,0 +1,76 @@
+{
+  "name": "@refractkit/next",
+  "version": "0.2.0",
+  "description": "The Refract plugin for Next.js: `withRefract(nextConfig)` builds the theme when `next dev` or `next build` starts, rebuilds on save, shows an invalid theme in the webpack overlay (or the terminal under Turbopack), and aliases the packages the theme's output imports.",
+  "keywords": [
+    "refract",
+    "next",
+    "nextjs",
+    "turbopack",
+    "design-tokens",
+    "theme"
+  ],
+  "author": {
+    "name": "Petyo Stoyanov",
+    "email": "petyosv@gmail.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/refractkit/refract.git",
+    "directory": "packages/next"
+  },
+  "bugs": {
+    "url": "https://github.com/refractkit/refract/issues"
+  },
+  "homepage": "https://refractkit.com",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.esm.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "/dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.esm.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "rimraf dist && rollup -c && node ../../scripts/gen-dcts.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "clean": "rimraf dist",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@refractkit/core": "workspace:^",
+    "next": "^15.3.0 || ^16.0.0"
+  },
+  "devDependencies": {
+    "@refractkit/core": "workspace:^",
+    "@refractkit/css": "workspace:^",
+    "@rollup/plugin-terser": "^0.4.4",
+    "@rollup/plugin-typescript": "^11.1.6",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "next": "^16.0.0",
+    "react": "^19",
+    "react-dom": "^19",
+    "rimraf": "^5.0.5",
+    "rollup": "^3.29.4",
+    "typescript": "^5.4.2",
+    "vitest": "^4.1.10"
+  }
+}
