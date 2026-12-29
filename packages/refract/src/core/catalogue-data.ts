@@ -1,0 +1,66 @@
+// The catalogue as published data (ADR 0007 decision 4: "the catalogue is data … published with the utilities docs; with it and the theme, any implementation derives the same names";
+// ADR 0008 decision 3; M2.5.T1.S1). The built-in rows are published as `schema/catalogue.v1.json` (`@refractkit/core/catalogue.json`, typed by `CatalogueData` of `./query`), written by
+// `UPDATE_CATALOGUE=1 pnpm --filter @refractkit/core test catalogue-data` (never in CI) and held by a drift test. Read by no runtime entry: plain JSON, no functions, stable key order.
+import { mergeCatalogue } from "./catalogue.js";
+import { CORE_SUBSYSTEM } from "./registry.js";
+import { FAMILIES } from "./grammar/utilities.js";
+import type { Subsystem } from "./subsystem.js";
+
+/** One short of a property: the name a utility starts with, the properties it sets, the domains it reads (ordered; the first is its one short domain), its family and keywords (`{}` when none), and the CSS function written around a token's value. */
+export interface CatalogueDataShort {
+  readonly short: string;
+  readonly properties: readonly string[];
+  readonly domains: readonly string[];
+  readonly family: string | null;
+  readonly keywords: Readonly<Record<string, string>>;
+  readonly wrap?: string;
+}
+
+/**
+ * One CSS property (keyed by its camelCase name): its shorts (`[]`: a keyword is a whole class name, and a token's utility uses the CSS name), keywords (class name, or the word after a
+ * short, → CSS value), ordered default domains, utility family, kind (what a `css` value of it reads; `null`: keywords only) and owner. The flags change names or values: `negative` (a
+ * short takes `-`), `bare` (a bare number is a length in that unit), `list` (it takes a list), `implies` (declarations a utility of it adds when none of those properties is set).
+ */
+export interface CatalogueDataEntry {
+  readonly shorts: readonly CatalogueDataShort[];
+  readonly keywords: Readonly<Record<string, string>>;
+  readonly domains: readonly string[];
+  readonly family: string | null;
+  readonly kind: string | null;
+  readonly owner: string;
+  readonly negative?: true;
+  readonly bare?: "px";
+  readonly list?: true;
+  readonly implies?: Readonly<Record<string, string>>;
+}
+
+/** The published catalogue: its version, the utility families in the grammar's order, and one entry per property, sorted by name. */
+export interface CatalogueData {
+  readonly version: 1;
+  readonly families: readonly string[];
+  readonly properties: Readonly<Record<string, CatalogueDataEntry>>;
+}
+
+const sorted = (o: Readonly<Record<string, string>> | undefined): Record<string, string> => Object.fromEntries(Object.entries(o ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+
+/** The catalogue of core and these subsystems as plain data (core's base rows first, as the build merges them). */
+export function catalogueData(subsystems: readonly Subsystem[]): CatalogueData {
+  const { entries } = mergeCatalogue([CORE_SUBSYSTEM, ...subsystems]);
+  const properties: Record<string, CatalogueDataEntry> = {};
+  for (const name of Object.keys(entries).sort()) {
+    const e = entries[name]!;
+    properties[name] = {
+      shorts: e.shorts.map((s) => ({ short: s.short, properties: [...s.properties], domains: [...s.domains], family: s.family ?? null, keywords: sorted(s.keywords), ...(s.wrap !== undefined && { wrap: s.wrap }) })),
+      keywords: sorted(e.keywords),
+      domains: [...(e.domains ?? [])],
+      family: e.family ?? null,
+      kind: e.kind ?? null,
+      owner: e.owner,
+      ...(e.negative && { negative: true as const }),
+      ...(e.bare !== undefined && { bare: e.bare }),
+      ...(e.list && { list: true as const }),
+      ...(e.implies !== undefined && { implies: sorted(e.implies) }),
+    };
+  }
+  return { version: 1, families: [...FAMILIES], properties };
+}

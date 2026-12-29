@@ -87,6 +87,8 @@ export const colourHex = (colour: import("./core/colour/convert.js").ColourValue
 export { tokenCells } from "./core/query/library.js";
 /** One token slot of the published table `@refractkit/core/slots.json` (`{ version: 1, slots: SlotRow[] }`): path, kind, unit, strong `hints` and `weak` hints. A type only: the table is data a tool imports itself. */
 export type { SlotRow } from "./core/slot-rows.js";
+/** The published catalogue `@refractkit/core/catalogue.json` (`{ version: 1, families, properties }`): per CSS property its shorts, keywords, ordered default domains, family and kind, the contract utility and atom names are derived from. Types only: the file is data a tool imports itself. */
+export type { CatalogueData, CatalogueDataEntry, CatalogueDataShort } from "./core/catalogue-data.js";
 /** The names the grammar reserves for a token or a child in a domain (`base`, `default`, `at`, `unit`, `ref`, `ratio`, `px`…), and the one only a colour's child reserves (`on`): an importer writes them with a trailing `_`. @experimental */
 export { AXIS_OUTPUT_NAMES, COLOUR_CHILD_NAMES, RESERVED_TOKEN_NAMES } from "./core/grammar/reserved-names.js";
 /** Whether a component, or one of its parts, takes a name the SCSS or styled-components output spells itself (`mode`, `media` with a part `up`, `global-style`): the spellings it would meet, none when the name is free. Core refuses these in every build. @experimental */

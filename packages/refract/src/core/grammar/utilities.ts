@@ -9,7 +9,7 @@ import { name } from "./names.js";
 import { tokenPath } from "./values.js";
 
 /** The catalogue's families. */
-export const FAMILIES = ["spacing", "colors", "radii", "typography", "borders", "shadows", "opacity", "motion", "sizing", "layout", "interaction"] as const;
+export const FAMILIES = ["spacing", "colors", "radii", "typography", "borders", "shadows", "filters", "opacity", "motion", "sizing", "layout", "interaction"] as const;
 const ENV = ["reduced-motion", "forced-colors", "more-contrast", "print", "rtl", "ltr"] as const;
 const ARIA_STATES = ["current", "selected", "expanded", "pressed"];
 

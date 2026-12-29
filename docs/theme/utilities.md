@@ -56,7 +56,7 @@ Each section has a small badge for the level it suits; [Who is Refract for?](../
 <!-- level: start personas=1 -->
 ## Utility words on a part
 
-A word is a property and a token: a name from your theme. A word that names nothing is an error that says so (the first mistake below). The words that read a token start with the property: `p`, `m` and `gap` for spacing, `bg` and `text` for colours, `text` and `font` for type, `rounded` and `border` for borders, `shadow` and `opacity` for effects, `duration` and `ease` for motion. Every word that exists, with the property it sets and what it reads, is in [the words](../reference/values.md#the-apply-words); it is written from the library, so it is always the list the build checks against. A word you know from another framework may not exist here: `border-2` and `w-12` are errors, because a width is a name of your theme (`border-thick`) or a value in brackets (`border-[2px]`); `w-1-2` is a fraction, which the word list has built in.
+A word is a property and a token: a name from your theme. A word that names nothing is an error that says so (the first mistake below). The words that read a token start with the property: `p`, `m` and `gap` for spacing, `bg` and `text` for colours, `text` and `font` for type, `rounded` and `border` for borders, `shadow` and `opacity` for effects, `duration` and `ease` for motion. Every word that exists, with the property it sets and what it reads, is in [the words](../reference/values.md#the-apply-words); it is written from the library, so it is always the list the build checks against. Utility names follow Tailwind's where one exists, so markup and habits carry over in both directions. A word you know from another framework may not exist here: `border-2` and `w-12` are errors, because a width is a name of your theme (`border-thick`) or a value in brackets (`border-[2px]`); `w-1-2` is a fraction, which the word list has built in.
 
 In the Quick start, the `hover:` word became a rule of its own, in the layer of the interactive states, under `@media (hover: hover)`; the CSS tab shows it.
 
@@ -258,9 +258,13 @@ The key is for markup that wants a class per token, such as `p-md` in a template
 
 What the key will hold:
 
-- Which families it lists: `spacing`, `sizing`, `layout`, `colors`, `typography`, `radii`, `borders`, `shadows`, `opacity`, `motion` and `interaction`. A family is `true`, or an object that limits it: `include` (a list of token paths, or `{ properties, tokens }`) and `exclude` (a list of token paths). In a [child theme](child-themes.md) a family of `null` removes the parent's.
+- Which families it lists: `spacing`, `sizing`, `layout`, `colors`, `typography`, `radii`, `borders`, `shadows`, `filters`, `opacity`, `motion` and `interaction`. A family is `true`, or an object that limits it: `include` (a list of token paths, or `{ properties, tokens }`) and `exclude` (a list of token paths). In a [child theme](child-themes.md) a family of `null` removes the parent's.
 - Prefixes on a class: `states` (a state such as `hover`, or a library's attribute written `data-open`, `data-state=open` or `aria-busy`, and `group-` before any of them), `at` for widths, `containers` for [container](containers.md) sizes written `"card/md"`, `env` for the visitor's setting (`reduced-motion`, `forced-colors`, `more-contrast`, `print`, `rtl` or `ltr`: [Values](../reference/values.md#values-utilities-spacing-env)), and `modes`, a list of mode values (`dark`, or `theme=dark` when the value is also a breakpoint's name). A mode value that no mode has is an error, even though the key is not built.
 - `keep`, to print a class an app builds at run time, and `utilities.mixins`, to print a mixin as one class.
+
+### The catalogue is the contract
+
+Every name above comes from one table, the catalogue: for each CSS property its short name (`p`, `bg`, `rounded`), its keywords (`flex`, `w-full`), the token domains it reads in order (the first is the one whose tokens need no path: `p-md` reads `layout.spacing.md`) and its family. The package publishes it as data, [`@refractkit/core/catalogue.json`](https://github.com/refractkit/refract/blob/main/packages/refract/schema/catalogue.v1.json) (`import catalogue from "@refractkit/core/catalogue.json" with { type: "json" }`, typed by `CatalogueData` of `@refractkit/core/query`). It is the contract: with it and your theme, any tool derives the same utility names the build does, and a change to it is a change to the names.
 
 ## Common mistakes
 
