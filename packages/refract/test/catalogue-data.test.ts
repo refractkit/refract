@@ -34,6 +34,8 @@ describe("schema/catalogue.v1.json", () => {
     const d = data();
     expect(d.version).toBe(1);
     expect(d.families).toEqual([...FAMILIES]);
+    expect(d.starter).toEqual(["spacing", "colors"]);
+    expect(d.starter.every((f) => d.families.includes(f))).toBe(true);
     const names = Object.keys(d.properties);
     expect(names).toEqual([...names].sort());
     for (const [p, e] of props()) {
@@ -43,7 +45,7 @@ describe("schema/catalogue.v1.json", () => {
       for (const s of e.shorts) {
         const sk = Object.keys(s);
         expect(sk.slice(0, 5), `${p} ${s.short}`).toEqual(["short", "properties", "domains", "family", "keywords"]);
-        expect(sk.slice(5), `${p} ${s.short}: wrap, if any, last`).toEqual(sk.includes("wrap") ? ["wrap"] : []);
+        expect(sk.slice(5), `${p} ${s.short}: root, then wrap, if any`).toEqual(["root", "wrap"].filter((k) => sk.includes(k)));
       }
       expect(keys, p).not.toContain("owner");
     }

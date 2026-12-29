@@ -347,6 +347,8 @@ export interface CatalogueShort {
   readonly family?: string;
   /** The keywords of this short, instead of the entry's (`size` has no `screen`). */
   readonly keywords?: Readonly<Record<string, string>>;
+  /** Of a short several properties share (`border`, `font`, `text`, `outline`): this property owns the bare short, so its root token prints it (`border`); the others' roots print their CSS name (`border-color`). */
+  readonly root?: true;
 }
 
 /**

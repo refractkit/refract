@@ -55,7 +55,13 @@ describe("utility names", () => {
     expect(p.problem).toContain("layout.spacing.sm");
     expect(p.fix).toBe("write its full path: w-layout-spacing-sm");
   });
-  it("a keyword and a short-domain token with one name is an error naming both (ADR 0008 d5)", () => {
+  it("a keyword and a short-domain token with one name is an error naming both, unless the token's value is the keyword's (ADR 0007 d4, ADR 0008 d3)", () => {
+    const same = applyIndex({ ...env, values: new Map([["borders.radius.full", "9999px"]]) });
+    expect(parseApply("rounded-full", same).problems).toEqual([]);
+    expect(parseApply("rounded-full", same).utilities[0]!.declarations).toEqual([{ property: "borderRadius", value: { ref: "borders.radius.full" } }]);
+    const other = parseApply("rounded-full", applyIndex({ ...env, values: new Map([["borders.radius.full", "12px"]]) }));
+    expect(other.utilities).toEqual([]);
+    expect(other.problems[0]!.problem).toContain("borders.radius.full");
     const p = problem("rounded-full");
     expect(p.problem).toContain('the keyword "9999px"');
     expect(p.problem).toContain("borders.radius.full");

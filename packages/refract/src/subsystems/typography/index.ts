@@ -37,9 +37,9 @@ const font = { family: "typography" } as const;
 export const typography = defineSubsystem({
   key: "typography",
   catalogue: {
-    fontSize: { ...font, kind: "length", shorts: ["text"], domains: ["typography.fontSize"] },
+    fontSize: { ...font, kind: "length", shorts: [{ short: "text", root: true }], domains: ["typography.fontSize"] },
     fontFamily: { ...font, kind: "fontFamily", shorts: ["font"], domains: ["typography.fontFamily"] },
-    fontWeight: { ...font, kind: "fontWeight", shorts: ["font"], domains: ["typography.fontWeight"] },
+    fontWeight: { ...font, kind: "fontWeight", shorts: [{ short: "font", root: true }], domains: ["typography.fontWeight"] },
     lineHeight: { ...font, kind: "lineHeight", shorts: ["leading"], domains: ["typography.lineHeight"] },
     letterSpacing: { ...font, kind: "length", shorts: ["tracking"], domains: ["typography.letterSpacing"], negative: true },
     textTransform: { ...font, kind: "textTransform", domains: ["typography.textTransform"], keywords: kw("uppercase lowercase capitalize normal-case=none") },

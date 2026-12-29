@@ -22,6 +22,8 @@ export interface MergedShort {
   readonly family?: string;
   /** The keywords this short takes: its own, else the entry's. */
   readonly keywords?: Readonly<Record<string, string>>;
+  /** This property owns the bare short of a short several properties share. */
+  readonly root?: true;
 }
 /** An entry with its property and owner, its shorts whole. */
 export interface MergedEntry extends Omit<CatalogueEntry, "shorts"> {
@@ -51,7 +53,7 @@ export function mergeCatalogue(all: readonly Subsystem[]): Catalogue {
         const s: CatalogueShort = typeof x === "string" ? { short: x } : x;
         const family = s.family ?? e.family;
         const keywords = s.keywords ?? e.keywords;
-        return { short: s.short, properties: s.properties ?? [property], ...(s.wrap !== undefined && { wrap: s.wrap }), domains: s.domains ?? e.domains ?? [], ...(family !== undefined && { family }), ...(keywords && { keywords }) };
+        return { short: s.short, properties: s.properties ?? [property], ...(s.wrap !== undefined && { wrap: s.wrap }), domains: s.domains ?? e.domains ?? [], ...(family !== undefined && { family }), ...(keywords && { keywords }), ...(s.root && { root: true as const }) };
       });
       entries[property] = { ...e, property, owner: sub.key, shorts, ...(e.kind !== undefined && { tokenKind: kinds.get(e.kind)?.model ?? e.kind }) };
     }

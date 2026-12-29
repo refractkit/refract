@@ -44,6 +44,8 @@ export interface ApplyEnv {
   readonly catalogue: Catalogue;
   /** Every token path of the theme (generated steps included). */
   readonly tokens: readonly string[];
+  /** Token path → its literal value as CSS text (`9999px`), for the tokens that have one: a token named like a keyword of its short, with the keyword's value, reads as that one class. */
+  readonly values?: ReadonlyMap<string, string>;
   readonly breakpoints: readonly string[];
   /** Breakpoint name → its width in px, for the message that names the width. */
   readonly breakpointPx?: Readonly<Record<string, number>>;
@@ -246,14 +248,14 @@ function readUtility(name: string, ix: ApplyIndex): Read {
       else hits.set(key, { decls: decls(lit.value), ...(kind !== undefined && { kind }), literal: lit.value, arbitrary: true });
       continue;
     }
-    // value rules (ADR 0007 decision 4): a keyword; a token in the short's one domain; any other token by its full path. A keyword and a short-domain token with one name is the error naming both (ADR 0008 decision 5)
+    // value rules (ADR 0007 decision 4): a keyword; a token in the short's one domain; any other token by its full path. A keyword and a short-domain token with one name is the error naming both, unless the token's value is the keyword's: then one class, reading the token (ADR 0007 decision 4, ADR 0008 decision 3)
     const keyword = short.keywords?.[rest];
     const own = domain === undefined ? undefined : ix.names.get(domain)?.get(rest);
-    if (keyword !== undefined && own !== undefined) {
+    if (keyword !== undefined && own !== undefined && ix.env.values?.get(own) !== keyword) {
       clashes.push(`${q(name)} is both the keyword ${q(keyword)} and the token ${own}: write the token's full path (${short.short}-${classPath(own)}) or the keyword's value in css`);
       continue;
     }
-    if (keyword !== undefined) hits.set(key, { decls: decls(keyword), ...(kind !== undefined && { kind }) });
+    if (keyword !== undefined && own === undefined) hits.set(key, { decls: decls(keyword), ...(kind !== undefined && { kind }) });
     else if (own !== undefined) hits.set(key, { decls: decls({ ref: own }), ...(kind !== undefined && { kind }) });
     else if (ix.full.has(rest)) hits.set(key, { decls: decls({ ref: ix.full.get(rest)! }), ...(kind !== undefined && { kind }) });
     else if (bare && /^\d*\.?\d+$/.test(rest)) bares.set(key, { decls: decls(`${rest}px`), ...(kind !== undefined && { kind }) });
