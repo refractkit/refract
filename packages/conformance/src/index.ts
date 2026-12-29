@@ -105,6 +105,7 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
   const tokenCascade = caps.cascade === "tokens";
 
   const unknownAt = new Set<string>();
+  const unknownRange = new Set<string>();
   for (const fx of list) {
     const hold: Held = { islands: [] };
     const r = await run(fx.theme, [use, { use: probe(hold) }], fx.themes);
@@ -214,11 +215,11 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
       for (const range of ranges) {
         if (e.when.some((w) => w.condition.min === range.min && w.condition.max === range.max)) continue; // asked above
         const want = core.valueAt(model, e.path, {}, { width: range.min ?? 0 });
-        if (want === undefined) { skipped.push(`${fx.name} ${e.path}: a value that can't be known ${conditionText(range, bpNames)}, not checked there`); continue; }
+        if (want === undefined) { if (!unknownRange.has(`${fx.name} ${e.path}`)) { unknownRange.add(`${fx.name} ${e.path}`); skipped.push(`${fx.name} ${e.path}: a value that can't be known at other widths, not checked there`); } continue; }
         const got = readerAt(range).value(e.path, {});
         counts["widths"]!++;
         if (got === undefined) { fail({ check: "when", fixture: fx.name, path: e.path, message: `no value ${conditionText(range, bpNames)} at the defaults` }); continue; }
-        const against = [want, e.value].map((v) => differs(core, v, e.kind, got));
+        const against = [want, ...(e.value === undefined ? [] : [e.value])].map((v) => differs(core, v, e.kind, got));
         if (against.some((d) => !d.comparable || d.why === undefined)) continue;
         fail({ check: "when", fixture: fx.name, path: e.path, message: `${conditionText(range, bpNames)} at the defaults: ${against[0]!.why}, and the model has no other override for this range (its value at this width, or the base)` });
       }

@@ -88,7 +88,7 @@ export interface WhenValue {
   fields?: Readonly<Record<string, "resolved" | "expression">>;
   /**
    * Present when the entry is not one of the token's own but the width of a token it reads (`via`, the path of the token that has the `at` entry): the token's value at that width. An output that prints
-   * the token as a live reference (CSS `var()`) needs no rule for it; an output that prints values does.
+   * the token as a live reference (CSS `var()`) needs no rule for it (CSS skips it when it prints an expression); an output that prints values does.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   via?: string;
@@ -102,7 +102,7 @@ export interface ValueEntry {
   value?: EntryValue;
   /** One per combination of the modes the value depends on (`dep`), never the full product; `combo` names only those modes. */
   modes: readonly ModeValue[];
-  /** Its width (and container) entries, each with its value at its width (what it reads, read there); then the widths of the tokens it reads that it has no entry of its own for (`via`). */
+  /** Its width (and container) entries, each with its value at its width (what it reads, read there); plus the widths of the tokens it reads that it has no entry of its own for (`via`, clipped to where its own entries do not hold). The `at` entries are ordered wide to narrow (lower min first, then higher max): the last one that holds wins, as CSS's sorted media blocks; among entries that hold, the one with more mode keys in `combo` wins. An entry whose value depends on modes carries its full combination. */
   when: readonly WhenValue[];
   /** The referenced path when the token is a plain reference: the adapter prints alias or resolved by its format. */
   alias?: string;

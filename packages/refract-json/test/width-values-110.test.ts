@@ -20,3 +20,34 @@ it("prints follow at md as gap at md, and echo's widths from gap", async () => {
   });
   expect(tokens["layout.spacing.plain"]).toEqual({ value: { value: 8, unit: "px" } });
 });
+
+// Step 110b: mode x width through a reference, and the order of `responsive` (wide to narrow, the last that holds wins).
+it("prints the combination for an entry that reads a token with a mode value, and lists responsive wide to narrow", async () => {
+  const theme = {
+    format: 2,
+    modes: { density: ["cozy", "compact"] },
+    breakpoints: { sm: 640, md: 768, lg: 1024 },
+    layout: {
+      spacing: {
+        gap: { base: 16, at: { md: 24 } },
+        mg: { base: 16, at: { md: 24 }, modes: { density: { compact: 8 } } },
+        mf: { base: 1, at: { md: { ref: "layout.spacing.mg" } } },
+        t: { base: { ref: "layout.spacing.gap" }, at: { lg: 99 } },
+      },
+    },
+  };
+  const r = await build(theme as never, { prefix: "df", adapters: [{ use: "json", modes: true }] } as never, { adapters: { json } });
+  expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+  const tokens = JSON.parse(r.outputs["json"]!["theme.json"] as string).tokens;
+  const px = (v: number) => ({ value: v, unit: "px" });
+  // the entry as written (its value at the defaults), then one per combination (a mode entry holds over it: more mode keys)
+  expect(tokens["layout.spacing.mf"].responsive).toEqual([
+    { condition: { at: { min: "md" } }, value: px(24) },
+    { condition: { mode: { density: "cozy" }, at: { min: "md" } }, value: px(24) },
+    { condition: { mode: { density: "compact" }, at: { min: "md" } }, value: px(8) },
+  ]);
+  expect(tokens["layout.spacing.t"].responsive).toEqual([
+    { condition: { at: { min: "md", max: "lg" } }, value: px(24) },
+    { condition: { at: { min: "lg" } }, value: px(99) },
+  ]);
+});

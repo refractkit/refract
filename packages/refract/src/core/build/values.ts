@@ -280,8 +280,14 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
     const at = (combo: Combo, m: string): Mode | undefined => combo[m] ?? defOf(li, m);
     const memo = new Map<string, V | null>();
     const busy = new Set<string>();
-    const keyOf = (path: string, combo: Combo): string => `${quietAt(combo) ? "q|" : ""}${path}|${(vary.get(path) ?? []).map((m) => String(at(combo, m))).join(",")}${combo[W] !== undefined && wide[li]!(path) ? `@${String(combo[W])}` : ""}`;
     const range = (r: Range) => rangePx(r, layer.context);
+    /** The lower edge of the breakpoint interval a width is in (every width in it reads the same), so the memo holds one entry per interval, not per width. */
+    let edges: number[] | undefined;
+    const snap = (px: number): number => {
+      edges ??= [...new Set(layer.tokens.flatMap((t) => t.overrides.flatMap((o) => (o.condition.at === undefined ? [] : (range(o.condition.at) ?? []).filter((n) => Number.isFinite(n))))))];
+      return edges.reduce((best, e) => (e <= px && e > best ? e : best), -Infinity);
+    };
+    const keyOf = (path: string, combo: Combo): string => `${quietAt(combo) ? "q|" : ""}${path}|${(vary.get(path) ?? []).map((m) => String(at(combo, m))).join(",")}${typeof combo[W] === "number" && wide[li]!(path) ? `@${snap(combo[W] as unknown as number)}` : ""}`;
     /** An entry's combination with the width it holds at (its lower edge) when it has one: the value of a width entry follows its references there. */
     const within = (o: Override, c: Combo): Combo => (o.condition.at === undefined ? c : withWidth(c, range(o.condition.at)?.[0] ?? 0));
 
@@ -404,7 +410,10 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       return r.value;
     }
 
-    ats.push((path, modes = {}, width) => computedOf(val(path, width === undefined ? modes : withWidth(modes, width))));
+    ats.push((path, modes = {}, width) => {
+      const { [W]: _, ...plain } = modes as Record<string, Mode>; // the width key is not a mode: a caller's cannot set it
+      return computedOf(val(path, width === undefined ? plain : withWidth(plain, width)));
+    });
     queries.push({ mapped, cells, data, ends, live: live[li]!, ...(li > 0 && { theme: queries[0]! }) });
     return layer.tokens.map((t): Token => {
       const modes = dep.get(t.path) ?? [];

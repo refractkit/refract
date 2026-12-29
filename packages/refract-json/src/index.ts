@@ -9,6 +9,22 @@ import { dtcgShape as plain, slotValue } from "@refractkit/dtcg";
 type Combo = Record<string, string | boolean>;
 type Json = unknown;
 
+/** The px span of a written range (`at: { min?, max?, only? }` by breakpoint name). */
+const spanOf = (model: ThemeModel, a: { min?: string; max?: string; only?: string } = {}): [number, number] => {
+  const bps = model.context.breakpoints;
+  const px = (n: string | undefined): number | undefined => (n === undefined ? undefined : bps.find((b) => b.name === n)?.px ?? (Number.isFinite(parseFloat(n)) ? parseFloat(n) : undefined));
+  const only = a.only === undefined ? -1 : bps.findIndex((b) => b.name === a.only);
+  return [px(a.min) ?? (only >= 0 ? bps[only]!.px : 0), px(a.max) ?? (only >= 0 && only + 1 < bps.length ? bps[only + 1]!.px : Infinity)];
+};
+const modeKey = (m: object | undefined): string => JSON.stringify(Object.entries(m ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)));
+/** `responsive` in the order the entries apply: wide to narrow (lower min first, then higher max), the last one that holds wins (as CSS's sorted media blocks); a container entry keeps its place. */
+const byWidth = <T extends { condition: { at?: { min?: string; max?: string; only?: string } } }>(model: ThemeModel, list: T[]): T[] => {
+  const slots = list.flatMap((x, i) => (x.condition.at === undefined ? [] : [i]));
+  const sorted = slots.map((i) => list[i]!).sort((x, y) => { const [a, b] = [spanOf(model, x.condition.at), spanOf(model, y.condition.at)]; return a[0] - b[0] || b[1] - a[1]; });
+  const out = [...list];
+  slots.forEach((i, k) => (out[i] = sorted[k]!));
+  return out;
+};
 const NON_LITERAL = new Set(["ref", "local", "external", "var"]);
 /** An expression as data, literal leaves bare. */
 const exprData = (core: Core, e: Expr): Json => {
@@ -213,7 +229,9 @@ export const json = defineAdapter({
       const responsive = (model_t?.overrides ?? []).filter((o) => Object.keys(o.condition).some((k) => k !== "mode"));
       // the widths of a token it reads that it has no entry of its own for (`via`): its value there, the condition naming the breakpoints (a bound no breakpoint has as its width)
       const bound = (px: number): string => model.context.breakpoints.find((b) => b.px === px)?.name ?? `${px}px`;
-      const read = t.when.filter((w) => w.via !== undefined && w.condition.kind === "at").map((w) => ({
+      // a width entry of its own that reads a token with modes comes with one entry per combination when they differ (`combo` beyond what the model's entry names): those are not the model's own entries
+      const ownKeys = new Set(responsive.filter((o) => o.condition.at !== undefined).map((o) => `${modeKey(o.condition.mode)}|${spanOf(model, o.condition.at as never).join("-")}`));
+      const read = t.when.filter((w) => w.condition.kind === "at" && (w.via !== undefined || (w.combo !== undefined && !ownKeys.has(`${modeKey(w.combo)}|${[w.condition.min ?? 0, w.condition.max ?? Infinity].join("-")}`)))).map((w) => ({
         condition: { ...(w.combo !== undefined && { mode: w.combo }), at: { ...(w.condition.min !== undefined && { min: bound(w.condition.min) }), ...(w.condition.max !== undefined && { max: bound(w.condition.max) }) } },
         ...(w.value === undefined ? { unknown: (w.derivation && unknowable(core, w.derivation, tokenOf)?.kind) ?? "keyword" } : { value: plain(core, w.value, undefined, t.kind) }),
       }));
@@ -223,6 +241,7 @@ export const json = defineAdapter({
           const slot = (t.value as { kind?: string; unit?: string } | undefined)?.unit === "rem" && c?.kind === "length" && c.unit === "px" && c.from !== "literal";
           return { condition: o.condition, ...(c === undefined ? (() => { const u = unknowable(core, o.value, tokenOf); return { unknown: u?.kind ?? "keyword", ...(u?.kind === "var" && plainVar(o.value, tokenOf) !== undefined && { var: plainVar(o.value, tokenOf) }) }; })() : { value: plain(core, (slot ? { kind: "length", value: Math.round(((c.value as number) / ctx.rootSize) * 1e4) / 1e4, unit: "rem" } : c) as EntryValue, undefined, t.kind) }) };
         }), ...read];
+      if (Array.isArray(entry["responsive"])) entry["responsive"] = byWidth(model, entry["responsive"] as { condition: { at?: { min?: string; max?: string; only?: string } } }[]);
       const vary = model_t?.vary ?? [];
       if (withModes && vary.length > 0) {
         const cellAt = (m: Combo): Record<string, Json> => {

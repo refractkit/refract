@@ -205,7 +205,7 @@ export interface Override {
    */
   readonly source: Source;
   /**
-   * The computed value of `value` under this condition, the other modes at their defaults; filled by the values stage. Absent over `{ external }` and `{ var }`.
+   * The computed value of `value` under this condition, the other modes at their defaults (an `at` entry: at its lower edge, what it reads read there); filled by the values stage. Absent over `{ external }` and `{ var }`.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly computed?: Computed;

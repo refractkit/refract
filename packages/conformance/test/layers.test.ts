@@ -230,6 +230,16 @@ describe("review fixes of step 105 (M2.1.T3.S3, 105b)", () => {
     const stale: LayersRunner = async (page) => (await agree(page)).map((o) => ({ ...o, got: "16px" }));
     expect(layerLines((await run(tokenAt, stale)).r).filter((l) => /c\.root/.test(l)).length).toBeGreaterThanOrEqual(4);
   });
+  it("step 110b: a part var that reads a token that changes at a width gets the edge probes too", async () => {
+    const tokenAt = { format: 2, breakpoints: { md: 768 }, layout: { gutters: { base: 16, at: { md: 24 } } }, components: { c: { parts: { root: { vars: { gap: { ref: "layout.gutters" } }, css: { display: "block" } }, item: { css: { paddingLeft: { local: "gap" } } } } } } };
+    const engine: LayersRunner = async (page) => (await agree(page)).map((o) => (o.prop === "paddingLeft" ? { ...o, got: (page.emulate?.viewportWidth ?? DEFAULT_WIDTH) >= 768 ? "24px" : "16px" } : o));
+    const { r, seen } = await run(tokenAt, engine);
+    expect(layerLines(r)).toEqual([]);
+    const widths = new Set(seen.filter((x) => x.part === "c.item").map((x) => x.emulate["viewportWidth"] ?? DEFAULT_WIDTH));
+    expect(widths.has(767) && widths.has(768)).toBe(true);
+    expect(seen.find((x) => x.part === "c.item" && x.emulate["viewportWidth"] === 767)?.props).toMatchObject({ paddingLeft: "16px" });
+    expect(seen.find((x) => x.part === "c.item" && x.emulate["viewportWidth"] === 768)?.props).toMatchObject({ paddingLeft: "24px" });
+  });
   it("7: a global rule under a condition, and a structural rule under at, are named as not read", async () => {
     const theme = { format: 2, breakpoints: { md: 768 }, globals: { elements: { a: { css: { color: "rgb(1, 2, 3)" }, at: { md: { css: { color: "rgb(4, 5, 6)" } } } } } }, components: { c: { parts: { root: { css: { paddingTop: "1px" } } } } } };
     expect(skippedText((await run(theme)).r)).toMatch(/a global element rule under a condition/);

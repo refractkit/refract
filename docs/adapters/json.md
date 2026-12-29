@@ -48,7 +48,7 @@ What each holds:
 | `rules` | every owner's rules (a component's parts, the globals) as data: conditions, declarations and the token each one reads, with no class names |
 
 <a id="rule-json-tokens"></a>
-A token prints its default value and nothing else (a token with a breakpoint entry also lists them in `responsive`, as `[{ condition, value }]`, each value resolved like the default), in the shapes of DTCG 2025.10: a colour is `{ colorSpace, components, alpha, hex }`, a length is `{ value, unit }`. For a theme with `colors: { brand: "#3b5bdb" }` and `layout: { spacing: { sm: 8 } }`, the `tokens` key is:
+A token prints its default value and nothing else (a token with a breakpoint entry, or one that reads a responsive token such as an alias of it, also lists them in `responsive`, as `[{ condition, value }]`, each value resolved like the default; the list is ordered wide to narrow and the last entry that holds wins, so a reader that applies them in order gets the right value, and an entry that depends on modes also names its `modes`), in the shapes of DTCG 2025.10: a colour is `{ colorSpace, components, alpha, hex }`, a length is `{ value, unit }`. For a theme with `colors: { brand: "#3b5bdb" }` and `layout: { spacing: { sm: 8 } }`, the `tokens` key is:
 
 ```json
 {

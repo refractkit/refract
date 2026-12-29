@@ -292,6 +292,8 @@ function windowsOf(e: ValueEntry, model: ThemeModel, n: Names, name: string, rea
     const c = w.condition;
     const range = c.kind === "at" ? windowText(c.min, c.max, (px) => (queryUnit === "px" ? `${px}px` : `${px / 16}${queryUnit}`)) : undefined;
     if (c.kind !== "at" || range === undefined) return [];
+    // the width of a token it reads, printed as an expression (`var(--x)`): the variable it reads changes at that width itself, a rule here would only repeat it
+    if (w.via !== undefined && (w.print ?? "resolved") === "expression") return [];
     const text = declarationValue(whenEntry(e, w), n);
     const note = readable && EXPRESSION.test(text) ? readableNote(resolvedText(whenEntry(e, { ...w, derivation: undefined, print: "resolved" }), n) ?? text, text) : "";
     return [{ lo: c.min ?? 0, hi: c.max ?? Infinity, media: `@media ${range}`, ...(w.combo && { combo: w.combo }), value: text, decl: `${name}: ${text};${note}` }];

@@ -69,7 +69,7 @@ export const kindsTheme: Fixture = {
 /**
  * Responsive values (a token's `at` and `when` hold breakpoints only; a container query lives on a part): two widths on one token (`sm` then `md`, the narrower range wins inside both), a `max` and a
  * range (`when`), an `only`, a token with a mode table beside a width, a mode entry with its own width (mode x `at`), a colour and a rem length that change at a width, a width entry that reads a responsive
- * token (`follow`: its value at md is gap's at md) and a plain reference to one (`echo`: no `at` of its own, so its widths are gap's, `via`).
+ * token (`follow`: its value at md is gap's at md) and a plain reference to one (`echo`: no `at` of its own, so its widths are gap's, `via`), and one that reads a token with a mode value at a width (`mf` reads `mg`: compact at md is 8, comfortable 24).
  */
 export const responsiveTheme: Fixture = {
   name: "responsive",
@@ -87,6 +87,8 @@ export const responsiveTheme: Fixture = {
         dense: { base: 16, at: { md: 20 }, modes: { density: { compact: { base: 8, at: { md: 10, lg: 12 } } } } },
         follow: { base: 4, at: { md: { ref: "layout.spacing.gap" } } },
         echo: { ref: "layout.spacing.gap" },
+        mg: { base: 16, at: { md: 24 }, modes: { density: { compact: 8 } } },
+        mf: { base: 1, at: { md: { ref: "layout.spacing.mg" } } },
       },
     },
     typography: { fontSize: { base: 16, body: { base: 16, at: { md: 18, lg: 20 } } } },

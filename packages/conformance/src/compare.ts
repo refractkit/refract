@@ -184,11 +184,6 @@ export function differs(core: Core, want: EntryValue, kind: string, got: ReadVal
 export interface Span { min?: number; max?: number }
 /** Whether a range holds at every width of `asked` (no `asked`: every width, so only an unbounded range does). */
 export const covers = (range: Span, asked: Span | undefined): boolean => (range.min ?? 0) <= (asked?.min ?? 0) && (asked?.max ?? Infinity) <= (range.max ?? Infinity);
-/** Orders ranges narrowest first (the narrower of two entries that both hold wins): by width, and two open-ended ones by where they start (`md` and up is inside `sm` and up). */
-export const narrowest = (a: Span, b: Span): number => {
-  const w = (r: Span): number => (r.max ?? Infinity) - (r.min ?? 0);
-  return w(a) !== w(b) ? (w(a) < w(b) ? -1 : 1) : (b.min ?? 0) - (a.min ?? 0) || (a.max ?? Infinity) - (b.max ?? Infinity) || 0;
-};
 /** A condition as a reader of a failure line reads it: `at md <= width (768px)`, with the breakpoint names the build knows. */
 export function conditionText(c: ConditionDescriptor, names: Readonly<Record<number, string>> = {}): string {
   const b = (n: number): string => (names[n] !== undefined ? `${names[n]} (${n}px)` : `${n}px`);

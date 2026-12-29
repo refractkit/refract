@@ -25,11 +25,11 @@ describe("step 106b: the walkthrough adapter and the test page's reader", () => 
     const read = load(readerSource, "read", { scalar }) as Read;
     const r = await runTokenConformance({ adapter: plain, read });
     expect(lines(r)).toEqual([]);
-    expect(r.counts["when"]).toBe(14); // 11, and follow's md and echo's sm and md (step 110)
+    expect(r.counts["when"]).toBe(17); // 11, and follow's md and echo's sm and md (step 110, and mg's md and mf's two combinations at md, 110b)
   }, 60_000);
   it("the same adapter without the t.when line fails the responsive fixture (the diff of the walkthrough is needed)", async () => {
     const plain = load(adapterSource.replace(/^.*\.\.\.t\.when\.map.*$/m, ""), "plain", { defineAdapter, isColor, isLength, isNumber, isString }) as AdapterUnderTest;
     const r = await runTokenConformance({ adapter: plain, read: load(readerSource, "read", { scalar }) as Read });
-    expect(r.failures.filter((f) => f.check === "when").length).toBe(14);
+    expect(r.failures.filter((f) => f.check === "when").length).toBe(17);
   }, 60_000);
 });

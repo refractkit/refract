@@ -237,8 +237,8 @@ describe("the suite finds what it should (each against a deliberately wrong adap
     for (const [a, read, extra] of [[toy, readToy, {}], [css, readCssVariables, { expectedName: cssName }], [json, readJson, { instance: { modes: true } }]] as const) {
       const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read, ...only, ...extra });
       expect(lines(r), a.name).toEqual([]);
-      // 11, and the two widths of the fixture's follow and echo (step 110): follow's md, echo's sm and md (gap's, via)
-      expect(r.counts["when"], a.name).toBe(14);
+      // 11, and the two widths of the fixture's follow and echo (step 110): follow's md, echo's sm and md (gap's, via); 110b: mg's md and mf's compact and cozy at md
+      expect(r.counts["when"], a.name).toBe(17);
     }
   }, 120_000);
   it("step 106: a reader that ignores env.when fails on every token with a width, naming the width, and says why", async () => {
@@ -246,8 +246,8 @@ describe("the suite finds what it should (each against a deliberately wrong adap
     for (const [a, read, extra] of [[css, readCssVariables as Read, {}], [json, readJson as Read, { instance: { modes: true } }], [toy, readToy as Read, {}]] as const) {
       const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: blind(read), fixtures: [responsiveTheme], ...extra });
       const when = r.failures.filter((f) => f.check === "when");
-      expect(when.length, a.name).toBe(14);
-      expect(new Set(when.map((f) => f.path)), a.name).toEqual(new Set(["colors.ink", "layout.spacing.gap", "layout.spacing.range", "layout.spacing.only", "layout.spacing.dense", "layout.spacing.follow", "layout.spacing.echo", "typography.fontSize.body"]));
+      expect(when.length, a.name).toBe(17);
+      expect(new Set(when.map((f) => f.path)), a.name).toEqual(new Set(["colors.ink", "layout.spacing.gap", "layout.spacing.range", "layout.spacing.only", "layout.spacing.dense", "layout.spacing.follow", "layout.spacing.echo", "layout.spacing.mg", "layout.spacing.mf", "typography.fontSize.body"]));
       expect(when.every((f) => /^at .*width.* at (the defaults|\{.*\}): .*\(your files give the value with no width here: the adapter did not print this entry, or the reader does not read env\.when\)$/.test(f.message)), a.name).toBe(true);
       expect(r.failures.filter((f) => f.check !== "when"), a.name).toEqual([]);
     }

@@ -2,7 +2,7 @@
 // otherwise it writes its own (README). `scalar` is the helper a flat reader needs.
 import postcss from "postcss";
 import type { AtRule, ChildNode, Container } from "postcss";
-import { covers, narrowest } from "./compare.js";
+import { covers } from "./compare.js";
 import type { Combo, ReadEnv, ReadValue, Span, TokenReader } from "./compare.js";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -62,7 +62,7 @@ export const readJson = (files: Files, env: ReadEnv): TokenReader => {
     const min = bp(a.min), max = bp(a.max);
     return { ...(min !== undefined && { min }), ...(max !== undefined && { max }) };
   };
-  /** The responsive entry that holds at the asked width under the combination: entries whose width covers the asked one and whose modes hold; more mode keys first, then the narrower range. */
+  /** The responsive entry that holds at the asked width under the combination: entries whose width covers the asked one and whose modes hold; the most mode keys, then the last in the printed order (wide to narrow). */
   const responsive = (t: R, at: Combo): { e: R; keys: number } | undefined => {
     const asked = env.when;
     if (asked === undefined) return undefined;
@@ -72,8 +72,8 @@ export const readJson = (files: Files, env: ReadEnv): TokenReader => {
       const span = c.at !== undefined && asked.kind === "at" ? atSpan(c.at as R) : undefined;
       return span !== undefined && covers(span, asked) ? [{ e, keys: Object.keys((c.mode ?? {}) as R).length, span }] : [];
     });
-    holding.sort((a, b) => b.keys - a.keys || narrowest(a.span, b.span));
-    return holding[0];
+    // core's order (`WhenValue`: wide to narrow, the last that holds wins; among those, the most mode keys): no rule of the reader's own
+    return holding.reduce<(typeof holding)[number] | undefined>((best, h) => (best === undefined || h.keys >= best.keys ? h : best), undefined);
   };
   return {
     names: () => Object.keys(doc.tokens ?? {}),

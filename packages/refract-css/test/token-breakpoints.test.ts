@@ -192,3 +192,25 @@ describe("an island's later window", () => {
     expect(lg).toContain("--acme-gutter: var(--acme-density-comfortable, 32px) var(--acme-density-compact, 12px);"); // not the island's base 20
   });
 });
+
+describe("step 110b: the widths of a token it reads (via)", () => {
+  const theme = {
+    breakpoints: { md: 768 },
+    colors: { ink: { base: "#111111", at: { md: "#222222" } }, soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } },
+    layout: { spacing: { gap: { base: 16, at: { md: 24 } }, echo: { ref: "layout.spacing.gap" }, plus: { ref: "layout.spacing.gap", modifiers: [{ add: "4px" }] } } },
+  };
+  it("a token printed as an expression (var(), calc()) has no rule of its own in the width block: the variable it reads changes there", async () => {
+    const { tokens } = await sheet(theme);
+    const block = tokens.slice(tokens.indexOf("@media"));
+    expect(tokens).toContain("--acme-spacing-echo: var(--acme-spacing-gap);");
+    expect(tokens).toContain("--acme-spacing-plus: calc(var(--acme-spacing-gap) + 4px);");
+    expect(block).not.toMatch(/spacing-echo|spacing-plus/);
+    expect(block).toContain("--acme-spacing-gap: 24px;");
+  });
+  it("a token printed resolved (a colour derived from a responsive one) keeps its rule at the width", async () => {
+    const { tokens } = await sheet(theme);
+    const block = tokens.slice(tokens.indexOf("@media"));
+    expect(block).toContain("--acme-color-soft: oklch(0.252 0 0 / 0.5);");
+    expect(block).toContain("--acme-color-ink: oklch(0.252 0 0);");
+  });
+});

@@ -5,7 +5,7 @@
 // The browser is not here: the caller passes `run`, a function from a page to computed styles (`LayersRunner`), which only drives a browser (`./in-page.ts` holds what is evaluated in the page). `./playwright` has one for Chromium, Firefox and WebKit.
 // The markup comes from the build's manifest (class names, attribute names), as an app would write it.
 import { defineAdapter } from "@refractkit/core/adapter";
-import type { Core, ThemeModel } from "@refractkit/core/adapter";
+import type { Core, Expr, ThemeModel } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
 import { resolve, uncovered, valueAt } from "@refractkit/core/query";
 import type { PartContext } from "@refractkit/core/query";
@@ -460,7 +460,13 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
 
       // a token the part's rules read that changes with the width (its own `at`, or one it reads: the `when` of `core.values()`): the default context below and at each edge, where the oracle reads it at that width
       const tokenEdges = new Set<number>();
-      for (const r of mine) for (const d of r.declarations) core.walk(d.value, (x) => { if (x.kind === "ref") for (const w of whenOf.get(x.path) ?? []) if (w.condition.kind === "at") for (const e of [w.condition.min, w.condition.max]) if (e !== undefined) tokenEdges.add(e); });
+      // a part var (`local`) is followed to what it reads: its declaration (`--<name>`) on any rule, the part's own or an ancestor's
+      const seenLocal = new Set<string>();
+      const readEdges = (e: Expr): void => core.walk(e, (x) => {
+        if (x.kind === "local" && !seenLocal.has(x.path)) { seenLocal.add(x.path); for (const r of model.rules) for (const d of r.declarations) if (d.property === `--${x.path}`) readEdges(d.value); }
+        if (x.kind === "ref") for (const w of whenOf.get(x.path) ?? []) if (w.condition.kind === "at") for (const b of [w.condition.min, w.condition.max]) if (b !== undefined) tokenEdges.add(b);
+      });
+      for (const r of mine) for (const d of r.declarations) readEdges(d.value);
       for (const w of aroundEdges(tokenEdges)) addOnce({ emulate: { viewportWidth: w } });
       const containerNames = [...new Set(mine.flatMap((r) => Object.keys(r.condition.container ?? {})))].sort();
       const reqHas = part.requires?.has === undefined ? undefined : part.requires.has.includes(".") ? part.requires.has : `${cname}.${part.requires.has}`;
