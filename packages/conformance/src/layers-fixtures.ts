@@ -50,6 +50,45 @@ export const parent = {
 export const withBrands = { ...parent, brands: { x: spacing(10, 20) } };
 export const delta = { format: 2, extends: parent, ...spacing(10, 20) };
 
+/** The four condition kinds the form drives beyond states and modes: breakpoints (`at`, a name, a `max`, a literal px edge), containers (the root of `panel` establishes one, `tile` is read inside an anchor), `has` (a descendant's state and axis) and forced colors (an own `forced-colors` entry). */
+export const conditionsTheme = {
+  format: 2,
+  breakpoints: { sm: 480, md: 768 },
+  containers: { $sizes: { sm: 320, md: 480 }, panel: {} },
+  components: {
+    bp: {
+      parts: {
+        root: {
+          css: { paddingTop: "1px", paddingLeft: "1px", paddingRight: "0px", paddingBottom: "0px" },
+          at: { sm: { css: { paddingTop: "2px" } }, md: { css: { paddingTop: "3px", paddingLeft: "4px" } } },
+          when: [{ if: { at: { max: "sm" } }, css: { paddingRight: "5px" } }, { if: { at: { min: "1000px", max: "1200px" } }, css: { paddingBottom: "6px" } }],
+        },
+      },
+    },
+    panel: {
+      parts: {
+        root: { container: true, css: { display: "block" } },
+        body: { css: { paddingTop: "1px" }, at: { "@panel/md": { css: { paddingTop: "9px" } } }, when: [{ if: { container: { panel: { max: "sm" } } }, css: { paddingLeft: "7px" } }] },
+      },
+    },
+    tile: { parts: { root: { css: { paddingTop: "1px" }, at: { "@panel/sm": { css: { paddingTop: "8px" } } } } } },
+    menu: {
+      axes: { tone: ["plain", "loud"] },
+      parts: {
+        root: {},
+        item: {
+          css: { paddingTop: "1px" },
+          when: [{ if: { has: { part: "check", state: "checked" } }, css: { paddingTop: "9px" } }, { if: { has: { part: "check", axis: { tone: "loud" } } }, css: { paddingLeft: "3px" } }],
+        },
+        check: {
+          css: { paddingTop: "1px", outlineStyle: "solid", outlineWidth: "1px", color: "rgb(1, 2, 3)" },
+          when: [{ if: { env: ["forced-colors"] }, css: { outlineWidth: "4px", color: "CanvasText" } }],
+        },
+      },
+    },
+  },
+};
+
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** The suite's own fixtures: the golden (with its island), the moded part rule, the conditioned `sets` as a brand mode and as an island. The island's `sets` is the parent's inside it (a known gap: an island prints no component rules). */
@@ -57,6 +96,7 @@ export async function layersFixtures(): Promise<LayersFixture[]> {
   return [
     { name: "golden", theme: goldenTheme as R, islands: [{ name: "blue", theme: goldenBlue as R }] },
     { name: "moded-parts", theme: modedPartsTheme },
+    { name: "conditions", theme: conditionsTheme },
     { name: "sets-brand-mode", theme: withBrands },
     { name: "sets-brand-island", theme: parent, islands: [{ name: "x", theme: delta }], known: [
       // the conditioned `sets` of the part is the parent's inside the island (it holds the parent's loud value, 16px, where the island says 20px); step 153 pins the missing copy, a tracked fix step follows

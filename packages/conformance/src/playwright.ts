@@ -2,6 +2,7 @@
 // caller of this subpath needs it, and the browsers are the ones its cache holds (nothing is downloaded here). An engine that cannot launch throws an error naming it: there is no silent skip.
 import { chromium, firefox, webkit } from "playwright-core";
 import type { Page } from "playwright-core";
+import { DEFAULT_WIDTH } from "./layers.js";
 import type { Emulate, Interaction, LayersObservation, LayersPage, LayersRunner } from "./layers.js";
 import { holdsInPage, readProbeInPage } from "./in-page.js";
 
@@ -59,9 +60,14 @@ export function layersRunner(engine: Engine): LayersRunner {
     }
     try {
       const e: Emulate = page.emulate ?? {};
-      const context = await browser.newContext({ colorScheme: e.colorScheme ?? "light", ...(e.reducedMotion && { reducedMotion: e.reducedMotion }), ...(e.contrast && { contrast: e.contrast }) });
+      const width = e.viewportWidth ?? DEFAULT_WIDTH;
+      const context = await browser.newContext({ viewport: { width, height: 720 }, colorScheme: e.colorScheme ?? "light", ...(e.reducedMotion && { reducedMotion: e.reducedMotion }), ...(e.contrast && { contrast: e.contrast }), ...(e.forcedColors && { forcedColors: e.forcedColors }) });
       const p = await context.newPage();
       await p.setContent(page.html);
+      // an emulation the engine does not take is said, never read as if it held: forced colors that do not match are skipped with the engine named; a viewport that is not the width asked for fails the probes
+      const rows = (fill: Partial<LayersObservation>): LayersObservation[] => page.probes.flatMap((probe) => Object.keys(probe.props).map((prop) => ({ id: probe.id, prop, got: "", want: "", taken: true, ...fill })));
+      if (e.forcedColors === "active" && !(await p.evaluate(() => matchMedia("(forced-colors: active)").matches))) return rows({ skip: `forced colors: ${engine} does not emulate forced-colors: active` });
+      if (e.viewportWidth !== undefined && !(await p.evaluate((w) => matchMedia(`(width: ${w}px)`).matches, width))) return rows({ forced: false, unreached: `${engine} did not take a viewport of ${width}px` });
       const out: LayersObservation[] = [];
       for (const probe of page.probes) {
         let unreached: string | undefined;

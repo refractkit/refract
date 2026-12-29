@@ -1,6 +1,6 @@
 // M1.T6.S16: the "layers" form of the conformance suite (ADR 0010 decision 10): `layersConformance({ adapter, run })` builds a theme with a CSS-printing adapter, makes a page per fixture and emulation, and compares the engine's computed styles per element
 // with the model's winners: every part in the contexts the model names (the defaults; an axis value; a state; an axis with a state; two states; a mode; a mode with an axis, a state or another mode; modes nested; a mode on an island's own element;
-// an OS-bound mode with and without an attribute; reduced motion), each part inside its root and its `requires` ancestors, each island scope, and the global elements.
+// an OS-bound mode with and without an attribute; reduced motion and forced colors; a viewport width below and at each edge of an `at` rule; a container size below and at each edge; a `has` descendant with and without the facts), each part inside its root and its `requires` ancestors, each island scope, and the global elements.
 // The oracle is the model query (`resolve()` of `@refractkit/core/query`), never the adapter's own print: a wrong adapter cannot agree with itself.
 // The browser is not here: the caller passes `run`, a function from a page to computed styles (`LayersRunner`), which only drives a browser (`./in-page.ts` holds what is evaluated in the page). `./playwright` has one for Chromium, Firefox and WebKit.
 // The markup comes from the build's manifest (class names, attribute names), as an app would write it.
@@ -19,7 +19,15 @@ export interface Emulate {
   colorScheme?: "light" | "dark";
   reducedMotion?: "reduce" | "no-preference";
   contrast?: "more" | "no-preference";
+  /** The viewport's width in px (`at` rules); absent: `DEFAULT_WIDTH`. */
+  viewportWidth?: number;
+  /** `forced-colors: active`, where the engine can emulate it (a runner that cannot says so in its readings, `skip`). */
+  forcedColors?: "active";
 }
+/** The width of a page's viewport when a probe sets none: what the oracle's `width` is for every probe, so an `at` rule reads the same on both sides. */
+export const DEFAULT_WIDTH = 1280;
+/** The inline size a container is given when a probe does not vary it: wide, so a `min` rule holds. */
+const DEFAULT_CONTAINER = 1000;
 export type Interaction = "hover" | "active" | "focus";
 /** One element to read: its id (`data-lc` in the page), what to compare, and how to reach the states that are not an attribute. */
 export interface LayersProbe {
@@ -121,9 +129,11 @@ export interface LayersReport {
 }
 export const layerLines = (r: LayersReport): string[] => r.failures.map((f) => `${f.fixture} ${f.probe}${f.prop ? ` ${f.prop}` : ""}: ${f.message}`);
 
-interface ManifestPart { className: string; element?: string; instance?: string | null; requires?: { within?: string }; styles?: { states?: string[]; properties?: Record<string, unknown> } }
+interface ManifestPart { className: string; element?: string; instance?: string | null; requires?: { within?: string; has?: string }; styles?: { states?: string[]; properties?: Record<string, unknown> } }
 interface Manifest {
-  components?: Record<string, { parts: Record<string, ManifestPart>; axes?: Record<string, { attribute: string; values: string[]; default: string; parts: string[] }> }>;
+  components?: Record<string, { parts: Record<string, ManifestPart>; axes?: Record<string, { attribute: string; values: string[]; default: string; parts: string[] }>; containers?: Record<string, string[]> }>;
+  /** The containers by name: the anchor class that establishes one on hand-written markup. */
+  containers?: Record<string, { anchor: string }>;
   scopes?: Record<string, { attributes: Record<string, string> }>;
 }
 
@@ -205,11 +215,17 @@ async function buildOne(adapter: AdapterUnderTest, instance: Record<string, unkn
 /** One wrapper element above the part: the modes it carries (`on`/`off` for an on/off mode). `onScope`: the island's own element carries them. */
 interface Level { modes: Record<string, string>; onScope?: boolean }
 interface StateOn { on: string; name: string; native?: boolean }
+/** What a `has` rule reads: a descendant part (qualified) with the facts it carries. */
+interface HasFacts { part: string; axes?: Record<string, string>; states?: string[]; aria?: Record<string, string> }
 interface Cell {
   levels: Level[];
   axes: Record<string, string>;
   states: StateOn[];
   emulate?: Emulate;
+  /** The container sizes (px) this cell sets by name; the others of the part take the default. */
+  containers?: Record<string, number>;
+  /** A descendant the part holds (`has`). */
+  has?: HasFacts;
   env?: string;
   /** An OS-bound mode with no attribute: the model takes the bound value. */
   os?: { mode: string; value: string };
@@ -253,16 +269,22 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
     for (const l of levels.filter((x) => !x.onScope)) opens.push(`<div ${Object.entries(l.modes).map(([m, v]) => attrText(m, v)).join(" ")}>`);
     return opens.join("") + inner + "</div>".repeat(opens.length);
   };
-  const seen = { has: false, at: false, container: false, dir: false, otherEnv: new Set<string>() };
+  const seen = { dir: false, otherEnv: new Set<string>() };
   for (const r of model.rules) {
-    const cond = r.condition as { has?: unknown; at?: unknown; container?: unknown; env?: unknown[] };
-    if (r.owner.kind === "part") {
-      if (cond.has !== undefined) seen.has = true;
-      if (cond.at !== undefined) seen.at = true;
-      if (cond.container !== undefined) seen.container = true;
-    }
-    for (const e of cond.env ?? []) { if (typeof e !== "string") seen.dir = true; else if (e !== "reduced-motion") seen.otherEnv.add(e); }
+    const cond = r.condition as { env?: unknown[] };
+    for (const e of cond.env ?? []) { if (typeof e !== "string") seen.dir = true; else if (e !== "reduced-motion" && e !== "forced-colors") seen.otherEnv.add(e); }
   }
+  /** A range bound in px: a literal width (`700px`) or a breakpoint's name. */
+  const bpPx = (b: string): number | undefined => { const m = /^(-?\d*\.?\d+)px$/.exec(b); return m ? Number(m[1]) : model.context.breakpoints.find((x) => x.name === b)?.px; };
+  const containerSizes = (name: string): Record<string, number> => Object.fromEntries(Object.entries(model.context.containers.find((c) => c.name === name)?.sizes ?? {}).map(([n, l]) => { const v = l as { value: number; unit?: string }; return [n, v.unit === "rem" ? v.value * model.context.rootSize : v.value]; }));
+  /** The widths that tell a range's edges apart: one below each edge and the edge itself (the interval below the first, each inside, the last above). */
+  const aroundEdges = (edges: Iterable<number>): number[] => [...new Set([...edges].filter((e) => e >= 1).flatMap((e) => [e - 1, e]).filter((w) => w >= 1))].sort((a, b) => a - b);
+  const rangeEdges = (r: { min?: string; max?: string; only?: string }, bound: (b: string) => number | undefined, ladder: readonly number[]): number[] => {
+    const out: number[] = [];
+    for (const b of [r.min, r.max, r.only]) { const e = b === undefined ? undefined : bound(b); if (e !== undefined) out.push(e); }
+    if (r.only !== undefined) { const e = bound(r.only); const up = e === undefined ? undefined : ladder.find((x) => x > e); if (up !== undefined) out.push(up); }
+    return out;
+  };
 
   for (const [cname, comp] of Object.entries(b.manifest.components ?? {})) {
     for (const [pname, part] of Object.entries(comp.parts)) {
@@ -286,7 +308,7 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
         continue;
       }
       const within = part.requires?.within;
-      if (part.requires !== undefined && Object.keys(part.requires).some((k) => k !== "within")) { skip("a part requiring more than within"); continue; }
+      if (part.requires !== undefined && Object.keys(part.requires).some((k) => k !== "within" && k !== "has")) { skip("a part requiring more than within or has"); continue; }
       // the elements above the part: its root, and the part its `requires.within` names
       const above: string[] = [];
       if (pname !== "root") above.push("root");
@@ -348,7 +370,36 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
         }
       }
       for (const e of envs) {
-        if (e === "reduced-motion") add({ emulate: { reducedMotion: "reduce" }, env: e }); else skip(`env ${e}: not emulated`);
+        if (e === "reduced-motion") add({ emulate: { reducedMotion: "reduce" }, env: e });
+        else if (e === "forced-colors") add({ emulate: { forcedColors: "active" }, env: e });
+        else skip(`env ${e}: not emulated`);
+      }
+      // the rules of this part that read the viewport, a container or a descendant
+      const mine = model.rules.filter((r) => r.owner.kind === "part" && r.owner.path === `components.${cname}` && (r.part ?? "root") === pname);
+      const bpLadder = model.context.breakpoints.map((b) => b.px).sort((a, b) => a - b);
+      // breakpoints (`at`): a viewport width below and at each edge; the base cells read at DEFAULT_WIDTH
+      const atEdges = mine.flatMap((r) => (r.condition.at === undefined ? [] : rangeEdges(r.condition.at, bpPx, bpLadder)));
+      for (const w of aroundEdges(atEdges)) add({ emulate: { viewportWidth: w } });
+      // containers: a size below and at each edge of each named container, the others at the default
+      const containerNames = [...new Set(mine.flatMap((r) => Object.keys(r.condition.container ?? {})))].sort();
+      for (const n of containerNames) {
+        const sizes = containerSizes(n), ladder = Object.values(sizes).sort((a, b) => a - b);
+        const bound = (b: string): number | undefined => { const m = /^(-?\d*\.?\d+)px$/.exec(b); return m ? Number(m[1]) : sizes[b]; };
+        const edges = mine.flatMap((r) => { const rg = r.condition.container?.[n]; return rg === undefined ? [] : rangeEdges(rg, bound, ladder); });
+        for (const w of aroundEdges(edges)) add({ containers: { [n]: w } });
+      }
+      // `has`: the descendant carries the facts the rule names (the rule holds), or is there without them (it does not)
+      const hasKeys = new Set<string>();
+      for (const r of mine) {
+        const h = r.condition.has;
+        if (h === undefined) continue;
+        const q = h.part === undefined ? `${cname}.root` : h.part.includes(".") ? h.part : `${cname}.${h.part}`;
+        const facts: HasFacts = { part: q, ...(h.axis !== undefined && Object.keys(h.axis).length > 0 && { axes: { ...h.axis } }), ...(h.state !== undefined && ((h.state.all ?? []).length > 0 || (h.state.any ?? []).length > 0) && { states: [...(h.state.all ?? []), ...((h.state.any ?? []).length > 0 ? [h.state.any![0]!] : [])] }), ...(h.aria !== undefined && Object.keys(h.aria).length > 0 && { aria: { ...h.aria } }) };
+        const key = JSON.stringify(facts);
+        if (hasKeys.has(key)) continue;
+        hasKeys.add(key);
+        add({ has: facts });
+        if ((facts.axes !== undefined || facts.states !== undefined || facts.aria !== undefined) && !hasKeys.has(`plain ${q}`)) { hasKeys.add(`plain ${q}`); add({ has: { part: q } }); }
       }
 
       const cap = fixture.cellsPerPart;
@@ -365,6 +416,9 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
           if (st.length > 1) k.push(`states ${st.join("+")}`);
           if (x.emulate) k.push(`emulate ${JSON.stringify(x.emulate)}`);
           if (x.env) k.push(`env ${x.env}`);
+          if (x.emulate?.viewportWidth !== undefined) k.push(`width ${x.emulate.viewportWidth}`);
+          for (const [n, w] of Object.entries(x.containers ?? {})) k.push(`container ${n}=${w}`);
+          if (x.has) k.push(`has ${JSON.stringify(x.has)}`);
           return k;
         };
         const seenKeys = new Set<string>(keysOf(cells[0]!));
@@ -383,12 +437,46 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
           ...(cell.states.length > 0 && { states: cell.states.map((s) => `${s.on === pname ? "" : `${s.on}:`}${s.name}${s.native ? " (native)" : ""}`) }),
           ...(cell.emulate !== undefined && { emulate: cell.emulate }),
           ...(cell.env !== undefined && { env: cell.env }),
+          ...(cell.emulate?.viewportWidth !== undefined && { width: cell.emulate.viewportWidth }),
+          ...(cell.containers !== undefined && { containers: cell.containers }),
+          ...(cell.has !== undefined && { has: cell.has }),
         };
         const label = `${scope ? `[${scope.name}] ` : ""}${qualified} ${JSON.stringify(context)}`;
         // the elements: the root, its ancestors, the part; a state or an axis goes on the element it names
         const interact: { id: string; kind: Interaction }[] = [];
         let unknown = false;
         const elementId = (partName: string): string => (partName === pname ? id : `${id}/${partName}`);
+        // containers: an element above the part that establishes the container takes the inline size; else an anchor element around the part does (the manifest names its class)
+        const sizeOf: Record<string, number> = { ...Object.fromEntries(containerNames.map((n) => [n, DEFAULT_CONTAINER])), ...cell.containers };
+        const styleOf: Record<string, string> = {};
+        const anchors: string[] = [];
+        let noAnchor: string | undefined;
+        for (const [n, w] of Object.entries(sizeOf)) {
+          const holder = above.find((a) => comp.containers?.[a]?.includes(n));
+          if (holder !== undefined) styleOf[holder] = `${styleOf[holder] ?? ""}width:${w}px;box-sizing:content-box;`;
+          else if (b.manifest.containers?.[n]?.anchor !== undefined) anchors.push(`<div class="${b.manifest.containers[n]!.anchor}" style="width:${w}px">`);
+          else noAnchor = n;
+        }
+        if (noAnchor !== undefined) { skip(`a container with no anchor in the manifest (${noAnchor})`); continue; }
+        // a descendant the part holds (`has`): the part of the rule, carrying what the rule names
+        let hasHtml = "";
+        if (cell.has !== undefined) {
+          const [hc, hp] = cell.has.part.split(".") as [string, string];
+          const hcomp = b.manifest.components?.[hc], hpart = hcomp?.parts[hp];
+          if (hcomp === undefined || hpart === undefined || typeof hpart.instance === "string") { skip(`a has on a part the manifest does not list (${cell.has.part})`); continue; }
+          if (VOID.has(comp.parts[pname]!.element ?? "")) { skip("a has on a part that cannot hold a descendant (a void element)"); continue; }
+          const hid = `${id}/has`;
+          const hattrs = Object.entries(cell.has.axes ?? {}).map(([a, v]) => `${hcomp.axes?.[a]?.attribute ?? a}="${v}"`);
+          for (const [k, v] of Object.entries(cell.has.aria ?? {})) hattrs.push(`${k}="${v}"`);
+          let focusable = false;
+          for (const st of cell.has.states ?? []) {
+            const a = ATTR_STATES[st], k = INTERACT[st];
+            if (a !== undefined) hattrs.push(a);
+            else if (k !== undefined) { interact.push({ id: hid, kind: k }); focusable ||= k === "focus"; }
+            else unknown = true;
+          }
+          hasHtml = `<${hpart.element ?? "div"} class="${hpart.className}" ${hattrs.join(" ")}${focusable ? ' tabindex="0"' : ""} data-lc="${hid}">${VOID.has(hpart.element ?? "") ? "" : "</" + (hpart.element ?? "div") + ">"}`;
+        }
         const open = chain.map((partName) => {
           const p = comp.parts[partName]!;
           const attrs = Object.entries(axesOn(cell.axes, partName)).map(([a, v]) => `${axes.find(([n]) => n === a)![1].attribute}="${v}"`);
@@ -399,12 +487,13 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
             else if (k !== undefined) interact.push({ id: elementId(partName), kind: k });
             else unknown = true;
           }
+          if (styleOf[partName] !== undefined) attrs.push(`style="${styleOf[partName]}"`);
           return `<${p.element ?? "div"} class="${p.className}" ${attrs.join(" ")}${cell.states.some((s) => s.on === partName && INTERACT[s.name] === "focus") ? ' tabindex="0"' : ""} data-lc="${elementId(partName)}">`;
         });
-        if (unknown) { skip(`a state with no way to force it (${cell.states.map((s) => s.name).join(", ")})`); continue; }
+        if (unknown) { skip(`a state with no way to force it (${[...cell.states.map((s) => s.name), ...(cell.has?.states ?? [])].join(", ")})`); continue; }
         const close = [...chain].reverse().map((partName) => `</${comp.parts[partName]!.element ?? "div"}>`);
         interact.sort((x, y) => ["hover", "active", "focus"].indexOf(x.kind) - ["hover", "active", "focus"].indexOf(y.kind));
-        const html = wrap(open.join("") + (VOID.has(comp.parts[pname]!.element ?? "") ? "" : "x") + close.join(""), cell.levels); // one text node in the part, so it has a box a pointer can reach
+        const html = wrap(anchors.join("") + open.join("") + (VOID.has(comp.parts[pname]!.element ?? "") ? "" : "x" + hasHtml) + close.join("") + "</div>".repeat(anchors.length), cell.levels); // one text node in the part, so it has a box a pointer can reach
 
         // the oracle
         const modesIn = { ...(cell.os && { [cell.os.mode]: modeValue(cell.os.mode, cell.os.value) }), ...foldModes(cell.levels) };
@@ -414,6 +503,9 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
           // a pressed element is a hovered one: the pointer that presses it is over it, so the engine holds `hover` with `active` and the oracle reads both
           ...(cell.states.some((s) => s.on === pname) && { states: [...new Set([...cell.states.filter((s) => s.on === pname).map((s) => s.name), ...(cell.states.some((s) => s.on === pname && s.name === "active") && vocab.has("hover") ? ["hover"] : [])])] }),
           ...(cell.env !== undefined && { env: [cell.env] }),
+          width: cell.emulate?.viewportWidth ?? DEFAULT_WIDTH,
+          ...(Object.keys(sizeOf).length > 0 && { containers: sizeOf }),
+          ...(cell.has !== undefined && { has: [{ part: cell.has.part, ...(cell.has.axes && { axes: cell.has.axes }), ...(cell.has.states && { states: cell.has.states }), ...(cell.has.aria && { aria: cell.has.aria }) }] }),
           ...(above.length > 0 && {
             ancestors: above.map((a) => ({
               part: `${cname}.${a}`,
@@ -452,13 +544,11 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
   }
   // what this form does not probe: listed once per run, with the reason
   const note = (why: string): void => { c.report.counts[`skipped:${why}`] ??= 0; };
-  if (seen.has) note("a rule reading a descendant (has): needs a descendant instance of the component (components-has-nesting.test.ts)");
-  if (seen.at) note("a rule at a breakpoint (at): needs a viewport size per breakpoint, which this form does not drive");
-  if (seen.container) note("a rule in a container (container): needs a container size per interval, which this form does not drive");
   if (seen.dir) note("a rule in a writing direction (dir): not emulated");
   for (const e of seen.otherEnv) note(`env ${e}: not emulated`);
   note("a property the model does not set but the adapter prints (undeclared): only the properties the model's winners hold are read");
-  note("forced colors: not emulated (the printed fix is checked in refract-css)");
+  note("a token that varies by breakpoint or container (token-level at): the oracle reads a token by its modes only, so only the part rules' conditions are read per width");
+  note("a has that a nested instance of the component also matches (nests: true): the markup holds one level of the component");
 }
 
 /** The global elements: a plain `globals.reset.<tags>` or `globals.elements.<tag>` rule on a type selector, later rules winning (the reset layer first). Read on an element of that tag in the default page. */

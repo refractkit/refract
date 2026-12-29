@@ -78,6 +78,42 @@ describe("the layers form catches a wrong adapter (chromium; engine-independent 
   });
 });
 
+// M2.1.T3.S3 (step 105): the four condition kinds the form used to leave unprobed: `at` (a viewport width at and below each edge), `container` (a size at and below each edge, on the element that establishes it or an anchor), `has` (a descendant with and without the facts the rule names) and forced colors.
+describe.each(ENGINES)("layers conformance, breakpoints, containers, has and forced colors, %s", (engine) => {
+  it("probes the four kinds against the model, with nothing of them left unprobed", async () => {
+    const r = await layersConformance({ adapter: css, fixtures: (await layersFixtures()).filter((f) => f.name === "conditions"), run: layersRunner(engine) });
+    expect(layerLines(r)).toEqual([]);
+    expect(r.counts["checks"]).toBeGreaterThan(40);
+    // the gaps the report names are not these four (an engine that cannot emulate forced colors would say so here, naming itself)
+    expect(r.skipped.filter((x) => /\b(has|breakpoint|container|forced)/i.test(x) && !/token that varies|nested instance/.test(x))).toEqual([]);
+  });
+});
+
+describe("the layers form catches a wrong adapter on breakpoints, containers, has and forced colors (engine-independent mutations of the printed CSS)", () => {
+  const conditions = async () => (await layersFixtures()).filter((f) => f.name === "conditions");
+  const CASES: [string, (p: string, t: string) => string, RegExp][] = [
+    ["an at rule printed at the wrong width", sub("@media (width >= 768px)", "@media (width >= 700px)"), /bp\.root .*"width":767.*paddingTop/],
+    ["an at max rule printed at the wrong width", sub("(width < 480px)", "(width < 500px)"), /bp\.root .*"width":480.*paddingRight/],
+    ["a container rule printed at the wrong size", sub("@container df-panel (width >= 480px)", "@container df-panel (width >= 400px)"), /panel\.body .*"containers":\{"panel":479\}.*paddingTop/],
+    ["a container rule read from an anchor, printed at the wrong size", sub("@container df-panel (width >= 320px)", "@container df-panel (width >= 300px)"), /tile\.root .*"containers":\{"panel":319\}.*paddingTop/],
+    ["a has rule dropped", sub(/\.df-menu-item:where\(:has\(\.df-menu-check:is\(:checked, \[aria-checked="true"\]\)\)\) \{[\s\S]*?\}/, ""), /menu\.item .*"has":\{"part":"menu\.check","states":\["checked"\]\}.*paddingTop/],
+    ["a has rule that matches any descendant", sub(/:has\(\.df-menu-check:is\(:checked, \[aria-checked="true"\]\)\)/, ":has(.df-menu-check)"), /menu\.item .*"has":\{"part":"menu\.check"\}.*paddingTop/],
+    ["a forced-colors rule with the wrong value", sub("outline-width: 4px", "outline-width: 5px"), /menu\.check .*"env":"forced-colors".*outlineWidth/],
+  ];
+  it.each(CASES)("%s", async (_n, fn, line) => {
+    const hits = { n: 0 };
+    const r = await layersConformance({ adapter: mutated(fn, hits), fixtures: await conditions(), run: layersRunner("chromium") });
+    expect(hits.n, "the mutation changed nothing: its pattern is stale").toBeGreaterThan(0);
+    expect(layerLines(r).some((l) => line.test(l)), layerLines(r).join("\n")).toBe(true);
+  });
+  it("a within read with has stays skipped, with its reason", async () => {
+    const theme = { format: 2, components: { m: { parts: { root: {}, item: { css: { paddingTop: "1px" }, when: [{ if: { within: { part: "root", has: { part: "item", state: "checked" } } }, css: { paddingTop: "2px" } }] } } } } };
+    const r = await layersConformance({ adapter: css, fixtures: [{ name: "within-has", theme }], run: layersRunner("chromium") });
+    expect(layerLines(r)).toEqual([]);
+    expect(r.skipped.some((x) => /within read with has/.test(x))).toBe(true);
+  });
+});
+
 describe.each(ENGINES)("layers conformance, an infinite animation on a part, %s", (engine) => {
   it("reads the part; an animation that cannot finish does not stop the run", async () => {
     const theme = { format: 2, components: { c: { parts: { root: { css: { paddingLeft: "3px", backgroundColor: "rgb(200, 200, 200)" } } } } } };

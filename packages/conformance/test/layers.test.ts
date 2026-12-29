@@ -4,6 +4,7 @@ import { css } from "@refractkit/css";
 import { json } from "@refractkit/json";
 import { layerLines, layersConformance } from "../src/index.ts";
 import type { LayersFixture, LayersObservation, LayersRunner } from "../src/index.ts";
+import { conditionsTheme } from "../src/layers-fixtures.ts";
 
 const theme = {
   format: 2,
@@ -62,6 +63,50 @@ describe("layersConformance plumbing", () => {
   it("an adapter that does not state cascade: layers is an error, not a note", async () => {
     const r = await layersConformance({ adapter: json as never, fixtures: [fx], run: agree });
     expect(layerLines(r)[0]).toContain('needs "layers"');
+  });
+});
+
+describe("breakpoints, containers, has and forced colors (M2.1.T3.S3)", () => {
+  const conditions: LayersFixture = { name: "conditions", theme: conditionsTheme };
+  const probes = async (run: LayersRunner = agree) => {
+    const seen: { part: string; context: Record<string, unknown>; emulate: Record<string, unknown> }[] = [];
+    const r = await layersConformance({ adapter: css, fixtures: [conditions], run: async (page) => { page.probes.forEach((p) => seen.push({ part: p.part, context: p.context, emulate: { ...page.emulate } })); return run(page); } });
+    return { r, seen };
+  };
+  it("makes a probe per interval edge, container size, descendant and forced-colors page, and names none of the four as unprobed", async () => {
+    const { r, seen } = await probes();
+    expect(layerLines(r)).toEqual([]);
+    // at: one width below and at each edge of bp.root (480, 768, and the literal 1000..1200)
+    expect(seen.filter((x) => x.part === "bp.root" && x.emulate["viewportWidth"] !== undefined).map((x) => x.emulate["viewportWidth"])).toEqual([479, 480, 767, 768, 999, 1000, 1199, 1200]);
+    // container: below and at each edge, on the root that establishes it (panel.body) and an anchor (tile.root)
+    expect(seen.filter((x) => x.part === "panel.body" && x.context["containers"] !== undefined).map((x) => (x.context["containers"] as Record<string, number>)["panel"])).toEqual([319, 320, 479, 480]);
+    expect(seen.filter((x) => x.part === "tile.root" && x.context["containers"] !== undefined).map((x) => (x.context["containers"] as Record<string, number>)["panel"])).toEqual([319, 320]);
+    // has: with the facts the rule names, and a bare descendant
+    expect(seen.filter((x) => x.part === "menu.item" && x.context["has"] !== undefined).map((x) => JSON.stringify(x.context["has"]))).toEqual([
+      '{"part":"menu.check","states":["checked"]}', '{"part":"menu.check"}', '{"part":"menu.check","axes":{"tone":"loud"}}',
+    ]);
+    expect(seen.some((x) => x.part === "menu.check" && x.emulate["forcedColors"] === "active")).toBe(true);
+    expect(r.skipped.filter((x) => /breakpoint|container|forced|\bhas\b/i.test(x) && !/token that varies|nested instance/.test(x))).toEqual([]);
+  });
+  it("a wrong reading at a width, in a container, beside a descendant or under forced colors fails, naming the part, the condition and the property", async () => {
+    const wrongWhere = (match: (c: Record<string, unknown>, emulate: unknown) => boolean, prop: string): LayersRunner => async (page) =>
+      (await agree(page)).map((o) => { const p = page.probes.find((x) => x.id === o.id)!; return o.prop === prop && match(p.context, page.emulate) ? { ...o, got: "77px" } : o; });
+    const cases: [string, LayersRunner, RegExp][] = [
+      ["at", wrongWhere((c) => c["width"] === 767, "paddingTop"), /bp\.root .*"width":767.*paddingTop/],
+      ["container", wrongWhere((c) => (c["containers"] as Record<string, number> | undefined)?.["panel"] === 479, "paddingTop"), /panel\.body .*"containers":\{"panel":479\}.*paddingTop/],
+      ["has", wrongWhere((c) => (c["has"] as { states?: string[] } | undefined)?.states?.[0] === "checked", "paddingTop"), /menu\.item .*"has":\{"part":"menu\.check","states":\["checked"\]\}.*paddingTop/],
+      ["forced colors", wrongWhere((c) => c["env"] === "forced-colors", "outlineWidth"), /menu\.check .*"env":"forced-colors".*outlineWidth/],
+    ];
+    for (const [kind, run, re] of cases) {
+      const { r } = await probes(run);
+      expect(layerLines(r).some((l) => re.test(l)), kind + "\n" + layerLines(r).join("\n")).toBe(true);
+    }
+  });
+  it("a runner that cannot emulate forced colors says so, naming the engine: skipped, not passed or failed", async () => {
+    const none: LayersRunner = async (page) => (await agree(page)).map((o) => (page.emulate?.forcedColors === "active" ? { ...o, skip: "forced colors: toy does not emulate forced-colors: active" } : o));
+    const { r } = await probes(none);
+    expect(layerLines(r)).toEqual([]);
+    expect(r.skipped.some((x) => /forced colors: toy does not emulate/.test(x))).toBe(true);
   });
 });
 
