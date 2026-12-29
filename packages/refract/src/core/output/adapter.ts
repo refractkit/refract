@@ -3,7 +3,7 @@
 // here, the rest are types, so the `./adapter` entry stays small. Tier 2 (rules: `compose`, `contexts`, `resolve`, `renderPart`) comes with M1.T5.
 import type { ColourValue } from "../colour/convert.js";
 import type { Message } from "../messages/message.js";
-import type { AnyNode } from "../schema/builder.js";
+import type { AnyNode, Infer } from "../schema/builder.js";
 import type { Condition, Expr, Rule, Source, ThemeModel, TypedValue, Varying, VaryingLeaf } from "../model/types.js";
 import type { PartContext, PartEntry, Resolved } from "../query/resolve.js";
 import type { ColourCheck } from "../query/checks.js";
@@ -157,11 +157,14 @@ export interface ReportInput {
   sources?: readonly { path: string }[];
 }
 
-export interface PrintContext {
+export interface PrintContext<Opts = Readonly<Record<string, unknown>>> {
   /** The folder the instance's files go under (the theme's own plus the instance's `out`). */
   out: string;
-  /** The instance's options as written in the config. */
-  options: Readonly<Record<string, unknown>>;
+  /**
+   * The instance's options as written in the config. Typed from the adapter's `options` schema when `defineAdapter` is given one (`Infer` of it), else a plain record.
+   * `skip` is the instance option core reads for every adapter (the kinds, conditions or features left out); it is checked by core, never by the adapter's schema, and is not in the typed shape.
+   */
+  options: Opts;
   /**
    * The instance's `minify`: the adapter prints no whitespace or comments, the same rules. `false` unless the config says so.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
@@ -301,21 +304,24 @@ export interface NameOptionsOf {
   namespaces?: Readonly<Record<string, string>>;
 }
 
-export interface AdapterSpec {
+/** The type of `ctx.options` for an adapter whose options schema is `O`: what the schema accepts, else a plain record. */
+export type OptionsOf<O> = O extends AnyNode ? Infer<O> : Readonly<Record<string, unknown>>;
+
+export interface AdapterSpec<O extends AnyNode | undefined = AnyNode | undefined> {
   /** The adapter's short name (the instance's default subpath). */
   name: string;
   capabilities: Capabilities;
   /** The adapter's own options, checked by the build over the instance's options. */
-  options?: AnyNode;
+  options?: O;
   /** Called once per layer: each brand (`ctx.brand`), then the theme last. */
-  print(model: ThemeModel, core: Core, ctx: PrintContext): readonly File[] | Promise<readonly File[]>;
+  print(model: ThemeModel, core: Core, ctx: PrintContext<OptionsOf<O>>): readonly File[] | Promise<readonly File[]>;
   /**
    * The subpaths the instance adds to the package's `exports`: subpath (`.`, or `./theme.css`, `./scopes/*.css`: main first) to the file or pattern it reaches, both relative to the instance's
    * folder; any other key is an error. Called once with the theme's model, in `print`'s argument order, and also for an instance `--only` leaves out, so it reads the model and the options only. Core puts the
    * instance's folder in front of each subpath for the manifest (`.` becomes the folder).
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
-  exports?(model: ThemeModel, core: Core, ctx: PrintContext): Record<string, string>;
+  exports?(model: ThemeModel, core: Core, ctx: PrintContext<OptionsOf<O>>): Record<string, string>;
   /**
    * The defaults of the instance options the manifest lists beside the ones the config wrote (`files: "single"`), in the order they are listed.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
@@ -328,7 +334,7 @@ export interface AdapterSpec {
    * subpath (`./scopes/blue.css`, in `exports`' spelling). Called like `exports`, with the theme's model and the options only, also for an instance `--only` leaves out. Absent: a part's class is its anchor, an island has no file.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
-  markup?(model: ThemeModel, core: Core, ctx: PrintContext): { classes?: Readonly<Record<string, string>>; scopes?: Readonly<Record<string, string>> };
+  markup?(model: ThemeModel, core: Core, ctx: PrintContext<OptionsOf<O>>): { classes?: Readonly<Record<string, string>>; scopes?: Readonly<Record<string, string>> };
   /**
    * The browser floor of what the instance printed: the lowest Chrome (and Edge), Safari and Firefox that read the files, and the feature that set each line (`"base"` when none went beyond it).
    * Called once per instance after its last `print`, with every file the instance printed by path; a CSS-family adapter reads the CSS it wrote (Refract's own constructs: user `css` text is not scanned). Absent for an adapter with
@@ -348,7 +354,7 @@ export interface AdapterFloor {
 }
 
 /** What `defineAdapter` returns, and what `build()` runs. */
-export interface Adapter extends AdapterSpec {
+export interface Adapter<O extends AnyNode | undefined = AnyNode | undefined> extends AdapterSpec<O> {
   readonly [ADAPTER]: true;
 }
 export type { Message };
@@ -367,7 +373,7 @@ const bad = (what: string, fix: string): never => {
  * Checks the spec once and returns the adapter `build()` runs. It throws on a spec that can't print: a missing name, kinds or `print`, an unknown cascade, or a tier-2 key
  * with `cascade: "tokens"` (a token adapter prints no rules).
  */
-export function defineAdapter(spec: AdapterSpec): Adapter {
+export function defineAdapter<const O extends AnyNode | undefined = undefined>(spec: AdapterSpec<O>): Adapter<O> {
   const c = spec?.capabilities;
   if (typeof spec?.name !== "string" || spec.name === "") bad("name is missing", 'give it a short name, e.g. name: "toy"');
   if (typeof spec.print !== "function") bad(`${spec.name} has no print`, "write print(model, core, ctx) returning [{ path, contents }]");
@@ -377,5 +383,5 @@ export function defineAdapter(spec: AdapterSpec): Adapter {
   const unknown = extra.find((k) => !TIER_2.includes(k));
   if (unknown !== undefined) bad(`${spec.name}'s capabilities.${unknown} is not a capability`, `the keys are kinds, cascade and, with cascade "layers" or "resolve", ${TIER_2.join(", ")}`);
   if (c.cascade === "tokens" && extra.length > 0) bad(`${spec.name} is a token adapter (cascade "tokens") and sets capabilities.${extra[0]}`, "remove it: a token adapter prints no rules");
-  return Object.freeze({ ...spec, [ADAPTER]: true as const });
+  return Object.freeze({ ...spec, [ADAPTER]: true as const }) as Adapter<O>;
 }

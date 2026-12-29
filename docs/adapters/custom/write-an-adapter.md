@@ -137,7 +137,6 @@ An option of the instance (`{ use: "./adapters/plain.ts", name: "plain", header:
 
 ```diff
 +import { obj, oneOf, opt, str } from "@refractkit/core/options";
-+import type { Infer } from "@refractkit/core/options";
 +
 +const options = obj({ header: opt(str()), names: opt(oneOf(["path", "identifier"])) });
 +
@@ -146,7 +145,7 @@ An option of the instance (`{ use: "./adapters/plain.ts", name: "plain", header:
 +  options,
 ```
 
-In `print`, `ctx.options as Infer<typeof options>` is typed `{ header?: string; names?: "path" | "identifier" }`. A bare node in `obj` (`header: str()`) is a required key; `opt(…)` makes it optional.
+`defineAdapter` reads the schema's type, so in `print` (and in `exports` and `markup`) `ctx.options` is typed `{ header?: string; names?: "path" | "identifier" }` with no cast, and `ctx.options.nope` is a type error. A bare node in `obj` (`header: str()`) is a required key; `opt(…)` makes it optional.
 
 A wrong value (`names: "both"`) gets the shape messages, and a key the schema does not have is `config.adapter-option` with the nearest option named, so `{ use: "./adapters/plain.ts", name: "plain", hedaer: "tokens" }` prints:
 

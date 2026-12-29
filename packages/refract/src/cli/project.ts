@@ -614,8 +614,8 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     }
     for (const raw of result.messages) {
       let m = placed(toMessage(raw));
-      // what the build says about a package adapter's option (its schema) is about the config: its line, as for a built-in's
-      if (loaded.locate !== undefined && loaded.shown !== undefined && m.line === undefined && /^adapters\[\d+\]\./.test(m.path) && (m.code === "config.adapter-option" || m.code.startsWith("shape."))) {
+      // what the build says about a package adapter's option (its schema), or that it gave none, is about the config: its line, as for a built-in's
+      if (loaded.locate !== undefined && loaded.shown !== undefined && m.line === undefined && ((/^adapters\[\d+\]\./.test(m.path) && (m.code === "config.adapter-option" || m.code.startsWith("shape."))) || (m.code === "config.adapter-unchecked" && /^adapters\[\d+\]$/.test(m.path)))) {
         const { theme: _theme, ...rest } = m;
         m = atConfig({ ...rest, file: loaded.shown }, loaded.locate);
       }

@@ -1,7 +1,7 @@
 // A package adapter's own options schema (`@refractkit/core/options`): what the build checks, and what it leaves to the adapter.
 import { describe, expect, it } from "vitest";
 import { defineAdapter } from "../src/adapter";
-import { arr, bool, num, obj, oneOf, opt, req, str } from "../src/options";
+import { arr, bool, choice, num, obj, oneOf, opt, req, str } from "../src/options";
 import { build } from "../src/build";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -79,5 +79,16 @@ describe("an options that is not a schema is the adapter's mistake, and says so"
   it("a root that is not an object schema", async () => {
     const r = await run({}, adapter(str()));
     expect(r.messages.find((x) => x.code === "adapter.failed")!.problem).toContain("not an object schema");
+  });
+});
+
+describe("choice from @refractkit/core/options", () => {
+  const either = choice([[{ type: "string" }, oneOf(["a", "b"])], [{ type: "object" }, obj({ n: num() })]], { expect: "a name or an object" });
+  it("a two-case choice accepts a value of either branch and refuses a value no test holds", async () => {
+    const a = adapter(obj({ pick: opt(either) }));
+    expect(lines(await run({ pick: "a" }, a))).toEqual([]);
+    expect(lines(await run({ pick: { n: 1 } }, a))).toEqual([]);
+    expect(lines(await run({ pick: 3 }, a)).length).toBe(1);
+    expect(lines(await run({ pick: "c" }, a)).length).toBe(1);
   });
 });

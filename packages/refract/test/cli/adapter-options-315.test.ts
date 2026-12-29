@@ -35,10 +35,10 @@ const project = (adapters: unknown[], files: Record<string, string> = {}): strin
 afterAll(() => {
   for (const d of made) rmSync(d, { recursive: true, force: true });
 });
-const run = async (cwd: string) => {
+const run = async (cwd: string, ...args: string[]) => {
   let out = "";
   let err = "";
-  const code = await main(["build"], { cwd, stdout: { write: (t) => (out += t) }, stderr: { write: (t) => (err += t) } });
+  const code = await main(["build", ...args], { cwd, stdout: { write: (t) => (out += t) }, stderr: { write: (t) => (err += t) } });
   return { code, text: out + err };
 };
 
@@ -55,5 +55,27 @@ describe("a package adapter's options schema through the command line", () => {
     expect(r.text).toMatch(/refract\.config\.json[^\n]*error\[config\.adapter-option\][^\n]*mine takes no option "hedaer"[^\n]*did you mean "header"/);
     expect(r.text).not.toContain("adapter-unchecked");
     expect(r.code).not.toBe(0);
+  });
+  it("--only <instance> checks that instance's options as a full build does", async () => {
+    const dir = project([{ use: "./mine.mjs", name: "mine", hedaer: "x" }, { use: "./plain.mjs", name: "plain" }]);
+    const r = await run(dir, "--only", "mine");
+    expect(r.text).toMatch(/refract\.config\.json[^\n]*error\[config\.adapter-option\][^\n]*mine takes no option "hedaer"[^\n]*did you mean "header"/);
+    expect(r.code).not.toBe(0);
+    const checked = await run(dir, "--check", "--only", "mine");
+    expect(checked.text).toContain("config.adapter-option");
+    expect(checked.code).not.toBe(0);
+  });
+  it("--only <other> leaves an instance it does not run unchecked, as before", async () => {
+    const dir = project([{ use: "./mine.mjs", name: "mine", hedaer: "x" }, { use: "./plain.mjs", name: "plain" }]);
+    const r = await run(dir, "--only", "plain");
+    expect(r.text).not.toContain("config.adapter-option");
+    expect(r.code).toBe(0);
+  });
+  it("the no-schema note names the config line, never theme.json", async () => {
+    const r = await run(project([{ use: "./plain.mjs", name: "plain", header: "x" }]));
+    const lines = r.text.split("\n").filter((l) => l.includes("config.adapter-unchecked") && l.includes("gave no options schema"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("refract.config.json");
+    expect(lines[0]).not.toContain("theme.json");
   });
 });

@@ -11,4 +11,12 @@ describe("the model types from dist", () => {
     const found = ts.getPreEmitDiagnostics(program).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n").slice(0, 200));
     expect(found).toEqual([]);
   }, 60000);
+
+  it("ctx.options is typed from the adapter's own schema through the package exports; an unknown key is a type error", () => {
+    const file = fileURLToPath(new URL("./types/adapter-options-from-dist.ts", import.meta.url));
+    const options: ts.CompilerOptions = { strict: true, noEmit: true, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022, skipLibCheck: true, noUncheckedIndexedAccess: true };
+    const program = ts.createProgram([file], options);
+    const found = ts.getPreEmitDiagnostics(program).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n").slice(0, 200));
+    expect(found).toEqual([]);
+  }, 60000);
 });
