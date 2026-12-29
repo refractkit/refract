@@ -1,7 +1,7 @@
 // Utility names, the condition prefixes (ADR 0007 decision 4's Conditions table, ADR 0012 decision 2; M2.5.T1.S6). `conditionPrefix` orders and spells a condition set canonically
 // (one set, in any input order, gives one string), `cssEscape` is `CSS.escape` without a DOM (selectors escape the class, the manifest keeps it plain), and `checkUtilityPrefixes`
 // is the shared-namespace check every build with utilities runs. Pure and core-internal.
-import { CORE_STATES, STATE_ARIA } from "../grammar/conditions.js";
+import { CORE_STATES, PREFIX_WORD, STATE_ARIA } from "../grammar/conditions.js";
 import type { Context, StateMember } from "../model/types.js";
 import { BANDS } from "../model/types.js";
 import { STANDARD_BREAKPOINTS } from "../model/context.js";
@@ -73,11 +73,21 @@ export function stateMembers(states: Context["vocabulary"]["states"]): Record<st
   return out;
 }
 
+/** `data-state=open` or `group-aria-busy` written where a state holds that attribute: the state's name (`open`, `group-busy`) is the one spelling. */
+const memberIssue = (v: string, members: Readonly<Record<string, string>> | undefined): PrefixError | undefined => {
+  const m = /^(group-)?(data|aria)-([^=]+)=?(.*)$/.exec(v);
+  const s = m && members?.[attr(m[2] as "data", m[3]!, m[4] || true)];
+  return s ? { problem: `${q(v)} is a member of the state ${s}`, fix: `write ${q((m![1] ?? "") + kebab(s))}` } : undefined;
+};
+/** The states in state order (band, then position): what both callers read members and ranks against. */
+const ordered = (c: Pick<Context, "vocabulary">): Context["vocabulary"]["states"] => [...c.vocabulary.states].sort((a, b) => BANDS.indexOf(a.band) - BANDS.indexOf(b.band) || a.position - b.position);
+/** Names the utility prefixes spell differently from CSS: the Tailwind spellings a newcomer guesses. */
+const ENV_HINT: Record<string, string> = { "motion-reduce": "reduced-motion", "contrast-more": "more-contrast" };
 /** The theme's breakpoint names: declared, or the implied standard set when none is declared (Q1385). */
 const breakpointsOf = (c: Pick<Context, "breakpoints">): string[] => (c.breakpoints.length > 0 ? c.breakpoints.map((b) => b.name) : Object.keys(STANDARD_BREAKPOINTS));
 /** The namespace of a model's context: breakpoints, containers with their sizes, modes with their values, states in state order and their members. */
 export function prefixNamespace(c: Pick<Context, "breakpoints" | "containers" | "modes" | "vocabulary">): PrefixNamespace {
-  const states = [...c.vocabulary.states].sort((a, b) => BANDS.indexOf(a.band) - BANDS.indexOf(b.band) || a.position - b.position);
+  const states = ordered(c);
   return {
     breakpoints: breakpointsOf(c),
     containers: Object.fromEntries(c.containers.map((x) => [x.name, Object.keys(x.sizes)])),
@@ -101,23 +111,28 @@ export function conditionPrefix(c: UtilityConditions, ns: PrefixNamespace = { br
     if (r.only !== undefined) return r.min === undefined && r.max === undefined ? `only-${r.only}` : fail("only with min or max", "write only alone, or min and max");
     return r.min !== undefined && r.max !== undefined ? `${r.min}-to-${r.max}` : r.max !== undefined ? `max-${r.max}` : r.min !== undefined ? r.min : fail("an empty range", "write min, max or only");
   };
-  const rank = (s: string): number => {
+  const rank = (s: string, pre: string): number => {
     const i = states.findIndex((x) => kebab(x) === kebab(s));
-    if (i < 0) fail(PREFIX_ENV.includes(s as never) || ["print", "rtl", "ltr"].includes(s) ? `group- never reads env or print (${s})` : `${q(s)} is not a state of this theme`, `name a core state or an alias declared in states`);
+    if (i < 0) {
+      const env = PREFIX_ENV.includes(s as never);
+      if (!env && !["print", "rtl", "ltr"].includes(s)) fail(`${q(s)} is not a state of this theme`, `name a core state or an alias declared in states`);
+      else if (pre) fail(`group- never reads env or print (${s})`, "write the condition without group-");
+      else if (env) fail(`${q(s)} is an env value, not a state`, "write it under env");
+      else fail(`${q(s)} is not a state`, s === "print" ? "set print: true" : `set dir: ${q(s)}`);
+    }
     return i;
   };
-  // the attribute forms, a state's member folded into the state list
-  const read = (g: { state?: readonly string[]; data?: PrefixAttributes; aria?: PrefixAttributes }): string[] => {
-    const held = [...(g.state ?? [])];
+  // the attribute forms (a state's member is the state's name: an error), then the states in state order
+  const read = (g: { state?: readonly string[]; data?: PrefixAttributes; aria?: PrefixAttributes }, pre = ""): string[] => {
     const terms: string[] = [];
     for (const kind of ["data", "aria"] as const)
       for (const k of Object.keys(g[kind] ?? {}).sort()) {
         const t = attr(kind, k, g[kind]![k]!);
-        const s = ns.members?.[t];
-        if (s !== undefined) held.push(s);
-        else terms.push(t);
+        const e = memberIssue(pre + t, ns.members) ?? (t.includes(":") ? { problem: `${q(pre + t)} holds ":", which reads as two conditions`, fix: "write the value without a colon" } : undefined);
+        if (e) fail(e.problem, e.fix);
+        terms.push(t);
       }
-    const sorted = [...new Set(held.map((s) => kebab(s)))].map((s) => [rank(s), s] as const).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1));
+    const sorted = [...new Set((g.state ?? []).map((s) => kebab(s)))].map((s) => [rank(s, pre), s] as const).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1));
     return [...terms, ...sorted.map((x) => x[1])];
   };
   const modes = ns.modes ?? {};
@@ -140,10 +155,11 @@ export function conditionPrefix(c: UtilityConditions, ns: PrefixNamespace = { br
       const bare = v === true ? kebab(m) : kebab(v);
       return taken(bare, m) ? `${kebab(m)}=${v === true ? "on" : kebab(v)}` : bare;
     }),
-    ...(c.group ? read(c.group).map((t) => `group-${t}`) : []),
+    ...(c.group ? read(c.group, "group-").map((t) => `group-${t}`) : []),
     ...own.filter((t) => !isAttr(t)),
-    ...[...(c.print ? ["print"] : []), ...(c.dir ? [c.dir] : [])].sort(),
-    ...[...new Set(c.env ?? [])].sort().map((e) => (PREFIX_ENV.includes(e as never) ? e : fail(`${q(e)} is not an env value`, `write one of ${PREFIX_ENV.join(", ")}`))),
+    ...(c.print ? ["print"] : []),
+    ...(c.dir ? [c.dir] : []),
+    ...[...new Set(c.env ?? [])].sort().map((e) => (PREFIX_ENV.includes(e as never) ? e : fail(`${q(e)} is not an env value`, ENV_HINT[e] ? `write ${q(ENV_HINT[e]!)}` : `write one of ${PREFIX_ENV.join(", ")}`))),
   ];
   return error !== undefined ? { error } : terms.join(":");
 }
@@ -164,7 +180,7 @@ export function cssEscape(s: string): string {
 
 /** One shared-namespace problem of a family's prefix list. */
 export interface PrefixIssue extends PrefixError {
-  readonly code: "name.clash" | "condition.one-spelling";
+  readonly code: "name.clash" | "condition.one-spelling" | "name.reserved" | "name.invalid";
   readonly path: string;
 }
 /**
@@ -174,7 +190,19 @@ export interface PrefixIssue extends PrefixError {
  */
 export function checkUtilityPrefixes(utilities: unknown, context: Context): PrefixIssue[] {
   const out: PrefixIssue[] = [];
-  const members = stateMembers(context.vocabulary.states);
+  const members = stateMembers(ordered(context));
+  // a name that prints like a condition prefix is two conditions with one name (`max-md` the breakpoint, `max-md` the range)
+  const WHAT: Record<string, string> = { max: "max-<breakpoint>", only: "only-<breakpoint>", group: "group-<state>", data: "data-<attribute>", aria: "aria-<attribute>" };
+  const word = (what: string, name: string, path: string): void => {
+    const m = PREFIX_WORD.exec(kebab(name));
+    if (m) out.push({ code: "name.reserved", path, problem: `${what} ${q(name)} prints as ${q(kebab(name))}, which is also the condition ${WHAT[m[1]!] ?? "<breakpoint>-to-<breakpoint>"}`, fix: "rename it" });
+  };
+  for (const b of breakpointsOf(context)) word("the breakpoint", b, `breakpoints.${b}`);
+  for (const c of context.containers) for (const z of Object.keys(c.sizes)) word("the container size", z, `containers.${c.name}.sizes.${z}`);
+  for (const [m, i] of Object.entries(context.modes)) {
+    word("the mode", m, `modes.${m}`);
+    if (i.kind === "values") i.values.forEach((v, j) => word("the mode value", v, `modes.${m}.values[${j}]`));
+  }
   // every name a bare mode value may not be, with what it is
   const names: [string, string][] = [
     ...breakpointsOf(context).map((b): [string, string] => [b, "the breakpoint"]),
@@ -188,13 +216,14 @@ export function checkUtilityPrefixes(utilities: unknown, context: Context): Pref
       const hit = names.filter(([n]) => n === kebab(v));
       const modes = hit.filter(([, w]) => w.startsWith("a value")).map(([, w]) => w.slice(20));
       if (!v.includes("=") && modes.length > 0 && hit.length > 1)
-        out.push({ code: "name.clash", path: `utilities.${family}.modes[${i}]`, problem: `the mode value ${q(v)} of ${modes[0]} is also ${hit.find(([, w]) => w !== `a value of the mode ${modes[0]}`)![1]} ${q(v)}, and they share one namespace`, fix: `write ${modes.map((m) => q(`${kebab(m)}=${kebab(v)}`)).join(" or ")}` });
+        out.push({ code: "name.clash", path: `utilities.${family}.modes[${i}]`, problem: `the mode value ${q(v)} of ${modes[0]} is also ${hit.find(([, w]) => w !== `a value of the mode ${modes[0]}`)![1]} ${q(v)}, and they share one namespace`, fix: `write ${modes.map((m) => q(`${m}=${v}`)).join(" or ")}` });
     });
     f?.states?.forEach((v, i) => {
-      const g = v.startsWith("group-") ? "group-" : "";
-      const m = /^(data|aria)-([^=]+)=?(.*)$/.exec(v.slice(g.length));
-      const s = m && members[attr(m[1] as "data", m[2]!, m[3] || true)];
-      if (s) out.push({ code: "condition.one-spelling", path: `utilities.${family}.states[${i}]`, problem: `${q(v)} is a member of the state ${s}`, fix: `write ${q(g + kebab(s))}` });
+      const path = `utilities.${family}.states[${i}]`;
+      const e = memberIssue(v, members);
+      if (e) out.push({ code: "condition.one-spelling", path, ...e });
+      else if (/^(?:group-)?aria-[^=]+=true$/.test(v) && f.states!.includes(v.slice(0, -5))) out.push({ code: "condition.one-spelling", path, problem: `${q(v)} and ${q(v.slice(0, -5))} are one condition`, fix: `write ${q(v.slice(0, -5))}` });
+      if (/=.*:/.test(v)) out.push({ code: "name.invalid", path, problem: `${q(v)} holds ":" in its value, which reads as two conditions`, fix: "write the value without a colon" });
     });
   }
   return out;

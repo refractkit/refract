@@ -1229,6 +1229,8 @@ const ALIAS = def("StateAlias", () =>
   ),
 );
 const ALIAS_PREFIX = /^(group|max|only|data|aria|not)[A-Z0-9]/;
+/** A printed name that reads as a condition prefix: `max-md`, `only-md`, `group-hover`, `data-open`, `aria-busy`, `sm-to-md` (a breakpoint, container size or mode name or value may not be one). */
+export const PREFIX_WORD = /^(max|only|group|data|aria)-|-to-/;
 /** An alias name: camelCase, not a utility prefix's kebab form. */
 const flat = (v: string): string => v.toLowerCase().replace(/[-_]/g, "");
 const CORE_BY_FLAT = new Map<string, string>(CORE_STATES.map((c) => [flat(c), c]));
