@@ -33,6 +33,10 @@
     "maxGzip": 3072,
     "measuredGzip": 2260
   },
+  "@refractkit/next": {
+    "entry": "packages/next/dist/index.esm.js",
+    "maxGzip": 4096
+  },
   "generated helper JS (golden: button + scope)": {
     "bundle": {
       "packages/theme-fixtures/golden/expected/full/components/button.js": [

@@ -8,7 +8,8 @@
 // `.dockerignore` warnings (init writes no line, Q1102) and, for a config with `link: true`, the linked devDependency with the printed bundler helper lines. Monorepos (`--theme`/`--app`, step 198a, M1.T8.S5 part a) are below.
 //
 // The bundler plugin (M2.8.T1.S2, ADR 0006 decision 1): a Vite app, or a Storybook that builds with Vite, also gets `@refractkit/vite` as a dev dependency and `refract()` in its `plugins` (`vite.config`) or in `viteFinal` (`.storybook/main`), and its `dev` script is
-// not wrapped in `refract dev --` (the plugin runs the watch); the wrapper stays for Astro, Nuxt, SvelteKit and Remix commands (wire-more.ts `planMore`).
+// not wrapped in `refract dev --` (the plugin runs the watch); the wrapper stays for Astro, Nuxt, SvelteKit and Remix commands (wire-more.ts `planMore`). A Next app (M2.8.T1.S3) gets `@refractkit/next` and `withRefract(…)` around the export of
+// `next.config.{ts,mjs,js}` the same way; a `@storybook/nextjs` Storybook (webpack) gets no wiring and a line saying it relies on `prebuild` and `refract build --watch`.
 //
 // Rules decided here for monorepos (step 198a; ADR 0006 decision 1):
 //  - `init --theme packages/ui` (a bare `--theme` is `packages/ui`) wires the theme package: the core and the CSS adapter as its dev dependencies, `theme.ts` (kept when a theme file exists), its own tolerant `prepare`
@@ -61,7 +62,7 @@ import { isPnpmWorkspace } from "./commands.js";
 import { CONFIG_FILES, loadConfig } from "./config.js";
 import { planThemePackage, planWiring, workspaceSpec } from "./wire.js";
 import type { WireInput, WirePlan } from "./wire.js";
-import { needsVitePlugin, outInfo, planDeployFiles, planLinkOnly, planMore, viteConfigHasPlugin, VITE_PLUGIN, VITE_PLUGIN_RANGE } from "./wire-more.js";
+import { needsNextPlugin, needsVitePlugin, nextConfigHasPlugin, NEXT_PLUGIN, NEXT_PLUGIN_RANGE, outInfo, planDeployFiles, planLinkOnly, planMore, viteConfigHasPlugin, VITE_PLUGIN, VITE_PLUGIN_RANGE } from "./wire-more.js";
 import { listCommand } from "./nearest.js";
 
 /** The wiring of an app: the single-app plan, then the monorepo one (Jest, unlayered rules, `.dockerignore`, `link: true`) built on it. */
@@ -114,7 +115,7 @@ export function lineRange(version: string): string {
 }
 
 /** The range one package is installed at: the plugin has its own release line, every other package takes core's. */
-const rangeOf = (name: string, coreRange: string): string => (name === VITE_PLUGIN ? VITE_PLUGIN_RANGE : coreRange);
+const rangeOf = (name: string, coreRange: string): string => (name === VITE_PLUGIN ? VITE_PLUGIN_RANGE : name === NEXT_PLUGIN ? NEXT_PLUGIN_RANGE : coreRange);
 
 function ownPackage(): { name: string; version: string; range: string } {
   const j = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "package.json"), "utf8")) as { name?: string; version?: string };
@@ -755,7 +756,7 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
     const needs = (dir: string, pkg: Record<string, unknown>, m: ReturnType<typeof room>, changes: Change[], app = false): InstallPlan | undefined => {
       const have = deps(pkg);
       const missing: string[] = [];
-      for (const n of [core, adapterPkg, ...(app && needsVitePlugin(dir, pkg, detectFramework(dir, pkg).framework) ? [VITE_PLUGIN] : [])]) {
+      for (const n of [core, adapterPkg, ...(app && needsVitePlugin(dir, pkg, detectFramework(dir, pkg).framework) ? [VITE_PLUGIN] : []), ...(app && needsNextPlugin(detectFramework(dir, pkg).framework) ? [NEXT_PLUGIN] : [])]) {
         const range = rangeOf(n, own.range);
         if (have[n] !== undefined && satisfies(have[n], range) && (m.yarnPnp || installedOk(dir, n, range))) changes.push({ kind: "keep", package: n, reason: "present" });
         else missing.push(n);
@@ -1003,7 +1004,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   const changes: Change[] = [];
   // a kept theme is not rewritten, so the starter is not started from (its partials would not build against a theme that does not extend it): a line says so below
   const starterOn = flags.starter && !themeKept;
-  const wanted = [own.name, ...adapterPkgs, ...(needsVitePlugin(cwd, pkg, framework) ? [VITE_PLUGIN] : []), ...(starterOn ? [STARTER] : [])];
+  const wanted = [own.name, ...adapterPkgs, ...(needsVitePlugin(cwd, pkg, framework) ? [VITE_PLUGIN] : []), ...(needsNextPlugin(framework) ? [NEXT_PLUGIN] : []), ...(starterOn ? [STARTER] : [])];
   const have = deps(pkg);
   const missing: string[] = [];
   for (const n of wanted) {
@@ -1159,7 +1160,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
     return typeof sc === "object" && sc !== null ? (sc as Record<string, unknown>) : {};
   })();
   const runScript = (n: string): string => (manager === "yarn" ? `yarn ${n}` : `${manager} run ${n}`);
-  const viteWired = framework === "vite" && (await viteConfigHasPlugin(cwd));
+  const viteWired = (framework === "vite" && (await viteConfigHasPlugin(cwd))) || (framework === "next" && (await nextConfigHasPlugin(cwd)));
   const watchCmd = typeof finalScripts["dev"] === "string" && (/^\s*refract\s+dev\b/.test(finalScripts["dev"]) || viteWired) ? runScript("dev") : typeof finalScripts["theme:dev"] === "string" ? runScript("theme:dev") : `${exec} refract build --watch`;
   const buildsBefore = [finalScripts["prebuild"], finalScripts["build"]].some((v) => typeof v === "string" && /\brefract\s+build\b/.test(v));
   if (!ctx.json) {

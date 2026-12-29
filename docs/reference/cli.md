@@ -450,11 +450,11 @@ same list: each entry has a `kind` (`install`, `write`, `edit`, `keep`, `build`,
 <a id="rule-init-change-list"></a>
 `init` also:
 
-- installs `@refractkit/core` and the CSS adapter `@refractkit/css` as dev dependencies (and `@refractkit/vite` in a Vite app or a Vite Storybook);
+- installs `@refractkit/core` and the CSS adapter `@refractkit/css` as dev dependencies (and `@refractkit/vite` in a Vite app or a Vite Storybook, `@refractkit/next` in a Next app);
 - writes `theme.ts` (or the format `--theme-format` names), the file you edit, and `refract.config.ts` (or the format `--config-format` names), which lists that theme and the adapters you chose; an existing config is kept;
 - runs the first build into `./refract/`;
 - adds one script per job (the table below) and wraps `dev` as `refract dev -- <your dev command>` when that command
-  is a plain one (a Vite app takes [the Vite plugin](../start/your-framework.md#rule-vite-plugin) instead and keeps `dev` as it is);
+  is a plain one (a Vite app takes [the Vite plugin](../start/your-framework.md#rule-vite-plugin) and a Next app [the Next plugin](../start/your-framework.md#rule-next-plugin) instead, and keep `dev` as it is);
 - adds the theme's CSS import to your root layout or entry: `import "@refract-theme/theme.css"` (and
   `import "@refract-theme/fonts.css"` after it when the theme has font faces);
 - adds `/refract/` and `*.tokens.d.ts` to `.gitignore`;

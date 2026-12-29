@@ -6,8 +6,8 @@ detects your framework and wires what it can; this page says what it does for ea
 
 | Framework | `init` sets up | The CSS import, and where | `dev` |
 | --- | --- | --- | --- |
-| Next.js (app router) | the `@refract-theme` alias in the tsconfig, the import, the build scripts | `import "@refract-theme/theme.css"` in `app/layout.tsx` (or `src/app/`) | wraps `next dev` as `refract dev -- next dev` |
-| Next.js (pages router) | the same | the same import in `pages/_app.tsx` | wraps `next dev` |
+| Next.js (app router) | the `@refract-theme` alias in the tsconfig, `@refractkit/next` and `withRefract(…)` around the export of `next.config` ([below](#the-next-plugin)), the import, the build scripts | `import "@refract-theme/theme.css"` in `app/layout.tsx` (or `src/app/`) | not wrapped: the Next plugin builds and watches inside `next dev` |
+| Next.js (pages router) | the same | the same import in `pages/_app.tsx` | not wrapped, as above |
 | Vite (React, Vue, Svelte, Solid, Preact…) | the alias in the tsconfig and in `vite.config`, `@refractkit/vite` and `plugins: [refract()]` in `vite.config` ([below](#the-vite-plugin)), the import, the build scripts | `import "@refract-theme/theme.css"` first in `src/main.ts` (or `.tsx`, `.js`, `.jsx`) | not wrapped: the Vite plugin builds and watches inside `vite` |
 | Astro | the build scripts and the `dev` wrap; the import and the alias are yours | `import "../../refract/theme.css"` in the frontmatter of your base layout, `src/layouts/Layout.astro` | wraps `astro dev` |
 | Nuxt | the build scripts; the import and the alias are yours | `./refract/theme.css` in the `css` list of `nuxt.config.ts` | not wrapped: run `npx refract build --watch` beside `nuxt dev` |
@@ -28,6 +28,30 @@ For Astro, SvelteKit and Remix `init` prints one general line under "do this you
 
 <a id="rule-init-detect"></a>
 `init` reads the project to choose a row, in this order: `next` is Next.js; then `astro`, `nuxt`, `@sveltejs/kit`, `@remix-run/*` and `@angular/core`; then `vite` or a `vite.config` is Vite (a SvelteKit app has `vite` and is SvelteKit, because it is tested first); a package with `exports` and no `index.html`, or a peer dependency on a UI framework, is a headless library; anything else is plain. It also picks the package manager from `packageManager`, then the lock file, then the command that ran it. With no `package.json` it stops (`cli.init-no-package`, exit 2): run `npm init -y` first.
+
+## The Next plugin
+
+<a id="rule-next-plugin"></a>
+`init` installs `@refractkit/next` in a Next app and wraps the export of `next.config.ts`, `.mjs` or `.js` (it creates `next.config.ts`, or `.mjs` with no tsconfig, when there is none):
+
+```txt
+// next.config.ts
+import type { NextConfig } from "next";
+import { withRefract } from "@refractkit/next";
+
+const nextConfig: NextConfig = {};
+
+export default withRefract(nextConfig);
+```
+
+`withRefract(nextConfig, options?)` takes the config as an object or as Next's function form (`(phase, { defaultConfig }) => config`, sync or async) and returns the function form. It runs `refract build` for you, in the Next process (no child process, nothing left running when you stop `next dev`): `next dev` builds once and then rebuilds on every save of the config, the theme or a file it imports; `next build` builds once and fails with the messages on an invalid theme; `next start` and every other phase do nothing. Next loads the config more than once (Turbopack twice in the dev server), and the plugin builds and watches in one process only: later loads share the first one's result. It adds no transform; the import still resolves through the alias. It also:
+
+- shows an invalid theme's messages where your bundler shows errors: with webpack (`next dev --webpack`) as a compilation error in Next's error overlay, cleared by the next valid save; with Turbopack (Next 16's default), which has no build hook, in the terminal (`[refract] the theme is invalid; the last output is kept:` and the messages, then `[refract] the theme is valid again: rebuilt`, and each warning once). The server keeps serving the last output either way;
+- under Vitest builds once, does not watch, and fails the run on an invalid theme;
+- adds every package in the manifests' `peers` to webpack's `resolve.alias` and to `turbopack.resolveAlias`, resolved from the app's folder; a key your config already has is never replaced. It always sets `turbopack` (at least `{}`): Next 16 refuses a `webpack` key beside none;
+- peers on `@refractkit/core` at the range its own `package.json` publishes: another line is an error naming both versions.
+
+`withRefract` takes two options, both optional: `cwd` (the app's folder, default the folder Next runs in) and `only` (a theme or adapter instance name, or a list, as `refract build --only`). A webpack-based Storybook (`@storybook/nextjs`) gets no plugin: it relies on `prebuild` and `refract build --watch`. Keep `prebuild`: the second build is a no-op because unchanged files are not rewritten, and `tsc` still needs the output.
 
 ## The Vite plugin
 
