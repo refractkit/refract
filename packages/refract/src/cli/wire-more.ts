@@ -858,7 +858,7 @@ function wireVitePlugin(ts: Ts | undefined, i: WireInput, cur: (rel: string) => 
 }
 
 // ---- the bundler plugin: Next (M2.8.T1.S3; ADR 0006 decision 1 "the thin plugins", "a `next.config` wrapper") ----
-/** The package of the Next bundler plugin: one package for every adapter (ADR 0010 decision 10). */
+/** The package of the Next bundler plugin: one package for every adapter. */
 export const NEXT_PLUGIN = "@refractkit/next";
 /** The range `init` installs the Next plugin at: its own release line, like the Vite plugin's (a test keeps this equal to `packages/next`'s version line). */
 export const NEXT_PLUGIN_RANGE = "^0.2.0";
