@@ -43,11 +43,13 @@ describe("the ./query entry's readers of a finished model for `check --list` (st
 });
 
 describe("the ./node entry's runtime exports (step 195, Q1090)", () => {
-  it("is `loadProject` alone; no other entry has it", async () => {
+  it("is `loadProject`, `resolvePackage` and the programmatic `build` / `watch` (the bundler plugins' API); no other entry has `loadProject` or `watch`", async () => {
     const node = await import("../src/node");
-    expect(Object.keys(node)).toEqual(["loadProject", "resolvePackage"]);
-    expect("loadProject" in api).toBe(false);
-    expect("loadProject" in (await import("../src/build"))).toBe(false);
-    expect("loadProject" in (await import("../src/query"))).toBe(false);
+    expect(Object.keys(node).sort()).toEqual(["build", "loadProject", "resolvePackage", "watch"]);
+    for (const n of ["loadProject", "watch"]) {
+      expect(n in api).toBe(false);
+      expect(n in (await import("../src/build"))).toBe(false);
+      expect(n in (await import("../src/query"))).toBe(false);
+    }
   });
 });
