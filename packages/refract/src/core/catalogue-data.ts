@@ -12,14 +12,16 @@ export interface CatalogueDataShort {
   readonly properties: readonly string[];
   readonly domains: readonly string[];
   readonly family: string | null;
-  readonly keywords: Readonly<Record<string, string>>;
+  /** `string | undefined`: a JSON import types an array of objects with different keys that way. */
+  readonly keywords: Readonly<Record<string, string | undefined>>;
   readonly wrap?: string;
 }
 
 /**
  * One CSS property (keyed by its camelCase name): its shorts (`[]`: a keyword is a whole class name, and a token's utility uses the CSS name), keywords (class name, or the word after a
- * short, → CSS value), ordered default domains, utility family, kind (what a `css` value of it reads; `null`: keywords only) and owner. The flags change names or values: `negative` (a
- * short takes `-`), `bare` (a bare number is a length in that unit), `list` (it takes a list), `implies` (declarations a utility of it adds when none of those properties is set).
+ * short, → CSS value), ordered default domains, utility family and kind (the model's token kind a `css` value of it reads, `color` not `colour`; `null`: keywords only). The flags change
+ * names or values: `negative` (a short takes `-`), `bare` (a bare number is a length in that unit), `list` (it takes a list), `implies` (declarations a utility of it adds when none of
+ * those properties is set). The types are wide (`number`, `boolean`, `string`) so that the JSON, imported as it is, is assignable to them without a cast.
  */
 export interface CatalogueDataEntry {
   readonly shorts: readonly CatalogueDataShort[];
@@ -27,16 +29,15 @@ export interface CatalogueDataEntry {
   readonly domains: readonly string[];
   readonly family: string | null;
   readonly kind: string | null;
-  readonly owner: string;
-  readonly negative?: true;
-  readonly bare?: "px";
-  readonly list?: true;
+  readonly negative?: boolean;
+  readonly bare?: string;
+  readonly list?: boolean;
   readonly implies?: Readonly<Record<string, string>>;
 }
 
 /** The published catalogue: its version, the utility families in the grammar's order, and one entry per property, sorted by name. */
 export interface CatalogueData {
-  readonly version: 1;
+  readonly version: number;
   readonly families: readonly string[];
   readonly properties: Readonly<Record<string, CatalogueDataEntry>>;
 }
@@ -54,8 +55,7 @@ export function catalogueData(subsystems: readonly Subsystem[]): CatalogueData {
       keywords: sorted(e.keywords),
       domains: [...(e.domains ?? [])],
       family: e.family ?? null,
-      kind: e.kind ?? null,
-      owner: e.owner,
+      kind: e.kind === undefined ? null : (e.tokenKind ?? e.kind),
       ...(e.negative && { negative: true as const }),
       ...(e.bare !== undefined && { bare: e.bare }),
       ...(e.list && { list: true as const }),
