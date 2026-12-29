@@ -2,7 +2,7 @@
 
 The conformance suite for Refract output adapters. It builds a set of themes with your adapter and checks that the files it prints say what the model holds.
 
-- **Token form** (`runTokenConformance`, `describeConformance`): the files are read back (you write one `read` function) and compared with `core.values()` and `core.entryAt()`: every token, in every mode combination, with its name, unit and colour tolerance. No browser.
+- **Token form** (`runTokenConformance`, `describeConformance`): the files are read back (you write one `read` function) and compared with `core.values()` and `core.entryAt()`: every token, in every mode combination and at every breakpoint it changes at, with its name, unit and colour tolerance. No browser.
 - **Layers form** (`layersConformance`): for an adapter that prints CSS. The files are loaded in a real browser and every part's computed style is compared with the model's `resolve()`. It needs `playwright-core` and installed browsers.
 - **Resolve form**: coming with React Native.
 
@@ -37,7 +37,7 @@ import { describeConformance } from "@refractkit/conformance/vitest";
 import type { Read } from "@refractkit/conformance/vitest";
 import { myAdapter } from "../src/index.ts";
 
-// a flat JSON file { "<path>": { value, modes: [{ combo, value }] } }: a complete reader
+// a flat JSON file { "<path>": { value, modes: [{ combo, value }], when: [{ condition, combo?, value }] } }: a complete reader
 const read: Read = (files, env) => {
   const doc = JSON.parse(String(files["tokens.json"]));
   return {
@@ -46,7 +46,11 @@ const read: Read = (files, env) => {
     value(p, combo) {                                    // combo: only the modes named; {} = defaults
       const t = doc[p];
       if (!t) return undefined;
-      const hit = t.modes?.find((m) => Object.entries(m.combo).every(([k, v]) => (combo[k] ?? env.modes[k].default) === v));
+      const holds = (c = {}) => Object.entries(c).every(([k, v]) => (combo[k] ?? env.modes[k].default) === v);
+      // env.when: asked at a width (a `when` entry you printed as core gave it); the entry for it whose modes hold, more modes first
+      const at = env.when;
+      const w = at && t.when?.filter((e) => e.condition.min === at.min && e.condition.max === at.max && holds(e.combo)).sort((a, b) => Object.keys(b.combo ?? {}).length - Object.keys(a.combo ?? {}).length)[0];
+      const hit = w ?? t.modes?.find((m) => holds(m.combo));
       return { type: "text", text: String(hit ? hit.value : t.value) };   // see ReadValue
     },
   };
@@ -55,7 +59,23 @@ describeConformance(myAdapter, read);
 ```
 
 `@refractkit/conformance/readers` has two readers you can reuse: `readJson` (DTCG 2025.10 shapes, `theme.json`) and `readCssVariables` (custom properties with the cascade emulated), plus `scalar(kind, text)` for CSS-like text.
-`runTokenConformance(options)` returns `{ failures, counts, skipped }` for any test runner (`lines(report)` turns the failures into one line each). The fixtures (the worked example and five small themes) are bundled in the package.
+`runTokenConformance(options)` returns `{ failures, counts, skipped }` for any test runner (`lines(report)` turns the failures into one line each). The fixtures (the worked example and six small themes: two modes, every kind, external values, brands, islands, responsive values) are bundled in the package.
+
+## What a fixture asks
+
+`fixtures()` returns the fixtures and `expected(fixture)` what each is checked against, from the model (`core.values()` and `core.entryAt()`), typed `Expected`: every token's `value` at the defaults, `modes` per combination, `when` per width.
+
+```ts
+import { expected, fixtures } from "@refractkit/conformance";
+
+const responsive = (await fixtures()).find((f) => f.name === "responsive")!;
+const dense = (await expected(responsive)).tokens.find((t) => t.path === "layout.spacing.dense");
+// value: 16px; modes: [{ combo: { density: "cozy" }, value: 16px }, { combo: { density: "compact" }, value: 8px }]
+// when:  [{ condition: { kind: "at", min: 768, unit: "px" }, value: 20px },
+//         { condition: { kind: "at", min: 768, unit: "px" }, combo: { density: "compact" }, value: 10px },
+//         { condition: { kind: "at", min: 1024, unit: "px" }, combo: { density: "compact" }, value: 12px }]
+// (each value is core's typed value: { kind: "length", value: 16, unit: "px" })
+```
 
 A failing run names the fixture, the token and who is at fault (your adapter, or core):
 
@@ -75,7 +95,8 @@ A failing run names the fixture, the token and who is at fault (your adapter, or
 - **Kinds.** An out-of-kind token makes core refuse the instance, so the suite builds with `skip` set to every kind outside your `kinds` and lists each in `skipped`; a separate check pins core's refusal.
 - **Unknowable** values (token adapters, `cascade: "tokens"`): core reports them (`adapter.unknowable`), your files hold no value. Under a combination, an unknowable value is listed in `skipped`.
 - **Isolation, determinism, clash.** Stubs that stop "not built yet" or fail sit beside your instance and it prints the same files; two builds print equal bytes; two paths with one kebab form yield core's `name.clash`. A failure says whether your adapter or core is at fault.
-- Not checked yet: responsive values (`when`) (planned). `only: [...]` runs some checks.
+- **Responsive values** (`at`, `when` on a token; breakpoints only, a container query lives on a part). Each `when` entry is read at its width under the modes it names (the others at their defaults): the suite makes a reader with `env.when` set to the entry's `condition` (`{ kind: "at", min?, max?, unit: "px" }`, `max` exclusive; `kind: "container"` is in the type for later). Answer what your files give there: an entry applies when its width covers the asked one, the narrower one wins, and an entry naming modes beats a mode value, which beats a width with no modes. A wrong value fails `[when]` with the token, the width and the modes; a reader that ignores `env.when` answers the value with no width, and the line says so. The shipped readers read `@media` / `@container` blocks (CSS) and `responsive` entries (JSON).
+- `only: [...]` runs some checks.
 
 ## The layers form
 

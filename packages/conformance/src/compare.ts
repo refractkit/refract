@@ -2,7 +2,7 @@
 // and nothing here imports either.
 import Color from "colorjs.io";
 import { defineAdapter } from "@refractkit/core/adapter";
-import type { Core, EntryValue } from "@refractkit/core/adapter";
+import type { ConditionDescriptor, Core, EntryValue } from "@refractkit/core/adapter";
 
 
 /** A mode combination: only the modes named; every other mode is at its default. `{}` is the defaults. */
@@ -40,6 +40,13 @@ export interface ReadEnv {
   scope?: readonly string[];
   /** A value of the brand mode set on an element above the scope chain (a page brand outside the island): the island must not take its values. */
   brandAncestor?: string;
+  /**
+   * The width the reader is asked about, when the suite checks a token's responsive values: one of the token's `when` entries as `core.values()` gives it (`{ kind: "at", min?, max?, unit: "px" }`, `max` exclusive, or
+   * `{ kind: "container", name, min?, max? }`; tokens take breakpoints only today: a container query lives on a part). Answer what the files give where it holds: an entry of your files applies when its own condition holds at every width
+   * of this one (a wider range does, a narrower one does not), and your format's own precedence picks among those (a narrower range before a wider one, a mode before a width). Absent: no width (no width entry applies).
+   * A reader that ignores it answers the token's base, and the suite fails the token naming the condition.
+   */
+  when?: ConditionDescriptor;
 }
 export interface TokenReader {
   /** The token paths the files hold (a path with no token in the model fails: a ghost). */
@@ -167,4 +174,22 @@ export function differs(core: Core, want: EntryValue, kind: string, got: ReadVal
     return ok;
   }
   return { comparable: false };
+}
+
+// ---- widths
+
+/** A width range in px, `max` exclusive; an absent bound is open. */
+export interface Span { min?: number; max?: number }
+/** Whether a range holds at every width of `asked` (no `asked`: every width, so only an unbounded range does). */
+export const covers = (range: Span, asked: Span | undefined): boolean => (range.min ?? 0) <= (asked?.min ?? 0) && (asked?.max ?? Infinity) <= (range.max ?? Infinity);
+/** Orders ranges narrowest first (the narrower of two entries that both hold wins): by width, and two open-ended ones by where they start (`md` and up is inside `sm` and up). */
+export const narrowest = (a: Span, b: Span): number => {
+  const w = (r: Span): number => (r.max ?? Infinity) - (r.min ?? 0);
+  return w(a) !== w(b) ? (w(a) < w(b) ? -1 : 1) : (b.min ?? 0) - (a.min ?? 0) || (a.max ?? Infinity) - (b.max ?? Infinity) || 0;
+};
+/** A condition as a reader of a failure line reads it: `at md <= width (768px)`, with the breakpoint names the build knows. */
+export function conditionText(c: ConditionDescriptor, names: Readonly<Record<number, string>> = {}): string {
+  const b = (n: number): string => (names[n] !== undefined ? `${names[n]} (${n}px)` : `${n}px`);
+  const range = c.min !== undefined && c.max !== undefined ? `${b(c.min)} <= width < ${b(c.max)}` : c.min !== undefined ? `width >= ${b(c.min)}` : c.max !== undefined ? `width < ${b(c.max)}` : "any width";
+  return c.kind === "container" ? `in the container ${c.name} at ${range}` : `at ${range}`;
 }

@@ -6,9 +6,9 @@ import { css } from "@refractkit/css";
 import { json } from "@refractkit/json";
 import { goldenTheme } from "../src/fixtures-data.ts";
 import { toy } from "@theme-registry/toy-adapter";
-import { lines, runTokenConformance } from "../src/index.ts";
+import { expected, fixtures, lines, runTokenConformance } from "../src/index.ts";
 import { colourDiffers, differs } from "../src/compare.ts";
-import { brandIslandTheme, brandsTheme, islandBrandTheme, islandTheme } from "../src/fixtures.ts";
+import { brandIslandTheme, brandsTheme, islandBrandTheme, islandTheme, responsiveTheme } from "../src/fixtures.ts";
 import type { AdapterUnderTest, Read } from "../src/index.ts";
 import { readCssVariables, readJson } from "../src/readers.ts";
 import { describeConformance } from "../src/vitest.ts";
@@ -29,11 +29,13 @@ describe("what the suite looked at", () => {
       expect(r.counts["present"], a.name).toBeGreaterThan(150);
       expect(r.counts["default"], a.name).toBeGreaterThan(140);
       expect(r.counts["modes"], a.name).toBeGreaterThan(80);
-      expect(r.counts["determinism"], a.name).toBe(6);
+      expect(r.counts["determinism"], a.name).toBe(7);
       expect(r.counts["isolation"], a.name).toBe(1);
       expect(r.counts["clash"], a.name).toBe(1);
       for (const k of ["color", "length", "time", "shadow", "easing", "fontFamily", "fontWeight", "lineHeight", "opacity", "ratio", "strokeStyle"]) expect(r.counts[`kind:${k}`], `${a.name} ${k}`).toBeGreaterThan(0);
-      expect(r.skipped.some((s) => s.includes("responsive values"))).toBe(true);
+      // responsive values are checked now (step 106): every `when` entry of the responsive fixture, and nothing about them is skipped
+      expect(r.counts["when"], a.name).toBeGreaterThanOrEqual(11);
+      expect(r.skipped.some((s) => s.includes("responsive"))).toBe(false);
       // gradient, transition, animation, keyframes are presence-only where the adapter lists them: counted, not hidden (the css adapter lists them since step 165)
       if (a === json || a === css) expect(r.counts["presenceOnly"], a.name).toBeGreaterThanOrEqual(4);
       else expect(r.skipped.filter((s) => /^kind (gradient|transition|animation|keyframes)/.test(s))).toHaveLength(4);
@@ -217,12 +219,68 @@ describe("the suite finds what it should (each against a deliberately wrong adap
     const ok = await run(css, (f, e) => readCssVariables(f, e, { via: "media" }));
     expect(ok).not.toContain("[modes] worked-example colors.surface");
   }, 120_000);
+  it("step 106: a width override printed with another width's value, or dropped, fails naming token, width and combination (CSS, JSON, toy)", async () => {
+    const only = { fixtures: [responsiveTheme] };
+    // CSS: the `sm` block prints the `md` value; the `max: sm` override of the range is dropped; the compact mode's own `md` value is the cozy one
+    const cssWrong = await run(tamper(css, "theme.css", (t) => t.replace(/(@media \(width >= 640px\) \{\s*:root \{\s*--df-spacing-gap: )20px/, "$124px").replace(/\n\s*--df-spacing-range: 2px;/, "").replace(/(--df-spacing-dense: )10px/, "$120px")), readCssVariables, only);
+    expect(cssWrong).toContain("[when] responsive layout.spacing.gap (adapter): at width >= sm (640px) at the defaults: 20px vs 24px");
+    expect(cssWrong).toContain("[when] responsive layout.spacing.range (adapter): at width < sm (640px) at the defaults: 2px vs 1px");
+    expect(cssWrong).toContain('[when] responsive layout.spacing.dense (adapter): at width >= md (768px) at {"density":"compact"}: 10px vs 20px');
+    // JSON: the same two, in its responsive entries
+    const jsonWrong = await run(tamper(json, "theme.json", (t) => { const d = JSON.parse(t); const g = d.tokens["layout.spacing.gap"].responsive; g[0].value = g[1].value; d.tokens["layout.spacing.range"].responsive.shift(); return JSON.stringify(d); }), readJson, { ...only, instance: { modes: true } });
+    expect(jsonWrong).toContain("[when] responsive layout.spacing.gap (adapter): at width >= sm (640px) at the defaults: 20px vs 24px");
+    expect(jsonWrong).toContain("[when] responsive layout.spacing.range (adapter): at width < sm (640px) at the defaults: 2px vs 1px");
+    // toy: a mode entry's own width dropped
+    const toyWrong = await run(wrap((d) => at(d, "layout.spacing.dense", (t) => { t["when"] = t["when"].filter((w: Doc) => w["combo"] === undefined); })), readToy, only);
+    expect(toyWrong).toContain('[when] responsive layout.spacing.dense (adapter): at width >= md (768px) at {"density":"compact"}');
+    // every adapter that prints them right passes the fixture, with every entry compared
+    for (const [a, read, extra] of [[toy, readToy, {}], [css, readCssVariables, { expectedName: cssName }], [json, readJson, { instance: { modes: true } }]] as const) {
+      const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read, ...only, ...extra });
+      expect(lines(r), a.name).toEqual([]);
+      expect(r.counts["when"], a.name).toBe(11);
+    }
+  }, 120_000);
+  it("step 106: a reader that ignores env.when fails on every token with a width, naming the width, and says why", async () => {
+    const blind = (read: Read): Read => (f, e) => { const { when: _ignored, ...rest } = e; return read(f, rest); };
+    for (const [a, read, extra] of [[css, readCssVariables as Read, {}], [json, readJson as Read, { instance: { modes: true } }], [toy, readToy as Read, {}]] as const) {
+      const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: blind(read), fixtures: [responsiveTheme], ...extra });
+      const when = r.failures.filter((f) => f.check === "when");
+      expect(when.length, a.name).toBe(11);
+      expect(new Set(when.map((f) => f.path)), a.name).toEqual(new Set(["colors.ink", "layout.spacing.gap", "layout.spacing.range", "layout.spacing.only", "layout.spacing.dense", "typography.fontSize.body"]));
+      expect(when.every((f) => /^at .*width.* at (the defaults|\{.*\}): .*does your reader read env\.when\?\)$/.test(f.message)), a.name).toBe(true);
+      expect(r.failures.filter((f) => f.check !== "when"), a.name).toEqual([]);
+    }
+  }, 120_000);
   it("the JSON reader sees a changed value, and reads the modes default and rootSize from the file", async () => {
     const l = await run(tamper(json, "theme.json", (t) => t.replace(/("animation\.duration": \{[^}]*?"value": \{\s*"value": )200/, "$1300")), readJson);
     expect(l).toContain("[default] worked-example animation.duration");
     const d = await run(tamper(json, "theme.json", (t) => t.replace('"default": "light"', '"default": "dark"')), readJson);
     expect(d).toContain("(adapter)"); // the file's own default is read, so the defaults no longer agree with core's
   }, 120_000);
+});
+
+describe("the fixtures with their expected values (step 106)", () => {
+  it("expected(fixture) gives the model's values: defaults, per mode combination, per width; for every default fixture", async () => {
+    const all = await fixtures();
+    expect(all.map((f) => f.name)).toEqual(["worked-example", "two-modes", "every-kind", "external", "brands", "islands", "responsive"]);
+    const r = await expected(responsiveTheme);
+    expect(r.fixture).toBe("responsive");
+    const dense = r.tokens.find((t) => t.path === "layout.spacing.dense")!;
+    expect(dense.value).toEqual({ kind: "length", value: 16, unit: "px" });
+    expect(dense.modes).toEqual([{ combo: { density: "cozy" }, value: { kind: "length", value: 16, unit: "px" } }, { combo: { density: "compact" }, value: { kind: "length", value: 8, unit: "px" } }]);
+    expect(dense.when).toEqual([
+      { condition: { kind: "at", min: 768, unit: "px" }, value: { kind: "length", value: 20, unit: "px" } },
+      { condition: { kind: "at", min: 768, unit: "px" }, combo: { density: "compact" }, value: { kind: "length", value: 10, unit: "px" } },
+      { condition: { kind: "at", min: 1024, unit: "px" }, combo: { density: "compact" }, value: { kind: "length", value: 12, unit: "px" } },
+    ]);
+    expect(r.tokens.find((t) => t.path === "layout.spacing.range")!.when.map((w) => w.condition)).toEqual([{ kind: "at", max: 640, unit: "px" }, { kind: "at", min: 640, max: 1024, unit: "px" }]);
+    expect(r.tokens.find((t) => t.path === "layout.spacing.only")!.when.map((w) => w.condition)).toEqual([{ kind: "at", min: 768, max: 1024, unit: "px" }]);
+    // an unknowable value has none; an alias says what it points at; islands come by name
+    expect((await expected(all[3]!)).tokens.find((t) => t.path === "colors.ext")!.value).toBeUndefined();
+    expect((await expected(all[1]!)).tokens.find((t) => t.path === "colors.alias")!.alias).toBe("colors.ink");
+    expect(Object.keys((await expected(islandTheme)).islands ?? {})).toEqual(["isle", "isle2"]);
+    for (const f of all) expect((await expected(f)).tokens.length, f.name).toBeGreaterThan(3);
+  }, 60_000);
 });
 
 describe("the rules", () => {

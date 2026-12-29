@@ -4,19 +4,19 @@
 // What `read` is: the adapter's own reader (README). Given the files of one instance it answers, per token and per mode combination, the value the files hold in a small neutral shape (`ReadValue`), and the name
 // the adapter printed for the token. Two readers ship in `./readers` (the JSON/DTCG form and the CSS-variables form).
 import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
-import type { Core, EntryValue, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
+import type { ConditionDescriptor, Core, EntryValue, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
 import { clashTheme, fixtures as defaultFixtures } from "./fixtures.js";
 import type { Fixture } from "./fixtures.js";
-import { differs } from "./compare.js";
-import type { AdapterUnderTest, Combo, Read } from "./compare.js";
+import { conditionText, differs } from "./compare.js";
+import type { AdapterUnderTest, Combo, Read, ReadEnv, ReadValue } from "./compare.js";
 
 export type { Fixture } from "./fixtures.js";
 export type { AdapterUnderTest, Combo, Read, ReadEnv, ReadValue, TokenReader } from "./compare.js";
 export { fixtures } from "./fixtures.js";
 
 export interface Failure {
-  check: "files" | "capabilities" | "present" | "default" | "modes" | "names" | "alias" | "isolation" | "determinism" | "unknowable" | "build" | "clash" | "islands";
+  check: "files" | "capabilities" | "present" | "default" | "modes" | "when" | "names" | "alias" | "isolation" | "determinism" | "unknowable" | "build" | "clash" | "islands";
   fixture: string;
   path?: string;
   /** Who is at fault: the adapter, or core (a behaviour of the build the suite also pins). */
@@ -79,7 +79,7 @@ export interface Options {
 
 export async function runTokenConformance({ adapter, read, instance = {}, fixtures, expectedName, only, islands: checkIslands = false }: Options): Promise<Report> {
   const failures: Failure[] = [];
-  const counts: Record<string, number> = { present: 0, default: 0, modes: 0, names: 0, alias: 0, unknowable: 0, isolation: 0, determinism: 0, files: 0, capabilities: 0, presenceOnly: 0, clash: 0, islands: 0 };
+  const counts: Record<string, number> = { present: 0, default: 0, modes: 0, when: 0, names: 0, alias: 0, unknowable: 0, isolation: 0, determinism: 0, files: 0, capabilities: 0, presenceOnly: 0, clash: 0, islands: 0 };
   const skipped: string[] = [];
   const on = (c: Failure["check"]): boolean => only === undefined || only.includes(c);
   const fail = (f: Omit<Failure, "who"> & { who?: Failure["who"] }): void => { if (on(f.check)) failures.push({ who: "adapter", ...f }); };
@@ -97,7 +97,6 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
   const watched = defineAdapter({ ...adapter, print: async (model, core, ctx) => { const files = await adapter.print(model, core, ctx); for (const f of files ?? []) if (f !== null && typeof f === "object" && "role" in f && f.role !== undefined) roles.add(String(f.role)); return files; } });
   const use = { use: watched, ...instance, ...(dropped.length > 0 && { skip: [...new Set([...userSkip, ...dropped])] }) };
   for (const k of dropped) skipped.push(`kind ${k}: not in capabilities.kinds, its tokens are built with skip and not checked`);
-  skipped.push("responsive values (when): not checked, the registry comes with M1.T6.S7");
 
   counts["capabilities"]!++;
   if (!Array.isArray(caps.kinds) || caps.kinds.length === 0) fail({ check: "capabilities", fixture: "-", message: "capabilities.kinds is empty or not a list" });
@@ -128,7 +127,12 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
 
     const modes: Record<string, { values: readonly (string | boolean)[]; default: string | boolean }> = {};
     for (const [m, info] of Object.entries(model.context.modes)) modes[m] = info.kind === "values" ? { values: info.values, default: info.default } : { values: [false, true], default: false };
-    const reader = read(out, { prefix, rootSize: hold.rootSize ?? 16, variableName: (p) => core!.variableName(p, { prefix }), kinds: Object.fromEntries(entries.map((e) => [e.path, e.kind])), modes });
+    const env: ReadEnv = { prefix, rootSize: hold.rootSize ?? 16, variableName: (p) => core!.variableName(p, { prefix }), kinds: Object.fromEntries(entries.map((e) => [e.path, e.kind])), modes };
+    const reader = read(out, env);
+    // one reader per width a token's `when` names, asked like the page at that width (`env.when`)
+    const atWidth = new Map<string, ReturnType<Read>>();
+    const readerAt = (c: ConditionDescriptor): ReturnType<Read> => { const k = JSON.stringify(c); let r = atWidth.get(k); if (r === undefined) atWidth.set(k, (r = read(out, { ...env, when: c }))); return r; };
+    const bpNames: Record<number, string> = Object.fromEntries(model.context.breakpoints.map((b) => [b.px, b.name]));
     // core's report of an unknowable value ends `(the instance <name>)` (no structured field carries the instance yet)
     const unknowable = new Set(r.messages.filter((m) => m.code === "adapter.unknowable" && m.problem.endsWith(`(the instance ${name})`)).map((m) => m.path));
 
@@ -183,6 +187,22 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
           continue;
         }
         check("modes", want, m.combo);
+      }
+      // responsive values: each `when` entry under its own modes (the others at their defaults), read at its width; the value is the model's (`core.values()`), never the adapter's
+      for (const w of e.when) {
+        const combo = w.combo ?? {};
+        const where = `${conditionText(w.condition, w.condition.kind === "at" ? bpNames : {})}${Object.keys(combo).length === 0 ? " at the defaults" : ` at ${JSON.stringify(combo)}`}`;
+        if (w.value === undefined) { skipped.push(`${fx.name} ${e.path}: a value that can't be known ${where}, not checked there`); continue; }
+        const got = readerAt(w.condition).value(e.path, combo);
+        counts["when"]!++;
+        if (got === undefined) { fail({ check: "when", fixture: fx.name, path: e.path, message: `no value ${where}` }); continue; }
+        const d = differs(core, w.value, e.kind, got);
+        if (!d.comparable) { counts["presenceOnly"]!++; continue; }
+        counts[`kind:${e.kind}`] = (counts[`kind:${e.kind}`] ?? 0) + 1;
+        if (d.why === undefined) continue;
+        // the same answer as with no width: most likely a reader that does not read `env.when`
+        const same = sameRead(got, reader.value(e.path, combo));
+        fail({ check: "when", fixture: fx.name, path: e.path, message: `${where}: ${d.why}${same ? " (the value with no width: does your reader read env.when?)" : ""}` });
       }
     }
     if (tokenCascade) for (const p of unknowable) if (!entries.some((e) => e.path === p)) fail({ check: "unknowable", fixture: fx.name, path: p, who: "core", message: "reported unknowable but not a token" });
@@ -253,6 +273,53 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
   counts["files"]!++;
   for (const role of roles) if (!KNOWN_ROLES.includes(role)) fail({ check: "files", fixture: "-", message: `a printed file has the role ${JSON.stringify(role)}: core reads ${KNOWN_ROLES.map((r) => JSON.stringify(r)).join(", ")} only (File.role)` });
   return { failures, counts, skipped };
+}
+
+const sameRead = (a: ReadValue | undefined, b: ReadValue | undefined): boolean => a !== undefined && b !== undefined && JSON.stringify(a) === JSON.stringify(b);
+
+/** One token as a fixture checks it: the model's value at the defaults, per mode combination and per width (`core.values()`), the values the suite compares your files with. */
+export interface ExpectedToken {
+  path: string;
+  kind: string;
+  /** At the defaults of every mode; absent for a value no adapter can know (an external value, a variable: your files print the name with no value). */
+  value?: EntryValue;
+  /** One per combination of the modes the value depends on (`combo` names only those modes, the others at their defaults). */
+  modes: readonly { combo: Combo; value?: EntryValue }[];
+  /** Each responsive value: a width (`condition`, px, `max` exclusive), under the modes it names, read through `env.when`. */
+  when: readonly { condition: ConditionDescriptor; combo?: Combo; value?: EntryValue }[];
+  /** The path a plain reference token points at. */
+  alias?: string;
+}
+export interface Expected {
+  fixture: string;
+  tokens: ExpectedToken[];
+  /** A fixture with islands: each island's tokens, the page inside it (`islands: true`), by the island's name. */
+  islands?: Readonly<Record<string, ExpectedToken[]>>;
+}
+/**
+ * What the token form checks a fixture against, as data: build the fixture with no adapter but the suite's probe and take the model's values. For an author who wants to see what is asked before writing `read`
+ * (`expected((await fixtures())[1])`). Throws when the fixture does not build.
+ */
+export async function expected(fixture: Fixture): Promise<Expected> {
+  const hold: Held = { islands: [] };
+  const r = await run(fixture.theme, [{ use: probe(hold) }], fixture.themes);
+  if (hold.core === undefined || hold.model === undefined || hold.entries === undefined)
+    throw new Error(`expected: the fixture ${fixture.name} does not build: ${r.messages.filter((m) => m.level === "error").map((m) => `${m.code} ${m.path}`).join("; ")}`);
+  const core = hold.core;
+  const tokensOf = (model: ThemeModel, entries: readonly ValueEntry[]): ExpectedToken[] =>
+    entries.map((e) => ({
+      path: e.path,
+      kind: e.kind,
+      ...(e.value !== undefined && { value: e.value }),
+      modes: e.modes.map((m) => { const v = core.entryAt(model, e.path, m.combo)?.value ?? m.value; return { combo: m.combo, ...(v !== undefined && { value: v }) }; }),
+      when: e.when.map((w) => ({ condition: w.condition, ...(w.combo !== undefined && { combo: w.combo }), ...(w.value !== undefined && { value: w.value }) })),
+      ...(e.alias !== undefined && { alias: e.alias }),
+    }));
+  return {
+    fixture: fixture.name,
+    tokens: tokensOf(hold.model, hold.entries),
+    ...(hold.islands.length > 0 && { islands: Object.fromEntries(hold.islands.map((i) => [i.name, tokensOf(i.model, i.entries)])) }),
+  };
 }
 
 /** Formats a report's failures as lines, for a test's failure message. */

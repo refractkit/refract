@@ -1,4 +1,4 @@
-// The conformance fixtures: the worked example and five small themes (two modes, every kind, external values, brands, an island). A third-party adapter runs the same set.
+// The conformance fixtures: the worked example and six small themes (two modes, every kind, external values, brands, an island, responsive values). A third-party adapter runs the same set; `expected(fixture)` (index.ts) gives what each is checked against.
 import { goldenTheme } from "./fixtures-data.js";
 
 export interface Fixture {
@@ -42,7 +42,7 @@ export const externalTheme: Fixture = {
   },
 };
 
-/** Every kind the first-party adapters print: fractional numbers, ratio (text and number), strokeStyle, a gradient, a transition, an animation, keyframes, an on/off mode. `when` (responsive values) is not here. */
+/** Every kind the first-party adapters print: fractional numbers, ratio (text and number), strokeStyle, a gradient, a transition, an animation, keyframes, an on/off mode. Responsive values are `responsiveTheme`'s. */
 export const kindsTheme: Fixture = {
   name: "every-kind",
   theme: {
@@ -63,6 +63,30 @@ export const kindsTheme: Fixture = {
       animations: { spin: { keyframes: "fade-in", duration: 200 } },
       keyframes: { "fade-in": { from: { opacity: 0 }, to: { opacity: 1 } } },
     },
+  },
+};
+
+/**
+ * Responsive values (a token's `at` and `when` hold breakpoints only; a container query lives on a part): two widths on one token (`sm` then `md`, the narrower range wins inside both), a `max` and a
+ * range (`when`), an `only`, a token with a mode table beside a width, a mode entry with its own width (mode x `at`), a colour and a rem length that change at a width.
+ */
+export const responsiveTheme: Fixture = {
+  name: "responsive",
+  theme: {
+    format: 2,
+    modes: { theme: ["light", "dark"], density: ["cozy", "compact"] },
+    breakpoints: { sm: 640, md: 768, lg: 1024 },
+    colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } }, at: { md: "#222222" } }, plain: "#336699" },
+    layout: {
+      spacing: {
+        base: 16,
+        gap: { base: 16, at: { sm: 20, md: 24 } },
+        range: { base: 1, when: [{ if: { at: { max: "sm" } }, value: 2 }, { if: { at: { min: "sm", max: "lg" } }, value: 3 }] },
+        only: { base: 4, when: [{ if: { at: { only: "md" } }, value: 5 }] },
+        dense: { base: 16, at: { md: 20 }, modes: { density: { compact: { base: 8, at: { md: 10, lg: 12 } } } } },
+      },
+    },
+    typography: { fontSize: { base: 16, body: { base: 16, at: { md: 18, lg: 20 } } } },
   },
 };
 
@@ -141,7 +165,7 @@ export async function workedExample(): Promise<Fixture> {
   return { name: "worked-example", theme: goldenTheme };
 }
 
-/** The default set: the worked example, then the small themes (modes, every kind, external values, brands, islands). */
+/** The default set: the worked example, then the small themes (modes, every kind, external values, brands, islands, responsive values). */
 export async function fixtures(): Promise<Fixture[]> {
-  return [await workedExample(), modesTheme, kindsTheme, externalTheme, brandsTheme, islandTheme];
+  return [await workedExample(), modesTheme, kindsTheme, externalTheme, brandsTheme, islandTheme, responsiveTheme];
 }

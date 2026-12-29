@@ -2,7 +2,8 @@
 // otherwise it writes its own (README). `scalar` is the helper a flat reader needs.
 import postcss from "postcss";
 import type { AtRule, ChildNode, Container } from "postcss";
-import type { Combo, ReadEnv, ReadValue, TokenReader } from "./compare.js";
+import { covers, narrowest } from "./compare.js";
+import type { Combo, ReadEnv, ReadValue, Span, TokenReader } from "./compare.js";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Files = Readonly<Record<string, string | Uint8Array>>;
@@ -53,6 +54,35 @@ export const readJson = (files: Files, env: ReadEnv): TokenReader => {
   const fromIsland = (p: string): boolean => isles.some((i) => i.tokens?.[p] !== undefined);
   const root: number = typeof doc.rootSize === "number" ? doc.rootSize : env.rootSize;
   const modeDefault = (m: string): string | boolean | undefined => doc.modes?.[m]?.default ?? env.modes[m]?.default;
+  // `responsive` entries (`{ condition: { mode?, at? | container? }, value }`) name breakpoints and container sizes; the registry gives their px
+  const bps = ((doc.registry?.breakpoints ?? []) as R[]).map((b) => ({ name: String(b.name), px: Number(b.px) })).sort((a, b) => a.px - b.px);
+  const bp = (n: unknown): number | undefined => (typeof n === "string" ? bps.find((b) => b.name === n)?.px : undefined);
+  const atSpan = (a: R): Span | undefined => {
+    if (a.only !== undefined) { const i = bps.findIndex((b) => b.name === a.only); return i < 0 ? undefined : { min: bps[i]!.px, ...(bps[i + 1] !== undefined && { max: bps[i + 1]!.px }) }; }
+    const min = bp(a.min), max = bp(a.max);
+    return { ...(min !== undefined && { min }), ...(max !== undefined && { max }) };
+  };
+  const boxSpan = (box: string, r: R): Span => {
+    const sizes = ((doc.registry?.containers ?? []) as R[]).find((c) => c.name === box)?.sizes ?? {};
+    const size = (n: unknown): number | undefined => { const s = typeof n === "string" ? sizes[n] : undefined; return s === undefined ? undefined : s.unit === "px" ? s.value : s.value * root; };
+    const min = size(r.min ?? r.only), max = size(r.max);
+    return { ...(min !== undefined && { min }), ...(max !== undefined && { max }) };
+  };
+  /** The responsive entry that holds at the asked width under the combination: entries whose width covers the asked one and whose modes hold; more mode keys first, then the narrower range. */
+  const responsive = (t: R, at: Combo): { e: R; keys: number } | undefined => {
+    const asked = env.when;
+    if (asked === undefined) return undefined;
+    const holding = ((t.responsive ?? []) as R[]).flatMap((e) => {
+      const c = (e.condition ?? {}) as R;
+      if (!Object.entries((c.mode ?? {}) as R).every(([k, v]) => (at[k] ?? modeDefault(k)) === v)) return [];
+      let span: Span | undefined;
+      if (c.at !== undefined && asked.kind === "at") span = atSpan(c.at as R);
+      else if (c.container !== undefined && asked.kind === "container") { const [box, r] = Object.entries(c.container as R)[0] ?? []; span = box === asked.name ? boxSpan(box, r as R) : undefined; }
+      return span !== undefined && covers(span, asked) ? [{ e, keys: Object.keys((c.mode ?? {}) as R).length, span }] : [];
+    });
+    holding.sort((a, b) => b.keys - a.keys || narrowest(a.span, b.span));
+    return holding[0];
+  };
   return {
     names: () => Object.keys(doc.tokens ?? {}),
     name: (p) => (doc.tokens?.[p] === undefined ? undefined : p),
@@ -64,7 +94,10 @@ export const readJson = (files: Files, env: ReadEnv): TokenReader => {
       const at = env.brandAncestor !== undefined && !fromIsland(p) ? { ...combo, brand: env.brandAncestor } : combo;
       // `values` (printed with `modes: true`): one entry per distinct non-default cell, `in` lists the full combinations that hold it; a combination in no entry holds the token's `value`
       const hit = (t.values as R[] | undefined)?.find((e) => (e.in as R[]).some((c) => Object.entries(c).every(([k, v]) => (at[k] ?? modeDefault(k)) === v)));
-      return fromDtcg(env.kinds[p]!, hit ? hit.value : t.value, root);
+      // at a width: a responsive entry with modes beats a mode value, which beats a responsive entry with none (a mode entry sits on the element that carries the mode, the width on the root)
+      const wide = responsive(t, at);
+      const won = wide !== undefined && (wide.keys > 0 || !hit) ? wide.e.value : hit ? hit.value : t.value;
+      return fromDtcg(env.kinds[p]!, won, root);
     },
   };
 };
@@ -73,6 +106,24 @@ export const readJson = (files: Files, env: ReadEnv): TokenReader => {
 // A stopgap (ADR 0010 d10: the real check reads the files in a browser). This emulates the part of the cascade the token layer uses: layer order (unlayered beats layered), selector specificity (a `[data-x="y"]` or `:root`
 // counts one), source order, `var(--n, fallback)` with the toggle trick (`initial` takes the fallback), and the mode binding's media feature when `via: "media"`.
 interface Decl { prop: string; value: string; layer: number; spec: number; order: number }
+/** A query length in px (em and rem at 16: a media query reads the browser's initial size). */
+const queryPx = (n: string, unit: string): number => Number(n) * (unit === "px" ? 1 : 16);
+const LEN = "(-?[\\d.]+)(px|em|rem)";
+/** The width a list of query texts asks for (their width features intersected), and the features that are not widths (a mode's media feature). */
+const widthOf = (queries: readonly string[]): { span: Span; other: string[] } => {
+  let min = 0, max = Infinity;
+  const other: string[] = [];
+  const at = (lo?: number, hi?: number): void => { if (lo !== undefined) min = Math.max(min, lo); if (hi !== undefined) max = Math.min(max, hi); };
+  for (const q of queries)
+    for (const f of q.match(/\([^()]*\)/g) ?? []) {
+      let m: RegExpMatchArray | null;
+      if ((m = f.match(new RegExp(`^\\(\\s*${LEN}\\s*<=\\s*width\\s*<\\s*${LEN}\\s*\\)$`)))) at(queryPx(m[1]!, m[2]!), queryPx(m[3]!, m[4]!));
+      else if ((m = f.match(new RegExp(`^\\(\\s*(?:width\\s*>=|min-width:)\\s*${LEN}\\s*\\)$`)))) at(queryPx(m[1]!, m[2]!));
+      else if ((m = f.match(new RegExp(`^\\(\\s*width\\s*<\\s*${LEN}\\s*\\)$`)))) at(undefined, queryPx(m[1]!, m[2]!));
+      else other.push(f);
+    }
+  return { span: { ...(min > 0 && { min }), ...(max < Infinity && { max }) }, other };
+};
 const layerParts = (a: AtRule): string[] => a.params.split(",").map((x) => x.trim()).filter((x) => x !== "");
 const specificity = (selector: string): number => {
   const sel = selector.replace(/:where\((?:[^()]|\([^()]*\))*\)/g, ""); // :where() counts nothing
@@ -99,20 +150,31 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
   const layerOrder: string[] = [];
   const rank = (name: string): number => { let i = layerOrder.indexOf(name); if (i < 0) { layerOrder.push(name); i = layerOrder.length - 1; } return i; };
   root.walkAtRules("layer", (a) => { if (a.nodes === undefined) layerParts(a).forEach(rank); }); // the statement fixes the order
-  const decls: { sel: string; media: string[]; d: Decl }[] = [];
+  // a declaration under `@media`: its width (and its other features, a mode's media); under `@container`: the container's name and width
+  const decls: { sel: string; media: string[]; span: Span; boxes: { name: string; span: Span }[]; d: Decl }[] = [];
   let order = 0;
-  const walk = (node: Container<ChildNode>, layer: number, media: string[]): void => {
+  const walk = (node: Container<ChildNode>, layer: number, media: string[], boxes: { name: string; span: Span }[]): void => {
     node.each((n) => {
       if (n.type === "atrule") {
-        if (n.name === "layer" && n.nodes) walk(n, rank(n.params.trim()), media);
-        else if (n.name === "media" && n.nodes) walk(n, layer, [...media, n.params]);
-        else if (n.nodes) walk(n, layer, media);
+        if (n.name === "layer" && n.nodes) walk(n, rank(n.params.trim()), media, boxes);
+        else if (n.name === "media" && n.nodes) walk(n, layer, [...media, n.params], boxes);
+        else if (n.name === "container" && n.nodes) { const name = /^\s*([^\s(]+)/.exec(n.params)?.[1] ?? ""; walk(n, layer, media, [...boxes, { name, span: widthOf([n.params.slice(n.params.indexOf(name) + name.length)]).span }]); }
+        else if (n.nodes) walk(n, layer, media, boxes);
       } else if (n.type === "rule") {
-        n.each((c) => { if (c.type === "decl" && c.prop.startsWith("--")) decls.push({ sel: n.selector, media, d: { prop: c.prop, value: c.value, layer, spec: specificity(n.selector), order: order++ } }); });
+        const { span, other } = widthOf(media);
+        n.each((c) => { if (c.type === "decl" && c.prop.startsWith("--")) decls.push({ sel: n.selector, media: other, span, boxes, d: { prop: c.prop, value: c.value, layer, spec: specificity(n.selector), order: order++ } }); });
       }
     });
   };
-  walk(root, Number.POSITIVE_INFINITY, []); // unlayered = beats every layer
+  walk(root, Number.POSITIVE_INFINITY, [], []); // unlayered = beats every layer
+  /**
+   * Whether a declaration's width conditions hold at the asked width (`env.when`): a `@media` width holds when it covers the asked one (no asked width: only none does), a `@container` when the reader is asked about that container
+   * (`<prefix>-<name>`, as the CSS adapter prints it) and its width covers the asked one.
+   */
+  const asked = env.when;
+  const boxName = (n: string): string => [env.prefix, kebab(n)].filter((x) => x !== "").join("-");
+  const widthHolds = (span: Span, boxes: readonly { name: string; span: Span }[]): boolean =>
+    covers(span, asked?.kind === "at" ? asked : undefined) && boxes.every((b) => asked?.kind === "container" && (b.name === boxName(asked.name) || b.name === asked.name) && covers(b.span, asked));
   const nameOf = (p: string): string => env.variableName(p);
   const cache = new Map<string, Map<string, string>>();
   /**
@@ -139,8 +201,8 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
     let inherited = new Map<string, string>();
     for (const el of levels) {
       const winners = new Map<string, Decl>();
-      for (const { sel, media, d } of decls) {
-        if (media.length > 0 || !matches(sel, el)) continue;
+      for (const { sel, media, span, boxes, d } of decls) {
+        if (media.length > 0 || !widthHolds(span, boxes) || !matches(sel, el)) continue;
         const cur = winners.get(d.prop);
         if (!cur || d.layer > cur.layer || (d.layer === cur.layer && (d.spec > cur.spec || (d.spec === cur.spec && d.order > cur.order)))) winners.set(d.prop, d);
       }
@@ -160,9 +222,9 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
     const values = new Set(Object.values(combo).map((v) => kebab(String(v))));
     const holds = (c: Cond): boolean => (c.value === undefined ? attr.has(c.attr) : attr.get(c.attr) === c.value) !== c.negate;
     const winners = new Map<string, Decl>();
-    for (const { sel, media, d } of decls) {
+    for (const { sel, media, span, boxes, d } of decls) {
       const conds = conditions(sel);
-      if (conds === undefined || !conds.every(holds)) continue;
+      if (conds === undefined || !conds.every(holds) || !widthHolds(span, boxes)) continue;
       // a media feature applies when its value is one of the combination's mode values (`(prefers-color-scheme: dark)` with theme = dark), and only with `via: "media"`
       if (media.length > 0 && (via === "attribute" || !media.every((m) => { const v = m.match(/:\s*([\w-]+)\s*\)/)?.[1]; return v !== undefined && values.has(v); }))) continue;
       const cur = winners.get(d.prop);
