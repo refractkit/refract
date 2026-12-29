@@ -11,7 +11,7 @@ import { isPnpmWorkspace } from "../../src/cli/commands";
 import ts from "typescript";
 import { execOf, installCommand, isWorkspaceMember, lineRange, posixRelative, spawnSpec, spawnRun, themeText } from "../../src/cli/init";
 import { insertFirstImport, planWiring, softScript, wrapDev } from "../../src/cli/wire";
-import { bunVersion, unlayeredElementRules } from "../../src/cli/wire-more";
+import { bunVersion, pluginWired, unlayeredElementRules, VITE_PLUGIN_RANGE } from "../../src/cli/wire-more";
 
 const PKG = fileURLToPath(new URL("../..", import.meta.url));
 const FIXTURES = join(PKG, "test", "cli", "fixtures", "init");
@@ -983,7 +983,7 @@ describe("9. monorepos (step 198a): init --theme and init --app", () => {
     const dir = project({}, { fixture: "monorepo-pnpm", link: true });
     const r = await run(dir, ARGS);
     const lists = r.calls.map((c) => c.args.filter((a) => a.startsWith("@refractkit/")));
-    expect(lists).toEqual([[`${CORE}@${lineRange(V)}`, `@refractkit/css@${lineRange(V)}`], [`${CORE}@${lineRange(V)}`, `@refractkit/css@${lineRange(V)}`, `@refractkit/vite@${lineRange(V)}`]]);
+    expect(lists).toEqual([[`${CORE}@${lineRange(V)}`, `@refractkit/css@${lineRange(V)}`], [`${CORE}@${lineRange(V)}`, `@refractkit/css@${lineRange(V)}`, `@refractkit/vite@${VITE_PLUGIN_RANGE}`]]);
   });
   it("a second run writes nothing (bytes equal) and lists everything present; --dry-run writes nothing", async () => {
     const dir = project({}, { fixture: "monorepo-pnpm", link: true });
@@ -1967,7 +1967,9 @@ describe("12. the bundler plugin (M2.8.T1.S2; ADR 0006 decision 1): @refractkit/
     const dir = project({}, { fixture: "cv-react-ts", link: true });
     const r = await run(dir, ["init"]);
     expect(r.code, r.out + r.err).toBe(0);
-    expect(r.calls[0]!.args).toContain(`${PLUGIN}@${lineRange((JSON.parse(readFileSync(join(PKG, "package.json"), "utf8")) as { version: string }).version)}`);
+    expect(r.calls[0]!.args).toContain(`${PLUGIN}@${VITE_PLUGIN_RANGE}`);
+    // the plugin has its own line, not core's: the constant is the line of packages/vite's version
+    expect(VITE_PLUGIN_RANGE).toBe(lineRange((JSON.parse(readFileSync(join(PKG, "..", "vite", "package.json"), "utf8")) as { version: string }).version));
     const cfg = rd(dir, "vite.config.ts");
     expect(cfg).toContain(`import { refract } from '${PLUGIN}'`);
     expect(cfg).toContain("plugins: [react(), refract()]");
@@ -2020,10 +2022,11 @@ describe("12. the bundler plugin (M2.8.T1.S2; ADR 0006 decision 1): @refractkit/
     await run(next, ["init"]);
     expect(scripts(next)["dev"]).toBe("refract dev -- next dev");
   });
-  it("a Storybook with the Vite builder gets refract() in viteFinal; the plugin is installed for it", async () => {
-    const dir = project({ ".storybook/main.ts": SB_MAIN }, { fixture: "cv-react-ts", link: true });
+  it("a Storybook with the Vite builder and no vite.config gets refract() in viteFinal; the plugin is installed for it", async () => {
+    const dir = project({ ".storybook/main.ts": SB_MAIN }, { fixture: "cna-ts", link: true });
     const r = await run(dir, ["init"]);
     expect(r.code, r.out + r.err).toBe(0);
+    expect(r.calls[0]!.args).toContain(`${PLUGIN}@${VITE_PLUGIN_RANGE}`);
     const main = rd(dir, ".storybook/main.ts");
     expect(main).toContain(`import { refract } from "${PLUGIN}";`);
     expect(main).toContain("viteFinal: async (config) => ({ ...config, plugins: [...(config.plugins ?? []), refract()] })");
@@ -2034,8 +2037,18 @@ describe("12. the bundler plugin (M2.8.T1.S2; ADR 0006 decision 1): @refractkit/
     expect(rd(dir, ".storybook/main.ts")).toBe(main);
     expect(again.code).toBe(0);
   });
-  it("a Storybook that already has viteFinal is a printed line; a webpack Storybook is left alone", async () => {
-    const own = project({ ".storybook/main.ts": SB_MAIN.replace("};\nexport", "  viteFinal: async (c) => c,\n};\nexport") }, { fixture: "cv-react-ts", link: true });
+  it("a Storybook on a Vite app whose vite.config is wired gets no viteFinal (its Vite builder reads that config): one plugin, one build", async () => {
+    const dir = project({ ".storybook/main.ts": SB_MAIN }, { fixture: "cv-react-ts", link: true });
+    const r = await run(dir, ["init"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(rd(dir, "vite.config.ts")).toContain("plugins: [react(), refract()]");
+    expect(rd(dir, ".storybook/main.ts")).toBe(SB_MAIN);
+    expect(r.out).toContain("viteFinal gets none");
+    // the plugin is installed once (the app needs it)
+    expect(r.calls[0]!.args.filter((a) => a.startsWith(PLUGIN))).toHaveLength(1);
+  });
+  it("a Storybook that already has viteFinal is a printed line (no vite.config); a webpack Storybook is left alone", async () => {
+    const own = project({ ".storybook/main.ts": SB_MAIN.replace("};\nexport", "  viteFinal: async (c) => c,\n};\nexport") }, { fixture: "cna-ts", link: true });
     const r = await run(own, ["init"]);
     expect(rd(own, ".storybook/main.ts")).not.toContain("refract()");
     expect(todoLines(r.out).some((l) => l.includes(".storybook/main.ts") && l.includes("viteFinal exists"))).toBe(true);
@@ -2043,5 +2056,47 @@ describe("12. the bundler plugin (M2.8.T1.S2; ADR 0006 decision 1): @refractkit/
     const w = await run(webpack, ["init"]);
     expect(rd(webpack, ".storybook/main.ts")).toBe('export default { framework: "@storybook/nextjs", stories: [] };\n');
     expect(w.calls[0]!.args.some((a) => a.startsWith(PLUGIN))).toBe(false);
+  });
+  it("\"already wired\" is read from the code: a comment, a string or an import nothing calls is not wired", async () => {
+    const cfg = (extra: string): string => `import { defineConfig } from "vite";\nimport react from "@vitejs/plugin-react";\n${extra}\nexport default defineConfig({\n  plugins: [react()],\n});\n`;
+    for (const [name, text] of [
+      ["a comment", cfg("// TODO: add refract() from @refractkit/vite to the plugins")],
+      ["an unused import", cfg('import { refract } from "@refractkit/vite";')],
+      ["a string", cfg('const note = "@refractkit/vite refract() plugins: [refract()]";')],
+    ] as const) {
+      const dir = project({ "vite.config.ts": text }, { fixture: "wire-vite-paths", link: true });
+      const r = await run(dir, ["init"]);
+      expect(r.code, name + r.out + r.err).toBe(0);
+      expect(rd(dir, "vite.config.ts"), name).toContain("plugins: [react(), refract()]");
+      // never a second import of refract
+      expect(rd(dir, "vite.config.ts").match(/import \{ refract \}/g)?.length ?? 0, name).toBe(1);
+      expect(scripts(dir)["dev"], name).not.toContain("refract dev");
+    }
+    // wired for real, under another local name and not first in the list: kept
+    const wired = project({ "vite.config.ts": 'import { defineConfig } from "vite";\nimport { refract as rk } from "@refractkit/vite";\n\nexport default defineConfig({\n  plugins: [other(), rk()],\n});\n' }, { fixture: "wire-vite-paths", link: true });
+    await run(wired, ["init"]);
+    const kept = rd(wired, "vite.config.ts");
+    expect(kept).toContain("plugins: [other(), rk()],");
+    expect(kept.match(/@refractkit\/vite/g)).toHaveLength(1);
+    expect(kept).not.toContain("refract()");
+  });
+  it("without the TypeScript compiler the same two facts are read from the text, comments removed", () => {
+    const wired = 'import { refract } from "@refractkit/vite";\nexport default { plugins: [react(), refract()] };\n';
+    expect(pluginWired(undefined, "vite.config.ts", wired)).toBe(true);
+    expect(pluginWired(undefined, "vite.config.ts", wired.replace("refract()", "other()"))).toBe(false);
+    expect(pluginWired(undefined, "vite.config.ts", `// ${wired.split("\n")[0]}\nexport default { plugins: [react()] };\n`)).toBe(false);
+    expect(pluginWired(undefined, "vite.config.ts", wired.replace("{ refract }", "{ refract as rk }").replace("refract()", "rk()"))).toBe(true);
+    expect(pluginWired(undefined, "vite.config.ts", wired.replace("plugins:", "other:").replace("refract()", "refract()"))).toBe(false);
+  });
+  it("only a `vite` command is unwrapped: refract dev -- vite-node stays wrapped", async () => {
+    const dir = project({}, { fixture: "cv-react-ts", link: true });
+    withDeps(dir);
+    expect((await run(dir, ["init"])).code).toBe(0);
+    const pkg = JSON.parse(rd(dir, "package.json")) as R;
+    pkg["scripts"]["dev"] = "refract dev -- vite-node server.ts";
+    writeFileSync(join(dir, "package.json"), `${JSON.stringify(pkg, null, 2)}\n`);
+    const r = await run(dir, ["init"]);
+    expect(r.code, r.out + r.err).toBe(0);
+    expect(scripts(dir)["dev"]).toBe("refract dev -- vite-node server.ts");
   });
 });

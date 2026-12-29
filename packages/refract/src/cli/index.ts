@@ -72,7 +72,15 @@ import { runWatch } from "./watch.js";
 import type { Sources, WatchDeps } from "./watch.js";
 
 // The CLI's version and the core's package name (the module the token types augment, `<theme>.tokens.d.ts`) are the package's: `src/cli/` and `dist/cli/` are both two folders under the package.json. (core/version.ts is not reachable from cli/: the import-direction rule.)
-const PACKAGE_JSON = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "package.json");
+// The CLI bundle (`dist/cli/bin.cjs`) and the source are two folders under it; the `./node` bundle (`dist/node.cjs`, which runs `main` for `build` and `watch`) is one: the first folder up that holds a package.json.
+const PACKAGE_JSON = ((): string => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  for (const up of [["..", ".."], [".."]]) {
+    const file = join(here, ...up, "package.json");
+    if (existsSync(file)) return file;
+  }
+  return join(here, "..", "..", "package.json");
+})();
 const VERSION = ((): string => {
   try {
     return (JSON.parse(readFileSync(PACKAGE_JSON, "utf8")) as { version: string }).version;
@@ -99,6 +107,8 @@ export interface MainOptions {
   inherit?: boolean;
   /** Stops `build --watch` and `dev` (a test's way out; the bin uses the process signals): the loop ends with exit 0 after the rebuild in flight, and a child is stopped. */
   signal?: AbortSignal;
+  /** Called by every `build` run with the absolute folders its themes print to (the programmatic build of `./node` reads them; the envelope names only the first one written). */
+  folders?: (dirs: string[]) => void;
   /** Test hooks of `check --fix`: the TypeScript loader (one that throws is a machine without `typescript`) and a way to change the edits before they apply. */
   /** Test hooks of `init`: the install command runner and the user agent. */
   init?: InitHooks;
@@ -1006,6 +1016,8 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     shape === undefined ? undefined : { version: VERSION, headline: shape.headline, groups: shape.groups, multiTheme: shape.multiTheme, ms, cssBytes, ...more };
   const outs = wroteTo;
   const out = outs[0] ?? rc.out;
+  // the programmatic build (`./node`): every folder a theme prints to, written this run or not (`out` above names only the first one written)
+  r.out.folders?.([...new Set(built.flatMap((t) => (t.packageDir ?? t.out) === undefined ? [] : [resolve(cwd, (t.packageDir ?? t.out)!)]))]);
   const padded = summaries.flatMap((x) => [...paddingLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...liveLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...brandLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...scopeLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...derivationLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...cssLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...floorLines(x, summaries.length > 1 ? `${x.theme}: ` : ""), ...trimLines(x, summaries.length > 1 ? `${x.theme}: ` : "", scanNote)]);
   r.trim = summaries.flatMap((x) => trimLines(x, summaries.length > 1 ? `${x.theme}: ` : "", scanNote));
   if (ctx.project === true) {

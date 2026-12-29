@@ -172,7 +172,8 @@ describe("watch, on a terminal", () => {
     ac.abort();
     expect(await done).toBe(0);
     expect(norm(both, dir).replace(/ ·? ?(css|types|core) (size )?[-+]?[\d.]+ ?(kB|B)/g, "")).toMatchSnapshot();
-  });
+    // four waits of up to 8 s each: the test's own limit is above their sum (the default 5 s was below it, and the suite running in parallel timed it out once in three runs)
+  }, 40000);
 
   it("says which tokens a used-tokens build left out under the first line (R13)", async () => {
     const dir = project({ ...base(JSON.stringify({ format: 2, colors: { ink: "#111111", unused: "#222222" }, components: { box: { css: { color: { ref: "colors.ink" } } } } })), "index.html": '<p style="color: var(--x-color-ink)"></p>' });

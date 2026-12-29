@@ -1,12 +1,15 @@
 // The e2e: a scratch Vite app in a temp folder, the built packages linked into its node_modules. The dev server is created in-process and never listens (no port is opened); what the plugin
-// sends to the browser is read from `server.ws.send`. Every server is closed by the test, which also stops the plugin's watch child.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+// sends to the browser is read from `server.ws.send`, patched before the plugin's own hook runs. Every server is closed by the test, which also closes the plugin's watch (the registry is asked).
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createServer, build } from "vite";
 import type { ViteDevServer } from "vite";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+
+// the config file imports the built package: the test asks that same module (the same file, so the same watcher registry) what is still watching
+const plugin = (await import(pathToFileURL(fileURLToPath(new URL("../dist/index.esm.js", import.meta.url))).href)) as { activeWatches: () => string[] };
 
 const PKGS = fileURLToPath(new URL("../..", import.meta.url));
 // the theme differs by its spacing (colours print as oklch, so a hex is not in the CSS)
@@ -40,21 +43,30 @@ const app = (theme: string): string => {
 };
 
 type Sent = { type: string; err?: { message: string; plugin?: string; id?: string; loc?: { line: number } } };
-/** A started dev server (not listening) and what it sent to the browser. */
-const serve = async (dir: string): Promise<{ server: ViteDevServer; sent: Sent[]; next: (pick: (s: Sent) => boolean) => Promise<Sent> }> => {
-  const server = await createServer({ root: dir, configFile: join(dir, "vite.config.mjs"), logLevel: "silent", server: { watch: null, ws: false } as never });
+/** A started dev server (not listening) and what it sent to the browser. A `pre` plugin of the test patches `ws.send` before the refract plugin's own `configureServer`, so even the first envelope is seen. */
+const serve = async (dir: string): Promise<{ server: ViteDevServer; sent: Sent[]; logs: string[]; next: (pick: (s: Sent) => boolean) => Promise<Sent> }> => {
   const sent: Sent[] = [];
+  const logs: string[] = [];
+  const say = (level: string) => (m: string): void => void logs.push(`${level} ${m}`);
+  const customLogger = { info: say("info"), warn: say("warn"), warnOnce: say("warn"), error: say("error"), clearScreen: (): void => undefined, hasErrorLogged: (): boolean => false, hasWarned: false };
   const waiting: { pick: (s: Sent) => boolean; done: (s: Sent) => void }[] = [];
-  const original = server.ws.send.bind(server.ws) as (p: unknown) => void;
-  (server.ws as { send: (p: Sent) => void }).send = (p: Sent) => {
-    sent.push(p);
-    for (const w of [...waiting]) {
-      if (!w.pick(p)) continue;
-      waiting.splice(waiting.indexOf(w), 1);
-      w.done(p);
-    }
-    original(p);
+  const spy = {
+    name: "test-spy",
+    enforce: "pre" as const,
+    configureServer(s: ViteDevServer) {
+      const original = s.ws.send.bind(s.ws) as (p: unknown) => void;
+      (s.ws as { send: (p: Sent) => void }).send = (p: Sent) => {
+        sent.push(p);
+        for (const w of [...waiting]) {
+          if (!w.pick(p)) continue;
+          waiting.splice(waiting.indexOf(w), 1);
+          w.done(p);
+        }
+        original(p);
+      };
+    },
   };
+  const server = await createServer({ root: dir, configFile: join(dir, "vite.config.mjs"), customLogger, plugins: [spy], server: { watch: null, ws: false } as never });
   const next = (pick: (s: Sent) => boolean): Promise<Sent> => {
     const have = sent.find(pick);
     if (have !== undefined) return Promise.resolve(have);
@@ -63,7 +75,7 @@ const serve = async (dir: string): Promise<{ server: ViteDevServer; sent: Sent[]
       waiting.push({ pick, done: (s) => (clearTimeout(t), done(s)) });
     });
   };
-  return { server, sent, next };
+  return { server, sent, logs, next };
 };
 
 const servers: ViteDevServer[] = [];
@@ -74,7 +86,7 @@ afterEach(async () => {
 describe("@refractkit/vite e2e", () => {
   it("builds at start, rebuilds on save, shows an invalid theme in the overlay, and clears it on the next valid save", async () => {
     const dir = app(THEME(4));
-    const { server, sent, next } = await serve(dir);
+    const { server, sent, logs, next } = await serve(dir);
     servers.push(server);
     // the first build wrote the folder
     expect(existsSync(join(dir, "refract", "theme.css"))).toBe(true);
@@ -92,6 +104,8 @@ describe("@refractkit/vite e2e", () => {
     expect(err.err?.message).toContain("[refract]");
     expect(err.err?.message).toContain("shape.json-syntax");
     expect(err.err?.plugin).toBe("refract");
+    // the terminal says it too (not only the overlay)
+    await waitFor(() => logs.some((l) => l.startsWith("error ") && l.includes("shape.json-syntax")));
     expect(err.err?.id).toBe(join(dir, "theme.json"));
     expect(readFileSync(join(dir, "refract", "theme.css"), "utf8")).toBe(before);
 
@@ -99,6 +113,7 @@ describe("@refractkit/vite e2e", () => {
     writeFileSync(join(dir, "theme.json"), THEME(6));
     await next((s) => s.type === "full-reload");
     await waitFor(() => readFileSync(join(dir, "refract", "theme.css"), "utf8").includes(HAS(6)));
+    expect(logs.some((l) => l.startsWith("info ") && l.includes("valid again"))).toBe(true);
     expect(sent.findIndex((s) => s.type === "full-reload")).toBeGreaterThan(sent.findIndex((s) => s.type === "error"));
   });
 
@@ -113,16 +128,45 @@ describe("@refractkit/vite e2e", () => {
     expect(existsSync(join(dir, "refract", "theme.css"))).toBe(true);
   });
 
-  it("closing the server stops the watch child (a later save builds nothing)", async () => {
+  it("closing the server closes the watch: nothing is watching, and a later save builds nothing", async () => {
     const dir = app(THEME(4));
     const { server } = await serve(dir);
+    expect(plugin.activeWatches()).toEqual([dir]);
     await server.close();
+    expect(plugin.activeWatches()).toEqual([]);
     const css = join(dir, "refract", "theme.css");
     const before = readFileSync(css, "utf8");
     writeFileSync(join(dir, "theme.json"), THEME(7));
-    // a build would write within the debounce; the watcher is gone, so a build we run ourselves is the only one
-    await new Promise((r) => setTimeout(r, 400));
+    // the watcher is closed: the folder cannot change; a build we run ourselves is the only one
     expect(readFileSync(css, "utf8")).toBe(before);
+  });
+
+  it("a restart: the new server takes the folder over, one watcher stays open, and the old server's close leaves it running", async () => {
+    const dir = app(THEME(4));
+    const a = await serve(dir);
+    // Vite creates the new server before it closes the old one
+    const b = await serve(dir);
+    servers.push(b.server);
+    expect(plugin.activeWatches()).toEqual([dir]);
+    await a.server.close();
+    expect(plugin.activeWatches()).toEqual([dir]);
+    // the new server's watch still rebuilds
+    writeFileSync(join(dir, "theme.json"), THEME(8));
+    await waitFor(() => readFileSync(join(dir, "refract", "theme.css"), "utf8").includes(HAS(8)));
+    await b.server.close();
+    expect(plugin.activeWatches()).toEqual([]);
+  });
+
+  it("a second start on unchanged output reads the same output (nothing rewritten, the watch still runs)", async () => {
+    const dir = app(THEME(4));
+    const a = await serve(dir);
+    await a.server.close();
+    const css = join(dir, "refract", "theme.css");
+    const mtime = statSync(css).mtimeMs;
+    const b = await serve(dir);
+    servers.push(b.server);
+    expect(statSync(css).mtimeMs).toBe(mtime);
+    expect(plugin.activeWatches()).toEqual([dir]);
   });
 
   it("vite build passes on a valid theme and fails on an invalid one with the messages", async () => {
@@ -142,9 +186,8 @@ describe("@refractkit/vite e2e", () => {
       const { server } = await serve(dir);
       servers.push(server);
       expect(readFileSync(join(dir, "refract", "theme.css"), "utf8")).toContain(HAS(4));
-      writeFileSync(join(dir, "theme.json"), THEME(5));
-      await new Promise((r) => setTimeout(r, 400));
-      expect(readFileSync(join(dir, "refract", "theme.css"), "utf8")).toContain(HAS(4));
+      // no watch was opened: nothing is registered, and a save changes nothing
+      expect(plugin.activeWatches()).toEqual([]);
 
       const bad = app(`{ "format": 2, `);
       await expect(serve(bad)).rejects.toThrow(/\[refract\] the theme is invalid[\s\S]*shape\.json-syntax/);

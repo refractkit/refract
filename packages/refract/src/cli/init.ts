@@ -61,7 +61,7 @@ import { isPnpmWorkspace } from "./commands.js";
 import { CONFIG_FILES, loadConfig } from "./config.js";
 import { planThemePackage, planWiring, workspaceSpec } from "./wire.js";
 import type { WireInput, WirePlan } from "./wire.js";
-import { needsVitePlugin, outInfo, planDeployFiles, planLinkOnly, planMore, viteConfigHasPlugin, VITE_PLUGIN } from "./wire-more.js";
+import { needsVitePlugin, outInfo, planDeployFiles, planLinkOnly, planMore, viteConfigHasPlugin, VITE_PLUGIN, VITE_PLUGIN_RANGE } from "./wire-more.js";
 import { listCommand } from "./nearest.js";
 
 /** The wiring of an app: the single-app plan, then the monorepo one (Jest, unlayered rules, `.dockerignore`, `link: true`) built on it. */
@@ -112,6 +112,9 @@ export function lineRange(version: string): string {
   const [major, minor] = version.split(".");
   return `^${major}.${minor}.0`;
 }
+
+/** The range one package is installed at: the plugin has its own release line, every other package takes core's. */
+const rangeOf = (name: string, coreRange: string): string => (name === VITE_PLUGIN ? VITE_PLUGIN_RANGE : coreRange);
 
 function ownPackage(): { name: string; version: string; range: string } {
   const j = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "package.json"), "utf8")) as { name?: string; version?: string };
@@ -753,13 +756,13 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
       const have = deps(pkg);
       const missing: string[] = [];
       for (const n of [core, adapterPkg, ...(app && needsVitePlugin(dir, pkg, detectFramework(dir, pkg).framework) ? [VITE_PLUGIN] : [])]) {
-        const range = own.range;
+        const range = rangeOf(n, own.range);
         if (have[n] !== undefined && satisfies(have[n], range) && (m.yarnPnp || installedOk(dir, n, range))) changes.push({ kind: "keep", package: n, reason: "present" });
         else missing.push(n);
       }
       if (missing.length === 0) return undefined;
       const name = typeof pkg["name"] === "string" ? pkg["name"] : undefined;
-      const cmd = packageInstall(m.manager, m.root, dir, name, missing.map((n) => `${n}@${own.range}`));
+      const cmd = packageInstall(m.manager, m.root, dir, name, missing.map((n) => `${n}@${rangeOf(n, own.range)}`));
       changes.push({ kind: "install", command: cmd.display, packages: missing });
       return cmd;
     };
@@ -1004,11 +1007,11 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   const have = deps(pkg);
   const missing: string[] = [];
   for (const n of wanted) {
-    const range = own.range;
+    const range = rangeOf(n, own.range);
     if (have[n] !== undefined && satisfies(have[n], range) && (yarnPnp || installedOk(cwd, n, range))) changes.push({ kind: "keep", package: n, reason: "present" });
     else missing.push(n);
   }
-  const install = installCommand(manager, missing.map((n) => `${n}@${own.range}`));
+  const install = installCommand(manager, missing.map((n) => `${n}@${rangeOf(n, own.range)}`));
   if (missing.length > 0) changes.push({ kind: "install", command: install.display, packages: missing });
   // the config (R66): always written, holding what init chose; an existing one is kept
   const configFile = `refract.config.${flags.configFormat}`;
@@ -1156,7 +1159,8 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
     return typeof sc === "object" && sc !== null ? (sc as Record<string, unknown>) : {};
   })();
   const runScript = (n: string): string => (manager === "yarn" ? `yarn ${n}` : `${manager} run ${n}`);
-  const watchCmd = typeof finalScripts["dev"] === "string" && (/^\s*refract\s+dev\b/.test(finalScripts["dev"]) || (framework === "vite" && viteConfigHasPlugin(cwd))) ? runScript("dev") : typeof finalScripts["theme:dev"] === "string" ? runScript("theme:dev") : `${exec} refract build --watch`;
+  const viteWired = framework === "vite" && (await viteConfigHasPlugin(cwd));
+  const watchCmd = typeof finalScripts["dev"] === "string" && (/^\s*refract\s+dev\b/.test(finalScripts["dev"]) || viteWired) ? runScript("dev") : typeof finalScripts["theme:dev"] === "string" ? runScript("theme:dev") : `${exec} refract build --watch`;
   const buildsBefore = [finalScripts["prebuild"], finalScripts["build"]].some((v) => typeof v === "string" && /\brefract\s+build\b/.test(v));
   if (!ctx.json) {
     const jobs = changes.filter((c): c is Extract<Change, { kind: "edit" }> => c.kind === "edit" && c.path === "package.json" && c.what.startsWith("script "));

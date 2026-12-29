@@ -15,15 +15,17 @@ import { refract } from "@refractkit/vite";
 export default defineConfig({ plugins: [refract()] });
 ```
 
-In a Storybook that builds with Vite, add it in `.storybook/main.ts`: `viteFinal: async (config) => ({ ...config, plugins: [...(config.plugins ?? []), refract()] })`.
+In a Storybook that builds with Vite and has no wired `vite.config`, add it in `.storybook/main.ts` (a Storybook on a Vite app reads the app's `vite.config`; with `refract()` in both, the later one does nothing): `viteFinal: async (config) => ({ ...config, plugins: [...(config.plugins ?? []), refract()] })`.
 
 ## What it does
 
-- Runs `refract build` once at start (dev and `vite build`), then in dev rebuilds on every save of the config, the theme or a file the build read. Unchanged files are not rewritten.
-- An invalid theme: in dev its messages show in the error overlay and the server keeps serving the last output; the next valid save clears the overlay. `vite build` fails with the messages.
+- Runs `refract build` in the Vite process (core's `@refractkit/core/node`; no child process): once per start (the dev server's first build is the first run of its watch, `vite build` and Vitest build once, `vite preview` builds nothing), then in dev rebuilds on every save of the config, the theme or a file the build read. Unchanged files are not rewritten.
+- Logs to the terminal (Vite's logger): a failed build, its recovery and every warning, in dev and in `vite build`.
+- An invalid theme: in dev its messages show in the terminal and in the error overlay and the server keeps serving the last output; the next valid save clears the overlay. `vite build` fails with the messages.
 - Under Vitest it builds once and does not watch; an invalid theme fails the run.
-- Adds every package in the manifest's `peers` to `resolve.dedupe`, and the folder of a manifest outside the app to `server.fs.allow`.
-- Peers on `@refractkit/core` at the release line it was built against (`^0.2.0`) and on `vite` 5 to 8. Another core line is an error naming both versions.
+- Adds every package in the manifests' `peers` to `resolve.dedupe`, and an output folder outside the app to `server.fs.allow`; when a save changes either, the dev server restarts.
+- One watch per project folder: a restarted server takes it over, so two never run at once.
+- Peers on `@refractkit/core` at the range this package publishes and on `vite` 5 to 8. Another core line is an error naming both versions.
 
 It adds no transform: the theme's CSS and helpers are imported through the `@refract-theme` alias `init` writes.
 
@@ -34,4 +36,4 @@ It adds no transform: the theme's CSS and helpers are imported through the `@ref
 | `cwd` | Vite's `root` | the app's folder, where `refract.config.*` and the theme are read |
 | `only` | all | a theme or adapter instance name, or a list: `refract build --only` |
 
-The plugin runs core's own `refract` command from the `@refractkit/core` installed in the app (`node_modules/@refractkit/core`), so the theme is never loaded into the dev server's process.
+The plugin calls `build` and `watch` of the `@refractkit/core/node` installed in the app (`node_modules/@refractkit/core`): the same build as `refract build`, no second compiler in the plugin.

@@ -41,14 +41,14 @@ import { refract } from "@refractkit/vite";
 export default defineConfig({ plugins: [react(), refract()] });
 ```
 
-In a Storybook with the Vite builder, `init` adds `viteFinal: async (config) => ({ ...config, plugins: [...(config.plugins ?? []), refract()] })` to `.storybook/main.ts` (a `viteFinal` you already have gets a printed line: add `refract()` to the plugins it returns). A Storybook on webpack (`@storybook/nextjs`) is left to `refract build --watch`.
+In a Storybook with the Vite builder and no wired `vite.config`, `init` adds `viteFinal: async (config) => ({ ...config, plugins: [...(config.plugins ?? []), refract()] })` to `.storybook/main.ts` (a `viteFinal` you already have gets a printed line: add `refract()` to the plugins it returns). A Storybook on a Vite app reads the app's `vite.config`, which already has the plugin, so it gets no `viteFinal`; if both have one, the later `refract()` does nothing, and the build still runs once. A Storybook on webpack (`@storybook/nextjs`) is left to `refract build --watch`.
 
-The plugin runs `refract build` for you: once when the dev server or `vite build` starts, and in dev again on every save of the config, the theme or a file it imports. It adds no transform; the import still resolves through the alias. It also:
+The plugin runs `refract build` for you, in the Vite process (no child process, nothing left running when you stop `vite`): once per start (the dev server's first build is the first run of its watch; `vite build` and Vitest build once; `vite preview` builds nothing), and in dev again on every save of the config, the theme or a file it imports. It adds no transform; the import still resolves through the alias. It also:
 
-- shows an invalid theme's messages in Vite's error overlay while the server keeps serving the last output; the next valid save clears the overlay. `vite build` fails with the messages. A fresh clone whose theme is invalid starts the server, shows the messages, and the imports of the output fail until a valid save;
+- logs a failed build, its recovery and every warning to the terminal (Vite's logger), in dev and in `vite build`, and shows an invalid theme's messages in Vite's error overlay while the server keeps serving the last output; the next valid save clears the overlay. `vite build` fails with the messages. A fresh clone whose theme is invalid starts the server, shows the messages, and the imports of the output fail until a valid save;
 - under Vitest builds once, does not watch, and fails the run on an invalid theme;
-- adds every package in the manifest's `peers` to `resolve.dedupe`, and the folder of a manifest outside the app to `server.fs.allow`;
-- peers on `@refractkit/core` at the release line it was built against: another line is an error naming both versions.
+- adds every package in the manifests' `peers` to `resolve.dedupe`, and an output folder outside the app to `server.fs.allow`; when a save changes either, the dev server restarts itself;
+- peers on `@refractkit/core` at the range its own `package.json` publishes: another line is an error naming both versions.
 
 `refract()` takes two options, both optional: `cwd` (the app's folder, default Vite's `root`) and `only` (a theme or adapter instance name, or a list, as `refract build --only`). Keep `prebuild`: the second build is a no-op because unchanged files are not rewritten, and `tsc` still needs the output.
 
