@@ -20,7 +20,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = process.argv.slice(2);
 const flag = (name) => {
   const i = args.indexOf(name);
-  return i < 0 ? undefined : args[i + 1];
+  return i < 0 ? undefined : (args[i + 1] ?? "");
 };
 const keep = args.includes("--keep");
 const broken = flag("--break");
@@ -41,9 +41,13 @@ const signalGroup = (child, signal) => {
     /* gone */
   }
 };
-for (const sig of ["SIGINT", "SIGTERM"]) {
+// whatever ends the script, its servers end with it
+process.on("exit", () => {
+  for (const c of children) signalGroup(c, "SIGKILL");
+});
+for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(sig, () => {
-    for (const c of children) signalGroup(c, "SIGKILL");
+    console.log(`temp folder kept: ${work}`);
     process.exit(130);
   });
 }
@@ -52,7 +56,7 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
 function start(cmd, cmdArgs, cwd) {
   const child = spawn(cmd, cmdArgs, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
   children.add(child);
-  const p = { out: "", exited: false };
+  const p = { child, out: "", exited: false };
   child.stdout.on("data", (d) => (p.out += d));
   child.stderr.on("data", (d) => (p.out += d));
   p.done = new Promise((res) => {
@@ -76,6 +80,7 @@ async function run(cmd, cmdArgs, cwd, ms = 300000) {
   const timer = setTimeout(() => ((late = true), p.stop()), ms);
   const code = await p.done;
   clearTimeout(timer);
+  signalGroup(p.child, "SIGKILL"); // a worker that outlived its command
   return { code: late ? 124 : code, out: p.out };
 }
 const tail = (s, n = 15) => s.trim().split("\n").slice(-n).join("\n");
@@ -206,6 +211,8 @@ async function smoke(name, tgz) {
     await step("make the app", async () => {
       mkdirSync(parent, { recursive: true });
       await sh(app.scaffold[0], app.scaffold[1], parent);
+      const pkg = JSON.parse(read("package.json"));
+      return `${name} ${{ ...pkg.dependencies, ...pkg.devDependencies }[name]}`;
     });
     await step("npm install, with the packs", async () => void (await sh("npm", ["install", "--no-audit", "--no-fund", "-D", ...app.packs.map((p) => tgz[p])], dir)));
     phase = "checks";
@@ -232,7 +239,13 @@ async function smoke(name, tgz) {
       if (!themeRule(prefix, "7px").test(cssUnder(at(app.output)))) throw new Error(`the theme's CSS is missing from ${app.output}`);
     });
     // no output on disk: from here on only the plugin can write it
-    rmSync(at("refract"), { recursive: true, force: true });
+    const clear = () => [name === "vite" ? "dist" : ".next", "refract"].forEach((d) => rmSync(at(d), { recursive: true, force: true }));
+    clear();
+    await step(`${app.bundlerBuild.join(" ")} on its own: the plugin builds the theme`, async () => {
+      await sh("npx", ["--no-install", ...app.bundlerBuild], dir);
+      if (!themeRule(prefix, "7px").test(cssUnder(at(app.output)))) throw new Error(`the theme's CSS is missing from ${app.output}`);
+    });
+    clear();
     const port = await freePort();
     const base = `http://127.0.0.1:${port}`;
     const server = start("npx", ["--no-install", ...app.dev(port)], dir);
@@ -244,6 +257,17 @@ async function smoke(name, tgz) {
       await step("a theme edit changes the served CSS", async () => {
         writeFileSync(at("theme.ts"), theme("11px"));
         await waitForCss(server, () => app.servedCss(base), (css) => themeRule(prefix, "11px").test(css), "the edit did not reach the served CSS");
+      });
+      await step("an invalid theme in dev: the terminal says it, the last styles stay, a valid save recovers", async () => {
+        writeFileSync(at("theme.ts"), theme("13px", "\n  colorz: {},"));
+        const end = Date.now() + 30000;
+        while (!server.out.includes("error[shape.unknown-key] colorz")) {
+          if (Date.now() > end || server.exited) throw new Error(`the message did not reach the terminal:\n${tail(server.out, 8)}`);
+          await new Promise((r) => setTimeout(r, 200));
+        }
+        if (!themeRule(prefix, "11px").test(await app.servedCss(base))) throw new Error("the last good styles are gone");
+        writeFileSync(at("theme.ts"), theme("15px"));
+        await waitForCss(server, () => app.servedCss(base), (css) => themeRule(prefix, "15px").test(css), "the valid save did not reach the served CSS");
       });
     } finally {
       await server.stop();

@@ -18,7 +18,7 @@ Write the adapter as an object, `{ use, … }` ([the values `use` takes](../../r
 | `values` | `"baked"`, `{ baked: { <mode>: string } }` | not set | `baked`: print literal values resolved at the defaults, or { baked: { &lt;mode&gt;: &lt;value&gt; } } for one combination. **Not built yet:** `"baked"` and its object form (arrives in a later 0.2 release); the instance prints nothing (`adapter.not-yet`). |
 | `sourceMap` | `boolean` | `false` | Write a source map back to the raw theme's paths. **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `forcedColors` | `boolean` | `false` | Print the forced-colors fix derived from each part's rules. |
-| `readable` | `boolean` | `false` (on in `refract dev` and `refract build --watch`, for a css or scss instance that does not set it) | Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Never printed with minify. |
+| `readable` | `boolean` | `false` (on in `refract dev`, `refract build --watch` and the dev server of the Vite and Next plugins, for a css or scss instance that does not set it) | Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Never printed with minify. |
 | `shadow` | `"inherit"`, `"isolated"` | not set | Print a sheet for shadow roots: inherit (no root defaults) or isolated (rooted at :host). **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `prefix` | `string` | not set | A prefix for this instance's output (a shadow: isolated sheet needs its own). **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `derivations` | `boolean` | `true` | Print derivations.js (the theme's derivation data and functions, for retheme) from the first css instance. Default: true; false turns it off. |
@@ -92,7 +92,7 @@ The build's summary then names Safari 16.4 as the floor, for `forced-colors`.
 
 ### `readable`
 
-`readable: true` adds a comment after each value that is an expression, with the value it comes to. It is on in `refract dev` and `refract build --watch` for a CSS instance that does not set it, and off in a plain `refract build`; `minify: true` never prints it. It is for reading the file, not for shipping it. For a spacing scale that follows its base:
+`readable: true` adds a comment after each value that is an expression, with the value it comes to. It is on in `refract dev`, `refract build --watch` and the dev server of the Vite and Next plugins for a CSS instance that does not set it, and off in a plain `refract build`; `minify: true` never prints it. It is for reading the file, not for shipping it. For a spacing scale that follows its base:
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";

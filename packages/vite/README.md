@@ -15,6 +15,8 @@ import { refract } from "@refractkit/vite";
 export default defineConfig({ plugins: [refract()] });
 ```
 
+The plugin only builds and watches: `init` also writes the theme, the config, the `prepare` and `prebuild` scripts and the `@refract-theme` alias. Keep `prebuild`, because `tsc` runs before the plugin has written the theme's types.
+
 In a Storybook that builds with Vite and has no wired `vite.config`, add it in `.storybook/main.ts` (a Storybook on a Vite app reads the app's `vite.config`; with `refract()` in both, the later one does nothing): `viteFinal: async (config) => ({ ...config, plugins: [...(config.plugins ?? []), refract()] })`.
 
 ## What it does

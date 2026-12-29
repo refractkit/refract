@@ -154,13 +154,13 @@ describe("@refractkit/vite unit", () => {
   });
   it("a message names the theme path it is at", async () => {
     const p = refract({ cwd: app({ ok: false, path: "colorz" }) });
-    await expect((p.config as ConfigHook).call({}, {}, { command: "serve", mode: "test" })).rejects.toThrow("shape.json-syntax: colorz: not valid JSON");
+    await expect((p.config as ConfigHook).call({}, {}, { command: "serve", mode: "test" })).rejects.toThrow("error[shape.json-syntax] colorz: not valid JSON");
   });
   it("an invalid theme under Vitest fails the run with the messages, builds once and does not watch", async () => {
     const dir = app({ ok: false });
     const p = refract({ cwd: dir });
     expect(process.env["VITEST"]).toBeDefined();
-    await expect((p.config as ConfigHook).call({}, {}, { command: "serve", mode: "test" })).rejects.toThrow("shape.json-syntax: not valid JSON");
+    await expect((p.config as ConfigHook).call({}, {}, { command: "serve", mode: "test" })).rejects.toThrow("error[shape.json-syntax] (root): not valid JSON");
     expect(stub().builds).toBe(1);
     expect(stub().opened).toBe(0);
     setReport(dir, {});
@@ -283,7 +283,7 @@ describe("@refractkit/vite unit", () => {
       const bad = reportOf(dir, { ok: false });
       w.emit(bad);
       expect(log.error).toHaveBeenCalledTimes(1);
-      expect(String(log.error.mock.calls[0]![0])).toContain("shape.json-syntax: not valid JSON");
+      expect(String(log.error.mock.calls[0]![0])).toContain("error[shape.json-syntax] (root): not valid JSON");
       expect(sent.map((x) => x.type)).toEqual(["error"]);
       expect(sent[0]!.err?.message).toContain("[refract]");
       w.emit(reportOf(dir, {}));

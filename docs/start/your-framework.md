@@ -8,7 +8,7 @@ Vite and Next 16 have a plugin that builds and watches the theme inside your own
 
 | Framework | `init` sets up | The CSS import, and where | `dev` |
 | --- | --- | --- | --- |
-| Next.js (app router) | the `@refract-theme` alias in the tsconfig, `@refractkit/next` and `withRefract(…)` around the export of `next.config` ([below](#the-next-plugin)), the import, the build scripts | `import "@refract-theme/theme.css"` in `app/layout.tsx` (or `src/app/`) | not wrapped: the Next plugin builds and watches inside `next dev` |
+| Next.js (app router) | the `@refract-theme` alias in the tsconfig, `@refractkit/next` and `withRefract(…)` around the export of `next.config` ([below](#the-next-plugin)), the import, the build scripts | `import "@refract-theme/theme.css"` in `app/layout.tsx` (or `src/app/`) | Next 16: not wrapped, the Next plugin builds and watches inside `next dev`. Below 16: no plugin, wraps `next dev` |
 | Next.js (pages router) | the same | the same import in `pages/_app.tsx` | not wrapped, as above |
 | Vite (React, Vue, Svelte, Solid, Preact…) | the alias in the tsconfig and in `vite.config`, `@refractkit/vite` and `plugins: [refract()]` in `vite.config` ([below](#the-vite-plugin)), the import, the build scripts | `import "@refract-theme/theme.css"` first in `src/main.ts` (or `.tsx`, `.js`, `.jsx`) | not wrapped: the Vite plugin builds and watches inside `vite` |
 | Astro | the build scripts and the `dev` wrap; the import and the alias are yours | `import "../../refract/theme.css"` in the frontmatter of your base layout, `src/layouts/Layout.astro` | wraps `astro dev` |
@@ -46,11 +46,13 @@ const nextConfig: NextConfig = {};
 export default withRefract(nextConfig);
 ```
 
-To add it by hand, install it and wrap the config as above, then add [the alias](#the-refract-theme-alias-by-hand) and the CSS import from the table:
+To add it by hand instead of running `init`, install it and wrap the config as above:
 
 ```sh
 npm install -D @refractkit/core @refractkit/css @refractkit/next
 ```
+
+The plugin only builds and watches. You also need a `theme.ts` and a `refract.config.ts` ([the config](first-hour.md#3-the-config)), the `prepare` and `prebuild` scripts from [Other bundlers](#other-bundlers) (keep your own `dev`), `refract/` in `.gitignore`, [the alias](#the-refract-theme-alias-by-hand) and the CSS import from the table. Without `prebuild`, a fresh clone can fail in `tsc`, which runs before the plugin has written the theme's types.
 
 `withRefract(nextConfig, options?)` takes the config as an object or as Next's function form (`(phase, { defaultConfig }) => config`, sync or async) and returns the function form. It runs `refract build` for you, in the Next process (no child process, nothing left running when you stop `next dev`): `next dev` builds once and then rebuilds on every save of the config, the theme or a file it imports; `next build` builds once and fails with the messages on an invalid theme; `next start` and every other phase and command (`next typegen`, `next upgrade`, `next test`, `next request-insights`, a custom server) do nothing: they get your config untouched. Next loads the config more than once (Turbopack twice in the dev server), and the plugin builds and watches in one process only: later loads share the first one's result. It adds no transform; the import still resolves through the alias. It also:
 
@@ -65,7 +67,7 @@ npm install -D @refractkit/core @refractkit/css @refractkit/next
 
 ```txt
 [refract] the theme is invalid; the last output is kept:
-theme.ts: error shape.unknown-key: colorz: unknown key in the top level (did you mean "colors"?)
+theme.ts: error[shape.unknown-key] colorz in theme: unknown key in the top level; did you mean "colors"?
 ```
 
 `next build` run on its own fails with `[refract] the theme is invalid:` and the same lines. `npm run build` stops earlier, in `prebuild`, with `refract build`'s own report of the same problem.
@@ -101,18 +103,20 @@ import { refract } from "@refractkit/vite";
 export default defineConfig({ plugins: [react(), refract()] });
 ```
 
-To add it by hand, install it and add `refract()` to the plugins, then add [the alias](#the-refract-theme-alias-by-hand) and the CSS import from the table:
+To add it by hand instead of running `init`, install it and add `refract()` to the plugins:
 
 ```sh
 npm install -D @refractkit/core @refractkit/css @refractkit/vite
 ```
+
+The plugin only builds and watches. You also need a `theme.ts` and a `refract.config.ts` ([the config](first-hour.md#3-the-config)), the `prepare` and `prebuild` scripts from [Other bundlers](#other-bundlers) (keep your own `dev`), `refract/` in `.gitignore`, [the alias](#the-refract-theme-alias-by-hand) and the CSS import from the table. Without `prebuild`, a fresh clone can fail in `tsc`, which runs before the plugin has written the theme's types.
 
 <a id="rule-vite-invalid"></a>
 **When the theme is invalid.** In `vite`, the terminal and the error overlay in the browser show the file, the key and a fix, and the page keeps the last good styles:
 
 ```txt
 [refract] the theme is invalid; the last output is kept:
-theme.ts: error shape.unknown-key: colorz: unknown key in the top level (did you mean "colors"?)
+theme.ts: error[shape.unknown-key] colorz in theme: unknown key in the top level; did you mean "colors"?
 ```
 
 `vite build` run on its own fails with `[refract] the theme is invalid:` and the same lines. `npm run build` stops earlier, in `prebuild`, with `refract build`'s own report of the same problem.
@@ -131,7 +135,7 @@ The plugin runs `refract build` for you, in the Vite process (no child process, 
 ## Other bundlers
 
 <a id="rule-other-bundlers"></a>
-Vite and Next 16 have their own plugin, above. With any other bundler or server, and with Next below 16, two scripts in
+Vite and Next 16 have their own plugin, above. With any other bundler or server, and with Next below 16, three scripts in
 `package.json` build the theme, and you add the CSS import yourself where the table says `init` does not:
 
 ```json

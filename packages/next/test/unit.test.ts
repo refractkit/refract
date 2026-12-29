@@ -254,12 +254,12 @@ describe("one process builds and watches (ADR 0006 decision 3)", () => {
 describe("failure and recovery", () => {
   it("a message names the theme path it is at", async () => {
     stub.report = () => report([], false, [{ ...(msg("error", "shape.unknown-key", "unknown key") as object), path: "colorz" }]);
-    await expect(withRefract({}, { cwd: app() })(BUILD, { defaultConfig: {} })).rejects.toThrow("error shape.unknown-key: colorz: unknown key");
+    await expect(withRefract({}, { cwd: app() })(BUILD, { defaultConfig: {} })).rejects.toThrow("error[shape.unknown-key] colorz: unknown key");
   });
   it("the production build throws with the messages on an invalid theme; the dev server does not", async () => {
     const dir = app();
     stub.report = () => report([], false, [msg("error", "shape.json-syntax", "not valid JSON")]);
-    await expect(withRefract({}, { cwd: dir })(BUILD, { defaultConfig: {} })).rejects.toThrow(/\[refract\] the theme is invalid[\s\S]*theme\.json:1:2: error shape\.json-syntax: not valid JSON/);
+    await expect(withRefract({}, { cwd: dir })(BUILD, { defaultConfig: {} })).rejects.toThrow(/\[refract\] the theme is invalid[\s\S]*theme\.json:1:2: error\[shape\.json-syntax\] \(root\): not valid JSON/);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     await expect(withRefract({}, { cwd: dir })(DEV, { defaultConfig: {} })).resolves.toBeTruthy();
   });
@@ -273,13 +273,13 @@ describe("failure and recovery", () => {
     stub.report = () => report([], true, [msg("warning", "check.x", "careful")]);
     await withRefract({}, { cwd: dir })(DEV, { defaultConfig: {} });
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0]![0]).toContain("[refract] theme.json:1:2: warning check.x: careful");
+    expect(warn.mock.calls[0]![0]).toContain("[refract] theme.json:1:2: warning[check.x] (root): careful");
     // the same warning again is not printed again; an invalid result is
     stub.push!(report([], true, [msg("warning", "check.x", "careful")]));
     expect(warn).toHaveBeenCalledTimes(1);
     stub.push!(report([], false, [msg("error", "shape.json-syntax", "bad")]));
     expect(err).toHaveBeenCalledTimes(1);
-    expect(err.mock.calls[0]![0]).toBe("[refract] the theme is invalid; the last output is kept:\ntheme.json:1:2: error shape.json-syntax: bad");
+    expect(err.mock.calls[0]![0]).toBe("[refract] the theme is invalid; the last output is kept:\ntheme.json:1:2: error[shape.json-syntax] (root): bad");
     stub.push!(report([], true));
     expect(log).toHaveBeenCalledWith("[refract] the theme is valid again: rebuilt");
     // a valid result after a valid one says nothing
@@ -310,7 +310,7 @@ describe("failure and recovery", () => {
     expect(compiler.watching.invalidate).toHaveBeenCalledTimes(1);
     const errors = compile();
     expect(errors).toHaveLength(1);
-    expect((errors[0] as Error).message).toContain("[refract] the theme is invalid; the last output is kept:\ntheme.json:1:2: error shape.json-syntax: bad");
+    expect((errors[0] as Error).message).toContain("[refract] the theme is invalid; the last output is kept:\ntheme.json:1:2: error[shape.json-syntax] (root): bad");
     expect((errors[0] as { file?: string }).file).toBe(join(dir, "theme.json"));
     // the same messages again: no new compilation; other messages: one
     stub.push!(report([], false, [msg("error", "shape.json-syntax", "bad")]));
@@ -355,13 +355,13 @@ describe("what changes after the first result, and the webpack plugin's warnings
     warn.mockClear();
     expect(c.compile(true).warnings).toEqual([]);
     const first = c.compile().warnings;
-    expect(first.map((w) => w.message)).toEqual(["[refract] theme.json:1:2: warning check.x: careful"]);
+    expect(first.map((w) => w.message)).toEqual(["[refract] theme.json:1:2: warning[check.x] (root): careful"]);
     expect(c.compile().warnings).toEqual([]);
     stub.push!(report([], true, [careful]));
     expect(c.it.watching.invalidate).not.toHaveBeenCalled();
     stub.push!(report([], true, [careful, msg("warning", "check.y", "more")]));
     expect(c.it.watching.invalidate).toHaveBeenCalledTimes(1);
-    expect(c.compile().warnings.map((w) => w.message)).toEqual(["[refract] theme.json:1:2: warning check.x: careful\ntheme.json:1:2: warning check.y: more"]);
+    expect(c.compile().warnings.map((w) => w.message)).toEqual(["[refract] theme.json:1:2: warning[check.x] (root): careful\ntheme.json:1:2: warning[check.y] (root): more"]);
     expect(warn).not.toHaveBeenCalled();
   });
 

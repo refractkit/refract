@@ -52,7 +52,12 @@ interface Outcome {
 }
 type Msg = Report["messages"][number];
 
-const one = (m: Msg): string => `${m.file !== undefined ? `${m.file}${m.line !== undefined ? `:${m.line}${m.col !== undefined ? `:${m.col}` : ""}` : ""}: ` : ""}${m.level} ${m.code}: ${m.path ? `${m.path}: ` : ""}${m.problem}${m.fix !== undefined && m.fix !== "" ? ` (${m.fix})` : ""}`;
+/** One message as `refract build` prints it (core's `formatMessage`; a test compares the two). */
+export function formatOne(m: Msg): string {
+  const at = m.file === undefined ? "" : `${m.file}${m.line !== undefined ? `:${m.line}${m.col !== undefined ? `:${m.col}` : ""}` : ""}: `;
+  const also = m.sources?.length ? ` (also: ${m.sources.map((s) => (s.path === "" ? "(root)" : s.path) + (s.theme ? ` in ${s.theme}` : "")).join(", ")})` : "";
+  return `${at}${m.level}[${m.code}] ${m.path ? m.path : "(root)"}${m.theme ? ` in ${m.theme}` : ""}: ${m.problem}${m.fix ? `; ${m.fix}` : ""}${also}`;
+}
 const failure = (text: string): Outcome => ({ ok: false, errors: text, warnings: [], peers: {}, folders: [] });
 
 /** `^0.2.0` holds `0.2.x` and `^1.2.0` holds `1.x`: the caret rule. */
@@ -107,8 +112,8 @@ function readOutcome(report: Report): Outcome {
   }
   return {
     ok: report.ok === true,
-    errors: errs.map(one).join("\n") || messages.map(one).join("\n") || (report.ok === true ? "" : "the build failed"),
-    warnings: messages.filter((m) => m.level === "warning").map(one),
+    errors: errs.map(formatOne).join("\n") || messages.map(formatOne).join("\n") || (report.ok === true ? "" : "the build failed"),
+    warnings: messages.filter((m) => m.level === "warning").map(formatOne),
     ...(first !== undefined && { file: first.file, ...(first.line !== undefined && { line: first.line }), ...(first.col !== undefined && { col: first.col }) }),
     peers,
     folders: [...(report.folders ?? [])],
