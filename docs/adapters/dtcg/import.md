@@ -212,7 +212,7 @@ export default function fromColors(input, options) {
   const colors = {};
   for (const [name, value] of Object.entries(doc)) {
     if (typeof value === "string") colors[name] = value;
-    else messages.push({ code: "acme-colors.skipped", level: "warning", path: name, problem: `${name} is not a colour string`, fix: "write a hex string" });
+    else messages.push({ code: "import.colour-skipped", level: "warning", path: name, problem: `${name} is not a colour string`, fix: "write a hex string" });
   }
   return { raw: { colors }, messages };
 }
@@ -223,14 +223,19 @@ export default function fromColors(input, options) {
   "name": "acme-colors-import",
   "type": "module",
   "main": "./index.js",
-  "refract": { "importers": [{ "kind": "acme-colors", "patterns": ["*.colors.json"] }] }
+  "refract": {
+    "importers": [{ "kind": "acme-colors", "patterns": ["*.colors.json"], "codes": { "import.colour-skipped": { "level": "warning" } } }]
+  }
 }
 ```
+
+<a id="rule-importer-codes"></a>
+`codes` lists the message codes the importer reports, each `import.<name>` with its level (`note`, `warning` or `error`) and an optional `doc`, the address of the page that explains it. A user can then set them in the config's `messages` (`"import.colour-skipped": "off"`): a misspelling gets the nearest code, and an error can't be lowered. The importer still gives each message its level. A declaration that can't be read (another level, a code outside `import.*`) is left out, with a `cli.usage` warning that names the package and the key, in `refract import` and `refract build`. A code you report and don't declare prints as given.
 
 With the package in the project's `devDependencies`, `refract import brand.colors.json` writes `theme.json` (the bin adds `format: 2`) and prints the importer's messages:
 
 ```txt
-warning[acme-colors.skipped] size: size is not a colour string; write a hex string
+warning[import.colour-skipped] size: size is not a colour string; write a hex string
 wrote theme.json (83 bytes) from brand.colors.json with acme-colors-import; the raw theme is yours from here on
 ```
 

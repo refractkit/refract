@@ -4,6 +4,7 @@
 // An unknown command names the package to install when it is one of ours (Q243); a command two packages claim is a usage error naming both.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
+import type { Message } from "../config.js";
 
 /** What an installed package says about itself: the commands it adds and the script that runs them. */
 export interface CommandPackage {
@@ -98,6 +99,11 @@ function describe(name: string, dir: string): CommandPackage | undefined {
   return abs.startsWith(resolve(dir) + sep) ? { name, commands: list, bin: abs } : { name, commands: list, binOutside: rel };
 }
 
+/** One message code an importer declares. */
+interface ImporterCode {
+  level: "note" | "warning" | "error";
+  doc?: string;
+}
 /** One importer an installed package declares in `"refract": { "importers": [{ "kind", "patterns" }] }`. */
 export interface ImporterEntry {
   /** The package that declares it. */
@@ -107,19 +113,26 @@ export interface ImporterEntry {
   kind: string;
   /** Basename globs, `*` only. */
   patterns: readonly string[];
-  /** The message codes the importer reports, each `import.<name>` with its level and doc (R50): the config's `messages` can set them. An entry of another shape is left out. */
-  codes?: Readonly<Record<string, { level: "note" | "warning" | "error"; doc: string }>>;
+  /** The message codes the importer reports, each `import.<name>` with its level and, if it has one, its doc: the config's `messages` can set them. An entry of another shape is left out, with a message (`importers`). */
+  codes?: Readonly<Record<string, ImporterCode>>;
 }
 
 /** An importer's code: in the `import` area, as the config's `messages` keys are written. */
 const IMPORT_CODE = /^import\.[a-z][a-z0-9-]*$/;
 
 /** The codes the importers declare, by code with the declaring package: what `build` and `import` add to the codes the config's `messages` may set. */
-export const importerCodes = (all: readonly ImporterEntry[]): Record<string, { level: "note" | "warning" | "error"; doc: string; package: string }> =>
-  Object.fromEntries(all.flatMap((i) => Object.entries(i.codes ?? {}).map(([k, d]) => [k, { level: d.level, doc: d.doc, package: i.name }] as const)).reverse());
+export const importerCodes = (all: readonly ImporterEntry[]): Record<string, ImporterCode & { package: string }> =>
+  Object.fromEntries(all.flatMap((i) => Object.entries(i.codes ?? {}).map(([k, d]) => [k, { ...d, package: i.name }] as const)).reverse());
 
-/** Every importer the project's direct dependencies declare, in the order `package.json` lists the packages. A package that is not installed or declares none adds nothing. */
-export function importers(dir: string): ImporterEntry[] {
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isImporterCode = (k: string, d: unknown): d is ImporterCode =>
+  IMPORT_CODE.test(k) && isRecord(d) && ["note", "warning", "error"].includes(d["level"] as string) && (d["doc"] === undefined || (typeof d["doc"] === "string" && d["doc"] !== ""));
+
+/**
+ * Every importer the project's direct dependencies declare, in the order `package.json` lists the packages. A package that is not installed or declares none adds nothing.
+ * A code declared in a form that can't be read is left out, with one `cli.usage` warning in `problems` naming the package and the key.
+ */
+export function importers(dir: string, problems: Message[] = []): ImporterEntry[] {
   const json = readJson(join(dir, "package.json"));
   if (json === undefined) return [];
   const names = new Set<string>();
@@ -133,12 +146,19 @@ export function importers(dir: string): ImporterEntry[] {
     const field = where === undefined ? undefined : readJson(join(where, "package.json"))?.["refract"];
     const list = typeof field === "object" && field !== null ? (field as Record<string, unknown>)["importers"] : undefined;
     if (where === undefined || !Array.isArray(list)) continue;
-    for (const e of list) {
+    for (const [i, e] of list.entries()) {
       if (typeof e !== "object" || e === null) continue;
       const { kind, patterns, codes } = e as { kind?: unknown; patterns?: unknown; codes?: unknown };
       if (typeof kind !== "string" || kind === "" || !Array.isArray(patterns)) continue;
-      const declared = typeof codes === "object" && codes !== null ? Object.entries(codes).filter(([k, d]) => IMPORT_CODE.test(k) && typeof d === "object" && d !== null && ["note", "warning", "error"].includes(d.level) && typeof d.doc === "string") : [];
-      found.push({ name, dir: where, kind, patterns: patterns.filter((p): p is string => typeof p === "string" && p !== ""), ...(declared.length > 0 && { codes: Object.fromEntries(declared) }) });
+      const bad = (key: string): void => {
+        problems.push({ code: "cli.usage", level: "warning", path: "", problem: `the package.json of ${name} declares refract.importers[${i}].codes${key} in a form that can't be read: it is not used`, fix: `report it to the authors of ${name}: codes is { "import.<name>": { "level": "note", "warning" or "error", "doc": optional text } }` });
+      };
+      if (codes !== undefined && !isRecord(codes)) bad("");
+      const declared: Record<string, ImporterCode> = {};
+      for (const [k, d] of Object.entries(isRecord(codes) ? codes : {}))
+        if (isImporterCode(k, d)) declared[k] = d;
+        else bad(`[${JSON.stringify(k)}]`);
+      found.push({ name, dir: where, kind, patterns: patterns.filter((p): p is string => typeof p === "string" && p !== ""), ...(Object.keys(declared).length > 0 && { codes: declared }) });
     }
   }
   return found;

@@ -17,7 +17,9 @@ const list = (xs: readonly string[]): string => xs.join(", ");
 
 // ---- messages (Q499): `{ <code>: "off" | "note" | "warning" | "error" }`
 
-/** The areas of the codes that packages print, not core, with the package that declares them (R50): their codes are valid once an installed package declares them. */
+/** `<area>.<name>`, each lowercase letters, digits and hyphens: an area can be an adapter's name (`styled-components`). `defineAdapter` holds the same form (its entry does not carry this one; a test keeps them equal). */
+export const CODE_KEY = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
+/** The areas of the codes that packages print, not core, with the package that declares them: their codes are valid once an installed package declares them. */
 export const PACKAGE_AREAS: Readonly<Record<string, string>> = { css: "@refractkit/css", dtcg: "@refractkit/dtcg", migrate: "@refractkit/migrate", import: "an importer package (@refractkit/dtcg-import)" };
 const LEVEL_RANK = { off: 0, note: 1, warning: 2, error: 3 } as const;
 const MESSAGE_LEVELS = ["off", "note", "warning", "error"] as const;
@@ -25,23 +27,24 @@ const MESSAGE_LEVELS = ["off", "note", "warning", "error"] as const;
 /**
  * The faults of a `messages` map, in two passes. `declared === false` (the config's own check, before the adapters load): core's codes, a code in a core area that the registry lacks warning
  * with the nearest. Else (after they load, `declared` being the codes the adapters and importers declare): the codes core does not own, outside its areas or in a package's (`import.*` is both),
- * a declared code set like a core code, an undeclared one in a declaring package's area warning with the nearest, a package area no installed package declares in `config.message-package`
+ * a declared code set like a core code, an undeclared one warning with the nearest of its area (core's `import.*` included) or in a declaring package's area, a package area no installed package declares in `config.message-package`
  * naming the package, any other area not a message area. In both, a code registered or declared as an error can't be lowered.
  */
 export function messageIssues(v: Readonly<Record<string, unknown>>, declared: DeclaredCodes | false): RefineIssue[] {
   const out: RefineIssue[] = [];
-  const codes: Readonly<Record<string, { level: string; package?: string }>> = { ...declared, ...CODES };
+  const codes: Readonly<Record<string, { level: string; package?: string }>> = { ...CODES, ...declared, ...CODES }; // core's first (the nearest of two equally near is core's) and last (a package never takes a core code)
   for (const [k, level] of Object.entries(v)) {
     const area = k.split(".")[0]!;
     if ((hasOwn(CODES, k) || ((AREAS as readonly string[]).includes(area) && !hasOwn(PACKAGE_AREAS, area))) === (declared !== false)) continue; // each pass its own codes
-    const by = Object.keys(codes).find((c) => c.startsWith(`${area}.`) && codes[c]!.package !== undefined);
     const near = nearest(k, Object.keys(codes).filter((c) => declared === false || c.startsWith(`${area}.`)));
+    // whose code it was meant to be: the nearest's, core's or a package's; with none near, the package that declares codes in the area
+    const by = codes[near ?? Object.keys(codes).find((c) => c.startsWith(`${area}.`) && codes[c]!.package) ?? ""]?.package;
     const text: IssueText | undefined = hasOwn(codes, k)
       ? codes[k]!.level === "error" && typeof level === "string" && LEVEL_RANK[level as keyof typeof LEVEL_RANK] < 3
         ? { problem: `${k} is an error and can't be lowered to "${level}"`, fix: 'remove it, or write "error"', code: "config.message-level" }
         : undefined
-      : declared === false || by !== undefined
-        ? { problem: `${k} is not a message code of ${by === undefined ? "this version" : codes[by]!.package}`, fix: near ? `did you mean "${near}"?` : "check the spelling against the codes the build prints", code: "config.message-unknown" }
+      : declared === false || near || by
+        ? { problem: `${k} is not a message code of ${by ?? "this version"}`, fix: near ? `did you mean "${near}"?` : "check the spelling against the codes the build prints", code: "config.message-unknown" }
         : hasOwn(PACKAGE_AREAS, area)
           ? { problem: `${k} is a code of ${PACKAGE_AREAS[area]}, which is not installed or declares no codes yet`, fix: "remove it, or install the package; until it declares the code, the message prints at its own level", code: "config.message-package" }
           : { problem: `"${k}" starts with "${area}", which is not a message area`, fix: `write a code of an area: ${list([...new Set([...AREAS, ...Object.keys(codes).map((c) => c.split(".")[0]!)])])}`, code: "config.message-code" };
@@ -51,7 +54,7 @@ export function messageIssues(v: Readonly<Record<string, unknown>>, declared: De
 }
 const MessageLevels = def("MessageLevels", () =>
   rec(
-    str({ pattern: /^[a-z]+\.[a-z][a-z0-9-]*$/, what: "a message code", patternMsg: (k) => ({ problem: `${JSON.stringify(k)} is not a message code`, fix: "write <area>.<name>, such as shape.near-key" }) }),
+    str({ pattern: CODE_KEY, what: "a message code", patternMsg: (k) => ({ problem: `${JSON.stringify(k)} is not a message code`, fix: "write <area>.<name>, such as shape.near-key" }) }),
     oneOf(MESSAGE_LEVELS),
     { what: "a map of message codes to levels", refine: (v) => messageIssues(v, false) },
   ),

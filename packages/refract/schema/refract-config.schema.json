@@ -349,7 +349,7 @@
       },
       "propertyNames": {
         "type": "string",
-        "pattern": "^[a-z]+\\.[a-z][a-z0-9-]*$",
+        "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
         "description": "a message code"
       },
       "description": "a map of message codes to levels"

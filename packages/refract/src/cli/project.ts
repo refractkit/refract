@@ -9,7 +9,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build, mergeIncludes, packageFiles, parseJson } from "../build.js";
 import type { BuildResult, Locator } from "../build.js";
-import { CONFIG_DEFAULTS, resolveConfig } from "../config.js";
+import { checkConfig, CONFIG_DEFAULTS, resolveConfig } from "../config.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
 import { coreClaims, importerCodes, importers, packageDir } from "./commands.js";
 import { at as atConfig, CONFIG_FILES, loadConfig } from "./config.js";
@@ -365,6 +365,30 @@ export interface LoadedThemes {
   /** The config's folder (where the config file is; the cwd when there is none): the project the token types are written in. */
   dir: string;
 }
+/** A message about the `messages` map names the config file, at the key's line when the config is JSON; with no config file it stays as it is. */
+function aboutConfig(m: Message, loaded: LoadedConfig, cwd: string): Message {
+  if (loaded.file === undefined) return m;
+  const { theme: _theme, ...rest } = m;
+  return loaded.locate !== undefined && loaded.shown !== undefined ? atConfig({ ...rest, file: loaded.shown }, loaded.locate) : { ...rest, file: relative(cwd, loaded.file) };
+}
+/**
+ * The `messages` codes core does not own, in a run that loads no adapter: checked against the importers' codes as the build checks them, but a code in an area an adapter of the config may declare (a built-in of that name,
+ * or any package adapter: its name is known only once it is loaded) is a note that it was not checked. With no such adapter the area is nobody's, an error as in a build.
+ */
+function modelOnlyCodes(config: RefractConfig, declared: ReturnType<typeof importerCodes>, uses: readonly string[]): Message[] {
+  const id = (m: Message): string => `${m.code} ${m.path}`;
+  const said = new Set(checkConfig(config, undefined, false).map(id)); // core's own codes: the config's first check said these
+  return checkConfig(config, undefined, declared).flatMap((m) => {
+    if (!m.code.startsWith("config.message-") || said.has(id(m))) return [];
+    const key = /messages\["(.+)"\]$/.exec(m.path)?.[1] ?? "";
+    const owners = uses.filter((u) => {
+      const short = u.replace(/^@refractkit\//, "");
+      return SHORT_NAMES.includes(short) ? key.startsWith(`${short}.`) : m.code === "config.message-code";
+    });
+    if (owners.length === 0) return [m];
+    return [{ code: "config.message-package", level: "note" as const, path: m.path, problem: `${key} was not checked: this run loads no adapter, and ${owners.join(" or ")} may declare it`, fix: "run refract check, which loads the adapters and checks it" }];
+  });
+}
 /** Loads and builds the themes of the project in `cwd`; `stop` when the run cannot go on (the exit code the CLI gives and the messages). */
 export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<LoadedThemes | Stop> {
   const sources = o.sources;
@@ -391,11 +415,16 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
   // `build` prints with no adapter when none is written: the list core's defaults name is handed to it
   const full = { ...config, adapters: instances } as RefractConfig;
   const packageJson = readPackageName(cwd);
-  // the adapters are not loaded yet: the `messages` codes core does not own are checked by the build, with the codes the adapters and importers declare (R50)
+  // the adapters are not loaded yet: the `messages` codes core does not own are checked by the build, with the codes the adapters and importers declare
   const resolved = resolveConfig(full, { dir: cwd, codes: false, ...(packageJson !== undefined && { packageJson }), ...(defaultTheme !== undefined && { defaultTheme }), ...(o.modelOnly !== true && strictOnly.length > 0 && { only: [...strictOnly] }) });
   if (resolved.config === undefined) return { stop: { code: 1, messages: [...messages, ...resolved.messages] } };
   const rc: ResolvedConfig = resolved.config;
-  const declared = importerCodes(importers(cwd));
+  const declared = importerCodes(importers(cwd, messages));
+  if (o.modelOnly === true) {
+    // no build of this run checks the codes core does not own (it loads no adapter): they are checked here, and an error stops the run as the config's other errors do
+    messages.push(...modelOnlyCodes(config, declared, usesOf(instances)).map((m) => aboutConfig(m, loaded, cwd)));
+    if (messages.some((m) => m.code.startsWith("config.message-") && m.level === "error")) return { stop: { code: 1, messages } };
+  }
   const { adapters, failed } = o.modelOnly === true ? { adapters: {} as Record<string, unknown>, failed: new Set<string>() } : await loadAdapters(cwd, usesOf(instances), messages);
   // an adapter that gave an options schema checks its instances' options itself: the config check's note that they are not checked is dropped (the one of an adapter that gave none stays)
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -622,11 +651,8 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
         const { theme: _theme, ...rest } = m;
         m = atConfig({ ...rest, file: loaded.shown }, loaded.locate);
       }
-      // the `messages` map is checked by the build, after the adapters load (R50): what it says is about the config file, at the key's line when the config is JSON
-      if (m.code.startsWith("config.message-") && /^(?:themes\[\d+\]\.)?messages\[/.test(m.path) && loaded.file !== undefined) {
-        const { theme: _theme, ...rest } = m;
-        m = loaded.locate !== undefined && loaded.shown !== undefined ? atConfig({ ...rest, file: loaded.shown }, loaded.locate) : { ...rest, file: relative(cwd, loaded.file) };
-      }
+      // the `messages` map is checked by the build, after the adapters load: what it says is about the config file, at the key's line when the config is JSON
+      if (m.code.startsWith("config.message-") && /^(?:themes\[\d+\]\.)?messages\[/.test(m.path)) m = aboutConfig(m, loaded, cwd);
       // a model-only run loads no adapter: what an adapter instance says is not about the theme
       if (o.modelOnly === true && m.code.startsWith("adapter.")) continue;
       // an adapter that failed to load is said once, as `adapter.failed`

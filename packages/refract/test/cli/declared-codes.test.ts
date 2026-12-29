@@ -1,11 +1,12 @@
 // R50 (M2.1.T2.S1): adapters and importers declare their message codes, and the config's `messages` can set them. Through the command line: the build checks the `messages` map after the
-// adapters load (with the codes they and the installed importers declare), `refract import` checks it with the importers' codes, and an importer that declares its codes reports only those.
+// adapters load (with the codes they and the installed importers declare), `refract import` checks it with the importers' codes, and nothing depends on the run being a test.
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { main } from "../../src/cli/index";
+import { loadProject } from "../../src/node";
 
 const PKG = fileURLToPath(new URL("../..", import.meta.url));
 const PACKAGES = join(PKG, "..");
@@ -19,10 +20,9 @@ export default defineAdapter({
 });
 `;
 /** A stand-in importer package declaring its codes in package.json; its function returns a raw theme and the messages `messages` (a JSON literal). */
-const importer = (dir: string, messages: unknown[]): void => {
+const importer = (dir: string, messages: unknown[], codes: unknown = { "import.x-guessed": { level: "note", doc: "#import.x-guessed" }, "import.x-broken": { level: "error" } }): void => {
   const p = join(dir, "node_modules", "@acme", "import-x");
   mkdirSync(p, { recursive: true });
-  const codes = { "import.x-guessed": { level: "note", doc: "#import.x-guessed" }, "import.x-broken": { level: "error", doc: "#import.x-broken" } };
   writeFileSync(join(p, "package.json"), JSON.stringify({ name: "@acme/import-x", version: "1.0.0", main: "index.js", refract: { importers: [{ kind: "x", patterns: ["*.x.json"], codes }] } }));
   writeFileSync(join(p, "index.js"), `module.exports = { default: async () => ({ raw: { colors: { ink: "#111111" } }, messages: ${JSON.stringify(messages)} }) };`);
 };
@@ -101,26 +101,91 @@ describe("refract import: the importer's declared codes", () => {
     expect(l.code).toBe(1);
     expect(l.text).toContain("config.message-level");
   });
-  it("an undeclared code the importer reports is a thrown dev error under tests, naming the code and the package", async () => {
-    const dir = project({}, files, ["@acme/import-x"]);
-    importer(dir, [{ code: "import.x-other", level: "warning", path: "", problem: "something else" }]);
-    const r = await run(dir, "import", "a.x.json", "--out", "out.json");
-    expect(r.code).toBe(70);
-    expect(r.err).toContain("@acme/import-x reported the code import.x-other, which it does not declare");
-  });
-  it("in production the undeclared code prints at the importer's level, and the import writes", async () => {
-    const dir = project({}, files, ["@acme/import-x"]);
-    importer(dir, [{ code: "import.x-other", level: "warning", path: "", problem: "something else" }]);
+  it("an undeclared code the importer reports prints at the importer's level and the import writes, in a test run as in production: never exit 70", async () => {
     const saved = { VITEST: process.env["VITEST"], NODE_ENV: process.env["NODE_ENV"] };
-    delete process.env["VITEST"];
-    process.env["NODE_ENV"] = "production";
     try {
-      const r = await run(dir, "import", "a.x.json", "--out", "out.json");
-      expect(r.code, r.text).toBe(0);
-      expect(r.text).toMatch(/warning\[import\.x-other\][^\n]*something else/);
+      for (const env of ["test", "production"]) {
+        if (env === "production") delete process.env["VITEST"];
+        process.env["NODE_ENV"] = env;
+        const dir = project({}, files, ["@acme/import-x"]);
+        importer(dir, [{ code: "import.x-other", level: "warning", path: "", problem: "something else" }]);
+        const r = await run(dir, "import", "a.x.json", "--out", "out.json");
+        expect(r.code, r.text).toBe(0);
+        expect(r.text).toMatch(/warning\[import\.x-other\][^\n]*something else/);
+      }
     } finally {
       for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }
+  });
+  it("an importer that throws, returns nonsense or can't be loaded is a message naming the package, never exit 70", async () => {
+    const cases: [string, number][] = [['module.exports = { default: () => { throw new Error("boom"); } };', 1], ["module.exports = { default: () => 42 };", 1], ['module.exports = { default: () => ({ raw: {}, messages: [{ code: 1 }] }) };', 1], ['throw new Error("no load");', 2]];
+    for (const [text, exit] of cases) {
+      const dir = project({}, files, ["@acme/import-x"]);
+      importer(dir, []);
+      writeFileSync(join(dir, "node_modules", "@acme", "import-x", "index.js"), text);
+      const r = await run(dir, "import", "a.x.json", "--out", "out.json");
+      expect(r.code, text).toBe(exit);
+      expect(r.text, text).toContain("@acme/import-x");
+    }
+  });
+  it("the config's codes of other areas are left alone: an adapter's code, one no installed package has", async () => {
+    const dir = project({ adapters: say, messages: { "say.hello": "off", "nope.thing": "off", "css.x": "off", "import.x-guessed": "off" } }, files, ["@acme/import-x"]);
+    importer(dir, [{ code: "import.x-guessed", level: "note", path: "", problem: "a value was guessed" }]);
+    const r = await run(dir, "import", "a.x.json", "--out", "out.json");
+    expect(r.code, r.text).toBe(0);
+    expect(r.text).not.toContain("config.message");
+    expect(r.text).not.toContain("import.x-guessed");
+    expect(r.text).toContain("wrote out.json");
+  });
+  it("a misspelt core code is core's, not the importer's", async () => {
+    const dir = project({ messages: { "import.faild": "error" } }, files, ["@acme/import-x"]);
+    importer(dir, []);
+    expect((await run(dir, "import", "a.x.json", "--out", "out.json")).text).toMatch(/config\.message-unknown[^\n]*import\.faild is not a message code of this version; did you mean "import\.failed"\?/);
+  });
+  it("a malformed codes entry is one warning naming the package and the key, in an import and in a build; the good ones still count", async () => {
+    const good = { "import.x-guessed": { level: "note" } };
+    const cases: [unknown, string[]][] = [
+      [{ ...good, "import.x-warn": { level: "warn" }, "other.x": { level: "note" }, "import.x-doc": { level: "note", doc: "" } }, ['["import.x-warn"]', '["other.x"]', '["import.x-doc"]']],
+      [["import.x-guessed"], [""]],
+      [{ "import.x-guessed": "note" }, ['["import.x-guessed"]']],
+    ];
+    for (const [codes, keys] of cases) {
+      const dir = project({ adapters: say, ...(keys.length === 3 && { messages: { "import.x-guessed": "off" } }) }, files, ["@acme/import-x"]);
+      importer(dir, [], codes);
+      for (const args of [["import", "a.x.json", "--out", "out.json"], ["build"]]) {
+        const r = await run(dir, ...args);
+        expect(r.code, r.text).toBe(0);
+        expect(r.text.match(/warning\[cli\.usage\]/g), r.text).toHaveLength(keys.length);
+        for (const k of keys) expect(r.text).toContain(`the package.json of @acme/import-x declares refract.importers[0].codes${k} in a form that can't be read`);
+        expect(r.text).not.toContain("config.message");
+      }
+    }
+  });
+});
+
+describe("a model-only run (loadProject) loads no adapter: whose code it is", () => {
+  const config = async (c: Record<string, unknown>) => {
+    const p = await loadProject({ cwd: project(c) });
+    return { themes: p.themes.length, messages: [...p.messages, ...p.themes.flatMap((t) => t.messages)].filter((m) => m.code.startsWith("config.message-")) };
+  };
+  it("an area no adapter of the config can own is config.message-code, an error at the config's line that stops the run, as in a build", async () => {
+    for (const adapters of [["css"], [], undefined]) {
+      const r = await config({ ...(adapters !== undefined && { adapters }), messages: { "nope.thing": "off" } });
+      expect(r.messages).toMatchObject([{ code: "config.message-code", level: "error", file: "refract.config.json", line: 1, path: 'messages["nope.thing"]' }]);
+      expect(r.themes).toBe(0);
+    }
+  });
+  it("an area an adapter of the config may own is a note that the code was not checked", async () => {
+    const r = await config({ adapters: [...say, "css"], messages: { "say.hello": "off", "css.x": "off" } });
+    expect(r.themes).toBe(1);
+    expect(r.messages.map((m) => [m.code, m.level, m.problem])).toEqual([
+      ["config.message-package", "note", "say.hello was not checked: this run loads no adapter, and ./say.mjs may declare it"],
+      ["config.message-package", "note", "css.x was not checked: this run loads no adapter, and css may declare it"],
+    ]);
+  });
+  it("core's codes and import.* are checked as in a build, each once", async () => {
+    const r = await config({ adapters: say, messages: { "shape.near-kye": "off", "import.faild": "off" }, themes: [{ name: "main", theme: "./theme.json", messages: { "dtcg.x": "off" } }] });
+    expect(r.messages.map((m) => `${m.code} ${m.path}`).sort()).toEqual(['config.message-package themes[0].messages["dtcg.x"]', 'config.message-unknown messages["import.faild"]', 'config.message-unknown messages["shape.near-kye"]']);
   });
 });

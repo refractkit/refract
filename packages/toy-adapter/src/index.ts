@@ -28,7 +28,7 @@ export const toy = defineAdapter({
   // the options a package adapter checks: the build reports a key outside these as `config.adapter-option`, and a wrong value with the shape messages
   options: obj({ aliases: opt(oneOf(["keep", "resolve"])), names: opt(oneOf(["path", "identifier"])) }),
   capabilities: { kinds: ["color", "length", "number", "string", "shadow", "fontFamily", "fontWeight", "lineHeight", "opacity", "time", "easing", "ratio", "strokeStyle"], cascade: "tokens" },
-  // the codes it reports through ctx.report, in its own area (`toy.*`): `messages: { "toy.alias-resolved": "off" }` in the config silences this one
+  // the codes it reports through ctx.report, in its own area (`toy.*`): `messages: { "toy.alias-resolved": "off" }` in the config silences this one, and ctx.report takes the level from here
   codes: { "toy.alias-resolved": { level: "note", doc: "#toy.alias-resolved" } },
   print(model, core, ctx) {
     const keep = ctx.options["aliases"] === "keep";
@@ -45,7 +45,7 @@ export const toy = defineAdapter({
       };
     }
     if (resolved > 0 && ctx.brand === undefined)
-      ctx.report({ code: "toy.alias-resolved", path: "", level: "note", problem: `${resolved} alias${resolved === 1 ? " is" : "es are"} printed as the value ${resolved === 1 ? "it reaches" : "they reach"}`, fix: 'write aliases: "keep" to print each as its alias' });
+      ctx.report({ code: "toy.alias-resolved", path: "", problem: `${resolved} alias${resolved === 1 ? " is" : "es are"} printed as the value ${resolved === 1 ? "it reaches" : "they reach"}`, fix: 'write aliases: "keep" to print each as its alias' });
     return [{ path: ctx.brand === undefined ? "tokens.json" : `brands/${ctx.brand}/tokens.json`, contents: `${JSON.stringify(out, null, 2)}\n` }];
   },
 });

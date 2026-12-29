@@ -5,6 +5,7 @@
 // The browser is not here: the caller passes `run`, a function from a page to computed styles (`LayersRunner`), which only drives a browser (`./in-page.ts` holds what is evaluated in the page). `./playwright` has one for Chromium, Firefox and WebKit.
 // The markup comes from the build's manifest (class names, attribute names), as an app would write it.
 import { defineAdapter } from "@refractkit/core/adapter";
+import { watchReports } from "./codes.js";
 import type { Core, Expr, ThemeModel } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
 import { resolve, uncovered, valueAt } from "@refractkit/core/query";
@@ -685,11 +686,12 @@ export async function layersConformance({ adapter, instance = {}, fixtures, run,
     report.failures.push({ fixture: "-", part: "-", context: {}, probe: "-", message: `adapter ${adapter.name} states cascade ${JSON.stringify(adapter.capabilities.cascade)}: this form renders CSS in a browser and needs "layers"` });
     return report;
   }
+  const reports = watchReports(adapter); // the codes it reports, against the ones it declares: said once, after the fixtures
   const skip: Counts = (why, n = 1) => { report.counts[`skipped:${why}`] = (report.counts[`skipped:${why}`] ?? 0) + n; };
   for (const fx of fixtures ?? (await layersFixtures())) {
     const prefix = fx.prefix ?? "df";
     const themes = fx.islands === undefined ? undefined : [{ name: "root", theme: fx.theme }, ...fx.islands.map((i) => ({ name: i.name, theme: i.theme, route: "island" }))];
-    const main = await buildOne(adapter, instance, fx.theme, prefix, themes);
+    const main = await buildOne(reports.adapter, instance, fx.theme, prefix, themes);
     if (main.errors.length > 0 || main.model === undefined) {
       report.failures.push({ fixture: fx.name, part: "-", context: {}, probe: "-", message: `the build failed: ${main.errors.join("; ") || "the adapter printed nothing"}` });
       continue;
@@ -700,7 +702,7 @@ export async function layersConformance({ adapter, instance = {}, fixtures, run,
     for (const isl of fx.islands ?? []) {
       const attrs = main.manifest.scopes?.[isl.name]?.attributes;
       if (attrs === undefined) { report.failures.push({ fixture: fx.name, part: "-", scope: isl.name, context: {}, probe: `island ${isl.name}`, message: "the manifest lists no such scope" }); continue; }
-      const own = await buildOne(adapter, instance, isl.theme, prefix);
+      const own = await buildOne(reports.adapter, instance, isl.theme, prefix);
       if (own.errors.length > 0 || own.model === undefined) { report.failures.push({ fixture: fx.name, part: "-", scope: isl.name, context: {}, probe: `island ${isl.name}`, message: `the child alone did not build: ${own.errors.join("; ")}` }); continue; }
       probesOf(c, main, { name: isl.name, attrs: Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(" ") }, own);
     }
@@ -746,6 +748,7 @@ export async function layersConformance({ adapter, instance = {}, fixtures, run,
     }
     (fx.known ?? []).forEach((k, i) => { if (!hit.has(i)) report.failures.push({ fixture: fx.name, ...(k.scope && { scope: k.scope }), part: k.part, context: { ...k.context }, probe: "-", prop: k.property, message: `a known divergence no longer happens (or the engine now computes something else than ${k.got}), remove or correct it: ${k.why}` }); });
   }
+  for (const message of reports.faults()) report.failures.push({ fixture: "-", part: "-", context: {}, probe: "codes", message });
   for (const [k, n] of Object.entries(report.counts)) if (k.startsWith("skipped:")) report.skipped.push(n > 0 ? `${n} x ${k.slice(8)}` : k.slice(8));
   return report;
 }

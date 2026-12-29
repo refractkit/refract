@@ -137,6 +137,7 @@ A passing run reports the test as passed. A wrong adapter fails with one line fo
 - Printed names are unique, and two builds print equal bytes.
 - An adapter that lists only some `kinds` passes: core refuses the tokens outside them, and the suite builds with `skip` set to those kinds and lists each as skipped. The adapter above lists four, so the shadows, times and easings are skipped, not failed.
 - A value the model cannot know (one that reads `{ external }`, or a variable) is listed in your files but holds no value: `read` returns `undefined` for it. A value printed there is a failure.
+- Every message code your adapter reports in its own area is declared in its `codes`, at the level it is reported with ([Declare your message codes](write-an-adapter.md#declare-your-message-codes)). A build only prints an undeclared code; this is where it fails (the layers form checks it too).
 - A stub adapter that fails, or that is not built yet, beside yours does not stop it from printing the same files.
 - Colours compare within one 8-bit channel when your text is hex, and within 0.05 dE in any other form; numbers compare to 1e-4 after the unit; a length is read in the unit core holds, so `rem` stays `rem`.
 

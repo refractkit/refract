@@ -106,7 +106,7 @@ import { ENV } from "../grammar/conditions.js";
 import { orderByPosition, placeMessage, writerLayer } from "./json-positions.js";
 import type { Locator } from "./json-positions.js";
 import { dedupe, effectiveLevels, levelMap, messageKey, sortMessages } from "./levels.js";
-import { checkReported, declaredCodes } from "../messages/declared.js";
+import { declaredCodes } from "../messages/declared.js";
 import type { DeclaredCodes } from "../messages/declared.js";
 import type { MessageLevel } from "./levels.js";
 import { VERSION } from "../version.js";
@@ -330,7 +330,7 @@ const configStage: StageFn = (s) => {
   // No adapter (none written, or `adapters: []`) is "the model and the messages only" (ADR 0001 decision 12): the default css instance is the CLI's, not `build`'s.
   // An adapter object an instance carries as its `use` is given the name the config holds, and kept in `s.inline`.
   const { written, none } = prepareAdapters(s);
-  // the `messages` maps are checked here, after the adapters load: every adapter's and importer's declared codes are valid keys (R50)
+  // the `messages` maps are checked here, after the adapters load: every adapter's and importer's declared codes are valid keys
   const r = resolveConfig(written, { ...opts, codes: s.options.codes === false ? false : declaredCodes([...Object.values(s.options.adapters ?? {}), ...Object.values(s.inline)], s.options.codes) });
   if (none && r.config !== undefined) r.config = { ...r.config, adapters: [] };
   // the CLI says where the prefix came from (it reads the package.json beside the config); `build` in memory has none to read, so it stays quiet
@@ -1503,12 +1503,14 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         theme: theme.name,
         ...(l.brand !== undefined && { brand: l.brand }),
         ...(l.brand === undefined && s.brandModels.length > 0 && { brands: s.brandModels.map((b) => b.name) }),
-        report: (r: { code: string; path: string; level: string; problem: string; fix?: string; sources?: readonly { path: string }[] }): void => {
-          if (!REPORT_LEVELS.includes(r.level)) throw new Error(`ctx.report was given the level ${JSON.stringify(r.level)}: use error, warning or note`);
+        report: (r: { code: string; path: string; level?: string; problem: string; fix?: string; sources?: readonly { path: string }[] }): void => {
           if (!(r.code in CODES) && !r.code.startsWith(prefix)) throw new Error(`ctx.report was given the code ${JSON.stringify(r.code)}: use a registered code or one in the adapter's namespace (${prefix}<name>)`);
-          checkReported(r.code, adapter.name, adapter.codes); // an adapter that declares its codes reports only those (a dev error under tests)
+          // no level given: the declared one (core's registry wins, as in the config check); a code nobody declares has none to take. That an adapter declares what it reports is the conformance suite's check.
+          const given = r.level ?? ({ ...adapter.codes, ...CODES } as Record<string, { level: string } | undefined>)[r.code]?.level;
+          if (given === undefined) throw new Error(`ctx.report was given no level for ${r.code}, which ${adapter.name} does not declare: add it to the adapter's codes, or give a level`);
+          if (!REPORT_LEVELS.includes(given)) throw new Error(`ctx.report was given the level ${JSON.stringify(given)}: use error, warning or note`);
           // a name clash in the adapter's own spelling fails the instance whatever level it was given (Q757)
-          const level = (r.code === "name.clash" ? "error" : r.level) as Message["level"];
+          const level = (r.code === "name.clash" ? "error" : given) as Message["level"];
           messages.push({ code: r.code, level, path: under(r.path), problem: r.problem, ...(r.fix !== undefined && { fix: r.fix }), ...(r.sources !== undefined && { sources: r.sources.map((x) => ({ path: under(x.path) })) }) });
         },
       };

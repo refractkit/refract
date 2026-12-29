@@ -3,7 +3,7 @@ import { CODES } from "../messages/index.js";
 import type { Message } from "../messages/index.js";
 import type { DeclaredCodes } from "../messages/declared.js";
 import { checkShape, formatPath, isPlain } from "../schema/index.js";
-import { messageIssues, RefractConfig } from "./schema.js";
+import { CODE_KEY, messageIssues, RefractConfig } from "./schema.js";
 
 const wrong = (problem: string, fix: string): Message => ({ code: "shape.wrong-form", level: CODES["shape.wrong-form"].level, path: "", problem, fix });
 
@@ -15,11 +15,10 @@ const messageMaps = (data: unknown): { at: (string | number)[]; map: Record<stri
   if (Array.isArray(d["themes"])) d["themes"].forEach((e, i) => isPlain(e) && isPlain((e as Record<string, unknown>)["messages"]) && maps.push({ at: ["themes", i, "messages"], map: (e as Record<string, Record<string, unknown>>)["messages"]! }));
   return maps;
 };
-const CODE_KEY = /^[a-z]+\.[a-z][a-z0-9-]*$/;
 
 /**
  * Checks a config's data (the default export of `refract.config.ts|js`, or the parsed JSON). `file` is put on every message.
- * `declared`: the codes the loaded adapters and importers declare (R50), which the `messages` maps may set as they set core's. Absent: no package declares any. `false`: the adapters are not loaded
+ * `declared`: the codes the loaded adapters and importers declare, which the `messages` maps may set as they set core's. Absent: no package declares any. `false`: the adapters are not loaded
  * yet, so a code core does not own (a package's area, or an unknown one) is left for the check after they load (`resolveConfig` with `codes`, which `build` runs).
  */
 export function checkConfig(data: unknown, file?: string, declared?: DeclaredCodes | false): Message[] {

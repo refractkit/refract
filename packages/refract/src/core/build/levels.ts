@@ -66,7 +66,8 @@ export function levelMap(rules: LevelRules): { map: Record<string, MessageLevel>
 }
 
 /**
- * The effective level of each message. A code registered as an error can't be lowered; `"off"` drops the message; `strict` raises the not-yet warnings
+ * The effective level of each message. A code registered as an error can't be lowered, nor a message its source gave as an error (an adapter's
+ * report, whatever level it declared, or a rule raised to one); `"off"` drops the message; `strict` raises the not-yet warnings
  * to errors over the map. A message's own level (a rule raised it at its source, as `additions: "error"` does) is kept when no map entry applies.
  */
 export function effectiveLevels(messages: readonly Message[], map: Readonly<Record<string, MessageLevel>>, strict = false): Message[] {
@@ -75,7 +76,7 @@ export function effectiveLevels(messages: readonly Message[], map: Readonly<Reco
     const registered = (CODES as Record<string, { level: Level } | undefined>)[m.code]?.level;
     const wanted = hasOwn(map, m.code) ? map[m.code] : undefined;
     let level: MessageLevel = m.level;
-    if (wanted !== undefined && registered !== "error") level = wanted;
+    if (wanted !== undefined && registered !== "error" && m.level !== "error") level = wanted;
     if (strict && m.code === NOT_YET_CODE) level = "error"; // over the map, even an "off" (C40)
     if (level === "off") continue;
     out.push(level === m.level ? m : { ...m, level });

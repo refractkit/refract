@@ -64,7 +64,7 @@ These are optional:
 | `contract(model, core)` | the adapter's own markup or type contract for a non-class output, listed in `manifest.json` under `outputs.<instance>.contract` |
 | `floor(files)` | the browser floor of what the instance printed, for an adapter with a browser target |
 | `options` | the schema the build checks an instance's options with, built with `@refractkit/core/options`; see [below](#rule-spec-options) |
-| `codes` | the message codes the adapter reports, `{ "<name>.<code>": { level, doc } }`: the config's `messages` can set them ([Declare your message codes](write-an-adapter.md#declare-your-message-codes)) |
+| `codes` | the message codes the adapter reports, `{ "<name>.<code>": { level, doc? } }`: the config's `messages` can set them ([Declare your message codes](write-an-adapter.md#declare-your-message-codes)) |
 
 <a id="rule-spec-options"></a>
 Give `options` a schema and the build checks each instance's options against it, as it does for a built-in adapter: a wrong value gets the shape messages, a key the schema does not have gets `config.adapter-option` with the nearest option named, and the build does not print `config.adapter-unchecked`. Build the schema with `@refractkit/core/options`: `obj`, `str`, `num`, `bool`, `lit`, `oneOf`, `arr`, `rec`, `choice` and `unknown`, with `opt` and `req` for a key. In `obj`, a bare node (`header: str()`) is a **required** key and `opt(str())` an optional one. The node types (`AnyNode`, `ObjNode`, `Prop`) and `Infer<node>`, the TypeScript type of a node, come from `@refractkit/core/options` too (and the types from `@refractkit/core/adapter`). The root must be an `obj`. Both entries are experimental, like the rest of the contract.
@@ -151,8 +151,8 @@ adapter puts its own files under its name.
 
 <a id="rule-call-report"></a>
 `ctx.report({ code, path, level, problem, fix, sources? })` (`sources` lists the other source paths a message is about, such as every member of a clash) adds a message at a source path; the build prints it like any other,
-and an error fails the instance. A third-party adapter's codes are `<adapter name>.<code>`; any other code fails the
-instance. An adapter that declares `codes` reports only those (and core's): an undeclared code throws under tests and prints at the level given in production.
+and an error fails the instance. Leave `level` out for a declared code: it is the level in `codes` (and core's for a core code); a code nobody declares needs one, and a report without it fails the instance. A message reported as an error is never lowered or switched off by the config's `messages`. A third-party adapter's codes are `<adapter name>.<code>`; any other code fails the
+instance. An undeclared code with a level prints as given; the conformance suite (`@refractkit/conformance`) fails an adapter that reports one, or that reports a declared code with another level.
 
 <a id="rule-call-frozen"></a>
 The model is a frozen copy: it never holds the caller's objects, and the helpers on `core` are the recommended way to

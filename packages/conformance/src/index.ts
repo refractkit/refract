@@ -6,6 +6,7 @@
 import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import type { ConditionDescriptor, Core, EntryValue, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
+import { watchReports } from "./codes.js";
 import { clashTheme, fixtures as defaultFixtures } from "./fixtures.js";
 import type { Fixture } from "./fixtures.js";
 import { conditionText, differs } from "./compare.js";
@@ -17,7 +18,7 @@ export type { AdapterUnderTest, Combo, Read, ReadEnv, ReadValue, TokenReader } f
 export { fixtures } from "./fixtures.js";
 
 export interface Failure {
-  check: "files" | "capabilities" | "present" | "default" | "modes" | "when" | "names" | "alias" | "isolation" | "determinism" | "unknowable" | "build" | "clash" | "islands";
+  check: "files" | "capabilities" | "present" | "default" | "modes" | "when" | "names" | "alias" | "isolation" | "determinism" | "unknowable" | "build" | "clash" | "islands" | "codes";
   fixture: string;
   path?: string;
   /** Who is at fault: the adapter, or core (a behaviour of the build the suite also pins). */
@@ -80,7 +81,7 @@ export interface Options {
 
 export async function runTokenConformance({ adapter, read, instance = {}, fixtures, expectedName, only, islands: checkIslands = false }: Options): Promise<Report> {
   const failures: Failure[] = [];
-  const counts: Record<string, number> = { present: 0, default: 0, modes: 0, when: 0, widths: 0, names: 0, alias: 0, unknowable: 0, isolation: 0, determinism: 0, files: 0, capabilities: 0, presenceOnly: 0, clash: 0, islands: 0 };
+  const counts: Record<string, number> = { present: 0, default: 0, modes: 0, when: 0, widths: 0, names: 0, alias: 0, unknowable: 0, isolation: 0, determinism: 0, files: 0, capabilities: 0, presenceOnly: 0, clash: 0, islands: 0, codes: 0 };
   const skipped: string[] = [];
   const on = (c: Failure["check"]): boolean => only === undefined || only.includes(c);
   const fail = (f: Omit<Failure, "who"> & { who?: Failure["who"] }): void => { if (on(f.check)) failures.push({ who: "adapter", ...f }); };
@@ -95,7 +96,9 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
   // the files the adapter prints carry a `role` only from the list core reads (Q828); the suite sees them through a wrapper of print()
   const roles = new Set<string>();
   const KNOWN_ROLES = ["derivations"];
-  const watched = defineAdapter({ ...adapter, print: async (model, core, ctx) => { const files = await adapter.print(model, core, ctx); for (const f of files ?? []) if (f !== null && typeof f === "object" && "role" in f && f.role !== undefined) roles.add(String(f.role)); return files; } });
+  // and the codes it reports, against the ones it declares
+  const reports = watchReports(adapter);
+  const watched = defineAdapter({ ...adapter, print: async (model, core, ctx) => { const files = await reports.adapter.print(model, core, ctx); for (const f of files ?? []) if (f !== null && typeof f === "object" && "role" in f && f.role !== undefined) roles.add(String(f.role)); return files; } });
   const use = { use: watched, ...instance, ...(dropped.length > 0 && { skip: [...new Set([...userSkip, ...dropped])] }) };
   for (const k of dropped) skipped.push(`kind ${k}: not in capabilities.kinds, its tokens are built with skip and not checked`);
 
@@ -289,6 +292,9 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
   const c = await run(clashTheme.theme, [{ use: adapter, ...instance }]);
   if (!c.messages.some((m) => m.code === "name.clash" && m.level === "error")) fail({ check: "clash", fixture: clashTheme.name, who: "core", message: "two paths with one kebab form did not yield name.clash" });
   if (c.outputs[name] !== undefined) fail({ check: "clash", fixture: clashTheme.name, who: "core", message: "the instance printed although the names clash" });
+
+  counts["codes"] = reports.codes().length;
+  for (const message of reports.faults()) fail({ check: "codes", fixture: "-", message });
 
   counts["files"]!++;
   for (const role of roles) if (!KNOWN_ROLES.includes(role)) fail({ check: "files", fixture: "-", message: `a printed file has the role ${JSON.stringify(role)}: core reads ${KNOWN_ROLES.map((r) => JSON.stringify(r)).join(", ")} only (File.role)` });

@@ -58,7 +58,7 @@ export interface ResolveOptions {
   /** There is no scan of the content to trim by (the CLI read no file, or the config says `content: []`, or the build is in memory): `tokens` defaults to `all`, and a written `used` or `keep` is a note. */
   noScan?: boolean;
   /**
-   * The codes the loaded adapters and importers declare (R50): the `messages` maps may set them as they set core's (`checkConfig`'s `declared`). `build` passes them, after the adapters load. `false`: the adapters are
+   * The codes the loaded adapters and importers declare: the `messages` maps may set them as they set core's (`checkConfig`'s `declared`). `build` passes them, after the adapters load. `false`: the adapters are
    * not loaded yet (the CLI's first read of the config), so the codes core does not own wait for that check. Absent: no package declares any.
    */
   codes?: DeclaredCodes | false;

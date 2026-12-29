@@ -6,7 +6,7 @@ import { css } from "@refractkit/css";
 import { json } from "@refractkit/json";
 import { goldenTheme } from "../src/fixtures-data.ts";
 import { toy } from "@theme-registry/toy-adapter";
-import { expected, fixtures, lines, runTokenConformance } from "../src/index.ts";
+import { expected, fixtures, layerLines, layersConformance, lines, runTokenConformance } from "../src/index.ts";
 import { colourDiffers, differs } from "../src/compare.ts";
 import { brandIslandTheme, brandsTheme, islandBrandTheme, islandTheme, responsiveTheme } from "../src/fixtures.ts";
 import type { AdapterUnderTest, Read } from "../src/index.ts";
@@ -113,7 +113,7 @@ describe("what the suite looked at", () => {
   }, 60_000);
 
   it("an adapter whose kinds are a subset passes: core refuses its out-of-kind tokens, the suite builds with skip and says so", async () => {
-    const small = defineAdapter({ name: "toy", capabilities: { kinds: ["color", "length", "number", "string"], cascade: "tokens" }, print: (m, c, x) => toy.print(m, c, x) });
+    const small = defineAdapter({ name: "toy", codes: toy.codes!, capabilities: { kinds: ["color", "length", "number", "string"], cascade: "tokens" }, print: (m, c, x) => toy.print(m, c, x) });
     const r = await runTokenConformance({ adapter: small, read: readToy });
     expect(lines(r)).toEqual([]);
     expect(r.skipped.filter((s) => s.startsWith("kind ")).length).toBeGreaterThan(8);
@@ -126,6 +126,38 @@ describe("what the suite looked at", () => {
   }, 60_000);
 });
 
+describe("codes: what the adapter reports against what it declares (M2.1.T2.S1, user decisions A and B)", () => {
+  type Report = { code: string; level?: "note" | "warning" | "error" };
+  const saying = (reports: Report[], codes?: Record<string, { level: "note" | "warning" | "error" }>) =>
+    defineAdapter({ name: "toy", ...(codes !== undefined && { codes }), capabilities: toy.capabilities, print: (m, c, x) => { for (const r of reports) x.report({ ...r, path: "", problem: "p" }); return toy.print(m, c, { ...x, report: () => {} }); } });
+  const fixture = { name: "one", theme: { format: 2, colors: { ink: "#111111" } } };
+  const check = async (reports: Report[], codes?: Parameters<typeof saying>[1]) => { const r = await runTokenConformance({ adapter: saying(reports, codes), read: readToy, fixtures: [fixture] }); return { r, faults: lines(r) }; };
+  it("a code the adapter does not declare fails, once, naming the code and the adapter; with no codes at all too", async () => {
+    const line = '[codes] - (adapter): toy reports the code toy.other, which it does not declare: add it to the codes of its defineAdapter ({ "toy.other": { level: "warning" } })';
+    expect((await check([{ code: "toy.other", level: "warning" }], { "toy.x": { level: "note" } })).faults).toEqual([line]);
+    expect((await check([{ code: "toy.other", level: "warning" }])).faults).toEqual([line]);
+  });
+  it("a declared code reported with another level fails, naming both levels", async () => {
+    expect((await check([{ code: "toy.x", level: "warning" }], { "toy.x": { level: "note" } })).faults).toEqual(['[codes] - (adapter): toy reports toy.x with the level "warning", and declares it as "note": leave level out of ctx.report, or change the declaration']);
+  });
+  it("a declared code with no level or its own, and a core code, pass and are counted", async () => {
+    const { r, faults } = await check([{ code: "toy.x" }, { code: "toy.x", level: "note" }, { code: "adapter.unknowable", level: "note" }], { "toy.x": { level: "note" } });
+    expect(faults).toEqual([]);
+    expect(r.counts["codes"]).toBe(2);
+    // the real toy declares the one code it reports
+    expect((await runTokenConformance({ adapter: toy, read: readToy })).counts["codes"]).toBe(1);
+  }, 60_000);
+  it("the layers form says the same of a CSS adapter", async () => {
+    const said = defineAdapter({ ...css, codes: { "css.told": { level: "note" } }, print: (m, c, x) => { x.report({ code: "css.untold", path: "", level: "note", problem: "p" }); x.report({ code: "css.told", path: "", problem: "p" }); return css.print(m, c, x); } });
+    const theme = { format: 2, colors: { ink: "#111111" } };
+    const codes = async (adapter: AdapterUnderTest) => layerLines(await layersConformance({ adapter, fixtures: [{ name: "one", theme }], run: async () => [] })).filter((l) => l.includes("code"));
+    const got = await codes(said);
+    expect(got).toHaveLength(1);
+    expect(got[0]).toContain("css reports the code css.untold, which it does not declare");
+    expect(await codes(css)).toEqual([]);
+  });
+});
+
 describe("the suite finds what it should (each against a deliberately wrong adapter)", () => {
   type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   /** `at(d, key, f)`: change a token where the fixture has it (each fixture has other tokens). */
@@ -133,6 +165,7 @@ describe("the suite finds what it should (each against a deliberately wrong adap
   const wrap = (change: (doc: Doc) => void) =>
     defineAdapter({
       name: "toy",
+      codes: toy.codes!,
       capabilities: toy.capabilities,
       print(model, core, ctx) {
         const out = toy.print(model, core, ctx) as { path: string; contents: string }[];
@@ -179,7 +212,7 @@ describe("the suite finds what it should (each against a deliberately wrong adap
     expect(r.failures.some((f) => f.check === "determinism")).toBe(true);
   }, 60_000);
   it("Q828: an adapter that prints a file with a role core does not know fails; the known role passes", async () => {
-    const withRole = (role: string) => defineAdapter({ name: "toy", capabilities: toy.capabilities, print(model, core, ctx) { const out = toy.print(model, core, ctx) as { path: string; contents: string }[]; return [{ ...out[0]!, role } as never]; } });
+    const withRole = (role: string) => defineAdapter({ name: "toy", codes: toy.codes!, capabilities: toy.capabilities, print(model, core, ctx) { const out = toy.print(model, core, ctx) as { path: string; contents: string }[]; return [{ ...out[0]!, role } as never]; } });
     const bad = await runTokenConformance({ adapter: withRole("manifest"), read: readToy });
     expect(bad.failures.filter((f) => f.check === "files").map((f) => f.message)).toEqual([expect.stringContaining('the role "manifest"')]);
     const good = await runTokenConformance({ adapter: withRole("derivations"), read: readToy });

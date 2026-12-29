@@ -109,7 +109,7 @@ export async function loadConfig(dir: string, load: (file: string) => Promise<Im
     }
     data = r.data;
   }
-  // the adapters are not loaded yet: the `messages` codes core does not own wait for the build's check, which has the codes the adapters and importers declare (R50)
+  // the adapters are not loaded yet: the `messages` codes core does not own wait for the build's check, which has the codes the adapters and importers declare
   const checked = checkConfig(data, locate === undefined ? file : shown, false);
   const messages = [...extra, ...(locate === undefined ? checked : checked.map((m) => at(m, locate!)))];
   return { file, messages, ...(locate !== undefined && { locate, shown }), ...(!messages.some((m) => m.level === "error") && { config: data as RefractConfig }) };

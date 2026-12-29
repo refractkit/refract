@@ -152,12 +152,19 @@ theme.ts: note[plain.empty] colors: the theme has no tokens; add a token
 ### Declare your message codes
 
 <a id="rule-contract-codes"></a>
-List the codes the adapter reports in `codes`, each with its level and the page that explains it. A declared code is one your users can set in the config's `messages`, as they set core's:
+List the codes the adapter reports in `codes`, each with its level. A declared code is one your users can set in the config's `messages`, as they set core's:
 
 ```diff
  export const plain = defineAdapter({
    name: "plain",
-+  codes: { "plain.empty": { level: "note", doc: "https://acme.dev/plain#empty" } },
++  codes: { "plain.empty": { level: "note" } },
+```
+
+The level is written once: `ctx.report` takes it from the declaration, so the report drops its own:
+
+```diff
+-    if (lines.length === 0) ctx.report({ code: "plain.empty", path: "colors", level: "note", problem: "the theme has no tokens", fix: "add a token" });
++    if (lines.length === 0) ctx.report({ code: "plain.empty", path: "colors", problem: "the theme has no tokens", fix: "add a token" });
 ```
 
 In the walkthrough's config, a line turns the note off:
@@ -171,11 +178,11 @@ In the walkthrough's config, a line turns the note off:
 
 The rules, checked once by `defineAdapter`, which throws on a code that breaks one:
 
-- **The area is the adapter's `name`**: `plain.<code>`, the code part in lowercase letters, digits and hyphens, and the name in lowercase letters only (a code of `acme-plain` could never be written in `messages`). A core area (`shape`, `build`, `adapter`, … [the areas](../../reference/messages.md#the-areas)) is never an adapter's, even under that name.
-- **`level`** is `"note"`, `"warning"` or `"error"`: the level the config's check reads. A code declared `"error"` can't be lowered in `messages`, and a misspelled code gets the nearest declared one (`did you mean "plain.empty"?`).
-- **`doc`** is the page that explains the code: your README's anchor until you have a site.
+- **The area is the adapter's `name`**: `plain.<code>`. Both parts are lowercase letters, digits and hyphens and start with a letter (`acme-plain.empty` is one). A core area (`shape`, `build`, `adapter`, … [the areas](../../reference/messages.md#the-areas)) is never an adapter's, even under that name.
+- **`level`** is `"note"`, `"warning"` or `"error"`: the level `ctx.report` and the config's check use. A code declared `"error"` can't be lowered in `messages`, and a misspelled code gets the nearest declared one (`did you mean "plain.empty"?`).
+- **`doc`** is optional: the address of the page that explains the code, such as your README's anchor.
 
-The config's `messages` map is checked after the adapters load, so a declared code is valid only while the adapter is installed and in `adapters`; without it, `plain.empty` is `config.message-code`. An adapter that declares `codes` reports only those and core's: another code is a thrown error in your tests (`VITEST`, or `NODE_ENV=test`), so a missing declaration shows up there, and a plain message at the level you gave in production. An adapter with no `codes` is not checked yet.
+The config's `messages` map is checked after the adapters load, so a declared code is valid only while the adapter is installed and in `adapters`; without it, `plain.empty` is `config.message-code`. A build never fails for a missing declaration: it prints the message at the level you gave (with no level there is none to take, and the instance fails). The [conformance suite](test-it.md#get-the-conformance-suite) is what finds one: it fails an adapter that reports a code it does not declare, or a declared code with another level. A message you report as an error is never lowered or switched off, whatever its declaration says.
 
 ## Check its options
 
@@ -212,6 +219,7 @@ import type { EntryValue, File } from "@refractkit/core/adapter";
 
 export const plain = defineAdapter({
   name: "plain",
+  codes: { "plain.empty": { level: "note" } },
   capabilities: { kinds: ["color", "length", "number", "string"], cascade: "tokens" },
   print(model, core, ctx) {
     const text = (v: EntryValue | undefined): string => {
@@ -227,7 +235,7 @@ export const plain = defineAdapter({
       ...t.modes.map((m) => `${t.path} [${combo(m.combo)}] = ${text(m.value)}`),
       ...t.when.map((w) => `${t.path} @${w.condition.min ?? ""}-${w.condition.max ?? ""}${w.combo ? ` [${combo(w.combo)}]` : ""} = ${text(w.value)}`),
     ]);
-    if (lines.length === 0) ctx.report({ code: "plain.empty", path: "colors", level: "note", problem: "the theme has no tokens", fix: "add a token" });
+    if (lines.length === 0) ctx.report({ code: "plain.empty", path: "colors", problem: "the theme has no tokens", fix: "add a token" });
     const path = ctx.brand === undefined ? "tokens.txt" : `brands/${ctx.brand}/tokens.txt`;
     const files: File[] = [{ path, contents: `${lines.join("\n")}\n` }];
     return files;
@@ -277,10 +285,16 @@ error[adapter.failed] adapters[1]: the instance plain failed: ctx.report was giv
 
 ### A code the adapter does not declare
 
-The adapter declares `codes: { "plain.empty": … }` and reports `ctx.report({ code: "plain.other", … })`. Under your tests the report throws, and the instance fails with it; declare the code:
+The adapter reports `ctx.report({ code: "plain.other", … })` and `codes` has no `plain.other`. Your users' builds print the message, and can't set it in `messages`; the [conformance suite](test-it.md#get-the-conformance-suite) fails in your tests. Declare the code:
 
 ```txt
-error[adapter.failed] adapters[1]: the instance plain failed: plain reported the code plain.other, which it does not declare: add it to its codes ({ "plain.other": { level, doc } }); check the instance's options, or report it to the adapter's author
+[codes] - (adapter): plain reports the code plain.other, which it does not declare: add it to the codes of its defineAdapter ({ "plain.other": { level: "note" } })
+```
+
+With no `level` in the report either, there is none to print it at, and the instance fails:
+
+```txt
+error[adapter.failed] adapters[1]: the instance plain failed: ctx.report was given no level for plain.other, which plain does not declare: add it to the adapter's codes, or give a level; check the instance's options, or report it to the adapter's author
 ```
 
 ## Next steps

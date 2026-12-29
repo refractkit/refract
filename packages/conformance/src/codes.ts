@@ -1,0 +1,30 @@
+// M2.1.T2.S1: the message codes an adapter reports against the ones it declares (`codes` of `defineAdapter`). A build prints an undeclared code; this suite, run by the author, is where it is a fault. Both forms use it.
+import { defineAdapter } from "@refractkit/core/adapter";
+import type { AdapterUnderTest } from "./compare.js";
+
+const own = <T>(o: Readonly<Record<string, T>> | undefined, k: string): T | undefined => (o !== undefined && Object.hasOwn(o, k) ? o[k] : undefined);
+
+export interface WatchedReports {
+  /** The adapter to build with: it prints what the given one prints, and every `ctx.report` of its `print` is noted. */
+  adapter: AdapterUnderTest;
+  /** The codes reported so far. */
+  codes(): string[];
+  /** One line per fault, each once: a code in the adapter's own area that it does not declare, a declared code reported with another level. (A code outside its area that core lacks stops the build itself.) */
+  faults(): string[];
+}
+export function watchReports(adapter: AdapterUnderTest): WatchedReports {
+  const codes = new Set<string>();
+  const faults = new Set<string>();
+  const seen = (code: string, level: string | undefined): void => {
+    codes.add(code);
+    if (!code.startsWith(`${adapter.name}.`)) return;
+    const declared = own(adapter.codes, code)?.level;
+    if (declared === undefined) faults.add(`${adapter.name} reports the code ${code}, which it does not declare: add it to the codes of its defineAdapter ({ "${code}": { level: "${level ?? "note"}" } })`);
+    else if (level !== undefined && level !== declared) faults.add(`${adapter.name} reports ${code} with the level ${JSON.stringify(level)}, and declares it as "${declared}": leave level out of ctx.report, or change the declaration`);
+  };
+  return {
+    adapter: defineAdapter({ ...adapter, print: (model, core, ctx) => adapter.print(model, core, { ...ctx, report: (m) => { seen(m.code, m.level); ctx.report(m); } }) }),
+    codes: () => [...codes],
+    faults: () => [...faults],
+  };
+}
