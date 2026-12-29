@@ -66,12 +66,11 @@ These are optional:
 | `options` | the schema the build checks an instance's options with, built with `@refractkit/core/options`; see [below](#rule-spec-options) |
 
 <a id="rule-spec-options"></a>
-Give `options` a schema and the build checks each instance's options against it, as it does for a built-in adapter: a wrong value gets the shape messages, a key the schema does not have gets `config.adapter-option` with the nearest option named, and the build does not print `config.adapter-unchecked`. Build the schema with `@refractkit/core/options`: `obj`, `str`, `num`, `bool`, `lit`, `oneOf`, `arr`, `rec` and `unknown`, with `opt` and `req` for a key. In `obj`, a bare node (`header: str()`) is a **required** key and `opt(str())` an optional one. The node types (`AnyNode`, `ObjNode`, `Prop`) and `Infer<node>`, the TypeScript type of the options, come from `@refractkit/core/options` too (and the types from `@refractkit/core/adapter`). The root must be an `obj`. Both entries are experimental, like the rest of the contract.
+Give `options` a schema and the build checks each instance's options against it, as it does for a built-in adapter: a wrong value gets the shape messages, a key the schema does not have gets `config.adapter-option` with the nearest option named, and the build does not print `config.adapter-unchecked`. Build the schema with `@refractkit/core/options`: `obj`, `str`, `num`, `bool`, `lit`, `oneOf`, `arr`, `rec`, `choice` and `unknown`, with `opt` and `req` for a key. In `obj`, a bare node (`header: str()`) is a **required** key and `opt(str())` an optional one. The node types (`AnyNode`, `ObjNode`, `Prop`) and `Infer<node>`, the TypeScript type of a node, come from `@refractkit/core/options` too (and the types from `@refractkit/core/adapter`). The root must be an `obj`. Both entries are experimental, like the rest of the contract.
 
 ```ts
 import { defineAdapter } from "@refractkit/core/adapter";
 import { obj, oneOf, opt, str } from "@refractkit/core/options";
-import type { Infer } from "@refractkit/core/options";
 
 const options = obj({ header: opt(str()), names: opt(oneOf(["path", "identifier"])) });
 
@@ -80,14 +79,14 @@ export default defineAdapter({
   capabilities: { kinds: ["color"], cascade: "tokens" },
   options,
   print: (model, core, ctx) => {
-    const own = ctx.options as Infer<typeof options>; // { header?: string; names?: "path" | "identifier" }
-    return [{ path: "tokens.txt", contents: own.header ?? "" }];
+    // ctx.options is { header?: string; names?: "path" | "identifier" }, plus core's skip
+    return [{ path: "tokens.txt", contents: ctx.options.header ?? "" }];
   },
 });
 ```
 
 <a id="rule-spec-options-core-keys"></a>
-Core owns these keys of every instance: `use`, `name`, `theme`, `out`, `skip`, `minify`, `banner` and `tokens`. Leave them out of the schema: the build never hands them to it (`skip` is still in `ctx.options`, and core checks what it holds). Any other key, whatever a built-in adapter calls it (`files`, `shadow`, `modes`, `prefix`), is your schema's: core applies none of the built-ins' option shapes to a package adapter. `adapter` and `outDir` are retired 0.1 options and refused on every instance. Without `options` the build notes `config.adapter-unchecked` (once from the config and once from the adapter, "the adapter gave no options schema, so its options are not checked") for any instance that carries a key besides `use`, and an option of yours is read from `ctx.options` as written. `defaults` lists your options' defaults in the manifest either way. An `options` that is not an `obj` schema made with `@refractkit/core/options` fails the instance with a message that names the adapter as the fault.
+Core owns these keys of every instance: `use`, `name`, `theme`, `out`, `skip`, `minify`, `banner` and `tokens`. Leave them out of the schema: the build never hands them to it (`skip` is still in `ctx.options`, typed `readonly string[] | undefined`, and core checks what it holds). Any other key, whatever a built-in adapter calls it (`files`, `shadow`, `modes`, `prefix`), is your schema's: core applies none of the built-ins' option shapes to a package adapter. `adapter` and `outDir` are retired 0.1 options and refused on every instance. Without `options` the build notes `config.adapter-unchecked` (once from the config and once from the adapter, "the adapter gave no options schema, so its options are not checked") for any instance that carries a key besides `use`, and an option of yours is read from `ctx.options` as written. `defaults` lists your options' defaults in the manifest either way. An `options` that is not an `obj` schema made with `@refractkit/core/options` fails the instance with a message that names the adapter as the fault.
 
 An adapter that declares them shows them in `manifest.json`: [`exports`, `defaults` and `contract` in the `outputs` entry](../every-build.md#rule-manifest-outputs-example). `floor(files)` returns `{ chrome, safari, firefox, by, features }` (the lowest version of each browser, the feature that sets it and every feature found), and the build summary prints it as the CSS adapter's does; a `floor` that throws or returns a bad shape gives the warning `build.floor-failed` and the summary has no floor line.
 

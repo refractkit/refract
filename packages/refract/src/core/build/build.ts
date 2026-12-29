@@ -1134,7 +1134,13 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       const supplied = suppliedBy(s, use);
       if (s.options.instances !== undefined && !s.options.instances.includes(instance.name)) {
         // not run (`--only`): the manifest still lists it, from core's own reading of `exports` and `defaults`; only its `contract` needs a print, so an unrun instance has none (Q961)
-        if (isDefined(supplied))
+        // its options are checked as a run instance's are, before its hooks read them (the hooks' `ctx.options` is typed from the schema): a bad option is said as `config.adapter-option`, and the hooks are not called
+        const wrong = isDefined(supplied) && supplied.options !== undefined && optionsProblem(supplied) === undefined ? adapterOptionIssues(supplied, instance, at) : [];
+        for (const m of wrong) {
+          order.set(m, i);
+          found.push(m);
+        }
+        if (isDefined(supplied) && !wrong.some(isError))
           try {
             printedBy[instance.name] = printedOf(supplied, instance, s.model!, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems)), unrunCtx(instance, theme, config, s.model!, s.brandModels.map((b) => b.name)), false);
           } catch (e) {

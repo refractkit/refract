@@ -3,7 +3,7 @@
 // here, the rest are types, so the `./adapter` entry stays small. Tier 2 (rules: `compose`, `contexts`, `resolve`, `renderPart`) comes with M1.T5.
 import type { ColourValue } from "../colour/convert.js";
 import type { Message } from "../messages/message.js";
-import type { AnyNode, Infer } from "../schema/builder.js";
+import type { ObjNode } from "../schema/builder.js";
 import type { Condition, Expr, Rule, Source, ThemeModel, TypedValue, Varying, VaryingLeaf } from "../model/types.js";
 import type { PartContext, PartEntry, Resolved } from "../query/resolve.js";
 import type { ColourCheck } from "../query/checks.js";
@@ -161,8 +161,8 @@ export interface PrintContext<Opts = Readonly<Record<string, unknown>>> {
   /** The folder the instance's files go under (the theme's own plus the instance's `out`). */
   out: string;
   /**
-   * The instance's options as written in the config. Typed from the adapter's `options` schema when `defineAdapter` is given one (`Infer` of it), else a plain record.
-   * `skip` is the instance option core reads for every adapter (the kinds, conditions or features left out); it is checked by core, never by the adapter's schema, and is not in the typed shape.
+   * The instance's options as written in the config. Typed from the adapter's `options` schema when `defineAdapter` is given one (the schema's type, plus `skip`), else a plain record.
+   * `skip` is the instance option core reads for every adapter (the kinds, conditions or features left out); core checks it, never the adapter's schema.
    */
   options: Opts;
   /**
@@ -304,10 +304,13 @@ export interface NameOptionsOf {
   namespaces?: Readonly<Record<string, string>>;
 }
 
-/** The type of `ctx.options` for an adapter whose options schema is `O`: what the schema accepts, else a plain record. */
-export type OptionsOf<O> = O extends AnyNode ? Infer<O> : Readonly<Record<string, unknown>>;
+/**
+ * The type of `ctx.options` for an adapter whose options schema is `O`: what the schema accepts, with core's own `skip`, else a plain record (no schema, or a schema held as the wide
+ * `ObjNode | undefined`). Not distributive: a union gives the record.
+ */
+type OptionsOf<O> = [O] extends [ObjNode<infer T>] ? (unknown extends T ? Readonly<Record<string, unknown>> : T & { readonly skip?: readonly string[] }) : Readonly<Record<string, unknown>>;
 
-export interface AdapterSpec<O extends AnyNode | undefined = AnyNode | undefined> {
+export interface AdapterSpec<O extends ObjNode | undefined = ObjNode | undefined> {
   /** The adapter's short name (the instance's default subpath). */
   name: string;
   capabilities: Capabilities;
@@ -354,7 +357,7 @@ export interface AdapterFloor {
 }
 
 /** What `defineAdapter` returns, and what `build()` runs. */
-export interface Adapter<O extends AnyNode | undefined = AnyNode | undefined> extends AdapterSpec<O> {
+export interface Adapter<O extends ObjNode | undefined = ObjNode | undefined> extends AdapterSpec<O> {
   readonly [ADAPTER]: true;
 }
 export type { Message };
@@ -373,7 +376,7 @@ const bad = (what: string, fix: string): never => {
  * Checks the spec once and returns the adapter `build()` runs. It throws on a spec that can't print: a missing name, kinds or `print`, an unknown cascade, or a tier-2 key
  * with `cascade: "tokens"` (a token adapter prints no rules).
  */
-export function defineAdapter<const O extends AnyNode | undefined = undefined>(spec: AdapterSpec<O>): Adapter<O> {
+export function defineAdapter<O extends ObjNode | undefined = undefined>(spec: AdapterSpec<O>): Adapter<O> {
   const c = spec?.capabilities;
   if (typeof spec?.name !== "string" || spec.name === "") bad("name is missing", 'give it a short name, e.g. name: "toy"');
   if (typeof spec.print !== "function") bad(`${spec.name} has no print`, "write print(model, core, ctx) returning [{ path, contents }]");

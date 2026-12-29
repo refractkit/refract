@@ -65,8 +65,15 @@ describe("a package adapter's options schema through the command line", () => {
     expect(checked.text).toContain("config.adapter-option");
     expect(checked.code).not.toBe(0);
   });
-  it("--only <other> leaves an instance it does not run unchecked, as before", async () => {
+  it("--only <other>: an instance it leaves out has its options checked before its hooks run, and a bad one is config.adapter-option, not adapter.failed", async () => {
     const dir = project([{ use: "./mine.mjs", name: "mine", hedaer: "x" }, { use: "./plain.mjs", name: "plain" }]);
+    const r = await run(dir, "--only", "plain");
+    expect(r.text).toMatch(/refract\.config\.json[^\n]*error\[config\.adapter-option\][^\n]*mine takes no option "hedaer"[^\n]*did you mean "header"/);
+    expect(r.text).not.toContain("adapter.failed");
+    expect(r.code).not.toBe(0);
+  });
+  it("--only <other>: an unrun instance with good options is not reported", async () => {
+    const dir = project([{ use: "./mine.mjs", name: "mine", header: "x" }, { use: "./plain.mjs", name: "plain" }]);
     const r = await run(dir, "--only", "plain");
     expect(r.text).not.toContain("config.adapter-option");
     expect(r.code).toBe(0);

@@ -88,7 +88,10 @@ describe("choice from @refractkit/core/options", () => {
     const a = adapter(obj({ pick: opt(either) }));
     expect(lines(await run({ pick: "a" }, a))).toEqual([]);
     expect(lines(await run({ pick: { n: 1 } }, a))).toEqual([]);
-    expect(lines(await run({ pick: 3 }, a)).length).toBe(1);
-    expect(lines(await run({ pick: "c" }, a)).length).toBe(1);
+    const bad = (await run({ pick: 3 }, a)).messages.filter((m) => m.level === "error");
+    expect(bad).toHaveLength(1);
+    expect(bad[0]).toMatchObject({ code: "shape.no-branch", path: "adapters[0].pick" });
+    expect(bad[0]!.problem).toContain("a name or an object");
+    expect(lines(await run({ pick: "c" }, a))).toEqual(["error[shape.wrong-form] adapters[0].pick"]);
   });
 });

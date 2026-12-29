@@ -4,14 +4,14 @@
 //   import { defineAdapter } from "@refractkit/core/adapter";
 //   import { obj, oneOf, opt, str } from "@refractkit/core/options";
 //   const options = obj({ names: opt(oneOf(["path", "identifier"])), header: opt(str()) });   // a bare node (`header: str()`) is a required key
-//   defineAdapter({ name: "mine", capabilities, options, print });                            // ctx.options as Infer<typeof options>
+//   defineAdapter({ name: "mine", capabilities, options, print });                            // ctx.options is typed from the schema, no cast
 //
 // @experimental Until M2.1: a change ships in a 0.2.x patch with a changelog note.
 import { arr as arrNode, bool, lit as litNode, num as numNode, obj as objNode, oneOf as oneOfNode, opt, rec as recNode, choice as choiceNode, req as reqNode, str as strNode, unknown } from "./core/schema/builder.js";
-import type { AnyNode, ArrNode, BoolNode, Case, ChoiceNode, ChoiceOptions, Infer, LitNode, NumNode, ObjNode, OneOfNode, Prop, StrNode, UnknownNode } from "./core/schema/builder.js";
+import type { AnyNode, ArrNode, BoolNode, ChoiceNode, Infer, LitNode, NumNode, ObjNode, OneOfNode, Prop, StrNode, UnknownNode } from "./core/schema/builder.js";
 
 /** The node types an options schema is made of, and the type a node accepts. @experimental */
-export type { AnyNode, ArrNode, BoolNode, Case, ChoiceNode, ChoiceOptions, Infer, LitNode, NumNode, ObjNode, OneOfNode, Prop, StrNode, UnknownNode };
+export type { AnyNode, ArrNode, BoolNode, ChoiceNode, Infer, LitNode, NumNode, ObjNode, OneOfNode, Prop, StrNode, UnknownNode };
 
 /** A string; `pattern` limits its form. @experimental */
 export const str: (o?: { pattern?: RegExp; what?: string }) => StrNode = strNode;
@@ -25,8 +25,10 @@ export { unknown };
 export const lit: <const V extends string | number | boolean>(value: V) => LitNode<V> = litNode;
 /** One of a list of strings or numbers. @experimental */
 export const oneOf: <const V extends string | number>(values: readonly V[]) => OneOfNode<V> = oneOfNode;
-/** An ordered table of [test, node]: the first test that holds names the branch; none holds is one issue. @experimental */
-export const choice: <const C extends readonly Case[]>(cases: C, o?: ChoiceOptions) => ChoiceNode<Infer<C[number][1]>> = choiceNode;
+/** The tests of a `choice` case: the value's JSON type, or an object that has one of the keys (`only`: and no other). @experimental */
+export type ChoiceTest = { type: "string" | "number" | "boolean" | "object" | "array" | "null" } | { has: readonly string[]; only?: true };
+/** An ordered table of [test, node]: the first test that holds names the branch; none holds is one issue with `expect` (what was expected). @experimental */
+export const choice: <const C extends readonly (readonly [ChoiceTest, AnyNode])[]>(cases: C, o?: { expect?: string }) => ChoiceNode<Infer<C[number][1]>> = choiceNode;
 /** A list whose items are `item`. @experimental */
 export const arr: <N extends AnyNode>(item: N) => ArrNode<Infer<N>> = arrNode;
 /** An object with the keys written: a bare node is a required key, `opt(node)` an optional one, and a key not written is an error naming the nearest. @experimental */
