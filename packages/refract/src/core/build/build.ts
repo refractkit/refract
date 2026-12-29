@@ -65,6 +65,8 @@ import { checkComponentOutputNames, checkTokenVariableNames } from "../model/out
 import { checkLocalVarNames, checkPrintedNames, padNames, tokenNames, toggleNames, runChecks, runStructures, runTokens } from "./hooks.js";
 import { rawThemeOf } from "../grammar/top.js";
 import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
+import { catalogueData } from "../catalogue-data.js";
+import { utilityNames } from "../names/utility.js";
 import { applyIndex, kindReads } from "../apply.js";
 import type { ApplyEnv } from "../apply.js";
 import { expandApply, remapApply } from "../model/apply-expand.js";
@@ -957,7 +959,12 @@ const valuesStage: StageFn = (s) => {
 const rulesStage: StageFn = (s) => {
   const found: Message[] = [];
   const t = s.merged!;
-  if (t["utilities"] === true || (isPlain(t["utilities"]) && Object.keys(t["utilities"]).length > 0)) found.push(notYetKey(NOT_YET_KEYS["utilities"]!, "utilities"));
+  if (t["utilities"] === true || (isPlain(t["utilities"]) && Object.keys(t["utilities"]).length > 0)) {
+    found.push(notYetKey(NOT_YET_KEYS["utilities"]!, "utilities"));
+    // two classes with one name are an error naming both (ADR 0007 decision 4, Q420), whichever adapters run: nothing is renamed
+    const named = utilityNames(t["utilities"], catalogueData(s.grammars.subsystems), (s.tokens ?? []).map((x) => x.path), { prefix: s.config?.prefix ?? "" });
+    for (const c of named.clashes) found.push(msg("name.clash", t["utilities"] === true ? "utilities" : `utilities.${c.second.family}`, c.problem, c.fix));
+  }
   // one warning per preset: its states and members are not in the context's vocabulary yet, so a rule that reads one is not printed (Q949)
   if (isPlain(t["presets"]))
     for (const name of Object.keys(t["presets"]))
