@@ -1,65 +1,93 @@
-// Breakpoint names 0.2 keeps (core `BREAKPOINT_NAMES`: the styled-components output writes each breakpoint as `media.<name>`, beside its own `media.up`, `media.down`, ...). A 0.1 theme that
-// names one gets it renamed `<name>-bp` (`-bp2`, `-bp3` when that name is taken too, compared in kebab form), in `breakpoints`, in every `breakpoint:` entry and in a container's `maxWidth`,
-// with one report line per rename. (An axis named `unlayered` is drafted as `unlayered-variant` by the axes pass: `RESERVED` in axes.ts.)
+// Component and part names 0.2 keeps for the SCSS and styled-components outputs (core `reservedComponentName`: a component named `mode`, a part that makes `media-up`, a name that exports as `GlobalStyle`). The
+// written 0.2 theme gets them renamed (a component `<name>-ui`, a part `<name>-part`, `-ui2` / `-part2` when that is taken, compared in kebab form), with one report line each; every reference the 0.2 grammar
+// has to a component or part follows (`part:` in a `within` or `has` read, an axis's `part` and `$part`, an `instance:`), and a string that still names the old name is listed, never dropped.
+// (An axis named like a reserved word, `unlayered`, `forwardedAs` or `css`, is drafted with `-variant` added by the axes pass: `RESERVED` in axes.ts. A token cannot print a reserved SCSS variable
+// name under any slot the grammar has, so no token is renamed.)
 import { kebab } from "@refractkit/core/adapter";
-import { BREAKPOINT_NAMES } from "@refractkit/core/query";
+import { reservedComponentName } from "@refractkit/core/query";
 import { isObj } from "./path.js";
-import type { Dict } from "./types.js";
+import type { Dict, ReportItem } from "./types.js";
 
-const hit = (n: string): boolean => (BREAKPOINT_NAMES as readonly string[]).includes(kebab(n));
+const FOLLOWED = new Set(["part", "$part", "instance"]);
 
-export interface Renamed {
-  /** old (0.1) name -> new name. */
-  renamed: Map<string, string>;
-  /** The old names the theme's `breakpoints` key declares (the others are only referenced). */
-  declared: Set<string>;
-}
-
-/** The theme with its reserved breakpoint names renamed, and what was renamed; the theme itself when none is reserved. */
-export function renameReservedBreakpoints(old: Dict): { theme: Dict } & Renamed {
-  const renamed = new Map<string, string>();
-  const own = isObj(old["breakpoints"]) ? Object.keys(old["breakpoints"] as Dict) : [];
-  const declared = new Set<string>();
-  const names = new Set<string>(own);
-  const container = isObj(old["layout"]) && isObj((old["layout"] as Dict)["container"]) ? ((old["layout"] as Dict)["container"] as Dict) : undefined;
-  const scan = (n: unknown, inContainer: boolean): void => {
-    if (Array.isArray(n)) n.forEach((x) => scan(x, inContainer));
-    else if (isObj(n))
-      for (const [k, v] of Object.entries(n)) {
-        if (k === "breakpoint" && typeof v === "string") names.add(v);
-        else if (inContainer && k === "maxWidth" && typeof v === "string" && hit(v)) names.add(v);
-        else scan(v, inContainer);
-      }
+/** The 0.2 theme with its reserved component and part names renamed (in place on a copy of `components`), and the report lines. */
+export function renameReservedComponents(theme: Dict, add: (i: ReportItem) => void): void {
+  const comps = theme["components"];
+  if (!isObj(comps)) return;
+  const compNames = Object.keys(comps).filter((k) => k !== "mixins" && isObj(comps[k]));
+  const taken = new Set(compNames.map(kebab));
+  const free = (name: string, suffix: string, used: Set<string>): string => {
+    let to = `${name}-${suffix}`;
+    for (let i = 2; used.has(kebab(to)); i++) to = `${name}-${suffix}${i}`;
+    used.add(kebab(to));
+    return to;
   };
-  scan(old, false);
-  if (container !== undefined) scan(container, true);
-  const taken = new Set([...names].map(kebab));
-  for (const n of names) {
-    if (!hit(n)) continue;
-    let to = `${n}-bp`;
-    for (let i = 2; taken.has(kebab(to)); i++) to = `${n}-bp${i}`;
-    taken.add(kebab(to));
-    renamed.set(n, to);
-    if (own.includes(n)) declared.add(n);
+  // 1. which names are reserved: a component is judged by its own name, a part by the (new) component name beside it
+  const compMap = new Map<string, string>();
+  const partMaps = new Map<string, Map<string, string>>(); // by the OLD component name
+  for (const c of compNames) if (reservedComponentName(c).length > 0) compMap.set(c, free(c, "ui", taken));
+  for (const c of compNames) {
+    const node = comps[c] as Dict;
+    const parts = isObj(node["parts"]) ? Object.keys(node["parts"] as Dict).filter((k) => k !== "root") : [];
+    const used = new Set(Object.keys(isObj(node["parts"]) ? (node["parts"] as Dict) : {}).map(kebab));
+    for (const p of parts)
+      if (reservedComponentName(compMap.get(c) ?? c, p).length > 0) (partMaps.get(c) ?? partMaps.set(c, new Map()).get(c)!).set(p, free(p, "part", used));
   }
-  if (renamed.size === 0) return { theme: old, renamed, declared };
-  return { theme: rewriteTheme(old, renamed), renamed, declared };
-}
-
-/** The rewrite, with the places named: top-level `breakpoints` keys, `layout.container` (maxWidth anywhere below it), and every `breakpoint:` string. */
-function rewriteTheme(old: Dict, renamed: Map<string, string>): Dict {
-  const go = (n: unknown, path: readonly string[]): unknown => {
-    if (Array.isArray(n)) return n.map((x) => go(x, path));
+  if (compMap.size === 0 && partMaps.size === 0) return;
+  // 2. the rewrite: keys of `components` and of each `parts`, and the strings that name them
+  const part = (owner: string, p: string): string => partMaps.get(owner)?.get(p) ?? p;
+  const ref = (v: string, owner: string, key: string): string => {
+    const dot = v.indexOf(".");
+    if (dot > 0) {
+      const c = v.slice(0, dot);
+      return `${compMap.get(c) ?? c}.${part(c, v.slice(dot + 1))}`;
+    }
+    return key === "instance" ? (compMap.get(v) ?? v) : part(owner, v);
+  };
+  const walk = (n: unknown, owner: string): unknown => {
+    if (Array.isArray(n)) return n.map((x) => walk(x, owner));
     if (!isObj(n)) return n;
     const out: Dict = {};
-    const inBps = path.length === 1 && path[0] === "breakpoints";
-    const inContainer = path[0] === "layout" && path[1] === "container";
     for (const [k, v] of Object.entries(n)) {
-      const key = inBps && renamed.has(k) ? renamed.get(k)! : k;
-      const swap = typeof v === "string" && renamed.has(v) && (k === "breakpoint" || (inContainer && k === "maxWidth"));
-      Object.defineProperty(out, key, { value: swap ? renamed.get(v as string) : go(v, [...path, k]), enumerable: true, writable: true, configurable: true });
+      const val = FOLLOWED.has(k) && typeof v === "string" ? ref(v, owner, k) : walk(v, owner);
+      Object.defineProperty(out, k, { value: val, enumerable: true, writable: true, configurable: true });
     }
     return out;
   };
-  return go(old, []) as Dict;
+  const written: Dict = {};
+  for (const [c, node] of Object.entries(comps)) {
+    if (c === "mixins" || !isObj(node)) {
+      Object.defineProperty(written, c, { value: node, enumerable: true, writable: true, configurable: true });
+      continue;
+    }
+    const body = walk(node, c) as Dict;
+    if (isObj(body["parts"]) && partMaps.has(c)) {
+      const renamedParts: Dict = {};
+      for (const [k, v] of Object.entries(body["parts"] as Dict)) Object.defineProperty(renamedParts, part(c, k), { value: v, enumerable: true, writable: true, configurable: true });
+      Object.defineProperty(body, "parts", { value: renamedParts, enumerable: true, writable: true, configurable: true });
+    }
+    Object.defineProperty(written, compMap.get(c) ?? c, { value: body, enumerable: true, writable: true, configurable: true });
+  }
+  theme["components"] = written;
+  // 3. the report: one line for each rename, and what could not be followed (a string anywhere in the theme that still names an old component)
+  const leftovers = (names: Set<string>): string[] => {
+    const found: string[] = [];
+    const scan = (n: unknown, path: string): void => {
+      if (typeof n === "string") {
+        if (names.has(n) && !path.startsWith("components.")) found.push(path);
+      } else if (Array.isArray(n)) n.forEach((x, i) => scan(x, `${path}[${i}]`));
+      else if (isObj(n)) for (const [k, v] of Object.entries(n)) scan(v, path === "" ? k : `${path}.${k}`);
+    };
+    scan(theme, "");
+    return found;
+  };
+  const left = leftovers(new Set(compMap.keys()));
+  const why = "the SCSS and styled-components outputs spell names of their own, so 0.2 refuses the ones they would meet in every build";
+  for (const [from, to] of compMap)
+    add({ kind: "check", path: `components.${to}`, source: {}, what: `the component ${JSON.stringify(from)} is renamed ${JSON.stringify(to)}, and the part references that name it follow (${why}: ${reservedComponentName(from).map(([, s]) => s).join(", ")})`, fix: `keep ${JSON.stringify(to)}, or rename it to a name of your own; the class and the attributes change with it, so markup and call sites that spell ${JSON.stringify(from)} are not in the theme`, entries: left });
+  for (const [owner, m] of partMaps)
+    for (const [from, to] of m) {
+      const c = compMap.get(owner) ?? owner;
+      add({ kind: "check", path: `components.${c}.parts.${to}`, source: {}, what: `the part ${JSON.stringify(from)} of ${JSON.stringify(owner)} is renamed ${JSON.stringify(to)}, and the part references that name it follow (${why}: ${reservedComponentName(c, from).map(([, s]) => s).join(", ")})`, fix: `keep ${JSON.stringify(to)}, or rename it to a name of your own; markup that spells the old class is not in the theme`, entries: [] });
+    }
 }

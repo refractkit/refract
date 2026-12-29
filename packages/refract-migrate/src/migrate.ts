@@ -2,7 +2,7 @@
 // (ADR 0009 decision 5: a one-shot data transform, not syntax-preserving). It touches no file: the CLI loads, checks and writes.
 import { componentsOf, draftAxes } from "./axes.js";
 import { deriveAxes } from "./parent-axes.js";
-import { renameReservedBreakpoints } from "./output-names.js";
+import { renameReservedComponents } from "./output-names.js";
 import { PASSES } from "./passes/index.js";
 import { clone, formatPath, isObj } from "./path.js";
 import { orderItems, renderReport } from "./report.js";
@@ -102,22 +102,10 @@ const LAST = /(?:\.[A-Za-z0-9_-]+|\[(?:\d+|"(?:[^"\\]|\\.)*")\])$/;
 export function migrateWith(passes: readonly Pass[], raw01: unknown, options: MigrateOptions = {}): MigrateResult {
   if (!isObj(raw01)) throw new MigrateUsageError("the 0.1 theme must be an object of its subsystems", "pass the raw theme itself (colors, typography, layout, ...), not an array or a value");
   if (Object.prototype.hasOwnProperty.call(raw01, "format")) throw new MigrateUsageError("this theme has a format key: it is not a 0.1 theme", "refract migrate reads 0.1 themes, which have no format; a 0.2 theme needs no migration");
-  const { theme: old, renamed: renamedBreakpoints, declared: declaredBreakpoints } = renameReservedBreakpoints(raw01);
+  const old = raw01;
   for (let i = 1; i < passes.length; i++) if (passes[i - 1]!.finishing === true && passes[i]!.finishing !== true) throw new Error(`the pass ${passes[i]!.name} runs after the finishing pass ${passes[i - 1]!.name}: a finishing pass comes last`);
   const next: Dict = {};
   const items: ReportItem[] = [];
-  for (const [from, to] of renamedBreakpoints) {
-    const why = "the styled-components output writes each breakpoint as media.<name>, beside its own media.up, media.down, media.between, media.only and media.widths, so 0.2 refuses these names in every build";
-    const declared = declaredBreakpoints.has(from);
-    items.push({
-      kind: "check",
-      path: declared ? `breakpoints.${to}` : "breakpoints",
-      source: {},
-      what: declared ? `the breakpoint ${JSON.stringify(from)} is renamed ${JSON.stringify(to)}, in breakpoints and in every breakpoint entry and container maxWidth that names it (${why})` : `the theme names the breakpoint ${JSON.stringify(from)} without declaring it; the entries that name it now name ${JSON.stringify(to)} (${why})`,
-      fix: `keep ${JSON.stringify(to)}, or rename it to a name of your own (tablet, md); call sites that spell ${JSON.stringify(from)} in code are not in the theme`,
-      entries: [],
-    });
-  }
   const colours: ColourChange[] = [];
   const rewrites: Record<string, number> = {};
   const dropped: Dropped[] = [];
@@ -156,7 +144,7 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
   for (const [name, entry] of Object.entries(options.axes ?? {})) if (!(name in axes)) axes[name] = entry;
 
   const winners: WinnerPlan[] = [];
-  const utilityNames: UtilityNames = { states: {}, breakpoints: [], containers: {}, classes: 0, exact: true, ...(renamedBreakpoints.size > 0 && { breakpointRenames: Object.fromEntries(renamedBreakpoints) }) };
+  const utilityNames: UtilityNames = { states: {}, breakpoints: [], containers: {}, classes: 0, exact: true };
   const axisClasses: AxisClass[] = [];
   const ctx: Ctx = {
     old,
@@ -281,6 +269,9 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     for (const j of Object.keys(now)) if (!Object.prototype.hasOwnProperty.call(sorted, j)) Object.defineProperty(sorted, j, { value: now[j], enumerable: true, writable: true, configurable: true });
     put(k, sorted);
   }
+
+  // a component or part named like a name the SCSS or styled-components output spells itself is renamed, with a report line (step 104)
+  renameReservedComponents(ordered, (i) => items.push(i));
 
   // 0.1's colour utility classes read the named tones 0.2 does not write: those classes are lost, and the report says so (step 222b)
   const colourUtils = isObj(old["utilities"]) && isObj((old["utilities"] as Dict)["colors"]) ? ((old["utilities"] as Dict)["colors"] as Dict) : (old["utilities"] as Dict | undefined)?.["colors"] === true ? {} : undefined;
