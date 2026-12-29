@@ -53,8 +53,8 @@ export const checksReport = (model: ThemeModel) => report(own(model));
 export const checksOf = (model: ThemeModel, part: string, list?: readonly PartContext[]) => checksMod.checksOf(own(model), part, list);
 /** A token for a tool: kind, source, value per mode combination, what it reads and what reads it. */
 export const tokenInfo = (model: ThemeModel, path: string) => lib.tokenInfo(own(model), path);
-/** The value of a token under a mode combination (other modes at their defaults); undefined where it cannot be known. */
-export const valueAt = (model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>) => read(own(model), path, modes);
+/** The value of a token under a mode combination (other modes at their defaults), and with `width` at that viewport width in px (its `at` entries and what it reads); undefined where it cannot be known. */
+export const valueAt = (model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>, o?: { width?: number }) => read(own(model), path, modes, o?.width);
 /** Every token path of the model, in model order. */
 export const tokenPaths = (model: ThemeModel): string[] => own(model).tokens.map((t) => t.path);
 /** The tokens that read a token directly. */

@@ -13,7 +13,8 @@ import { message } from "../messages/make.js";
 
 import type { Message } from "../messages/index.js";
 import { BRAND_MODE } from "../model/brand-name.js";
-import type { Cell, Computed, Context, Expr, Form, Override, Read, Token } from "../model/types.js";
+import type { Cell, Computed, Context, Expr, Form, Override, Range, Read, Token } from "../model/types.js";
+import { rangePx } from "../model/range-px.js";
 
 /** One theme or brand: its full token set and its context. `scope` is "" for the theme and `brands.<name>` for a brand. */
 export interface Layer {
@@ -25,7 +26,10 @@ export interface Layer {
 type V = FnValue;
 type Mode = string | boolean;
 type Combo = Readonly<Record<string, Mode>>;
-type At = (path: string, modes?: Combo) => Computed | undefined;
+type At = (path: string, modes?: Combo, width?: number) => Computed | undefined;
+/** The viewport width (px) a value is read at, carried in a combination under a key no mode can have: what reads a width entry follows its references at the same width. */
+const W = "\0width";
+const withWidth = (c: Combo, px: number): Combo => ({ ...c, [W]: px }) as unknown as Combo;
 type Derive = Extract<Expr, { kind: "derive" }>;
 export const MAX_ALTERNATIVES = 64;
 /** The worst block of a token's alternatives: for each mode it varies with, the product of the value counts of the other modes it depends on; `n` 0 when it depends on none. The size report reads the same figure. */
@@ -86,15 +90,20 @@ interface Node {
   where: Map<string, Set<string>>;
 }
 
-/** The entry that applies under a combination: the most mode keys among those whose modes all hold (a width or container entry is not a mode value); index -1 and no override is the base. */
-export function pickOverride(t: Token, at: (mode: string) => Mode | undefined): { index: number; override?: Override } {
+/**
+ * The entry that applies under a combination (the winner order of `Override`): the most mode keys among those whose modes all hold, then the narrower width; index -1 and no override is the base.
+ * A width entry holds only when `width` is given (`px` in its range, min inclusive, max exclusive; `range` gives an `at` in px); a container entry never does (no container is in a token's context).
+ */
+export function pickOverride(t: Token, at: (mode: string) => Mode | undefined, width?: { px: number; range: (at: Range) => readonly [number, number] | undefined }): { index: number; override?: Override } {
   let best: { index: number; override?: Override } = { index: -1 };
-  let width = 0;
+  let keys = -1, lo = 0, hi = Infinity;
   t.overrides.forEach((o, index) => {
     const c = o.condition;
-    const keys = Object.entries(c.mode ?? {});
-    if (c.at !== undefined || c.container !== undefined || keys.length <= width || !keys.every(([m, v]) => at(m) === v)) return;
-    width = keys.length;
+    const k = Object.entries(c.mode ?? {});
+    const r = c.at === undefined ? ([0, Infinity] as const) : width?.range(c.at);
+    if (c.container !== undefined || r === undefined || (c.at !== undefined && !(width!.px >= r[0] && width!.px < r[1])) || !k.every(([m, v]) => at(m) === v)) return;
+    if (k.length < keys || (k.length === keys && !(r[0] > lo || (r[0] === lo && r[1] < hi)))) return;
+    [keys, lo, hi] = [k.length, r[0], r[1]];
     best = { index, override: o };
   });
   return best;
@@ -137,6 +146,8 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
   };
   const open = layers.map((_, li) => flag(li, (t) => exprsOf(t).some(isOpen)));
   const live = layers.map((_, li) => flag(li, (t) => t.live === true));
+  /** A token whose value can change with the width: a width entry of its own or in what it reads. */
+  const wide = layers.map((_, li) => flag(li, (t) => t.overrides.some((o) => o.condition.at !== undefined)));
   const unknown = (li: number, e: Expr): boolean => isOpen(e) || refsOf(e).some(open[li]!);
 
   // ---- the form of an expression (the table of ADR 0008 decision 3)
@@ -269,10 +280,14 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
     const at = (combo: Combo, m: string): Mode | undefined => combo[m] ?? defOf(li, m);
     const memo = new Map<string, V | null>();
     const busy = new Set<string>();
-    const keyOf = (path: string, combo: Combo): string => `${quietAt(combo) ? "q|" : ""}${path}|${(vary.get(path) ?? []).map((m) => String(at(combo, m))).join(",")}`;
+    const keyOf = (path: string, combo: Combo): string => `${quietAt(combo) ? "q|" : ""}${path}|${(vary.get(path) ?? []).map((m) => String(at(combo, m))).join(",")}${combo[W] !== undefined && wide[li]!(path) ? `@${String(combo[W])}` : ""}`;
+    const range = (r: Range) => rangePx(r, layer.context);
+    /** An entry's combination with the width it holds at (its lower edge) when it has one: the value of a width entry follows its references there. */
+    const within = (o: Override, c: Combo): Combo => (o.condition.at === undefined ? c : withWidth(c, range(o.condition.at)?.[0] ?? 0));
 
     const pick = (t: Token, combo: Combo): { index: number; value: Expr; source: string } => {
-      const { index, override } = pickOverride(t, (m) => at(combo, m));
+      const px = combo[W] as unknown;
+      const { index, override } = pickOverride(t, (m) => at(combo, m), typeof px === "number" ? { px, range } : undefined);
       return override === undefined ? { index, value: t.value, source: t.source ?? t.path } : { index, value: override.value, source: override.source };
     };
 
@@ -389,7 +404,7 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       return r.value;
     }
 
-    ats.push((path, modes = {}) => computedOf(val(path, modes)));
+    ats.push((path, modes = {}, width) => computedOf(val(path, width === undefined ? modes : withWidth(modes, width))));
     queries.push({ mapped, cells, data, ends, live: live[li]!, ...(li > 0 && { theme: queries[0]! }) });
     return layer.tokens.map((t): Token => {
       const modes = dep.get(t.path) ?? [];
@@ -398,13 +413,13 @@ export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize
       const holds = (o: Override) => (c: Combo): boolean => Object.entries(o.condition.mode ?? {}).every(([m, v]) => at(c, m) === v);
       const cell = (c: Combo, v: Computed | undefined): Cell => ({ modes: c, ...(v && { computed: v }) });
       const overrides = t.overrides.map((o): Override => {
-        const computed = computedOf(evaluate(t, o.value, { ...o.condition.mode }, o.source));
+        const computed = computedOf(evaluate(t, o.value, within(o, { ...o.condition.mode }), o.source));
         const f = formOf(li, t, o.value);
         const wide = o.condition.at !== undefined || o.condition.container !== undefined;
         return {
           ...o,
           ...(computed && { computed }),
-          ...(wide && combos.length > 0 && { cells: combos.filter(holds(o)).map((c) => cell(c, computedOf(evaluate(t, o.value, c, o.source)))) }),
+          ...(wide && combos.length > 0 && { cells: combos.filter(holds(o)).map((c) => cell(c, computedOf(evaluate(t, o.value, within(o, c), o.source)))) }),
           ...(JSON.stringify(f) !== JSON.stringify(form) && { form: f }),
         };
       });

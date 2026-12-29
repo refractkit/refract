@@ -86,6 +86,12 @@ export interface WhenValue {
   derivation?: Expr;
   print?: "resolved" | "expression";
   fields?: Readonly<Record<string, "resolved" | "expression">>;
+  /**
+   * Present when the entry is not one of the token's own but the width of a token it reads (`via`, the path of the token that has the `at` entry): the token's value at that width. An output that prints
+   * the token as a live reference (CSS `var()`) needs no rule for it; an output that prints values does.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  via?: string;
 }
 
 /** One token as `core.values()` gives it (the model's raw token fields are core's). */
@@ -96,6 +102,7 @@ export interface ValueEntry {
   value?: EntryValue;
   /** One per combination of the modes the value depends on (`dep`), never the full product; `combo` names only those modes. */
   modes: readonly ModeValue[];
+  /** Its width (and container) entries, each with its value at its width (what it reads, read there); then the widths of the tokens it reads that it has no entry of its own for (`via`). */
   when: readonly WhenValue[];
   /** The referenced path when the token is a plain reference: the adapter prints alias or resolved by its format. */
   alias?: string;
@@ -228,8 +235,8 @@ export type Visitor = (node: Expr) => boolean | void;
 /** What core gives an adapter (tier 1). Helpers come through here only: the build passes the copy of core that built the model. */
 export interface Core {
   values(model: ThemeModel): ValueEntry[];
-  /** A token's value in any mode combination (the others at their defaults). Throws on a model the build did not make. */
-  valueAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>): EntryValue | undefined;
+  /** A token's value in any mode combination (the others at their defaults); with `width` (px), at that viewport width (its `at` entries, min inclusive and max exclusive, and what it reads there). Throws on a model the build did not make. */
+  valueAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>, options?: { width?: number }): EntryValue | undefined;
   /** A token's entry under any combination of modes (the others at their defaults): the value there, and the form, derivation and fields of the entry that applies (the most mode keys among those whose modes hold). Throws on a model the build did not make. */
   entryAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>): ValueEntry | undefined;
   /** The leaf of a part rule's `Varying` under a full mode combination: a value, the variable it falls back to, or unlisted. @experimental */

@@ -179,11 +179,11 @@ function spellOf(core: Core, v: unknown, property: string): string | undefined {
   return undefined;
 }
 interface Field { kind: string; value?: unknown; path?: string }
-/** A shadow: `[inset] offsetX offsetY blur spread color` per layer, joined with `, `; each field a literal or a reference read under `modes`. Undefined when a field cannot be read. */
-function spellShadow(model: ThemeModel, core: Core, layers: readonly Record<string, Field>[], modes: Record<string, string | boolean>): string | undefined {
+/** A shadow: `[inset] offsetX offsetY blur spread color` per layer, joined with `, `; each field a literal or a reference read under `modes` at the viewport `width`. Undefined when a field cannot be read. */
+function spellShadow(model: ThemeModel, core: Core, layers: readonly Record<string, Field>[], modes: Record<string, string | boolean>, width: number): string | undefined {
   const one = (f: Field | undefined, length: boolean): string | undefined | null => {
     if (f === undefined) return null;
-    const v = f.kind === "ref" ? valueAt(model, f.path!, modes) : f.kind === "literal" ? (f.value as Field) : undefined;
+    const v = f.kind === "ref" ? valueAt(model, f.path!, modes, { width }) : f.kind === "literal" ? (f.value as Field) : undefined;
     if (v === undefined) return undefined;
     if (length && v.kind === "number" && typeof v.value === "number") return px(v.value);
     return spellOf(core, v, "boxShadow");
@@ -251,6 +251,7 @@ const groupOf = (c: Ctx, e: Emulate | undefined): Group => {
 function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | undefined, truth: Built): void {
   const { model, core, prefix } = truth;
   const { fixture, report, skip } = c;
+  const whenOf = new Map(core.values(model).map((e) => [e.path, e.when] as const));
   const modeAttr = (m: string): string => core.modeAttributeName(m, { prefix });
   const modes = Object.entries(model.context.modes).map(([name, info]) => ({
     name,
@@ -457,6 +458,10 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
         }
       }
 
+      // a token the part's rules read that changes with the width (its own `at`, or one it reads: the `when` of `core.values()`): the default context below and at each edge, where the oracle reads it at that width
+      const tokenEdges = new Set<number>();
+      for (const r of mine) for (const d of r.declarations) core.walk(d.value, (x) => { if (x.kind === "ref") for (const w of whenOf.get(x.path) ?? []) if (w.condition.kind === "at") for (const e of [w.condition.min, w.condition.max]) if (e !== undefined) tokenEdges.add(e); });
+      for (const w of aroundEdges(tokenEdges)) addOnce({ emulate: { viewportWidth: w } });
       const containerNames = [...new Set(mine.flatMap((r) => Object.keys(r.condition.container ?? {})))].sort();
       const reqHas = part.requires?.has === undefined ? undefined : part.requires.has.includes(".") ? part.requires.has : `${cname}.${part.requires.has}`;
       const cap = fixture.cellsPerPart;
@@ -593,7 +598,7 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
         for (const r of resolved) {
           let lit = spellOf(core, r.value, r.property);
           const v = r.value as { kind: string; expr?: { kind: string; valueKind?: string; layers?: Record<string, Field>[] } };
-          if (lit === undefined && v.kind === "unresolved" && v.expr?.kind === "struct" && v.expr.valueKind === "shadow") lit = spellShadow(model, core, v.expr.layers ?? [], eff);
+          if (lit === undefined && v.kind === "unresolved" && v.expr?.kind === "struct" && v.expr.valueKind === "shadow") lit = spellShadow(model, core, v.expr.layers ?? [], eff, ctx.width ?? DEFAULT_WIDTH);
           if (lit === undefined) { skip(`a value with no CSS spelling (${r.property}: ${v.kind === "unresolved" ? `unresolved ${v.expr?.kind ?? ""}` : v.kind})`); continue; }
           props[r.property] = lit;
           kinds[r.property] = v.kind;
@@ -625,7 +630,6 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
   if (seen.dir) note("a rule in a writing direction (dir): not emulated");
   for (const e of seen.otherEnv) note(`env ${e}: not emulated`);
   note("a property the model does not set but the adapter prints (undeclared): only the properties the model's winners hold are read");
-  if (model.tokens.some((t) => t.overrides.some((o) => o.condition.at !== undefined || o.condition.container !== undefined))) note("a token that varies by breakpoint or container (token-level at): the oracle reads a token by its modes only, so a part value that reads one is compared at the base value and FAILS wherever the token differs from it (a known gap of the oracle)");
   if ((model.context.nests ?? []).length > 0) note("a has that a nested instance of the component also matches (nests: true): the markup holds one level of the component");
 }
 
@@ -651,7 +655,7 @@ function globalsOf(c: Ctx, b: Built): void {
   for (const [tag, decls] of byTag) {
     const props: Record<string, string> = {}, kinds: Record<string, string> = {};
     for (const [p, e] of decls) {
-      const v = e.kind === "literal" ? e.value : e.kind === "ref" ? valueAt(model, e.path!, {}) : undefined;
+      const v = e.kind === "literal" ? e.value : e.kind === "ref" ? valueAt(model, e.path!, {}, { width: DEFAULT_WIDTH }) : undefined;
       const lit = v === undefined ? undefined : spellOf(core, v, p);
       if (lit === undefined) { c.skip(`a global value with no CSS spelling (${tag} ${p})`); continue; }
       props[p] = lit;

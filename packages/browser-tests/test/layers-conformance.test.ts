@@ -26,6 +26,18 @@ describe.each(ENGINES)("layers conformance, a rule on the root element (html), %
   });
 });
 
+describe.each(ENGINES)("layers conformance, a part reading a token that changes at a width (step 110), %s", (engine) => {
+  it("reads the token at the page's width: below and at its edge and at the default width, no failure", async () => {
+    const theme = { format: 2, breakpoints: { md: 768 }, layout: { gutters: { base: 16, at: { md: 24 } }, spacing: { echo: { ref: "layout.gutters" } } }, components: { c: { parts: { root: { css: { paddingLeft: { ref: "layout.gutters" }, paddingRight: { ref: "layout.spacing.echo" } } } } } } };
+    const widths: (number | undefined)[] = [];
+    const run = layersRunner(engine);
+    const r = await layersConformance({ adapter: css, fixtures: [{ name: "token-at", theme }], run: (page) => { widths.push(page.emulate?.viewportWidth); return run(page); } });
+    expect(layerLines(r)).toEqual([]);
+    expect(widths.sort()).toEqual([767, 768, undefined]);
+    expect(r.counts["checks"]).toBe(6);
+  });
+});
+
 /** The css adapter with one change in what it prints. `fn` gets the file's path and text and returns the new text; `hits` counts the files it changed. */
 const mutated = (fn: (path: string, text: string) => string, hits: { n: number }) =>
   defineAdapter({

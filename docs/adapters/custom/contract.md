@@ -161,7 +161,7 @@ read it. A helper called with a model it did not build throws.
 <a id="rule-model-values"></a>
 A token adapter starts from `core.values(model)`: one entry per token, with its `path`, its `value` at the defaults as a
 typed value (a colour as numbers that `core.spell(value, "hex")` writes, a length with its unit, a time in ms), its
-values per combination of the modes it depends on (`modes`), its responsive values (`when`), the path it aliases when it
+values per combination of the modes it depends on (`modes`), its responsive values (`when`: each at its width, what it reads read there, and the widths of a responsive token it reads, marked `via`), the path it aliases when it
 is a plain reference, its derivation as data when it is not a literal, and `print`: `"resolved"` or `"expression"`, the
 form the model fixes. An adapter follows `print` and never decides it. `core.valueAt` and `core.entryAt` read one token
 in any combination of modes. A value core cannot know (over `{ external }` or `{ var }`) has no `value`, and core has
@@ -253,7 +253,7 @@ For the theme of the [CLI page](../../reference/cli.md) it writes `rules.txt` (t
 | Member | Returns | Tier |
 | --- | --- | --- |
 | `values(model)` | one entry per token: path, value, per-mode values, aliases, derivation | 1 |
-| `valueAt(model, path, modes?)`, `entryAt(model, path, modes?)` | a token's value, or its whole entry, in any combination of modes | 1 |
+| `valueAt(model, path, modes?, { width? })`, `entryAt(model, path, modes?)` | a token's value, or its whole entry, in any combination of modes; `valueAt` with `width` (px) at that viewport width (its `at` entries, what it reads read there) | 1 |
 | `spell(value, form)` | a colour as `"hex"`, `"rgb"` or `"oklch"` | 1 |
 | `tokenInfo(model, path)` | a token for a tool: source, values per combination, reads, dependents | 1 |
 | `parts(model)` | every part, qualified (`button.root`) | 2 |

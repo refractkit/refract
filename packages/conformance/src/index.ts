@@ -8,7 +8,7 @@ import type { ConditionDescriptor, Core, EntryValue, ThemeModel, ValueEntry } fr
 import { build } from "@refractkit/core/build";
 import { clashTheme, fixtures as defaultFixtures } from "./fixtures.js";
 import type { Fixture } from "./fixtures.js";
-import { conditionText, covers, differs, narrowest } from "./compare.js";
+import { conditionText, differs } from "./compare.js";
 import type { AdapterUnderTest, Combo, Read, ReadEnv, ReadValue } from "./compare.js";
 
 export type { Fixture } from "./fixtures.js";
@@ -209,19 +209,18 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
         const unread = readerAt(w.condition).problems?.().length ? "" : blind ? " (your files give the value with no width here: the adapter did not print this entry, or the reader does not read env.when)" : "";
         fail({ check: "when", fixture: fx.name, path: e.path, message: `${where}: ${d.why}${unread}` });
       }
-      // the other ranges, at the defaults: the value is the covering entry's or the base; an override the model does not have (a ghost) is neither
-      if (e.value !== undefined) {
-        const here = e.when.filter((w) => w.value !== undefined && Object.entries(w.combo ?? {}).every(([k, v]) => modes[k]?.default === v));
-        for (const range of ranges) {
-          if (e.when.some((w) => w.condition.min === range.min && w.condition.max === range.max)) continue; // asked above
-          const cover = here.filter((w) => covers(w.condition, range)).sort((a, b) => Object.keys(b.combo ?? {}).length - Object.keys(a.combo ?? {}).length || narrowest(a.condition, b.condition))[0];
-          const got = readerAt(range).value(e.path, {});
-          counts["widths"]!++;
-          if (got === undefined) { fail({ check: "when", fixture: fx.name, path: e.path, message: `no value ${conditionText(range, bpNames)} at the defaults` }); continue; }
-          const against = [...(cover?.value !== undefined ? [cover.value] : []), e.value].map((v) => differs(core, v, e.kind, got));
-          if (against.some((d) => !d.comparable || d.why === undefined)) continue;
-          fail({ check: "when", fixture: fx.name, path: e.path, message: `${conditionText(range, bpNames)} at the defaults: ${against[0]!.why}, and the model has no other override for this range${cover === undefined ? " (the base value)" : " (the value of the entry that covers it, or the base)"}` });
-        }
+      // the other ranges, at the defaults: the value is the model's at that width (`core.valueAt` with `width`: its entries' winner order, what it reads read there) or the base (a flat reader that reads only the
+      // widths it was given); an override the model does not have (a ghost) is neither
+      for (const range of ranges) {
+        if (e.when.some((w) => w.condition.min === range.min && w.condition.max === range.max)) continue; // asked above
+        const want = core.valueAt(model, e.path, {}, { width: range.min ?? 0 });
+        if (want === undefined) { skipped.push(`${fx.name} ${e.path}: a value that can't be known ${conditionText(range, bpNames)}, not checked there`); continue; }
+        const got = readerAt(range).value(e.path, {});
+        counts["widths"]!++;
+        if (got === undefined) { fail({ check: "when", fixture: fx.name, path: e.path, message: `no value ${conditionText(range, bpNames)} at the defaults` }); continue; }
+        const against = [want, e.value].map((v) => differs(core, v, e.kind, got));
+        if (against.some((d) => !d.comparable || d.why === undefined)) continue;
+        fail({ check: "when", fixture: fx.name, path: e.path, message: `${conditionText(range, bpNames)} at the defaults: ${against[0]!.why}, and the model has no other override for this range (its value at this width, or the base)` });
       }
     }
     for (const q of new Set([reader, ...atWidth.values()].flatMap((r) => r.problems?.() ?? []))) fail({ check: "when", fixture: fx.name, message: `query form not read: ${q} (the reader has no form for it; the declaration is left out)` });

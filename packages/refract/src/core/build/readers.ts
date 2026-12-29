@@ -4,10 +4,13 @@ import type { ValuesQuery } from "../subsystem.js";
 import type { Computed, ThemeModel } from "../model/types.js";
 
 type Combo = Readonly<Record<string, string | boolean>>;
-type At = (path: string, modes?: Combo) => Computed | undefined;
+type At = (path: string, modes?: Combo, width?: number) => Computed | undefined;
 const READERS = new WeakMap<object, At>();
-/** The value of a token of the theme's model under any combination of modes (the others at their defaults), computed on the first ask and kept. Undefined where the value cannot be known; throws on a model the build did not make. */
-export const valueAt = (model: ThemeModel, path: string, modes: Combo = {}): Computed | undefined => readerOf(model)(path, modes);
+/**
+ * The value of a token of the theme's model under any combination of modes (the others at their defaults), computed on the first ask and kept; with `width` (px), at that viewport width: its `at` entries
+ * hold there (min inclusive, max exclusive) and what it reads is read there too. Undefined where the value cannot be known; throws on a model the build did not make.
+ */
+export const valueAt = (model: ThemeModel, path: string, modes: Combo = {}, width?: number): Computed | undefined => readerOf(model)(path, modes, width);
 /** The reader of a model the build made; throws on another (an adapter is handed core's helpers for the model core built). */
 export function readerOf(model: ThemeModel): At {
   const read = READERS.get(model);

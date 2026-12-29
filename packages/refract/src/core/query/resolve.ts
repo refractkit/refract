@@ -26,7 +26,7 @@ export interface PartContext extends Facts {
   readonly ancestors?: readonly PartFacts[];
   /** Descendants the part holds (`has`). */
   readonly has?: readonly PartFacts[];
-  /** The viewport width in px (`at`); absent: no `at` entry holds. */
+  /** The viewport width in px (`at`); absent: no `at` entry holds. A token a winner reads is read at it too (its own `at` entries). */
   readonly width?: number;
   /** Container widths in px by name (`container`). */
   readonly containers?: Readonly<Record<string, number>>;
@@ -334,14 +334,14 @@ export function mergeEntries(model: ThemeModel, part: string, list: readonly Par
 const INHERITED = new Set(["color", "cursor", "direction", "fontFamily", "fontSize", "fontStyle", "fontVariant", "fontWeight", "fontStretch", "letterSpacing", "lineHeight", "listStyle", "listStyleType", "quotes", "textAlign", "textIndent", "textTransform", "visibility", "whiteSpace", "wordSpacing", "colorScheme", "accentColor", "caretColor"]);
 const inherits = (p: string): boolean => p.startsWith("--") || INHERITED.has(p);
 export type Scoped = { expr: Expr; source: Source; modes: Readonly<Record<string, Mode>>; inherited?: true };
-function valueOf(model: ThemeModel, w: Scoped, vars: (path: string) => Scoped | undefined, depth = 0): Resolved["value"] {
+function valueOf(model: ThemeModel, w: Scoped, vars: (path: string) => Scoped | undefined, width?: number, depth = 0): Resolved["value"] {
   const e = w.expr;
   if (depth > 16) return { kind: "unresolved", expr: e };
   if (e.kind === "literal") return e.value as Computed;
-  if (e.kind === "ref") return valueAt(model, e.path, w.modes as Record<string, Mode>) ?? { kind: "unresolved", expr: e };
+  if (e.kind === "ref") return valueAt(model, e.path, w.modes as Record<string, Mode>, width) ?? { kind: "unresolved", expr: e };
   if (e.kind === "local") {
     const x = vars(e.path);
-    return x === undefined ? { kind: "unresolved", expr: e } : valueOf(model, x, vars, depth + 1);
+    return x === undefined ? { kind: "unresolved", expr: e } : valueOf(model, x, vars, width, depth + 1);
   }
   return { kind: "unresolved", expr: e };
 }
@@ -389,7 +389,7 @@ export function resolve(model: ThemeModel, part: string, context: PartContext = 
     for (const [p, w] of mergeEntries(model, a.part, entries(model, a.part), actx)) if (inherits(p) && !all.has(p)) all.set(p, { ...w, modes: am, inherited: true });
   }
   const vars = (path: string) => all.get(`--${path}`);
-  return [...all].map(([property, w]) => ({ property, value: valueOf(model, w, vars), source: w.source, ...(w.inherited && { inherited: true as const }), ...(tok && { token: tok(model, w, vars) }) }));
+  return [...all].map(([property, w]) => ({ property, value: valueOf(model, w, vars, ctx.width), source: w.source, ...(w.inherited && { inherited: true as const }), ...(tok && { token: tok(model, w, vars) }) }));
 }
 
 // ------------------------------------------------------------------ contexts

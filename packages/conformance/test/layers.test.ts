@@ -207,13 +207,28 @@ describe("review fixes of step 105 (M2.1.T3.S3, 105b)", () => {
   it("6: the two unconditional notes appear only for themes that have those, and the width is not repeated in a label", async () => {
     const plain = await run(conditionsTheme);
     expect(skippedText(plain.r)).not.toMatch(/token that varies by breakpoint|nests: true/);
+    // step 110: a token that varies by breakpoint is no longer a gap of the oracle (it reads tokens at the probe's width), so no note
     const tokenAt = { format: 2, breakpoints: { md: 768 }, layout: { gutters: { base: 16, at: { md: 24 } } }, components: { c: { parts: { root: { css: { paddingLeft: { ref: "layout.gutters" } } } } } } };
-    expect(skippedText((await run(tokenAt)).r)).toMatch(/token that varies by breakpoint/);
+    expect(skippedText((await run(tokenAt)).r)).not.toMatch(/token that varies by breakpoint/);
     const nests = { format: 2, components: { n: { nests: true, parts: { root: { css: { paddingTop: "1px" } } } } } };
     expect(skippedText((await run(nests)).r)).toMatch(/nests: true/);
     const labels = plain.r.failures.length === 0 ? (await run(conditionsTheme, async (page) => (await agree(page)).map((o) => ({ ...o, got: "77px" })))).r.failures.map((f) => f.probe).filter((l) => /viewportWidth/.test(l)) : [];
     expect(labels.length).toBeGreaterThan(0);
     for (const l of labels) expect(l).not.toContain('"width"');
+  });
+  it("step 110: a part reading a token that changes at a width is read below and at the token's edge and at the default width, at the token's value there (the step 105 false-fail is gone)", async () => {
+    const tokenAt = { format: 2, breakpoints: { md: 768 }, layout: { gutters: { base: 16, at: { md: 24 } }, spacing: { echo: { ref: "layout.gutters" } } }, components: { c: { parts: { root: { css: { paddingLeft: { ref: "layout.gutters" }, paddingRight: { ref: "layout.spacing.echo" } } } } } } };
+    // a stub engine that computes what the CSS gives: the token is 24px from 768px up, 16px below; it never looks at the oracle's want
+    const engine: LayersRunner = async (page) => (await agree(page)).map((o) => ({ ...o, got: (page.emulate?.viewportWidth ?? DEFAULT_WIDTH) >= 768 ? "24px" : "16px" }));
+    const { r, seen } = await run(tokenAt, engine);
+    expect(layerLines(r)).toEqual([]);
+    const at = (w: number) => seen.find((x) => x.part === "c.root" && (x.emulate["viewportWidth"] ?? DEFAULT_WIDTH) === w)?.props;
+    expect(at(767)).toEqual({ paddingLeft: "16px", paddingRight: "16px" });
+    expect(at(768)).toEqual({ paddingLeft: "24px", paddingRight: "24px" });
+    expect(at(DEFAULT_WIDTH)).toEqual({ paddingLeft: "24px", paddingRight: "24px" });
+    // the same engine with the token read at its base would have failed at 768 and 1280: a wrong reading there still fails
+    const stale: LayersRunner = async (page) => (await agree(page)).map((o) => ({ ...o, got: "16px" }));
+    expect(layerLines((await run(tokenAt, stale)).r).filter((l) => /c\.root/.test(l)).length).toBeGreaterThanOrEqual(4);
   });
   it("7: a global rule under a condition, and a structural rule under at, are named as not read", async () => {
     const theme = { format: 2, breakpoints: { md: 768 }, globals: { elements: { a: { css: { color: "rgb(1, 2, 3)" }, at: { md: { css: { color: "rgb(4, 5, 6)" } } } } } }, components: { c: { parts: { root: { css: { paddingTop: "1px" } } } } } };

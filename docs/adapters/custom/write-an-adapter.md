@@ -112,7 +112,7 @@ layout.spacing.md = 16px
 
 ## Print a token that changes at a width
 
-A token can also change at a breakpoint ([Change a token at a width](../../theme/breakpoints.md#change-a-token-at-a-width)): a `gap` of 16px that is 24px from `md` up. Each such change is an entry of `t.when`: `{ condition, combo?, value }`, where `condition` is `{ kind: "at", min?, max? }` (the bounds in px, `max` exclusive) and `combo` names the modes the entry needs, if any. Print them after the mode lines, with the bounds, so a reader of the file can tell which width a value is for:
+A token can also change at a breakpoint ([Change a token at a width](../../theme/breakpoints.md#change-a-token-at-a-width)): a `gap` of 16px that is 24px from `md` up. Each such change is an entry of `t.when`: `{ condition, combo?, value }`, where `condition` is `{ kind: "at", min?, max? }` (the bounds in px, `max` exclusive) and `combo` names the modes the entry needs, if any. The `value` is the token's at that width: a `{ ref }` to a token that changes too is read there. A token that reads a responsive token without an `at` of its own (`space: { ref: "layout.spacing.gap" }`) gets its entries too, each with `via` naming the token whose width it is. Print them after the mode lines, with the bounds, so a reader of the file can tell which width a value is for:
 
 ```diff
        ...t.modes.map((m) => `${t.path} [${combo(m.combo)}] = ${text(m.value)}`),

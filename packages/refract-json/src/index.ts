@@ -211,12 +211,18 @@ export const json = defineAdapter({
       Object.assign(entry, shape(t, model_t?.value));
       // a breakpoint entry (`at`): its condition and its value resolved as the default is (a colour as its numbers, a rem slot in rem); a mode entry is `modes`' business
       const responsive = (model_t?.overrides ?? []).filter((o) => Object.keys(o.condition).some((k) => k !== "mode"));
-      if (responsive.length > 0)
-        entry["responsive"] = responsive.map((o) => {
+      // the widths of a token it reads that it has no entry of its own for (`via`): its value there, the condition naming the breakpoints (a bound no breakpoint has as its width)
+      const bound = (px: number): string => model.context.breakpoints.find((b) => b.px === px)?.name ?? `${px}px`;
+      const read = t.when.filter((w) => w.via !== undefined && w.condition.kind === "at").map((w) => ({
+        condition: { ...(w.combo !== undefined && { mode: w.combo }), at: { ...(w.condition.min !== undefined && { min: bound(w.condition.min) }), ...(w.condition.max !== undefined && { max: bound(w.condition.max) }) } },
+        ...(w.value === undefined ? { unknown: (w.derivation && unknowable(core, w.derivation, tokenOf)?.kind) ?? "keyword" } : { value: plain(core, w.value, undefined, t.kind) }),
+      }));
+      if (responsive.length > 0 || read.length > 0)
+        entry["responsive"] = [...responsive.map((o) => {
           const c = o.computed as { kind: string; value?: unknown; unit?: string; from?: string } | undefined;
           const slot = (t.value as { kind?: string; unit?: string } | undefined)?.unit === "rem" && c?.kind === "length" && c.unit === "px" && c.from !== "literal";
           return { condition: o.condition, ...(c === undefined ? (() => { const u = unknowable(core, o.value, tokenOf); return { unknown: u?.kind ?? "keyword", ...(u?.kind === "var" && plainVar(o.value, tokenOf) !== undefined && { var: plainVar(o.value, tokenOf) }) }; })() : { value: plain(core, (slot ? { kind: "length", value: Math.round(((c.value as number) / ctx.rootSize) * 1e4) / 1e4, unit: "rem" } : c) as EntryValue, undefined, t.kind) }) };
-        });
+        }), ...read];
       const vary = model_t?.vary ?? [];
       if (withModes && vary.length > 0) {
         const cellAt = (m: Combo): Record<string, Json> => {
