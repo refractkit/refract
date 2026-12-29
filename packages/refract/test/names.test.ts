@@ -137,7 +137,7 @@ describe("the uniqueness pass (Q737)", () => {
     expect(run(tokenNames(tok("colors.brand_600", "colors.brand-600"), "df")).map((x) => x.code)).toEqual(["name.clash"]);
     const m = run(tokenNames(tok("colors.brand_600", "colors.brand.600"), "df"));
     expect(m.map((x) => x.code)).toEqual(["name.clash"]);
-    expect(m[0]!.fix).toContain("kebab-case");
+    expect(m[0]!.fix).toContain("Sass treats `-` and `_` in a name as the same");
   });
   it("token against toggle, and against a component variable", () => {
     const modes = { colors: { order: 0, kind: "values", values: ["brand", "alt"], default: "brand" } } as never;

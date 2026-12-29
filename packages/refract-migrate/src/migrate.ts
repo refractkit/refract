@@ -2,7 +2,7 @@
 // (ADR 0009 decision 5: a one-shot data transform, not syntax-preserving). It touches no file: the CLI loads, checks and writes.
 import { componentsOf, draftAxes } from "./axes.js";
 import { deriveAxes } from "./parent-axes.js";
-import { renameReservedComponents } from "./output-names.js";
+import { followRenames, renameReservedComponents } from "./output-names.js";
 import { PASSES } from "./passes/index.js";
 import { clone, formatPath, isObj } from "./path.js";
 import { orderItems, renderReport } from "./report.js";
@@ -270,8 +270,16 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     put(k, sorted);
   }
 
-  // a component or part named like a name the SCSS or styled-components output spells itself is renamed, with a report line (step 104)
-  renameReservedComponents(ordered, (i) => items.push(i));
+  // a component or part named like a name the SCSS or styled-components output spells itself is renamed, with a report line (step 104). It runs after the passes because the part names are theirs to make (an axis, a modifier), so the rename follows what the passes recorded instead
+  // the passes recorded the old names (call-site classes, winner plans, report paths, 0.1 lines): they follow the rename
+  const lines: ReportItem[] = [];
+  const renamed = renameReservedComponents(ordered, (i) => lines.push(i));
+  followRenames(renamed, { axisClasses, winners, items });
+  for (const k of [...origin.keys()]) {
+    const to = renamed.path(k);
+    if (to !== k) origin.set(to, origin.get(k)!);
+  }
+  items.push(...lines);
 
   // 0.1's colour utility classes read the named tones 0.2 does not write: those classes are lost, and the report says so (step 222b)
   const colourUtils = isObj(old["utilities"]) && isObj((old["utilities"] as Dict)["colors"]) ? ((old["utilities"] as Dict)["colors"] as Dict) : (old["utilities"] as Dict | undefined)?.["colors"] === true ? {} : undefined;

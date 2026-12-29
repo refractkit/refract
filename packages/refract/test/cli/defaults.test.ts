@@ -77,7 +77,7 @@ describe("include default", () => {
   it("2: a theme file is never a partial: two themes in src/ do not include each other, and the first theme alone takes the default", async () => {
     const dir = project({
       "package.json": PKGJSON,
-      "src/a.theme.ts": mod({ format: 2, colors: { brand: "#111111" }, components: { alfa: { css: { color: "red" } } } }),
+      "src/a.theme.ts": mod({ format: 2, colors: { brand: "#111111" }, components: { alpha: { css: { color: "red" } } } }),
       "src/b.theme.ts": mod({ format: 2, colors: { brand: "#222222" }, components: { beta: { css: { color: "blue" } } } }),
       "src/Button.theme.ts": mod(BUTTON),
       "refract.config.json": JSON.stringify({ themes: [{ name: "a", theme: "./src/a.theme.ts" }, { name: "b", theme: "./src/b.theme.ts" }] }),

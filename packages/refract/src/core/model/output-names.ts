@@ -5,16 +5,18 @@ import type { Message } from "../messages/index.js";
 import { isPlain } from "../schema/builder.js";
 import { formatPath } from "../schema/path.js";
 import { HOLDS_IN_EVERY_BUILD } from "../grammar/names.js";
-import { reservedComponentName, scExports, SC_EXPORT_WHY, SCSS_MEMBER_WHY, SCSS_VARIABLE_NAMES, SCSS_VARIABLE_WHY } from "../grammar/reserved-names.js";
+import { SC_EXPORT_WHY, SCSS_MEMBER_WHY, SCSS_VARIABLE_NAMES, SCSS_VARIABLE_WHY } from "../grammar/reserved-names.js";
+import { reservedComponentName, sass, scExports } from "./reserved-component-names.js";
 
 const msg = (path: string, problem: string, fix: string): Message => ({ code: "name.reserved", level: CODES["name.reserved"].level, path, problem, fix });
 const sub = (base: string, ...keys: (string | number)[]): string => base + formatPath(["_", ...keys]).slice(1);
-/** Sass reads `_` and `-` in an identifier alike. */
-const sass = (n: string): string => n.replace(/_/g, "-");
 
 const SCSS_VARIABLES: ReadonlySet<string> = new Set(SCSS_VARIABLE_NAMES);
-
-/** A token whose printed name, without the prefix, is a variable of the SCSS module (`$tokens`): `name.reserved` at the token. `names` are printed spellings with their paths (`--df-modes`). */
+/**
+ * A token whose printed name, without the prefix, is a variable of the SCSS module (`$tokens`): `name.reserved` at the token. `names` are printed spellings with their paths (`--df-modes`).
+ * A guard: with the first-party subsystems every slot has a namespace, so a variable is `<namespace>-<rest>` and none equals a member. It holds for a custom subsystem (a slot with no
+ * namespace) and for a later change of a namespace, so the rule stays and the build wires it (a test stubs a subsystem whose variable equals a member).
+ */
 export function checkTokenVariableNames(items: readonly { name: string; source: string }[], prefix = ""): Message[] {
   const lead = prefix === "" ? "--" : `--${prefix}-`;
   const out: Message[] = [];
@@ -44,7 +46,7 @@ export function checkComponentOutputNames(raw: Record<string, unknown>): Message
     const parts = isPlain(c["parts"]) ? Object.keys(c["parts"] as object).filter((k) => k !== "root") : [];
     const places: { part?: string; path: string }[] = [{ path: sub("components", name) }, ...parts.map((part) => ({ part, path: sub("components", name, "parts", part) }))];
     for (const { part, path } of places)
-      for (const [output, spelling] of reservedComponentName(name, part)) out.push(msg(path, wording(output, spelling, name, part), `rename the ${part === undefined ? "component" : "part or its component"}; ${HOLDS_IN_EVERY_BUILD}`));
+      for (const [output, spelling] of reservedComponentName(name, part)) out.push(msg(path, wording(output, spelling, name, part), `rename the ${part === undefined ? "component" : "part or its component"}, e.g. ${JSON.stringify(part === undefined ? `${name}-ui` : `${part}-part`)}; ${HOLDS_IN_EVERY_BUILD}`));
   }
   return out;
 }

@@ -195,12 +195,16 @@ export function checkPrintedNames(items: readonly PrintedName[], origins: Readon
       const slots = members.filter((m) => m.slot !== undefined);
       const aToken = members.find((m) => m.kind === "token");
       const aToggle = members.find((m) => m.kind === "toggle");
+      // the names differ only in `_` against `-`: CSS keeps them apart, a Sass identifier does not
+      const sassOnly = new Set(members.map((m) => m.name.toLowerCase())).size > 1 && new Set(members.map((m) => m.name.toLowerCase().replace(/_/g, "-"))).size === 1;
       const fix =
         slots.length >= 2 && new Set(slots.map((m) => m.slot!.key)).size > 1
           ? `the slots' namespaces share a prefix: ${[...new Map(slots.map((m) => [m.slot!.key, m.slot!] as const)).values()].map((x) => `\`${x.key}\` prints under \`${x.namespace}\``).join(" and ")}, so ${members.map((m) => `\`${m.source}\``).join(" and ")} print \`${members[0]!.name}\`: rename one`
           : aToken !== undefined && aToggle !== undefined
             ? `the mode's toggle spells the token's name (\`${aToggle.source}\` and \`${aToken.source}\` both print \`${aToken.name}\`): rename the mode value or the token`
-            : "rename one of them: CSS names are kebab-case, so `brandDark` prints as `brand-dark`";
+            : sassOnly
+              ? `Sass treats \`-\` and \`_\` in a name as the same, so ${members.map((m) => `\`${m.name}\``).join(" and ")} are one variable in the SCSS output: rename one of them`
+              : "rename one of them: CSS names are kebab-case, so `brandDark` prints as `brand-dark`";
       out.push({ ...msg("name.clash", last.source, `${list} print the same name`, fix), sources: members.slice(0, -1).map((m) => ({ path: m.source })) });
     }
   }
