@@ -25,8 +25,8 @@ npx @refractkit/core init
 Under pnpm or Yarn PnP, use `pnpm dlx` or `yarn dlx` instead of `npx`.
 
 `init` lists every change before it writes it (`--dry-run` writes nothing), then installs `@refractkit/core` and the CSS
-adapter, writes `theme.ts` and a `refract.config.ts` that lists it, wires the build into your scripts (`prepare`, `theme:build`, a `theme:dev` watch, and `prebuild` when you have a `build` script), adds the theme's CSS import to your entry and runs the
-first build into `./refract/`. [What it changes, in full](../reference/cli.md#rule-init-change-list), is in the CLI
+adapter, writes `theme.ts` and a `refract.config.ts` that lists it, adds the scripts that build the theme (`prepare`, `theme:build`, and `prebuild` when you have a `build` script), adds the theme's CSS import to your entry and runs the
+first build into `./refract/`. In a Vite or Next 16 app it also installs the plugin for your bundler ([Vite](your-framework.md#the-vite-plugin), [Next](your-framework.md#the-next-plugin)) and adds it to your config, so your own `dev` builds the theme. Other setups are on [Other bundlers](your-framework.md#other-bundlers). [What it changes, in full](../reference/cli.md#rule-init-change-list), is in the CLI
 reference; run it again at any time and it keeps your theme and finishes whatever is missing.
 
 <a id="rule-init-values-only"></a>
@@ -109,7 +109,7 @@ A part is one class and an axis is an attribute on it. This is all the markup th
 <button class="acme-button" data-acme-button-kind="soft">Cancel</button>
 ```
 
-In React, write `className`, or use the typed helper the build writes, which checks the values (in `src/Save.tsx`):
+In React, write `className`, or use the typed helper the build writes, which checks the values. Save this as `src/Save.tsx` and render `<Save />` from your app component or page:
 
 ```tsx
 import button from "@refract-theme/components/button";
@@ -122,8 +122,9 @@ export function Save() {
 > **Good to know:** `@refract-theme` is an alias `refract init` adds in Next.js and Vite apps; elsewhere import `./refract/theme.css` by its relative path, and the helper from `./refract/components/button` the same way. [Your framework](your-framework.md) has each framework's line.
 
 <a id="rule-build-artifact"></a>
-`npm run dev` (the script `init` wrapped) rebuilds the theme on every save; where there is no `dev` script, `npm run theme:dev` is the same watch, and where `init` could not wrap yours, run
-`npx refract dev -- <your dev command>`. `npm run build` runs `refract build` first, and `npm run theme:build` builds once. The output goes to `./refract/`,
+In a Vite or Next 16 app, run `npm run dev` as before: the plugin builds the theme and rebuilds it on every save. When the theme has a mistake, the terminal prints it, the browser shows it where the bundler can, and the page keeps the last good styles until you fix it. For any other bundler, see [Other bundlers](your-framework.md#other-bundlers).
+
+`npm run build` runs `refract build` first, so a mistake in the theme stops the build with the message. `npm run theme:build` builds once. The output goes to `./refract/`,
 regenerated on every build and never committed:
 
 ```txt

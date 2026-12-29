@@ -3,6 +3,8 @@
 Refract works with the framework you already use: the theme is one file and the build prints the same CSS for every
 framework, so what changes from one to the next is one import line and the command that rebuilds on save. `refract init`
 detects your framework and wires what it can; this page says what it does for each, and what is yours to add.
+Vite and Next 16 have a plugin that builds and watches the theme inside your own `dev` and `build`
+([Vite](#the-vite-plugin), [Next](#the-next-plugin)). Everything else uses [the scripts](#other-bundlers).
 
 | Framework | `init` sets up | The CSS import, and where | `dev` |
 | --- | --- | --- | --- |
@@ -44,6 +46,12 @@ const nextConfig: NextConfig = {};
 export default withRefract(nextConfig);
 ```
 
+To add it by hand, install it and wrap the config as above, then add [the alias](#the-refract-theme-alias-by-hand) and the CSS import from the table:
+
+```sh
+npm install -D @refractkit/core @refractkit/css @refractkit/next
+```
+
 `withRefract(nextConfig, options?)` takes the config as an object or as Next's function form (`(phase, { defaultConfig }) => config`, sync or async) and returns the function form. It runs `refract build` for you, in the Next process (no child process, nothing left running when you stop `next dev`): `next dev` builds once and then rebuilds on every save of the config, the theme or a file it imports; `next build` builds once and fails with the messages on an invalid theme; `next start` and every other phase and command (`next typegen`, `next upgrade`, `next test`, `next request-insights`, a custom server) do nothing: they get your config untouched. Next loads the config more than once (Turbopack twice in the dev server), and the plugin builds and watches in one process only: later loads share the first one's result. It adds no transform; the import still resolves through the alias. It also:
 
 - shows an invalid theme's messages where your bundler shows errors: with webpack (`next dev --webpack`) as a compilation error in Next's error overlay, cleared by the next valid save; with Turbopack (Next 16's default), which has no build hook, in the terminal (`[refract] the theme is invalid; the last output is kept:` and the messages, then `[refract] the theme is valid again: rebuilt`, and each warning once; webpack gets the warnings as compilation warnings). The server keeps serving the last output either way;
@@ -51,6 +59,22 @@ export default withRefract(nextConfig);
 - adds every package in the manifests' `peers` except `react` and `react-dom` (Next resolves one React per layer) to webpack's `resolve.alias` and to `turbopack.resolveAlias`, resolved from the app's folder; a key your config already has is never replaced. It always sets `turbopack` (at least `{}`): Next 16 refuses a `webpack` key beside none. When the peers change while `next dev` runs, it prints `[refract] restart next dev to pick up …`;
 - sets `experimental.webpackBuildWorker: true` unless you set it or have a `webpack` function of your own (the plugin's `webpack` key would otherwise turn the build worker off);
 - peers on `@refractkit/core` at the range its own `package.json` publishes: another line is an error naming both versions.
+
+<a id="rule-next-invalid"></a>
+**When the theme is invalid.** In `next dev`, the message names the file, the key and a fix:
+
+```txt
+[refract] the theme is invalid; the last output is kept:
+theme.ts: error shape.unknown-key: colorz: unknown key in the top level (did you mean "colors"?)
+```
+
+`next build` run on its own fails with `[refract] the theme is invalid:` and the same lines. `npm run build` stops earlier, in `prebuild`, with `refract build`'s own report of the same problem.
+
+<a id="rule-next-limits"></a>
+**Known limits.**
+
+- With Turbopack (the default in Next 16), a failed theme shows in the terminal only, not in an error overlay in the browser.
+- A custom Next server gets no build and no watch. Run `npx refract build --watch` beside it ([Other bundlers](#other-bundlers)).
 
 `withRefract` returns a function, so it has to be the **outermost** wrapper: a wrapper around it gets a function it cannot spread, and the whole config is silently dropped.
 
@@ -77,6 +101,22 @@ import { refract } from "@refractkit/vite";
 export default defineConfig({ plugins: [react(), refract()] });
 ```
 
+To add it by hand, install it and add `refract()` to the plugins, then add [the alias](#the-refract-theme-alias-by-hand) and the CSS import from the table:
+
+```sh
+npm install -D @refractkit/core @refractkit/css @refractkit/vite
+```
+
+<a id="rule-vite-invalid"></a>
+**When the theme is invalid.** In `vite`, the terminal and the error overlay in the browser show the file, the key and a fix, and the page keeps the last good styles:
+
+```txt
+[refract] the theme is invalid; the last output is kept:
+theme.ts: error shape.unknown-key: colorz: unknown key in the top level (did you mean "colors"?)
+```
+
+`vite build` run on its own fails with `[refract] the theme is invalid:` and the same lines. `npm run build` stops earlier, in `prebuild`, with `refract build`'s own report of the same problem.
+
 In a Storybook with the Vite builder and no wired `vite.config`, `init` adds `viteFinal: async (config) => ({ ...config, plugins: [...(config.plugins ?? []), refract()] })` to `.storybook/main.ts` (a `viteFinal` you already have gets a printed line: add `refract()` to the plugins it returns). A Storybook on a Vite app reads the app's `vite.config`, which already has the plugin, so it gets no `viteFinal`; if both have one, the later `refract()` does nothing, and the build still runs once. A Storybook on webpack (`@storybook/nextjs`) is left to `refract build --watch`.
 
 The plugin runs `refract build` for you, in the Vite process (no child process, nothing left running when you stop `vite`): once per start (the dev server's first build is the first run of its watch; `vite build` and Vitest build once; `vite preview` builds nothing), and in dev again on every save of the config, the theme or a file it imports. It adds no transform; the import still resolves through the alias. It also:
@@ -87,6 +127,29 @@ The plugin runs `refract build` for you, in the Vite process (no child process, 
 - peers on `@refractkit/core` at the range its own `package.json` publishes: another line is an error naming both versions.
 
 `refract()` takes two options, both optional: `cwd` (the app's folder, default Vite's `root`) and `only` (a theme or adapter instance name, or a list, as `refract build --only`). Keep `prebuild`: the second build is a no-op because unchanged files are not rewritten, and `tsc` still needs the output.
+
+## Other bundlers
+
+<a id="rule-other-bundlers"></a>
+Vite and Next 16 have their own plugin, above. With any other bundler or server, and with Next below 16, two scripts in
+`package.json` build the theme, and you add the CSS import yourself where the table says `init` does not:
+
+```json
+{
+  "scripts": {
+    "prepare": "refract build --soft || exit 0",
+    "prebuild": "refract build",
+    "dev": "refract dev -- astro dev"
+  }
+}
+```
+
+- `prepare` builds the theme after an install, so a fresh clone has its files. It never fails the install.
+- `prebuild` builds before your `build` script and stops it when the theme is invalid.
+- `refract dev -- <your dev command>` rebuilds on every save and runs your command. `init` writes it when your `dev` is one plain command (here `astro dev`).
+- When your `dev` is not one plain command, or you have a custom server, run `npx refract build --watch` in a second terminal.
+
+[`refract dev`](../reference/cli.md#rule-dev) has the details.
 
 ## The @refract-theme alias by hand
 

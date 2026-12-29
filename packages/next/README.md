@@ -43,6 +43,11 @@ The same holds the other way round: if your config is itself a function, a wrapp
 
 It adds no transform: the theme's CSS and helpers are imported through the `@refract-theme` alias `init` writes. A webpack-based Storybook (`@storybook/nextjs`) gets no plugin: it relies on `prebuild` and `refract build --watch`.
 
+## Known limits
+
+- With Turbopack (Next 16's default), a failed theme shows in the terminal only, not in an error overlay in the browser.
+- A custom Next server gets no build and no watch: run `npx refract build --watch` beside it.
+
 ## Options
 
 | Option | Default | |

@@ -97,8 +97,11 @@ Where `init` finds `turbo.json` or `nx.json`, it prints the line to add and edit
 Either way the cache restores each app's output.
 
 <a id="rule-mono-dev"></a>
-While you edit, an app's `refract dev` and `build --watch` also rewrite the token types of a theme that lies in the same
-workspace, so `ref()` stays fresh in the theme package. A plain `refract build` writes only the app's own output.
+While you edit, run the app's `dev` script. A Vite app watches through the [Vite plugin](../start/your-framework.md#rule-vite-plugin)
+and a Next 16 app through the [Next plugin](../start/your-framework.md#rule-next-plugin); other apps use
+[the scripts](../start/your-framework.md#rule-other-bundlers). Each of these watches also rewrites the token types of a
+theme that lies in the same workspace, so `ref()` stays fresh in the theme package. A plain `refract build` writes only
+the app's own output.
 
 <a id="rule-mono-commit"></a>
 What you commit: `theme.ts` and `refract.config.ts`, the scripts and tsconfig edits `init` made, and the `.gitignore`

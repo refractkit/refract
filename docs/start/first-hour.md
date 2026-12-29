@@ -194,7 +194,7 @@ A brand or a child theme moves the role with one line: `accent: { palette: "blue
 <a id="rule-ref"></a>
 `ref("colors.accent.hover")` refers to a token. The build writes `theme.tokens.d.ts` beside `theme.ts`, so the
 paths are typed and the editor completes them; a typo is a type error. A token you add is typed after the next
-build, which `refract dev` runs on every save.
+build, which your running `dev` does on every save.
 
 **Result:** the forms for a seed, shades, a dark value, steps, a second mode and roles, each one edit that builds on its own.
 
@@ -701,7 +701,7 @@ A part's class is the component name, then `-` and the part's name; the root has
 
 <a id="rule-output-artifact"></a>
 `./refract/` is a build artifact: regenerated on every build, gitignored, never edited. A fresh clone builds it in
-`prepare`, `prebuild` and `refract dev`. The files in it, and which of them your app loads, are in [How adapters work](../adapters/how-adapters-work.md) and [CSS › Add it to your app](../adapters/css/start.md#the-files-it-writes). To publish the output as a versioned package for other projects, set
+`prepare`, `prebuild` and your `dev` script. The files in it, and which of them your app loads, are in [How adapters work](../adapters/how-adapters-work.md) and [CSS › Add it to your app](../adapters/css/start.md#the-files-it-writes). To publish the output as a versioned package for other projects, set
 `package: "@acme/theme"` in the config: the build writes a publishable package under `theme/out/manifest/`, and
 warns until you set its version ([Ship the output as a package](../adapters/ship-a-package.md)). To commit the output, deploy two files, or print into another folder, see [Outputs](../adapters/how-adapters-work.md#outputs). The check of each change against semver over its public names (classes,
 attributes, variables) comes later, with `refract diff`.

@@ -71,7 +71,7 @@ Everything is published under `@refractkit/*`, and each package has its own vers
 <a id="rule-folder-artifact"></a>
 `refract build` writes every output into one folder in the project, `./refract/` (`out` in the config). It is a build
 artifact: regenerated on every build, deterministic, and not committed. A fresh clone has no folder until `refract
-build` runs, which `prepare`, `prebuild` and `refract dev` do.
+build` runs, which `prepare`, `prebuild` and your `dev` script do.
 
 <a id="rule-folder-files"></a>
 The files of an app named `acme-web` (prefix `acme`) with the default adapter, CSS, and one `button` component with a `kind` axis:
@@ -106,7 +106,7 @@ App code imports the folder through one alias, `@refract-theme` (`alias` in the 
 bundler that does not read it, in the bundler config.
 
 <a id="rule-css-build-step"></a>
-The output is a build artifact (gitignored), whichever adapters made it. `init` adds `refract build` before your app's scripts, so a fresh clone and CI build it first, and wraps `dev` so the theme rebuilds on every save. A library in a workspace, CI freshness and Docker are in [Monorepo, deploy and Docker](../guides/monorepo-deploy-docker.md).
+The output is a build artifact (gitignored), whichever adapters made it. `init` adds `refract build` before your app's scripts, so a fresh clone and CI build it first, and makes `dev` rebuild the theme on every save: through [the Vite or Next plugin](../start/your-framework.md#rule-vite-plugin), or with [`refract dev`](../start/your-framework.md#rule-other-bundlers) in front of your command elsewhere. A library in a workspace, CI freshness and Docker are in [Monorepo, deploy and Docker](../guides/monorepo-deploy-docker.md).
 
 ## Outputs
 

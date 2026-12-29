@@ -30,6 +30,7 @@
     "docs:check:test": "node --test scripts/docs-check.test.mjs",
     "browser:install": "pnpm --filter @theme-registry/browser-tests exec playwright-core install chromium firefox webkit",
     "browser:check": "pnpm --filter @theme-registry/browser-tests browser:check",
+    "smoke:bundlers": "node scripts/release-checks/bundlers.mjs",
     "completion:check": "node scripts/completion.mjs",
     "types:refresh": "node scripts/types-refresh.mjs",
     "bench": "node scripts/bench.mjs",

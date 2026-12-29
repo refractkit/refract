@@ -32,7 +32,7 @@ export default {
 | --- | --- | --- |
 | set a project up | `refract init` | [`init`](#rule-init) |
 | print the theme into `./refract/` | `refract build` | [`build`](#rule-build) |
-| rebuild on change, run your dev server | `refract dev -- vite` | [`dev`](#rule-dev) |
+| rebuild on change, run your dev server | `refract dev -- astro dev` | [`dev`](#rule-dev) |
 | see every fault, write nothing | `refract check` | [`check`](#rule-check) |
 | look up a variable name | `refract check --list=variables` | [`--list`](#rule-check-list-variables) |
 | test in CI that `./refract/` is fresh | `refract build --check` | [`--check`](#rule-build-check) |
@@ -273,7 +273,8 @@ refract dev [--only <names>] [--json] -- <command>
 
 <a id="rule-dev"></a>
 `refract dev -- <command>` watches like `build --watch`, runs the first build, then starts your command
-(`refract dev -- vite`) with stdin and signals passed through. It exits with the command's exit code, except that a stop
+(`refract dev -- astro dev`) with stdin and signals passed through. A Vite or Next 16 app does not need it: the
+[Vite and Next plugins](../start/your-framework.md#rule-vite-plugin) watch inside your own `dev`. It exits with the command's exit code, except that a stop
 by SIGINT is 130 and by SIGTERM 143. An invalid theme logs its messages, keeps the last output and keeps the server
 running: when the first build fails, the command still starts, and the next good save prints a build.
 
@@ -285,7 +286,7 @@ theme.ts: error[shape.unknown-key] colorz in theme: unknown key in the top level
 ```
 
 <a id="rule-dev-path"></a>
-`dev` puts the project's `node_modules/.bin` first on the command's `PATH`, which is why `refract dev -- vite` finds the `vite` you installed without `npx`. `--only` limits the watched build as on `build`, and `--json` prints one envelope per run, each with a `seq` (1, 2, …) and a `trigger` (`["start"]`, then the files that changed) ([the results](#rule-json-results)).
+`dev` puts the project's `node_modules/.bin` first on the command's `PATH`, which is why `refract dev -- astro dev` finds the `astro` you installed without `npx`. `--only` limits the watched build as on `build`, and `--json` prints one envelope per run, each with a `seq` (1, 2, …) and a `trigger` (`["start"]`, then the files that changed) ([the results](#rule-json-results)).
 
 <a id="rule-dev-command"></a>
 Write the command after `--`. `dev` without one is a usage error.
@@ -454,7 +455,7 @@ same list: each entry has a `kind` (`install`, `write`, `edit`, `keep`, `build`,
 - writes `theme.ts` (or the format `--theme-format` names), the file you edit, and `refract.config.ts` (or the format `--config-format` names), which lists that theme and the adapters you chose; an existing config is kept;
 - runs the first build into `./refract/`;
 - adds one script per job (the table below) and wraps `dev` as `refract dev -- <your dev command>` when that command
-  is a plain one (a Vite app takes [the Vite plugin](../start/your-framework.md#rule-vite-plugin) and a Next app [the Next plugin](../start/your-framework.md#rule-next-plugin) instead, and keep `dev` as it is);
+  is a plain one. A Vite app takes [the Vite plugin](../start/your-framework.md#rule-vite-plugin) and a Next 16 app [the Next plugin](../start/your-framework.md#rule-next-plugin) instead, and both keep `dev` as it is. The scripts for everything else are on [Other bundlers](../start/your-framework.md#rule-other-bundlers);
 - adds the theme's CSS import to your root layout or entry: `import "@refract-theme/theme.css"` (and
   `import "@refract-theme/fonts.css"` after it when the theme has font faces);
 - adds `/refract/` and `*.tokens.d.ts` to `.gitignore`;
@@ -474,7 +475,7 @@ clone, is repaired by running it again. A flag that asks for something the kept 
 | `pretypecheck` | `refract build` | the project has a `typecheck` script | builds the theme strictly before your typecheck |
 | `theme:build` | `refract build` | always | builds the theme once |
 | `theme:dev` | `refract build --watch` | the project has no `dev` script | rebuilds the theme on every change |
-| `dev` | `refract dev -- <command>` | your `dev` is a single known command with its flags | rebuilds the theme on every change, then runs your command |
+| `dev` | `refract dev -- <command>` | your `dev` is a single known command with its flags, and no bundler plugin is added | rebuilds the theme on every change, then runs your command |
 
 When `dev` is not one command refract can wrap, it is left alone and the closing text prints `refract build --watch` to run beside it.
 

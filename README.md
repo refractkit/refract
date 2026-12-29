@@ -20,7 +20,7 @@ npx @refractkit/core init
 ```
 
 It installs `@refractkit/core` and the CSS adapter `@refractkit/css`, writes `theme.ts`, the file you edit, and a small
-`refract.config.ts`, adds one script per job (`prepare`, `theme:build`, and a `theme:dev` watch where there is no `dev` script to wrap), runs the first build into
+`refract.config.ts`, adds the scripts that build the theme (`prepare`, `theme:build`), makes your `dev` rebuild it on every save (with the plugin for Vite or Next 16, with `refract dev` elsewhere), runs the first build into
 `./refract/`, and links `theme.css` from your layout or entry:
 
 ```ts

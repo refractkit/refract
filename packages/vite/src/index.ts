@@ -52,7 +52,7 @@ interface Outcome {
 }
 type Msg = Report["messages"][number];
 
-const one = (m: Msg): string => `${m.file !== undefined ? `${m.file}${m.line !== undefined ? `:${m.line}${m.col !== undefined ? `:${m.col}` : ""}` : ""}: ` : ""}${m.level} ${m.code}: ${m.problem}${m.fix !== undefined && m.fix !== "" ? ` (${m.fix})` : ""}`;
+const one = (m: Msg): string => `${m.file !== undefined ? `${m.file}${m.line !== undefined ? `:${m.line}${m.col !== undefined ? `:${m.col}` : ""}` : ""}: ` : ""}${m.level} ${m.code}: ${m.path ? `${m.path}: ` : ""}${m.problem}${m.fix !== undefined && m.fix !== "" ? ` (${m.fix})` : ""}`;
 const failure = (text: string): Outcome => ({ ok: false, errors: text, warnings: [], peers: {}, folders: [] });
 
 /** `^0.2.0` holds `0.2.x` and `^1.2.0` holds `1.x`: the caret rule. */

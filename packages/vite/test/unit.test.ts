@@ -23,6 +23,8 @@ interface Fixture {
   version?: string;
   peers?: Record<string, string>;
   ok?: boolean;
+  /** The theme path the error is at. */
+  path?: string;
   warnings?: string[];
   /** Where the manifest sits (default: the app's `refract` folder). */
   manifestAt?: string;
@@ -34,7 +36,7 @@ const reportOf = (dir: string, f: Fixture): object => {
   writeFileSync(join(out, "manifest.json"), JSON.stringify({ peers: f.peers ?? {} }));
   const ok = f.ok ?? true;
   const messages = [
-    ...(ok ? [] : [{ code: "shape.json-syntax", level: "error", path: "", problem: "not valid JSON", fix: "fix the syntax", file: "theme.json", line: 2, col: 1 }]),
+    ...(ok ? [] : [{ code: "shape.json-syntax", level: "error", path: f.path ?? "", problem: "not valid JSON", fix: "fix the syntax", file: "theme.json", line: 2, col: 1 }]),
     ...(f.warnings ?? []).map((w) => ({ code: "build.warn", level: "warning", path: "", problem: w })),
   ];
   return { ok, counts: { error: 0, warning: 0, note: 0 }, messages, findings: [], result: { files: [], types: [], out: "./refract" }, folders: [out] };
@@ -149,6 +151,10 @@ describe("@refractkit/vite unit", () => {
     const dir = app({});
     writeFileSync(join(dir, "node_modules", "@refractkit", "core", "node.cjs"), "exports.loadProject = () => {};\n");
     expect(() => findCore(dir)).toThrow("has no ./node entry with build and watch");
+  });
+  it("a message names the theme path it is at", async () => {
+    const p = refract({ cwd: app({ ok: false, path: "colorz" }) });
+    await expect((p.config as ConfigHook).call({}, {}, { command: "serve", mode: "test" })).rejects.toThrow("shape.json-syntax: colorz: not valid JSON");
   });
   it("an invalid theme under Vitest fails the run with the messages, builds once and does not watch", async () => {
     const dir = app({ ok: false });

@@ -26,7 +26,7 @@ npx @refractkit/core init
 npx refract build
 ```
 
-`init` writes the file, installs the packages and wires your app ([Getting started](getting-started.md)). `build` prints into `./refract/`; `npx refract dev -- <your dev command>` rebuilds on every save. To print JSON as well, run `npm install -D @refractkit/json` and add `adapters: ["css", "json"]` to a `refract.config.ts` ([the config](first-hour.md#3-the-config)).
+`init` writes the file, installs the packages and wires your app ([Getting started](getting-started.md)). `build` prints into `./refract/`; your `dev` script rebuilds on every save (through the plugin in Vite and Next, [the scripts](your-framework.md#other-bundlers) elsewhere). To print JSON as well, run `npm install -D @refractkit/json` and add `adapters: ["css", "json"]` to a `refract.config.ts` ([the config](first-hour.md#3-the-config)).
 
 ## Starting from a few colours and sizes
 

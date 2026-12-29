@@ -252,6 +252,10 @@ describe("one process builds and watches (ADR 0006 decision 3)", () => {
 });
 
 describe("failure and recovery", () => {
+  it("a message names the theme path it is at", async () => {
+    stub.report = () => report([], false, [{ ...(msg("error", "shape.unknown-key", "unknown key") as object), path: "colorz" }]);
+    await expect(withRefract({}, { cwd: app() })(BUILD, { defaultConfig: {} })).rejects.toThrow("error shape.unknown-key: colorz: unknown key");
+  });
   it("the production build throws with the messages on an invalid theme; the dev server does not", async () => {
     const dir = app();
     stub.report = () => report([], false, [msg("error", "shape.json-syntax", "not valid JSON")]);
