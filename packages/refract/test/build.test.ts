@@ -243,7 +243,9 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
 
   it("a theme-level key not built yet is skipped with a warning and the rest builds", async () => {
     const r = await build(theme({ utilities: true, presets: { radix: RADIX }, layout: { spacing: { base: 4, scale: { sm: 2, md: 4 }, fluid: { to: "xl", base: 5 } } } }), NONE);
-    expect(lines(r)).toEqual(expect.arrayContaining(["warning[build.not-yet] utilities", "warning[build.not-yet] presets.radix", "warning[build.not-yet] layout.spacing.fluid"]));
+    expect(lines(r)).toEqual(expect.arrayContaining(["warning[build.not-yet] presets.radix", "warning[build.not-yet] layout.spacing.fluid"]));
+    expect(lines(r)).not.toContain("warning[build.not-yet] utilities"); // built since M2.5.T1.S3: the utility rules are in the model
+    expect(r.model!.rules.some((x) => x.owner.kind === "utility")).toBe(true);
     for (const m of r.messages.filter((x) => x.code === "build.not-yet")) {
       expect(m.problem).toContain("not supported yet");
       expect(m.fix).toBe("remove it, or keep it: it is skipped until then");
@@ -324,13 +326,13 @@ describe("3. one list: dedupe, effective levels, order", () => {
   });
 
   it("the messages map applies: a level is changed, off drops the message, an error can't be lowered", async () => {
-    const t = theme({ layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } }, gutters: { base: 12, scal: 2 } }, utilities: true });
+    const t = theme({ layout: { spacing: { base: 4, scale: { sm: 2, md: 4 } }, gutters: { base: 12, scal: 2 } }, presets: { radix: RADIX } });
     const base = await build(t, NONE);
-    expect(lines(base)).toEqual(expect.arrayContaining(["warning[shape.near-key] layout.gutters.scal", "warning[build.not-yet] utilities"]));
+    expect(lines(base)).toEqual(expect.arrayContaining(["warning[shape.near-key] layout.gutters.scal", "warning[build.not-yet] presets.radix"]));
     const mapped = await build(t, { ...NONE, messages: { "shape.near-key": "off", "build.not-yet": "note" } });
     expect(lines(mapped)).not.toContain("warning[shape.near-key] layout.gutters.scal");
     expect(lines(mapped).some((l) => l.includes("layout.gutters.scal"))).toBe(false);
-    expect(lines(mapped)).toContain("note[build.not-yet] utilities");
+    expect(lines(mapped)).toContain("note[build.not-yet] presets.radix");
     // raised: a warning that is an error stops the run (the effective level decides the stop rule)
     const raised = await build(t, { ...NONE, messages: { "shape.near-key": "error" } });
     expect(errors(raised)).toEqual(["error[shape.near-key] layout.gutters.scal"]);
@@ -387,14 +389,14 @@ describe("3. one list: dedupe, effective levels, order", () => {
   });
 
   it("strict turns the not-yet warnings into errors, over the map", async () => {
-    const t = theme({ utilities: true });
+    const t = theme({ presets: { radix: RADIX } });
     const warn = await build(t, NONE);
-    expect(lines(warn)).toContain("warning[build.not-yet] utilities");
+    expect(lines(warn)).toContain("warning[build.not-yet] presets.radix");
     const strict = await build(t, NONE, { strict: true });
-    expect(errors(strict)).toEqual(["error[build.not-yet] utilities"]);
+    expect(errors(strict)).toEqual(["error[build.not-yet] presets.radix"]);
     expect(strict.model).toBeUndefined();
     const overMap = await build(t, { ...NONE, messages: { "build.not-yet": "off" } }, { strict: true });
-    expect(errors(overMap)).toEqual(["error[build.not-yet] utilities"]);
+    expect(errors(overMap)).toEqual(["error[build.not-yet] presets.radix"]);
     const host = await build(theme(), { ...NONE, root: ":host" }, { strict: true });
     expect(errors(host)).toEqual(["error[build.not-yet] config.root"]);
     expect((await build(theme(), { ...NONE, root: ":host" })).messages.find((x) => x.path === "config.root")!.level).toBe("warning");
@@ -406,7 +408,7 @@ describe("3. one list: dedupe, effective levels, order", () => {
   it("the messages are in document order, config messages first and adapter messages last, each with its path and theme label", async () => {
     const t = theme({
       components: { zeta: { css: { color: ref("colors.nope1") } }, alpha: { css: { color: ref("colors.nope2") } } },
-      utilities: true,
+      presets: { radix: RADIX },
     });
     const r = await build(t, { root: ":host", themes: [{ name: "main", theme: t }], adapters: ["css", "scss"] } as never, { adapters: {} });
     const got = lines(r);
@@ -418,9 +420,9 @@ describe("3. one list: dedupe, effective levels, order", () => {
     expect(at("components.zeta")).toBeLessThan(at("components.alpha")); // the document's order, not the alphabet's
     expect(at("components.alpha")).toBeLessThan(at("adapters[0]") === -1 ? got.length : at("adapters[0]"));
     // the model stops the adapters here (a reference is unknown), so run a clean theme for the trailing check
-    const clean = await build(theme({ utilities: true }), { root: ":host", themes: [{ name: "main", theme: theme() }], adapters: ["css", "scss"] } as never);
+    const clean = await build(theme({ presets: { radix: RADIX } }), { root: ":host", themes: [{ name: "main", theme: theme() }], adapters: ["css", "scss"] } as never);
     expect(lines(clean).slice(-2)).toEqual(["error[adapter.not-installed] adapters[0]", "error[adapter.not-yet] adapters[1]"]);
-    expect(lines(clean).indexOf("warning[build.not-yet] utilities")).toBeGreaterThan(lines(clean).indexOf("warning[build.not-yet] config.root"));
+    expect(lines(clean).indexOf("warning[build.not-yet] presets.radix")).toBeGreaterThan(lines(clean).indexOf("warning[build.not-yet] config.root"));
     // every theme message names its theme and its path; config and adapter messages are about the project, so no theme label
     for (const x of r.messages) {
       expect(typeof x.path).toBe("string");
@@ -632,10 +634,10 @@ describe("the examples (build-config, child-themes, brands, states)", () => {
       says: ["brands.tight: layout.gutters writes a base the parent hides at md: write the entry in the brand too, or move the steps the token reads"],
       cases: [["default", [COUNT, "warning[merge.hidden-base] brands.tight.layout.gutters"]], ["wide", [COUNT, "warning[merge.hidden-base] brands.tight.layout.gutters"]]],
     },
-    "build-config/05-utilities-and-content.ts": { says: ["`content` is a config key"], cases: [["default", [COUNT, "warning[build.not-yet] utilities"]]] },
+    "build-config/05-utilities-and-content.ts": { says: ["`content` is a config key"], cases: [["default", [COUNT, "warning[build.not-yet] utilities.keep"]]] }, // utilities build since M2.5.T1.S3; keep waits for the content scan
     "states/05-data-aria-and-class-forms.ts": { says: ["stale"], cases: [["default", [COUNT]]] }, // `stale: 0.6` is a token, not a misspelt `scale`
-    "states/11-beast-mode.ts": { says: ["stale"], cases: [["default", [COUNT, "warning[build.not-yet] utilities"]]] },
-    "states/09-utilities-and-globals.ts": { says: ["utilities"], cases: [["default", [COUNT, "warning[build.not-yet] utilities"]]] },
+    "states/11-beast-mode.ts": { says: ["stale"], cases: [["default", [COUNT, "warning[build.not-yet] utilities.colors"]]] }, // the group- prefixes wait for M2.5.T1.S4; the rest of colors builds
+    "states/09-utilities-and-globals.ts": { says: ["utilities"], cases: [["default", [COUNT, "warning[build.not-yet] utilities.colors"]]] }, // the group- prefixes wait for M2.5.T1.S4; the rest of colors builds
     "states/10-brands-and-child-themes.ts": { says: ["highlighted"], cases: [["default", [COUNT]], ["child", ["note[merge.additions] ", COUNT, "note[merge.removed-condition] components.option.states.highlighted"]]] },
     "child-themes/07-scoped-and-unscoped.ts": { says: ["`presets`"], cases: [["default", ["warning[build.not-yet] presets.radix", COUNT]], ["rebuilt", [COUNT]]] }, // S16: card's tone=brand has its own hover since step 158 (ADR 0004 d2)
   };

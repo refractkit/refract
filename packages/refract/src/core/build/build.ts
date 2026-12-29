@@ -31,7 +31,7 @@ import type { RefractConfig } from "../config/types.js";
 import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
-import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, whenOf } from "../messages/not-yet.js";
+import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, NOT_YET_UTILITY, whenOf } from "../messages/not-yet.js";
 import type { NotYet } from "../messages/not-yet.js";
 import { buildContext } from "../model/context.js";
 import { checkMemberSpelling } from "../model/state-spelling.js";
@@ -68,6 +68,7 @@ import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { catalogueData } from "../catalogue-data.js";
 import { tokenValues } from "../names/css-text.js";
 import { utilityNames } from "../names/utility.js";
+import { utilityRules } from "../model/utilities.js";
 import { checkUtilityPrefixes } from "../names/prefixes.js";
 import { applyIndex, kindReads } from "../apply.js";
 import type { ApplyEnv } from "../apply.js";
@@ -958,18 +959,21 @@ const valuesStage: StageFn = (s) => {
   return "ran";
 };
 
-/** Stub: the rules of the components, mixins, globals and utilities (not built yet). It reports the keys it would have built. */
+/** The rules of the components, mixins, globals and utilities. */
 const rulesStage: StageFn = (s) => {
   const found: Message[] = [];
   const t = s.merged!;
-  if (t["utilities"] === true || (isPlain(t["utilities"]) && Object.keys(t["utilities"]).length > 0)) {
-    found.push(notYetKey(NOT_YET_KEYS["utilities"]!, "utilities"));
+  const u = t["utilities"];
+  const catalogue = catalogueData(s.grammars.subsystems);
+  let named: ReturnType<typeof utilityNames> | undefined;
+  if (u === true || (isPlain(u) && Object.keys(u).length > 0)) {
     // two classes with one name are an error naming both (ADR 0007 decision 4, Q420), whichever adapters run: nothing is renamed
     // a brand changes values and may add a font family (nothing else), so its tokens are read too
-    const named = utilityNames(t["utilities"], catalogueData(s.grammars.subsystems), [...new Set([...(s.tokens ?? []), ...s.brands.flatMap((x) => x.tokens ?? [])].map((x) => x.path))], { prefix: s.config?.prefix ?? "", values: tokenValues(s.tokens ?? []) });
-    for (const c of named.clashes) found.push(msg("name.clash", t["utilities"] === true ? "utilities" : `utilities.${c.second.family}`, c.problem, c.fix));
+    named = utilityNames(u, catalogue, [...new Set([...(s.tokens ?? []), ...s.brands.flatMap((x) => x.tokens ?? [])].map((x) => x.path))], { prefix: s.config?.prefix ?? "", values: tokenValues(s.tokens ?? []) });
+    for (const c of named.clashes) found.push(msg("name.clash", u === true ? "utilities" : `utilities.${c.second.family}`, c.problem, c.fix));
     // the condition prefixes share one namespace (ADR 0007 decision 4, ADR 0012 decision 2)
-    for (const p of checkUtilityPrefixes(t["utilities"], s.context!)) found.push(msg(p.code, p.path, p.problem, p.fix));
+    for (const p of checkUtilityPrefixes(u, s.context!)) found.push(msg(p.code, p.path, p.problem, p.fix));
+    for (const k of ["mixins", "keep"] as const) if (isPlain(u) && u[k] !== undefined) found.push(notYetKey(NOT_YET_UTILITY[k], `utilities.${k}`));
   }
   // one warning per preset: its states and members are not in the context's vocabulary yet, so a rule that reads one is not printed (Q949)
   if (isPlain(t["presets"]))
@@ -1069,7 +1073,10 @@ const rulesStage: StageFn = (s) => {
       else if (info.kind === "values" && was.kind === "values") for (const v of info.values) if (!values(was).includes(v)) emit(s, [msg("merge.scoped-structure", `modes.${name}`, `a scoped child adds the value ${v} to the mode ${name}`, fix)]);
     }
   }
-  s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules, ...globalVaried.rules] };
+  // the utilities (ADR 0007 decision 6): one rule per class, after every other rule, ranked among themselves (M2.5.T1.S3)
+  const utility = named === undefined ? { rules: [], later: [] } : utilityRules(u, named.names, catalogue, s.context!, s.config?.prefix ?? "");
+  emit(s, utility.later.map((f) => notYetKey(NOT_YET_UTILITY.prefixes, `utilities.${f}`)));
+  s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules, ...globalVaried.rules, ...utility.rules] };
   return "stub";
 };
 
@@ -1416,24 +1423,28 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     const layers = [{ model: s.model!, brand: undefined as string | undefined }, ...s.brandModels.map((b) => ({ model: b.model, brand: b.name }))];
     // the rules that `skip` leaves out are not in the adapter's view of the model (as `values()` leaves out the token kinds); the view keeps the registered values of the model it copies
     const views = new Map<readonly Rule[], ThemeModel>();
+    // an adapter that prints no utilities (`capabilities.utilities: false`) gets no utility rules, with one note (interface doc: absent means printed)
+    const out0 = caps.utilities === false ? new Set([...skip, "utilities"]) : skip;
+    const dropped = skip.has("utilities") ? 0 : s.model!.rules.filter((r) => r.owner.kind === "utility").length;
+    if (out0 !== skip && dropped > 0) messages.push(msg("adapter.skipped", at, `the adapter ${adapter.name} prints no utilities, so the instance ${instance.name} leaves out ${dropped} utility rule${dropped === 1 ? "" : "s"}`, "nothing to do: use an adapter that prints utilities to print them"));
     const viewOf = (m: ThemeModel): ThemeModel => {
-      if (trim === undefined && !m.rules.some((r) => ruleSkipped(r.condition, skip))) return m;
+      if (trim === undefined && !m.rules.some((r) => ruleSkipped(r, out0))) return m;
       const cached = views.get(m.rules);
       if (cached !== undefined && cached.tokens === m.tokens) return cached;
-      const view = Object.freeze({ ...m, rules: Object.freeze(m.rules.filter((r) => !ruleSkipped(r.condition, skip))), ...(trim !== undefined && { context: Object.freeze({ ...m.context, tokens: trim }) }) }) as ThemeModel;
+      const view = Object.freeze({ ...m, rules: Object.freeze(m.rules.filter((r) => !ruleSkipped(r, out0))), ...(trim !== undefined && { context: Object.freeze({ ...m.context, tokens: trim }) }) }) as ThemeModel;
       registerValues(view, readerOf(m), valuesOf(m));
       views.set(m.rules, view);
       return view;
     };
-    const left = [...s.model!.tokens.filter((t) => skip.has(t.kind)).map((t) => t.source ?? t.path), ...s.model!.rules.filter((r) => ruleSkipped(r.condition, skip)).map((r) => r.source)];
+    const left = [...s.model!.tokens.filter((t) => skip.has(t.kind)).map((t) => t.source ?? t.path), ...s.model!.rules.filter((r) => ruleSkipped(r, skip)).map((r) => r.source)];
     if (left.length > 0) {
       const tokens = s.model!.tokens.filter((t) => skip.has(t.kind)).length;
-      const rules = s.model!.rules.filter((r) => ruleSkipped(r.condition, skip)).length;
+      const rules = s.model!.rules.filter((r) => ruleSkipped(r, skip)).length;
       messages.push({ ...msg("adapter.skipped", at, `the instance ${instance.name} leaves out what its skip names: ${[tokens > 0 ? `${tokens} token${tokens === 1 ? "" : "s"}` : "", rules > 0 ? `${rules} rule${rules === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ")} (${[...skip].join(", ")})`, "nothing to do: it is the gap skip accepts; remove an entry to print it"), sources: [...new Set(left)].map((path) => ({ path })) });
     }
     const themeGaps = new Set<string>();
     for (const l of layers)
-      for (const g of gapsOf(l.model, caps, skip, (p) => (l.brand === undefined ? p : `brands.${l.brand}.${p}`))) {
+      for (const g of gapsOf(l.model, caps, out0, (p) => (l.brand === undefined ? p : `brands.${l.brand}.${p}`))) {
         if (l.brand === undefined) themeGaps.add(`${g.kind}|${g.path}`);
         else if (themeGaps.has(`${g.kind}|${g.path.replace(`brands.${l.brand}.`, "")}`)) continue; // the brand inherits the theme's token: said once, at the theme
         const m = msg(g.kind === "capability" ? "adapter.capability" : "adapter.unknowable", g.path, `${g.problem} (the instance ${instance.name})`, g.fix);

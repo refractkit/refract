@@ -134,7 +134,7 @@ function nameRow(r: Row, v: UtilityValue, has: (path: string) => boolean, o: Uti
 }
 
 /**
- * The name of one utility (or, with `atom`, its atom): ADR 0007 decision 4's value forms, first that applies. 1. a keyword: the catalogue's whole name (`flex`, `w-full`); 2. a token of the
+ * The name of one utility (or, with `atom`, its atom): the naming grammar's value forms, first that applies. 1. a keyword: the catalogue's whole name (`flex`, `w-full`); 2. a token of the
  * short's one short domain (its first): the path inside it, `-` joined (`p-md`, `bg-brand-600`), the domain's root alone (`p`); 3. any other token: its full path (`w-layout-spacing-md`).
  * A short serving properties of different domains is picked by the token's domain (`text` + `colors.ink` is `color`). A property with no short uses its CSS name. `tokens` is every token path.
  * `conditions` prefixes the canonical condition string (`conditionPrefix`: `md:hover:p-md`), whatever order the set was written in.
@@ -145,9 +145,13 @@ export function utilityName(v: UtilityValue, catalogue: CatalogueData, tokens: I
   // the conditions come first, joined by `:` (ADR 0007 decision 4): `md:hover:p-md`, after the theme prefix (`df-md:p-md`)
   const pre = o.conditions === undefined ? "" : conditionPrefix(o.conditions, o.namespace);
   if (typeof pre !== "string") return { error: { kind: "unknown-condition", ...pre.error } };
-  const value = pre === "" ? r.value : `${pre}:${r.value}`;
-  const name = printed(value, o);
-  return { ...r, name, value, selector: `.${cssEscape(name)}`, ...(pre !== "" && { conditions: pre }) };
+  return { ...r, ...utilityClass(r.value, pre, o) };
+}
+/** A value name (`p-md`) under a canonical prefix string (`md:hover`, `""` for none): the class value, as printed (theme prefix first) and as a selector (`CSS.escape`d). */
+export function utilityClass(value: string, pre: string, o: UtilityNameOptions = {}): Pick<UtilityName, "name" | "value" | "selector" | "conditions"> {
+  const v = pre === "" ? value : `${pre}:${value}`;
+  const name = printed(v, o);
+  return { name, value: v, selector: `.${cssEscape(name)}`, ...(pre !== "" && { conditions: pre }) };
 }
 const named = (r: Row, v: UtilityValue, set: ReadonlySet<string>, o: UtilityNameOptions): UtilityNameResult => {
   const n = nameRow(r, v, (p) => set.has(p), o);
@@ -189,6 +193,9 @@ function valueName(v: UtilityValue, catalogue: CatalogueData, tokens: Iterable<s
   return named(rows[0]!, v, set, o);
 }
 
+// ADR 0002 decision 13, ADR 0006 decision 4, Q419
+/** What `utilities: true` asks of its starter families beyond the whole family: `hover` and `focusVisible` on the colours. */
+export const STARTER_SETTINGS: Readonly<Record<string, UtilityFamilyNames & { readonly states?: readonly string[] }>> = { colors: { states: ["hover", "focusVisible"] } };
 /** A family as `utilities` writes it, the parts that choose names: `include` (a token list, or `{ properties, tokens }`) and `exclude`. */
 export interface UtilityFamilyNames {
   readonly include?: readonly string[] | { readonly properties?: readonly string[]; readonly tokens?: readonly string[] | Readonly<Record<string, readonly string[]>> };
@@ -201,7 +208,7 @@ export interface UtilityNameEntry extends UtilityName {
   readonly keyword?: string;
   readonly negative?: true;
 }
-/** Two (property, value) pairs that print one name (Q420): nothing is renamed. */
+/** Two (property, value) pairs that print one name: nothing is renamed. */
 export interface UtilityClash {
   /** The classes the two values share, as printed (several when a token pair meets under more than one short). */
   readonly names: readonly string[];
@@ -221,14 +228,14 @@ const keyedCovers = (map: Readonly<Record<string, readonly string[]>>, path: str
 };
 
 /**
- * Every utility name the theme's families print (no conditions), and every pair of them with one name (Q420: an error naming both, nothing renamed). `utilities` is the theme's
+ * Every utility name the theme's families print (no conditions), and every pair of them with one name (an error naming both, nothing renamed). `utilities` is the theme's
  * `utilities` value (`true`, or family → `true` | `null` | settings); a family prints each property of its family (`include.properties`: by short or CSS name) × its keywords and the tokens of its
  * default domains (`include.tokens` / `exclude` narrow them), and the negative of each token where the entry takes one. `tokens` is every token path of the theme.
  */
 export function utilityNames(utilities: unknown, catalogue: CatalogueData, tokens: readonly string[], o: UtilityNameOptions & { readonly values?: ReadonlyMap<string, string> } = {}): { names: UtilityNameEntry[]; clashes: UtilityClash[] } {
   const families: [string, UtilityFamilyNames][] =
     utilities === true
-      ? catalogue.starter.map((f) => [f, {}])
+      ? catalogue.starter.map((f) => [f, STARTER_SETTINGS[f] ?? {}])
       : typeof utilities === "object" && utilities !== null
         ? Object.entries(utilities as Record<string, unknown>).filter(([f, v]) => catalogue.families.includes(f) && (v === true || (typeof v === "object" && v !== null))).map(([f, v]) => [f, v === true ? {} : (v as UtilityFamilyNames)])
         : [];

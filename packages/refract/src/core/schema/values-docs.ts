@@ -634,7 +634,6 @@ export const VALUE_DOCS: readonly ValueSetDoc[] = [
       rtl: "a prefix class for right-to-left text",
       ltr: "a prefix class for left-to-right text",
     },
-    notYet: "utilities",
   },
 
   // ------------------------------------------------------------------------------------------------ the theme file

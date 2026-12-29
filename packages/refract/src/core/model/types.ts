@@ -361,11 +361,20 @@ export interface Owner {
   /**
    * Rules of an owner of kind `global` sit in `model.rules` in key order (the order of `globals.elements`, an element's own entries in their sorted order), and that position is their
    * print order. A part's or structure's rules sit in `model.rules` in entry order (section 1.2: the part's own entry, `states`, `at`, `when`, `pseudo`, then axis values; breakpoint entries of a responsive axis last): the manifest lists conditions and properties in that order. It carries no cascade meaning and a reader treats the list as a set; `band`, `order` and `tier` decide the cascade.
+   *
+   * `utility` (level 1): one utility class, always atomic: one rule per class, one value of one family under at most one prefix. Utility rules sit in
+   * `model.rules` after every structure, part, mixin and global rule, sorted by `order`. A printer reads `name` (the class as markup writes it), `selector`, `condition` (written with the
+   * fields a part's rule of that condition gets: `state`, `aria`, `data`, `at`, `container`, `env`), `band` and `declarations` (a token as `ref`, a keyword as a `string` literal, a
+   * negative or a CSS function as a `join`). Its layer is `refract.<band>.utilities`, or `refract.env.utilities` when the condition's `env` holds an accessibility environment
+   * (`reduced-motion`, `forced-colors`, `more-contrast`): so a utility beats the part in its own band and loses to the part's later bands. `order` and `tier` rank every utility rule
+   * against every other (any two may meet on one element), never against a part: rules sort by the key tuple parts sort by (each distinct tuple a tier), then its in-tier
+   * refinements (the narrower range last), and rules still tied sort shorthand before longhand (the more longhands a utility's properties cover, the earlier: `p-md` before `px-lg`
+   * before `pl-sm`), then by `name`; later wins. An adapter whose `capabilities.utilities` is `false`, or an instance that skips `utilities`, gets no utility rules.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
-  readonly kind: "part" | "mixin" | "global" | "structural";
+  readonly kind: "part" | "mixin" | "global" | "structural" | "utility";
   /**
-   * `components.button` (part), `colors.mixins.solid` (mixin), `globals.elements.a` (global).
+   * `components.button` (part), `colors.mixins.solid` (mixin), `globals.elements.a` (global), `utilities.spacing` (utility: its family, `utilities: true`'s starter families included).
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly path: string;
@@ -375,10 +384,16 @@ export interface Owner {
    */
   readonly responsive?: readonly string[];
   /**
-   * A global element's `name` (the attribute of its axes is `data-<prefix>-<name>-<axis>`). Absent on every other owner.
+   * A global element's `name` (the attribute of its axes is `data-<prefix>-<name>-<axis>`); a utility's class as printed, unescaped: the theme prefix, the conditions, the value
+   * (`df-md:p-md`), the manifest's form. Absent on every other owner.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly name?: string;
+  /**
+   * A utility's class as a selector, `CSS.escape`d (`.df-md\:p-md`): the printer appends the condition's state selectors to it. Absent on every other owner.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly selector?: string;
 }
 /** The four state bands, in cascade order. */
 export const BANDS = ["base", "interactive", "selected", "invalid-disabled"] as const;

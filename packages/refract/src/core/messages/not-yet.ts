@@ -15,7 +15,6 @@ export const whenOf = (row: NotYet): string => row.release ?? (row.outside02 ? "
 
 /** A theme-level key or config key that is skipped with a warning (`build.not-yet`). */
 export const NOT_YET_KEYS: Readonly<Record<string, NotYet>> = {
-  utilities: { feature: "utilities", milestone: "M2.5" },
   presets: { feature: "presets", milestone: "M3.1" },
   stateGuard: { feature: "a state guard or native (guard, native)", milestone: "M3.1" },
   fluid: { feature: "fluid scales", milestone: "M2.6" },
@@ -35,6 +34,12 @@ export const NOT_YET_ADAPTERS: Readonly<Record<string, NotYet>> = {
   "react-native": { feature: "the react-native adapter", milestone: "M3.3" },
   swift: { feature: "the swift adapter", milestone: "M4.3", outside02: true },
   kotlin: { feature: "the kotlin adapter", milestone: "M4.3", outside02: true },
+};
+/** The parts of `utilities` not built yet: a warning per family (`prefixes`) or at the key (`utilities.mixins`, `utilities.keep`). */
+export const NOT_YET_UTILITY: Readonly<Record<"prefixes" | "mixins" | "keep", NotYet>> = {
+  prefixes: { feature: "mode and group- prefixes on utilities", milestone: "M2.5.T1.S4" },
+  mixins: { feature: "mixins as utility classes (utilities.mixins)", milestone: "M2.5" },
+  keep: { feature: "keep (until the content scan, every listed class prints)", milestone: "M2.5.T4" },
 };
 export const NOT_YET_BAKED: NotYet = { feature: 'values: "baked"', milestone: "M4.2" };
 export const NOT_YET_ATOMIC: NotYet = { feature: 'strategy: "atomic"', milestone: "M4.1" };

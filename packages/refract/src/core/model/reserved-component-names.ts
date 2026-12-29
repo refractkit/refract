@@ -1,4 +1,4 @@
-// The SCSS mixin and styled-components export spellings of a component and its parts, and which of them a module of the output keeps (ADR 0010 decisions 3 and 4). Kept apart from `output-names.ts`
+// The SCSS mixin and styled-components export spellings of a component and its parts, and which of them a module of the output keeps. Kept apart from `output-names.ts`
 // (messages, schema) because `./query` ships it, under a size budget: it imports the member lists (data) and the spelling helpers only. (`./adapter` has no room for it.)
 import { SCSS_MIXIN_NAMES } from "../grammar/reserved-names.js";
 import { camel, kebab } from "../names/index.js";
@@ -12,7 +12,7 @@ export const sass = (n: string): string => n.replace(/_/g, "-");
 const up = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 
 /**
- * The styled-components exports of a component's part, spelled as the module prints them (ADR 0010 decision 3, the mockup `Button`, `ButtonIcon`, `buttonStyles`): the component is `<Name>`
+ * The styled-components exports of a component's part, spelled as the module prints them (`Button`, `ButtonIcon`, `buttonStyles`): the component is `<Name>`
  * for the root part and `<Name><Part>` for the others (each camel-cased from its authored name, first letter upper-cased); the fragment object is `<name>Styles`, one per component.
  */
 export const scExports = (component: string, part?: string): { component: string; fragment: string } => ({
