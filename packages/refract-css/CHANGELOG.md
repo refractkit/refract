@@ -1,5 +1,11 @@
 # @refractkit/css
 
+## 0.2.1
+
+### Patch Changes
+
+- cc1caa9: A colour token written `currentColor` prints as `--prefix-color-name: currentColor` instead of being left out with `css.no-form`; the types you see on hover no longer carry internal plan ids.
+
 ## 0.2.0
 
 The CSS adapter: prints a theme as `theme.css` (the layer statement, the token variables, the classes). It replaces `@theme-registry/refract-css`.

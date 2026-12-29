@@ -1,5 +1,29 @@
 # @refractkit/core
 
+## 0.2.2
+
+### Patch Changes
+
+- 44c70b4: - An adapter option that the named adapter does not take now gets only that adapter's "takes no option" message, not another adapter's form text.
+  - A part that reads an axis with `if: { axis }` that another part carries now gets a warning (`build.axis-not-carried`) instead of a rule that never matches.
+  - The error for a bare `md:` prefix that is a breakpoint and a mode value now names both the width and the mode route.
+  - `check --list=seeds` now prints the palette step a ladder seed lands on, in text and in `--json`.
+  - Running a command a later release of an installed package brings now says the package is installed.
+  - Messages and the closing line of `refract import` now name the config file the project has, in its syntax.
+  - The far-seed note of a brand pair now names the pair the author wrote.
+  - The glossary's `apply` entry and the `merge.hidden-base` row of the messages page now say what to write.
+  - `build.axis-not-carried` also covers `within` and `has` reads, and its fix names the key of the axis's own form (`$part`, or `part` in the long form).
+  - `check --list=seeds` prints the step a re-seed's own `ladder.anchor` lands on, not the base anchor.
+  - `{ use: "@refractkit/dtcg" }` is read as the built-in `dtcg` when its options are checked.
+  - The `md:` clash error prints the real width, and the not-yet command error names the running version.
+  - `refract import` prints child-theme lines in JSON syntax under a JSON config.
+- 3caa827: - `refract import` of a token file that a `resolver.json` beside it names now says (`import.resolver-beside`) that the modes and brands are in the resolver, and points at it.
+- cc1caa9: The types you see on hover no longer carry the project's internal plan ids (ADR, question and step numbers), `refract build --watch` and `refract dev` no longer print a "changed" line for a file the project's `.gitignore` covers, and a colour written `currentColor` no longer raises `adapter.unknowable` in the JSON and DTCG outputs.
+- 4d540f8: - A package adapter can now check its own options: `@refractkit/core/options` builds the schema (experimental, like the rest of the output interface), and the node types are exported from it and from `@refractkit/core/adapter`.
+  - An adapter that gives an options schema no longer gets `config.adapter-unchecked`, in the command line too, a key its schema does not have is `config.adapter-option` with the nearest option named and the config line, and `skip` is no longer reported as an unknown key.
+  - Core no longer applies the built-in adapters' option shapes (`files`, `shadow`, `modes`, `values`, `prefix`, `sourceMap`, …) to a package adapter's own keys, nor their not-yet notes: only `use`, `name`, `theme`, `out`, `skip`, `minify`, `banner` and `tokens` are core's.
+  - An adapter whose `options` is not an object schema made with `@refractkit/core/options` now fails its instance with a message that names the adapter as the fault.
+
 ## 0.2.1
 
 ### Patch Changes

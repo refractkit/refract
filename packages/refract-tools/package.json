@@ -1,6 +1,6 @@
 {
   "name": "@refractkit/tools",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Command-line tools for Refract (0.2, experimental until M2.1): refract audit, refract explain. They plug into core's refract bin.",
   "keywords": [
     "refract",

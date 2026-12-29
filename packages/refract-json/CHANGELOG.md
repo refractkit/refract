@@ -1,5 +1,18 @@
 # @refractkit/json
 
+## 0.2.1
+
+### Patch Changes
+
+- 3caa827: - A `live` scale step prints as `{ value, unit }` in the slot's unit, like the base, instead of a bare number.
+  - A token that reads a `{ var }` prints `{ "unknown": "var", "var": "--name" }`, naming the variable.
+  - `theme.json` has an `options` field (`meta`, `modes`) when an option that changes its shape is on.
+  - The JSON Schema gains the optional `var` and `options` fields: a schema vendored from 0.2.0 or 0.2.1 rejects a 0.2.2 file that has them, so validate against the 0.2.2 schema. `var` is printed only for a token that is the variable or a plain alias of it.
+- cc1caa9: A colour written `currentColor` prints `{ "unknown": "keyword", "derivation": "currentColor" }` without an `adapter.unknowable` warning, since CSS reads it as written.
+- Updated dependencies [3caa827]
+- Updated dependencies [cc1caa9]
+  - @refractkit/dtcg@0.2.1
+
 ## 0.2.0
 
 The JSON adapter: prints a theme's tokens as JSON (experimental through 0.2.x). It replaces `@theme-registry/refract-json`.

@@ -1,6 +1,6 @@
 {
   "name": "@refractkit/dtcg-import",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "The DTCG importer for @refractkit/core (0.2, experimental until M2.1): fromDTCG(input) → { raw, messages } (R-IN-7); a file with the Refract profile imports to the raw theme it was exported from.",
   "keywords": [
     "refract",
