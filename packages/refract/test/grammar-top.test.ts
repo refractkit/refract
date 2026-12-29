@@ -247,7 +247,9 @@ describe("2. names", () => {
     for (const n of ["up", "down", "between", "only", "widths", "Up", "Widths"]) {
       const ms = check({ format: 2, breakpoints: { [n]: 600 } });
       expect(ms.map((m) => `${m.code} ${m.path}`)).toEqual([`name.reserved breakpoints.${n}`]);
-      expect(ms[0]!.problem).toContain("media helpers of the SCSS and styled-components outputs");
+      expect(ms[0]!.problem).toContain("the styled-components output writes each breakpoint as media.<name>");
+      expect(ms[0]!.problem).not.toContain("SCSS");
+      expect(ms[0]!.fix).toContain("this holds in every build");
     }
     expect(codes({ format: 2, breakpoints: { tablet: 600, upper: 900 } })).toEqual([]);
   });

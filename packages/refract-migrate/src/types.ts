@@ -96,6 +96,8 @@ export interface AxisClass {
 export interface UtilityNames {
   states: Record<string, UtilityState>;
   breakpoints: string[];
+  /** 0.1 breakpoint names 0.2 refuses and what they became (`up` -> `up-bp`): a `keep` class names the 0.1 one. */
+  breakpointRenames?: Record<string, string>;
   containers: Record<string, string[]>;
   /** The classes 0.1 printed for the block (counted by the table: an estimate for a palette's generated tones). */
   classes: number;

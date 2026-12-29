@@ -16,3 +16,7 @@ export const FLUID_NAMES = ["fluid"] as const;
 export const COLOUR_CHILD_NAMES = ["on"] as const;
 /** Every name a token written by an importer must not take, wherever it lands (the union of the rows above except the colour child). */
 export const RESERVED_TOKEN_NAMES: readonly string[] = [...DOMAIN_TOKEN_NAMES, ...COLOUR_TOKEN_NAMES, ...VALUE_FORM_NAMES, ...MIXINS_NAMES, ...SCALE_SEED_CHILD_NAMES, ...FLUID_NAMES];
+/** A breakpoint name: the styled-components output writes each breakpoint as `media.<name>`, beside its own helpers of these names. A build refuses them whichever adapters it lists. */
+export const BREAKPOINT_NAMES = ["up", "down", "between", "only", "widths"] as const;
+/** An axis name: the argument of the SCSS part mixins (`$unlayered`). */
+export const AXIS_OUTPUT_NAMES = ["unlayered"] as const;

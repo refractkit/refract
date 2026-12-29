@@ -45,14 +45,12 @@ const sameWidth = (v: Record<string, unknown>): RefineIssue[] => {
   }
   return out;
 };
-const plainName = name();
 const bpReserved = name({ reserved: [RESERVED.breakpoint] });
 /** A breakpoint's name is not shaped like a width: `"40em"` in an `at` key would be the width, so the name would never be read. */
 const bpName = str({
-  ...plainName.opts,
   ...bpReserved.opts,
   pattern: /^(?!\d*\.?\d+(?:px|rem|em)$)[A-Za-z0-9][A-Za-z0-9_-]*$/,
-  patternMsg: (v): IssueText => (/^\d*\.?\d+(?:px|rem|em)$/.test(v) ? { problem: `${JSON.stringify(v)} is shaped like a width, so an at key would read it as one`, fix: `name it for what it is (breakpoints: { tablet: ${JSON.stringify(parseFloat(v) * (v.endsWith("px") ? 1 : 16))} })`, code: "name.invalid" } : plainName.opts.patternMsg!(v)),
+  patternMsg: (v): IssueText => (/^\d*\.?\d+(?:px|rem|em)$/.test(v) ? { problem: `${JSON.stringify(v)} is shaped like a width, so an at key would read it as one`, fix: `name it for what it is (breakpoints: { tablet: ${JSON.stringify(parseFloat(v) * (v.endsWith("px") ? 1 : 16))} })`, code: "name.invalid" } : bpReserved.opts.patternMsg!(v)),
 });
 /** `breakpoints`: name → min-width. */
 export const BREAKPOINTS = def("Breakpoints", () =>

@@ -3,7 +3,7 @@ import { kebab } from "../names/index.js";
 import { str } from "../schema/builder.js";
 import type { IssueText, Path, StrNode } from "../schema/builder.js";
 import type { Code } from "../messages/codes.js";
-import { COLOUR_CHILD_NAMES, COLOUR_TOKEN_NAMES, DOMAIN_TOKEN_NAMES, MIXINS_NAMES, SCALE_SEED_CHILD_NAMES, VALUE_FORM_NAMES } from "./reserved-names.js";
+import { AXIS_OUTPUT_NAMES, BREAKPOINT_NAMES, COLOUR_CHILD_NAMES, COLOUR_TOKEN_NAMES, DOMAIN_TOKEN_NAMES, MIXINS_NAMES, SCALE_SEED_CHILD_NAMES, VALUE_FORM_NAMES } from "./reserved-names.js";
 
 export interface ReservedRow {
   names: readonly string[];
@@ -86,9 +86,17 @@ export const RESERVED = {
   /** An axis name. */
   axis: { names: ["theme", "as", "className", "style", "children", "ref", "key", "overrides", "instance"], why: "a helper or component prop" },
   /** An axis name, beside `axis`: the SCSS part mixins take it as their argument (`$unlayered`). */
-  axisOutput: { names: ["unlayered"], why: "the argument of the SCSS part mixins (`$unlayered`) in the SCSS output" },
-  /** A breakpoint name: the media helpers of the SCSS and styled-components outputs are spelled with these. */
-  breakpoint: { names: ["up", "down", "between", "only", "widths"], why: "the media helpers of the SCSS and styled-components outputs (df.media-up, media.up, media.widths)" },
+  axisOutput: {
+    names: AXIS_OUTPUT_NAMES,
+    why: "the argument of the SCSS part mixins (`$unlayered`)",
+    messages: { unlayered: { problem: '"unlayered" is reserved: the SCSS part mixins take $unlayered as an argument, so an axis of that name could not be passed', fix: "name the axis for what it does (layered, cascade); this holds in every build, so adding an adapter later never breaks the theme" } },
+  },
+  /** A breakpoint name: the styled-components output writes each breakpoint as `media.<name>`, beside its own helpers. */
+  breakpoint: {
+    names: BREAKPOINT_NAMES,
+    why: "the styled-components output writes each breakpoint as `media.<name>`, beside its own `media.up`, `media.down`, `media.between`, `media.only` and `media.widths`",
+    messages: Object.fromEntries(BREAKPOINT_NAMES.map((n) => [n, { problem: `"${n}" is reserved: the styled-components output writes each breakpoint as media.<name>, beside its own media.up, media.down, media.between, media.only and media.widths`, fix: "name it for the width (tablet, md); this holds in every build, so adding an adapter later never breaks the theme" }])),
+  },
   /** A mode name. */
   mode: { names: ["brand", "theme"], why: "the generated brand mode; `theme` only for the theme mode (the one that declares `scheme`)", conditional: "`theme` is reserved only for a mode that is not the theme mode" },
   /** An axis-value or state map key. */

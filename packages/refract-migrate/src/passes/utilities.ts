@@ -615,7 +615,8 @@ export function keepName(name: string, was: string, names: UtilityNames | undefi
   if (!name.startsWith(`${lead}utilities-`)) return { why: "not a class of 0.1's utilities (<prefix>-utilities-...)" };
   const block = isObj(raw["utilities"]) ? (raw["utilities"] as Dict) : {};
   const segs = name.slice(lead.length + "utilities-".length).split("-");
-  const bps = names?.breakpoints ?? [];
+  const renames = names?.breakpointRenames ?? {};
+  const bps = [...(names?.breakpoints ?? []), ...Object.keys(renames)];
   for (let i = 0; i < segs.length; i++) {
     const rest = segs.slice(i).join("-");
     const named = [...ROWS].filter((r) => rest === r.name || rest.startsWith(`${r.name}-`)).sort((x, y) => y.name.length - x.name.length);
@@ -629,7 +630,7 @@ export function keepName(name: string, was: string, names: UtilityNames | undefi
     const prefixes: string[] = [];
     let conds = segs.slice(0, i);
     if (conds.length > 0 && bps.includes(conds[0]!)) {
-      prefixes.push(conds[0]!);
+      prefixes.push(renames[conds[0]!] ?? conds[0]!);
       conds = conds.slice(1);
     }
     let container: string | undefined;
@@ -691,7 +692,7 @@ export function keepName(name: string, was: string, names: UtilityNames | undefi
       if ("cut" in st) return { why: st.cut };
       const listed = sp[st.to === "states" ? "states" : st.to === "env" ? "env" : "modes"];
       if (!Array.isArray(listed) || !listed.includes(st.name)) return { why: `${row.fam} does not list ${st.name}` };
-      prefixes.splice(prefixes.length > 0 && bps.includes(prefixes[0]!) ? 1 : 0, 0, st.to === "states" ? kebabOf(st.name) : st.name);
+      prefixes.splice(prefixes.length > 0 && (names?.breakpoints ?? []).includes(prefixes[0]!) ? 1 : 0, 0, st.to === "states" ? kebabOf(st.name) : st.name);
     }
     return { to: [...prefixes, cls].join(":") };
   }

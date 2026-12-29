@@ -79,6 +79,8 @@ A breakpoint is a minimum width, and it is a name you pick.
 
 Write a name and a width in px for each. A name is letters, digits, `-` and `_`, and does not look like a width (`"700px"`). Refract orders them by width, not by the order you wrote them, and a name that something else in the theme already uses, such as the state `hover`, is an error, as are two names with one width; a width of 0 only warns (`build.breakpoint-zero`). Declaring `breakpoints` replaces the standard set, so a name outside your list is an error too.
 
+Five names are reserved for breakpoints in every build: `up`, `down`, `between`, `only` and `widths` (the [reserved words](anatomy.md#avoid-the-reserved-words)). Write `tablet` or `md`.
+
 Each entry prints a `@media (width >= …px)` rule like the one in the Quick start, in the order of the widths. For `breakpoints: { sm: 600, md: 768, lg: 1024 }` a part with `at: { md: … , lg: … }` prints one rule at 768px and one at 1024px.
 
 ### Write a width as a length and print the query in em

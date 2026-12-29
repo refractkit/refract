@@ -457,7 +457,7 @@ The default value matches an element with no attribute, as well as its own:
 
 ### Offer two choices
 
-A component may have several axes, and a value may carry its own states. `$default` picks the default value of an axis when it is not the first. Where two axes set the same property, the later axis wins, and the build notes it (`cascade.axis-tie`) with the way out: name the pair, as in [Style two choices together](#style-two-choices-together), or reorder `axes`.
+An axis name is not one of the [reserved words](anatomy.md#avoid-the-reserved-words) (`theme`, `as`, `className`, `style`, `children`, `ref`, `key`, `overrides`, `instance`, `unlayered`). A component may have several axes, and a value may carry its own states. `$default` picks the default value of an axis when it is not the first. Where two axes set the same property, the later axis wins, and the build notes it (`cascade.axis-tie`) with the way out: name the pair, as in [Style two choices together](#style-two-choices-together), or reorder `axes`.
 
 ```ts theme
 import { ref } from "@refractkit/core";
