@@ -264,7 +264,17 @@ What the key will hold:
 
 ### The catalogue is the contract
 
-Every name above comes from one table, the catalogue: for each CSS property its short name (`p`, `bg`, `rounded`), its keywords (`flex`, `w-full`), the token domains it reads in order (the first is the one whose tokens need no path: `p-md` reads `layout.spacing.md`) and its family. The package publishes it as data, [`@refractkit/core/catalogue.json`](https://github.com/refractkit/refract/blob/main/packages/refract/schema/catalogue.v1.json) (`import catalogue from "@refractkit/core/catalogue.json" with { type: "json" }`, typed by `CatalogueData` of `@refractkit/core/query`). It is the contract: with it and your theme, any tool derives the same utility names the build does, and a change to it is a change to the names.
+Every name above comes from one table, the catalogue: for each CSS property its short name (`p`, `bg`, `rounded`), its keywords (`flex`, `w-full`), the token domains it reads in order (the first is the one whose tokens need no path: `p-md` reads `layout.spacing.md`) and its family. The package publishes it as data, [`@refractkit/core/catalogue.json`](https://unpkg.com/@refractkit/core/schema/catalogue.v1.json) (put `@<version>` after `core` in the link for the version you installed; `import catalogue from "@refractkit/core/catalogue.json" with { type: "json" }`, typed by `CatalogueData` of `@refractkit/core/query`, with no cast). It is the contract: with it and your theme, any tool derives the same utility names the build does.
+
+The file stays `catalogue.v1.json` while its JSON shape holds; it becomes `v2` only when the shape changes. A change that renames a utility (a short added to a property that had none, so `scroll-margin-md` becomes `scroll-m-md`) is a listed change: the changeset names it as a rename, and the old class is what `migrate` and `check` are to report.
+
+Reading the file:
+
+- Each key of `properties` is a CSS property in camelCase. An entry has its own `keywords`, `domains` and `family`, which serve `css` values and overrides; each of its `shorts` has its own copies, and those drive the names (`filter` has `family: null` and no domains at the entry, and `blur` and `drop-shadow` each their own). `kind` is the model's token kind of the value (`color`, `length`, `time`), or `null` when only keywords fit.
+- When `shorts` is empty a keyword is a whole class name (`flex-col`), and a token's utility uses the CSS name; otherwise a keyword is the word after the short (`w` and `full` give `w-full`). A short that sets several properties (`size`, `rounded-t`) sits under one property only, so to list every short, flatten every entry's `shorts`.
+- To derive a name: `paddingInline` has the short `px` and the domain `layout.spacing`, so the token `layout.spacing.md` is the class `px-md` (the short, a dash, the token's path inside the first domain). `margin` has `negative: true`, so the same token also gives `-m-md`; `outlineWidth` has `bare: "px"`, so `outline-2` is `2px`.
+
+Filter functions with no token kind (`brightness`, `contrast`, `grayscale`, `saturate`) and `truncate` have no row yet; `filters` lists `blur`, `backdrop-blur` and `drop-shadow` only. Short names follow Tailwind 4.1's; the 4.2 logical names (`mbs`, `inset-bs`, ...) and a rename of `inset-s`/`inset-e` are not followed yet.
 
 ## Common mistakes
 
