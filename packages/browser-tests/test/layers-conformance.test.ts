@@ -1,8 +1,8 @@
 // M1.T6.S16 run 1: the "layers" form of the conformance suite (`layersConformance`, adapter-conformance) in three engines, with refract-css as the adapter under test and the suite's own fixtures (the golden with its blue island, a moded part rule, a conditioned
 // sets part as a brand mode and as an island). Computed styles per element, state, mode and scope against `resolve()` of the model. The mutation tests below print the golden with one wrong declaration or one wrong layer order each: every one must fail.
 import { describe, expect, it } from "vitest";
-import { layerLines, layersConformance, layersFixtures } from "@theme-registry/adapter-conformance";
-import type { LayersReport } from "@theme-registry/adapter-conformance";
+import { layerLines, layersConformance, layersFixtures } from "@refractkit/conformance";
+import type { LayersReport } from "@refractkit/conformance";
 import { defineAdapter } from "@refractkit/core/adapter";
 import { css } from "@refractkit/css";
 import { ENGINES, layersRunner } from "../src/index.ts";

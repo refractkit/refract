@@ -1,6 +1,5 @@
 // The conformance fixtures: the worked example and two small themes (two modes; an external value). A third-party adapter runs the same three.
-import { pathToFileURL } from "node:url";
-import { golden } from "@theme-registry/theme-fixtures";
+import { goldenTheme } from "./fixtures-data.js";
 
 export interface Fixture {
   name: string;
@@ -139,7 +138,7 @@ export const islandBrandTheme: Fixture = {
 export const clashTheme: Fixture = { name: "name-clash", theme: { format: 2, colors: { fooBar: "#336699", "foo-bar": "#112233" } } };
 
 export async function workedExample(): Promise<Fixture> {
-  return { name: "worked-example", theme: (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as Record<string, unknown> };
+  return { name: "worked-example", theme: goldenTheme };
 }
 
 /** The default set: the worked example, then the small themes (modes, every kind, external values, brands, islands). */

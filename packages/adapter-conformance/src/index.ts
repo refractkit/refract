@@ -7,11 +7,11 @@ import Color from "colorjs.io";
 import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import type { Core, EntryValue, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
-import { clashTheme, fixtures as defaultFixtures } from "./fixtures.ts";
-import type { Fixture } from "./fixtures.ts";
+import { clashTheme, fixtures as defaultFixtures } from "./fixtures.js";
+import type { Fixture } from "./fixtures.js";
 
-export type { Fixture } from "./fixtures.ts";
-export { fixtures } from "./fixtures.ts";
+export type { Fixture } from "./fixtures.js";
+export { fixtures } from "./fixtures.js";
 
 /** A mode combination: only the modes named; every other mode is at its default. `{}` is the defaults. */
 export type Combo = Readonly<Record<string, string | boolean>>;
@@ -419,7 +419,7 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
 /** Formats a report's failures as lines, for a test's failure message. */
 export const lines = (r: Report): string[] => r.failures.map((f) => `[${f.check}] ${f.fixture}${f.path ? ` ${f.path}` : ""} (${f.who}): ${f.message}`);
 
-export { layerLines, layersConformance } from "./layers.ts";
-export type { Emulate, Interaction, KnownDivergence, LayersFailure, LayersFixture, LayersObservation, LayersOptions, LayersPage, LayersProbe, LayersReading, LayersReport, LayersRunner } from "./layers.ts";
-export { readProbeInPage, holdsInPage } from "./in-page.ts";
-export { delta, layersFixtures, modedPartsTheme, parent, spacing, withBrands } from "./layers-fixtures.ts";
+export { layerLines, layersConformance } from "./layers.js";
+export type { Emulate, Interaction, KnownDivergence, LayersFailure, LayersFixture, LayersObservation, LayersOptions, LayersPage, LayersProbe, LayersReading, LayersReport, LayersRunner } from "./layers.js";
+export { readProbeInPage, holdsInPage } from "./in-page.js";
+export { delta, layersFixtures, modedPartsTheme, parent, spacing, withBrands } from "./layers-fixtures.js";

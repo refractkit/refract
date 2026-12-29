@@ -1,9 +1,8 @@
 // M1.T6.S24 (step 186): the printed theme.css against the whole catalogue (every length property, every UNITLESS name) and the worked example's model. This package may read the catalogue
 // from the core source (an adapter package may not: import-direction); the rule itself is core's (packages/refract/test/css-number-units.test.ts).
-import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
-import { golden } from "@theme-registry/theme-fixtures";
+import { goldenTheme } from "../src/fixtures-data.ts";
 import { css, cssPropertyName } from "@refractkit/css";
 import { catalogueOf, UNITLESS } from "../../refract/src/core/index.ts";
 import { SUBSYSTEMS } from "../../refract/src/subsystems/index.ts";
@@ -45,7 +44,7 @@ describe("the table: every property the catalogue types as a length, and every u
 
 describe("conformance: the worked example's model holds no bare length number", () => {
   it("no rule declaration has a number literal on a property that is not unitless and not a custom property (a zero length is the one bare number)", async () => {
-    const theme = (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
+    const theme = goldenTheme as R;
     const r = await build(theme as never, { prefix: "df", adapters: [{ use: "css" }] } as never, { adapters: { css } } as never);
     expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
     const bare: string[] = [];

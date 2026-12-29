@@ -73,4 +73,4 @@ export async function emulateMedia(page: Page, colorScheme: "light" | "dark"): P
   await page.emulateMedia({ colorScheme });
 }
 
-export { layersRunner } from "@theme-registry/adapter-conformance/playwright";
+export { layersRunner } from "@refractkit/conformance/playwright";

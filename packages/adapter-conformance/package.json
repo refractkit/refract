@@ -1,41 +1,119 @@
 {
-  "name": "@theme-registry/adapter-conformance",
-  "version": "0.0.0",
-  "private": true,
-  "description": "Private token-tier conformance suite for output adapters (M1.T4.S15): runTokenConformance({ adapter, read }) checks an adapter's files against the model. Kept out of the core package so ./adapter and ./build sizes are unchanged; M2.1 publishes it.",
+  "name": "@refractkit/conformance",
+  "version": "0.1.0",
+  "description": "The conformance suite for Refract output adapters: build a set of themes with your adapter, read its files back and compare them with what the model holds (token form), or compare computed styles in a browser (layers form).",
+  "keywords": [
+    "refract",
+    "design-tokens",
+    "adapter",
+    "conformance",
+    "testing",
+    "refract-adapter"
+  ],
+  "author": {
+    "name": "Petyo Stoyanov",
+    "email": "petyosv@gmail.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/refractkit/refract.git",
+    "directory": "packages/adapter-conformance"
+  },
+  "bugs": {
+    "url": "https://github.com/refractkit/refract/issues"
+  },
+  "homepage": "https://refractkit.com",
+  "license": "MIT",
   "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.esm.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "/dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.18"
+  },
   "exports": {
-    ".": "./src/index.ts",
-    "./readers": "./src/readers.ts",
-    "./vitest": "./src/vitest.ts",
-    "./playwright": "./src/playwright.ts"
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.esm.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./readers": {
+      "import": {
+        "types": "./dist/readers.d.ts",
+        "default": "./dist/readers.esm.js"
+      },
+      "require": {
+        "types": "./dist/readers.d.cts",
+        "default": "./dist/readers.cjs"
+      }
+    },
+    "./vitest": {
+      "import": {
+        "types": "./dist/vitest.d.ts",
+        "default": "./dist/vitest.esm.js"
+      },
+      "require": {
+        "types": "./dist/vitest.d.cts",
+        "default": "./dist/vitest.cjs"
+      }
+    },
+    "./playwright": {
+      "import": {
+        "types": "./dist/playwright.d.ts",
+        "default": "./dist/playwright.esm.js"
+      },
+      "require": {
+        "types": "./dist/playwright.d.cts",
+        "default": "./dist/playwright.cjs"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "scripts": {
+    "build": "node scripts/sync-fixtures.mjs --check && rimraf dist && rollup -c && node ../../scripts/gen-dcts.mjs",
+    "sync-fixtures": "node scripts/sync-fixtures.mjs",
     "typecheck": "tsc -p tsconfig.json",
+    "clean": "rimraf dist",
     "test": "vitest run"
   },
   "dependencies": {
-    "@refractkit/core": "workspace:^",
-    "@theme-registry/theme-fixtures": "workspace:^",
     "colorjs.io": "^0.7.1",
     "postcss": "^8.5.35"
   },
-  "devDependencies": {
-    "@refractkit/css": "workspace:^",
-    "@refractkit/json": "workspace:^",
-    "@theme-registry/toy-adapter": "workspace:^",
-    "@types/node": "^24",
-    "typescript": "^5.4.2",
-    "vitest": "^4.1.10",
-    "playwright-core": "1.59.1"
-  },
   "peerDependencies": {
+    "@refractkit/core": "workspace:^",
     "vitest": "^4.1.10",
-    "playwright-core": "1.59.1"
+    "playwright-core": ">=1.59.1 <2"
   },
   "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    },
     "playwright-core": {
       "optional": true
     }
+  },
+  "devDependencies": {
+    "@refractkit/core": "workspace:^",
+    "@refractkit/css": "workspace:^",
+    "@refractkit/json": "workspace:^",
+    "@rollup/plugin-terser": "^0.4.4",
+    "@rollup/plugin-typescript": "^11.1.6",
+    "@theme-registry/toy-adapter": "workspace:^",
+    "@types/node": "^24",
+    "playwright-core": "1.59.1",
+    "rimraf": "^5.0.5",
+    "rollup": "^3.29.4",
+    "typescript": "^5.4.2",
+    "vitest": "^4.1.10"
   }
 }

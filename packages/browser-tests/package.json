@@ -11,7 +11,7 @@
     "layers:devtools": "node scripts/layers-devtools.ts"
   },
   "devDependencies": {
-    "@theme-registry/adapter-conformance": "workspace:^",
+    "@refractkit/conformance": "workspace:^",
     "@refractkit/core": "workspace:^",
     "@refractkit/css": "workspace:^",
     "@theme-registry/theme-fixtures": "workspace:^",

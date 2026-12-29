@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { built } from "../src/fixture.ts";
 import { ENGINES, withPage } from "../src/index.ts";
 import { readAll, wanted } from "../src/parts-oracle.ts";
-import { modedPartsTheme as theme } from "@theme-registry/adapter-conformance";
+import { modedPartsTheme as theme } from "@refractkit/conformance";
 import { pageOf } from "../src/worked.ts";
 
 const PROPS = ["paddingLeft", "paddingTop", "paddingRight", "paddingBottom"];

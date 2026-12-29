@@ -1,11 +1,10 @@
 // Steps 124 and 124b: the token-tier conformance suite, run on the toy, the CSS adapter and the JSON adapter, and against deliberately wrong adapters. The suite is vitest-agnostic; `describeConformance` is its wrapper.
-import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import Color from "colorjs.io";
 import { defineAdapter } from "@refractkit/core/adapter";
 import { css } from "@refractkit/css";
 import { json } from "@refractkit/json";
-import { golden } from "@theme-registry/theme-fixtures";
+import { goldenTheme } from "../src/fixtures-data.ts";
 import { toy } from "@theme-registry/toy-adapter";
 import { colourDiffers, differs, lines, runTokenConformance } from "../src/index.ts";
 import { brandIslandTheme, brandsTheme, islandBrandTheme, islandTheme } from "../src/fixtures.ts";
@@ -101,7 +100,7 @@ describe("what the suite looked at", () => {
   }, 60_000);
 
   it("the worked example holds 85 colours, every one compared", async () => {
-    const worked = (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as Record<string, unknown>;
+    const worked = goldenTheme;
     const r = await runTokenConformance({ adapter: toy, read: readToy, fixtures: [{ name: "worked-example", theme: worked }] });
     expect(lines(r)).toEqual([]);
     // 85 defaults, plus the colours' per-mode values

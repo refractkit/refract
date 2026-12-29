@@ -2,7 +2,7 @@
 // otherwise it writes its own (README). `scalar` and `kebab` are the helpers a flat reader needs.
 import postcss from "postcss";
 import type { AtRule, ChildNode, Container } from "postcss";
-import type { Combo, ReadEnv, ReadValue, TokenReader } from "./index.ts";
+import type { Combo, ReadEnv, ReadValue, TokenReader } from "./index.js";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Files = Readonly<Record<string, string | Uint8Array>>;

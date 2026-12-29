@@ -1,6 +1,6 @@
 # Releasing
 
-The monorepo publishes nine packages under the `@refractkit` scope with [Changesets](https://github.com/changesets/changesets).
+The monorepo publishes ten packages under the `@refractkit` scope with [Changesets](https://github.com/changesets/changesets).
 Each versions on its own: there is no lockstep group (the `fixed` group is gone).
 
 | Package | Version | What it is |
@@ -13,13 +13,14 @@ Each versions on its own: there is no lockstep group (the `fixed` group is gone)
 | `@refractkit/migrate` | 0.2.0 | `refract migrate`, 0.1 to 0.2 |
 | `@refractkit/starter` | 0.2.0 | the starter theme |
 | `@refractkit/tools` | 0.2.0 | `refract audit` and `refract explain` |
+| `@refractkit/conformance` | 0.1.0 (0.2.0 at its first release, through its changeset) | the adapter conformance suite (first publish; peers on core, `vitest` and `playwright-core` optional) |
 | `@refractkit/manifest` | 0.2.0 | a stub that throws "link your theme's manifest: run `refract init`"; no dependencies, no build |
 
 The 0.1 packages (`@theme-registry/refract-scss`,
 `-styled-components`, `-mcp`, `-figma`, and `create-refract-theme`) are `"private": true` here: their source is in
 `legacy/` and nothing publishes from this branch. The adapters, the MCP server and the Figma bridge peer on
 `@theme-registry/refract@^0.1`; `create-refract-theme` has it as a dependency. The private workspace
-packages (`theme-fixtures`, `adapter-conformance`, `browser-tests`, `toy-adapter`) never publish and are not versioned.
+packages (`theme-fixtures`, `browser-tests`, `toy-adapter`) never publish and are not versioned.
 
 ## Versions and peers
 

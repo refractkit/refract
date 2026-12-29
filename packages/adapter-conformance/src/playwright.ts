@@ -2,8 +2,8 @@
 // caller of this subpath needs it, and the browsers are the ones its cache holds (nothing is downloaded here). An engine that cannot launch throws an error naming it: there is no silent skip.
 import { chromium, firefox, webkit } from "playwright-core";
 import type { Page } from "playwright-core";
-import type { Emulate, Interaction, LayersObservation, LayersPage, LayersRunner } from "./layers.ts";
-import { holdsInPage, readProbeInPage } from "./in-page.ts";
+import type { Emulate, Interaction, LayersObservation, LayersPage, LayersRunner } from "./layers.js";
+import { holdsInPage, readProbeInPage } from "./in-page.js";
 
 export const ENGINES = ["chromium", "firefox", "webkit"] as const;
 export type Engine = (typeof ENGINES)[number];

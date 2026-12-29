@@ -57,7 +57,7 @@ This shows that an adapter prints and what it prints. It does not show that the 
 ### Get the conformance suite
 
 <a id="rule-conformance-private"></a>
-The conformance suite is not public in 0.2.0: it is a private package of the Refract repository, `@theme-registry/adapter-conformance` (`packages/adapter-conformance`), and is published with the contract freeze. The repository's smallest adapter, `packages/toy-adapter`, is tested with it, so its tests are a worked example.
+The conformance suite is not public in 0.2.0: it is a private package of the Refract repository, `@refractkit/conformance` (`packages/adapter-conformance`), and is published with the contract freeze. The repository's smallest adapter, `packages/toy-adapter`, is tested with it, so its tests are a worked example.
 
 <a id="rule-conformance-suite"></a>
 What it checks: the suite says what "the same theme in every format" means for a third-party adapter. It has one form for

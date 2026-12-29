@@ -1,10 +1,37 @@
-# @theme-registry/adapter-conformance (private, M1.T4.S15; published with M2.1)
+# @refractkit/conformance
 
-The token-tier conformance suite: one run checks that an output adapter prints what the model holds. It builds the fixtures (the worked example, a two-mode theme, an every-kind theme, an external-value theme, a name clash)
-with your adapter beside a probe, and compares your files with `core.values()` and `core.entryAt()`. You write one function, `read`, that turns your files back into values.
+The conformance suite for Refract output adapters. It builds a set of themes with your adapter and checks that the files it prints say what the model holds.
+
+- **Token form** (`runTokenConformance`, `describeConformance`): the files are read back (you write one `read` function) and compared with `core.values()` and `core.entryAt()`: every token, in every mode combination, with its name, unit and colour tolerance. No browser.
+- **Layers form** (`layersConformance`): for an adapter that prints CSS. The files are loaded in a real browser and every part's computed style is compared with the model's `resolve()`. It needs `playwright-core` and installed browsers.
+- **Resolve form**: coming with React Native.
+
+## Install
+
+```sh
+pnpm add -D @refractkit/conformance vitest
+# the layers form only:
+pnpm add -D playwright-core && npx playwright-core install chromium firefox webkit
+```
+
+`@refractkit/core` is a peer dependency (the one your adapter is written against). `vitest` and `playwright-core` are optional peers: install the one your form uses.
+
+## A ten-line adapter test (token form, vitest)
 
 ```ts
-import { describeConformance } from "@theme-registry/adapter-conformance/vitest";
+// test/conformance.test.ts
+import { describeConformance } from "@refractkit/conformance/vitest";
+import { readJson } from "@refractkit/conformance/readers";
+import { json } from "@refractkit/json";   // your adapter goes here
+
+// readJson reads theme.json; `instance` is the adapter's config (options): the JSON adapter prints its modes with `modes: true`
+describeConformance(json, readJson, { instance: { modes: true } });
+```
+
+With your own format, `read` turns your files back into values:
+
+```ts
+import { describeConformance } from "@refractkit/conformance/vitest";
 import { myAdapter } from "../src/index.ts";
 
 // a flat JSON file { "<path>": { value, modes: [{ combo, value }] } }: a complete reader
@@ -24,8 +51,8 @@ const read = (files, env) => {
 describeConformance(myAdapter, read);
 ```
 
-`./readers` has two readers you can reuse: `readJson` (DTCG 2025.10 shapes, `theme.json`) and `readCssVariables` (custom properties with the cascade emulated; a stopgap until the check runs in a browser, ADR 0010 d10),
-plus `scalar(kind, text)` for CSS-like text. `runTokenConformance(options)` returns `{ failures, counts, skipped }` for any test runner.
+`@refractkit/conformance/readers` has two readers you can reuse: `readJson` (DTCG 2025.10 shapes, `theme.json`) and `readCssVariables` (custom properties with the cascade emulated), plus `scalar(kind, text)` for CSS-like text.
+`runTokenConformance(options)` returns `{ failures, counts, skipped }` for any test runner. The fixtures (the worked example and five small themes) are bundled in the package.
 
 ## Rules
 
@@ -39,14 +66,14 @@ plus `scalar(kind, text)` for CSS-like text. `runTokenConformance(options)` retu
 - **Kinds.** An out-of-kind token makes core refuse the instance (ADR 0010 d10), so the suite builds with `skip` set to every kind outside your `kinds` and lists each in `skipped`; a separate check pins core's refusal.
 - **Unknowable** values (token adapters, `cascade: "tokens"`): core reports them (`adapter.unknowable`), your files hold no value. Under a combination, an unknowable value is listed in `skipped`.
 - **Isolation, determinism, clash.** Stubs that stop "not built yet" or fail sit beside your instance and it prints the same files; two builds print equal bytes; two paths with one kebab form yield core's `name.clash`. A failure says whether your adapter or core is at fault.
-- Not checked yet: responsive values (`when`), M1.T6.S7. `only: [...]` runs some checks.
+- Not checked yet: responsive values (`when`) (planned). `only: [...]` runs some checks.
 
-## The layers form (M1.T6.S16)
+## The layers form
 
 For an adapter that prints CSS (`capabilities.cascade: "layers"`; any other value is an error). `layersConformance({ adapter, run, fixtures? })` builds each fixture with your adapter, makes pages from the manifest's class and attribute names and asks `run` for the computed style of every probe. The fixtures default to the suite's own (`layersFixtures()`: the golden with its island, a moded part rule, a conditioned `sets` part as a brand mode and as an island).
 
 What is read: every part inside its root and `requires` ancestors, in its defaults, each axis value, each state, an axis with a state, two states (and a native `disabled`), each mode value alone, with an axis, a state or another mode (on one element, nested both ways, the nearest attribute winning), a mode on an island's own element, an OS-bound mode with no attribute and with one (emulated), reduced motion, each island scope read against the child as its own root, and the global elements. The oracle is the model's query (`resolve()` of `@refractkit/core/query`), never your adapter's print. A value is compared with what the same engine computes for the model's literal on a bare sibling (same parent, the probe's font size and colour), so units and spellings are not part of the comparison; colours are compared within the token form's tolerance (0.05 dE, alpha 1e-4). Inherited properties are compared too.
 
-`run` is the browser half: it renders the page under `page.emulate`, reaches each probe's states (hover, a pressed mouse, focus) and evaluates `readProbeInPage` (exported; it holds what runs in the page), so it only drives a browser. `@theme-registry/adapter-conformance/playwright` exports `layersRunner(engine)` for Chromium, Firefox and WebKit; `playwright-core` is an optional peer, used only by that subpath, which stays private-surface until M2.1. A state a runner cannot reach fails the run.
+`run` is the browser half: it renders the page under `page.emulate`, reaches each probe's states (hover, a pressed mouse, focus) and evaluates `readProbeInPage` (exported; it holds what runs in the page), so it only drives a browser. `@refractkit/conformance/playwright` exports `layersRunner(engine)` for Chromium, Firefox and WebKit; `playwright-core` is an optional peer, used only by that subpath. A state a runner cannot reach fails the run.
 
 A fixture is `{ name, theme, islands?, parts?, known? }`. `known` lists divergences your record states, each `{ scope?, part, context, property, got, why }` with the observed value pinned: a failure that equals one is reported in `report.known`; one that stops happening, or computes another value, fails. The report is `{ failures, known, counts, skipped }`; `skipped` says what was not compared and why: `has`, breakpoints and containers (not driven), a direction, forced colors (not emulated), properties the model does not set but the adapter prints (undeclared), values with no CSS spelling (named by property), inherited values are read.

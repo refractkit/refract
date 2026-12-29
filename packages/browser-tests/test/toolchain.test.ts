@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { layerLines, layersConformance, layersFixtures } from "@theme-registry/adapter-conformance";
+import { layerLines, layersConformance, layersFixtures } from "@refractkit/conformance";
 import { layersRunner } from "../src/index.ts";
 import type { Engine } from "../src/index.ts";
 import { CASES, MUTATIONS, TOOLS, analyse, compareSheets, componentFiles, cssnanoOptOut, lightningAtViteDefault, devtoolsCss, printed, readFiles, readSheet, sameText, through, unreachable } from "../src/toolchain.ts";
