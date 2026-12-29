@@ -246,7 +246,7 @@ What builds, and is on [Components](components.md): `use`, which folds a mixin i
 <!-- level: advanced personas=5,6 -->
 ## The utilities key
 
-> **Not built yet:** The `utilities` key. A theme that has it builds, with a warning, and prints no utility class (try none of what follows yet). The key is still checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`.
+> **Not built yet:** The `utilities` key. A theme that has it builds, with a warning, and prints no utility class (try none of what follows yet). The key is still checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, and two classes with one name are `name.clash`.
 
 This is the form that is not built, as in `utilities: { spacing: true, colors: { states: ["hover"] } }`. It is accepted, so a theme written for the next release keeps building, as long as what it names exists. The build skips it, warns with `build.not-yet`, and prints your tokens and parts as usual.
 
@@ -275,6 +275,18 @@ Reading the file:
 - To derive a name: `paddingInline` has the short `px` and the domain `layout.spacing`, so the token `layout.spacing.md` is the class `px-md` (the short, a dash, the token's path inside the first domain). `margin` has `negative: true`, so the same token also gives `-m-md`; `outlineWidth` has `bare: "px"`, so `outline-2` is `2px`.
 
 Filter functions with no token kind (`brightness`, `contrast`, `grayscale`, `saturate`) and `truncate` have no row yet; `filters` lists `blur`, `backdrop-blur` and `drop-shadow` only. Short names follow Tailwind 4.1's; the 4.2 logical names (`mbs`, `inset-bs`, ...) and a rename of `inset-s`/`inset-e` are not followed yet.
+
+### How a class is named
+
+A class is `<property>-<value>`: the property's short (`p`, `bg`, `text`), or its CSS name when it has none (`animation-delay-short`). The value is the first of three forms that applies:
+
+1. **A keyword:** the catalogue gives the whole name, `flex` for `display: flex`, `hidden` for `display: none`, `w-full` for `width: 100%`.
+2. **A token in the short's domain** (the first domain the catalogue lists for it): the token's path inside that domain, segments joined by `-`. `layout.spacing.md` is `p-md`, `colors.brand.600` is `bg-brand-600`. A token at the domain's root has no value part (`p`); when several properties share the short, the root takes the property's CSS name instead (`font-family`, `border-width`), since no value is there to pick one.
+3. **Any other token:** its full path. `width` reads `layout.sizes` first, so the spacing token `md` is `w-layout-spacing-md`.
+
+A short that several properties share is picked by the token's domain: `text-ink` is a colour, `text-sm` a font size, `font-bold` a weight, `border-thin` a width. A keyword names a class before a token does, so a token with a keyword's name takes its full path: with a radius token `full`, `rounded-full` stays the keyword and the token is `rounded-borders-radius-full`. A negative starts with `-` where the property takes one (`-m-md`). The prefix comes first on the printed class (`acme-p-md`, and `acme--m-md` for a negative).
+
+Adding a token never renames a class: each name comes from its own token's path, so a new token only adds classes. Two classes that would print one name are an error that names both tokens, and nothing is renamed for you ([the mistake below](#two-classes-with-one-name)).
 
 ## Common mistakes
 
@@ -317,6 +329,22 @@ export default {
 
 ```txt
 theme.ts: error[build.mode-value-unknown] utilities.colors.modes[0]: "dark" is not a value of any mode; declare the value in a token's modes table, or list it in a modes entry
+```
+
+### Two classes with one name
+
+`text` is the short of both the colour and the font size, so a colour `sm` and a font size `sm` would both print `text-sm`.
+
+```ts theme fails
+export default {
+  colors: { ink: "#0e1117", sm: "#6b7280" },
+  typography: { fontSize: { sm: 14, md: 16 } },
+  utilities: { colors: true, typography: true },
+};
+```
+
+```txt
+theme.ts: error[name.clash] utilities.typography: the utility class "acme-text-sm" would be printed for two tokens, colors.sm (color) and typography.fontSize.sm (font-size); rename one of the two tokens (nothing is renamed for you, so adding a token never changes a class), or leave one out of its family with exclude
 ```
 
 ## Next steps
