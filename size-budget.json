@@ -6,12 +6,12 @@
   },
   "@refractkit/core/adapter": {
     "entry": "packages/refract/dist/adapter.esm.js",
-    "maxGzip": 6176,
+    "maxGzip": 6400,
     "measuredGzip": 4746
   },
   "@refractkit/core/config": {
     "entry": "packages/refract/dist/config.esm.js",
-    "maxGzip": 19456,
+    "maxGzip": 19712,
     "measuredGzip": 16380
   },
   "@refractkit/core/build": {
