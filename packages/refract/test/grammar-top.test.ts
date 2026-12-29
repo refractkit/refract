@@ -234,24 +234,16 @@ describe("2. names", () => {
     expect(rows("colorChild")).toEqual(["on"]);
     expect(rows("mixins")).toEqual(["mixins"]);
     expect(rows("scaleSeedChild")).toEqual(["ratio", "px"]);
-    expect(rows("axis")).toEqual(["theme", "as", "className", "style", "children", "ref", "key", "overrides", "instance"]);
+    expect(rows("axis")).toEqual(["theme", "as", "className", "style", "children", "ref", "key", "overrides", "instance", "forwardedAs", "css"]);
     expect(rows("axisOutput")).toEqual(["unlayered"]);
-    expect(rows("breakpoint")).toEqual(["up", "down", "between", "only", "widths"]);
     expect(rows("mode")).toEqual(["brand", "theme"]);
     expect((RESERVED.mode as { conditional?: string }).conditional).toMatch(/theme/);
     expect(rows("axisValueKey")).toEqual(["$default", "$part", "$responsive"]);
     expect(rows("step")).toEqual(["curve", "ratio", "factors", "steps", "anchor", "precision"]);
     for (const r of Object.values(RESERVED)) expect(r.why).not.toBe("");
   });
-  it("breakpoints named like a media helper of the SCSS or styled-components outputs are name.reserved, with the why (also in another case)", () => {
-    for (const n of ["up", "down", "between", "only", "widths", "Up", "Widths"]) {
-      const ms = check({ format: 2, breakpoints: { [n]: 600 } });
-      expect(ms.map((m) => `${m.code} ${m.path}`)).toEqual([`name.reserved breakpoints.${n}`]);
-      expect(ms[0]!.problem).toContain("the styled-components output writes each breakpoint as media.<name>");
-      expect(ms[0]!.problem).not.toContain("SCSS");
-      expect(ms[0]!.fix).toContain("this holds in every build");
-    }
-    expect(codes({ format: 2, breakpoints: { tablet: 600, upper: 900 } })).toEqual([]);
+  it("breakpoints named up, down, between and widths are ordinary names (step 104 undid step 102's reservation)", () => {
+    for (const n of ["up", "down", "between", "widths", "Up"]) expect(codes({ format: 2, breakpoints: { [n]: 600 } })).toEqual([]);
   });
   it("codes are registered", () => {
     for (const c of ["name.clash", "name.kebab-property", "name.css-case", "name.custom-property", "shape.old-spelling"]) expect(CODES).toHaveProperty(c);

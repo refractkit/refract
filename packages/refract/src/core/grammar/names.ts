@@ -3,7 +3,7 @@ import { kebab } from "../names/index.js";
 import { str } from "../schema/builder.js";
 import type { IssueText, Path, StrNode } from "../schema/builder.js";
 import type { Code } from "../messages/codes.js";
-import { AXIS_OUTPUT_NAMES, BREAKPOINT_NAMES, COLOUR_CHILD_NAMES, COLOUR_TOKEN_NAMES, DOMAIN_TOKEN_NAMES, MIXINS_NAMES, SCALE_SEED_CHILD_NAMES, VALUE_FORM_NAMES } from "./reserved-names.js";
+import { AXIS_OUTPUT_NAMES, COLOUR_CHILD_NAMES, COLOUR_TOKEN_NAMES, DOMAIN_TOKEN_NAMES, MIXINS_NAMES, SCALE_SEED_CHILD_NAMES, SC_EXPORT_NAMES, SC_EXPORT_WHY, SCSS_FUNCTION_NAMES, SCSS_MEMBER_WHY, SCSS_MIXIN_NAMES, SCSS_VARIABLE_NAMES, SCSS_VARIABLE_WHY, VALUE_FORM_NAMES } from "./reserved-names.js";
 
 export interface ReservedRow {
   names: readonly string[];
@@ -22,6 +22,8 @@ export interface ReservedRow {
 
 const own = (name: string, what: string, example: string) => ({ problem: `"${name}" is ${what}`, fix: `name the token and put ${name} inside it (${example})` });
 const valueForm = (name: string, example: string) => ({ problem: `"${name}" makes its parent a value`, fix: `name the token and put ${name} inside it (${example})` });
+/** The sentence every output-reserved fix ends with. */
+export const HOLDS_IN_EVERY_BUILD = "this holds in every build, so adding an adapter later never breaks the theme";
 const COLOR = 'colors.accent: { palette: "violet", base: 400 }';
 
 /** The reserved-names table, one row per position. `everyName` applies to every name node; the others are wired at their position. */
@@ -84,19 +86,23 @@ export const RESERVED = {
     },
   },
   /** An axis name. */
-  axis: { names: ["theme", "as", "className", "style", "children", "ref", "key", "overrides", "instance"], why: "a helper or component prop" },
+  axis: {
+    names: ["theme", "as", "className", "style", "children", "ref", "key", "overrides", "instance", "forwardedAs", "css"],
+    why: "a helper or component prop (`forwardedAs` and `css` are styled-components props)",
+    messages: Object.fromEntries(["forwardedAs", "css"].map((n) => [n, { problem: `"${n}" is reserved: it is a styled-components prop, so an axis of that name could not be passed to a component`, fix: `name the axis for what it chooses (kind, tone); ${HOLDS_IN_EVERY_BUILD}` }])),
+  },
   /** An axis name, beside `axis`: the SCSS part mixins take it as their argument (`$unlayered`). */
   axisOutput: {
     names: AXIS_OUTPUT_NAMES,
     why: "the argument of the SCSS part mixins (`$unlayered`)",
     messages: { unlayered: { problem: '"unlayered" is reserved: the SCSS part mixins take $unlayered as an argument, so an axis of that name could not be passed', fix: "name the axis for what it does (layered, cascade); this holds in every build, so adding an adapter later never breaks the theme" } },
   },
-  /** A breakpoint name: the styled-components output writes each breakpoint as `media.<name>`, beside its own helpers. */
-  breakpoint: {
-    names: BREAKPOINT_NAMES,
-    why: "the styled-components output writes each breakpoint as `media.<name>`, beside its own `media.up`, `media.down`, `media.between`, `media.only` and `media.widths`",
-    messages: Object.fromEntries(BREAKPOINT_NAMES.map((n) => [n, { problem: `"${n}" is reserved: the styled-components output writes each breakpoint as media.<name>, beside its own media.up, media.down, media.between, media.only and media.widths`, fix: "name it for the width (tablet, md); this holds in every build, so adding an adapter later never breaks the theme" }])),
-  },
+  /** A token whose printed name (without the prefix) is a variable of the SCSS module: `$tokens` would be the token's variable and the module's map at once. */
+  scssVariable: { names: SCSS_VARIABLE_NAMES, why: SCSS_VARIABLE_WHY },
+  /** A component or part whose anchor name (without the prefix) is a mixin or function of the SCSS module: the part mixin `@include df.<anchor>` would be that member. */
+  scssMember: { names: [...SCSS_MIXIN_NAMES, ...SCSS_FUNCTION_NAMES], why: SCSS_MEMBER_WHY },
+  /** A component or part whose styled-components export is an export of the module itself (`GlobalStyle`, `globalStyles`, `theme`, ...). */
+  scExport: { names: SC_EXPORT_NAMES, why: SC_EXPORT_WHY },
   /** A mode name. */
   mode: { names: ["brand", "theme"], why: "the generated brand mode; `theme` only for the theme mode (the one that declares `scheme`)", conditional: "`theme` is reserved only for a mode that is not the theme mode" },
   /** An axis-value or state map key. */

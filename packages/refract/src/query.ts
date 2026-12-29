@@ -88,4 +88,6 @@ export { tokenCells } from "./core/query/library.js";
 /** One token slot of the published table `@refractkit/core/slots.json` (`{ version: 1, slots: SlotRow[] }`): path, kind, unit, strong `hints` and `weak` hints. A type only: the table is data a tool imports itself. */
 export type { SlotRow } from "./core/slot-rows.js";
 /** The names the grammar reserves for a token or a child in a domain (`base`, `default`, `at`, `unit`, `ref`, `ratio`, `px`…), and the one only a colour's child reserves (`on`): an importer writes them with a trailing `_`. @experimental */
-export { AXIS_OUTPUT_NAMES, BREAKPOINT_NAMES, COLOUR_CHILD_NAMES, RESERVED_TOKEN_NAMES } from "./core/grammar/reserved-names.js";
+export { AXIS_OUTPUT_NAMES, COLOUR_CHILD_NAMES, RESERVED_TOKEN_NAMES } from "./core/grammar/reserved-names.js";
+/** Whether a component, or one of its parts, takes a name the SCSS or styled-components output spells itself (`mode`, `media` with a part `up`, `global-style`): the problems in words, none when the name is free. Core refuses these in every build. @experimental */
+export { reservedComponentName } from "./core/grammar/reserved-names.js";

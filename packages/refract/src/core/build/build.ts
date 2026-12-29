@@ -61,6 +61,7 @@ import { ADAPTER } from "../output/adapter.js";
 import type { Adapter, AdapterFloor, File, PrintContext } from "../output/adapter.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
+import { checkComponentOutputNames, checkTokenVariableNames } from "../model/output-names.js";
 import { checkLocalVarNames, checkPrintedNames, padNames, tokenNames, toggleNames, runChecks, runStructures, runTokens } from "./hooks.js";
 import { rawThemeOf } from "../grammar/top.js";
 import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
@@ -620,7 +621,8 @@ const tokensStage: StageFn = (s) => {
   const r = buildTokens(s.merged as RawThemeInput, s.context!, { grammar: s.grammar, units });
   const ran = runTokens(subs, s.merged!, { grammar: s.grammar, context: s.context!, units, ...(s.fresh && { fresh: s.fresh }) }, r.tokens, r.messages);
   s.tokens = ran.value;
-  emit(s, [...ran.messages, ...checkPrintedNames([...tokenNames(ran.value, s.config?.prefix, namespaceTable(subs), namedKind(subs)), ...toggleNames(s.context!.modes, s.config?.prefix), ...padNames(s.context!.modes, s.config?.prefix)], ran.origins), ...checkKinds(subs, s.merged!, ran.value, s.context!), ...checkNameForms(subs, ran.value, s.config?.prefix)]);
+  const printed = tokenNames(ran.value, s.config?.prefix, namespaceTable(subs), namedKind(subs));
+  emit(s, [...ran.messages, ...checkTokenVariableNames(printed, s.config?.prefix), ...checkPrintedNames([...printed, ...toggleNames(s.context!.modes, s.config?.prefix), ...padNames(s.context!.modes, s.config?.prefix)], ran.origins), ...checkKinds(subs, s.merged!, ran.value, s.context!), ...checkNameForms(subs, ran.value, s.config?.prefix)]);
   for (const b of s.brands) {
     const t = buildTokens(b.theme as RawThemeInput, b.context!, { grammar: s.grammar, units });
     const bran = runTokens(subs, b.theme, { grammar: s.grammar, context: b.context!, units, ...(b.fresh && { fresh: b.fresh }) }, t.tokens, t.messages);
@@ -989,7 +991,7 @@ const rulesStage: StageFn = (s) => {
   s.context = { ...s.context, ...orderFacts(s.context, t) };
   // each part's composed list (the mixins' contributions folded in, S0 §2); band, order and the overlap error run on it (T5.S2/S3)
   const composed = composeEntries(s.entries, t, s.context, { siteOrder: siteOrder(s.context) });
-  emit(s, [...findDuplicates(s.entries, s.context), ...rangeChecks(s.entries, s.context, s.applyOrigins), ...composed.messages, ...checkComponentNames(t, s.context), ...pseudoContent(composed.composed)]);
+  emit(s, [...findDuplicates(s.entries, s.context), ...rangeChecks(s.entries, s.context, s.applyOrigins), ...composed.messages, ...checkComponentNames(t, s.context), ...checkComponentOutputNames(t), ...pseudoContent(composed.composed)]);
   // each composed entry's band, position and env layer, and `not: ["disabled"]` (T5.S2); the order pass sorts on them (T5.S3)
   s.composed = placeParts(composed.composed, s.context);
   // the order pass (T5.S3): part and mixin rules beside the structure rules; printers read part rules from T6
