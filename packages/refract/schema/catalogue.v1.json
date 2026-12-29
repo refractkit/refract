@@ -741,7 +741,11 @@
         "borders.width"
       ],
       "family": "borders",
-      "kind": "length"
+      "kind": "length",
+      "bare": "px",
+      "bareRange": {
+        "min": 0
+      }
     },
     "bottom": {
       "shorts": [
@@ -1122,7 +1126,13 @@
         "typography.fontWeight"
       ],
       "family": "typography",
-      "kind": "fontWeight"
+      "kind": "fontWeight",
+      "bare": "number",
+      "bareRange": {
+        "min": 1,
+        "max": 1000,
+        "int": true
+      }
     },
     "gap": {
       "shorts": [
@@ -1872,7 +1882,8 @@
         "effects.opacity"
       ],
       "family": "opacity",
-      "kind": "opacity"
+      "kind": "opacity",
+      "bare": "percent"
     },
     "order": {
       "shorts": [],
@@ -2915,7 +2926,11 @@
       ],
       "family": "layout",
       "kind": "integer",
-      "negative": true
+      "negative": true,
+      "bare": "number",
+      "bareRange": {
+        "int": true
+      }
     }
   }
 }

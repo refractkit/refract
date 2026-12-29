@@ -1077,7 +1077,7 @@ A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spaci
 | `aspect-…` | `aspectRatio` | `layout.aspectRatio` | `auto`, `square`, `video` |
 | `text-…` | `fontSize` | `typography.fontSize` |  |
 | `font-…` | `fontFamily` | `typography.fontFamily` |  |
-| `font-…` | `fontWeight` | `typography.fontWeight` |  |
+| `font-…` | `fontWeight` | `typography.fontWeight` | a bare number (as it is) |
 | `leading-…` | `lineHeight` | `typography.lineHeight` |  |
 | `tracking-…` | `letterSpacing` | `typography.letterSpacing` | a leading `-` |
 | `decoration-…` | `textDecorationColor` | `colors` | `current`, `transparent`, `inherit` |
@@ -1089,7 +1089,7 @@ A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spaci
 | `caret-…` | `caretColor` | `colors` | `current`, `transparent`, `inherit` |
 | `border-…` | `borderColor` | `colors` | `current`, `transparent`, `inherit` |
 | `outline-…` | `outlineColor` | `colors` | `current`, `transparent`, `inherit` |
-| `border-…` | `borderWidth` | `borders.width` |  |
+| `border-…` | `borderWidth` | `borders.width` | a bare number (px) |
 | `border-t-…` | `borderTopWidth` | `borders.width` |  |
 | `border-r-…` | `borderRightWidth` | `borders.width` |  |
 | `border-b-…` | `borderBottomWidth` | `borders.width` |  |
@@ -1112,8 +1112,8 @@ A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spaci
 | `drop-shadow-…` | `filter` | `effects.shadow` |  |
 | `blur-…` | `filter` | `effects.blur` |  |
 | `backdrop-blur-…` | `backdropFilter` | `effects.blur` |  |
-| `opacity-…` | `opacity` | `effects.opacity` |  |
-| `z-…` | `zIndex` | `effects.zIndex` | a leading `-`, `auto` |
+| `opacity-…` | `opacity` | `effects.opacity` | a bare number (a percentage, 0 to 100) |
+| `z-…` | `zIndex` | `effects.zIndex` | a leading `-`, a bare number (as it is), `auto` |
 | `duration-…` | `transitionDuration` | `animation.duration` |  |
 | `delay-…` | `transitionDelay` | `animation.delay` |  |
 | `ease-…` | `transitionTimingFunction` | `animation.easing` |  |

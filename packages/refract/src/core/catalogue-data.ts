@@ -22,7 +22,7 @@ export interface CatalogueDataShort {
 /**
  * One CSS property (keyed by its camelCase name): its shorts (`[]`: a keyword is a whole class name, and a token's utility uses the CSS name), keywords (class name, or the word after a
  * short, → CSS value), ordered default domains, utility family and kind (the model's token kind a `css` value of it reads, `color` not `colour`; `null`: keywords only). The flags change
- * names or values: `negative` (a short takes `-`), `bare` (a bare number is a length in that unit), `list` (it takes a list), `implies` (declarations a utility of it adds when none of
+ * names or values: `negative` (a short takes `-`), `bare` (what a bare number means: `px`, `percent` or `number`) with its `bareRange`, `list` (it takes a list), `implies` (declarations a utility of it adds when none of
  * those properties is set). The types are wide (`number`, `boolean`, `string`) so that the JSON, imported as it is, is assignable to them without a cast.
  */
 export interface CatalogueDataEntry {
@@ -33,6 +33,8 @@ export interface CatalogueDataEntry {
   readonly kind: string | null;
   readonly negative?: boolean;
   readonly bare?: string;
+  /** The numbers `bare` accepts (`min`, `max`, `int`); absent: any (`percent`: 0 to 100). */
+  readonly bareRange?: { readonly min?: number; readonly max?: number; readonly int?: boolean };
   readonly list?: boolean;
   readonly implies?: Readonly<Record<string, string>>;
 }
@@ -62,6 +64,7 @@ export function catalogueData(subsystems: readonly Subsystem[]): CatalogueData {
       kind: e.kind === undefined ? null : (e.tokenKind ?? e.kind),
       ...(e.negative && { negative: true as const }),
       ...(e.bare !== undefined && { bare: e.bare }),
+      ...(e.bareRange !== undefined && { bareRange: { ...e.bareRange } }),
       ...(e.list && { list: true as const }),
       ...(e.implies !== undefined && { implies: sorted(e.implies) }),
     };

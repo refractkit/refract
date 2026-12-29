@@ -433,7 +433,7 @@ function applyBlock(catalogue) {
   for (const e of Object.values(catalogue.entries)) {
     for (const sh of e.shorts) {
       const kw = Object.keys(sh.keywords ?? {});
-      const extra = [...(e.negative ? ["a leading `-`"] : []), ...(e.bare ? ["a bare number (px)"] : []), ...kw.map(code)].join(", ");
+      const extra = [...(e.negative ? ["a leading `-`"] : []), ...(e.bare ? [`a bare number (${e.bare === "px" ? "px" : e.bare === "percent" ? "a percentage, 0 to 100" : "as it is"})`] : []), ...kw.map(code)].join(", ");
       reads.push({ owner: e.owner, short: sh.short, props: sh.properties.map((p) => code(p)).join(" and "), reads: sh.domains.length > 0 ? sh.domains.map(code).join(" or ") : "no token: keywords only", extra });
     }
     if (e.shorts.length === 0 && e.keywords && Object.keys(e.keywords).length > 0) for (const k of names(e.keywords)) words.push({ owner: e.owner, word: k.split("=")[0], prints: `${code(e.property)}: ${code(k.includes("=") ? k.slice(k.indexOf("=") + 1) : k)}` });
