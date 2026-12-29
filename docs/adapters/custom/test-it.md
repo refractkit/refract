@@ -76,12 +76,7 @@ The `"tokens"` and `"layers"` forms are built. The `"resolve"` form is not built
 
 ### Run the token form on your adapter
 
-The token form builds its fixtures with your adapter, beside a probe that reads the model. The fixtures are the worked example, a two-mode theme, a theme with every kind of value, a theme with values only the app knows (an external value), a theme with brands, a theme with islands and a theme with values that change at a breakpoint; a theme with a name clash checks core's refusal. You write one function, `read`, that turns your files back into values. Put a test file next to your adapter. The `plain` adapter of [Write an adapter](write-an-adapter.md) has a line `<path> = <value>`, and `<path> [<mode>=<value>] = <value>` for a value that changes in a mode; for the breakpoint fixture it also prints each of `t.when` (a width in px, `max` exclusive, and the modes the entry names) as `<path> @<min>-<max> [<mode>=<value>] = <value>`:
-
-```diff
-       ...t.modes.map((m) => `${t.path} [${combo(m.combo)}] = ${text(m.value)}`),
-+      ...t.when.map((w) => `${t.path} @${w.condition.min ?? ""}-${w.condition.max ?? ""}${w.combo ? ` [${combo(w.combo)}]` : ""} = ${text(w.value)}`),
-```
+The token form builds its fixtures with your adapter, beside a probe that reads the model. The fixtures are the worked example, a two-mode theme, a theme with every kind of value, a theme with values only the app knows (an external value), a theme with brands, a theme with islands and a theme with values that change at a breakpoint; a theme with a name clash checks core's refusal. You write one function, `read`, that turns your files back into values. Put a test file next to your adapter. The `plain` adapter of [Write an adapter](write-an-adapter.md) is the one tested here. It prints a line `<path> = <value>`, `<path> [<mode>=<value>] = <value>` for a value that changes in a mode and `<path> @<min>-<max> [<mode>=<value>] = <value>` for a value that changes at a width (`t.when`: the bounds in px, `max` exclusive, and the modes the entry names), and this reader passes every default fixture with it.
 
 Its reader:
 
@@ -115,7 +110,7 @@ const read: Read = (files, env) => {
     value(p, combo) {
       const t = tokens.get(p);
       if (!t) return undefined;
-      // env.when: the suite asks about a width your file printed; the line for it whose modes hold, the one naming more modes first
+      // env.when: the suite asks exactly a width your file printed (min and max as core gave them); take the line for it whose modes hold, the one naming more modes first
       const w = env.when;
       const atWidth = w && t.when.filter((e) => e.min === w.min && e.max === w.max && holds(e, combo)).sort((a, b) => Object.keys(b.combo).length - Object.keys(a.combo).length)[0];
       const hit = atWidth ?? t.modes.find((m) => holds(m, combo));
@@ -137,7 +132,8 @@ A passing run reports the test as passed. A wrong adapter fails with one line fo
 ### See what it checks
 
 - Every token the model holds is in your files, with the right value at the defaults and in every combination of modes, and no file holds a token the model does not have (a ghost).
-- Every value that changes at a breakpoint (`at`, `when` on a token) is read at that width, under the modes its entry names: the suite builds a reader with `env.when` set to the width (`{ kind: "at", min?, max? }`, the bounds in px, `max` exclusive, as `core.values()` gives it) and compares what it answers with the model. A wrong value fails with the token, the width and the modes: `[when] responsive layout.spacing.gap (adapter): at width >= sm (640px) at the defaults: 20px vs 24px`. A reader that ignores `env.when` answers the value with no width, and each such line ends `does your reader read env.when?`.
+- Every value that changes at a breakpoint (`at`, `when` on a token) is asked once for each entry: the suite builds a reader with `env.when` set to exactly the condition `core.values()` gave you (`{ kind: "at", min?, max? }`, the bounds in px, `max` exclusive), under the modes the entry names, and compares what it answers, the entry for this range, with the model. Matching `min` and `max` against what you printed is enough. A wrong value fails with the token, the range and the modes: `[when] responsive layout.spacing.gap (adapter): at width >= sm (640px) at the defaults: 20px vs 24px`. When the answer is the value with no width, the line ends `your files give the value with no width here: the adapter did not print this entry, or the reader does not read env.when`.
+- Every token is also asked at the other ranges between the fixture's breakpoints, at the defaults, and the answer must be the base or the value of an entry that covers the range; a value that is neither, an override the model does not have, fails.
 - Printed names are unique, and two builds print equal bytes.
 - An adapter that lists only some `kinds` passes: core refuses the tokens outside them, and the suite builds with `skip` set to those kinds and lists each as skipped. The adapter above lists four, so the shadows, times and easings are skipped, not failed.
 - A value the model cannot know (one that reads `{ external }`, or a variable) is listed in your files but holds no value: `read` returns `undefined` for it. A value printed there is a failure.
@@ -147,7 +143,7 @@ A passing run reports the test as passed. A wrong adapter fails with one line fo
 <a id="rule-conformance-token"></a>
 The suite's README lists every rule, the value shapes `read` may return (`color`, `length`, `time`, `number`, `text`, `easing`, `fontFamily`, `shadow`, and `opaque` for a value you can print but not read back), and the readers it ships for the JSON and the CSS adapters.
 
-A token's values change at breakpoints only; a container query lives on a part ([Change a token at a width](../../theme/breakpoints.md#change-a-token-at-a-width)), so the token form asks no container width. The layers form below reads the rules of parts at breakpoints, containers, `has` and forced colors; a part value that reads a token that changes at a breakpoint is a known gap there. Each form's report says what it skipped and why.
+A token's values change at breakpoints only; a container query lives on a part ([Change a token at a width](../../theme/breakpoints.md#change-a-token-at-a-width)), so the token form asks no container width. The value of a token at a width under a mode its entries do not name (`ink` at `md` under `dark`) is not asked: core has no value for it yet. The layers form below reads the rules of parts at breakpoints, containers, `has` and forced colors; a part value that reads a token that changes at a breakpoint is a known gap there. Each form's report says what it skipped and why.
 
 ### See what a fixture asks
 

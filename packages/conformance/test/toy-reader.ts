@@ -1,6 +1,5 @@
 // The toy's reader: tokens.json, `{ value, modes: [{ combo, value }], when: [{ condition, combo?, value }] }`, values plain (hex, "16px", numbers, layer objects). A flat reader is this long.
 import { scalar } from "../src/readers.ts";
-import { covers, narrowest } from "../src/compare.ts";
 import type { ReadEnv, ReadValue, TokenReader } from "../src/compare.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -21,11 +20,11 @@ export const readToy = (files: Readonly<Record<string, string | Uint8Array>>, en
       if (!t) return undefined;
       const holds = (c: R | undefined): boolean => Object.entries(c ?? {}).every(([k, v]) => (combo[k] ?? env.modes[k]?.default) === v);
       const hit = (t.modes as R[] | undefined)?.find((m) => holds(m.combo));
-      // at a width (env.when): the `when` entries whose width covers it and whose modes hold; more modes first, then the narrower; one with modes beats a mode value, which beats one with none
+      // env.when: the `when` entry printed for exactly this width (min and max as core gave them) whose modes hold, the one naming more modes first; one with modes beats a mode value, which beats one with none
       const asked = env.when;
       const wide = asked === undefined ? undefined : ((t.when ?? []) as R[])
-        .filter((w) => w.condition.kind === asked.kind && w.condition.name === (asked.kind === "container" ? asked.name : undefined) && covers(w.condition, asked) && holds(w.combo))
-        .sort((a, b) => Object.keys(b.combo ?? {}).length - Object.keys(a.combo ?? {}).length || narrowest(a.condition, b.condition))[0];
+        .filter((w) => w.condition.min === asked.min && w.condition.max === asked.max && holds(w.combo))
+        .sort((a, b) => Object.keys(b.combo ?? {}).length - Object.keys(a.combo ?? {}).length)[0];
       // the toy lists every combination, the defaults' too: a mode value is one only off the defaults
       const moded = hit !== undefined && Object.entries(hit.combo as R).some(([k, v]) => v !== env.modes[k]?.default);
       const won = wide !== undefined && (Object.keys(wide.combo ?? {}).length > 0 || !moded) ? wide.value : hit ? hit.value : t.value;

@@ -54,18 +54,12 @@ export const readJson = (files: Files, env: ReadEnv): TokenReader => {
   const fromIsland = (p: string): boolean => isles.some((i) => i.tokens?.[p] !== undefined);
   const root: number = typeof doc.rootSize === "number" ? doc.rootSize : env.rootSize;
   const modeDefault = (m: string): string | boolean | undefined => doc.modes?.[m]?.default ?? env.modes[m]?.default;
-  // `responsive` entries (`{ condition: { mode?, at? | container? }, value }`) name breakpoints and container sizes; the registry gives their px
+  // `responsive` entries (`{ condition: { mode?, at? }, value }`) name breakpoints; the registry gives their px
   const bps = ((doc.registry?.breakpoints ?? []) as R[]).map((b) => ({ name: String(b.name), px: Number(b.px) })).sort((a, b) => a.px - b.px);
   const bp = (n: unknown): number | undefined => (typeof n === "string" ? bps.find((b) => b.name === n)?.px : undefined);
   const atSpan = (a: R): Span | undefined => {
     if (a.only !== undefined) { const i = bps.findIndex((b) => b.name === a.only); return i < 0 ? undefined : { min: bps[i]!.px, ...(bps[i + 1] !== undefined && { max: bps[i + 1]!.px }) }; }
     const min = bp(a.min), max = bp(a.max);
-    return { ...(min !== undefined && { min }), ...(max !== undefined && { max }) };
-  };
-  const boxSpan = (box: string, r: R): Span => {
-    const sizes = ((doc.registry?.containers ?? []) as R[]).find((c) => c.name === box)?.sizes ?? {};
-    const size = (n: unknown): number | undefined => { const s = typeof n === "string" ? sizes[n] : undefined; return s === undefined ? undefined : s.unit === "px" ? s.value : s.value * root; };
-    const min = size(r.min ?? r.only), max = size(r.max);
     return { ...(min !== undefined && { min }), ...(max !== undefined && { max }) };
   };
   /** The responsive entry that holds at the asked width under the combination: entries whose width covers the asked one and whose modes hold; more mode keys first, then the narrower range. */
@@ -75,9 +69,7 @@ export const readJson = (files: Files, env: ReadEnv): TokenReader => {
     const holding = ((t.responsive ?? []) as R[]).flatMap((e) => {
       const c = (e.condition ?? {}) as R;
       if (!Object.entries((c.mode ?? {}) as R).every(([k, v]) => (at[k] ?? modeDefault(k)) === v)) return [];
-      let span: Span | undefined;
-      if (c.at !== undefined && asked.kind === "at") span = atSpan(c.at as R);
-      else if (c.container !== undefined && asked.kind === "container") { const [box, r] = Object.entries(c.container as R)[0] ?? []; span = box === asked.name ? boxSpan(box, r as R) : undefined; }
+      const span = c.at !== undefined && asked.kind === "at" ? atSpan(c.at as R) : undefined;
       return span !== undefined && covers(span, asked) ? [{ e, keys: Object.keys((c.mode ?? {}) as R).length, span }] : [];
     });
     holding.sort((a, b) => b.keys - a.keys || narrowest(a.span, b.span));
@@ -109,21 +101,48 @@ interface Decl { prop: string; value: string; layer: number; spec: number; order
 /** A query length in px (em and rem at 16: a media query reads the browser's initial size). */
 const queryPx = (n: string, unit: string): number => Number(n) * (unit === "px" ? 1 : 16);
 const LEN = "(-?[\\d.]+)(px|em|rem)";
-/** The width a list of query texts asks for (their width features intersected), and the features that are not widths (a mode's media feature). */
-const widthOf = (queries: readonly string[]): { span: Span; other: string[] } => {
-  let min = 0, max = Infinity;
-  const other: string[] = [];
-  const at = (lo?: number, hi?: number): void => { if (lo !== undefined) min = Math.max(min, lo); if (hi !== undefined) max = Math.min(max, hi); };
-  for (const q of queries)
-    for (const f of q.match(/\([^()]*\)/g) ?? []) {
+const EDGE = 0.02; // `(max-width: 639.98px)` is `< 640px`: an inclusive bound of the printed form is exclusive at +0.02
+const round2 = (x: number): number => Math.round(x * 100) / 100;
+const RANGE = new RegExp(`^\\(\\s*(?:${LEN}\\s*(<=|<)\\s*width\\s*(?:(<=|<)\\s*${LEN}\\s*)?|width\\s*(>=|>|<=|<)\\s*${LEN})\\s*\\)$`);
+const REVERSED = new RegExp(`^\\(\\s*${LEN}\\s*(>=|>)\\s*width\\s*\\)$`);
+/**
+ * The width a media query text asks for: one span for each alternative of a comma list (OR-ed), each alternative's width features intersected; `other` holds the features that are not widths (a mode's media feature) and
+ * `unread` the forms of width this reader has no form for (`not (...)`, a width test it cannot parse). Read: `min-width` and `max-width` (inclusive: exclusive at +0.02), `width >= <` / `<=` / `>` forms, reversed forms (`640px <= width`,
+ * `640px > width`), a range (`a <= width < b`); lengths in px, em and rem (em and rem at 16).
+ */
+const widthOf = (query: string): { spans: Span[]; other: string[]; unread: string[] } => {
+  const other: string[] = [], unread: string[] = [];
+  const spans: Span[] = [];
+  const alternatives: string[] = [];
+  { let depth = 0, from = 0; for (const [i, ch] of [...query].entries()) { if (ch === "(") depth++; else if (ch === ")") depth--; else if (ch === "," && depth === 0) { alternatives.push(query.slice(from, i)); from = i + 1; } } alternatives.push(query.slice(from)); }
+  for (const alt of alternatives) {
+    let min = 0, max = Infinity, ok = true;
+    const at = (lo?: number, hi?: number): void => { if (lo !== undefined) min = Math.max(min, lo); if (hi !== undefined) max = Math.min(max, hi); };
+    if (/\bnot\b/.test(alt.replace(/\([^()]*\)/g, ""))) { unread.push(alt.trim()); continue; }
+    for (const f of alt.match(/\([^()]*\)/g) ?? []) {
       let m: RegExpMatchArray | null;
-      if ((m = f.match(new RegExp(`^\\(\\s*${LEN}\\s*<=\\s*width\\s*<\\s*${LEN}\\s*\\)$`)))) at(queryPx(m[1]!, m[2]!), queryPx(m[3]!, m[4]!));
-      else if ((m = f.match(new RegExp(`^\\(\\s*(?:width\\s*>=|min-width:)\\s*${LEN}\\s*\\)$`)))) at(queryPx(m[1]!, m[2]!));
-      else if ((m = f.match(new RegExp(`^\\(\\s*width\\s*<\\s*${LEN}\\s*\\)$`)))) at(undefined, queryPx(m[1]!, m[2]!));
+      const len = (n: string, u: string): number => queryPx(n, u);
+      if ((m = f.match(new RegExp(`^\\(\\s*min-width:\\s*${LEN}\\s*\\)$`)))) at(len(m[1]!, m[2]!));
+      else if ((m = f.match(new RegExp(`^\\(\\s*max-width:\\s*${LEN}\\s*\\)$`)))) at(undefined, round2(len(m[1]!, m[2]!) + EDGE));
+      else if ((m = f.match(RANGE))) {
+        if (m[1] !== undefined) { // `a < width` or `a <= width [< b]`
+          at(m[3] === "<=" ? len(m[1], m[2]!) : round2(len(m[1], m[2]!) + EDGE));
+          if (m[4] !== undefined) at(undefined, m[4] === "<" ? len(m[5]!, m[6]!) : round2(len(m[5]!, m[6]!) + EDGE));
+        } else { // `width <op> b`
+          const b = len(m[8]!, m[9]!);
+          if (m[7] === ">=") at(b); else if (m[7] === ">") at(round2(b + EDGE)); else if (m[7] === "<") at(undefined, b); else at(undefined, round2(b + EDGE));
+        }
+      } else if ((m = f.match(REVERSED))) { const b = len(m[1]!, m[2]!); if (m[3] === ">") at(undefined, b); else at(undefined, round2(b + EDGE)); }
+      else if (/width/.test(f)) { unread.push(f); ok = false; }
       else other.push(f);
     }
-  return { span: { ...(min > 0 && { min }), ...(max < Infinity && { max }) }, other };
+    if (ok && min < max) spans.push({ ...(min > 0 && { min }), ...(max < Infinity && { max }) });
+  }
+  return { spans, other, unread };
 };
+/** The spans two lists of alternatives allow together (every pair intersected, an empty one dropped): nested `@media` blocks. */
+const both = (a: readonly Span[], b: readonly Span[]): Span[] =>
+  a.flatMap((x) => b.flatMap((y) => { const min = Math.max(x.min ?? 0, y.min ?? 0), max = Math.min(x.max ?? Infinity, y.max ?? Infinity); return min < max ? [{ ...(min > 0 && { min }), ...(max < Infinity && { max }) }] : []; }));
 const layerParts = (a: AtRule): string[] => a.params.split(",").map((x) => x.trim()).filter((x) => x !== "");
 const specificity = (selector: string): number => {
   const sel = selector.replace(/:where\((?:[^()]|\([^()]*\))*\)/g, ""); // :where() counts nothing
@@ -150,31 +169,29 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
   const layerOrder: string[] = [];
   const rank = (name: string): number => { let i = layerOrder.indexOf(name); if (i < 0) { layerOrder.push(name); i = layerOrder.length - 1; } return i; };
   root.walkAtRules("layer", (a) => { if (a.nodes === undefined) layerParts(a).forEach(rank); }); // the statement fixes the order
-  // a declaration under `@media`: its width (and its other features, a mode's media); under `@container`: the container's name and width
-  const decls: { sel: string; media: string[]; span: Span; boxes: { name: string; span: Span }[]; d: Decl }[] = [];
+  // a declaration under `@media`: its widths (the alternatives of the query, nested blocks intersected) and its other features (a mode's media). A declaration under `@container` is not a token's (tokens take breakpoints only) and is not read.
+  const decls: { sel: string; media: string[]; spans: Span[]; d: Decl }[] = [];
+  const problems = new Set<string>();
   let order = 0;
-  const walk = (node: Container<ChildNode>, layer: number, media: string[], boxes: { name: string; span: Span }[]): void => {
+  const walk = (node: Container<ChildNode>, layer: number, media: string[], spans: Span[]): void => {
     node.each((n) => {
       if (n.type === "atrule") {
-        if (n.name === "layer" && n.nodes) walk(n, rank(n.params.trim()), media, boxes);
-        else if (n.name === "media" && n.nodes) walk(n, layer, [...media, n.params], boxes);
-        else if (n.name === "container" && n.nodes) { const name = /^\s*([^\s(]+)/.exec(n.params)?.[1] ?? ""; walk(n, layer, media, [...boxes, { name, span: widthOf([n.params.slice(n.params.indexOf(name) + name.length)]).span }]); }
-        else if (n.nodes) walk(n, layer, media, boxes);
+        if (n.name === "layer" && n.nodes) walk(n, rank(n.params.trim()), media, spans);
+        else if (n.name === "media" && n.nodes) {
+          const w = widthOf(n.params);
+          w.unread.forEach((u) => problems.add(u));
+          walk(n, layer, [...media, ...w.other], both(spans, w.spans));
+        } else if (n.name === "container") return;
+        else if (n.nodes) walk(n, layer, media, spans);
       } else if (n.type === "rule") {
-        const { span, other } = widthOf(media);
-        n.each((c) => { if (c.type === "decl" && c.prop.startsWith("--")) decls.push({ sel: n.selector, media: other, span, boxes, d: { prop: c.prop, value: c.value, layer, spec: specificity(n.selector), order: order++ } }); });
+        n.each((c) => { if (c.type === "decl" && c.prop.startsWith("--")) decls.push({ sel: n.selector, media, spans, d: { prop: c.prop, value: c.value, layer, spec: specificity(n.selector), order: order++ } }); });
       }
     });
   };
-  walk(root, Number.POSITIVE_INFINITY, [], []); // unlayered = beats every layer
-  /**
-   * Whether a declaration's width conditions hold at the asked width (`env.when`): a `@media` width holds when it covers the asked one (no asked width: only none does), a `@container` when the reader is asked about that container
-   * (`<prefix>-<name>`, as the CSS adapter prints it) and its width covers the asked one.
-   */
-  const asked = env.when;
-  const boxName = (n: string): string => [env.prefix, kebab(n)].filter((x) => x !== "").join("-");
-  const widthHolds = (span: Span, boxes: readonly { name: string; span: Span }[]): boolean =>
-    covers(span, asked?.kind === "at" ? asked : undefined) && boxes.every((b) => asked?.kind === "container" && (b.name === boxName(asked.name) || b.name === asked.name) && covers(b.span, asked));
+  walk(root, Number.POSITIVE_INFINITY, [], [{}]); // unlayered = beats every layer; no `@media`: one span, every width
+  /** Whether a declaration's width conditions hold at the asked width (`env.when`): one of its alternatives covers the asked range (no asked width: only an unbounded one does). */
+  const asked = env.when?.kind === "at" ? env.when : undefined;
+  const widthHolds = (spans: readonly Span[]): boolean => spans.some((s) => covers(s, asked));
   const nameOf = (p: string): string => env.variableName(p);
   const cache = new Map<string, Map<string, string>>();
   /**
@@ -201,8 +218,8 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
     let inherited = new Map<string, string>();
     for (const el of levels) {
       const winners = new Map<string, Decl>();
-      for (const { sel, media, span, boxes, d } of decls) {
-        if (media.length > 0 || !widthHolds(span, boxes) || !matches(sel, el)) continue;
+      for (const { sel, media, spans, d } of decls) {
+        if (media.length > 0 || !widthHolds(spans) || !matches(sel, el)) continue;
         const cur = winners.get(d.prop);
         if (!cur || d.layer > cur.layer || (d.layer === cur.layer && (d.spec > cur.spec || (d.spec === cur.spec && d.order > cur.order)))) winners.set(d.prop, d);
       }
@@ -222,9 +239,9 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
     const values = new Set(Object.values(combo).map((v) => kebab(String(v))));
     const holds = (c: Cond): boolean => (c.value === undefined ? attr.has(c.attr) : attr.get(c.attr) === c.value) !== c.negate;
     const winners = new Map<string, Decl>();
-    for (const { sel, media, span, boxes, d } of decls) {
+    for (const { sel, media, spans, d } of decls) {
       const conds = conditions(sel);
-      if (conds === undefined || !conds.every(holds) || !widthHolds(span, boxes)) continue;
+      if (conds === undefined || !conds.every(holds) || !widthHolds(spans)) continue;
       // a media feature applies when its value is one of the combination's mode values (`(prefers-color-scheme: dark)` with theme = dark), and only with `via: "media"`
       if (media.length > 0 && (via === "attribute" || !media.every((m) => { const v = m.match(/:\s*([\w-]+)\s*\)/)?.[1]; return v !== undefined && values.has(v); }))) continue;
       const cur = winners.get(d.prop);
@@ -272,6 +289,7 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
   const frameName = (p: string): string => [env.prefix, p.split(".").slice(2).map(kebab).join("-")].filter((x) => x !== "").join("-");
   const framed = (p: string): boolean => env.kinds[p] === "keyframes" && frames.has(frameName(p));
   return {
+    problems: () => [...problems],
     names: () => [...[...known].map((n) => byName.get(n)), ...Object.keys(env.kinds).filter(framed)].filter((p): p is string => p !== undefined),
     name: (p) => (known.has(nameOf(p)) ? nameOf(p) : framed(p) ? frameName(p) : undefined),
     value(p, combo) {

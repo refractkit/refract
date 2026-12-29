@@ -41,10 +41,10 @@ export interface ReadEnv {
   /** A value of the brand mode set on an element above the scope chain (a page brand outside the island): the island must not take its values. */
   brandAncestor?: string;
   /**
-   * The width the reader is asked about, when the suite checks a token's responsive values: one of the token's `when` entries as `core.values()` gives it (`{ kind: "at", min?, max?, unit: "px" }`, `max` exclusive, or
-   * `{ kind: "container", name, min?, max? }`; tokens take breakpoints only today: a container query lives on a part). Answer what the files give where it holds: an entry of your files applies when its own condition holds at every width
-   * of this one (a wider range does, a narrower one does not), and your format's own precedence picks among those (a narrower range before a wider one, a mode before a width). Absent: no width (no width entry applies).
-   * A reader that ignores it answers the token's base, and the suite fails the token naming the condition.
+   * The width the reader is asked about, when the suite checks a token's responsive values. The suite asks exactly the conditions `core.values()` gave you for the token (`{ kind: "at", min?, max?, unit: "px" }`, `max` exclusive), so
+   * matching `min` and `max` against what you printed is enough. Answer with the entry of your files for this range. The suite also asks a token at the other breakpoint ranges of the fixture: there it takes the base value or
+   * the value of an entry that covers the range, so a reader that matches exactly (and so answers the base) passes. Absent: no width, the token's base. A reader that ignores it answers the base, and the suite fails the token
+   * naming the width. Tokens take breakpoints only today (a container query lives on a part).
    */
   when?: ConditionDescriptor;
 }
@@ -57,6 +57,8 @@ export interface TokenReader {
   value(path: string, combo: Combo): ReadValue | undefined;
   /** The path an alias token points at, when the files say so; checked against the model's alias when given. */
   alias?(path: string): string | undefined;
+  /** A reader that drops what it cannot read (a media query it has no form for) lists it here; the suite reports each as `query form not read: …` and does not blame the adapter for the value. */
+  problems?(): readonly string[];
 }
 export type Read = (files: Readonly<Record<string, string | Uint8Array>>, env: ReadEnv) => TokenReader;
 /** The adapter under test: the object `defineAdapter` returned. */

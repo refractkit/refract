@@ -8,10 +8,11 @@ import type { ConditionDescriptor, Core, EntryValue, ThemeModel, ValueEntry } fr
 import { build } from "@refractkit/core/build";
 import { clashTheme, fixtures as defaultFixtures } from "./fixtures.js";
 import type { Fixture } from "./fixtures.js";
-import { conditionText, differs } from "./compare.js";
+import { conditionText, covers, differs, narrowest } from "./compare.js";
 import type { AdapterUnderTest, Combo, Read, ReadEnv, ReadValue } from "./compare.js";
 
 export type { Fixture } from "./fixtures.js";
+export type { ConditionDescriptor, EntryValue } from "@refractkit/core/adapter";
 export type { AdapterUnderTest, Combo, Read, ReadEnv, ReadValue, TokenReader } from "./compare.js";
 export { fixtures } from "./fixtures.js";
 
@@ -79,7 +80,7 @@ export interface Options {
 
 export async function runTokenConformance({ adapter, read, instance = {}, fixtures, expectedName, only, islands: checkIslands = false }: Options): Promise<Report> {
   const failures: Failure[] = [];
-  const counts: Record<string, number> = { present: 0, default: 0, modes: 0, when: 0, names: 0, alias: 0, unknowable: 0, isolation: 0, determinism: 0, files: 0, capabilities: 0, presenceOnly: 0, clash: 0, islands: 0 };
+  const counts: Record<string, number> = { present: 0, default: 0, modes: 0, when: 0, widths: 0, names: 0, alias: 0, unknowable: 0, isolation: 0, determinism: 0, files: 0, capabilities: 0, presenceOnly: 0, clash: 0, islands: 0 };
   const skipped: string[] = [];
   const on = (c: Failure["check"]): boolean => only === undefined || only.includes(c);
   const fail = (f: Omit<Failure, "who"> & { who?: Failure["who"] }): void => { if (on(f.check)) failures.push({ who: "adapter", ...f }); };
@@ -132,6 +133,9 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
     // one reader per width a token's `when` names, asked like the page at that width (`env.when`)
     const atWidth = new Map<string, ReturnType<Read>>();
     const readerAt = (c: ConditionDescriptor): ReturnType<Read> => { const k = JSON.stringify(c); let r = atWidth.get(k); if (r === undefined) atWidth.set(k, (r = read(out, { ...env, when: c }))); return r; };
+    // the ranges between the fixture's breakpoints (the other widths a token is asked at: no override may print where the model has none)
+    const edges = [...new Set(model.context.breakpoints.map((b) => b.px))].sort((a, b) => a - b);
+    const ranges: ConditionDescriptor[] = edges.length === 0 ? [] : [null, ...edges].map((lo, i) => { const hi = edges[i]; return { kind: "at", ...(lo !== null && { min: lo }), ...(hi !== undefined && { max: hi }), unit: "px" } as ConditionDescriptor; });
     const bpNames: Record<number, string> = Object.fromEntries(model.context.breakpoints.map((b) => [b.px, b.name]));
     // core's report of an unknowable value ends `(the instance <name>)` (no structured field carries the instance yet)
     const unknowable = new Set(r.messages.filter((m) => m.code === "adapter.unknowable" && m.problem.endsWith(`(the instance ${name})`)).map((m) => m.path));
@@ -201,10 +205,26 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
         counts[`kind:${e.kind}`] = (counts[`kind:${e.kind}`] ?? 0) + 1;
         if (d.why === undefined) continue;
         // the same answer as with no width: most likely a reader that does not read `env.when`
-        const same = sameRead(got, reader.value(e.path, combo));
-        fail({ check: "when", fixture: fx.name, path: e.path, message: `${where}: ${d.why}${same ? " (the value with no width: does your reader read env.when?)" : ""}` });
+        const blind = sameRead(got, reader.value(e.path, combo));
+        const unread = readerAt(w.condition).problems?.().length ? "" : blind ? " (your files give the value with no width here: the adapter did not print this entry, or the reader does not read env.when)" : "";
+        fail({ check: "when", fixture: fx.name, path: e.path, message: `${where}: ${d.why}${unread}` });
+      }
+      // the other ranges, at the defaults: the value is the covering entry's or the base; an override the model does not have (a ghost) is neither
+      if (e.value !== undefined) {
+        const here = e.when.filter((w) => w.value !== undefined && Object.entries(w.combo ?? {}).every(([k, v]) => modes[k]?.default === v));
+        for (const range of ranges) {
+          if (e.when.some((w) => w.condition.min === range.min && w.condition.max === range.max)) continue; // asked above
+          const cover = here.filter((w) => covers(w.condition, range)).sort((a, b) => Object.keys(b.combo ?? {}).length - Object.keys(a.combo ?? {}).length || narrowest(a.condition, b.condition))[0];
+          const got = readerAt(range).value(e.path, {});
+          counts["widths"]!++;
+          if (got === undefined) { fail({ check: "when", fixture: fx.name, path: e.path, message: `no value ${conditionText(range, bpNames)} at the defaults` }); continue; }
+          const against = [...(cover?.value !== undefined ? [cover.value] : []), e.value].map((v) => differs(core, v, e.kind, got));
+          if (against.some((d) => !d.comparable || d.why === undefined)) continue;
+          fail({ check: "when", fixture: fx.name, path: e.path, message: `${conditionText(range, bpNames)} at the defaults: ${against[0]!.why}, and the model has no other override for this range${cover === undefined ? " (the base value)" : " (the value of the entry that covers it, or the base)"}` });
+        }
       }
     }
+    for (const q of new Set([reader, ...atWidth.values()].flatMap((r) => r.problems?.() ?? []))) fail({ check: "when", fixture: fx.name, message: `query form not read: ${q} (the reader has no form for it; the declaration is left out)` });
     if (tokenCascade) for (const p of unknowable) if (!entries.some((e) => e.path === p)) fail({ check: "unknowable", fixture: fx.name, path: p, who: "core", message: "reported unknowable but not a token" });
 
     // islands: the page inside each island (the modes set inside its scope element) reads as the island's own model says, for every token under every combination of the modes it depends on

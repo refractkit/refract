@@ -247,9 +247,58 @@ describe("the suite finds what it should (each against a deliberately wrong adap
       const when = r.failures.filter((f) => f.check === "when");
       expect(when.length, a.name).toBe(11);
       expect(new Set(when.map((f) => f.path)), a.name).toEqual(new Set(["colors.ink", "layout.spacing.gap", "layout.spacing.range", "layout.spacing.only", "layout.spacing.dense", "typography.fontSize.body"]));
-      expect(when.every((f) => /^at .*width.* at (the defaults|\{.*\}): .*does your reader read env\.when\?\)$/.test(f.message)), a.name).toBe(true);
+      expect(when.every((f) => /^at .*width.* at (the defaults|\{.*\}): .*\(your files give the value with no width here: the adapter did not print this entry, or the reader does not read env\.when\)$/.test(f.message)), a.name).toBe(true);
       expect(r.failures.filter((f) => f.check !== "when"), a.name).toEqual([]);
     }
+  }, 120_000);
+  it("step 106b: an override the model does not have, printed in a width block of the CSS, fails (a ghost width); the same file without it passes", async () => {
+    const only = { fixtures: [responsiveTheme], expectedName: cssName };
+    expect(await run(css, readCssVariables, only)).toBe("");
+    const ghost = await run(tamper(css, "theme.css", (t) => t.replace(/(@media \(width >= 1024px\) \{\s*:root \{)/, "$1\n      --df-spacing-gap: 99px;")), readCssVariables, only);
+    expect(ghost).toContain("[when] responsive layout.spacing.gap (adapter): at width >= lg (1024px) at the defaults: ");
+    expect(ghost).toContain("and the model has no other override for this range");
+    // a width block that overrides a token the model never changes at a width
+    const plain = await run(tamper(css, "theme.css", (t) => t.replace(/(@media \(width < 640px\) \{\s*:root \{)/, "$1\n      --df-color-plain: red;")), readCssVariables, only);
+    expect(plain).toContain("[when] responsive colors.plain (adapter): at width < sm (640px) at the defaults: ");
+    // JSON: an entry the model does not have
+    const json2 = await run(tamper(json, "theme.json", (t) => { const d = JSON.parse(t); d.tokens["layout.spacing.gap"].responsive.push({ condition: { at: { min: "lg" } }, value: { value: 99, unit: "px" } }); return JSON.stringify(d); }), readJson, { fixtures: [responsiveTheme], instance: { modes: true } });
+    expect(json2).toContain("[when] responsive layout.spacing.gap (adapter): at width >= lg (1024px) at the defaults: ");
+  }, 120_000);
+  it("step 106b: two width blocks printed in the wrong source order fail (the later one wins in a browser)", async () => {
+    const swapped = tamper(css, "theme.css", (t) => {
+      const block = (query: string): string => { const from = t.indexOf(`  @media ${query} {`); return t.slice(from, t.indexOf("\n  }\n", from) + 5) + "\n"; };
+      const sm = block("(width >= 640px)"), mid = block("(768px <= width < 1024px)");
+      return t.replace(sm, "").replace(mid, mid + sm);
+    });
+    const l = await run(swapped, readCssVariables, { fixtures: [responsiveTheme], expectedName: cssName });
+    expect(l).toContain("[when] responsive layout.spacing.gap (adapter): at width >= md (768px) at the defaults: ");
+  }, 120_000);
+  it("step 106b: equivalent spellings of a width query pass, in the CSS reader (max-width, reversed, <=, em, a comma list)", async () => {
+    const only = { fixtures: [responsiveTheme], expectedName: cssName };
+    const variants: [string, string][] = [
+      ["(width < 640px)", "(max-width: 639.98px)"],
+      ["(width < 640px)", "(640px > width)"],
+      ["(width < 640px)", "(width <= 639.98px)"],
+      ["(width >= 640px)", "(min-width: 40em)"],
+      ["(width >= 640px)", "(639.98px < width)"],
+      ["(width >= 640px)", "(width > 639.98px)"],
+      ["(width >= 640px)", "(640px <= width)"],
+      ["(width >= 640px)", "screen and (min-width: 640px)"],
+      ["(width >= 640px)", "(width >= 640px), (width >= 3000px)"],
+      ["(width >= 640px)", "(width >= 3000px), (width >= 640px)"],
+      ["(640px <= width < 1024px)", "(min-width: 640px) and (max-width: 1023.98px)"],
+    ];
+    for (const [from, to] of variants) {
+      const l = await run(tamper(css, "theme.css", (t) => t.split(`@media ${from}`).join(`@media ${to}`)), readCssVariables, only);
+      expect(l, `${from} as ${to}`).toBe("");
+    }
+  }, 120_000);
+  it("step 106b: a width query the reader has no form for is reported as such, not as a missing value", async () => {
+    const l = await run(tamper(css, "theme.css", (t) => t.replace("@media (width >= 1024px)", "@media not (width < 1024px)")), readCssVariables, { fixtures: [responsiveTheme], expectedName: cssName });
+    expect(l).toContain("[when] responsive (adapter): query form not read: not (width < 1024px)");
+    // the declaration left out gives a value difference, and that line does not blame the adapter or the reader
+    expect(l).toContain("[when] responsive typography.fontSize.body (adapter): at width >= lg (1024px) at the defaults: ");
+    expect(l.split("\n").filter((x) => x.includes("fontSize.body")).join("\n")).not.toContain("your files give the value with no width here");
   }, 120_000);
   it("the JSON reader sees a changed value, and reads the modes default and rootSize from the file", async () => {
     const l = await run(tamper(json, "theme.json", (t) => t.replace(/("animation\.duration": \{[^}]*?"value": \{\s*"value": )200/, "$1300")), readJson);

@@ -110,6 +110,24 @@ layout.spacing.sm = 8px
 layout.spacing.md = 16px
 ```
 
+## Print a token that changes at a width
+
+A token can also change at a breakpoint ([Change a token at a width](../../theme/breakpoints.md#change-a-token-at-a-width)): a `gap` of 16px that is 24px from `md` up. Each such change is an entry of `t.when`: `{ condition, combo?, value }`, where `condition` is `{ kind: "at", min?, max? }` (the bounds in px, `max` exclusive) and `combo` names the modes the entry needs, if any. Print them after the mode lines, with the bounds, so a reader of the file can tell which width a value is for:
+
+```diff
+       ...t.modes.map((m) => `${t.path} [${combo(m.combo)}] = ${text(m.value)}`),
++      ...t.when.map((w) => `${t.path} @${w.condition.min ?? ""}-${w.condition.max ?? ""}${w.combo ? ` [${combo(w.combo)}]` : ""} = ${text(w.value)}`),
+```
+
+A token `gap: { base: 16, at: { md: 24 } }` now prints both lines, the second for `md` (768px) and up, an open end:
+
+```txt
+layout.spacing.gap = 16px
+layout.spacing.gap @768- = 24px
+```
+
+An adapter that leaves `t.when` out prints the base only; [Test it](test-it.md#run-the-token-form-on-your-adapter) fails it, naming the token and the width.
+
 ## Say what is wrong
 
 An adapter reports through `ctx`, the third argument of `print`. A theme with no tokens prints an empty file, which is probably a mistake, so the adapter says so:
@@ -179,6 +197,7 @@ export const plain = defineAdapter({
     const lines = core.values(model).flatMap((t) => [
       `${t.path} = ${text(t.value)}`,
       ...t.modes.map((m) => `${t.path} [${combo(m.combo)}] = ${text(m.value)}`),
+      ...t.when.map((w) => `${t.path} @${w.condition.min ?? ""}-${w.condition.max ?? ""}${w.combo ? ` [${combo(w.combo)}]` : ""} = ${text(w.value)}`),
     ]);
     if (lines.length === 0) ctx.report({ code: "plain.empty", path: "colors", level: "note", problem: "the theme has no tokens", fix: "add a token" });
     const path = ctx.brand === undefined ? "tokens.txt" : `brands/${ctx.brand}/tokens.txt`;
