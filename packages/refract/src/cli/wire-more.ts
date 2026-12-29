@@ -47,6 +47,8 @@ import {
   quote,
   read,
   render,
+  scriptStyle,
+  insertFirstImport,
 } from "./wire.js";
 import type { Box, JObj, Obj, SourceFile, Style, Ts, WireInput, WireItem, WirePlan } from "./wire.js";
 
@@ -61,7 +63,6 @@ const posix = (p: string): string => p.split(sep).join("/");
 
 /** What `init` adds to a project after `planWiring`: Jest, the unlayered-rules warning, the `.dockerignore` warnings and `link: true`. The returned plan holds the first plan's items and files plus these. */
 export async function planMore(i: WireInput, base: WirePlan): Promise<WirePlan> {
-  if (i.noCss === true) return base;
   const { cwd } = i;
   const files = new Map(base.files);
   const items: WireItem[] = [...base.items];
@@ -93,10 +94,14 @@ export async function planMore(i: WireInput, base: WirePlan): Promise<WirePlan> 
       });
   };
 
-  await part("jest", `map ${ALIAS} and the style imports in moduleNameMapper`, (f, it) => wireJest(ts, i, cur, f, it));
-  await part("link", "add the linked package to devDependencies", (f, it) => wireLink(i, cur, f, it));
-  await part("stylesheets", "wrap the element rules in @layer", (_f, it) => warnUnlayered(i, it));
-  await part(".dockerignore", "keep the build's inputs out of the patterns", (_f, it) => warnDocker(i, it));
+  if (i.noCss !== true) {
+    await part("jest", `map ${ALIAS} and the style imports in moduleNameMapper`, (f, it) => wireJest(ts, i, cur, f, it));
+    await part("link", "add the linked package to devDependencies", (f, it) => wireLink(i, cur, f, it));
+    await part("stylesheets", "wrap the element rules in @layer", (_f, it) => warnUnlayered(i, it));
+    await part(".dockerignore", "keep the build's inputs out of the patterns", (_f, it) => warnDocker(i, it));
+  }
+  // the bundler plugin (M2.8.T1.S2): a Vite app, or a Storybook with the Vite builder, gets `refract()` from @refractkit/vite instead of the `dev` wrapper
+  await part("bundler plugin", `add refract() from ${VITE_PLUGIN} to the Vite plugins`, (f, it) => wireVitePlugin(ts, i, cur, f, it, items));
 
   // an edit whose result does not parse is not written: it is printed as the lines to add
   for (const rel of added) {
@@ -108,6 +113,8 @@ export async function planMore(i: WireInput, base: WirePlan): Promise<WirePlan> 
     for (const b of bad) items.splice(items.indexOf(b), 1);
     items.push({ kind: "not-yet", what: `${rel}: add ${bad.flatMap((b) => (b.kind === "edit" ? b.lines : [])).join("; ")} (the edit would not parse, so nothing was changed)` });
   }
+  // a file this plan changed back to what is on disk (the `dev` wrapper the first plan wrote and the bundler plugin took out) is not a write
+  for (const [rel, text] of [...files]) if (text === read(cwd, rel)) files.delete(rel);
   return { items, files };
 }
 
@@ -441,8 +448,8 @@ function wireLink(i: WireInput, cur: (rel: string) => string | undefined, files:
   const all = new Set(["dependencies", "devDependencies", "optionalDependencies"].flatMap((k) => (typeof i.pkg[k] === "object" && i.pkg[k] !== null ? Object.keys(i.pkg[k] as object) : [])));
   const later = "(the helper arrives in a later release; the peers of the linked package resolve from its real folder, outside this app)";
   if (all.has("next")) items.push({ kind: "not-yet", what: `Next (next.config): wrap the config as withRefract(nextConfig) from ${ADAPTER}/next ${later}` });
-  if (all.has("vite") || firstFile(cwd, ["vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs"]) !== undefined) items.push({ kind: "not-yet", what: `Vite (vite.config): add refract() from ${ADAPTER}/vite to plugins ${later}` });
-  if (existsSync(join(cwd, ".storybook")) || [...all].some((d) => d === "storybook" || d.startsWith("@storybook/"))) items.push({ kind: "not-yet", what: `Storybook (.storybook/main): add refract() from ${ADAPTER}/vite in viteFinal's plugins ${later}` });
+  if (all.has("vite") || firstFile(cwd, ["vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs"]) !== undefined) items.push({ kind: "not-yet", what: `Vite (vite.config): add refract() from ${VITE_PLUGIN} to plugins (the peers of the linked package resolve from its real folder, outside this app: the plugin dedupes them)` });
+  if (existsSync(join(cwd, ".storybook")) || [...all].some((d) => d === "storybook" || d.startsWith("@storybook/"))) items.push({ kind: "not-yet", what: `Storybook (.storybook/main): add refract() from ${VITE_PLUGIN} in viteFinal's plugins (the peers of the linked package resolve from its real folder, outside this app: the plugin dedupes them)` });
   if (firstFile(cwd, JEST_FILES) !== undefined || all.has("jest") || typeof i.pkg["jest"] === "object") items.push({ kind: "not-yet", what: `Jest: add moduleDirectories: ["node_modules", "<rootDir>/node_modules"] to the config ${later}` });
   if (firstFile(cwd, ["metro.config.js", "metro.config.cjs", "metro.config.mjs", "metro.config.ts"]) !== undefined || all.has("react-native") || all.has("expo")) items.push({ kind: "not-yet", what: `Metro (metro.config): export withRefract(getDefaultConfig(__dirname)) from ${ADAPTER}/metro ${later}` });
 }
@@ -641,4 +648,148 @@ function warnDocker(i: WireInput, items: WireItem[]): void {
       seen.add(what);
     }
   }
+}
+
+// ---- the bundler plugin: Vite and a Vite Storybook (M2.8.T1.S2; ADR 0006 decision 1 "the thin plugins") ----
+/** The package of the Vite bundler plugin: one package for every adapter (ADR 0010 decision 10). */
+export const VITE_PLUGIN = "@refractkit/vite";
+const VITE_CONFIG_FILES = ["vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs", "vite.config.cts", "vite.config.cjs"];
+const STORYBOOK_MAINS = ["main.ts", "main.mts", "main.js", "main.mjs", "main.cts", "main.cjs"].map((f) => `.storybook/${f}`);
+const configObject = jestObject;
+/** Does the project's Vite config name the plugin? (The closing line of `init` names the `dev` script as the watch only then.) */
+export const viteConfigHasPlugin = (cwd: string): boolean => {
+  const f = firstFile(cwd, VITE_CONFIG_FILES);
+  return f !== undefined && (read(cwd, f) ?? "").includes(VITE_PLUGIN);
+};
+
+/** The Storybook main file of a project whose Storybook builds with Vite (`@storybook/react-vite` and its kin, or `@storybook/builder-vite`, in the dependencies or named by the main file); undefined for a webpack Storybook or none. */
+export function storybookVite(cwd: string, pkg: Record<string, unknown>): string | undefined {
+  const main = firstFile(cwd, STORYBOOK_MAINS);
+  if (main === undefined) return undefined;
+  const deps = ["dependencies", "devDependencies"].flatMap((k) => (typeof pkg[k] === "object" && pkg[k] !== null ? Object.keys(pkg[k] as object) : []));
+  const named = deps.some((d) => /^@storybook\/(?:[\w-]+-vite|builder-vite)$/.test(d)) || /["']@storybook\/(?:[\w-]+-vite|builder-vite)["']/.test(read(cwd, main) ?? "");
+  return named ? main : undefined;
+}
+/** Does the project need `@refractkit/vite`: a Vite app, or a Storybook that builds with Vite? */
+export const needsVitePlugin = (cwd: string, pkg: Record<string, unknown>, framework: string | undefined): boolean => framework === "vite" || storybookVite(cwd, pkg) !== undefined;
+
+/** Inserts an import line after the last import (found by the parser; before the first statement when there is none). */
+function importAfterLast(ts: Ts | undefined, file: string, text: string, line: string): string {
+  if (ts === undefined) return insertFirstImport(text, line);
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const imports = sf.statements.filter(ts.isImportDeclaration);
+  if (imports.length === 0) return insertFirstImport(text, line);
+  const at = imports[imports.length - 1]!.end;
+  const nl = text.indexOf("\n", at);
+  const rest = text.slice(at, nl === -1 ? text.length : nl).replace(/\r$/, "");
+  const lineEnd = /^[ \t]*(\/\/.*)?$/.test(rest) ? at + rest.length : at;
+  return `${text.slice(0, lineEnd)}${eolOf(text)}${line}${text.slice(lineEnd)}`;
+}
+
+function wireVitePlugin(ts: Ts | undefined, i: WireInput, cur: (rel: string) => string | undefined, files: Map<string, string>, items: WireItem[], all: WireItem[]): void {
+  const { cwd } = i;
+  const handled: string[] = [];
+  const edit = (file: string, text: string, what: string, lines: string[]): void => {
+    files.set(file, text);
+    items.push({ kind: "edit", path: file, what, lines });
+  };
+  let viteWired = false;
+  const failure = (file: string, line: string, why: string): void => void items.push({ kind: "not-yet", what: `${file}: add \`${line}\` (${why}; \`import { refract } from "${VITE_PLUGIN}"\`)` });
+
+  if (i.framework === "vite") {
+    const file = firstFile(cwd, VITE_CONFIG_FILES);
+    if (file === undefined) items.push({ kind: "not-yet", what: `Vite: no vite.config found: add \`plugins: [refract()]\` (import { refract } from "${VITE_PLUGIN}") to it` });
+    else {
+      handled.push("Vite (vite.config)");
+      const text = cur(file)!;
+      const line = "plugins: [refract()]";
+      const st = scriptStyle(text);
+      const imp = `import { refract } from ${st.str(VITE_PLUGIN)}${st.semi}`;
+      if (text.includes(VITE_PLUGIN)) {
+        items.push({ kind: "keep", path: file, reason: `${VITE_PLUGIN} present` });
+        viteWired = true;
+      } else if (/\.cts$|\.cjs$/.test(file)) failure(file, line, "a CommonJS config");
+      else if (ts === undefined) {
+        // No compiler API: the stock `defineConfig({ … })` shape is edited as text, any other config is a line to add.
+        const open = /\bexport\s+default\s+defineConfig\(\s*\{/.exec(text);
+        const why = "TypeScript could not be loaded, and the config is not the stock `defineConfig({ … })` shape";
+        if (open === null || text.indexOf("defineConfig(", open.index + open[0].length) !== -1) failure(file, line, why);
+        else {
+          const list = /\bplugins\s*:\s*\[/.exec(text);
+          if (list === null) {
+            const member = `${line},`;
+            const withPlugin = `${text.slice(0, open.index + open[0].length)}${eolOf(text)}${st.unit}${member}${text.slice(open.index + open[0].length)}`;
+            edit(file, insertFirstImport(withPlugin, imp), "plugins: refract() (the build and the watch run inside the dev server)", [imp, member]);
+            viteWired = true;
+          } else {
+            // an array on the stock config: the closing bracket is found by counting brackets (strings and comments are not read, so anything odd is a printed line)
+            let depth = 0;
+            let end = -1;
+            for (let k = list.index + list[0].length - 1; k < text.length; k++) {
+              const ch = text[k];
+              if (ch === "[") depth++;
+              else if (ch === "]" && --depth === 0) {
+                end = k;
+                break;
+              } else if (ch === '"' || ch === "'" || ch === "`" || ch === "/") break;
+            }
+            if (end === -1) failure(file, "refract()", why);
+            else {
+              const inner = text.slice(list.index + list[0].length, end);
+              const withPlugin = `${text.slice(0, end)}${inner.trim() === "" ? "" : inner.includes("\n") ? "" : ", "}refract()${text.slice(end)}`;
+              if (inner.includes("\n") && inner.trim() !== "") failure(file, "refract()", why);
+              else {
+                edit(file, insertFirstImport(withPlugin, imp), "plugins: refract() (the build and the watch run inside the dev server)", [imp, "refract()"]);
+                viteWired = true;
+              }
+            }
+          }
+        }
+      } else {
+        const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+        const obj = configObject(ts, sf);
+        if (obj === undefined) failure(file, line, "the config is not a plain object");
+        else {
+          const p = findProp(ts, obj, "plugins");
+          if (p === undefined) edit(file, importAfterLast(ts, file, insertMember(text, boxOf(sf, obj), () => line, st.unit), imp), "plugins: refract() (the build and the watch run inside the dev server)", [imp, line]);
+          else if (ts.isArrayLiteralExpression(p.initializer)) edit(file, importAfterLast(ts, file, insertMember(text, boxOf(sf, p.initializer), () => "refract()", st.unit), imp), "plugins: refract() (the build and the watch run inside the dev server)", [imp, "refract()"]);
+          if (p === undefined || ts.isArrayLiteralExpression(p.initializer)) viteWired = true;
+          else failure(file, "refract()", "plugins is not an array in the config");
+        }
+      }
+    }
+    // the plugin runs the build and the watch: the dev script is not wrapped (where the plugin is not wired, the wrapper stays)
+    const pkgText = cur("package.json");
+    const wrapped = pkgText === undefined || !viteWired ? null : /("dev"\s*:\s*")refract dev -- (vite\b[^"]*")/.exec(pkgText);
+    if (pkgText !== undefined && wrapped !== null) {
+      const next = pkgText.replace(/("dev"\s*:\s*")refract dev -- (vite\b[^"]*")/, "$1$2");
+      files.set("package.json", next);
+      const was = /("dev"\s*:\s*")refract dev -- (vite\b[^"]*)"/.exec(pkgText)![2]!;
+      const n = all.findIndex((x) => x.kind === "edit" && x.path === "package.json" && x.what === "script dev");
+      // planWiring's own edit of `dev` (the wrapper) is replaced in place by a note; a wrapper an earlier init wrote is unwrapped with an edit line
+      if (n !== -1) all[n] = { kind: "keep", path: "package.json", reason: `script dev stays \`${was}\`: ${VITE_PLUGIN} runs the watch` };
+      else items.push({ kind: "edit", path: "package.json", what: "script dev", lines: [`"dev": "refract dev -- ${was}" -> "${was}" (${VITE_PLUGIN} runs the watch)`] });
+    }
+  }
+
+  const main = storybookVite(cwd, i.pkg);
+  if (main !== undefined) {
+    handled.push("Storybook (.storybook/main)");
+    const text = cur(main)!;
+    const line = "viteFinal: async (config) => ({ ...config, plugins: [...(config.plugins ?? []), refract()] })";
+    const st = scriptStyle(text);
+    const imp = `import { refract } from ${st.str(VITE_PLUGIN)}${st.semi}`;
+    if (text.includes(VITE_PLUGIN)) items.push({ kind: "keep", path: main, reason: `${VITE_PLUGIN} present` });
+    else if (/\.cts$|\.cjs$/.test(main)) failure(main, "refract()", "a CommonJS main file: add it to the plugins of viteFinal");
+    else if (ts === undefined) failure(main, line, "TypeScript could not be loaded");
+    else {
+      const sf = ts.createSourceFile(main, text, ts.ScriptTarget.Latest, true);
+      const obj = configObject(ts, sf);
+      if (obj === undefined) failure(main, line, "the main file is not a plain object");
+      else if (findProp(ts, obj, "viteFinal") !== undefined || obj.properties.some((m) => ts.isMethodDeclaration(m) && nameOf(m) === "viteFinal")) failure(main, "refract()", "viteFinal exists: add it to the plugins it returns");
+      else edit(main, importAfterLast(ts, main, insertMember(text, boxOf(sf, obj), () => line, st.unit), imp), "viteFinal: refract() (the Storybook's Vite builder runs the build and the watch)", [imp, line]);
+    }
+  }
+  // the link's printed helper lines for what this plan wrote are dropped
+  for (const h of handled) for (let n = all.length - 1; n >= 0; n--) if (all[n]!.kind === "not-yet" && (all[n] as { what: string }).what.startsWith(h)) all.splice(n, 1);
 }

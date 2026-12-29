@@ -1,6 +1,6 @@
 # Releasing
 
-The monorepo publishes ten packages under the `@refractkit` scope with [Changesets](https://github.com/changesets/changesets).
+The monorepo publishes eleven packages under the `@refractkit` scope with [Changesets](https://github.com/changesets/changesets).
 Each versions on its own: there is no lockstep group (the `fixed` group is gone).
 
 | Package | Version | What it is |
@@ -14,6 +14,7 @@ Each versions on its own: there is no lockstep group (the `fixed` group is gone)
 | `@refractkit/starter` | 0.2.0 | the starter theme |
 | `@refractkit/tools` | 0.2.1 | `refract audit` and `refract explain` |
 | `@refractkit/conformance` | 0.2.0 | the adapter conformance suite (first publish, versioned by hand with an empty changeset; peers on core, `vitest` and `playwright-core` optional) |
+| `@refractkit/vite` | 0.2.0 | the Vite bundler plugin (first publish, versioned by hand with an empty changeset; peers on core and `vite`) |
 | `@refractkit/manifest` | 0.2.0 | a stub that throws "link your theme's manifest: run `refract init`"; no dependencies, no build |
 
 The 0.1 packages (`@theme-registry/refract-scss`,

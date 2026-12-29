@@ -7,6 +7,9 @@
 // headless libraries keep the old printed lines; SCSS and styled-components wiring are later steps'. Step 198b (`wire-more.ts`, run after `planWiring` by `planApp`) adds Jest's `moduleNameMapper` and style stub, the warning about unlayered element rules in the app's stylesheets, the
 // `.dockerignore` warnings (init writes no line, Q1102) and, for a config with `link: true`, the linked devDependency with the printed bundler helper lines. Monorepos (`--theme`/`--app`, step 198a, M1.T8.S5 part a) are below.
 //
+// The bundler plugin (M2.8.T1.S2, ADR 0006 decision 1): a Vite app, or a Storybook that builds with Vite, also gets `@refractkit/vite` as a dev dependency and `refract()` in its `plugins` (`vite.config`) or in `viteFinal` (`.storybook/main`), and its `dev` script is
+// not wrapped in `refract dev --` (the plugin runs the watch); the wrapper stays for Astro, Nuxt, SvelteKit and Remix commands (wire-more.ts `planMore`).
+//
 // Rules decided here for monorepos (step 198a; ADR 0006 decision 1):
 //  - `init --theme packages/ui` (a bare `--theme` is `packages/ui`) wires the theme package: the core and the CSS adapter as its dev dependencies, `theme.ts` (kept when a theme file exists), its own tolerant `prepare`
 //    (`refract build --soft || exit 0`, wire.ts's `planThemePackage`: it writes `theme.tokens.d.ts` beside the theme, step 199; the tsconfig `include` entry is added by `init`), the ignores, the `sort-keys`
@@ -58,7 +61,7 @@ import { isPnpmWorkspace } from "./commands.js";
 import { CONFIG_FILES, loadConfig } from "./config.js";
 import { planThemePackage, planWiring, workspaceSpec } from "./wire.js";
 import type { WireInput, WirePlan } from "./wire.js";
-import { outInfo, planDeployFiles, planLinkOnly, planMore } from "./wire-more.js";
+import { needsVitePlugin, outInfo, planDeployFiles, planLinkOnly, planMore, viteConfigHasPlugin, VITE_PLUGIN } from "./wire-more.js";
 import { listCommand } from "./nearest.js";
 
 /** The wiring of an app: the single-app plan, then the monorepo one (Jest, unlayered rules, `.dockerignore`, `link: true`) built on it. */
@@ -746,10 +749,10 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
       return { manager: m.manager, yarnPnp: m.yarnPnp, root: workspaceRootAbove(dir) };
     };
     /** The dev dependencies a package is missing (the core and the CSS adapter), as `keep` lines and one install. */
-    const needs = (dir: string, pkg: Record<string, unknown>, m: ReturnType<typeof room>, changes: Change[]): InstallPlan | undefined => {
+    const needs = (dir: string, pkg: Record<string, unknown>, m: ReturnType<typeof room>, changes: Change[], app = false): InstallPlan | undefined => {
       const have = deps(pkg);
       const missing: string[] = [];
-      for (const n of [core, adapterPkg]) {
+      for (const n of [core, adapterPkg, ...(app && needsVitePlugin(dir, pkg, detectFramework(dir, pkg).framework) ? [VITE_PLUGIN] : [])]) {
         const range = own.range;
         if (have[n] !== undefined && satisfies(have[n], range) && (m.yarnPnp || installedOk(dir, n, range))) changes.push({ kind: "keep", package: n, reason: "present" });
         else missing.push(n);
@@ -812,7 +815,7 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
       const m = room(a.dir);
       const changes: Change[] = [];
       const writes = new Map<string, string>();
-      const install = needs(a.dir, a.pkg, m, changes);
+      const install = needs(a.dir, a.pkg, m, changes, true);
       const themeFile = themeOf.get(a.dir)!;
       // the theme package's folder: the nearest folder holding a package.json, from the theme file up
       let tdir = dirname(themeFile);
@@ -997,7 +1000,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   const changes: Change[] = [];
   // a kept theme is not rewritten, so the starter is not started from (its partials would not build against a theme that does not extend it): a line says so below
   const starterOn = flags.starter && !themeKept;
-  const wanted = [own.name, ...adapterPkgs, ...(starterOn ? [STARTER] : [])];
+  const wanted = [own.name, ...adapterPkgs, ...(needsVitePlugin(cwd, pkg, framework) ? [VITE_PLUGIN] : []), ...(starterOn ? [STARTER] : [])];
   const have = deps(pkg);
   const missing: string[] = [];
   for (const n of wanted) {
@@ -1153,7 +1156,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
     return typeof sc === "object" && sc !== null ? (sc as Record<string, unknown>) : {};
   })();
   const runScript = (n: string): string => (manager === "yarn" ? `yarn ${n}` : `${manager} run ${n}`);
-  const watchCmd = typeof finalScripts["dev"] === "string" && /^\s*refract\s+dev\b/.test(finalScripts["dev"]) ? runScript("dev") : typeof finalScripts["theme:dev"] === "string" ? runScript("theme:dev") : `${exec} refract build --watch`;
+  const watchCmd = typeof finalScripts["dev"] === "string" && (/^\s*refract\s+dev\b/.test(finalScripts["dev"]) || (framework === "vite" && viteConfigHasPlugin(cwd))) ? runScript("dev") : typeof finalScripts["theme:dev"] === "string" ? runScript("theme:dev") : `${exec} refract build --watch`;
   const buildsBefore = [finalScripts["prebuild"], finalScripts["build"]].some((v) => typeof v === "string" && /\brefract\s+build\b/.test(v));
   if (!ctx.json) {
     const jobs = changes.filter((c): c is Extract<Change, { kind: "edit" }> => c.kind === "edit" && c.path === "package.json" && c.what.startsWith("script "));

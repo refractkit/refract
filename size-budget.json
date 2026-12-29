@@ -28,6 +28,11 @@
     "entry": "packages/refract/dist/options.esm.js",
     "maxGzip": 5632
   },
+  "@refractkit/vite": {
+    "entry": "packages/vite/dist/index.esm.js",
+    "maxGzip": 3072,
+    "measuredGzip": 2260
+  },
   "generated helper JS (golden: button + scope)": {
     "bundle": {
       "packages/theme-fixtures/golden/expected/full/components/button.js": [

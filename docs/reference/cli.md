@@ -421,8 +421,7 @@ changes:
             + "prebuild": "refract build"
   edit      package.json  (script theme:build)
             + "theme:build": "refract build"
-  edit      package.json  (script dev)
-            + "dev": "vite" -> "refract dev -- vite"
+  keep      package.json  (script dev stays `vite`: @refractkit/vite runs the watch)
   edit      tsconfig.json  (compilerOptions.paths: the @refract-theme alias)
             + "paths": { "@refract-theme": ["./refract/index"], "@refract-theme/*": ["./refract/*"] }
   edit      tsconfig.json  (include: the token types)
@@ -430,6 +429,9 @@ changes:
   edit      vite.config.ts  (resolve.alias: @refract-theme (Vite does not read tsconfig paths by itself))
             + import { fileURLToPath } from "node:url";
             + resolve: { alias: { "@refract-theme": fileURLToPath(new URL("./refract", import.meta.url)) } }
+  edit      vite.config.ts  (plugins: refract() (the build and the watch run inside the dev server))
+            + import { refract } from "@refractkit/vite";
+            + plugins: [refract()]
   edit      src/main.tsx  (the theme's CSS, first among the imports)
             + import "@refract-theme/theme.css";
   edit      .gitignore  (created)
@@ -448,11 +450,11 @@ same list: each entry has a `kind` (`install`, `write`, `edit`, `keep`, `build`,
 <a id="rule-init-change-list"></a>
 `init` also:
 
-- installs `@refractkit/core` and the CSS adapter `@refractkit/css` as dev dependencies;
+- installs `@refractkit/core` and the CSS adapter `@refractkit/css` as dev dependencies (and `@refractkit/vite` in a Vite app or a Vite Storybook);
 - writes `theme.ts` (or the format `--theme-format` names), the file you edit, and `refract.config.ts` (or the format `--config-format` names), which lists that theme and the adapters you chose; an existing config is kept;
 - runs the first build into `./refract/`;
 - adds one script per job (the table below) and wraps `dev` as `refract dev -- <your dev command>` when that command
-  is a plain one;
+  is a plain one (a Vite app takes [the Vite plugin](../start/your-framework.md#rule-vite-plugin) instead and keeps `dev` as it is);
 - adds the theme's CSS import to your root layout or entry: `import "@refract-theme/theme.css"` (and
   `import "@refract-theme/fonts.css"` after it when the theme has font faces);
 - adds `/refract/` and `*.tokens.d.ts` to `.gitignore`;

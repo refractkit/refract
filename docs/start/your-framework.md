@@ -8,7 +8,7 @@ detects your framework and wires what it can; this page says what it does for ea
 | --- | --- | --- | --- |
 | Next.js (app router) | the `@refract-theme` alias in the tsconfig, the import, the build scripts | `import "@refract-theme/theme.css"` in `app/layout.tsx` (or `src/app/`) | wraps `next dev` as `refract dev -- next dev` |
 | Next.js (pages router) | the same | the same import in `pages/_app.tsx` | wraps `next dev` |
-| Vite (React, Vue, Svelte, Solid, Preact…) | the alias in the tsconfig and in `vite.config`, the import, the build scripts | `import "@refract-theme/theme.css"` first in `src/main.ts` (or `.tsx`, `.js`, `.jsx`) | wraps `vite` as `refract dev -- vite` |
+| Vite (React, Vue, Svelte, Solid, Preact…) | the alias in the tsconfig and in `vite.config`, `@refractkit/vite` and `plugins: [refract()]` in `vite.config` ([below](#the-vite-plugin)), the import, the build scripts | `import "@refract-theme/theme.css"` first in `src/main.ts` (or `.tsx`, `.js`, `.jsx`) | not wrapped: the Vite plugin builds and watches inside `vite` |
 | Astro | the build scripts and the `dev` wrap; the import and the alias are yours | `import "../../refract/theme.css"` in the frontmatter of your base layout, `src/layouts/Layout.astro` | wraps `astro dev` |
 | Nuxt | the build scripts; the import and the alias are yours | `./refract/theme.css` in the `css` list of `nuxt.config.ts` | not wrapped: run `npx refract build --watch` beside `nuxt dev` |
 | SvelteKit | the build scripts and the `dev` wrap; the import and the alias are yours | `import "../../refract/theme.css"` in the script of `src/routes/+layout.svelte` | wraps `vite dev` |
@@ -28,6 +28,29 @@ For Astro, SvelteKit and Remix `init` prints one general line under "do this you
 
 <a id="rule-init-detect"></a>
 `init` reads the project to choose a row, in this order: `next` is Next.js; then `astro`, `nuxt`, `@sveltejs/kit`, `@remix-run/*` and `@angular/core`; then `vite` or a `vite.config` is Vite (a SvelteKit app has `vite` and is SvelteKit, because it is tested first); a package with `exports` and no `index.html`, or a peer dependency on a UI framework, is a headless library; anything else is plain. It also picks the package manager from `packageManager`, then the lock file, then the command that ran it. With no `package.json` it stops (`cli.init-no-package`, exit 2): run `npm init -y` first.
+
+## The Vite plugin
+
+<a id="rule-vite-plugin"></a>
+`init` installs `@refractkit/vite` in a Vite app (and in an app whose Storybook builds with Vite) and writes it into the config:
+
+```txt
+// vite.config.ts
+import { refract } from "@refractkit/vite";
+
+export default defineConfig({ plugins: [react(), refract()] });
+```
+
+In a Storybook with the Vite builder, `init` adds `viteFinal: async (config) => ({ ...config, plugins: [...(config.plugins ?? []), refract()] })` to `.storybook/main.ts` (a `viteFinal` you already have gets a printed line: add `refract()` to the plugins it returns). A Storybook on webpack (`@storybook/nextjs`) is left to `refract build --watch`.
+
+The plugin runs `refract build` for you: once when the dev server or `vite build` starts, and in dev again on every save of the config, the theme or a file it imports. It adds no transform; the import still resolves through the alias. It also:
+
+- shows an invalid theme's messages in Vite's error overlay while the server keeps serving the last output; the next valid save clears the overlay. `vite build` fails with the messages. A fresh clone whose theme is invalid starts the server, shows the messages, and the imports of the output fail until a valid save;
+- under Vitest builds once, does not watch, and fails the run on an invalid theme;
+- adds every package in the manifest's `peers` to `resolve.dedupe`, and the folder of a manifest outside the app to `server.fs.allow`;
+- peers on `@refractkit/core` at the release line it was built against: another line is an error naming both versions.
+
+`refract()` takes two options, both optional: `cwd` (the app's folder, default Vite's `root`) and `only` (a theme or adapter instance name, or a list, as `refract build --only`). Keep `prebuild`: the second build is a no-op because unchanged files are not rewritten, and `tsc` still needs the output.
 
 ## The @refract-theme alias by hand
 

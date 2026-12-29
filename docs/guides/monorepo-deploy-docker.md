@@ -41,14 +41,16 @@ apps/web  (app: Vite, pnpm, prefix: acme)
             + "prebuild": "refract build"
   edit      apps/web/package.json  (script theme:build)
             + "theme:build": "refract build"
-  edit      apps/web/package.json  (script dev)
-            + "dev": "vite" -> "refract dev -- vite"
+  keep      apps/web/package.json  (script dev stays `vite`: @refractkit/vite runs the watch)
   edit      apps/web/package.json  (devDependencies: the theme package)
             + "acme-ui": "workspace:*"
   keep      apps/web/tsconfig.json  (paths present)
   edit      apps/web/vite.config.ts  (resolve.alias: @refract-theme (Vite does not read tsconfig paths by itself))
             + import { fileURLToPath } from "node:url";
             + resolve: { alias: { "@refract-theme": fileURLToPath(new URL("./refract", import.meta.url)) } }
+  edit      apps/web/vite.config.ts  (plugins: refract() (the build and the watch run inside the dev server))
+            + import { refract } from "@refractkit/vite";
+            + plugins: [refract()]
   edit      apps/web/src/main.tsx  (the theme's CSS, first among the imports)
             + import "@refract-theme/theme.css";
   edit      apps/web/.gitignore  (created)
