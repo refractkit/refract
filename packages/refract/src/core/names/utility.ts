@@ -4,6 +4,8 @@
 import type { CatalogueData, CatalogueDataEntry, CatalogueDataShort } from "../catalogue-data.js";
 import { STARTER_FAMILIES } from "../grammar/utilities.js";
 import { kebab } from "./kebab.js";
+import { conditionPrefix, cssEscape } from "./prefixes.js";
+import type { PrefixNamespace, UtilityConditions } from "./prefixes.js";
 
 /** What a utility sets: a CSS property (camelCase, as the catalogue keys it) or a short (`text`), and a token's full path or a catalogue keyword (the word: `full`, `flex`). */
 export interface UtilityValue {
@@ -24,15 +26,25 @@ export interface UtilityNameOptions {
   /** The atom form: `_` + the name (`_p-md`, `df_p-md`). */
   readonly atom?: boolean;
 }
+/** `utilityName`'s options: the conditions its prefixes name (`md:`, `hover:`), read against the theme's names (`prefixNamespace(context)`; absent, the standard breakpoints and core states). */
+export interface UtilityNameConditionOptions extends UtilityNameOptions {
+  readonly conditions?: UtilityConditions;
+  readonly namespace?: PrefixNamespace;
+}
 /** Why a value has no name. */
 export interface UtilityNameError {
-  readonly kind: "unknown-property" | "unknown-short" | "no-short" | "no-value" | "unknown-token" | "unknown-keyword" | "no-negative";
+  readonly kind: "unknown-property" | "unknown-short" | "no-short" | "no-value" | "unknown-token" | "unknown-keyword" | "no-negative" | "unknown-condition";
   readonly problem: string;
   readonly fix: string;
 }
-/** A name: `value` is the class without prefix or `_` (`p-md`), `name` as printed (`df-p-md`); `form` is the value form (1 keyword, 2 a token of the short domain, 3 a full path). */
+/**
+ * A name: `value` is the class without prefix or `_` (`p-md`, `md:p-md`), `name` as printed (`df-p-md`, `df-md:p-md`; the manifest's plain form); `form` is the value form (1 keyword, 2 a token
+ * of the short domain, 3 a full path). `utilityName` adds `selector`, the class as a selector, `CSS.escape`d (`.df-md\:p-md`), and `conditions`, the prefix string (`md:hover`).
+ */
 export interface UtilityName {
   readonly name: string;
+  readonly selector?: string;
+  readonly conditions?: string;
   readonly value: string;
   readonly form: 1 | 2 | 3;
   readonly property: string;
@@ -132,8 +144,19 @@ function nameRow(r: Row, v: UtilityValue, has: (path: string) => boolean, o: Uti
  * The name of one utility (or, with `atom`, its atom): ADR 0007 decision 4's value forms, first that applies. 1. a keyword: the catalogue's whole name (`flex`, `w-full`); 2. a token of the
  * short's one short domain (its first): the path inside it, `-` joined (`p-md`, `bg-brand-600`), the domain's root alone (`p`); 3. any other token: its full path (`w-layout-spacing-md`).
  * A short serving properties of different domains is picked by the token's domain (`text` + `colors.ink` is `color`). A property with no short uses its CSS name. `tokens` is every token path.
+ * `conditions` prefixes the canonical condition string (`conditionPrefix`: `md:hover:p-md`), whatever order the set was written in.
  */
-export function utilityName(v: UtilityValue, catalogue: CatalogueData, tokens: Iterable<string>, o: UtilityNameOptions = {}): UtilityNameResult {
+export function utilityName(v: UtilityValue, catalogue: CatalogueData, tokens: Iterable<string>, o: UtilityNameConditionOptions = {}): UtilityNameResult {
+  const r = valueName(v, catalogue, tokens, o);
+  if ("error" in r) return r;
+  // the conditions come first, joined by `:` (ADR 0007 decision 4): `md:hover:p-md`, after the theme prefix (`df-md:p-md`)
+  const pre = o.conditions === undefined ? "" : conditionPrefix(o.conditions, o.namespace);
+  if (typeof pre !== "string") return { error: { kind: "unknown-condition", ...pre.error } };
+  const value = pre === "" ? r.value : `${pre}:${r.value}`;
+  const name = printed(value, o);
+  return { ...r, name, value, selector: `.${cssEscape(name)}`, ...(pre !== "" && { conditions: pre }) };
+}
+function valueName(v: UtilityValue, catalogue: CatalogueData, tokens: Iterable<string>, o: UtilityNameOptions): UtilityNameResult {
   const set = tokens instanceof Set ? (tokens as ReadonlySet<string>) : new Set(tokens);
   if ((v.token === undefined) === (v.keyword === undefined)) return { error: { kind: "no-value", problem: v.token === undefined ? "neither a token nor a keyword" : "both a token and a keyword", fix: "name one token (token) or one keyword (keyword)" } };
   let rows: Row[];
