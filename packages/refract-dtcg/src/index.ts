@@ -216,6 +216,18 @@ const everyKind = EveryKind.from(FIRST_PARTY_KINDS);
 
 export const dtcg = defineAdapter({
   name: "dtcg",
+  // every code this adapter reports, with the level its reports take
+  codes: {
+    "dtcg.combination": { level: "note", doc: "#dtcg.combination" },
+    "dtcg.field-dropped": { level: "note", doc: "#dtcg.field-dropped" },
+    "dtcg.left-out": { level: "note", doc: "#dtcg.left-out" },
+    "dtcg.left-out-count": { level: "note", doc: "#dtcg.left-out-count" },
+    "dtcg.near-composite": { level: "note", doc: "#dtcg.near-composite" },
+    "dtcg.partial-alias": { level: "note", doc: "#dtcg.partial-alias" },
+    "dtcg.partial-no-parent": { level: "note", doc: "#dtcg.partial-no-parent" },
+    "dtcg.partial-registry": { level: "note", doc: "#dtcg.partial-registry" },
+    "dtcg.partial-removed": { level: "note", doc: "#dtcg.partial-removed" },
+  },
   capabilities: { kinds: everyKind, cascade: "tokens" },
   // the package's `./<name>/*` (ADR 0009 decision 1, ADR 0010 decision 7): the resolver and its token files
   exports: (_model, _core, ctx) => (ctx.first === false ? { "./*": "*" } : { [`./${ctx.name}/*`]: `${ctx.name}/*` }),
@@ -353,15 +365,15 @@ export const dtcg = defineAdapter({
     for (const e of entries) if (!isGen(e)) { const i = e.source.lastIndexOf("."); if (i > 0) (allKids.get(e.source.slice(0, i)) ?? allKids.set(e.source.slice(0, i), new Set()).get(e.source.slice(0, i))!).add(e.source.slice(i + 1)); }
     const fromTok = (e: { path: string; source: string }): From | undefined => (ownRaw === undefined ? undefined : wrote(ownRaw, groupOf(e), allKids.get(groupOf(e)), isGen(e)) ? "child" : "parent");
     const partial = ctx.options["partial"] === true;
-    if (partial && own === undefined && !island) ctx.report({ code: "dtcg.partial-no-parent", path: "tokens", level: "note", problem: "partial: true on a theme that extends nothing: every token is the theme's own, so all of them are written", fix: "remove partial, or use it on a child theme (one with extends)" });
+    if (partial && own === undefined && !island) ctx.report({ code: "dtcg.partial-no-parent", path: "tokens", problem: "partial: true on a theme that extends nothing: every token is the theme's own, so all of them are written", fix: "remove partial, or use it on a child theme (one with extends)" });
     const wantsPartial = partial && ownRaw !== undefined;
     // a partial export is an overlay (Q1134): a registry or settings key the child's layer changes moves values the files cannot tell, so every token is written; a removal has no token-file form, so it is noted
     const unitKeys = (v: unknown, at: string, depth: number): string[] => (!isDict(v) || depth > 3 ? [] : Object.entries(v).flatMap(([k, x]) => (k === "unit" ? [`${at}.unit`] : unitKeys(x, `${at}.${k}`, depth + 1))));
     const movers = wantsPartial ? [...["rootSize", "queryUnit", "modes", "breakpoints"].filter((k) => ownRaw![k] !== undefined), ...Object.entries(ownRaw!).flatMap(([k, v]) => (k === "brands" ? [] : unitKeys(v, k, 1)))] : [];
     const goneAt = (v: unknown, at: string, depth: number): string[] => (!isDict(v) || depth > 6 ? [] : Object.entries(v).flatMap(([k, x]) => (x === null ? [`${at}.${k}`] : k.startsWith("$") ? [] : goneAt(x, `${at}.${k}`, depth + 1))));
     const gone = wantsPartial && !island ? Object.entries(ownRaw!).flatMap(([k, v]) => (k === "brands" || k === "themes" ? [] : goneAt(v, k, 1))) : [];
-    if (movers.length > 0 && !island) ctx.report({ code: "dtcg.partial-registry", path: "tokens", level: "note", problem: `the child's layer sets ${movers.join(", ")}, which moves values the token files do not show: every token is written`, fix: "read the root's registry and own for what changed; an overlay on the parent's export is complete" });
-    if (gone.length > 0) ctx.report({ code: "dtcg.partial-removed", path: "tokens", level: "note", problem: `the child's layer removes ${gone.join(", ")}: a token file cannot say a token is gone`, fix: "an overlay reader takes the removals from the root's own (a null entry), not from the token files" });
+    if (movers.length > 0 && !island) ctx.report({ code: "dtcg.partial-registry", path: "tokens", problem: `the child's layer sets ${movers.join(", ")}, which moves values the token files do not show: every token is written`, fix: "read the root's registry and own for what changed; an overlay on the parent's export is complete" });
+    if (gone.length > 0) ctx.report({ code: "dtcg.partial-removed", path: "tokens", problem: `the child's layer removes ${gone.join(", ")}: a token file cannot say a token is gone`, fix: "an overlay reader takes the removals from the root's own (a null entry), not from the token files" });
     const children = childrenOf(model, layers?.children);
     const modeNames = modesOf(model).map(([m]) => m);
     const lossy = (e: ValueEntry): boolean => {
@@ -444,7 +456,7 @@ export const dtcg = defineAdapter({
     // a partial file keeps an alias as it is: it resolves on the parent's export (the overlay, ADR 0009 decision 1), and says so when the target is not in the files, so a reader of the file alone is not left with an unexplained dangling alias
     if (wantsPartial && inFiles.length < printed.length) {
       const dangling = inFiles.flatMap((e) => [...(aliasOf.get(e.path) ?? [])].filter((t) => !kept.has(t)).map((t) => `${e.path} -> ${t}`));
-      if (dangling.length > 0) ctx.report({ code: "dtcg.partial-alias", path: "tokens", level: "note", problem: `${island ? `the island ${islandName}'s partial file` : "a partial export"} keeps ${dangling.length === 1 ? "an alias" : `${dangling.length} aliases`} to ${dangling.length === 1 ? "a token" : "tokens"} the files do not hold (${dangling.slice(0, 5).join(", ")}${dangling.length > 5 ? `, and ${dangling.length - 5} more` : ""}): the alias resolves on the parent's export, not in these files alone`, fix: "read the files on top of the parent's export, or export without partial so the files hold every token" });
+      if (dangling.length > 0) ctx.report({ code: "dtcg.partial-alias", path: "tokens", problem: `${island ? `the island ${islandName}'s partial file` : "a partial export"} keeps ${dangling.length === 1 ? "an alias" : `${dangling.length} aliases`} to ${dangling.length === 1 ? "a token" : "tokens"} the files do not hold (${dangling.slice(0, 5).join(", ")}${dangling.length > 5 ? `, and ${dangling.length - 5} more` : ""}): the alias resolves on the parent's export, not in these files alone`, fix: "read the files on top of the parent's export, or export without partial so the files hold every token" });
     }
     // a brand's cells of the main call: the cells the child wrote and what derives from them in that brand
     const brandKept = new Map<string, Set<string>>();
@@ -627,25 +639,25 @@ export const dtcg = defineAdapter({
       if (why === undefined) continue;
       const viaLeft = reads(e.path).find((p) => left.has(p));
       const fix = why.startsWith("reads ") ? `it reads ${why.slice(6)}, which is left out too; fix that token and this one prints` : why.startsWith("invalid ") ? `its value is not valid for the DTCG type ${why.slice(8)} (px and rem dimensions only, a colour object not a keyword, a weight from DTCG's list, a cubic-bezier with x in 0 to 1); write a value DTCG accepts` : (FIXES(withProfile)[why] ?? "nothing to do");
-      ctx.report({ code: "dtcg.left-out", path: e.source, level: "note", problem: `${e.path} is left out of the DTCG token files (${why}${why === "no $type" && viaLeft !== undefined ? `; it reads ${viaLeft}, which is left out too` : ""})`, fix });
+      ctx.report({ code: "dtcg.left-out", path: e.source, problem: `${e.path} is left out of the DTCG token files (${why}${why === "no $type" && viaLeft !== undefined ? `; it reads ${viaLeft}, which is left out too` : ""})`, fix });
     }
     // a composite that has its shape and cannot be written counts as a token left out; a near one is said once, with what it lacks
-    for (const c of composites.left) ctx.report({ code: "dtcg.left-out", path: c.path, level: "note", problem: `${c.path} is left out of the DTCG token files (${c.why})`, fix: c.fix });
-    for (const c of composites.near) ctx.report({ code: "dtcg.near-composite", path: c.path, level: "note", problem: `${c.path} sets part of a ${c.type} and lacks ${c.missing.join(", ")}, so it is not exported as one`, fix: `set ${c.missing.join(", ")} to export it as a DTCG ${c.type}` });
+    for (const c of composites.left) ctx.report({ code: "dtcg.left-out", path: c.path, problem: `${c.path} is left out of the DTCG token files (${c.why})`, fix: c.fix });
+    for (const c of composites.near) ctx.report({ code: "dtcg.near-composite", path: c.path, problem: `${c.path} sets part of a ${c.type} and lacks ${c.missing.join(", ")}, so it is not exported as one`, fix: `set ${c.missing.join(", ")} to export it as a DTCG ${c.type}` });
     // plain DTCG 2025.10's gradient is its stops only: the type, angle, shape and position ride in the profile, so a plain file says once per token what it does not carry; a transition has no `property` field, so its `property` rides there too
     if (!withProfile)
       for (const e of printed) {
         if (e.kind === "transition") {
-          if ([base.get(e.path), ...(single.get(e.path)?.values() ?? [])].some((c) => c?.profile?.["property"] !== undefined)) ctx.report({ code: "dtcg.field-dropped", path: e.source, level: "note", problem: `${e.path} is a transition with a property, which DTCG 2025.10's transition (duration, delay, timingFunction) cannot carry: the plain file holds the timing`, fix: "export with `profile: true` so the profile carries it, or leave it if the timing is enough" });
+          if ([base.get(e.path), ...(single.get(e.path)?.values() ?? [])].some((c) => c?.profile?.["property"] !== undefined)) ctx.report({ code: "dtcg.field-dropped", path: e.source, problem: `${e.path} is a transition with a property, which DTCG 2025.10's transition (duration, delay, timingFunction) cannot carry: the plain file holds the timing`, fix: "export with `profile: true` so the profile carries it, or leave it if the timing is enough" });
           continue;
         }
         if (e.kind !== "gradient") continue;
         const dropped = new Set<string>();
         for (const c of [base.get(e.path), ...(single.get(e.path)?.values() ?? [])]) for (const k of ["type", "angle", "shape", "position"]) if (c?.profile?.[k] !== undefined && !(k === "type" && c.profile[k] === "linear")) dropped.add(k);
-        if (dropped.size > 0) ctx.report({ code: "dtcg.field-dropped", path: e.source, level: "note", problem: `${e.path} is a gradient with ${[...dropped].join(", ")}, which DTCG 2025.10's gradient (stops only) cannot carry: the plain file holds its stops`, fix: "export with `profile: true` so the profile carries it, or leave it if the stops are enough" });
+        if (dropped.size > 0) ctx.report({ code: "dtcg.field-dropped", path: e.source, problem: `${e.path} is a gradient with ${[...dropped].join(", ")}, which DTCG 2025.10's gradient (stops only) cannot carry: the plain file holds its stops`, fix: "export with `profile: true` so the profile carries it, or leave it if the stops are enough" });
       }
     const total = left.size + composites.left.length;
-    if (total > 0) ctx.report({ code: "dtcg.left-out-count", path: "tokens", level: "note", problem: `dtcg: ${total} of ${entries.length + composites.tokens.length + composites.left.length} tokens left out of the token files (each is listed above)`, fix: "nothing to do" });
+    if (total > 0) ctx.report({ code: "dtcg.left-out-count", path: "tokens", problem: `dtcg: ${total} of ${entries.length + composites.tokens.length + composites.left.length} tokens left out of the token files (each is listed above)`, fix: "nothing to do" });
 
     // 5. a token two modes change: a resolver reader gets the last modifier's file for the pair, and the model may say something else (a combination value). The profile carries it (the token's raw `modes` table).
     for (const e of printed) {
@@ -662,7 +674,7 @@ export const dtcg = defineAdapter({
       }
       if (wrong.length > 0) {
         const brandPair = wrong.some((w) => w.split(",").some((x) => x.startsWith("brand=")));
-        ctx.report({ code: "dtcg.combination", path: e.source, level: "note", problem: `${e.path} has a value for a combination of modes that a resolver reader does not see: it reads the later modifier's file for ${wrong.join(" and ")}`, fix: withProfile ? (brandPair ? "the profile carries the pair (a brand's entry is verbatim in the root's `owners.brands`, the token's own pairs in its `raw` `modes` table), so a profile reader restores it; a reader without the profile can read it from theme.json printed with `modes: true`, or you can flatten the pair into one mode" : "the profile carries the pair (the token's `raw` has its `modes` table), so a profile reader restores it; a reader without the profile can read the pair from theme.json with `modes: true`, or you can flatten the pair into one mode") : "with `profile: true` the profile carries the pair, so a profile reader restores it; without it, read the pair from theme.json printed with `modes: true`, or flatten the pair into one mode" });
+        ctx.report({ code: "dtcg.combination", path: e.source, problem: `${e.path} has a value for a combination of modes that a resolver reader does not see: it reads the later modifier's file for ${wrong.join(" and ")}`, fix: withProfile ? (brandPair ? "the profile carries the pair (a brand's entry is verbatim in the root's `owners.brands`, the token's own pairs in its `raw` `modes` table), so a profile reader restores it; a reader without the profile can read it from theme.json printed with `modes: true`, or you can flatten the pair into one mode" : "the profile carries the pair (the token's `raw` has its `modes` table), so a profile reader restores it; a reader without the profile can read the pair from theme.json with `modes: true`, or you can flatten the pair into one mode") : "with `profile: true` the profile carries the pair, so a profile reader restores it; without it, read the pair from theme.json printed with `modes: true`, or flatten the pair into one mode" });
       }
     }
     return files.map((f) => ({ path: `${folder}${f.path}`, contents: f.contents }));

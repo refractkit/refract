@@ -53,12 +53,12 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
   {
     const unprinted = (list: ReturnType<typeof tokenBlock>["notYet"], file: string): void => {
       for (const { entry, why, noForm } of list)
-        ctx.report({ code: noForm ? "css.no-form" : "css.not-yet", path: entry.source, level: "warning", problem: `the css adapter cannot print the ${entry.kind} token ${entry.path} (${why}), so it is left out of ${file}`, fix: "give it a value the adapter can write, or remove the token to silence this" });
+        ctx.report({ code: noForm ? "css.no-form" : "css.not-yet", path: entry.source, problem: `the css adapter cannot print the ${entry.kind} token ${entry.path} (${why}), so it is left out of ${file}`, fix: "give it a value the adapter can write, or remove the token to silence this" });
     };
     if (ctx.brand !== undefined) {
       const scope = model.scope;
       if (scope === undefined) {
-        ctx.report({ code: "css.not-yet", path: `brands.${ctx.brand}`, level: "note", problem: `the css adapter prints no file for ${ctx.brand}: it is no island`, fix: "nothing to do" });
+        ctx.report({ code: "css.brand-no-file", path: `brands.${ctx.brand}`, problem: `the css adapter prints no file for ${ctx.brand}: it is no island`, fix: "nothing to do" });
         return [];
       }
       // an island's file is printed by the theme's call (which knows what the theme's blocks leave out: `islandFiles`); an island that changes nothing prints no file (core said so: build.scope-empty)
@@ -82,7 +82,7 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
     unprinted(block.notYet, "theme.css");
     // the brand selectors' bytes, one note per brand (the build's summary lists the tokens a brand changes; what the adapter prints beside them is reported here)
     for (const { brand, selector, bytes } of block0.selectors)
-      ctx.report({ code: "css.brand-selector", path: `brands.${brand}.selector`, level: "note", problem: `the brand ${brand} also prints as its own rule ${selector}, repeating its block: ${bytes} bytes in theme.css`, fix: "nothing to do: it is the cost of applying the brand with a class or an attribute of your own; remove the selector to apply the brand by data-<prefix>-brand only" });
+      ctx.report({ code: "css.brand-selector", path: `brands.${brand}.selector`, problem: `the brand ${brand} also prints as its own rule ${selector}, repeating its block: ${bytes} bytes in theme.css`, fix: "nothing to do: it is the cost of applying the brand with a class or an attribute of your own; remove the selector to apply the brand by data-<prefix>-brand only" });
     const deepest = (model.scopes ?? []).reduce((d, x) => Math.max(d, x.deepest), 1);
     const split = ctx.options["files"] === "components";
     const rules = ruleBlocks(model, core, ctx, deepest, min, split, readableOn);
@@ -90,7 +90,7 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
     const fonts = fontsFile(model, min);
     // a root-absolute src after a base that ends in the same folder (`/fonts` + `/fonts/x.woff2`) prints the folder twice: one warning (the fontsBase is the deploy root, not the fonts folder)
     const twice = model.context.fontFaces.flatMap((f) => f.faces.flatMap((x) => x.src.map((s) => s.url))).find((u) => /\/([^/]+)\/\1\//.test(u.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, "")));
-    if (twice !== undefined) ctx.report({ code: "css.fonts-base-doubled", path: "typography.fontFaces", level: "warning", problem: `${twice} repeats a folder: fontsBase is the deploy root, not the fonts folder`, fix: "drop the folder from fontsBase or from the src" });
+    if (twice !== undefined) ctx.report({ code: "css.fonts-base-doubled", path: "typography.fontFaces", problem: `${twice} repeats a folder: fontsBase is the deploy root, not the fonts folder`, fix: "drop the folder from fontsBase or from the src" });
     const head = layerStatement(deepest, min) + sep;
     // theme.css loads before the component files (the anchor classes in it and the parts' own rules tie in refract.base.parts; the part wins when it comes later). A component with no printable rule still gets
     // its file, the statement alone, so an import of it never fails (Q955); the file name is the printed kebab name, so core's name.clash covers case and dash clashes (Q954).
@@ -110,6 +110,14 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
 
 export const css = defineAdapter({
   name: "css",
+  // every code this adapter reports, with the level its reports take
+  codes: {
+    "css.brand-no-file": { level: "note", doc: "#css.brand-no-file" },
+    "css.brand-selector": { level: "note", doc: "#css.brand-selector" },
+    "css.fonts-base-doubled": { level: "warning", doc: "#css.fonts-base-doubled" },
+    "css.no-form": { level: "warning", doc: "#css.no-form" },
+    "css.not-yet": { level: "warning", doc: "#css.not-yet" },
+  },
   // the utility rules print with M2.5.T2.S1: until then core leaves them out with one warning per instance
   capabilities: { kinds: KINDS, cascade: "layers", utilities: false },
   print: (model, core, ctx) => finish(printFiles(model, core, ctx), ctx),

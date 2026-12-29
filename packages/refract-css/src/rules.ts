@@ -162,7 +162,7 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
     pieces.push({ layer: layerOf(rule, model), selectors: printed, lines, source: rule.source });
   }
   for (const { rule, why } of skipped)
-    ctx.report({ code: "css.not-yet", path: rule.source, level: "warning", problem: `the css adapter does not print the rule ${rule.source}: ${why}`, fix: "it is printed when the state or value reaches what the adapter can write; remove the rule to silence this" });
+    ctx.report({ code: "css.not-yet", path: rule.source, problem: `the css adapter does not print the rule ${rule.source}: ${why}`, fix: "it is printed when the state or value reaches what the adapter can write; remove the rule to silence this" });
   checkLayers(pieces.map((p) => ({ layer: p.layer, rule: { source: p.source } })), deepest);
 
   const names = layerNames(deepest);

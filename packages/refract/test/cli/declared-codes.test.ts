@@ -67,10 +67,13 @@ describe("refract build: the messages map is checked after the adapters load", (
     const typo = await run(project({ adapters: say, messages: { "say.helo": "off" } }), "build");
     expect(typo.text).toMatch(/^refract\.config\.json:\d+:\d+: warning\[config\.message-unknown\][^\n]*say\.helo is not a message code of say; did you mean "say\.hello"\?$/m); // at the config's line, as the config's own check says it
   });
-  it("a code in css.* stays config.message-package while the installed css adapter declares no codes, naming the package", async () => {
-    const r = await run(project({ adapters: ["css"], messages: { "css.brand-selector": "off" } }), "build");
+  it("the installed css adapter's declared code is set; a package area with no adapter in the config is config.message-package, naming the package", async () => {
+    const set = await run(project({ adapters: ["css"], messages: { "css.brand-selector": "off" } }), "build");
+    expect(set.code, set.text).toBe(0);
+    expect(set.text).not.toContain("config.message");
+    const r = await run(project({ adapters: ["css"], messages: { "dtcg.left-out": "off" } }), "build");
     expect(r.code, r.text).toBe(0);
-    expect(r.text).toMatch(/note\[config\.message-package\][^\n]*css\.brand-selector is a code of @refractkit\/css, which is not installed or declares no codes yet/);
+    expect(r.text).toMatch(/note\[config\.message-package\][^\n]*dtcg\.left-out is a code of @refractkit\/dtcg, which is not installed or declares no codes yet/);
   });
   it("an installed importer's declared codes can be set in a build's config; without the importer the import area's code is config.message-package", async () => {
     const dir = project({ adapters: say, messages: { "import.x-guessed": "off" } }, {}, ["@acme/import-x"]);

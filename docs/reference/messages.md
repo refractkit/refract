@@ -4,9 +4,9 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 307 codes: 231 of the core and 76 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 308 codes: 231 of the core and 77 of the adapter and importer packages.
 
-A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. The packages below (`css`, `dtcg`, `import`, `migrate`) do not declare theirs yet.
+A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `dtcg` and `import` declare theirs; `migrate` does not.
 
 ```ts theme fails
 export default {
@@ -55,7 +55,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | [project](#project-the-committed-output) | The committed output | 7 |
 | [check](#check-the-check-command) | The check command | 3 |
 | [cli](#cli-the-command-line) | The command line | 21 |
-| [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 4 |
+| [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 5 |
 | [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 9 |
 | [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 42 |
 | [migrate](#migrate-refract-migrate) | refract migrate (`@refractkit/migrate`) | 21 |
@@ -352,18 +352,19 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 
 ## css: The CSS adapter
 
-Printed by `@refractkit/css`. `messages` in the config can set these codes once the package declares them; it does not yet, so a line for one is `config.message-package`.
+Printed by `@refractkit/css`. The package declares them, so `messages` in the config can set them while it is installed.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
+| <a id="css.brand-no-file"></a>`css.brand-no-file` | note | the adapter is asked for the file of a brand that is no island, and prints none | nothing to do | [start](../adapters/css/start.md) |
 | <a id="css.brand-selector"></a>`css.brand-selector` | note | a brand also prints as its own rule (it has a `selector`), repeating its block in theme.css | nothing to do; remove the `selector` to apply the brand by its attribute only | [start](../adapters/css/start.md) |
 | <a id="css.fonts-base-doubled"></a>`css.fonts-base-doubled` | warning | a font `src` repeats a folder that `fontsBase` already names | drop the folder from `fontsBase` or from the `src` | [loading less](../adapters/css/loading-less.md#load-the-fonts) |
 | <a id="css.no-form"></a>`css.no-form` | warning | a token uses a function or expression the CSS printer has no form for, so it is left out of the file | give it a value the adapter can write, or remove the token | [options](../adapters/css/options.md) |
-| <a id="css.not-yet"></a>`css.not-yet` | warning or note | a token kind, a rule or a brand file the CSS adapter does not print yet is left out (a brand with no island prints no file) | write what the adapter prints, or remove the item to silence it | [start](../adapters/css/start.md) |
+| <a id="css.not-yet"></a>`css.not-yet` | warning | a token kind or a rule the CSS adapter does not print yet is left out | write what the adapter prints, or remove the item to silence it | [start](../adapters/css/start.md) |
 
 ## dtcg: The DTCG export
 
-Printed by `@refractkit/dtcg`. `messages` in the config can set these codes once the package declares them; it does not yet, so a line for one is `config.message-package`.
+Printed by `@refractkit/dtcg`. The package declares them, so `messages` in the config can set them while it is installed.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
@@ -379,7 +380,7 @@ Printed by `@refractkit/dtcg`. `messages` in the config can set these codes once
 
 ## import: The DTCG import
 
-Printed by `@refractkit/dtcg-import` and by the command `refract import`. `messages` in the config can set these codes once the package declares them; it does not yet, so a line for one is `config.message-package`.
+Printed by `@refractkit/dtcg-import` and by the command `refract import`. The package declares them, so `messages` in the config can set them while it is installed.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |

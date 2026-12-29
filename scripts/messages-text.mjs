@@ -357,10 +357,11 @@ export const PACKAGE_AREAS = {
 };
 
 export const PACKAGE_TEXT = {
+  "css.brand-no-file": ["note", "the adapter is asked for the file of a brand that is no island, and prints none", "nothing to do", "cssstart"],
   "css.brand-selector": ["note", "a brand also prints as its own rule (it has a `selector`), repeating its block in theme.css", "nothing to do; remove the `selector` to apply the brand by its attribute only", "cssstart"],
   "css.fonts-base-doubled": ["warning", "a font `src` repeats a folder that `fontsBase` already names", "drop the folder from `fontsBase` or from the `src`", "cssfonts"],
   "css.no-form": ["warning", "a token uses a function or expression the CSS printer has no form for, so it is left out of the file", "give it a value the adapter can write, or remove the token", "cssopts"],
-  "css.not-yet": ["warning or note", "a token kind, a rule or a brand file the CSS adapter does not print yet is left out (a brand with no island prints no file)", "write what the adapter prints, or remove the item to silence it", "cssstart"],
+  "css.not-yet": ["warning", "a token kind or a rule the CSS adapter does not print yet is left out", "write what the adapter prints, or remove the item to silence it", "cssstart"],
   "dtcg.combination": ["note", "a token has a value for a combination of modes that a resolver reader does not see", "export with `profile: true` so a profile reader restores it, or read it from the raw theme", "dtcgmsgs"],
   "dtcg.field-dropped": ["note", "a plain DTCG file leaves out a field its type cannot carry (a gradient's type, angle, shape or position, a transition's property)", "export with `profile: true` so the profile carries it, or leave it if the stops or the timing are enough", "dtcgmsgs"],
   "dtcg.left-out": ["note", "a token has no DTCG form and is left out of the token files", "nothing to do; the message names the reason and the fix per token", "dtcgmsgs"],
