@@ -4,7 +4,7 @@ import { chromium, firefox, webkit } from "playwright-core";
 import type { Page } from "playwright-core";
 import { DEFAULT_WIDTH } from "./layers.js";
 import type { Emulate, Interaction, LayersObservation, LayersPage, LayersRunner } from "./layers.js";
-import { holdsInPage, readProbeInPage } from "./in-page.js";
+import { contentWidthInPage, holdsInPage, readProbeInPage } from "./in-page.js";
 
 export const ENGINES = ["chromium", "firefox", "webkit"] as const;
 export type Engine = (typeof ENGINES)[number];
@@ -71,6 +71,11 @@ export function layersRunner(engine: Engine): LayersRunner {
       const out: LayersObservation[] = [];
       for (const probe of page.probes) {
         let unreached: string | undefined;
+        // a container is read only at the size the probe asked for: the holder or anchor's content inline size is measured, as the viewport is
+        for (const z of probe.sized ?? []) {
+          const got = await p.evaluate(contentWidthInPage, z.id);
+          if (Math.abs(got - z.width) >= 0.5) { unreached = `the container ${z.name} is ${Math.round(got * 100) / 100}px wide in ${engine}, the probe asked for ${z.width}px (a width, padding or display of the element sets it, not the adapter)`; break; }
+        }
         const wanted = probe.interact ?? [];
         // focus first (a press keeps a focus that was there; a press that focuses an element makes focus-visible false in some engines), then the pointer; if the engine drops one on the way, the other order (the pointer first, focus last) is tried
         const attempt = async (list: typeof wanted): Promise<string | undefined> => {
@@ -82,7 +87,7 @@ export function layersRunner(engine: Engine): LayersRunner {
           return undefined;
         };
         const reset = async (): Promise<void> => { await p.mouse.up(); await p.mouse.move(0, 0); await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); };
-        if (wanted.length > 0) {
+        if (wanted.length > 0 && unreached === undefined) {
           const focusFirst = [...wanted].sort((x, y) => Number(y.kind === "focus") - Number(x.kind === "focus"));
           unreached = await attempt(focusFirst);
           if (unreached !== undefined && wanted.some((i) => i.kind === "focus") && wanted.length > 1) { await reset(); unreached = await attempt(wanted); }

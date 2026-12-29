@@ -92,12 +92,16 @@ describe.each(ENGINES)("layers conformance, breakpoints, containers, has and for
 describe("the layers form catches a wrong adapter on breakpoints, containers, has and forced colors (engine-independent mutations of the printed CSS)", () => {
   const conditions = async () => (await layersFixtures()).filter((f) => f.name === "conditions");
   const CASES: [string, (p: string, t: string) => string, RegExp][] = [
-    ["an at rule printed at the wrong width", sub("@media (width >= 768px)", "@media (width >= 700px)"), /bp\.root .*"width":767.*paddingTop/],
-    ["an at max rule printed at the wrong width", sub("(width < 480px)", "(width < 500px)"), /bp\.root .*"width":480.*paddingRight/],
+    ["an at rule printed at the wrong width", sub("@media (width >= 768px)", "@media (width >= 700px)"), /bp\.root .*"viewportWidth":767.*paddingTop/],
+    ["an at max rule printed at the wrong width", sub("(width < 480px)", "(width < 500px)"), /bp\.root .*"viewportWidth":480.*paddingRight/],
     ["a container rule printed at the wrong size", sub("@container df-panel (width >= 480px)", "@container df-panel (width >= 400px)"), /panel\.body .*"containers":\{"panel":479\}.*paddingTop/],
     ["a container rule read from an anchor, printed at the wrong size", sub("@container df-panel (width >= 320px)", "@container df-panel (width >= 300px)"), /tile\.root .*"containers":\{"panel":319\}.*paddingTop/],
     ["a has rule dropped", sub(/\.df-menu-item:where\(:has\(\.df-menu-check:is\(:checked, \[aria-checked="true"\]\)\)\) \{[\s\S]*?\}/, ""), /menu\.item .*"has":\{"part":"menu\.check","states":\["checked"\]\}.*paddingTop/],
     ["a has rule that matches any descendant", sub(/:has\(\.df-menu-check:is\(:checked, \[aria-checked="true"\]\)\)/, ":has(.df-menu-check)"), /menu\.item .*"has":\{"part":"menu\.check"\}.*paddingTop/],
+    ["a state + at rule printed at the wrong width (an edge of a conjunction)", sub(/@media \(width >= 480px\) \{(\s*)\.df-bp:where\(:checked/, "@media (width >= 400px) {$1.df-bp:where(:checked"), /bp\.root .*"states":\["checked"\].*"viewportWidth":479.*marginLeft/],
+    ["a mode + at rule printed at the wrong width (an edge of a conjunction)", sub(/@media \(width >= 768px\) \{(\s*)\.df-bp \{(\s*)padding-top: 3px;/, "@media (width >= 700px) {$1.df-bp {$2padding-top: 3px;"), /bp\.root .*"modes":\[\{"tone":"loud"\}\].*"viewportWidth":767.*marginTop/],
+    ["a has + axis rule dropped", sub(/\.df-menu-item:where\(:has\(\.df-menu-check\[data-df-menu-tone="loud"\]\)\) \{[\s\S]*?\}/, ""), /menu\.item .*"has":\{"part":"menu\.check","axes":\{"tone":"loud"\}\}.*paddingLeft/],
+    ["a has + axis rule that matches any descendant", sub(':has(.df-menu-check[data-df-menu-tone="loud"])', ":has(.df-menu-check)"), /menu\.item .*"has":\{"part":"menu\.check"\}.*paddingLeft/],
     ["a forced-colors rule with the wrong value", sub("outline-width: 4px", "outline-width: 5px"), /menu\.check .*"env":"forced-colors".*outlineWidth/],
   ];
   it.each(CASES)("%s", async (_n, fn, line) => {
@@ -105,6 +109,12 @@ describe("the layers form catches a wrong adapter on breakpoints, containers, ha
     const r = await layersConformance({ adapter: mutated(fn, hits), fixtures: await conditions(), run: layersRunner("chromium") });
     expect(hits.n, "the mutation changed nothing: its pattern is stale").toBeGreaterThan(0);
     expect(layerLines(r).some((l) => line.test(l)), layerLines(r).join("\n")).toBe(true);
+  });
+  it("a container that the page cannot size as asked is unreached, naming the size, not a failure of the adapter", async () => {
+    const theme = { format: 2, containers: { $sizes: { sm: 320, md: 480 }, panel: {} }, components: { panel: { parts: { root: { container: true, css: { display: "block", maxWidth: "100px" } }, body: { css: { paddingTop: "1px" }, at: { "@panel/md": { css: { paddingTop: "9px" } } } } } } } };
+    const r = await layersConformance({ adapter: css, fixtures: [{ name: "sized", theme }], run: layersRunner("chromium") });
+    expect(layerLines(r).length).toBeGreaterThan(0);
+    for (const l of layerLines(r)) expect(l).toMatch(/the container panel is 100px wide in chromium, the probe asked for \d+px/);
   });
   it("a within read with has stays skipped, with its reason", async () => {
     const theme = { format: 2, components: { m: { parts: { root: {}, item: { css: { paddingTop: "1px" }, when: [{ if: { within: { part: "root", has: { part: "item", state: "checked" } } }, css: { paddingTop: "2px" } }] } } } } };

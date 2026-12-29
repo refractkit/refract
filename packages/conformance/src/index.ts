@@ -258,7 +258,7 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
 /** Formats a report's failures as lines, for a test's failure message. */
 export const lines = (r: Report): string[] => r.failures.map((f) => `[${f.check}] ${f.fixture}${f.path ? ` ${f.path}` : ""} (${f.who}): ${f.message}`);
 
-export { layerLines, layersConformance } from "./layers.js";
+export { DEFAULT_WIDTH, layerLines, layersConformance } from "./layers.js";
 export type { Emulate, Interaction, KnownDivergence, LayersFailure, LayersFixture, LayersObservation, LayersOptions, LayersPage, LayersProbe, LayersReading, LayersReport, LayersRunner } from "./layers.js";
-export { readProbeInPage, holdsInPage } from "./in-page.js";
+export { readProbeInPage, holdsInPage, contentWidthInPage } from "./in-page.js";
 export { layersFixtures } from "./layers-fixtures.js";

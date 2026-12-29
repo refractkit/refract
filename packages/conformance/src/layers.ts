@@ -46,6 +46,8 @@ export interface LayersProbe {
   kinds: Readonly<Record<string, string>>;
   /** A longhand read from a shorthand's literal that another winner overrode: `{ fontSize: ["font", "12px/1 serif"] }`. The longhand is in `props` and `kinds` too. */
   via?: Readonly<Record<string, readonly [string, string]>>;
+  /** Elements (`data-lc` ids) whose content inline size must be `width` px before the probe is read: the holder or anchor of a container. A runner that finds another size (`contentWidthInPage`) reports the probe `unreached`, naming the size, as it does for a viewport it could not set. */
+  sized?: readonly { id: string; name: string; width: number }[];
 }
 export interface LayersPage {
   /** A whole HTML document: the printed CSS in a style element, the markup of every probe. */
@@ -153,6 +155,8 @@ const SHORTHANDS: Record<string, { name: string; kind: string }[]> = {
   gap: ["rowGap", "columnGap"].map((name) => ({ name, kind: "other" })),
   transition: ["transitionProperty", "transitionDuration", "transitionTimingFunction", "transitionDelay"].map((name) => ({ name, kind: "other" })),
 };
+/** The properties the engine forces under `forced-colors: active` (colours, shadows): read on a probe and on its bare sibling they agree whatever was printed. */
+const FORCED_COLOURS = /^color$|Color$|^(boxShadow|textShadow|fill|stroke)$/;
 const px = (n: number): string => `${Math.round(n * 1e4) / 1e4}px`;
 
 /** A model value as CSS text; a structured value (a shadow) is spelled by `spellShadow`. A time is held in ms: a number on a duration or a delay is milliseconds. */
@@ -277,8 +281,14 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
   /** A range bound in px: a literal width (`700px`) or a breakpoint's name. */
   const bpPx = (b: string): number | undefined => { const m = /^(-?\d*\.?\d+)px$/.exec(b); return m ? Number(m[1]) : model.context.breakpoints.find((x) => x.name === b)?.px; };
   const containerSizes = (name: string): Record<string, number> => Object.fromEntries(Object.entries(model.context.containers.find((c) => c.name === name)?.sizes ?? {}).map(([n, l]) => { const v = l as { value: number; unit?: string }; return [n, v.unit === "rem" ? v.value * model.context.rootSize : v.value]; }));
-  /** The widths that tell a range's edges apart: one below each edge and the edge itself (the interval below the first, each inside, the last above). */
-  const aroundEdges = (edges: Iterable<number>): number[] => [...new Set([...edges].filter((e) => e >= 1).flatMap((e) => [e - 1, e]).filter((w) => w >= 1))].sort((a, b) => a - b);
+  /** The widths that tell a range's edges apart: one below each edge and the first whole px at it or past it (the interval below the first, each inside, the last above). A fractional edge (700.5) takes whole px: a viewport and a box have no fractions to set. */
+  const aroundEdges = (edges: Iterable<number>): number[] => [...new Set([...edges].filter((e) => e > 0).flatMap((e) => [Math.ceil(e) - 1, Math.ceil(e)]).filter((w) => w >= 1))].sort((a, b) => a - b);
+  /** A width inside a range (the rule holds there): its lower edge, or one px under its upper edge. */
+  const insideOf = (r: { min?: string; max?: string; only?: string }, bound: (b: string) => number | undefined, ladder: readonly number[]): number | undefined => {
+    const lo = r.min !== undefined ? bound(r.min) : r.only !== undefined ? bound(r.only) : undefined;
+    const hi = r.max !== undefined ? bound(r.max) : r.only !== undefined ? ladder.find((x) => x > (bound(r.only!) ?? Infinity)) : undefined;
+    return lo !== undefined ? Math.ceil(lo) : hi !== undefined ? Math.max(1, Math.ceil(hi) - 1) : undefined;
+  };
   const rangeEdges = (r: { min?: string; max?: string; only?: string }, bound: (b: string) => number | undefined, ladder: readonly number[]): number[] => {
     const out: number[] = [];
     for (const b of [r.min, r.max, r.only]) { const e = b === undefined ? undefined : bound(b); if (e !== undefined) out.push(e); }
@@ -374,34 +384,81 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
         else if (e === "forced-colors") add({ emulate: { forcedColors: "active" }, env: e });
         else skip(`env ${e}: not emulated`);
       }
-      // the rules of this part that read the viewport, a container or a descendant
+      // the rules of this part that read the viewport, a container or a descendant. An edge is read where the rest of the rule holds (its modes, states, axes, env and its other dimensions), so a wrong edge shows on one side of it;
+      // a rule whose other conditions cannot be set up says so in a skip row
       const mine = model.rules.filter((r) => r.owner.kind === "part" && r.owner.path === `components.${cname}` && (r.part ?? "root") === pname);
       const bpLadder = model.context.breakpoints.map((b) => b.px).sort((a, b) => a - b);
-      // breakpoints (`at`): a viewport width below and at each edge; the base cells read at DEFAULT_WIDTH
-      const atEdges = mine.flatMap((r) => (r.condition.at === undefined ? [] : rangeEdges(r.condition.at, bpPx, bpLadder)));
-      for (const w of aroundEdges(atEdges)) add({ emulate: { viewportWidth: w } });
-      // containers: a size below and at each edge of each named container, the others at the default
-      const containerNames = [...new Set(mine.flatMap((r) => Object.keys(r.condition.container ?? {})))].sort();
-      for (const n of containerNames) {
-        const sizes = containerSizes(n), ladder = Object.values(sizes).sort((a, b) => a - b);
-        const bound = (b: string): number | undefined => { const m = /^(-?\d*\.?\d+)px$/.exec(b); return m ? Number(m[1]) : sizes[b]; };
-        const edges = mine.flatMap((r) => { const rg = r.condition.container?.[n]; return rg === undefined ? [] : rangeEdges(rg, bound, ladder); });
-        for (const w of aroundEdges(edges)) add({ containers: { [n]: w } });
-      }
-      // `has`: the descendant carries the facts the rule names (the rule holds), or is there without them (it does not)
-      const hasKeys = new Set<string>();
-      for (const r of mine) {
-        const h = r.condition.has;
-        if (h === undefined) continue;
+      const seenCells = new Set<string>();
+      const addOnce = (x: Partial<Cell>): void => { const k = JSON.stringify(x); if (!seenCells.has(k)) { seenCells.add(k); add(x); } };
+      /** The cells' bases that make the rest of a rule hold: one per member of its `state.any`; or why it cannot. */
+      const basesOf = (cond: { mode?: Record<string, string | true>; state?: { all?: readonly string[]; any?: readonly string[] }; axis?: Record<string, string>; env?: readonly unknown[]; aria?: unknown; data?: unknown; within?: unknown; pseudo?: unknown }): Partial<Cell>[] | string => {
+        for (const k of ["aria", "data", "within", "pseudo"] as const) if (cond[k] !== undefined) return `a rule that also reads ${k}`;
+        const lv: Record<string, string> = {};
+        for (const [m, v] of Object.entries(cond.mode ?? {})) { if (!modes.some((x) => x.name === m)) return `a rule on a mode the model does not list (${m})`; lv[m] = v === true ? "on" : String(v); }
+        const ax: Record<string, string> = {};
+        for (const [a, v] of Object.entries(cond.axis ?? {})) { if (!axes.some(([n, info]) => n === a && info.values.includes(v))) return `a rule on an axis the part does not carry (${a})`; ax[a] = v; }
+        const all = [...(cond.state?.all ?? [])].map(camel), any = [...(cond.state?.any ?? [])].map(camel);
+        for (const st of [...all, ...any]) if (!vocab.has(st)) return `a rule on a state the model does not name (${st})`;
+        const env = (cond.env ?? []);
+        if (env.length > 1 || env.some((e) => e !== "reduced-motion" && e !== "forced-colors")) return `a rule on env ${JSON.stringify(env)}, which the runner does not emulate together with a width`;
+        const envName = env[0] as string | undefined;
+        return (any.length > 0 ? any.map((m) => [...all, m]) : [all]).map((names) => ({
+          ...(Object.keys(lv).length > 0 && { levels: [{ modes: lv }] }),
+          axes: ax,
+          states: [...new Set(names)].map((n) => S(n)),
+          ...(envName === "reduced-motion" && { emulate: { reducedMotion: "reduce" as const }, env: envName }),
+          ...(envName === "forced-colors" && { emulate: { forcedColors: "active" as const }, env: envName }),
+        }));
+      };
+      const withEmulate = (x: Partial<Cell>, e: Emulate): Partial<Cell> => ({ ...x, emulate: { ...x.emulate, ...e } });
+      const hasFactsOf = (h: { part?: string; axis?: Record<string, string>; state?: { all?: readonly string[]; any?: readonly string[] }; aria?: Record<string, string> }): { facts: HasFacts[]; bare: HasFacts } => {
         const q = h.part === undefined ? `${cname}.root` : h.part.includes(".") ? h.part : `${cname}.${h.part}`;
-        const facts: HasFacts = { part: q, ...(h.axis !== undefined && Object.keys(h.axis).length > 0 && { axes: { ...h.axis } }), ...(h.state !== undefined && ((h.state.all ?? []).length > 0 || (h.state.any ?? []).length > 0) && { states: [...(h.state.all ?? []), ...((h.state.any ?? []).length > 0 ? [h.state.any![0]!] : [])] }), ...(h.aria !== undefined && Object.keys(h.aria).length > 0 && { aria: { ...h.aria } }) };
-        const key = JSON.stringify(facts);
-        if (hasKeys.has(key)) continue;
-        hasKeys.add(key);
-        add({ has: facts });
-        if ((facts.axes !== undefined || facts.states !== undefined || facts.aria !== undefined) && !hasKeys.has(`plain ${q}`)) { hasKeys.add(`plain ${q}`); add({ has: { part: q } }); }
+        const all = h.state?.all ?? [], any = h.state?.any ?? [];
+        const one = (states: readonly string[]): HasFacts => ({ part: q, ...(h.axis !== undefined && Object.keys(h.axis).length > 0 && { axes: { ...h.axis } }), ...(states.length > 0 && { states: [...states] }), ...(h.aria !== undefined && Object.keys(h.aria).length > 0 && { aria: { ...h.aria } }) });
+        return { facts: (any.length > 0 ? any.map((m) => [...all, m]) : [all]).map(one), bare: { part: q } };
+      };
+      for (const r of mine) {
+        const cond = r.condition as { at?: { min?: string; max?: string; only?: string }; container?: Record<string, { min?: string; max?: string; only?: string }>; has?: Parameters<typeof hasFactsOf>[0] } & Parameters<typeof basesOf>[0];
+        if (cond.at === undefined && cond.container === undefined && cond.has === undefined) continue;
+        const bases = basesOf(cond);
+        if (typeof bases === "string") { skip(`${bases}: the edges of such a rule are not read (a wrong edge cannot be told apart where the rest of the rule is false)`); continue; }
+        const containerOf = (n: string) => {
+          const sizes = containerSizes(n), ladder = Object.values(sizes).sort((a, b) => a - b);
+          return { bound: (b: string): number | undefined => sizes[b], ladder };
+        };
+        // where each dimension of the rule holds, so one dimension can vary with the others held
+        const holdAt = cond.at === undefined ? undefined : insideOf(cond.at, bpPx, bpLadder);
+        const holdContainers: Record<string, number> = {};
+        for (const [n, rg] of Object.entries(cond.container ?? {})) { const { bound, ladder } = containerOf(n); const v = insideOf(rg, bound, ladder); if (v !== undefined) holdContainers[n] = v; }
+        const hasList = cond.has === undefined ? undefined : hasFactsOf(cond.has);
+        // a mode that picks the value inside the rule (`varying`: the toggle expression of a mode and `at` in one rule) is the rest of the rule too: each combination it lists is crossed with the edges
+        const varyingModes = new Map<string, Record<string, string>>();
+        for (const v of r.varying ?? []) for (const vc of v.cells) {
+          const m = Object.fromEntries(Object.entries(vc.mode).filter(([k]) => modes.some((x) => x.name === k)).map(([k, x]) => [k, x === true ? "on" : String(x)]));
+          if (Object.keys(m).length > 0) varyingModes.set(JSON.stringify(m), m);
+        }
+        const crossed: Partial<Cell>[] = [...bases, ...bases.flatMap((b0) => [...varyingModes.values()].map((m): Partial<Cell> => ({ ...b0, levels: [{ modes: { ...(b0.levels?.[0]?.modes ?? {}), ...m } }] })))];
+        for (const base of crossed) {
+          const held = (x: Partial<Cell>): Partial<Cell> => ({
+            ...(holdAt !== undefined ? withEmulate(x, { viewportWidth: holdAt }) : x),
+            ...(Object.keys(holdContainers).length > 0 && { containers: { ...holdContainers } }),
+            ...(hasList !== undefined && { has: hasList.facts[0]! }),
+          });
+          if (cond.at !== undefined) for (const w of aroundEdges(rangeEdges(cond.at, bpPx, bpLadder))) addOnce(withEmulate(held(base), { viewportWidth: w }));
+          for (const [n, rg] of Object.entries(cond.container ?? {})) {
+            const { bound, ladder } = containerOf(n);
+            for (const w of aroundEdges(rangeEdges(rg, bound, ladder))) addOnce({ ...held(base), containers: { ...holdContainers, [n]: w } });
+          }
+          if (hasList !== undefined) {
+            // the descendant carries the facts the rule names (the rule holds), or is there without them (it does not)
+            for (const facts of hasList.facts) addOnce({ ...held(base), has: facts });
+            if (hasList.facts.some((f) => f.axes !== undefined || f.states !== undefined || f.aria !== undefined)) addOnce({ ...held(base), has: hasList.bare });
+          }
+        }
       }
 
+      const containerNames = [...new Set(mine.flatMap((r) => Object.keys(r.condition.container ?? {})))].sort();
+      const reqHas = part.requires?.has === undefined ? undefined : part.requires.has.includes(".") ? part.requires.has : `${cname}.${part.requires.has}`;
       const cap = fixture.cellsPerPart;
       let picked = cells;
       if (cap !== undefined && cap >= 1 && cells.length > cap) {
@@ -437,7 +494,6 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
           ...(cell.states.length > 0 && { states: cell.states.map((s) => `${s.on === pname ? "" : `${s.on}:`}${s.name}${s.native ? " (native)" : ""}`) }),
           ...(cell.emulate !== undefined && { emulate: cell.emulate }),
           ...(cell.env !== undefined && { env: cell.env }),
-          ...(cell.emulate?.viewportWidth !== undefined && { width: cell.emulate.viewportWidth }),
           ...(cell.containers !== undefined && { containers: cell.containers }),
           ...(cell.has !== undefined && { has: cell.has }),
         };
@@ -447,29 +503,45 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
         let unknown = false;
         const elementId = (partName: string): string => (partName === pname ? id : `${id}/${partName}`);
         // containers: an element above the part that establishes the container takes the inline size; else an anchor element around the part does (the manifest names its class)
-        const sizeOf: Record<string, number> = { ...Object.fromEntries(containerNames.map((n) => [n, DEFAULT_CONTAINER])), ...cell.containers };
+        const holderOf = (n: string): string | undefined => above.find((a) => comp.containers?.[a]?.includes(n));
+        // one element that establishes two containers has one width: the names it holds that are not varied take the varied one's; two sizes asked of one element are not a probe
+        const heldWidth = new Map<string, number>();
+        let clash: string | undefined;
+        for (const [n, w] of Object.entries(cell.containers ?? {})) { const h = holderOf(n); if (h === undefined) continue; if (heldWidth.has(h) && heldWidth.get(h) !== w) clash = h; heldWidth.set(h, w); }
+        if (clash !== undefined) { skip(`one element establishes two containers that the probe reads at different sizes (${clash})`); continue; }
+        const sizeOf: Record<string, number> = Object.fromEntries(containerNames.map((n) => { const h = holderOf(n); return [n, cell.containers?.[n] ?? (h === undefined ? undefined : heldWidth.get(h)) ?? DEFAULT_CONTAINER]; }));
         const styleOf: Record<string, string> = {};
         const anchors: string[] = [];
+        /** The elements whose content inline size the page must hold at the size the probe asked for (a part's own width or an inline display would make it another). */
+        const sized: { id: string; name: string; width: number }[] = [];
         let noAnchor: string | undefined;
         for (const [n, w] of Object.entries(sizeOf)) {
-          const holder = above.find((a) => comp.containers?.[a]?.includes(n));
-          if (holder !== undefined) styleOf[holder] = `${styleOf[holder] ?? ""}width:${w}px;box-sizing:content-box;`;
-          else if (b.manifest.containers?.[n]?.anchor !== undefined) anchors.push(`<div class="${b.manifest.containers[n]!.anchor}" style="width:${w}px">`);
-          else noAnchor = n;
+          const holder = holderOf(n);
+          if (holder !== undefined) {
+            if (styleOf[holder] === undefined) { styleOf[holder] = `width:${w}px;box-sizing:content-box;`; sized.push({ id: elementId(holder), name: n, width: w }); }
+          } else if (b.manifest.containers?.[n]?.anchor !== undefined) {
+            anchors.push(`<div class="${b.manifest.containers[n]!.anchor}" style="width:${w}px;box-sizing:content-box" data-lc="${id}/anchor-${n}">`);
+            sized.push({ id: `${id}/anchor-${n}`, name: n, width: w });
+          } else noAnchor = n;
         }
         if (noAnchor !== undefined) { skip(`a container with no anchor in the manifest (${noAnchor})`); continue; }
         // a descendant the part holds (`has`): the part of the rule, carrying what the rule names
+        // a part whose rules all read a descendant (`requires.has`) is read with one in its base cells too
+        const theHas: HasFacts | undefined = cell.has ?? (reqHas === undefined ? undefined : { part: reqHas });
         let hasHtml = "";
-        if (cell.has !== undefined) {
-          const [hc, hp] = cell.has.part.split(".") as [string, string];
+        if (theHas !== undefined) {
+          const [hc, hp] = theHas.part.split(".") as [string, string];
           const hcomp = b.manifest.components?.[hc], hpart = hcomp?.parts[hp];
-          if (hcomp === undefined || hpart === undefined || typeof hpart.instance === "string") { skip(`a has on a part the manifest does not list (${cell.has.part})`); continue; }
+          if (hcomp === undefined || hpart === undefined || typeof hpart.instance === "string") { skip(`a has on a part the manifest does not list (${theHas.part})`); continue; }
+          if ((theHas.states ?? []).some((st) => INTERACT[st] !== undefined)) { skip("a has on a pointer state (hover, active, focus): the empty descendant has no box a pointer can reach, and the pointer would be over the subject too"); continue; }
+          const missing = Object.keys(theHas.axes ?? {}).find((a) => hcomp.axes?.[a]?.parts.includes(hp) !== true);
+          if (missing !== undefined) { skip(`a has on an axis the descendant does not carry (${theHas.part} ${missing}): the attribute would never be on it`); continue; }
           if (VOID.has(comp.parts[pname]!.element ?? "")) { skip("a has on a part that cannot hold a descendant (a void element)"); continue; }
           const hid = `${id}/has`;
-          const hattrs = Object.entries(cell.has.axes ?? {}).map(([a, v]) => `${hcomp.axes?.[a]?.attribute ?? a}="${v}"`);
-          for (const [k, v] of Object.entries(cell.has.aria ?? {})) hattrs.push(`${k}="${v}"`);
+          const hattrs = Object.entries(theHas.axes ?? {}).map(([a, v]) => `${hcomp.axes?.[a]?.attribute ?? a}="${v}"`);
+          for (const [k, v] of Object.entries(theHas.aria ?? {})) hattrs.push(`${k}="${v}"`);
           let focusable = false;
-          for (const st of cell.has.states ?? []) {
+          for (const st of theHas.states ?? []) {
             const a = ATTR_STATES[st], k = INTERACT[st];
             if (a !== undefined) hattrs.push(a);
             else if (k !== undefined) { interact.push({ id: hid, kind: k }); focusable ||= k === "focus"; }
@@ -490,7 +562,7 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
           if (styleOf[partName] !== undefined) attrs.push(`style="${styleOf[partName]}"`);
           return `<${p.element ?? "div"} class="${p.className}" ${attrs.join(" ")}${cell.states.some((s) => s.on === partName && INTERACT[s.name] === "focus") ? ' tabindex="0"' : ""} data-lc="${elementId(partName)}">`;
         });
-        if (unknown) { skip(`a state with no way to force it (${[...cell.states.map((s) => s.name), ...(cell.has?.states ?? [])].join(", ")})`); continue; }
+        if (unknown) { skip(`a state with no way to force it (${[...cell.states.map((s) => s.name), ...(theHas?.states ?? [])].join(", ")})`); continue; }
         const close = [...chain].reverse().map((partName) => `</${comp.parts[partName]!.element ?? "div"}>`);
         interact.sort((x, y) => ["hover", "active", "focus"].indexOf(x.kind) - ["hover", "active", "focus"].indexOf(y.kind));
         const html = wrap(anchors.join("") + open.join("") + (VOID.has(comp.parts[pname]!.element ?? "") ? "" : "x" + hasHtml) + close.join("") + "</div>".repeat(anchors.length), cell.levels); // one text node in the part, so it has a box a pointer can reach
@@ -505,7 +577,7 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
           ...(cell.env !== undefined && { env: [cell.env] }),
           width: cell.emulate?.viewportWidth ?? DEFAULT_WIDTH,
           ...(Object.keys(sizeOf).length > 0 && { containers: sizeOf }),
-          ...(cell.has !== undefined && { has: [{ part: cell.has.part, ...(cell.has.axes && { axes: cell.has.axes }), ...(cell.has.states && { states: cell.has.states }), ...(cell.has.aria && { aria: cell.has.aria }) }] }),
+          ...(theHas !== undefined && { has: [{ part: theHas.part, ...(theHas.axes && { axes: theHas.axes }), ...(theHas.states && { states: theHas.states }), ...(theHas.aria && { aria: theHas.aria }) }] }),
           ...(above.length > 0 && {
             ancestors: above.map((a) => ({
               part: `${cname}.${a}`,
@@ -535,10 +607,16 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
           c.report.counts["note:a shorthand winner overridden by a longhand: not compared as itself, its other longhands read"] = (c.report.counts["note:a shorthand winner overridden by a longhand: not compared as itself, its other longhands read"] ?? 0) + 1;
           for (const l of longs) if (props[l.name] === undefined) { props[l.name] = lit; kinds[l.name] = l.kind; via[l.name] = [sh, lit]; }
         }
+        // under forced colors the engine sets the colour properties on both the probe and its bare sibling: they would agree whatever the adapter printed, so they are not checks
+        if (cell.emulate?.forcedColors === "active") {
+          const forced = Object.keys(props).filter((k) => FORCED_COLOURS.test(k));
+          for (const k of forced) { delete props[k]; delete kinds[k]; delete via[k]; }
+          if (forced.length > 0) c.report.counts["note:a colour property read under forced colors: the engine forces it on both sides, so it is not a check"] = (c.report.counts["note:a colour property read under forced colors: the engine forces it on both sides, so it is not a check"] ?? 0) + forced.length;
+        }
         if (Object.keys(props).length === 0) { skip("a context with no spellable winner"); continue; }
         const g = groupOf(c, cell.emulate);
         g.markup.push(html);
-        g.probes.push({ id, label, part: qualified, ...(scope && { scope: scope.name }), context, props, kinds, ...(Object.keys(via).length > 0 && { via }), ...(interact.length > 0 && { interact }) });
+        g.probes.push({ id, label, part: qualified, ...(scope && { scope: scope.name }), context, props, kinds, ...(Object.keys(via).length > 0 && { via }), ...(interact.length > 0 && { interact }), ...(sized.length > 0 && { sized }) });
       }
     }
   }
@@ -547,8 +625,8 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
   if (seen.dir) note("a rule in a writing direction (dir): not emulated");
   for (const e of seen.otherEnv) note(`env ${e}: not emulated`);
   note("a property the model does not set but the adapter prints (undeclared): only the properties the model's winners hold are read");
-  note("a token that varies by breakpoint or container (token-level at): the oracle reads a token by its modes only, so only the part rules' conditions are read per width");
-  note("a has that a nested instance of the component also matches (nests: true): the markup holds one level of the component");
+  if (model.tokens.some((t) => t.overrides.some((o) => o.condition.at !== undefined || o.condition.container !== undefined))) note("a token that varies by breakpoint or container (token-level at): the oracle reads a token by its modes only, so a part value that reads one is compared at the base value and FAILS wherever the token differs from it (a known gap of the oracle)");
+  if ((model.context.nests ?? []).length > 0) note("a has that a nested instance of the component also matches (nests: true): the markup holds one level of the component");
 }
 
 /** The global elements: a plain `globals.reset.<tags>` or `globals.elements.<tag>` rule on a type selector, later rules winning (the reset layer first). Read on an element of that tag in the default page. */
@@ -566,6 +644,9 @@ function globalsOf(c: Ctx, b: Built): void {
       byTag.set(tag, m);
     }
   }
+  const conditioned = model.rules.some((r) => r.owner.kind === "global" && Object.keys(r.condition).length > 0);
+  if (conditioned) c.report.counts["skipped:a global element rule under a condition (at, mode, state, env): only the plain rules are read"] ??= 0;
+  if (model.rules.some((r) => r.owner.kind === "structural" && (r.condition.at !== undefined || r.condition.container !== undefined))) c.report.counts["skipped:a structural rule under at or container: not read (only parts and plain globals are)"] ??= 0;
   const g = groupOf(c, undefined);
   for (const [tag, decls] of byTag) {
     const props: Record<string, string> = {}, kinds: Record<string, string> = {};

@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { css } from "@refractkit/css";
 import { json } from "@refractkit/json";
-import { layerLines, layersConformance } from "../src/index.ts";
+import { build } from "@refractkit/core/build";
+import { DEFAULT_WIDTH, layerLines, layersConformance } from "../src/index.ts";
 import type { LayersFixture, LayersObservation, LayersRunner } from "../src/index.ts";
 import { conditionsTheme } from "../src/layers-fixtures.ts";
 
@@ -77,10 +78,10 @@ describe("breakpoints, containers, has and forced colors (M2.1.T3.S3)", () => {
     const { r, seen } = await probes();
     expect(layerLines(r)).toEqual([]);
     // at: one width below and at each edge of bp.root (480, 768, and the literal 1000..1200)
-    expect(seen.filter((x) => x.part === "bp.root" && x.emulate["viewportWidth"] !== undefined).map((x) => x.emulate["viewportWidth"])).toEqual([479, 480, 767, 768, 999, 1000, 1199, 1200]);
+    expect(seen.filter((x) => x.part === "bp.root" && x.emulate["viewportWidth"] !== undefined && x.context["states"] === undefined && x.context["modes"] === undefined).map((x) => x.emulate["viewportWidth"])).toEqual([479, 480, 767, 768, 999, 1000, 1199, 1200]);
     // container: below and at each edge, on the root that establishes it (panel.body) and an anchor (tile.root)
-    expect(seen.filter((x) => x.part === "panel.body" && x.context["containers"] !== undefined).map((x) => (x.context["containers"] as Record<string, number>)["panel"])).toEqual([319, 320, 479, 480]);
-    expect(seen.filter((x) => x.part === "tile.root" && x.context["containers"] !== undefined).map((x) => (x.context["containers"] as Record<string, number>)["panel"])).toEqual([319, 320]);
+    expect(seen.filter((x) => x.part === "panel.body" && x.context["containers"] !== undefined).map((x) => (x.context["containers"] as Record<string, number>)["panel"]!).sort((a, b) => a - b)).toEqual([319, 320, 479, 480]);
+    expect(seen.filter((x) => x.part === "tile.root" && x.context["containers"] !== undefined).map((x) => (x.context["containers"] as Record<string, number>)["panel"]!).sort((a, b) => a - b)).toEqual([319, 320]);
     // has: with the facts the rule names, and a bare descendant
     expect(seen.filter((x) => x.part === "menu.item" && x.context["has"] !== undefined).map((x) => JSON.stringify(x.context["has"]))).toEqual([
       '{"part":"menu.check","states":["checked"]}', '{"part":"menu.check"}', '{"part":"menu.check","axes":{"tone":"loud"}}',
@@ -92,7 +93,7 @@ describe("breakpoints, containers, has and forced colors (M2.1.T3.S3)", () => {
     const wrongWhere = (match: (c: Record<string, unknown>, emulate: unknown) => boolean, prop: string): LayersRunner => async (page) =>
       (await agree(page)).map((o) => { const p = page.probes.find((x) => x.id === o.id)!; return o.prop === prop && match(p.context, page.emulate) ? { ...o, got: "77px" } : o; });
     const cases: [string, LayersRunner, RegExp][] = [
-      ["at", wrongWhere((c) => c["width"] === 767, "paddingTop"), /bp\.root .*"width":767.*paddingTop/],
+      ["at", wrongWhere((c) => (c["emulate"] as { viewportWidth?: number } | undefined)?.viewportWidth === 767, "paddingTop"), /bp\.root .*"viewportWidth":767.*paddingTop/],
       ["container", wrongWhere((c) => (c["containers"] as Record<string, number> | undefined)?.["panel"] === 479, "paddingTop"), /panel\.body .*"containers":\{"panel":479\}.*paddingTop/],
       ["has", wrongWhere((c) => (c["has"] as { states?: string[] } | undefined)?.states?.[0] === "checked", "paddingTop"), /menu\.item .*"has":\{"part":"menu\.check","states":\["checked"\]\}.*paddingTop/],
       ["forced colors", wrongWhere((c) => c["env"] === "forced-colors", "outlineWidth"), /menu\.check .*"env":"forced-colors".*outlineWidth/],
@@ -107,6 +108,116 @@ describe("breakpoints, containers, has and forced colors (M2.1.T3.S3)", () => {
     const { r } = await probes(none);
     expect(layerLines(r)).toEqual([]);
     expect(r.skipped.some((x) => /forced colors: toy does not emulate/.test(x))).toBe(true);
+  });
+});
+
+describe("review fixes of step 105 (M2.1.T3.S3, 105b)", () => {
+  type Seen = { part: string; context: Record<string, any>; props: Record<string, string>; id: string; emulate: Record<string, unknown>; sized?: readonly { id: string; name: string; width: number }[]; html: string }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const run = async (theme: Record<string, unknown>, runner: LayersRunner = agree) => {
+    const seen: Seen[] = [];
+    const r = await layersConformance({ adapter: css, fixtures: [{ name: "t", theme }], run: async (page) => { page.probes.forEach((p) => seen.push({ part: p.part, context: p.context, props: { ...p.props }, id: p.id, emulate: { ...page.emulate }, ...(p.sized && { sized: p.sized }), html: page.html })); return runner(page); } });
+    return { r, seen };
+  };
+  const skippedText = (r: { skipped: string[] }): string => r.skipped.join("\n");
+
+  it("1: the conditions fixture builds with no build.axis-not-carried warning, and a has on an axis the descendant does not carry is skipped with its reason", async () => {
+    const built = await build(conditionsTheme as never, { prefix: "df", adapters: [{ use: css }] } as never);
+    expect(built.messages.filter((m) => m.code === "build.axis-not-carried")).toEqual([]);
+    const { seen } = await run(conditionsTheme);
+    expect(seen.some((x) => x.part === "menu.item" && JSON.stringify(x.context["has"]) === '{"part":"menu.check","axes":{"tone":"loud"}}')).toBe(true);
+    // the axis is carried by the root, the rule reads it on the check: the attribute is never there
+    const notCarried = { format: 2, components: { m: { axes: { tone: ["plain", "loud"] }, parts: { root: {}, item: { css: { paddingTop: "1px" }, when: [{ if: { has: { part: "check", axis: { tone: "loud" } } }, css: { paddingTop: "2px" } }] }, check: {} } } } };
+    const r = await run(notCarried);
+    expect(r.seen.some((x) => x.context["has"] !== undefined && JSON.stringify(x.context["has"]).includes("tone"))).toBe(false);
+    expect(skippedText(r.r)).toMatch(/a has on an axis the descendant does not carry \(m\.check tone\)/);
+  });
+  it("2: the edges of a conjunction are read where the rest of the rule holds (a mode, a state), so a wrong edge fails", async () => {
+    const { seen } = await run(conditionsTheme);
+    const at = (pred: (x: Seen) => boolean) => seen.filter((x) => x.part === "bp.root" && pred(x));
+    const loud = at((x) => JSON.stringify(x.context["modes"]) === '[{"tone":"loud"}]' && x.emulate["viewportWidth"] !== undefined);
+    expect(loud.map((x) => x.emulate["viewportWidth"]).sort()).toEqual([767, 768]);
+    expect(loud.map((x) => x.props["marginTop"]).sort()).toEqual(["0px", "11px"]);
+    const checked = at((x) => JSON.stringify(x.context["states"]) === '["checked"]' && x.emulate["viewportWidth"] !== undefined);
+    expect(checked.map((x) => x.emulate["viewportWidth"]).sort()).toEqual([479, 480]);
+    // a runner that reads the edge of the conjunction wrong (the loud mode at 767 with the md rule's value) fails on marginTop, naming the mode and the width
+    const wrong: LayersRunner = async (page) => (await agree(page)).map((o) => { const p = page.probes.find((x) => x.id === o.id)!; return o.prop === "marginTop" && page.emulate?.viewportWidth === 767 && JSON.stringify(p.context["modes"]) === '[{"tone":"loud"}]' ? { ...o, got: "11px" } : o; });
+    const r = await run(conditionsTheme, wrong);
+    expect(layerLines(r.r).some((l) => /bp\.root .*"modes":\[\{"tone":"loud"\}\].*"viewportWidth":767.*marginTop/.test(l))).toBe(true);
+  });
+  it("2: a rule that also reads something no cell can set up is named in a skip row, not read where it cannot hold", async () => {
+    const theme = { format: 2, breakpoints: { md: 768 }, components: { c: { parts: { root: { css: { paddingTop: "1px" }, when: [{ if: { aria: { label: "x" }, at: "md" }, css: { paddingTop: "2px" } }] } } } } };
+    const { r, seen } = await run(theme);
+    expect(seen.some((x) => x.emulate["viewportWidth"] !== undefined)).toBe(false);
+    expect(skippedText(r)).toMatch(/a rule that also reads aria: the edges of such a rule are not read/);
+  });
+  it("3: DEFAULT_WIDTH is exported and is what a probe without viewportWidth is read at", async () => {
+    expect(DEFAULT_WIDTH).toBe(1280);
+    const { seen } = await run(conditionsTheme);
+    expect(seen.filter((x) => x.emulate["viewportWidth"] === undefined).length).toBeGreaterThan(0);
+  });
+  it("4: a colour property read under forced colors is not a check (the engine forces it on both sides), the other properties are", async () => {
+    const theme = { format: 2, components: { c: { parts: { root: { css: { color: "rgb(1, 2, 3)", outlineStyle: "solid", outlineWidth: "1px" }, when: [{ if: { env: ["forced-colors"] }, css: { color: "CanvasText", outlineWidth: "4px" } }] } } } } };
+    const { r, seen } = await run(theme);
+    const forced = seen.filter((x) => x.emulate["forcedColors"] === "active");
+    expect(forced.length).toBe(1);
+    expect(Object.keys(forced[0]!.props)).not.toContain("color");
+    expect(forced[0]!.props["outlineWidth"]).toBe("4px");
+    expect(Object.keys(r.counts).some((k) => /colour property read under forced colors/.test(k))).toBe(true);
+    // the plain page still reads the colour
+    expect(seen.find((x) => x.emulate["forcedColors"] === undefined && x.part === "c.root")!.props["color"]).toBeDefined();
+  });
+  it("5: a container is read at a size the page must hold: the probe names the elements and their width, one holder takes one width", async () => {
+    const { seen } = await run(conditionsTheme);
+    const body = seen.filter((x) => x.part === "panel.body" && x.context["containers"] !== undefined);
+    expect(body.length).toBeGreaterThan(0);
+    for (const x of body) {
+      expect(x.sized).toEqual([{ id: `${x.id}/root`, name: "panel", width: x.context["containers"].panel }]);
+      expect(x.html).toContain(`data-lc="${x.id}/root" `.replace(" ", "")); // the holder is in the page
+      expect(x.html).toMatch(new RegExp(`style="width:${x.context["containers"].panel}px;box-sizing:content-box;"[^>]*data-lc="${x.id.replace(/[#.]/g, "\\$&")}/root"`));
+    }
+    // the anchor branch is content-box too, and is measured
+    const tile = seen.filter((x) => x.part === "tile.root" && x.context["containers"] !== undefined);
+    for (const x of tile) {
+      expect(x.sized).toEqual([{ id: `${x.id}/anchor-panel`, name: "panel", width: x.context["containers"].panel }]);
+      expect(x.html).toContain(`style="width:${x.context["containers"].panel}px;box-sizing:content-box" data-lc="${x.id}/anchor-panel"`);
+    }
+  });
+  it("6: a fractional edge is probed at whole px on both sides (floor and ceil), not a width no viewport takes", async () => {
+    const theme = { format: 2, components: { c: { parts: { root: { css: { paddingTop: "1px" }, when: [{ if: { at: "700.5px" }, css: { paddingTop: "2px" } }] } } } } };
+    const { seen } = await run(theme);
+    expect(seen.map((x) => x.emulate["viewportWidth"]).filter((w) => w !== undefined).sort()).toEqual([700, 701]);
+    expect(seen.find((x) => x.emulate["viewportWidth"] === 700)!.props["paddingTop"]).toBe("1px");
+    expect(seen.find((x) => x.emulate["viewportWidth"] === 701)!.props["paddingTop"]).toBe("2px");
+  });
+  it("6: a has on a pointer state is skipped with its reason; every member of state.any is probed", async () => {
+    const pointer = { format: 2, components: { m: { parts: { root: {}, item: { css: { paddingTop: "1px" }, when: [{ if: { has: { part: "check", state: "hover" } }, css: { paddingTop: "2px" } }] }, check: {} } } } };
+    const a = await run(pointer);
+    expect(a.seen.some((x) => JSON.stringify(x.context["has"] ?? "").includes("hover"))).toBe(false);
+    expect(skippedText(a.r)).toMatch(/a has on a pointer state/);
+    const any = { format: 2, components: { m: { parts: { root: {}, item: { css: { paddingTop: "1px" }, when: [{ if: { has: { part: "check", state: { any: ["checked", "selected"] } } }, css: { paddingTop: "2px" } }] }, check: {} } } } };
+    const b = await run(any);
+    const states = b.seen.filter((x) => x.part === "m.item" && x.context["has"]?.states !== undefined).map((x) => JSON.stringify(x.context["has"].states)).sort();
+    expect(states).toEqual(['["checked"]', '["selected"]']);
+  });
+  it("6: a part whose rules read a descendant (requires.has) is read with one in its base cell", async () => {
+    const { seen } = await run(conditionsTheme);
+    const base = seen.find((x) => x.part === "menu.item" && x.context["has"] === undefined)!;
+    expect(base.html).toContain(`data-lc="${base.id}/has"`);
+  });
+  it("6: the two unconditional notes appear only for themes that have those, and the width is not repeated in a label", async () => {
+    const plain = await run(conditionsTheme);
+    expect(skippedText(plain.r)).not.toMatch(/token that varies by breakpoint|nests: true/);
+    const tokenAt = { format: 2, breakpoints: { md: 768 }, layout: { gutters: { base: 16, at: { md: 24 } } }, components: { c: { parts: { root: { css: { paddingLeft: { ref: "layout.gutters" } } } } } } };
+    expect(skippedText((await run(tokenAt)).r)).toMatch(/token that varies by breakpoint/);
+    const nests = { format: 2, components: { n: { nests: true, parts: { root: { css: { paddingTop: "1px" } } } } } };
+    expect(skippedText((await run(nests)).r)).toMatch(/nests: true/);
+    const labels = plain.r.failures.length === 0 ? (await run(conditionsTheme, async (page) => (await agree(page)).map((o) => ({ ...o, got: "77px" })))).r.failures.map((f) => f.probe).filter((l) => /viewportWidth/.test(l)) : [];
+    expect(labels.length).toBeGreaterThan(0);
+    for (const l of labels) expect(l).not.toContain('"width"');
+  });
+  it("7: a global rule under a condition, and a structural rule under at, are named as not read", async () => {
+    const theme = { format: 2, breakpoints: { md: 768 }, globals: { elements: { a: { css: { color: "rgb(1, 2, 3)" }, at: { md: { css: { color: "rgb(4, 5, 6)" } } } } } }, components: { c: { parts: { root: { css: { paddingTop: "1px" } } } } } };
+    expect(skippedText((await run(theme)).r)).toMatch(/a global element rule under a condition/);
   });
 });
 

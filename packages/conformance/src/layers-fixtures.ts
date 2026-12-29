@@ -50,18 +50,25 @@ export const parent = {
 export const withBrands = { ...parent, brands: { x: spacing(10, 20) } };
 export const delta = { format: 2, extends: parent, ...spacing(10, 20) };
 
-/** The four condition kinds the form drives beyond states and modes: breakpoints (`at`, a name, a `max`, a literal px edge), containers (the root of `panel` establishes one, `tile` is read inside an anchor), `has` (a descendant's state and axis) and forced colors (an own `forced-colors` entry). */
+/** The four condition kinds the form drives beyond states and modes: breakpoints (`at`, a name, a `max`, a literal px edge), containers (the root of `panel` establishes one, `tile` is read inside an anchor), `has` (a descendant's state and axis) and forced colors (an own `forced-colors` entry on a property the engine does not force: a colour is forced on both sides, so it would not discriminate). */
 export const conditionsTheme = {
   format: 2,
   breakpoints: { sm: 480, md: 768 },
+  modes: { tone: ["plain", "loud"] },
   containers: { $sizes: { sm: 320, md: 480 }, panel: {} },
   components: {
     bp: {
       parts: {
         root: {
-          css: { paddingTop: "1px", paddingLeft: "1px", paddingRight: "0px", paddingBottom: "0px" },
+          css: { paddingTop: "1px", paddingLeft: "1px", paddingRight: "0px", paddingBottom: "0px", marginTop: "0px", marginLeft: "0px" },
           at: { sm: { css: { paddingTop: "2px" } }, md: { css: { paddingTop: "3px", paddingLeft: "4px" } } },
-          when: [{ if: { at: { max: "sm" } }, css: { paddingRight: "5px" } }, { if: { at: { min: "1000px", max: "1200px" } }, css: { paddingBottom: "6px" } }],
+          when: [
+            { if: { at: { max: "sm" } }, css: { paddingRight: "5px" } },
+            { if: { at: { min: "1000px", max: "1200px" } }, css: { paddingBottom: "6px" } },
+            // conjunctions: an edge is read where the rest of the rule holds (a mode, a state)
+            { if: { mode: { tone: "loud" }, at: "md" }, css: { marginTop: "11px" } },
+            { if: { state: "checked", at: "sm" }, css: { marginLeft: "12px" } },
+          ],
         },
       },
     },
@@ -73,16 +80,16 @@ export const conditionsTheme = {
     },
     tile: { parts: { root: { css: { paddingTop: "1px" }, at: { "@panel/sm": { css: { paddingTop: "8px" } } } } } },
     menu: {
-      axes: { tone: ["plain", "loud"] },
+      axes: { tone: { values: ["plain", "loud"], part: "check" } },
       parts: {
         root: {},
         item: {
-          css: { paddingTop: "1px" },
+          css: { paddingTop: "1px", paddingLeft: "0px" },
           when: [{ if: { has: { part: "check", state: "checked" } }, css: { paddingTop: "9px" } }, { if: { has: { part: "check", axis: { tone: "loud" } } }, css: { paddingLeft: "3px" } }],
         },
         check: {
-          css: { paddingTop: "1px", outlineStyle: "solid", outlineWidth: "1px", color: "rgb(1, 2, 3)" },
-          when: [{ if: { env: ["forced-colors"] }, css: { outlineWidth: "4px", color: "CanvasText" } }],
+          css: { paddingTop: "1px", outlineStyle: "solid", outlineWidth: "1px" },
+          when: [{ if: { env: ["forced-colors"] }, css: { outlineWidth: "4px" } }],
         },
       },
     },

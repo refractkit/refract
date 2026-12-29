@@ -53,3 +53,11 @@ export function holdsInPage(args: readonly [string, string]): boolean {
   const el = document.querySelector(`[data-lc="${args[0]}"]`) as HTMLElement;
   return el.matches(args[1]);
 }
+
+/** The content inline size of an element in px, read in the page: what a container query measures. A probe that asks for a container of 320px is read only where this says 320 (a part's own width, a padding or an inline display make another). */
+export function contentWidthInPage(id: string): number {
+  const el = document.querySelector(`[data-lc="${id}"]`) as HTMLElement;
+  const cs = getComputedStyle(el);
+  const sum = (...k: string[]): number => k.reduce((n, p) => n + (parseFloat(cs.getPropertyValue(p)) || 0), 0);
+  return el.getBoundingClientRect().width - sum("padding-left", "padding-right", "border-left-width", "border-right-width");
+}
