@@ -48,7 +48,7 @@ export interface PrefixError {
   readonly fix: string;
 }
 
-/** The utility env values (ADR 0004's `env`), sorted alphabetically when several apply. */
+/** The utility env values (the components' `env`), sorted alphabetically when several apply. */
 export const PREFIX_ENV = ["forced-colors", "more-contrast", "reduced-motion"] as const;
 const q = (s: string): string => JSON.stringify(s);
 const attr = (kind: "data" | "aria", k: string, v: string | true): string => (v === true || v === "" || (kind === "aria" && v === "true") ? `${kind}-${kebab(k)}` : `${kind}-${kebab(k)}=${v}`);
@@ -83,7 +83,8 @@ const memberIssue = (v: string, members: Readonly<Record<string, string>> | unde
 const ordered = (c: Pick<Context, "vocabulary">): Context["vocabulary"]["states"] => [...c.vocabulary.states].sort((a, b) => BANDS.indexOf(a.band) - BANDS.indexOf(b.band) || a.position - b.position);
 /** Names the utility prefixes spell differently from CSS: the Tailwind spellings a newcomer guesses. */
 const ENV_HINT: Record<string, string> = { "motion-reduce": "reduced-motion", "contrast-more": "more-contrast" };
-/** The theme's breakpoint names: declared, or the implied standard set when none is declared (Q1385). */
+// Q1385
+/** The theme's breakpoint names: declared, or the implied standard set when none is declared. */
 const breakpointsOf = (c: Pick<Context, "breakpoints">): string[] => (c.breakpoints.length > 0 ? c.breakpoints.map((b) => b.name) : Object.keys(STANDARD_BREAKPOINTS));
 /** The namespace of a model's context: breakpoints, containers with their sizes, modes with their values, states in state order and their members. */
 export function prefixNamespace(c: Pick<Context, "breakpoints" | "containers" | "modes" | "vocabulary">): PrefixNamespace {
@@ -98,7 +99,7 @@ export function prefixNamespace(c: Pick<Context, "breakpoints" | "containers" | 
 }
 
 /**
- * The canonical prefix string of a condition set (ADR 0007 decision 4): `at`, container, `data`, `aria`, mode, group, state, `print`/`dir`, env, joined by `:`, several keys of one kind
+ * The canonical prefix string of a condition set (the utilities' Conditions table): `at`, container, `data`, `aria`, mode, group, state, `print`/`dir`, env, joined by `:`, several keys of one kind
  * alphabetical and states in state order. A `data-…`/`aria-…` form a state holds is written by the state's name (`aria-pressed` → `pressed`); a mode value is bare unless it is also a
  * breakpoint, a container size, a state, an env value or another mode's value, then `name=value` (`size=sm`). `""` for no condition. Without a namespace: the standard breakpoints and the core states.
  */
@@ -184,8 +185,8 @@ export interface PrefixIssue extends PrefixError {
   readonly path: string;
 }
 /**
- * The shared-namespace errors of a theme's `utilities` (ADR 0007 decision 4, ADR 0012 decision 2): a family's bare mode value that is also a breakpoint, a container size, a core state, an env
- * value or another mode's value takes `name=value` (an alias against a mode value is the context's own error, Q417), and a `data-…`/`aria-…` state prefix equal to a state's member is
+ * The shared-namespace errors of a theme's `utilities`: a family's bare mode value that is also a breakpoint, a container size, a core state, an env
+ * value or another mode's value takes `name=value` (an alias against a mode value is the context's own error), and a `data-…`/`aria-…` state prefix equal to a state's member is
  * written by the state's name. Each names both and the fix.
  */
 export function checkUtilityPrefixes(utilities: unknown, context: Context): PrefixIssue[] {

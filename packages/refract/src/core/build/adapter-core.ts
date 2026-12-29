@@ -17,7 +17,7 @@ import { anchorName, attributeName, camel, className, componentVarName, containe
 import { padName } from "../names/pad.js";
 import { widthOf } from "../model/tokens.js";
 import { MODEL_CONDITION_KEYS } from "../model/condition.js";
-import type { Computed, Condition, Container, Context, Expr, Override, Range, ThemeModel, Token } from "../model/types.js";
+import type { Computed, Container, Context, Expr, Override, Range, Rule, ThemeModel, Token } from "../model/types.js";
 import type { Capabilities, ColourForm, ConditionDescriptor, Core, EntryValue, ModeValue, ValueEntry, Visitor, WhenValue } from "../output/adapter.js";
 import { pickOverride, readerOf } from "./values.js";
 
@@ -341,8 +341,9 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
 
 /** The condition kinds an adapter lists in `capabilities.conditions`: the model's condition keys but `pseudo` (a feature of its own, `pseudoElements`). */
 export const CONDITION_KINDS = MODEL_CONDITION_KEYS.filter((k) => k !== "pseudo") as readonly Exclude<(typeof MODEL_CONDITION_KEYS)[number], "pseudo">[];
-/** Whether `skip` leaves a rule out: `rules` leaves out all, a condition kind the rules that use it, `pseudoElements` the pseudo-element rules. */
-export const ruleSkipped = (c: Condition, skip: ReadonlySet<string>): boolean => skip.has("rules") || CONDITION_KINDS.some((k) => c[k] !== undefined && skip.has(k)) || (c.pseudo !== undefined && skip.has("pseudoElements"));
+/** Whether `skip` leaves a rule out: `rules` leaves out all, a condition kind the rules that use it, `pseudoElements` the pseudo-element rules, `utilities` the utility rules. */
+export const ruleSkipped = ({ condition: c, owner }: Pick<Rule, "condition" | "owner">, skip: ReadonlySet<string>): boolean =>
+  skip.has("rules") || CONDITION_KINDS.some((k) => c[k] !== undefined && skip.has(k)) || (c.pseudo !== undefined && skip.has("pseudoElements")) || (owner.kind === "utility" && skip.has("utilities"));
 
 export interface Gap {
   kind: "capability" | "unknowable";
@@ -410,7 +411,7 @@ export function gapsOf(model: ThemeModel, caps: Capabilities, skip: ReadonlySet<
       out.push({ kind: "capability", path: at(path), problem, fix });
     };
     for (const r of model.rules) {
-      if (ruleSkipped(r.condition, skip)) continue;
+      if (ruleSkipped(r, skip)) continue;
       if (caps.rules === false) {
         gap(r.owner.path, "rules", `${r.owner.path} has rules, which the adapter does not print`, `list rules in the instance's skip to leave the rules out, or use an adapter that prints rules`);
         continue;

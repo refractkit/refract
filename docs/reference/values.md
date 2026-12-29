@@ -695,7 +695,7 @@ Taught on [Utilities](../theme/utilities.md).
 
 ### `utilities env`
 
-Keys: `utilities.spacing.env`, `utilities.colors.env`, `utilities.typography.env`, `utilities.borders.env`, `utilities.sizing.env`, `utilities.layout.env`, `utilities.radii.env`, `utilities.shadows.env`, `utilities.filters.env`, `utilities.opacity.env`, `utilities.motion.env`, `utilities.interaction.env`. **Not built yet:** the feature this key belongs to arrives in a later 0.2 release; the build warns and skips it.
+Keys: `utilities.spacing.env`, `utilities.colors.env`, `utilities.typography.env`, `utilities.borders.env`, `utilities.sizing.env`, `utilities.layout.env`, `utilities.radii.env`, `utilities.shadows.env`, `utilities.filters.env`, `utilities.opacity.env`, `utilities.motion.env`, `utilities.interaction.env`.
 
 | Value | What it does |
 | --- | --- |

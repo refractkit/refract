@@ -29,6 +29,8 @@ export function diagnosticsOf(model: ThemeModel, components: Dict, elements: Dic
   const mixed = (r: Rule, seen: Set<string>): Rule[] =>
     (r.use ?? []).flatMap((m) => (seen.has(m) ? [] : (seen.add(m), (byOwner.get(m) ?? []).flatMap((x) => [x, ...mixed(x, seen)]))));
   for (const r of model.rules) {
+    // a utility rule is one class, not an owner's rule identity: the utilities get their own listing with the content scan (follow-up), so they stay out of `rules`
+    if (r.owner.kind === "utility") continue;
     const key = r.part === undefined ? r.owner.path : `${r.owner.path}.${r.part}`;
     const entry = (rules[key] ??= { kind: r.owner.kind, rules: [] });
     const own = (x: Rule, via?: string): Identity => ({ condition: textOf(bare(x.condition), r.owner.path, context), source: x.source, ...(via !== undefined && { via }) });
