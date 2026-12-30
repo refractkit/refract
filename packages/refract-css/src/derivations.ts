@@ -370,7 +370,7 @@ export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintConte
     ...(brands.length > 0
       ? [
           `export type Brand = ${brands.map((b) => JSON.stringify(b)).join(" | ")};`,
-          "/** With `brand`, the rules hold on an element with that brand's attribute and below it, inside `selector`, and every token reads what a build gives with the same seeds written in the brand; other brands and the page outside stay as they are. The order of the sheets does not matter. */",
+          "/** With `brand`, the rules hold on an element with that brand's attribute and below it, inside `selector`, and every token reads what a build gives with the same seeds written in the brand; other brands and the page outside stay as they are. A call does not know the others: repeat the seeds of the page's call in it. */",
         ]
       : []),
     `export declare function retheme(seeds: Seeds, options?: { selector?: string${brands.length > 0 ? "; brand?: Brand" : ""} }): Rethemed;`,

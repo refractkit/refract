@@ -244,4 +244,81 @@ describe.each(ENGINES)("retheme.apply(target, seeds, { brand }), %s", (engine) =
       expect(r.after).toEqual(r.log[6]);
     });
   });
+
+  const MARKS = ["", "acme", "zed", "default"].flatMap((b) => [`<div class="at"${b && ` data-df-brand="${b}"`}><p class="read"></p><div data-df-theme="dark"><p class="read"></p></div><div data-df-theme="light"><p class="read"></p></div></div>`]).join("");
+  it("one re-themed element inside another: the inner one wins in every brand and mode below it, whichever call comes last, also after a target is added, removed or moved", async () => {
+    const { theme } = await themes();
+    const files = await sheetsOf(theme);
+    const body = `<section id="o">${MARKS}<section id="t">${MARKS}<section id="u">${MARKS}</section></section></section><section id="alone">${MARKS}</section>`;
+    await withPage(engine, { dir: fixtureDir(files, files, body) }, async (page) => {
+      await ready(page);
+      const r = await page.evaluate(() => {
+        const { retheme } = (window as any).rt; // eslint-disable-line @typescript-eslint/no-explicit-any
+        const [o, t, u, alone] = ["o", "t", "u", "alone"].map((id) => document.getElementById(id)!) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
+        const seeds = (l: number): unknown => ({ colors: { edge: { base: [`oklch(${l} 0.1 30)`, `oklch(${l + 0.05} 0.1 30)`] }, violet: { base: `oklch(${l} 0.05 200)` } } });
+        const [O, T, U] = [seeds(0.3), seeds(0.5), seeds(0.7)];
+        const own = new CSSStyleSheet();
+        document.adoptedStyleSheets = [own];
+        /** The colours below an element, in its own markers only. */
+        const read = (e: HTMLElement): string => [...e.querySelectorAll(":scope > .at .read")].map((p) => ["--df-color-edge", "--df-color-edge-soft", "--df-color-violet", "--df-color-violet-600"].map((n) => getComputedStyle(p).getPropertyValue(n).trim()).join()).join("|");
+        // what each call gives an element that is in no other one
+        const want = [O, T, U].map((s) => {
+          const off = retheme.apply(alone, s);
+          const now = read(alone);
+          off();
+          return now;
+        });
+        const now = (...elements: HTMLElement[]): boolean[] => elements.map((e) => read(e) === want[[o, t, u].indexOf(e)]);
+        const log: Record<string, unknown> = { apart: new Set(want).size };
+        const perms = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+        const calls = [[o, O], [t, T], [u, U]] as const;
+        log["orders"] = perms.map((order) => {
+          const off = order.map((i) => retheme.apply(...calls[i]!));
+          const got = now(o, t, u);
+          for (const f of off) f();
+          return got;
+        });
+        retheme.apply(t, T);
+        const offO = retheme.apply(o, O);
+        log["the outer last"] = now(o, t);
+        retheme.apply(u, U);
+        retheme.apply(o, O);
+        log["one added, the outer again"] = now(o, t, u);
+        offO(); // spent
+        retheme.apply(o, O)();
+        log["the outer removed"] = [read(o) === want[0], ...now(t, u)];
+        retheme.apply(o, O);
+        // out of the outer one, and the outer one into it: its own call, or any other, puts the sheets in the new order
+        document.body.append(t);
+        log["moved out"] = now(o, t, u);
+        t.append(o);
+        retheme.apply(o, O);
+        log["the outer one moved in"] = now(o, t, u);
+        log["own sheet first"] = document.adoptedStyleSheets.includes(own);
+        log["sheets"] = document.adoptedStyleSheets.length;
+        return log;
+      });
+      const [two, three] = [[true, true], [true, true, true]];
+      expect(r).toEqual({ apart: 3, orders: Array(6).fill(three), "the outer last": two, "one added, the outer again": three, "the outer removed": [false, true, true], "moved out": three, "the outer one moved in": three, "own sheet first": true, sheets: 4 });
+    });
+  });
+  it("a sheet for a brand on an element around, one without on an element inside that brand: the inner one wins in light and dark, in either order", async () => {
+    const { theme } = await themes();
+    const files = await sheetsOf(theme);
+    await withPage(engine, { dir: fixtureDir(files, files, `<section id="o"><div data-df-brand="acme"><p id="acme"></p><section id="t"><p id="in"></p><div data-df-theme="dark"><p id="dark"></p></div></section></div></section>`) }, async (page) => {
+      await ready(page);
+      const r = await page.evaluate(() => {
+        const { retheme } = (window as any).rt; // eslint-disable-line @typescript-eslint/no-explicit-any
+        const [o, t] = [document.getElementById("o"), document.getElementById("t")];
+        const calls = [[o, { colors: { edge: { base: ["oklch(0.3 0.1 30)", "oklch(0.35 0.1 30)"] } } }, { brand: "acme" }], [t, { colors: { edge: { base: ["oklch(0.6 0.1 30)", "oklch(0.65 0.1 30)"] } } }, undefined]] as const;
+        return [calls, [...calls].reverse()].map((order) => {
+          const off = order.map((c) => retheme.apply(...c));
+          const now = ["acme", "in", "dark"].map((id) => getComputedStyle(document.getElementById(id)!).getPropertyValue("--df-color-edge").trim().split(" ")[0]);
+          for (const f of off) f();
+          return now;
+        });
+      });
+      expect(r).toEqual(Array(2).fill(["oklch(0.3", "oklch(0.6", "oklch(0.65"]));
+    });
+  });
 });

@@ -292,9 +292,14 @@ It returns `attribute`, `script` (the source with no tags, for a file or a hash-
 is a partial raw theme nested as a child theme writes it, and a path that is not a seed is an error that names `extends`
 as the fix. It returns `{ css, vars }`: `css` is an `@layer refract.scopes.runtime` rule for the selector (the theme root
 by default), which must load after `theme.css`, and `vars` holds the seeds marked `live: true`, for an inline `style`.
-In a theme with brands, the seeds are the theme's: every brand reads what a build gives with the new seeds in the theme.
+In a theme with brands, the seeds are the theme's: every brand reads what a build gives with the new seeds in the theme,
+except a brand with its own file.
 A seed the brand writes itself keeps the brand's value, also when the brand is on `<html>`; the others move. To move a
-brand's own seed, name the brand in [`brand`](#rule-retheme-brand).
+brand's own seed, name the brand in [`brand`](#rule-retheme-brand). The result grows with the brands: each one that reads
+other values adds about 0.6 kB of CSS for a ladder of ten steps (under 0.1 kB compressed), and about 0.1 ms.
+"What a build gives" is what a child theme or a brand with these seeds gives: a [ladder](../../theme/colors.md) keeps its colour on the
+step the theme put it on, so `brand-700` stays the brand colour if it was. The same colour written in the theme itself may take
+another step, and the shades around it differ.
 
 ```ts
 import { retheme } from "@refract-theme/derivations";
@@ -323,8 +328,35 @@ is on the Brands page. Brands nested in one another are followed for two turns (
 
 <a id="rule-retheme-order"></a>
 In a theme with brands you can add the results in any order, as sheets or as strings in the page head: a brand's result
-wins over the page's inside that brand, and one with a `selector` wins over one without. Each result is worked out from
-the built theme, so seeds that feed one colour (a text colour picked over a background) belong in one call.
+wins over the page's inside that brand, and one with a `selector` wins over one without. A call does not know the others:
+each result is worked out from the built theme. So when the page has a call of its own, repeat its seeds in the call for a
+brand or a `selector`, with the new ones over them. Without the repeat, a colour that follows from both (a text colour picked
+over a background) is worked out from the theme's old value. A seed in the call replaces the brand's own value, so leave out
+of the repeat a seed the brand writes itself. When the page's seeds change, make the other results again.
+
+```ts
+import { retheme } from "@refract-theme/derivations";
+
+const page = { colors: { text: "#111827" } };
+export const pageCss = retheme(page).css;
+// the seeds are nested: merge each group, not the outer objects
+export const tenantCss = retheme({ colors: { ...page.colors, brand: "#e8590c" } }, { selector: ".tenant" }).css;
+```
+
+<a id="rule-retheme-nested"></a>
+Two results with a `selector` have the same weight, and one with a `selector` and a `brand` wins over both. When an element
+of one is inside an element of the other, give the result of the inner one last:
+
+```ts
+import { retheme } from "@refract-theme/derivations";
+
+const outer = retheme({ colors: { brand: "#e8590c" } }, { selector: ".tenant" });
+const inner = retheme({ colors: { brand: "#0369a1" } }, { selector: ".preview" });
+export const css = outer.css + inner.css; // .preview is inside .tenant
+```
+
+`retheme.apply` does this for you: the inner element wins, whichever call comes last. After you move a re-themed element to
+another place in the page, call `apply` again.
 
 <a id="rule-retheme-apply"></a>
 `retheme.apply(target, seeds, { brand? })` writes the rule into a stylesheet the page adopts: the selector is `:root` when the target
@@ -340,7 +372,8 @@ remove();
 ```
 
 <a id="rule-retheme-server"></a>
-For server rendering, print `retheme(seeds).css` in the page head, after `theme.css`.
+For server rendering, print `retheme(seeds).css` in the page head, after `theme.css`. If you store the string, make it again
+after an upgrade, after a change of the theme, and when the theme gets its first brand: it fits only the build it came from.
 
 <a id="rule-retheme-vars"></a>
 `vars` holds a seed marked `live: true`: its value as a variable you can set inline, with no stylesheet. For a theme whose `colors.brand` ladder is live, `retheme({ colors: { brand: "#e8590c" } }).vars` is:

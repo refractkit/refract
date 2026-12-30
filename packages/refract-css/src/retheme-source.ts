@@ -360,7 +360,7 @@ function retheme(seeds, options, page) {
   };
   //#brands
   // set for the last rule: the tokens' own values, as the sheet prints them
-  let asTheme = false;
+  let asTheme;
   //#end
   /** What a changed token holds in one full combination of the modes it depends on: an expression as printed (the browser recomputes it), a colour or a scale step recomputed here, a seed as written. */
   const valueAt = (p, cm) => {
@@ -425,7 +425,7 @@ function retheme(seeds, options, page) {
     //#end
     //#brands
     // in a brand also the modes the theme's value varies by: the theme's copies hold there
-    for (const m of new Set(D.concat(T[p].vary || [], !brand ? [] : depOf(data.tokens[p])))) {
+    for (const m of new Set(D.concat(T[p].vary || [], depOf(data.tokens[p])))) {
     //#end
       for (const v of MODES[m].values) {
         const line = T[p].variable + ": " + toggled(p, D.filter((x) => x !== m), { [m]: v }) + ";";

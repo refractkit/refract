@@ -604,11 +604,18 @@ Only seeds move: a token that reads another, such as `accent: ref("colors.brand.
 A brand the theme does have can take a new seed too: name it in `brand`. On an element with that brand, and below it, every token reads what a build gives with the seed written in the brand. The other brands and the page around it keep their values.
 
 ```ts theme
-import { alpha } from "@refractkit/core";
+import { alpha, contrast, ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: "#6d28d9", wash: alpha("colors.brand", 0.2) },
+  colors: {
+    brand: "#6d28d9",
+    wash: alpha("colors.brand", 0.2),
+    white: "#ffffff",
+    paper: "#ffffff",
+    // the brand colour where it can be read on the paper, else white
+    link: contrast("colors.paper", [ref("colors.brand"), ref("colors.white")]),
+  },
   brands: {
     ocean: { colors: { brand: "#0369a1" } },
     forest: { colors: { brand: "#047857" } },
@@ -628,11 +635,12 @@ export const { css } = retheme({ colors: { brand: "#e8590c" } }, { brand: "ocean
   [data-acme-brand="ocean"] {
     --acme-color-brand: oklch(0.6442 0.1916 41.6866);
     --acme-color-wash: oklch(0.6442 0.1916 41.6866 / 0.2);
+    --acme-color-link: oklch(0.6442 0.1916 41.6866);
   }
 }
 ```
 
-The colour and what follows from it move in `ocean`; `forest` does not. `retheme.apply(document, seeds, { brand: "ocean" })` puts the same rules in the page, and [the options](../adapters/css/helpers.md#rule-retheme-brand) say how it works with a `selector`. Calls for several brands, and one for the whole page, can be added in any order: the first line of the output fixes which wins.
+The colour and what follows from it move in `ocean`; `forest` does not. `retheme.apply(document, seeds, { brand: "ocean" })` puts the same rules in the page, and [the options](../adapters/css/helpers.md#rule-retheme-brand) say how it works with a `selector`. Calls for several brands, and one for the whole page, can be added in any order: the first line of the output fixes which wins. A call does not know the others, though: when the page has a call too, repeat its seeds in the brand's call, as the next example does.
 
 A name that comes from a database is a `string`, and `brand` takes only the names of the theme. Check it against `data.brands`, and give a tenant that is not in the theme a `selector` of its own:
 
@@ -642,12 +650,20 @@ import type { Brand } from "@refract-theme/derivations";
 
 const isBrand = (name: string): name is Brand => Object.hasOwn(data.brands, name);
 
+// the seeds of the page's own call, for every tenant
+const page = { colors: { paper: "#1e1b4b" } };
+export const pageCss = retheme(page).css;
+
 // `color` and `name` come from your database
 export function tenantCss(name: string, color: string): string {
-  const seeds = { colors: { brand: color } };
+  // `link` follows from `paper` and `brand`: the page's seeds again, with the tenant's beside them
+  const seeds = { colors: { ...page.colors, brand: color } };
+  if (name === "default") return retheme(seeds).css; // the theme itself: use this in place of pageCss
   return isBrand(name) ? retheme(seeds, { brand: name }).css : retheme(seeds, { selector: ".tenant" }).css;
 }
 ```
+
+Merge each group of the seeds (`colors`, `layout`), as here: `{ ...page, ...tenant }` would drop the page's `colors`. Leave out of the repeat a seed the brand writes itself, because a seed in the call replaces the brand's own value. `default` is a value of the brand attribute and not a name in `data.brands`, so the example handles it first.
 
 A tenant of the theme needs its brand attribute in the markup, `data-acme-brand="ocean"`; any other tenant needs the class `tenant` on the element that holds its page.
 

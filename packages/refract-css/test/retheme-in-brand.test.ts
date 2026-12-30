@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { golden } from "@theme-registry/theme-fixtures";
-import { agree, compare, compareCalls, filesOf } from "./brand-oracle.ts";
+import { agree, compare, compareCalls, filesOf, written } from "./brand-oracle.ts";
 import type { R } from "./brand-oracle.ts";
 import { parseSheets, resolve } from "./cascade.ts";
 import { loadModule } from "./load-module.ts";
@@ -127,36 +127,105 @@ describe("several calls on one page are one fresh build, in either order", () =>
       expect(bad, JSON.stringify(chain)).toEqual([]);
     }
   });
+  /** The sheets, and a reader of the colours and spacing a chain computes in them. */
+  const reader = (...sheets: string[]) => {
+    const sheet = parseSheets(...sheets);
+    return (chain: R[]): Record<string, string> => Object.fromEntries([...resolve(sheet, chain as never, { media: [] })].filter(([k]) => /^--df-(color|spacing)/.test(k)));
+  };
+  /** Every colour and spacing of the build's chain, in the page's chain. */
+  const same = (got: Record<string, string>, want: Record<string, string>, where: string): void => {
+    expect(Object.keys(want).length).toBeGreaterThan(10);
+    expect(Object.entries(want).flatMap(([k, v]) => (agree(got[k], v) ? [] : [`${where}: ${k} is ${got[k]}, the build has ${v}`]))).toEqual([]);
+  };
+  const [plain, dark] = [{ attrs: {} }, { attrs: { "data-df-theme": "dark" } }] as R[];
+  const [A, Z, D] = ["acme", "zed", "default"].map((b): R => ({ attrs: { "data-df-brand": b } }));
+  const T: R = { attrs: {}, classes: ["tenant"] };
+  const on = (el: R): R => ({ ...el, classes: ["tenant"] });
+  const seeded = (...calls: { seeds: R; brand?: string }[]): R => calls.reduce<R>((t, c) => (c.brand === undefined ? { ...(written({ ...t, brands: undefined }, c.seeds) as R), brands: t["brands"] } : { ...t, brands: { ...t["brands"], [c.brand]: written(t["brands"][c.brand], c.seeds) } }), theme);
+  const fresh = async (...calls: { seeds: R; brand?: string }[]) => reader((await filesOf(seeded(...calls)))["theme.css"]!);
+  const tenant = { seeds: { colors: { brand: "#9f1239", surface: ["#e0e0e0", "#101010"], ink: "#000088" } } };
+
+  it("under a selector alone: every token on and below the element is a fresh build's with the seeds in the theme, and the page outside is as built", async () => {
+    const files = await filesOf(theme);
+    const retheme = (await loadModule(files))["retheme"] as Retheme;
+    const got = reader(files["theme.css"]!, retheme(tenant.seeds, { selector: ".tenant" }).css);
+    const [want, built] = [await fresh(tenant), reader(files["theme.css"]!)];
+    // the page's chain, and the same place in a page that is the tenant's
+    const INSIDE: [R[], R[]][] = [
+      [[plain, T], [plain]], [[plain, T, dark], [plain, dark]], [[plain, on(dark)], [plain, dark]], [[dark, T], [dark]], [[plain, on(D)], [plain]],
+      ...[A, Z, D].flatMap((b): [R[], R[]][] => [[[plain, T, b], [plain, b]], [[plain, T, b, dark], [plain, b, dark]], [[plain, T, dark, b], [plain, dark, b]], [[plain, T, Z, b, dark], [plain, Z, b, dark]]]),
+    ];
+    for (const [chain, there] of INSIDE) same(got(chain), want(there), JSON.stringify(chain));
+    // below a brand, what the call does not move (the spacing) stays the brand's
+    const colours = (r: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(r).filter(([k]) => k.startsWith("--df-color")));
+    for (const more of [[], [dark]]) same(colours(got([A, T, ...more])), colours(want([plain, ...more])), JSON.stringify(["acme", "tenant", ...more]));
+    for (const chain of [[plain], [plain, dark], [plain, A], [Z, dark], [plain, A, plain]]) same(got(chain), built(chain), JSON.stringify(chain));
+  });
   it("under a selector: a brand on the element itself takes the theme's new values, a brand inside keeps its own, whatever the order", async () => {
     const files = await filesOf(theme);
     const retheme = (await loadModule(files))["retheme"] as Retheme;
-    const css = [retheme({ colors: { brand: "#e8590c" } }, { selector: ".tenant" }).css, retheme(page.seeds).css, retheme(acme.seeds, { brand: "acme" }).css, retheme({ colors: { brand: "#00aa77" } }, { brand: "acme", selector: ".tenant" }).css];
+    const own = { brand: "acme", seeds: { colors: { brand: "#00aa77" } } };
+    const css = [retheme(tenant.seeds, { selector: ".tenant" }).css, retheme(page.seeds).css, retheme({ colors: { ink: tenant.seeds.colors.ink, ...own.seeds.colors } }, { brand: "acme", selector: ".tenant" }).css];
+    // the tenant's seeds over the page's; the brand's call repeats the tenant's ink, which `brand.on` is picked from
+    const [inTenant, onPage] = [await fresh(page, tenant, own), await fresh(page)];
     for (const order of [css, [...css].reverse()]) {
-      const sheet = parseSheets(files["theme.css"]!, ...order);
-      const read = (chain: R[]): string | undefined => resolve(sheet, chain as never, { media: [] }).get("--df-color-brand");
-      const plain = { attrs: {} };
-      const [A, Z, T] = [{ attrs: { "data-df-brand": "acme" } }, { attrs: { "data-df-brand": "zed" } }, { attrs: {}, classes: ["tenant"] }];
-      expect([[plain], [plain, T], [plain, { ...Z, classes: ["tenant"] }], [plain, T, Z], [plain, T, A], [plain, A], [Z]].map(read)).toEqual(["oklch(0.5054 0.1905 27.5181)", "oklch(0.6442 0.1916 41.6866)", "oklch(0.6442 0.1916 41.6866)", "oklch(0.5081 0.1049 165.6121)", expect.stringMatching(/^oklch\(0\.6/), "oklch(0.5 0.1193 242.749)", "oklch(0.5081 0.1049 165.6121)"]);
-      expect(read([plain, T, A])).not.toBe(read([plain, T]));
+      const got = reader(files["theme.css"]!, ...order);
+      const pick = (r: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(r).filter(([k]) => /color-(brand|surface|ink)/.test(k)));
+      const check = (chain: R[], want: Record<string, string>): void => {
+        for (const [k, v] of Object.entries(pick(want))) expect(agree(got(chain)[k], v), `${JSON.stringify(chain)}: ${k} is ${got(chain)[k]}, the build has ${v}`).toBe(true);
+      };
+      for (const more of [[], [dark]]) {
+        check([plain, T, ...more], inTenant([plain, ...more]));
+        check([plain, on(Z), ...more], inTenant([plain, ...more]));
+        check([plain, T, Z, ...more], inTenant([plain, Z, ...more]));
+        check([plain, T, A, ...more], inTenant([plain, A, ...more]));
+        for (const chain of [[plain], [plain, A], [Z]]) check([...chain, ...more], onPage([...chain, ...more]));
+      }
     }
   });
   it("a brand inside an element with a sheet of its own: the page's sheet for that brand holds there, and the element's sheet below it outside the brand, light and dark, whatever the order", async () => {
     const files = await filesOf(theme);
     const retheme = (await loadModule(files))["retheme"] as Retheme;
-    const css = [retheme({ colors: { surface: ["#e0e0e0", "#101010"], ink: "#000088" } }, { selector: ".tenant" }).css, retheme(acme.seeds, { brand: "acme" }).css];
-    const only = { tenant: parseSheets(files["theme.css"]!, css[0]!), acme: parseSheets(files["theme.css"]!, css[1]!) };
-    const [plain, dark] = [{ attrs: {} }, { attrs: { "data-df-theme": "dark" } }];
-    const brand = (b: string): R => ({ attrs: { "data-df-brand": b } });
-    const [A, Z, D, T] = [brand("acme"), brand("zed"), brand("default"), { attrs: {}, classes: ["tenant"] }];
-    const CHAINS: [keyof typeof only, R[]][] = [
-      ...[[plain, T, A], [plain, T, A, dark], [plain, T, dark, A], [plain, T, Z, A, dark]].map((c): ["acme", R[]] => ["acme", c]),
-      ...[[A, T], [A, T, dark], [plain, { ...A, classes: ["tenant"] }, dark], [plain, T, A, D, dark], [plain, T, D, dark], [plain, T, Z, dark], [plain, T, A, Z, dark]].map((c): ["tenant", R[]] => ["tenant", c]),
+    const css = [retheme(tenant.seeds, { selector: ".tenant" }).css, retheme(acme.seeds, { brand: "acme" }).css];
+    // where a brand's sheet holds, its seeds in the brand and the tenant's in the theme
+    const want = await fresh(tenant, acme);
+    const CHAINS: [R[], R[]][] = [
+      [[plain, T, A], [plain, A]], [[plain, T, A, dark], [plain, A, dark]], [[plain, T, dark, A], [plain, dark, A]], [[plain, T, Z, A, dark], [plain, Z, A, dark]],
+      [[A, T], [plain]], [[A, T, dark], [plain, dark]], [[plain, on(A), dark], [plain, dark]], [[plain, T, A, D, dark], [plain, D, dark]], [[plain, T, D, dark], [plain, D, dark]], [[plain, T, Z, dark], [plain, Z, dark]], [[plain, T, A, Z, dark], [plain, Z, dark]],
     ];
     for (const order of [css, [...css].reverse()]) {
-      const sheet = parseSheets(files["theme.css"]!, ...order);
-      for (const [wins, chain] of CHAINS)
-        for (const n of ["--df-color-ink", "--df-color-surface"]) expect(resolve(sheet, chain as never, { media: [] }).get(n), `${n} ${JSON.stringify(chain)}`).toBe(resolve(only[wins], chain as never, { media: [] }).get(n));
+      const got = reader(files["theme.css"]!, ...order);
+      for (const [chain, there] of CHAINS) for (const n of ["--df-color-ink", "--df-color-surface"]) expect(agree(got(chain)[n], want(there)[n]), `${n} ${JSON.stringify(chain)}: ${got(chain)[n]}, the build has ${want(there)[n]}`).toBe(true);
     }
+  });
+  it("two selectors, one inside the other, the inner one's sheet last: in the inner one every brand reads what a build gives with its seeds, light and dark", async () => {
+    const files = await filesOf(theme);
+    const retheme = (await loadModule(files))["retheme"] as Retheme;
+    const O: R = { attrs: {}, classes: ["other"] };
+    const other = { seeds: { colors: { brand: "#166534", surface: ["#ffeeee", "#330000"], ink: "#885500" } } };
+    const [outer, inner] = [retheme(other.seeds, { selector: ".other" }).css, retheme(tenant.seeds, { selector: ".tenant" }).css];
+    const [inTenant, inOther] = [await fresh(tenant), await fresh(other)];
+    // a sheet for the page may stand anywhere: the seeds are the same, so the selectors' values win
+    const around = retheme({ colors: { brand: "#b91c1c", surface: ["#ffffee", "#222200"], ink: "#005500" } }).css;
+    for (const order of [[outer, inner], [around, outer, inner], [outer, inner, around]]) {
+      const got = reader(files["theme.css"]!, ...order);
+      for (const b of [[], [A], [Z], [D]]) for (const m of [[], [dark]]) {
+        same(got([plain, O, T, ...b, ...m]), inTenant([plain, ...b, ...m]), JSON.stringify(["other > tenant", ...b, ...m]));
+        same(got([plain, O, ...m, T, ...b]), inTenant([plain, ...m, ...b]), JSON.stringify(["other", ...m, "tenant", ...b]));
+        same(got([plain, O, ...b, ...m]), inOther([plain, ...b, ...m]), JSON.stringify(["other", ...b, ...m]));
+      }
+    }
+  });
+  it("a colour picked from a seed of the page and one of the brand: a brand's call that repeats the page's seeds is the fresh build; a seed the brand writes itself is left out of the repeat, or the call's value replaces it", async () => {
+    const sheet = { seeds: { colors: { ink: "#f5f5f5", white: "#222222", line: "#0000aa" } } };
+    const mine = { brand: "zed", seeds: { colors: { brand: "#0f766e" } } };
+    const files = await filesOf(theme);
+    const wrong = async (again: R): Promise<string> => (await compareCalls(theme, [sheet, { ...mine, seeds: { colors: { ...again, ...mine.seeds.colors } }, fresh: mine.seeds }], { files })).wrong.join("\n");
+    // `brand.on` is white or ink over a shade of the brand's: white and ink are the page's, `line` is zed's own
+    expect(await wrong({})).toContain("--df-color-brand-on is oklch(1 0 0), the build has oklch(0.97");
+    const { line, ...repeat } = sheet.seeds.colors;
+    expect(await wrong(repeat)).toBe("");
+    expect(await wrong({ ...repeat, line })).toContain("--df-color-line is");
   });
 });
 
