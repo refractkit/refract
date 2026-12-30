@@ -51,3 +51,27 @@ it("prints the combination for an entry that reads a token with a mode value, an
     { condition: { at: { min: "lg" } }, value: px(99) },
   ]);
 });
+
+// A width inside a mode, in a theme with a brand: the step's value there is the one with the most modes and the narrowest width, so the wider entry said for every brand must not win over it.
+it("a scale step in a theme with brands has its seed's width inside a mode", async () => {
+  const theme = {
+    format: 2,
+    modes: { density: ["roomy", "compact"] },
+    breakpoints: { md: 768, lg: 1024 },
+    layout: { gutters: { base: 10, at: { md: 12 }, scale: { ratio: 1.25 }, modes: { density: { compact: { base: 8, scale: { ratio: 1.1 }, at: { lg: 9 } } } } } },
+    brands: { acme: { layout: { gutters: { base: 11 } } } },
+  };
+  const r = await build(theme as never, { prefix: "df", adapters: [{ use: "json", modes: true }] } as never, { adapters: { json } });
+  expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+  const list = JSON.parse(r.outputs["json"]!["theme.json"] as string).tokens["layout.gutters.sm"].responsive as { condition: { mode?: Record<string, string>; at: { min?: string } }; value: { value: number } }[];
+  const at = (modes: Record<string, string>, held: string[]): number => {
+    const keys = (x: (typeof list)[number]): number => Object.keys(x.condition.mode ?? {}).length;
+    const holds = list.filter((x) => held.includes(x.condition.at.min ?? "") && Object.entries(x.condition.mode ?? {}).every(([m, v]) => modes[m] === v));
+    return holds.reduce((a, x) => (keys(x) >= keys(a) ? x : a)).value.value;
+  };
+  for (const brand of ["default", "acme"]) {
+    expect(at({ density: "compact", brand }, ["md"])).toBe(7);
+    expect(at({ density: "compact", brand }, ["md", "lg"])).toBe(8);
+    expect(at({ density: "roomy", brand }, ["md", "lg"])).toBe(10);
+  }
+});

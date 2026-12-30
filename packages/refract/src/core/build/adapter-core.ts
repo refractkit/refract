@@ -19,7 +19,7 @@ import { widthOf } from "../model/tokens.js";
 import { MODEL_CONDITION_KEYS } from "../model/condition.js";
 import type { Computed, Container, Context, Expr, Override, Range, Rule, ThemeModel, Token } from "../model/types.js";
 import type { Capabilities, ColourForm, ConditionDescriptor, Core, EntryValue, ModeValue, ValueEntry, Visitor, WhenValue } from "../output/adapter.js";
-import { pickOverride, readerOf } from "./values.js";
+import { exprsOf, pickOverride, readerOf, refsOf } from "./values.js";
 
 type Combo = Readonly<Record<string, string | boolean>>;
 
@@ -108,15 +108,13 @@ function widthsOf(model: ThemeModel, path: string, byPath: ReadonlyMap<string, T
     const key = `${w.lo}|${w.hi}|${comboKey(w.combo)}`;
     if (!out.has(key)) out.set(key, w);
   };
-  const reads = (e: Expr, combo: Combo, lo: number, hi: number): void =>
-    walkExpr(e, (x) => {
-      if (x.kind !== "ref" || !wide(x.path)) return;
-      for (const s of widthsOf(model, x.path, byPath, wide, context)) {
-        const m = merged(combo, s.combo);
-        const [a, b] = [Math.max(lo, s.lo), Math.min(hi, s.hi)];
-        if (m !== undefined && a < b) add({ combo: m, lo: a, hi: b, via: s.via });
-      }
-    });
+  const reads = (e: Expr, combo: Combo, lo: number, hi: number): void => {
+    for (const s of refsOf(e).flatMap((p) => widthsOf(model, p, byPath, wide, context))) {
+      const m = merged(combo, s.combo);
+      const [a, b] = [Math.max(lo, s.lo), Math.min(hi, s.hi)];
+      if (m !== undefined && a < b) add({ combo: m, lo: a, hi: b, via: s.via });
+    }
+  };
   reads(t.value, {}, 0, Infinity);
   for (const o of t.overrides) {
     if (o.condition.container !== undefined) continue;
@@ -140,8 +138,7 @@ function wideOf(model: ThemeModel, byPath: ReadonlyMap<string, Token>): (path: s
     const t = byPath.get(path);
     if (t === undefined || memo.has(path)) return memo.get(path) ?? false;
     memo.set(path, false); // a cycle reads as false (an error of its own)
-    let r = t.overrides.some((o) => o.condition.at !== undefined);
-    for (const e of [t.value, ...t.overrides.map((o) => o.value)]) walkExpr(e, (x) => void (r ||= x.kind === "ref" && f(x.path)));
+    const r = t.overrides.some((o) => o.condition.at !== undefined) || exprsOf(t).some((e) => refsOf(e).some(f));
     memo.set(path, r);
     return r;
   };
@@ -150,66 +147,59 @@ function wideOf(model: ThemeModel, byPath: ReadonlyMap<string, Token>): (path: s
 }
 const comboKey = (c: Combo | undefined): string => JSON.stringify(Object.entries(c ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)));
 
-const refsIn = (e: Expr): boolean => {
-  let found = false;
-  walkExpr(e, (x) => void (found ||= x.kind === "ref"));
-  return found;
-};
-
 function entryOf(model: ThemeModel, t: Token, css: boolean, byPath: ReadonlyMap<string, Token>): ValueEntry {
   const read = readerOf(model);
   const root = model.context.rootSize;
   const modes: ModeValue[] = (t.dep ?? []).length === 0 ? [] : combosOf(model.context, t.dep!).map((combo) => ({ combo, ...valueProp(shaped(t, read(t.path, combo), css, root)) }));
-  const when: WhenValue[] = t.overrides.flatMap((o) => {
+  const range = (x: Range) => widthOf(x, model.context);
+  const window = (lo: number, hi: number): ConditionDescriptor => ({ kind: "at", ...(lo > 0 && { min: lo }), ...(hi < Infinity && { max: hi }), unit: "px" });
+  /** A value as an entry of `when` says it: with the expression and its form when it is not a literal. */
+  const says = (computed: Computed | undefined, o?: Override) => {
+    const [value, expr, form] = [shaped(t, computed, css, root), o?.value ?? t.value, o?.form ?? t.form];
+    return { ...valueProp(value), ...(carried(expr, value) && { derivation: expr, print: form?.css ?? "resolved", ...(form?.fields !== undefined && { fields: form.fields }) }) };
+  };
+  /** The entry of its own that applies under a full combination at a width, and the value there. */
+  const there = (combo: Combo, px: number) => {
+    const { override } = pickOverride(t, (k) => combo[k], { px, range });
+    return { override, combo, says: says(read(t.path, combo, px), override) };
+  };
+  const text = (v: Pick<WhenValue, "value" | "derivation">): string => JSON.stringify([v.value, v.derivation]);
+  /** The full combinations of the modes the token varies by that hold a partial one. */
+  const fullsOf = (combo: Combo): Combo[] => combosOf(model.context, (t.vary ?? []).filter((m) => combo[m] === undefined)).map((c) => ({ ...c, ...combo }));
+  const when: WhenValue[] = t.overrides.flatMap((o): WhenValue[] => {
     const condition = o.condition.at !== undefined || o.condition.container !== undefined ? descriptorOf(o, model.context) : undefined;
     if (condition === undefined) return [];
-    const combo = o.condition.mode === undefined ? undefined : (Object.fromEntries(Object.entries(o.condition.mode)) as Combo);
-    const form = o.form ?? t.form ?? { css: "resolved" as const, values: "resolved" as const };
-    const make = (c: Combo | undefined, computed: Computed | undefined): WhenValue => ({ condition, ...(c && Object.keys(c).length > 0 && { combo: c }), ...valueProp(shaped(t, computed, css, root)), ...(carried(o.value, shaped(t, computed, css, root)) && { derivation: o.value, print: form.css, ...(form.fields !== undefined && { fields: form.fields }) }) });
+    const combo = { ...o.condition.mode } as Combo;
     // a width entry that reads something carries its value under every combination of the modes it depends on when they differ (its value at the defaults alone would be wrong under the others)
-    const free = (t.vary ?? []).filter((m) => combo?.[m] === undefined);
-    if (o.condition.at !== undefined && free.length > 0 && refsIn(o.value)) {
-      const lo = widthOf(o.condition.at as Range, model.context)?.[0] ?? 0;
-      const fulls = combosOf(model.context, free).map((c) => ({ ...combo, ...c }) as Combo).filter((c) => pickOverride(t, (k) => c[k] ?? defaultOf(model.context, k), { px: lo, range: (x) => widthOf(x, model.context) }).override === o);
-      const made = fulls.map((c) => ({ c, v: read(t.path, c, lo) }));
-      if (made.some((m) => JSON.stringify(valueProp(shaped(t, m.v, css, root))) !== JSON.stringify(valueProp(shaped(t, made[0]!.v, css, root))))) return made.map((m) => make(m.c, m.v));
+    if (o.condition.at !== undefined && refsOf(o.value).length > 0) {
+      const made = fullsOf(combo).map((c) => there({ ...combo, ...c }, range(o.condition.at as Range)?.[0] ?? 0)).filter((m) => m.override === o);
+      if (made.some((m) => text(m.says) !== text(made[0]!.says))) return made.map((m) => ({ condition, combo: m.combo, ...m.says }));
     }
-    return [make(combo, o.computed)];
+    return [{ condition, ...(Object.keys(combo).length > 0 && { combo }), ...says(o.computed, o) }];
   });
   // the widths of what it reads that it has no entry of its own for: its value there, read at the width (the entry of its own that applies there gives the expression and form)
   const wide = wideOf(model, byPath);
   if (wide(t.path)) {
     const seen = new Set(when.map((w) => `${w.condition.kind}|${w.condition.min ?? 0}|${w.condition.max ?? Infinity}|${comboKey(w.combo)}`));
-    const own = t.overrides.flatMap((o) => (o.condition.at === undefined ? [] : [{ combo: (o.condition.mode ?? {}) as Combo, w: widthOf(o.condition.at as Range, model.context) }]));
-    for (const r of widthsOf(model, t.path, byPath, wide, model.context)) {
-      if (r.via === t.path || (r.lo <= 0 && r.hi === Infinity)) continue;
+    const own = t.overrides.flatMap((o) => (o.condition.at === undefined ? [] : [{ combo: (o.condition.mode ?? {}) as Combo, w: range(o.condition.at as Range) }]));
+    const ranges = widthsOf(model, t.path, byPath, wide, model.context).filter((r) => r.lo > 0 || r.hi < Infinity);
+    for (const r of ranges) {
+      if (r.via === t.path) continue;
       // clipped against its own entries that hold wherever this one does: they win there (their entries are in `when`)
       let pieces: [number, number][] = [[r.lo, r.hi]];
       for (const e of own) {
         if (e.w === undefined || !Object.entries(e.combo).every(([k, v]) => r.combo[k] === v)) continue;
         pieces = pieces.flatMap(([a, b]): [number, number][] => (e.w![1] <= a || e.w![0] >= b ? [[a, b]] : [...(a < e.w![0] ? [[a, e.w![0]] as [number, number]] : []), ...(e.w![1] < b ? [[e.w![1], b] as [number, number]] : [])]));
       }
-      const free = (t.vary ?? []).filter((m) => r.combo[m] === undefined);
-      const fulls = free.length === 0 ? [r.combo] : combosOf(model.context, free).map((c) => ({ ...c, ...r.combo }));
       for (const [lo, hi] of pieces) {
-        const made = fulls.map((combo) => {
-          const value = shaped(t, read(t.path, combo, lo), css, root);
-          const { override } = pickOverride(t, (k) => combo[k] ?? defaultOf(model.context, k), { px: lo, range: (x) => widthOf(x, model.context) });
-          return { combo, value, expr: override?.value ?? t.value, form: override?.form ?? t.form ?? { css: "resolved" as const, values: "resolved" as const } };
-        });
-        const same = made.every((m) => m.expr === made[0]!.expr && JSON.stringify(valueProp(m.value)) === JSON.stringify(valueProp(made[0]!.value)));
+        const made = fullsOf(r.combo).map((combo) => there(combo, lo));
+        const same = made.every((m) => m.override === made[0]!.override && text(m.says) === text(made[0]!.says));
         for (const m of same ? made.slice(0, 1) : made) {
           const combo = same ? r.combo : m.combo;
           const key = `at|${lo}|${hi}|${comboKey(combo)}`;
           if (seen.has(key)) continue;
           seen.add(key);
-          when.push({
-            condition: { kind: "at", ...(lo > 0 && { min: lo }), ...(hi < Infinity && { max: hi }), unit: "px" },
-            ...(Object.keys(combo).length > 0 && { combo }),
-            ...valueProp(m.value),
-            ...(carried(m.expr, m.value) && { derivation: m.expr, print: m.form.css, ...(m.form.fields !== undefined && { fields: m.form.fields }) }),
-            via: r.via,
-          });
+          when.push({ condition: window(lo, hi), ...(Object.keys(combo).length > 0 && { combo }), ...m.says, via: r.via });
         }
       }
     }
@@ -217,18 +207,45 @@ function entryOf(model: ThemeModel, t: Token, css: boolean, byPath: ReadonlyMap<
     const slots = when.flatMap((w, i) => (w.condition.kind === "at" ? [i] : []));
     const sorted = slots.map((i) => when[i]!).sort((x, y) => (x.condition.min ?? 0) - (y.condition.min ?? 0) || (y.condition.max ?? Infinity) - (x.condition.max ?? Infinity));
     slots.forEach((i, k) => (when[i] = sorted[k]!));
+    // Of the entries that hold, the one with more modes wins: an entry said for fewer (the others have the same value there) loses to a wider one said for all of them, and an own entry that a mode's value beats still clips what
+    // that value reads. Where the entries read by that rule give another value than the token has, each combination says its value at each width where one starts or ends instead.
+    const keys = (c: Combo = {}, combo: Combo): number => (Object.entries(c).every(([k, v]) => combo[k] === v) ? Object.keys(c).length : -1);
+    const edges = [...new Set(ranges.flatMap((r) => [r.lo, r.hi]))].filter((x) => x < Infinity).sort((x, y) => x - y);
+    const fulls = fullsOf({});
+    const lost = (combo: Combo, px: number): boolean => {
+      const { override } = pickOverride(t, (k) => combo[k]);
+      let most = keys(override?.condition.mode as Combo, combo);
+      let best: Parameters<typeof text>[0] = says(read(t.path, combo), override);
+      for (const w of sorted) if ((w.condition.min ?? 0) <= px && px < (w.condition.max ?? Infinity) && keys(w.combo, combo) >= most) [best, most] = [w, keys(w.combo, combo)];
+      return text(best) !== text(there(combo, px).says);
+    };
+    if (edges.some((px) => fulls.some((c) => lost(c, px)))) {
+      const via = ranges.find((r) => r.via !== t.path)?.via ?? t.path;
+      const at = edges.flatMap((px, i) =>
+        fulls.map((combo): WhenValue => {
+          const { override, says } = there(combo, px);
+          return { condition: window(px, px > 0 && own.length === 0 ? Infinity : (edges[i + 1] ?? Infinity)), ...(fulls.length > 1 && { combo }), ...says, ...(override?.condition.at === undefined && { via }) };
+        }),
+      );
+      when.splice(0, when.length, ...when.filter((w) => w.condition.kind !== "at"), ...at);
+    }
   }
-  const form = t.form ?? { css: "resolved" as const, values: "resolved" as const };
+  return entryWith(t, shaped(t, t.computed, css, root), modes, when);
+}
+/** A token's entry with its value, or the value of an entry of its own under modes (`o`). */
+function entryWith(t: Token, value: EntryValue | undefined, modes: readonly ModeValue[], when: readonly WhenValue[], o?: Override): ValueEntry {
+  const expr = o?.value ?? t.value;
+  const form = o?.form ?? t.form;
   return {
     path: t.path,
     kind: t.kind,
-    ...valueProp(shaped(t, t.computed, css, root)),
+    ...valueProp(value),
     modes,
     when,
-    ...(t.value.kind === "ref" && { alias: t.value.path }),
-    ...(carried(t.value, shaped(t, t.computed, css, root)) && { derivation: t.value }),
-    print: form.css,
-    ...(form.fields !== undefined && { fields: form.fields }),
+    ...(expr.kind === "ref" && { alias: expr.path }),
+    ...(carried(expr, value) && { derivation: expr }),
+    print: form?.css ?? "resolved",
+    ...(form?.fields !== undefined && { fields: form.fields }),
     source: t.source ?? t.path,
     ...(t.description !== undefined && { description: t.description }),
     ...(t.extensions !== undefined && { extensions: t.extensions }),
@@ -295,23 +312,7 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
       const known = memo.get(key);
       if (known !== undefined) return known;
       const { override } = pickOverride(t, (k) => modes[k] ?? defaultOf(m.context, k));
-      const expr = override?.value ?? t.value;
-      const form = override?.form ?? t.form ?? { css: "resolved" as const, values: "resolved" as const };
-      const value = shaped(t, readerOf(m)(path, modes), css, m.context.rootSize);
-      const entry: ValueEntry = {
-        path: t.path,
-        kind: t.kind,
-        ...valueProp(value),
-        modes: [],
-        when: [],
-        ...(expr.kind === "ref" && { alias: expr.path }),
-        ...(carried(expr, value) && { derivation: expr }),
-        print: form.css,
-        ...(form.fields !== undefined && { fields: form.fields }),
-        source: t.source ?? t.path,
-        ...(t.description !== undefined && { description: t.description }),
-        ...(t.extensions !== undefined && { extensions: t.extensions }),
-      };
+      const entry = entryWith(t, shaped(t, readerOf(m)(path, modes), css, m.context.rootSize), [], [], override);
       memo.set(key, entry);
       return entry;
     },
