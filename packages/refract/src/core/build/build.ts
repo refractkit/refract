@@ -31,7 +31,7 @@ import type { RefractConfig } from "../config/types.js";
 import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
-import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, NOT_YET_MIXIN_CLASSES, whenOf } from "../messages/not-yet.js";
+import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, whenOf } from "../messages/not-yet.js";
 import type { NotYet } from "../messages/not-yet.js";
 import { buildContext } from "../model/context.js";
 import { checkMemberSpelling } from "../model/state-spelling.js";
@@ -70,6 +70,7 @@ import { catalogueData } from "../catalogue-data.js";
 import { tokenValues } from "../names/css-text.js";
 import { utilityNames } from "../names/utility.js";
 import { prefixesOf, printableNames, stackReader, utilityRules } from "../model/utilities.js";
+import { landed, mixinRules } from "../model/mixin-classes.js";
 import { keepOf, usedClasses } from "./utilities.js";
 import type { ScanText, ThemeUtilities } from "./utilities.js";
 import { checkUtilityPrefixes, conditionPrefix, PREFIX_ENV, prefixNamespace } from "../names/prefixes.js";
@@ -1018,7 +1019,6 @@ const rulesStage: StageFn = (s) => {
     for (const c of overrides.clashes) found.push(msg("name.clash", u === true ? "utilities" : `utilities.${c.family}`, c.problem, "rename the token, or leave it out of its family with exclude"));
     // the condition prefixes share one namespace (ADR 0007 decision 4, ADR 0012 decision 2)
     for (const p of checkUtilityPrefixes(u, s.context!)) found.push(msg(p.code, p.path, p.problem, p.fix));
-    if (isPlain(u) && u["mixins"] !== undefined) found.push(notYetKey(NOT_YET_MIXIN_CLASSES, "utilities.mixins"));
   }
   // one warning per preset: its states and members are not in the context's vocabulary yet, so a rule that reads one is not printed (Q949)
   if (isPlain(t["presets"]))
@@ -1065,7 +1065,12 @@ const rulesStage: StageFn = (s) => {
   emit(s, statePaint(s.composed, s.context));
   // a moded part declaration becomes a generated variable on its carrier rule (T5.S8, ADR 0003 decision 5)
   const varied = varyingRules(ordered.rules, s.context);
-  emit(s, varied.messages);
+  const mixins = isPlain(u) && u["mixins"] ? mixinRules(t, named!.names, s.entries, s.composed, s.context, s.config?.prefix ?? "") : undefined;
+  emit(s, mixins?.messages ?? []);
+  // a mixin's `mode` condition prints on its class: only a part or an element that uses the mixin goes without
+  const onParts = landed(s.composed);
+  const elements = JSON.stringify(t["globals"] ?? "").includes(".mixins.");
+  emit(s, varied.messages.filter((m) => m.code !== NOT_YET_CODE || elements || onParts.has(m.path) || !mixins?.from.has(m.path)));
   // the global elements (T5.S9): lowered like a part, ordered like a mixin
   const globals0 = lowerGlobals(t, s.tokens!);
   const globalUnits = withUnits(globals0.entries, numberEnv);
@@ -1125,7 +1130,7 @@ const rulesStage: StageFn = (s) => {
     const context = s.context;
     const prefix = s.config?.prefix ?? "";
     const lead = prefix === "" ? "" : `${prefix}-`;
-    const rules: ThemeUtilities["rules"] = (stacks) => utilityRules(u, names, catalogue, context, prefix, stacks);
+    const rules: ThemeUtilities["rules"] = (stacks) => utilityRules(u, names, catalogue, context, prefix, stacks, mixins?.layers);
     const read = stackReader(u, names, catalogue, context);
     utility = rules([]);
     const list = isPlain(u) && Array.isArray(u["keep"]) ? (u["keep"] as string[]) : [];
@@ -1287,8 +1292,10 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       }
       const result = await runInstance(s, adapter, instance, theme, config, at, trim, classes?.noneIn === undefined ? classes?.rules : undefined);
       if (classes !== undefined && result.files !== undefined) {
-        const kept = classes.rules.filter((r) => r.owner.kind === "utility").length;
-        const total = (s.scanned ?? s.model!.rules).filter((r) => r.owner.kind === "utility").length;
+        // a mixin's class has several rules
+        const count = (rules: readonly Rule[]): number => new Set(rules.flatMap((r) => r.owner.kind === "utility" ? [r.owner.name] : [])).size;
+        const kept = count(classes.rules);
+        const total = count(s.scanned ?? s.model!.rules);
         classReports[i] = { instance: instance.name, kept, total, ...(classes.noneIn !== undefined && { noneIn: classes.noneIn }) };
       }
       if (trim !== undefined && result.files !== undefined) {

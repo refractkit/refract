@@ -924,6 +924,9 @@ export function composeEntries(entries: readonly Entry[], raw: Dict, context: Co
   return { composed, messages };
 }
 
+/** The classes a component prints, without the theme prefix: its own and each part's, with the path that makes it. */
+export const componentClasses = (name: string, c: Dict): [string, string][] => [[kebab(name), sub("components", name)], ...(isPlain(c["parts"]) ? Object.keys(c["parts"] as Dict).filter((k) => k !== "root").map((k): [string, string] => [`${kebab(name)}-${kebab(k)}`, sub("components", name, "parts", k)]) : [])];
+
 /** Two names that print one attribute: `data-<component>-<axis>` twice, or a mode's `data-<mode>` on one of them. `name.clash`, at the later name. */
 export function checkComponentNames(raw: Dict, context: Context): Message[] {
   const out: Message[] = [];
@@ -936,8 +939,7 @@ export function checkComponentNames(raw: Dict, context: Context): Message[] {
     if (name === "mixins" || !isPlain(c)) continue;
     // `g` is the segment of a global element's mode variable (`--_<prefix>-g-<hash>-<property>`, C39)
     if (name === "g") out.push(msg("name.reserved", sub("components", name), "the component name g is reserved: a global element's mode variable is --_<prefix>-g-<hash>-<property>, which a part of g would meet", "name the component something else"));
-    const classes: [string, string][] = [[kebab(name), sub("components", name)], ...(isPlain(c["parts"]) ? Object.keys(c["parts"] as Dict).filter((k) => k !== "root").map((k): [string, string] => [`${kebab(name)}-${kebab(k)}`, sub("components", name, "parts", k)]) : [])];
-    for (const [cls, path] of classes) {
+    for (const [cls, path] of componentClasses(name, c)) {
       const hit = anchors.get(cls);
       if (hit !== undefined) out.push(msg("name.clash", path, `the class of ${path} is .<prefix>-${cls}, which is also the anchor class of the container ${hit} (containers.${hit})`, "rename the component or part, or the container"));
     }

@@ -99,11 +99,13 @@ export const conditionsTheme = {
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** The suite's own fixtures: the golden (with its island), the moded part rule, the conditioned `sets` as a brand mode and as an island. The island's `sets` is the parent's inside it (a known gap: an island prints no component rules). */
-/** A part with a value in every band and under a visitor's setting, and a utility class for each: the class wins in its own band and loses to the part's later ones. */
+/** A part with a value in every band and under a visitor's setting, and a utility class for each: the class wins in its own band and loses to the part's later ones. The mixin's class has a rule in three layers. */
 export const utilitiesTheme = {
   format: 2,
   layout: { spacing: { u: 10 } },
   components: {
+    // values near the classes' own: one that shrinks the button much on hover takes it from under the pointer
+    mixins: { box: { css: { paddingLeft: "11px", paddingRight: "11px" }, states: { hover: { css: { paddingLeft: "12px" } } }, when: [{ if: { env: ["reduced-motion"] }, css: { paddingLeft: "15px" } }] } },
     b: {
       parts: {
         root: {
@@ -116,7 +118,7 @@ export const utilitiesTheme = {
       },
     },
   },
-  utilities: { spacing: { include: { properties: ["paddingLeft", "paddingRight"] }, states: ["hover", "pressed", "disabled"], env: ["reduced-motion"] } },
+  utilities: { spacing: { include: { properties: ["paddingLeft", "paddingRight"] }, states: ["hover", "pressed", "disabled"], env: ["reduced-motion"] }, mixins: ["components.mixins.box"] },
 };
 
 export async function layersFixtures(): Promise<LayersFixture[]> {

@@ -285,7 +285,7 @@ describe("2b. ties of the other shorthands, and the merge of the conditions", ()
 });
 
 describe("3. what is built and what is not yet", () => {
-  it("utilities gives no build.not-yet, mode and group- prefixes and keep included; mixins warns at its key", async () => {
+  it("utilities gives no build.not-yet, mode and group- prefixes, keep and mixins included", async () => {
     const r = await build(
       {
         breakpoints: { md: 768 },
@@ -297,7 +297,7 @@ describe("3. what is built and what is not yet", () => {
       NONE,
     );
     expect(errors(r)).toEqual([]);
-    expect(notYet(r)).toEqual(["utilities.mixins"]);
+    expect(notYet(r)).toEqual([]);
     const u = byName(r.model);
     expect(u("hover:bg-ink").band).toBe("interactive");
     expect(u("md:p-md").condition).toEqual({ at: { min: "md" } });
@@ -448,7 +448,7 @@ describe("4b. mode and group- prefixes", () => {
 
 // ---- the utilities steps of the examples: the bundled copies always, and the reference corpus (read-only, in the notes repo) when it is there
 describe("5. the utilities steps of the examples", () => {
-  type Want = { has?: Record<string, [Rule["band"], R]>; not?: string[]; notYet?: string[] };
+  type Want = { has?: Record<string, [Rule["band"], R]>; not?: string[] };
   const WANT: Record<string, Want> = {
     "01-starter-set.ts:default": { has: { "p-md": ["base", {}], "m-auto": ["base", {}], "bg-brand-600": ["base", {}], "border-ink": ["base", {}], "hover:bg-brand-600": ["interactive", { state: { all: ["hover"] } }], "focus-visible:text-ink": ["interactive", { state: { all: ["focusVisible"] } }] }, not: ["fill-ink", "accent-ink", "outline-ink", "hover:p-md"] },
     "02-one-family.ts:default": { has: { "rounded-md": ["base", {}], "rounded-tl-sm": ["base", {}] } },
@@ -462,11 +462,11 @@ describe("5. the utilities steps of the examples", () => {
     "10-modes.ts:default": { has: { "bg-ink": ["base", {}], "p-md": ["base", {}], "dark:bg-surface": ["base", { mode: { theme: "dark" } }], "dark:text-ink": ["base", { mode: { theme: "dark" } }], "sm:p-lg": ["base", { mode: { size: "sm" } }], "size=md:p-xs": ["base", { mode: { size: "md" } }], "size=md:px-lg": ["base", { mode: { size: "md" } }] }, not: ["light:bg-ink", "lg:p-md"] },
     "11-include-and-exclude.ts:default": { has: { "bg-brand-600": ["base", {}], "p-sm": ["base", {}], "text-sm": ["base", {}], "rounded-md": ["base", {}] }, not: ["bg-muted", "border-ink", "p-xs", "m-md", "text-lg", "rounded-lg"] },
     "12-stacked-prefixes-and-keep.ts:default": { has: { "md:bg-brand-600": ["base", { at: { min: "md" } }], "hover:bg-brand-600": ["interactive", { state: { all: ["hover"] } }], "p-lg": ["base", {}], "md:hover:bg-brand-600": ["interactive", { state: { all: ["hover"] }, at: { min: "md" } }] } },
-    "13-mixins-as-classes.ts:default": { notYet: ["utilities.mixins"] },
+    "13-mixins-as-classes.ts:default": { has: { "colors-control": ["base", {}], "borders-focus-ring": ["base", {}] }, not: ["bg-ink"] },
     "14-brands-and-child-themes.ts:default": { has: { "focus-visible:bg-ink": ["interactive", { state: { all: ["focusVisible"] } }], "rounded-md": ["base", {}] }, not: ["md:p-md", "text-md"] },
     "14-brands-and-child-themes.ts:child": { has: { "md:p-md": ["base", { at: { min: "md" } }], "text-md": ["base", {}], "hover:bg-ink": ["interactive", { state: { all: ["hover"] } }] }, not: ["rounded-md", "focus-visible:bg-ink"] },
-    "15-beast-mode.ts:default": { has: { "pressed:bg-ink": ["selected", { state: { all: ["pressed"] } }], "@card/md:gap-md": ["base", { container: { card: { min: "md" } } }], "lg:p-md": ["base", { at: { min: "lg" } }], "dark:bg-ink": ["base", { mode: { theme: "dark" } }], "size=sm:p-md": ["base", { mode: { size: "sm" } }], "group-hover:bg-ink": ["interactive", { within: { part: "group", state: { all: ["hover"] } } }] }, not: ["p-xs", "bg-white", "lg:bg-ink"], notYet: ["utilities.mixins"] },
-    "15-beast-mode.ts:child": { has: { "lg:bg-ink": ["base", { at: { min: "lg" } }], "hover:shadow-md": ["interactive", { state: { all: ["hover"] } }] }, not: ["md:bg-ink"], notYet: ["utilities.mixins"] },
+    "15-beast-mode.ts:default": { has: { "colors-control": ["base", {}], "borders-focus-ring": ["base", {}], "pressed:bg-ink": ["selected", { state: { all: ["pressed"] } }], "@card/md:gap-md": ["base", { container: { card: { min: "md" } } }], "lg:p-md": ["base", { at: { min: "lg" } }], "dark:bg-ink": ["base", { mode: { theme: "dark" } }], "size=sm:p-md": ["base", { mode: { size: "sm" } }], "group-hover:bg-ink": ["interactive", { within: { part: "group", state: { all: ["hover"] } } }] }, not: ["p-xs", "bg-white", "lg:bg-ink"] },
+    "15-beast-mode.ts:child": { has: { "colors-control": ["base", {}], "borders-focus-ring": ["base", {}], "lg:bg-ink": ["base", { at: { min: "lg" } }], "hover:shadow-md": ["interactive", { state: { all: ["hover"] } }] }, not: ["md:bg-ink"] },
   };
   const bundled = fileURLToPath(new URL("./fixtures/utilities", import.meta.url));
   const corpus = [process.env["REFRACT_EXAMPLES_DIR"], fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url)), fileURLToPath(new URL("../../../../scratch/subsystem-examples", import.meta.url))].find((c) => c !== undefined && existsSync(join(c, "utilities")));
@@ -480,7 +480,7 @@ describe("5. the utilities steps of the examples", () => {
         const r = await build(structuredClone(t), NONE);
         expect(errors(r), at).toEqual([]);
         const want = WANT[at] ?? {};
-        expect(notYet(r).sort(), at).toEqual(want.notYet ?? []);
+        expect(notYet(r), at).toEqual([]);
         const rules = new Map(utilityRules(r.model).map((x) => [x.owner.name!, x] as const));
         for (const [n, [band, condition]] of Object.entries(want.has ?? {})) expect([rules.get(`df-${n}`)?.band, rules.get(`df-${n}`)?.condition], `${at} ${n}`).toEqual([band, condition]);
         for (const n of want.not ?? []) expect(rules.has(`df-${n}`), `${at} ${n}`).toBe(false);

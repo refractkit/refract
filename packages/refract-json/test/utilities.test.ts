@@ -47,12 +47,26 @@ describe("utility rules in theme.json", () => {
     expect(validateSchema(schema, wrong).length).toBeGreaterThan(0);
   });
 
-  it.each(["07-attribute-and-group-forms", "10-modes", "12-stacked-prefixes-and-keep", "14-brands-and-child-themes"])("the example %s validates, and says nothing of prefixes that are not built", async (name) => {
+  it("a mixin's class has all its rules, under utilities.mixins, and validates", async () => {
+    const mixins = { control: { css: { color: { ref: "colors.ink" } }, states: { hover: { css: { color: "red" } } }, when: [{ if: { within: { part: "card.root", state: "hover" } }, css: { color: "blue" } }] } };
+    const { r, doc } = await run({ colors: { ink: "#0e1117", mixins }, components: { card: { css: { color: "red" } } }, utilities: { mixins: ["colors.mixins.control"] } });
+    expect(r.messages.filter((m) => m.level !== "note")).toEqual([]);
+    expect(validateSchema(schema, doc)).toEqual([]);
+    const { kind, rules } = doc["rules"]["utilities.mixins"] as R;
+    expect(kind).toBe("utility");
+    expect((rules as R[]).map((x) => [x["name"], x["selector"], x["band"], x["condition"] ?? {}])).toEqual([
+      ["df-colors-control", ".df-colors-control", "base", {}],
+      ["df-colors-control", ".df-colors-control", "interactive", { state: { all: ["hover"] } }],
+      ["df-colors-control", ".df-colors-control", "interactive", { within: { part: "card.root", state: { all: ["hover"] } } }],
+    ]);
+  });
+
+  it.each(["07-attribute-and-group-forms", "10-modes", "12-stacked-prefixes-and-keep", "13-mixins-as-classes", "14-brands-and-child-themes", "15-beast-mode"])("the example %s validates, and says nothing of prefixes that are not built", async (name) => {
     const mod = (await import(new URL(`../../refract/test/fixtures/utilities/${name}.ts`, import.meta.url).href)) as Record<string, R>;
     for (const theme of Object.values(mod)) {
       const { r, doc } = await run(structuredClone(theme));
       expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
-      expect(r.messages.filter((m) => m.code === "build.not-yet" && m.path !== "utilities.keep")).toEqual([]);
+      expect(r.messages.filter((m) => m.code === "build.not-yet")).toEqual([]);
       expect(validateSchema(schema, doc)).toEqual([]);
     }
   });

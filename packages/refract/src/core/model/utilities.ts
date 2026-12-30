@@ -18,6 +18,7 @@ import { cssExpr } from "./tokens.js";
 import { BANDS, GROUP_PART } from "./types.js";
 import type { Condition, Context, Declaration, Expr, Rule, Token } from "./types.js";
 import type { Catalogue } from "../catalogue.js";
+import type { Unranked } from "./mixin-classes.js";
 import { readProblems } from "./validate-refs.js";
 
 type Dict = Record<string, unknown>;
@@ -243,12 +244,12 @@ export function stackReader(utilities: unknown, names: readonly UtilityNameEntry
 /**
  * The utility rules of a theme's `utilities` (`true` or family → `true` | settings): `names` is `utilityNames`' list (the value names each family prints); every name becomes one rule
  * plain and one per prefix its family lists, and each of `stacks` one more. Ordered as `Owner.kind: "utility"` says: the parts' key tuple (a tier per tuple); inside a tier one condition after the other (its
- * refinements, then `conditionRank`); inside one condition shorthand before longhand, then the name.
+ * refinements, then `conditionRank`); inside one condition shorthand before longhand, then the name. `mixins`: the listed mixins' rules per layer, each before the families' classes of its layer.
  */
-export function utilityRules(utilities: unknown, names: readonly UtilityNameEntry[], catalogue: CatalogueData, context: Context, prefix: string, stacks: readonly Stack[] = []): Rule[] {
+export function utilityRules(utilities: unknown, names: readonly UtilityNameEntry[], catalogue: CatalogueData, context: Context, prefix: string, stacks: readonly Stack[] = [], mixins: readonly Unranked[][] = []): Rule[] {
   const ns = prefixNamespace(context);
   const o = orderContextOf(context);
-  interface U extends Ranked { rule: Omit<Rule, "order" | "tier"> }
+  interface U extends Ranked { rule: Unranked }
   interface B extends Bucket<U> { id: string; condition: Condition; tuple: readonly number[]; rank: readonly number[] }
   const buckets = new Map<string, B>();
   const bucketOf = (condition: Condition, parts: readonly Condition[]): B => {
@@ -279,14 +280,20 @@ export function utilityRules(utilities: unknown, names: readonly UtilityNameEntr
   for (const x of stacks) add(bucketOf(x.condition, x.parts.map((p) => p.condition)), x.family, x.entry, x.prefix, x.parts[0]!.source);
   const rules: Rule[] = [];
   let tier = 0;
+  let layer = 0;
+  const mixinsTo = (last: number): void => {
+    for (; layer <= last; layer++) for (const r of mixins[layer] ?? []) rules.push({ ...r, order: rules.length, tier: tier++ });
+  };
   const cmp = (a: B, b: B): number => a.tuple.reduce((d, x, i) => d || x - b.tuple[i]!, 0);
   const sorted = [...buckets.values()].sort(cmp);
   while (sorted.length > 0) {
+    mixinsTo(sorted[0]!.tuple[0] ? 4 : sorted[0]!.tuple[1]!);
     // the conditions of one key tuple: one tier, taken by rank and key text; a refinement that says otherwise wins (`lg` after `md`)
     const same = sorted.splice(0, sorted.filter((b) => cmp(b, sorted[0]!) === 0).length).sort((a, b) => cmpRank(a.rank, b.rank) || (a.id < b.id ? -1 : 1));
     for (const b of same) b.before = same.filter((x) => x !== b && refine(b.condition, x.condition, "utilities", o).result > 0);
     for (const u of mergeBuckets<U>(same)) rules.push({ ...u.rule, order: rules.length, tier });
     tier++;
   }
+  mixinsTo(4);
   return rules;
 }

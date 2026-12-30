@@ -142,6 +142,7 @@ A fixture is `{ name, theme, islands?, parts?, known? }`. `known` lists divergen
 In a theme with `utilities` a part is also read with one utility class on it. A printer must put each class in its band's layer, `refract.<band>.utilities`, and a class under `reduced-motion:`, `forced-colors:` or `more-contrast:` in `refract.env.utilities`. So a class wins over the part's rules of its own band and lower, loses to the part's rules of a later band, and a setting's class wins over all of them. A failure names the class, its band and layer, and the rule of the part it must beat or lose to.
 
 - One class is read per condition made of states or a visitor's setting; where the part has rules under a setting, a second one on a property none of them sets. A class under another condition (a width, a container, a mode, `data-`) is counted as skipped.
+- A mixin's class (`utilities.mixins`) has several rules, one per condition. It is read whole, once for each of its conditions, and a later rule of the class wins over an earlier one. One with a condition the pages do not set up is counted as skipped.
 - The class is one whose property the part sets, with a value the part does not spell for it, so a wrong layer shows. A part with no such class is counted as skipped.
 - Inside an island the root's classes are read. A class only the island's theme has is not: an island's file prints no utility classes.
 - An adapter with `capabilities.utilities: false`, or an instance that skips `utilities`, is not read with any, and the report says so.

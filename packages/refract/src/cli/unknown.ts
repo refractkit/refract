@@ -253,6 +253,8 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
       if (e !== undefined) for (const p of parts) listed.get(e.entry.family)!.add(p);
     }
   });
+  /** The classes of the mixins the themes list: what is made and is no family's. */
+  const mixins = [...bare].filter((x) => !x.includes(":") && !byValue.has(x));
   let prefixes: Map<string, readonly [key: string, word: string]> | undefined;
   const all = new Map<number, Map<string, Entry>>();
   const every = (i: number): Map<string, Entry> => all.get(i) ?? all.set(i, new Map(themes[i]!.facts.all().map((e) => [e.value, e]))).get(i)!;
@@ -322,7 +324,7 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     const head = [...heads].find((h) => value.startsWith(h));
     if (built) {
       // silent when a whole class with the same start is written somewhere, kept, or defined by the files
-      if (lead === "" || !name.endsWith("-") || head === undefined || !pres.every((p) => single(p) !== undefined)) return undefined;
+      if (lead === "" || !name.endsWith("-") || (head === undefined && !mixins.some((m) => m.startsWith(name))) || !pres.every((p) => single(p) !== undefined)) return undefined;
       const example = classes
         .filter((c) => c.x.startsWith(name))
         .map((c) => c.x)
@@ -336,6 +338,7 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     // another state or selector after a class (`x-p-lg:hover`) is that class
     if (pres.length > 0 && bare.has(name.slice(0, name.lastIndexOf(":")))) return undefined;
     const known = pres.every((p) => single(p) !== undefined);
+    if (known && pres.length > 0 && mixins.includes(value)) return `a mixin class takes no prefix: write ${q(lead + value)}, or put the condition in the mixin`;
     const lower = name.toLowerCase();
     if (lead === "") {
       // beside any other library: only a typo of a token's name, of four letters or more
@@ -382,9 +385,11 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     // a typo in the value, or (under a prefix that is none) in the prefixes
     const found = classes.filter(({ x, pre, v }) => (known ? pre === under && oneEdit(value, v) && !apart(value, v) && typo(value, v) : v === value && oneEdit(name, x))).map((c) => c.x);
     if (found.length > 0) return write(...found.sort(bySize));
-    if (known && head !== undefined && !bare.has(value)) {
-      const rest = value.slice(head.length);
-      if (STEP.test(rest) || NUMBER.test(rest)) return "no token or keyword has that name: write a class of the theme (refract check --list=utilities lists them)";
+    const group = value.slice(0, value.lastIndexOf("-") + 1);
+    const start = head ?? (group !== "" && mixins.some((m) => m.startsWith(group)) ? group : undefined);
+    if (known && start !== undefined && !bare.has(value)) {
+      const rest = value.slice(start.length);
+      if (STEP.test(rest) || NUMBER.test(rest)) return `no ${head === undefined ? "listed mixin" : "token or keyword"} has that name: write a class of the theme (refract check --list=utilities lists them)`;
     }
     return undefined;
   };

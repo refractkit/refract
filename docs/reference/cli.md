@@ -89,7 +89,7 @@ a `cli.usage` error that names the package. An unknown command names the package
 <a id="rule-cli-not-yet"></a>
 Not in 0.2.0: the commands `lint`, `diff`, `names`, `add`, `requires`, `skills` and `serve`, the MCP server, `init
 --from` and `init --commit`, the adapters `scss`, `styled-components`, `react-native`, `swift` and `kotlin`, and the
-theme and config keys `utilities.mixins`, `utilities.keep`, `presets`, `fluid`, `root: ":host"`, the `shadow` option, `budget.classAtoms`,
+theme and config keys `presets`, `fluid`, `root: ":host"`, the `shadow` option, `budget.classAtoms`,
 `sourceMap` and `strategy: "atomic"` ([the values of these keys](values.md#values-strategy)). A key not built yet is skipped with a warning that names it
 ([`--strict`](#rule-check-strict) makes that warning an error). A command in that list is a usage error (exit 2) that says
 "`refract lint` is not in 0.2.1: it arrives in a later release of `@refractkit/tools`" (it names the version that runs); no package runs it yet, so there is nothing to install. When `@refractkit/tools` is installed, the message says so instead ("`@refractkit/tools 0.2.0` is installed; `refract lint` is not in it yet (a later release brings it)"). The adapter option `values: "baked"` ([its word](values.md#values-adapters-values)) is the exception to the skipped-with-a-warning rule: it fails its instance with `adapter.not-yet` and the build exits 1 (remove the option).

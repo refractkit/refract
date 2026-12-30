@@ -213,7 +213,7 @@ function utilityRows(text: string, b: Block, of: ReadonlyMap<string, Rule>, u: U
   const name = b.head.match(CLASS)?.find((x) => of.has(x));
   if (name === undefined) return;
   const rule = of.get(name)!;
-  const kind = Object.keys(rule.condition)[0] === undefined ? "plain" : "prefixed";
+  const kind = Object.keys(rule.condition)[0] === undefined || rule.owner.path === "utilities.mixins" ? "plain" : "prefixed";
   // one character is one byte in an ASCII sheet: a theme has thousands of these rules
   const row = (u.families[rule.owner.path.slice("utilities.".length)] ??= split())[kind];
   const raw = bytes(text.slice(b.start, b.end)).length;

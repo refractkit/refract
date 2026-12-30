@@ -161,9 +161,10 @@ describe("utilities and the instance's options", () => {
     expect(sheet).toBe((await run(PLAIN)).sheet);
   });
 
-  it("mixins still warns; an empty keep is no keep: every class prints", async () => {
-    const { r } = await run({ ...PLAIN, utilities: { spacing: true, mixins: [], keep: [] } });
-    expect(r.messages.filter((m) => m.code === "build.not-yet").map((m) => m.path)).toEqual(["utilities.mixins"]);
+  it("an empty list of mixins prints none; an empty keep is no keep: every class prints", async () => {
+    const { r, sheet } = await run({ ...PLAIN, utilities: { spacing: true, mixins: [], keep: [] } });
+    expect(r.messages.filter((m) => m.level !== "note")).toEqual([]);
+    expect(sheet).toBe((await run({ ...PLAIN, utilities: { spacing: true } })).sheet);
     expect(r.summary!.classes).toBeUndefined();
   });
 
@@ -176,6 +177,120 @@ describe("utilities and the instance's options", () => {
     expect(used).not.toContain("--df-color-spare");
     const skipped = await app({ skip: ["utilities"] });
     expect(skipped).not.toContain("--df-color-ink");
+  });
+});
+
+/** The utility layers of a sheet, each by its name. */
+const layersOf = (sheet: string): Record<string, string> => {
+  const out: Record<string, string> = {};
+  postcss.parse(sheet).walkAtRules("layer", (a) => { if (a.nodes !== undefined && a.params.endsWith(".utilities")) out[a.params.slice("refract.".length)] = a.nodes.map(String).join(" ").trim().replace(/\s+/g, " "); });
+  return out;
+};
+
+describe("a mixin as a class", () => {
+  const RICH: R = {
+    breakpoints: { md: 768 },
+    colors: {
+      ink: ["#111111", "#eeeeee"], red: "#ff0000",
+      mixins: {
+        base: { css: { color: ref("colors.ink") }, when: [{ if: { mode: { theme: "dark" } }, css: { color: ref("colors.red") } }] },
+        control: {
+          use: ["colors.mixins.base"],
+          css: { background: ref("colors.ink") },
+          states: { hover: { css: { background: ref("colors.red") } }, disabled: { css: { opacity: 0.5 } } },
+          at: { md: { css: { padding: "4px" } } },
+          when: [{ if: { env: ["reduced-motion"] }, css: { transition: "none" } }, { if: { within: { part: "card.root", state: "hover" } }, css: { color: "blue" } }],
+          pseudo: { before: { css: { content: '""' } } },
+        },
+      },
+    },
+    components: { mixins: { box: { vars: { line: "2px" }, css: { borderWidth: { local: "line" } } } }, card: { css: { color: "red" } } },
+  };
+
+  it("prints the whole mixin, each rule in its band's utilities layer: css, use, states, a width, conditions, a pseudo-element, a mode, a named part, variables", async () => {
+    const { r, sheet } = await run({ ...RICH, utilities: { mixins: ["components.mixins.box", "colors.mixins.control"] } });
+    expect(r.messages.filter((m) => m.level !== "note")).toEqual([]);
+    const dark = '[data-df-theme="dark"]';
+    expect(layersOf(sheet)).toEqual({
+      "base.utilities": [
+        ".df-colors-control { color: var(--df-color-ink); background: var(--df-color-ink); }",
+        "@media (width >= 768px) { .df-colors-control { padding: 4px; } }",
+        `.df-colors-control:where(${dark}, ${dark} *) { color: var(--df-color-red); }`,
+        "@media (prefers-color-scheme: dark) { .df-colors-control:where(:root:not(:where([data-df-theme])), :root:not(:where([data-df-theme])) *) { color: var(--df-color-red); } }",
+        '.df-colors-control::before { content: ""; }',
+        ".df-components-box { border-width: var(--df-components-mixins-box-line); --df-components-mixins-box-line: 2px; }",
+      ].join(" "),
+      "interactive.utilities": '@media (hover: hover) { .df-colors-control:where(:hover:not(:disabled, [disabled], [aria-disabled="true"])) { background: var(--df-color-red); } :where(.df-card:hover) .df-colors-control { color: blue; } }',
+      "invalid-disabled.utilities": '.df-colors-control:where(:disabled, [disabled], [aria-disabled="true"]) { opacity: 0.5; }',
+      "env.utilities": "@media (prefers-reduced-motion: reduce) { .df-colors-control { transition: none; } }",
+    });
+  });
+
+  it("prints what a part that uses the mixin prints, rule for rule and in the same order, under every kind of condition but a mode", async () => {
+    const set = (padding: string): R => ({ css: { padding } });
+    const mix = {
+      ...set("1px"),
+      states: { hover: set("2px"), focusVisible: set("3px"), checked: set("4px"), invalid: set("5px") },
+      at: { md: set("6px"), lg: set("7px") },
+      when: [
+        { if: { container: { card: "md" } }, css: { width: "8px" } },
+        { if: { env: ["print"] }, css: { height: "9px" } },
+        { if: { env: [{ dir: "rtl" }] }, css: { top: "10px" } },
+        { if: { env: ["forced-colors"] }, css: { left: "11px" } },
+        { if: { aria: "busy" }, css: { right: "12px" } },
+        { if: { data: { side: "top" } }, css: { bottom: "13px" } },
+        { if: { state: { any: ["hover", "focusVisible"] } }, css: { margin: "1px" } },
+        { if: { at: "md", state: "hover" }, css: { margin: "2px" } },
+        { if: { within: { part: "card.root", state: "pressed" } }, css: { margin: "3px" } },
+      ],
+      pseudo: { after: { css: { content: '""' }, when: [{ if: { state: "hover" }, css: { content: '"x"' } }] } },
+    };
+    const theme = { breakpoints: { md: 768, lg: 1024 }, containers: { card: { sizes: { md: 440 } } }, components: { mixins: { all: mix }, card: { css: { color: "red" } }, zed: { use: ["components.mixins.all"] } }, utilities: { mixins: ["components.mixins.all"] } };
+    const { r, sheet } = await run(theme);
+    expect(r.messages.filter((m) => m.level !== "note")).toEqual([]);
+    const rules = (layer: string, cls: string): string[] => {
+      const out: string[] = [];
+      postcss.parse(sheet).walkRules((x) => {
+        const at: string[] = [];
+        for (let p = x.parent as postcss.AtRule | undefined; p?.type === "atrule"; p = p.parent as postcss.AtRule | undefined) at.unshift(`${p.name} ${p.params}`);
+        if (at[0]?.endsWith(layer) === true && x.selector.includes(cls)) out.push([...at.map((a) => a.replace(layer, "")), x.selector.replaceAll(cls, ".it"), x.nodes.map(String).join(";")].join(" | "));
+      });
+      return out;
+    };
+    const part = rules(".parts", ".df-zed");
+    expect(part.length).toBeGreaterThan(14);
+    // a pseudo-element's box and the element's never meet, so each is compared in its own order
+    const boxes = (x: string[]): string[][] => [x.filter((r) => !r.includes("::")), x.filter((r) => r.includes("::"))];
+    expect(boxes(rules(".utilities", ".df-components-all"))).toEqual(boxes(part));
+  });
+
+  it("the read of a named part marks no group, beside a group- class that does", async () => {
+    const { sheet } = await run({ ...RICH, utilities: { mixins: ["colors.mixins.control"], colors: { include: { tokens: ["colors.ink"], properties: ["bg"] }, states: ["group-hover"] } } });
+    expect(sheet).toContain(":where(.df-card:hover) .df-colors-control {");
+    expect(sheet).toContain(":where([data-df-group]:hover) .df-group-hover\\:bg-ink {");
+  });
+
+  it("a brand that changes a token the mixin reads changes the class", async () => {
+    const theme = { colors: { ink: "#111111", mixins: { control: { css: { color: ref("colors.ink") } } } }, brands: { ocean: { colors: { ink: "#0369a1" } } }, utilities: { mixins: ["colors.mixins.control"] } };
+    const { sheet } = await run(theme, [{ use: "css", tokens: "all" }]);
+    const el: El = { attrs: {}, classes: ["df-colors-control"] };
+    const colour = (root: Record<string, string>) => resolve(parseSheets(sheet.replace(/ color: /g, " --is: ")), [{ attrs: root }, el], { media: [] }).get("--is");
+    // the token's value with no brand, and the brand's under its attribute
+    const values = [...sheet.matchAll(/--df-color-ink: ([^;]+);/g)].map((x) => x[1]!);
+    expect(new Set(values).size).toBe(2);
+    expect([colour({}), colour({ "data-df-brand": "ocean" })]).toEqual([values[0], values.at(-1)]);
+  });
+
+  it("the two examples' classes", async () => {
+    const want = ".df-colors-control { color: var(--df-color-ink); background: var(--df-color-surface); border-color: var(--df-color-brand-600); } .df-borders-focus-ring { outline-style: solid; outline-width: var(--df-border-width-thick); outline-color: var(--df-color-brand-600); }";
+    for (const name of ["13-mixins-as-classes", "15-beast-mode"])
+      for (const theme of Object.values((await import(new URL(`../../refract/test/fixtures/utilities/${name}.ts`, import.meta.url).href)) as Record<string, R>)) {
+        const { r, sheet } = await run(theme, [{ use: "css", tokens: "all" }]);
+        expect(r.messages.filter((m) => m.code === "build.not-yet")).toEqual([]);
+        const base = layersOf(sheet)["base.utilities"]!;
+        expect(base.slice(0, want.length)).toBe(want);
+        if (name.startsWith("13")) expect(layersOf(sheet)).toEqual({ "base.utilities": want });
+      }
   });
 });
 

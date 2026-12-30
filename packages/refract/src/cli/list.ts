@@ -27,7 +27,7 @@
 //    as text under `at` (`container.<name>` for a container) and the modes of its cell); `mapped: [{ path, when, value, kind, sources: [] }]`. A prefix that matches nothing adds `unmatched: { prefix, nearest? }`.
 //    `kind` is the model's kind of the value (`color`, `length`, `number`, `string`, `shadow`, ...); `value` is its display text.
 //      `utilities`  (asked for by name) the utility classes the theme makes (those `utilities` lists and `keep` names): a line a family (count, `used` and `bytes` of the printed CSS when the build scanned the files), under it
-//                a line a property (values, the prefixes they stand under). The path argument is the start of a class (`p-`): those classes are listed one by one, each with its declaration.
+//                a line a property (values, the prefixes they stand under). The path argument is the start of a class (`p-`): those classes are listed one by one, each with its declaration (a mixin's class with all of the mixin's).
 //                `--json`: `utilities: [{ family, classes: [{ name, css, used? }], used?, bytes? }]`.
 // The cli reaches core only through the public entries (import-direction C34): `./query` gives `mappedTokens` and `colourHex`. A theme whose build stopped has no model and no entry here; nothing is written.
 import { byStep } from "./unknown.js";
@@ -362,11 +362,34 @@ export function listTheme(theme: string, result: BuildResult, sections: readonly
 const CLASS = /\.(?:\\.|[^\s.,:()[\\{}>+~;])+/g;
 /** A declaration's value as CSS writes it, as far as the model knows it. */
 function cssText(e: Expr, vars: ReadonlyMap<string, string>): string {
-  if (e.kind === "ref") return vars.has(e.path) ? `var(${vars.get(e.path)!})` : e.path;
+  if (e.kind === "ref" || e.kind === "local") return vars.has(e.path) ? `var(${vars.get(e.path)!})` : e.path;
   if (e.kind === "derive" && e.fn === "join") return e.args.map((x) => cssText(x, vars)).join("");
   return exprText(e);
 }
 const kebabCase = (s: string): string => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+/** A rule's condition in the words of a prefix (`md:hover`, `within(card.root:hover)`, `hover::before`). */
+function conditionWords(c: Model["rules"][number]["condition"]): string {
+  const attributes = (kind: string, m: Readonly<Record<string, string>> | undefined, bare: string): string[] => Object.entries(m ?? {}).map(([k, v]) => `${kind}-${k}${v === bare ? "" : `=${v}`}`);
+  const read = (r: Pick<typeof c, "data" | "aria" | "axis" | "state" | "has"> & { part?: string }): string[] => [
+    ...(r.part === undefined ? [] : [r.part]),
+    ...attributes("data", r.data, ""),
+    ...attributes("aria", r.aria, "true"),
+    ...Object.entries(r.axis ?? {}).map(([k, v]) => `${k}=${v}`),
+    ...(r.state?.all ?? []).map(kebabCase),
+    ...(r.state?.any === undefined ? [] : [`any(${r.state.any.map(kebabCase).join(",")})`]),
+    ...(r.state?.not ?? []).map((s) => `not(${kebabCase(s)})`),
+    ...(r.has === undefined ? [] : [`has(${read(r.has).join(":")})`]),
+  ];
+  const words = [
+    ...(c.at === undefined ? [] : [rangeText(c.at)]),
+    ...Object.entries(c.container ?? {}).map(([name, r]) => `@${name}/${rangeText(r)}`),
+    ...Object.entries(c.mode ?? {}).map(([name, v]) => (v === true ? name : `${name}=${v}`)),
+    ...read(c),
+    ...(c.env ?? []).map((e) => (typeof e === "string" ? e : e.dir)),
+    ...(c.within === undefined ? [] : [`within(${read(c.within).join(":")})`]),
+  ];
+  return `${words.join(":")}${c.pseudo === undefined ? "" : `::${c.pseudo}`}`;
+}
 /** What a class starts with (`p-`, `bg-`, `-mt-`) and the value after it, by what it sets; a keyword class with no short is its own value. */
 function headOf(name: string, property: string): [head: string, value: string] {
   const dash = name.startsWith("-") ? 1 : 0;
@@ -413,12 +436,18 @@ function utilitiesOf(model: Model, result: BuildResult, vars: ReadonlyMap<string
   const text = scan === undefined ? undefined : result.outputs[scan.instance]?.["theme.css"];
   const printed = typeof text === "string" ? new Set(text.match(CLASS) ?? []) : undefined;
   const families = new Map<string, Map<string, Model["rules"][number]>>();
+  // a mixin's class has all of the mixin's rules: the declarations on the element first, then each condition's (`hover { … }`)
+  const names = new Map([...vars, ...[...readableOf(result.files)].flatMap(([name, r]) => (r.kind === "component" && r.path !== undefined ? [[r.path, name] as const] : []))]);
+  const declared = (r: Model["rules"][number]): string => r.declarations.map((d) => `${names.get(d.property.slice(2)) ?? kebabCase(d.property)}: ${cssText(d.value, names)}`).join("; ");
+  const more = new Map<string, string>();
   for (const r of model.rules) {
     if (r.owner.kind !== "utility") continue;
     const family = r.owner.path.slice("utilities.".length) || "utilities";
-    let names = families.get(family);
-    if (names === undefined) families.set(family, (names = new Map()));
-    names.set(r.owner.name!, r);
+    let classesOf = families.get(family);
+    if (classesOf === undefined) families.set(family, (classesOf = new Map()));
+    const rule = family === "mixins" ? Object.keys(r.condition).length === 0 ? declared(r) : `${conditionWords(r.condition)} { ${declared(r)} }` : undefined;
+    if (rule !== undefined) more.set(r.owner.name!, more.has(r.owner.name!) ? `${more.get(r.owner.name!)!}; ${rule}` : rule);
+    if (!classesOf.has(r.owner.name!)) classesOf.set(r.owner.name!, r);
   }
   // a stack a file writes (`md:hover:p-sm`) is in the sheet and has no rule of the model: it is listed with the class of its value
   const known = new Set([...families.values()].flatMap((rules) => [...rules.values()].map((r) => r.owner.selector!)));
@@ -432,6 +461,12 @@ function utilitiesOf(model: Model, result: BuildResult, vars: ReadonlyMap<string
     }
   }
   return [...families].flatMap(([family, rules]) => {
+    // a mixin's line is its domain's (`colors-`), whatever the mixin sets
+    const mixins = family === "mixins";
+    const split = (value: string, r: Model["rules"][number]): [head: string, value: string] => {
+      const i = value.indexOf("-") + 1;
+      return mixins ? [value.slice(0, i), value.slice(i)] : headOf(value, r.declarations[0]!.property);
+    };
     const heads = new Map<string, Line>();
     const classes = [...rules].flatMap(([name, r]) => {
       // `df-md:p-lg`: the theme prefix, the conditions, the value
@@ -442,20 +477,20 @@ function utilitiesOf(model: Model, result: BuildResult, vars: ReadonlyMap<string
       const bare = value.startsWith("-") && filter?.startsWith("-") === false ? value.slice(1) : value;
       if (filter !== undefined && ![bare, value, name, name.slice(lead.length)].some((x) => x.startsWith(filter))) return [];
       const used = printed?.has(selector);
-      const [head, rest] = headOf(value, r.declarations[0]!.property);
+      const [head, rest] = split(value, r);
       let line = heads.get(head);
       if (line === undefined) heads.set(head, (line = { values: new Set(), also: new Set(), under: new Set(), used: 0 }));
       line.values.add(rest);
       if (parts.length > 0) line.under.add(parts.join(":"));
       if (used === true) line.used++;
-      return [{ name, css: r.declarations.map((d) => `${kebabCase(d.property)}: ${cssText(d.value, vars)}`).join("; "), ...(used !== undefined && { used }) }];
+      return [{ name, css: more.get(name) ?? declared(r), ...(used !== undefined && { used }) }];
     });
     if (classes.length === 0) return [];
     // by property, then up the scale, then by prefix
     const order = [...heads.keys()];
     const key = (name: string): [number, string, string] => {
       const parts = name.slice(lead.length).split(":");
-      const [head, rest] = headOf(parts.pop()!, rules.get(name)!.declarations[0]!.property);
+      const [head, rest] = split(parts.pop()!, rules.get(name)!);
       return [order.indexOf(head), rest, parts.join(":")];
     };
     classes.sort((a, b) => {
@@ -463,7 +498,7 @@ function utilitiesOf(model: Model, result: BuildResult, vars: ReadonlyMap<string
       const y = key(b.name);
       return x[0] - y[0] || byStep(x[1], y[1]) || x[2].localeCompare(y[2], "en");
     });
-    merge(heads);
+    if (!mixins) merge(heads);
     const size = sheet?.utilities?.families[family];
     return [{
       family,
@@ -553,7 +588,7 @@ export function listLines(lists: readonly ThemeList[], filter?: string): string[
       for (const f of l.utilities) {
         lines.push(`  ${f.family}  ${f.classes.length} class${f.classes.length === 1 ? "" : "es"}${f.used === undefined ? "" : `, ${f.used} used`}${f.bytes === undefined ? "" : `, ${(f.bytes / 1000).toFixed(1)} kB${f.used === undefined ? "" : " printed"}`}`);
         // one by one only when asked for some of them
-        if (filter !== undefined) for (const c of f.classes) lines.push(`${cut(`    ${c.name}  ${c.css}`)}${c.used === true ? "  used" : ""}`);
+        if (filter !== undefined) for (const c of f.classes) lines.push(`${f.family === "mixins" ? `    ${c.name}  ${c.css}` : cut(`    ${c.name}  ${c.css}`)}${c.used === true ? "  used" : ""}`);
         else
           for (const x of f.lines) {
             const under = x.under.length === 0 ? "" : `   under: ${fit(x.under.map((u) => [u, 1]), 50, ", ")}`;

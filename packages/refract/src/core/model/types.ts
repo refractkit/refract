@@ -379,11 +379,13 @@ export interface Owner {
    * refinements (the narrower range last). Inside a tier the classes of one condition stay together: the conditions go in the refinements' order and, where those say nothing, by the
    * kind of prefix (breakpoints before `print` before a direction; `data` before `aria`), then the theme's own order (breakpoints, containers, modes), then the condition's key text. Inside one condition shorthand goes before longhand (the more longhands a utility's properties cover, the earlier: `p-md` before `px-lg` before `pl-sm`),
    * then by `name`; later wins. An adapter whose `capabilities.utilities` is `false`, or an instance that skips `utilities`, gets no utility rules.
+   * A listed mixin's class (`utilities.mixins`) has one rule per condition the mixin writes, all of one `name` and `selector`; a condition is any a part's rule can have, a pseudo-element and a `within` of a named part (with `read`) included. In each layer these rules
+   * come before every family's, class by class in the order of the theme's mixins.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly kind: "part" | "mixin" | "global" | "structural" | "utility";
   /**
-   * `components.button` (part), `colors.mixins.solid` (mixin), `globals.elements.a` (global), `utilities.spacing` (utility: its family, `utilities: true`'s starter families included).
+   * `components.button` (part), `colors.mixins.solid` (mixin), `globals.elements.a` (global), `utilities.spacing` (utility: its family, `utilities: true`'s starter families included; `utilities.mixins` for a mixin's class).
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly path: string;

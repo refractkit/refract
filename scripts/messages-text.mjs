@@ -271,7 +271,7 @@ export const TEXT = {
   "build.token-mode-adds": ["a mode writes a child the token does not have", "add the child to the token itself first", "modeadds"],
   "build.token-pair": ["a `[light, dark]` pair has a number of values other than two", "write exactly two", "colors"],
   "build.token-width-tie": ["two width entries of a token overlap with neither inside the other", "make the ranges exclusive", "bptoken"],
-  "build.not-yet": ["a key is accepted but not built (`utilities.mixins` and `utilities.keep`, `presets`, `fluid`, shadow roots)", "remove it; the page of the key says what to use today", "anatomy"],
+  "build.not-yet": ["a key is accepted but not built (`presets`, `fluid`, shadow roots)", "remove it; the page of the key says what to use today", "anatomy"],
   "build.name-kind-revalued": ["keyframes or another kind that cannot change by mode or brand is written in a mode, a brand or `at`", "have a step read a token, and change the token", "keyframes"],
   "build.unit-small": ["a base under 4 in a rem slot prints a size below what a page can read", "write the base in px or a larger number", "typography"],
   "build.structure-max-width": ["a fixed container's `maxWidth` is a token, or a name that is both a breakpoint and a size; or a fluid container's `maxWidth` word is no breakpoint, length or keyword", "write a breakpoint name or a px width, or make the container fluid", "container"],

@@ -277,7 +277,7 @@ export default {
 
 In your markup: `class="acme-p-md acme-hover:bg-ink"`.
 
-The `refract` build of an app prints only the classes your project uses ([below](#only-what-you-use-is-printed)); a published theme prints every class the key lists, so there list only the families and prefixes its users write. For scale: the starter theme with `utilities: true` has 873 classes, and with all of them its minified `theme.css` grows from 10.5 kB (1.7 kB gzipped) to 70.2 kB (7.5 kB gzipped). After a build, the summary says what they cost and which family to cut first, as in `css utilities: 873 classes, 73.1 kB, 5.8 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)` for the starter theme, and [`diagnostics.json`](../adapters/every-build.md#rule-file-diagnostics) has the figures per family. The classes are always in `theme.css`, with [`files: "components"`](../reference/values.md#values-adapters-files) too, because they belong to no component. An instance with `skip: ["utilities"]` prints none, with a note. `utilities.mixins` is not built yet: it warns with `build.not-yet`. The key is checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, two classes with one name are `name.clash`, a bare mode value that is also another name of the prefixes is `name.clash`, a breakpoint, container size or mode name that reads as a prefix is `name.reserved`, and a `data-` or `aria-` prefix that a state holds, or `aria-x` beside `aria-x=true`, is `condition.one-spelling`.
+The `refract` build of an app prints only the classes your project uses ([below](#only-what-you-use-is-printed)); a published theme prints every class the key lists, so there list only the families and prefixes its users write. For scale: the starter theme with `utilities: true` has 873 classes, and with all of them its minified `theme.css` grows from 10.5 kB (1.7 kB gzipped) to 70.2 kB (7.5 kB gzipped). After a build, the summary says what they cost and which family to cut first, as in `css utilities: 873 classes, 73.1 kB, 5.8 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)` for the starter theme, and [`diagnostics.json`](../adapters/every-build.md#rule-file-diagnostics) has the figures per family. The classes are always in `theme.css`, with [`files: "components"`](../reference/values.md#values-adapters-files) too, because they belong to no component. An instance with `skip: ["utilities"]` prints none, with a note. The key is checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, two classes with one name are `name.clash`, a bare mode value that is also another name of the prefixes is `name.clash`, a breakpoint, container size or mode name that reads as a prefix is `name.reserved`, and a `data-` or `aria-` prefix that a state holds, or `aria-x` beside `aria-x=true`, is `condition.one-spelling`.
 
 The [JSON adapter](../adapters/json.md) lists the classes too. An adapter of your own reads them from the model ([the contract](../adapters/custom/contract.md)): each has `owner.kind` `"utility"`, the class in `owner.name` and as a selector in `owner.selector`. An adapter whose capabilities say `utilities: false` gets none of them, with a warning.
 
@@ -285,7 +285,7 @@ What the key holds:
 
 - Which families it lists: `spacing`, `sizing`, `layout`, `colors`, `typography`, `radii`, `borders`, `shadows`, `filters`, `opacity`, `motion` and `interaction`. A family is `true`, or an object that limits it: `include` (a list of token paths, or `{ properties, tokens }`) and `exclude` (a list of token paths). `include.tokens` and `exclude` narrow tokens, never keywords: `bg-current` prints with `tokens: ["brand"]`. A `tokens` map keyed by a domain (`sizes`) or a slot name (`fontSize`) lists tokens of that domain only. In a [child theme](child-themes.md) a family of `null` removes the parent's.
 - Prefixes on a class: `states` (a state such as `hover`, or a library's attribute written `data-open`, `data-state=open` or `aria-busy`, and `group-` before any of them, which reads an element you mark with the attribute `data-acme-group`, not with a class `group`), `at` for widths, `containers` for [container](containers.md) sizes written `"card/md"`, `env` for the visitor's setting (`reduced-motion`, `forced-colors`, `more-contrast`, `print`, `rtl` or `ltr`: [Values](../reference/values.md#values-utilities-spacing-env)), and `modes`, a list of mode values (`dark`, or `theme=dark` when the value is also a breakpoint's name). A mode value that no mode has is an error.
-- `keep`, a list of classes to print though no file has them ([below](#only-what-you-use-is-printed)), and `utilities.mixins`, to print a mixin as one class (not built yet).
+- `keep`, a list of classes to print though no file has them ([below](#only-what-you-use-is-printed)), and `mixins`, a list of mixins to [print as one class each](#a-mixin-as-a-class).
 - `utilities: true` is the starter set: the `spacing` family, and the background, text and border colours (`bg-`, `text-`, `border-`) with `hover` and `focusVisible`. The other colour shorts (`fill-`, `outline-`, `accent-` and more) come by listing the `colors` family.
 
 ### Only what you use is printed
@@ -305,7 +305,7 @@ The build line counts them: `utility classes: 16 of 873 printed`. Until a file h
 3. Add the file to [`content`](build-config.md) in `refract.config.ts`: `content: ["../ui/src", "node_modules/@acme/ui/dist"]`. The build does not read a sibling package, `node_modules`, a file git ignores or one over 1 MB by itself.
 4. Print them all: set [`tokens: "all"`](../reference/values.md#values-adapters-tokens) on the CSS adapter, or `content: []`.
 
-The build also warns, once a file, about a class that starts as a utility of the theme does and is none (`value.utility-class-unknown`): a typo, `acme-hover:md:p-lg` in the wrong order, or `"acme-p-" + size`. It reads only where a class stands: a `class` or `className`, a call such as `cn()` or `classList.add()`, and `@apply`. With `prefix: ""` it reports only a typo of a token's name of four letters or more. It stays silent when in doubt, so it does not catch every mistake.
+The build also warns, once a file, about a class that starts as a utility of the theme does and is none (`value.utility-class-unknown`): a typo, `acme-hover:md:p-lg` in the wrong order, or `"acme-p-" + size`. It reads only where a class stands: a `class` or `className`, a call such as `cn()` or `classList.add()`, and `@apply`. With `prefix: ""` it reports only a typo of a token's name of four letters or more, and a prefix on a mixin's class. It stays silent when in doubt, so it does not catch every mistake.
 
 - A class your own stylesheet defines is never reported.
 - A name from a library is reported by mistake? Add the library's CSS to [`content`](build-config.md).
@@ -314,6 +314,65 @@ The build also warns, once a file, about a class that starts as a utility of the
 `refract check --list=utilities` lists the classes the theme makes and which your files use.
 
 `keep` only adds classes, and a [child theme](child-themes.md)'s list adds to its parent's. A name in it that is no class is the warning `value.utility-keep-unknown`.
+
+### A mixin as a class
+
+`mixins` prints a [mixin](anatomy.md#mixins-how-a-foundation-reaches-a-component) as one class, for a look you want on elements of your own markup:
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { md: 768 },
+  colors: {
+    ink: "#0e1117",
+    surface: "#ffffff",
+    brand: "#6d28d9",
+    mixins: {
+      control: {
+        css: { color: ref("colors.ink"), backgroundColor: ref("colors.surface") },
+        states: { hover: { css: { backgroundColor: ref("colors.brand") } } },
+        at: { md: { css: { padding: "12px" } } },
+      },
+    },
+  },
+  utilities: { mixins: ["colors.mixins.control"] },
+} satisfies RawThemeInput;
+```
+
+```css output
+.acme-colors-control {
+  color: var(--acme-color-ink);
+  background-color: var(--acme-color-surface);
+}
+
+@media (width >= 768px) {
+  .acme-colors-control {
+    padding: 12px;
+  }
+}
+```
+
+```css output
+@media (hover: hover) {
+  .acme-colors-control:where(:hover) {
+    background-color: var(--acme-color-brand);
+  }
+}
+```
+
+In your markup: `class="acme-colors-control"`.
+
+- **The name** is the mixin's path without `mixins`: `typography.mixins.text.label` is `typography-text-label`, and `components.mixins.control-box` is `components-control-box`.
+- **A group lists every mixin below it:** `typography.mixins.text`. A path that names no mixin is an error with the nearest name.
+- **The whole mixin prints:** its `css`, `states`, `at`, `when`, pseudo-elements, variables and the mixins it uses. Each rule goes with its state, so the class beats a part under the same state and loses to a later one, as [every class does](#where-a-class-sits-in-the-cascade).
+- **A property class beside it wins:** `class="acme-colors-control acme-bg-ink"` has the `ink` background, but the hover above still shows. Of two mixin classes, the one that comes later in the theme wins, whatever order you list or write them in.
+- **It takes no prefix:** there is no `md:colors-control`. Put the condition in the mixin.
+- **A mode in it** (`if: { mode: { theme: "dark" } }`) matches as [the prefix `dark:` does](#what-a-mode-or-group-prefix-matches): any element around the class with that attribute counts, not the nearest. A token with a value per mode follows the nearest.
+- **A mixin made for one component can't be a class:** one that reads an axis or a part by its short name is an error, because a class belongs to no component. Name the component too: `within: { part: "card.root" }`.
+- **Two classes with one name** are the error `name.clash`, for example a mixin `colors.mixins.control` and a component `colors` with a part `control`.
+- **An app prints the ones it uses,** and `keep` takes their names, as for [every class](#only-what-you-use-is-printed). A [component's helper](#override-one-part-from-markup) takes properties only, no mixins.
 
 ### Override one part from markup
 
@@ -420,6 +479,8 @@ A class sits with the state of its prefix: `bg-ink` with the base rules, `hover:
 **A `hover:` class also holds on a disabled element.** In `apply`, `hover:` on a part that styles `disabled` skips a disabled button; the class `hover:bg-ink` does not. A disabled button keeps its disabled look only for the properties its disabled rule sets, since that rule is later: where it sets no background, `hover:bg-ink` still changes it on hover. The way out is a `disabled:` class on the same property, such as `disabled:bg-surface`, which comes after `hover:`.
 
 Two classes under the same condition (or none) go shorthand first, then by name: in `class="p-md px-lg"`, `px-lg` keeps its inline padding whatever order you write them in, as in Tailwind.
+
+The class of [a mixin](#a-mixin-as-a-class) comes before all property classes of the same state or setting, with its rules for a width, a container or a mode too: `p-md` beats a padding that the mixin sets from `md` up.
 
 Under different conditions, the condition decides, whatever the properties: all classes of one condition come before all classes of the next, so `rtl:p-md` beats `lg:p-lg` and `rtl:px-md` beats `lg:px-lg` alike. A later line of this list wins; the order you write the classes, the families and their lists in changes nothing:
 

@@ -332,7 +332,6 @@ export function printPartRule(rule: Rule, context: Context, prefix: string): Pri
 /** The selectors of a rule on the class `base`, whatever its `mode`: a part's, or a utility's. */
 function printOn(rule: Rule, base: string, context: Context, component: string, prefix: string): PrintedSelector[] {
   const c: Condition = rule.condition;
-  const utility = rule.owner.kind === "utility";
   const states = context.vocabulary.states;
 
   const pieces = conditionPieces(c, context, rule.owner.path, component, prefix);
@@ -343,8 +342,9 @@ function printOn(rule: Rule, base: string, context: Context, component: string, 
 
   if (c.within !== undefined) {
     // any ancestor marked as a group counts, a disabled one too
-    const read: ReadForm = utility ? { form: "plain", excludeDisabled: false } : rule.read ?? bad(`read descriptor on the part rule ${rule.source} holding within (core puts one on every such rule)`);
-    const subject = subjectTexts(c.within, read, context, component, prefix, utility);
+    const group = rule.owner.kind === "utility" && c.within.part === "group";
+    const read: ReadForm = group ? { form: "plain", excludeDisabled: false } : rule.read ?? bad(`read descriptor on the rule ${rule.source} holding within (core puts one on every such rule)`);
+    const subject = subjectTexts(c.within, read, context, component, prefix, group);
     const own: { rest?: Piece[]; hover?: Piece[] } = pieces.length === 0 && tail === "" ? { rest: [] } : halves(pieces);
     const x = (ps: Piece[]): string => (ps.length === 0 && tail === "" ? base : `${base}:where(${compound(ps, tail, negate)})`);
     const out: PrintedSelector[] = [];

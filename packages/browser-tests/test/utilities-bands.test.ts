@@ -18,6 +18,14 @@ const theme = {
   colors: { paint: ["#aa0000", "#00aa00"], ink: "#0000aa" },
   layout: { spacing: Object.fromEntries(UNITS.map((n) => [`u${n}`, n])) },
   components: {
+    mixins: {
+      box: { css: { paddingLeft: { ref: "layout.spacing.u11" }, paddingRight: { ref: "layout.spacing.u11" } }, states: { hover: { css: { paddingLeft: { ref: "layout.spacing.u12" } } } } },
+      later: { css: { paddingLeft: { ref: "layout.spacing.u10" } } },
+      wide: { css: { paddingLeft: { ref: "layout.spacing.u11" } }, at: { md: { css: { paddingLeft: { ref: "layout.spacing.u12" } } } } },
+      dense: { css: { paddingLeft: { ref: "layout.spacing.u11" } }, when: [{ if: { mode: { density: "compact" } }, css: { paddingLeft: { ref: "layout.spacing.u12" } } }] },
+      calm: { css: { paddingLeft: { ref: "layout.spacing.u11" } }, when: [{ if: { env: ["reduced-motion"] }, css: { paddingLeft: { ref: "layout.spacing.u12" } } }] },
+      ink: { css: { backgroundColor: { ref: "colors.paint" } } },
+    },
     button: {
       parts: {
         root: {
@@ -39,6 +47,8 @@ const theme = {
       modes: ["size=md", "size=lg", "density=compact"],
     },
     colors: { include: { properties: ["backgroundColor"], tokens: ["colors.ink"] }, modes: ["dark"] },
+    // listed in another order than the theme's, which decides
+    mixins: ["later", "box", "wide", "dense", "calm", "ink"].map((n) => `components.mixins.${n}`),
   },
 };
 
@@ -80,17 +90,39 @@ interface Case {
   part?: number | "ink" | "paint" | "paint-dark";
   /** The classes whose condition does not hold in this situation: alone on a plain element they set nothing. */
   off?: readonly string[];
+  /** What a mixin's class gives alone in this situation, by class; every other class says it in its name. */
+  alone?: Readonly<Record<string, number | "ink" | "paint" | "paint-dark">>;
 }
 
 const open = '"open"';
 const DARK = ['data-df-theme="dark"'];
 const c = (name: string, classes: string, want: Case["want"], at?: Situation, part?: Case["part"], off?: string): Case => ({ name, classes: classes.split(" "), want, ...(at && { at }), ...(part !== undefined && { part }), ...(off && { off: off.split(" ") }) });
+const m = (name: string, classes: string, want: Case["want"], alone: NonNullable<Case["alone"]>, at?: Situation, part?: Case["part"]): Case => ({ ...c(name, classes, want, at, part), alone });
 const right = (k: Case): Case => ({ ...k, property: "paddingRight" });
 const rm = { reducedMotion: "reduce" } as const, fc = { forcedColors: "active" } as const, mc = { contrast: "more" } as const;
 const disabled = "disabled", pressed = 'aria-pressed="true"', invalid = 'aria-invalid="true"', busy = 'aria-busy="true"', state = `data-state=${open}`;
 const size = (v: string): string => `data-df-size="${v}"`, compact = 'data-df-density="compact"';
 
 export const CASES: readonly Case[] = [
+  // ---- a mixin as a class: against the part, band by band, and against a property class and another mixin
+  m("mixin: beats the part's base rule", "components-box", 11, { "components-box": 11 }, {}, 1),
+  m("mixin: its hover beats the part's hover", "components-box", 12, { "components-box": 12 }, { hover: true }, 2),
+  m("mixin: loses to the part's pressed", "components-box", 3, { "components-box": 11 }, { attrs: pressed }, 3),
+  m("mixin: its hover loses to the part's disabled", "components-box", 4, { "components-box": 12 }, { attrs: disabled, hover: true }, 4),
+  m("mixin: a property class beats it", "components-box pl-u10", 10, { "components-box": 11 }, {}, 1),
+  { ...m("mixin: a property class wins its side only", "components-box pl-u10", 11, { "components-box": 11, "pl-u10": 0 }, {}, 1), property: "paddingRight" },
+  m("mixin: its hover beats a plain property class", "components-box pl-u10", 12, { "components-box": 12 }, { hover: true }, 2),
+  m("mixin: a hover: class beats its hover", "components-box hover:pl-u10", 10, { "components-box": 12 }, { hover: true }, 2),
+  m("mixin: of two, the later in the theme", "components-box components-later", 10, { "components-box": 11, "components-later": 10 }, {}, 1),
+  m("mixin: below md", "components-wide", 11, { "components-wide": 11 }, { width: 500 }, 1),
+  m("mixin: from md", "components-wide", 12, { "components-wide": 12 }, { width: 900 }, 1),
+  m("mixin: a plain class beats its md rule", "components-wide pl-u10", 10, { "components-wide": 12 }, { width: 900 }, 1),
+  m("mixin: outside the mode", "components-dense", 11, { "components-dense": 11 }, {}, 1),
+  m("mixin: in the mode", "components-dense", 12, { "components-dense": 12 }, { around: [compact] }, 1),
+  m("mixin: its env rule beats the part's", "components-calm", 12, { "components-calm": 12 }, { media: rm }, 5),
+  m("mixin: a plain property class loses to its env rule", "components-calm pl-u10", 12, { "components-calm": 12 }, { media: rm }, 5),
+  m("mixin: a property class's colour beats it", "components-ink bg-ink", "ink", { "components-ink": "paint" }, {}, "paint"),
+  m("mixin: a token with two values, dark", "components-ink", "paint-dark", { "components-ink": "paint-dark" }, { around: DARK }, "paint-dark"),
   // ---- parts against utilities, band by band
   c("base: class beats the part's base rule", "pl-u10", 10, {}, 1),
   c("base: class loses to the part's hover", "pl-u10", 2, { hover: true }, 2),
@@ -239,7 +271,7 @@ async function run(engine: Engine, s: Sheet, sheet: string, cases: readonly Case
       for (const [i, n] of names.entries()) {
         const own = /-u(\d+)$/.exec(n);
         const nothing = property !== "backgroundColor" ? "0px" : "rgba(0, 0, 0, 0)";
-        await check(`${n} alone`, "div", n, k.off?.includes(k.classes[i]!) ? nothing : own ? `${own[1]}px` : refs["ink"]!);
+        await check(`${n} alone`, "div", n, k.alone?.[k.classes[i]!] !== undefined ? value(k.alone[k.classes[i]!]!) : k.off?.includes(k.classes[i]!) ? nothing : own ? `${own[1]}px` : refs["ink"]!);
       }
       if (k.part !== undefined) await check("part alone", "button", s.partClass, value(k.part));
       rows.push({ name: k.name, want: value(k.want), got: skipped ? "not run" : [...got].join(" / ") });

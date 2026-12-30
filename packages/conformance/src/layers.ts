@@ -193,6 +193,21 @@ function utilityNeeds(condition: Rule["condition"]): { states: readonly string[]
   return { states: state?.all ?? [], ...(env !== undefined && { setting: env[0] as string }) };
 }
 
+/** Whether a utility rule's class is a mixin's: one class of several rules, where any other has one. */
+const ofMixin = (r: Rule): boolean => r.owner.path === "utilities.mixins";
+/** The declarations a utility class gives under these states and settings, the later rule of a mixin's class over the earlier: by layer, then by the order of the utility rules. */
+function classGives(model: ThemeModel, u: Rule, states: readonly string[], settings: readonly string[]): { rule: Rule; d: Rule["declarations"][number] }[] {
+  if (!ofMixin(u)) return u.declarations.map((d) => ({ rule: u, d }));
+  const on = new Set([...states, ...(states.includes("active") ? ["hover"] : [])]);
+  const holds = (r: Rule): boolean => {
+    const needs = utilityNeeds(r.condition);
+    return needs !== undefined && needs.states.every((s) => on.has(s)) && (needs.setting === undefined || settings.includes(needs.setting));
+  };
+  const won = new Map<string, { rule: Rule; d: Rule["declarations"][number] }>();
+  for (const rule of model.rules.filter((r) => r.owner.kind === "utility" && r.owner.name === u.owner.name && holds(r)).sort((a, b) => rankOf(a, a.condition) - rankOf(b, b.condition) || a.order - b.order)) for (const d of rule.declarations) won.set(d.property, { rule, d });
+  return [...won.values()];
+}
+
 /** A model value as CSS text; a structured value (a shadow) is spelled by `spellShadow`. A time is held in ms: a number on a duration or a delay is milliseconds. */
 function spellOf(core: Core, v: unknown, property: string): string | undefined {
   const x = v as { kind: string; value?: unknown; unit?: string; text?: string };
@@ -423,7 +438,10 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
       }
       // utility classes: of each condition, the first class whose properties the part sets (else there is nothing to compare it with) and whose value no rule of the part spells (else the probe passes in any layer);
       // where the part has rules under a visitor's setting, a second one with a property none of them sets, so a class under a setting is also read against the states alone
-      const classes = utilities ? model.rules.filter((r) => r.owner.kind === "utility" && r.declarations.length > 0 && (rootClasses === undefined || rootClasses.has(r.owner.name!))) : [];
+      // a mixin's class has a rule per condition and is read whole: each of its conditions is one more probe
+      const unreadable = new Set(utilities ? model.rules.flatMap((r) => (r.owner.kind === "utility" && ofMixin(r) && utilityNeeds(r.condition) === undefined ? [r.owner.name!] : [])) : []);
+      if (unreadable.size > 0) skip("a mixin's class with a condition other than states or a visitor's setting: not read", unreadable.size);
+      const classes = utilities ? model.rules.filter((r) => r.owner.kind === "utility" && r.declarations.length > 0 && !unreadable.has(r.owner.name!) && (rootClasses === undefined || rootClasses.has(r.owner.name!))) : [];
       const own_entries = classes.length === 0 ? [] : entries(model, qualified);
       const written = new Map<string, string[]>();
       const bySetting = new Set<string>();
@@ -439,7 +457,7 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
       if (classes.length > 0 && shared.length === 0) skip("a part no utility class shares a property with: no class is read on it");
       const chosen = new Map<string, Rule>(), alike = new Set<string>();
       for (const r of shared) {
-        const key = JSON.stringify([r.condition, r.declarations.every((d) => bySetting.has(d.property))]);
+        const key = JSON.stringify([r.condition, r.declarations.every((d) => bySetting.has(d.property)), ...(ofMixin(r) ? [r.owner.name] : [])]);
         if (chosen.has(key)) continue;
         const differs = r.declarations.every((d) => spellings(model, core, d.value, d.property).every((v) => !written.get(d.property)!.some((w) => sameValue(v, w))));
         if (differs) chosen.set(key, r);
@@ -680,8 +698,9 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
         const whys: Record<string, string> = {};
         // a utility class: only its properties; its value where its layer is not below the layer of the part's winner (an inherited value is below any class)
         if (cell.utility !== undefined) {
-          const u = cell.utility, list = entries(model, qualified), rank = rankOf(u, u.condition);
-          resolved = u.declarations.flatMap((d) => {
+          const list = entries(model, qualified);
+          resolved = classGives(model, cell.utility, ctx.states ?? [], cell.env?.split("+") ?? []).flatMap(({ rule: u, d }) => {
+            const rank = rankOf(u, u.condition);
             const winner = resolved.find((r) => r.property === d.property);
             const entry = winner === undefined || winner.inherited ? undefined : list.find((e) => e.source === winner.source);
             const loses = entry !== undefined && rankOf(entry, entry.when) > rank;

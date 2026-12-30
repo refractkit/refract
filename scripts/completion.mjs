@@ -81,8 +81,6 @@ if (!existsSync(join(PKG, "dist/index.d.ts"))) {
 const ALLOWED_WARNINGS = [
   // `fluid` is written on purpose: the fontSize grammar has the key, and the completion check wants it in the file; the build skips it until fluid scales ship
   { code: "build.not-yet", path: "typography.fontSize.fluid" },
-  // written on purpose, for its cost in the editor; the build skips it until mixins ship as utility classes
-  { code: "build.not-yet", path: "utilities.mixins" },
   // the generated components are a scale probe: their axis values paint without their own state entries, so the F4 warning (step 158) fires on each; any path
   { code: "cascade.value-state-paint" },
 ];

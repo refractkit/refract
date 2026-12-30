@@ -338,17 +338,19 @@ export function conditionText(c: Condition, o: TextOptions = {}): string {
     const t = subject(s).join(":");
     return s.part !== undefined ? (t ? `${part(s.part)}/${t}` : part(s.part)) : t;
   };
+  // a mixin's class may read a named part
+  const group = o.utility && c.within?.part === "group";
   const terms: string[] = [
     ...(c.at ? [rangeText(c.at)] : []),
     ...Object.keys(c.container ?? {}).sort().map((n) => `@${n}/${rangeText(c.container![n]!)}`),
     ...attrs(c),
     ...axisTerms(c.axis, o.component),
     ...pairs(c.mode as Readonly<Record<string, string | true>> | undefined, (k, v) => (v === true ? `mode.${k}` : `mode.${k}=${v}`)),
-    ...(o.utility && c.within ? subject(c.within).map((t) => `group-${t}`) : []),
+    ...(group ? subject(c.within!).map((t) => `group-${t}`) : []),
     ...states(c.state),
     ...(c.env ?? []).map((e) => (typeof e === "string" ? e : e.dir)),
     ...(c.has ? [`has(${inner(c.has)})`] : []),
-    ...(!o.utility && c.within ? [`within(${inner(c.within)})`] : []),
+    ...(c.within && !group ? [`within(${inner(c.within)})`] : []),
   ];
   const text = terms.join(":");
   return c.pseudo !== undefined ? `${text}::${c.pseudo}` : text || "base";

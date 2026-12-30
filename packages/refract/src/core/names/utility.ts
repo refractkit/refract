@@ -53,7 +53,7 @@ export type UtilityNameResult = UtilityName | { readonly error: UtilityNameError
 
 const q = (s: string): string => JSON.stringify(s);
 /** A path as a class writes it: kebab segments joined by `-` (`brand.600` → `brand-600`, `fontSize.sm` → `font-size-sm`). */
-const classPath = (path: string): string => path.split(".").map(kebab).join("-");
+export const classPath = (path: string): string => path.split(".").map(kebab).join("-");
 const inDomain = (path: string, domain: string): boolean => path === domain || path.startsWith(`${domain}.`);
 /** The class as printed: the prefix first, then `-` (a utility) or `_` (an atom), then the name. */
 const printed = (value: string, o: UtilityNameOptions): string => `${o.prefix ?? ""}${o.atom ? "_" : o.prefix ? "-" : ""}${value}`;

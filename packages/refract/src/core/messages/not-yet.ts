@@ -35,8 +35,6 @@ export const NOT_YET_ADAPTERS: Readonly<Record<string, NotYet>> = {
   swift: { feature: "the swift adapter", milestone: "M4.3", outside02: true },
   kotlin: { feature: "the kotlin adapter", milestone: "M4.3", outside02: true },
 };
-/** `utilities.mixins`, not built yet: a warning at the key. */
-export const NOT_YET_MIXIN_CLASSES: NotYet = { feature: "mixins as utility classes (utilities.mixins)", milestone: "M2.5" };
 export const NOT_YET_BAKED: NotYet = { feature: 'values: "baked"', milestone: "M4.2" };
 export const NOT_YET_ATOMIC: NotYet = { feature: 'strategy: "atomic"', milestone: "M4.1" };
 

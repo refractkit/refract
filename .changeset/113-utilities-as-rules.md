@@ -7,5 +7,4 @@
 - `utilities: true` is the `spacing` family and, of the colours, the `bg-`, `text-` and `border-` classes with `hover` and `focusVisible`; list the `colors` family for the other colour shorts. `at: true` with no `breakpoints` reads the standard set, noted once.
 - A keyword's value is the literal a part's `css` value gives (`w-full` is a `length` of 100 `%`).
 - `isA11yEnv(condition)` on `@refractkit/core/adapter` says whether a rule sits in the env layer, for a printer of your own.
-- Not made yet, with a `build.not-yet` warning: `utilities.mixins`.
 - An adapter whose capabilities say `utilities: false` gets no utility rules and one `build.not-yet` warning, "utilities are built but <adapter> doesn't print them yet"; `skip: ["utilities"]` leaves them out as well. `diagnostics.json` does not list utility rules.
