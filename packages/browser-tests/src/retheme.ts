@@ -13,8 +13,9 @@ export interface Files {
   /** scopes/blue.css when the theme has an island */
   island?: string;
 }
-export async function sheetsOf(theme: Raw): Promise<Files> {
-  const r = await build(theme as never, { prefix: "df", themes: [{ name: "diffract", theme }], adapters: ["css"] } as never, { adapters: { css }, theme: "diffract" } as never);
+/** `more`: other entries of the config's `themes`, such as a child theme that is a brand of this one. */
+export async function sheetsOf(theme: Raw, more: readonly Raw[] = []): Promise<Files> {
+  const r = await build(theme as never, { prefix: "df", themes: [{ name: "diffract", theme }, ...more], adapters: ["css"] } as never, { adapters: { css }, theme: "diffract" } as never);
   const errors = r.messages.filter((m) => m.level === "error");
   if (errors.length > 0) throw new Error(`the fixture theme did not build: ${errors.map((m) => `${m.code} ${m.problem}`).join("; ")}`);
   const f = r.outputs["css"] as Record<string, string>;

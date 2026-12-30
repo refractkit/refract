@@ -103,6 +103,74 @@ describe.each(ENGINES)("retheme.apply(target, seeds, { brand }), %s", (engine) =
     });
   });
 
+  const ZED = { colors: { neutral: { base: "oklch(45% 0.05 60)" }, edge: { base: ["#225588", "#bbddff"] } }, layout: { spacing: { base: 5 } } };
+  const PAGE = { colors: { violet: { base: "oklch(50% 0.2 20)" }, edge: { base: ["#553300", "#ffeeaa"] } }, layout: { spacing: { base: 7 } } };
+  it("a sheet for the page and one for each of two brands, in either order, by apply and as text in the head, equal the fresh build", async () => {
+    const { theme, fresh } = await themes();
+    const brands = { acme: fresh["brands"].acme, zed: { colors: { ...theme["brands"].zed.colors, ...ZED.colors }, layout: ZED.layout } };
+    const all = { ...theme, colors: { ...theme["colors"], violet: { ...theme["colors"].violet, ...PAGE.colors.violet }, edge: { ...theme["colors"].edge, ...PAGE.colors.edge } }, layout: { ...theme["layout"], spacing: { ...theme["layout"].spacing, base: 7 } }, brands };
+    const dir = fixtureDir(await sheetsOf(theme), await sheetsOf(all));
+    await withPage(engine, { dir }, async (page) => {
+      await ready(page);
+      const names = (await page.evaluate(() => Object.values((window as any).rt.data.tokens).map((t: any) => t.variable))) as string[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        const rows = await page.evaluate(
+          ([trees, tokens, calls]) => {
+            const { retheme } = (window as any).rt; // eslint-disable-line @typescript-eslint/no-explicit-any
+            const at = (doc: Document, chain: Record<string, string>[]): string[] => {
+              const root = doc.documentElement;
+              for (const a of [...root.attributes]) root.removeAttribute(a.name);
+              for (const e of [...doc.body.querySelectorAll("div")]) e.remove();
+              let el: HTMLElement = root;
+              chain.forEach((attrs, i) => {
+                if (i > 0) el = (el === root ? doc.body : el).appendChild(doc.createElement("div"));
+                for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+              });
+              const s = doc.defaultView!.getComputedStyle(el);
+              return tokens.map((n) => s.getPropertyValue(n).trim());
+            };
+            const want = trees.map((t) => at((document.getElementById("ref") as HTMLIFrameElement).contentDocument!, t.chain));
+            const got: Record<string, string[][]> = {};
+            for (const [name, order] of [["in order", calls], ["reversed", [...calls].reverse()]] as const) {
+              const off = order.map((c) => retheme.apply(document, c.seeds, c.brand === undefined ? undefined : { brand: c.brand }));
+              got[`apply, ${name}`] = trees.map((t) => at(document, t.chain));
+              for (const f of off) f();
+              const style = document.head.appendChild(document.createElement("style"));
+              style.textContent = order.map((c) => retheme(c.seeds, c.brand === undefined ? undefined : { brand: c.brand }).css).join("");
+              got[`text, ${name}`] = trees.map((t) => at(document, t.chain));
+              style.remove();
+            }
+            return { want, got };
+          },
+          [TREES, names, [{ seeds: PAGE }, { seeds: SEEDS, brand: "acme" }, { seeds: ZED, brand: "zed" }] as { seeds: unknown; brand?: string }[]] as const,
+        );
+        const bad = Object.entries(rows.got).flatMap(([how, trees]) => trees.flatMap((r, i) => names.flatMap((n, k) => (near(r[k]!, rows.want[i]![k]!) ? [] : [`${how} / ${scheme} / ${TREES[i]!.name}: ${n} is ${r[k]}, the build computes ${rows.want[i]![k]}`]))));
+        expect(bad.slice(0, 6)).toEqual([]);
+      }
+    });
+  });
+
+  it("a brand with a selector of its own is re-themed there, beside a sheet for the page, in either order", async () => {
+    const { theme } = await themes();
+    const child = { extends: theme, colors: { violet: { base: "oklch(58% 0.1 100)" } } };
+    const files = await sheetsOf(theme, [{ name: "partner", theme: child, route: "mode", selector: ".partner" }]);
+    await withPage(engine, { dir: fixtureDir(files, files, `<p id="plain">x</p><section class="partner"><p id="in">y</p><p id="zed" data-df-brand="zed">z</p></section><p id="both" class="partner" data-df-brand="zed">w</p>`) }, async (page) => {
+      await ready(page);
+      const r = await page.evaluate(() => {
+        const { retheme } = (window as any).rt; // eslint-disable-line @typescript-eslint/no-explicit-any
+        const calls = [[{ colors: { violet: { base: "oklch(0.3 0.1 30)" } } }, undefined], [{ colors: { violet: { base: "oklch(0.4 0.1 30)" } } }, { brand: "partner" }]] as const;
+        return [calls, [...calls].reverse()].map((order) => {
+          const off = order.map(([s, o]) => retheme.apply(document, s, o));
+          const now = ["plain", "in", "zed", "both"].map((id) => getComputedStyle(document.getElementById(id)!).getPropertyValue("--df-color-violet").trim().split(" ")[0]);
+          for (const f of off) f();
+          return now;
+        });
+      });
+      expect(r).toEqual([["oklch(0.3", "oklch(0.4", "oklch(0.55", "oklch(0.55"], ["oklch(0.3", "oklch(0.4", "oklch(0.55", "oklch(0.55"]]);
+    });
+  });
+
   it("flipping the brand attribute away and back follows the attribute, with no second call", async () => {
     const { theme } = await themes();
     const files = await sheetsOf(theme);

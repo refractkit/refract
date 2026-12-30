@@ -623,7 +623,8 @@ export const { css } = retheme({ colors: { brand: "#e8590c" } }, { brand: "ocean
 ```
 
 ```css
-@layer refract.scopes.runtime {
+@layer refract.scopes.runtime.back, refract.scopes.runtime.page, refract.scopes.runtime.inner, refract.scopes.runtime.brand, refract.scopes.runtime.part, refract.scopes.runtime.part-brand;
+@layer refract.scopes.runtime.brand {
   [data-acme-brand="ocean"] {
     --acme-color-brand: oklch(0.6442 0.1916 41.6866);
     --acme-color-wash: oklch(0.6442 0.1916 41.6866 / 0.2);
@@ -631,13 +632,30 @@ export const { css } = retheme({ colors: { brand: "#e8590c" } }, { brand: "ocean
 }
 ```
 
-The colour and what follows from it move in `ocean`; `forest` does not. `retheme.apply(document, seeds, { brand: "ocean" })` puts the same rules in the page, and [the options](../adapters/css/helpers.md#rule-retheme-brand) say how it works with a `selector` and with a sheet for the whole page.
+The colour and what follows from it move in `ocean`; `forest` does not. `retheme.apply(document, seeds, { brand: "ocean" })` puts the same rules in the page, and [the options](../adapters/css/helpers.md#rule-retheme-brand) say how it works with a `selector`. Calls for several brands, and one for the whole page, can be added in any order: the first line of the output fixes which wins.
+
+A name that comes from a database is a `string`, and `brand` takes only the names of the theme. Check it against `data.brands`, and give a tenant that is not in the theme a `selector` of its own:
+
+```ts
+import { data, retheme } from "@refract-theme/derivations";
+import type { Brand } from "@refract-theme/derivations";
+
+const isBrand = (name: string): name is Brand => Object.hasOwn(data.brands, name);
+
+// `color` and `name` come from your database
+export function tenantCss(name: string, color: string): string {
+  const seeds = { colors: { brand: color } };
+  return isBrand(name) ? retheme(seeds, { brand: name }).css : retheme(seeds, { selector: ".tenant" }).css;
+}
+```
+
+A tenant of the theme needs its brand attribute in the markup, `data-acme-brand="ocean"`; any other tenant needs the class `tenant` on the element that holds its page.
 
 `brand` changes seeds of a brand in the main sheet, and that is all it does:
 
 - A brand that prints its own file (`route: "island"`) is an error: change it in the theme and build, or use `selector`.
 - A name the theme does not have is an error that lists the brands: `brand` does not make a new one, `selector` does.
-- One colour over a [pair](../start/glossary.md#rule-glossary-pair) sets the light value only, as [in the theme](#avoid-a-bare-colour-over-a-pair): write the pair.
+- One colour over a [pair](../start/glossary.md#rule-glossary-pair) sets both values, as `retheme` does without `brand`. In the theme a bare colour [sets the light value only](#avoid-a-bare-colour-over-a-pair).
 
 ## Common mistakes
 

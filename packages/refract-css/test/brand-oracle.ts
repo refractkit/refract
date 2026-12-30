@@ -1,4 +1,4 @@
-// The oracle of `retheme(seeds, { brand })`: the sheet of a build plus the call's css, against the sheet of a fresh build with the same seeds written in that brand, token by token, in every combination of the modes and in the trees a page makes of brands.
+// The oracle of `retheme` in a theme with brands: the sheet of a build plus the css of one or more calls, against the sheet of a fresh build with the same seeds written in the brand (or, for a call without one, in the theme), token by token, in every combination of the modes and in the trees a page makes of brands.
 import { expect } from "vitest";
 import { build } from "@refractkit/core/build";
 import { css } from "../src/index.ts";
@@ -22,11 +22,13 @@ export function written(brand: unknown, seeds: unknown, name = ""): unknown {
     const key = ["base", "ladder", "harmony"].find((k) => typeof brand[k] === "string" || Array.isArray(brand[k])) ?? "base";
     return { ...brand, [key]: seeds };
   }
+  // a ladder's settings written over its bare seed (`{ base, ladder: { anchor } }`): the seed is the base
+  if (name === "ladder" && !isObj(brand)) return seeds;
   if (!isObj(brand) || "ref" in brand) return brand !== undefined && name !== "scale" && !("base" in seeds) ? { base: brand, ...seeds } : seeds;
   const out: R = { ...brand };
   for (const [k, v] of Object.entries(seeds)) {
     // `base` on a token the brand seeds through its ladder is that seed
-    if (k === "base" && !("base" in brand) && (typeof brand["ladder"] === "string" || Array.isArray(brand["ladder"]))) out["ladder"] = v;
+    if (k === "base" && !("base" in brand) && !("ladder" in seeds) && (typeof brand["ladder"] === "string" || Array.isArray(brand["ladder"]))) out["ladder"] = v;
     else out[k] = written(brand[k], v, k);
   }
   return out;
@@ -95,30 +97,49 @@ export interface Compared {
   differs: Set<string>;
   seen: number;
 }
-/** Where the page after the call disagrees with the fresh build. */
-export async function compare(theme: R, brand: string, seeds: R, o: { config?: R; files?: Record<string, string>; limit?: number } = {}): Promise<Compared> {
+/** A call of `retheme`: with `brand`, for that brand; without, for the whole page. `fresh`: what the comparison build writes in place of the seeds, where `retheme`'s one value and the build's differ (one value over a pair: `{ base }`). */
+export interface Call {
+  seeds: R;
+  brand?: string;
+  fresh?: R;
+}
+/** Where the page after the calls, their css added in the order given, disagrees with the fresh build that has every call's seeds written where it re-seeds: in the brand, or in the theme. */
+export async function compareCalls(theme: R, calls: readonly Call[], o: { config?: R; files?: Record<string, string>; limit?: number } = {}): Promise<Compared> {
   const files = o.files ?? (await filesOf(theme, o.config));
   const mod = await loadModule(files);
   const data = mod["data"] as R;
-  const patch = (mod["retheme"] as (s: R, o: R) => { css: string })(seeds, { brand }).css;
-  const fresh = await filesOf({ ...theme, brands: { ...theme["brands"], [brand]: written(theme["brands"][brand], seeds) } }, o.config);
+  const patches = calls.map((c) => (mod["retheme"] as (s: R, o?: R) => { css: string })(c.seeds, c.brand === undefined ? undefined : { brand: c.brand }).css);
+  let raw = theme;
+  for (const c of calls) {
+    const s = c.fresh ?? c.seeds;
+    if (c.brand === undefined) {
+      const { brands, ...rest } = raw;
+      raw = { ...(written(rest, s) as R), brands };
+    } else raw = { ...raw, brands: { ...raw["brands"], [c.brand]: written(raw["brands"][c.brand], s) } };
+  }
+  const fresh = await filesOf(raw, o.config);
   const before = parseSheets(tokensOf(files["theme.css"]!));
-  const after = parseSheets(tokensOf(files["theme.css"]!), patch);
+  const after = parseSheets(tokensOf(files["theme.css"]!), ...patches);
   const wanted = parseSheets(tokensOf(fresh["theme.css"]!));
   const names = Object.values(data["tokens"] as R).map((t) => t["variable"] as string);
-  const others = ["default", ...Object.keys(data["brands"] as R).filter((b) => b !== brand)];
+  const all = Object.keys(data["brands"] as R);
   const out: Compared = { wrong: [], differs: new Set(), seen: 0 };
   let list = combos(data["modes"]);
   if (o.limit !== undefined && list.length > o.limit) list = list.filter((_, i) => i % Math.ceil(list.length / o.limit!) === 0);
-  for (const c of list)
-    for (const t of trees(brand, others, c.attrs)) {
-      const env = { media: c.media };
-      const [old, got, want] = [resolve(before, t.chain, env), resolve(after, t.chain, env), resolve(wanted, t.chain, env)];
-      for (const n of names) {
-        out.seen++;
-        if (!agree(old.get(n), want.get(n))) out.differs.add(n);
-        if (!agree(got.get(n), want.get(n))) out.wrong.push(`${c.name} / ${t.name}: ${n} is ${got.get(n)}, the build has ${want.get(n)} (before: ${old.get(n)})`);
+  // the trees are read from the first brand a call names; a page's call alone, from each brand
+  const named = calls.flatMap((c) => (c.brand === undefined ? [] : [c.brand]));
+  for (const brand of named.length > 0 ? new Set(named) : all)
+    for (const c of list)
+      for (const t of trees(brand, ["default", ...all.filter((b) => b !== brand)], c.attrs)) {
+        const env = { media: c.media };
+        const [old, got, want] = [resolve(before, t.chain, env), resolve(after, t.chain, env), resolve(wanted, t.chain, env)];
+        for (const n of names) {
+          out.seen++;
+          if (!agree(old.get(n), want.get(n))) out.differs.add(n);
+          if (!agree(got.get(n), want.get(n))) out.wrong.push(`${c.name} / ${t.name}: ${n} is ${got.get(n)}, the build has ${want.get(n)} (before: ${old.get(n)})`);
+        }
       }
-    }
   return out;
 }
+/** One call for one brand. */
+export const compare = (theme: R, brand: string, seeds: R, o: { config?: R; files?: Record<string, string>; limit?: number; fresh?: R } = {}): Promise<Compared> => compareCalls(theme, [{ seeds, brand, ...(o.fresh !== undefined && { fresh: o.fresh }) }], o);

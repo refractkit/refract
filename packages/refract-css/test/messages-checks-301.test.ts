@@ -100,8 +100,8 @@ describe("items 10 and 11: retheme with a [light, dark] pair on a theme with a b
     const m = (await loadModule(before)) as R;
     const out = (m["retheme"]({ colors: { brand: ["#e8590c", "#ffa94d"] } }) as { css: string }).css;
     const fresh = await make2(["#e8590c", "#ffa94d"]);
-    expect(out).toContain(':root :where([data-df-brand="default"]) {');
-    expect(blockOf(out, ':root :where([data-df-brand="default"]) {')).toEqual(blockOf(fresh["theme.css"]!, '[data-df-brand="default"]'));
+    // the rule is for every element with a brand; a brand with values of its own writes them after it
+    expect(blockOf(out, ":root :where([data-df-brand]) {")).toEqual(blockOf(fresh["theme.css"]!, '[data-df-brand="default"]'));
   });
   it("11: a theme with no brands has no brand block", async () => {
     const r = await build({ format: 2, colors: { brand: { ladder: ["#0d9488", "#5eead4"] } } } as never, { prefix: "df", adapters: ["css"] } as never, { adapters: { css } } as never);

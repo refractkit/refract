@@ -13,7 +13,8 @@ import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 import { hashOf } from "../src/printed-hash.ts";
 import { PRINTED_MIN } from "../src/printed-min.ts";
-import { RETHEME_SOURCE } from "../src/retheme-source.ts";
+import { RETHEME_APPLY_BRANDS_SOURCE, RETHEME_APPLY_SOURCE } from "../src/retheme-apply-source.ts";
+import { RETHEME_BRANDS_SOURCE, RETHEME_SOURCE } from "../src/retheme-source.ts";
 import { loadModule } from "./load-module.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -170,6 +171,11 @@ describe("derivations.js", () => {
     const small = (await run(ladder, { themes: [{ name: "diffract", theme: ladder }] })).files["derivations.js"]!;
     expect(gzipSync(js, { level: 9 }).length).toBeLessThan(Buffer.byteLength(js) / 5);
     for (const [what, text] of [["worked example", js], ["small ladder theme", small]] as const) expect(gzipSync(codeOf(text), { level: 9 }).length, what).toBeLessThanOrEqual(7248);
+    // a theme with brands in its sheet also carries the code for them, under a line of its own
+    const theme = (await worked()) as R;
+    const branded = { ...theme, brands: { acme: { colors: { violet: { base: "oklch(58% 0.19 150)" } } }, zed: { colors: { red: { base: "oklch(55% 0.2 340)" } } } } };
+    const withBrands = (await run(branded, { themes: [{ name: "diffract", theme: branded }] })).files["derivations.js"]!;
+    expect(gzipSync(codeOf(withBrands), { level: 9 }).length, "a theme with brands").toBeLessThanOrEqual(8064);
   });
   it("Q846: the printed code is the minified source: retheme and every function print as the table says, with the error messages kept", async () => {
     const js = (await example()).files["derivations.js"]!;
@@ -178,6 +184,17 @@ describe("derivations.js", () => {
     const model = (await example()).model;
     for (const f of model.derivations!.functions) expect(js, f.name).toContain(PRINTED_MIN[hashOf(f.source)] ?? "no minified text for " + f.name);
     expect(js).toContain("is not a seed of this theme");
+    // both forms of retheme and retheme.apply are in the table: a hash that misses would print the long text
+    const theme = (await worked()) as R;
+    const branded = { ...theme, brands: { acme: { colors: { violet: { base: "oklch(58% 0.19 150)" } } } } };
+    const withBrands = (await run(branded, { themes: [{ name: "diffract", theme: branded }] })).files["derivations.js"]!;
+    for (const [what, printed, sources] of [["without brands", js, [RETHEME_SOURCE, RETHEME_APPLY_SOURCE]], ["with brands", withBrands, [RETHEME_BRANDS_SOURCE, RETHEME_APPLY_BRANDS_SOURCE]]] as const)
+      for (const source of sources) {
+        const min = PRINTED_MIN[hashOf(source)];
+        expect(min, what).toBeDefined();
+        expect(printed, what).toContain(min!.replace(/^function retheme/, "export function retheme"));
+        expect(printed, what).not.toContain("//#");
+      }
     expect(js).not.toContain("/**"); // the functions' and retheme's doc comments are gone
   });
   it("Q846: the minified table is current: the generator, run with --check, finds nothing to write (run `node scripts/gen-printed-min.mjs` to write it)", () => {

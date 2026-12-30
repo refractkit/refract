@@ -14,7 +14,12 @@ const TEXT = String.raw`/**
  * everything that follows from them, then their mode blocks; vars is the subset a page can set inline (live seeds no mode table re-declares).
  * options.brand: the rules hold on an element with that brand's attribute and below it, and every token reads what a build gives with the same seeds written in the brand.
  */
+//#plain
 function retheme(seeds, options) {
+//#end
+//#brands
+function retheme(seeds, options, page) {
+//#end
   const fail = (message) => {
     throw new Error("retheme: " + message);
   };
@@ -46,6 +51,9 @@ function retheme(seeds, options) {
   const none = brand !== undefined && !Object.hasOwn(brands, brand);
   const named = Object.keys(brands).join(", ");
   //#end
+  //#brands
+  if (brand === "default") fail('"default" is the theme itself: leave brand out');
+  //#end
   if (none) fail('"' + brand + (Object.hasOwn(data.scopes, brand) ? '" is an island: change it in the theme and build, or use selector' : '" is not a brand of this theme, which has ' + named));
   //#plain
   const T = data.tokens;
@@ -56,14 +64,14 @@ function retheme(seeds, options) {
   //#end
   //#brands
   // the brand's view of the data: the theme's, with what the brand changes laid over it (an entry of the brand replaces the theme's; null: the theme derives the colour, the brand does not)
-  const own = brand === undefined ? {} : brands[brand];
-  const T = Object.assign({}, data.tokens);
-  for (const p in own.tokens) T[p] = Object.assign({}, T[p], { seed: undefined, scale: undefined, vary: undefined, cells: undefined }, own.tokens[p]);
-  const R = Object.assign({}, data.resolved, own.resolved);
+  const own = brands[brand] || {};
+  const T = { ...data.tokens };
+  for (const p in own.tokens) T[p] = { ...T[p], seed: undefined, scale: undefined, vary: undefined, cells: undefined, ...own.tokens[p] };
+  const R = { ...data.resolved, ...own.resolved };
   for (const p in R) if (R[p] === null) delete R[p];
-  const SC = Object.assign({}, data.scales, own.scales);
-  const SD = Object.assign({}, data.seeds, own.seeds);
-  const LADDERS = Object.assign({}, data.ladders, own.ladders);
+  const SC = { ...data.scales, ...own.scales };
+  const SD = { ...data.seeds, ...own.seeds };
+  const LADDERS = { ...data.ladders, ...own.ladders };
   //#end
   const NAMED = { "minor-second": 1.067, "major-second": 1.125, "minor-third": 1.2, "major-third": 1.25, "perfect-fourth": 1.333, "augmented-fourth": 1.414, "perfect-fifth": 1.5, golden: 1.618 };
   const EXTENDS = "use a child theme (extends)";
@@ -111,7 +119,27 @@ function retheme(seeds, options) {
   for (const entry of flat) {
     const p = entry[0];
     const v = entry[1];
+    //#plain
     const k = [p, p + ".base", p + ".ratio"].find((x) => Object.hasOwn(SD, x));
+    //#end
+    //#brands
+    const keyIn = (list) => [p, p + ".base", p + ".ratio"].find((x) => Object.hasOwn(list || {}, x));
+    const k = keyIn(SD);
+    if (k === undefined) {
+      const only = Object.keys(brands).filter((b) => keyIn(brands[b].seeds));
+      if (only.length) fail('"' + p + '" is a seed only in a brand: pass brand: "' + only.join('" or "') + '"');
+    }
+    const q = tokenOfSeed[k];
+    if (brand) {
+      // a page's call: the seeds the brand writes itself keep the brand's values
+      if (page && (own.seeds?.[k] || own.tokens?.[q])) continue;
+      // the brand points this token at another: the call gives it a value again, over the theme's own entry
+      if (q !== undefined && T[q].seed === undefined && T[q].scale === undefined) {
+        T[q] = data.tokens[q];
+        delete R[q];
+      }
+    }
+    //#end
     if (k === undefined) fail('"' + p + '" is not a seed of this theme' + nearPaths(p) + ': only a literal token or a scale\'s base or ratio moves at runtime: ' + EXTENDS);
     const pair = Array.isArray(v) ? v : undefined;
     if (pair !== undefined) {
@@ -150,23 +178,15 @@ function retheme(seeds, options) {
       if (/[;{}<\n\r]/.test(x)) fail('"' + p + '" cannot hold ; { } < or a line break: ' + JSON.stringify(x));
       return x;
     };
-    //#brands
-    // in a brand one value moves the base, and the cells of the other mode values stay as a build leaves them (see kept)
-    if (brand !== undefined) {
-      moved[k] = { light: one(pair ? pair[0] : v), dark: pair && one(pair[1]), bare: isColour(k) && !p.endsWith(".base") };
-      // the brand points this token at another: the call gives it a value again, over the theme's own entry
-      const q = tokenOfSeed[k];
-      if (q !== undefined && T[q].seed === undefined && T[q].scale === undefined) {
-        T[q] = data.tokens[q];
-        delete R[q];
-      }
-      continue;
-    }
-    //#end
     // a pair is [the mode's default value, its other value]; one value replaces both sides, as a child theme does (Q841)
     moved[k] = pair !== undefined ? { light: one(pair[0]), dark: one(pair[1]) } : { light: one(v), dark: hasModes(k) ? one(v) : undefined };
   }
+  //#plain
   if (!Object.keys(moved).length) return { css: "", vars: {} };
+  //#end
+  //#brands
+  if (!page && !Object.keys(moved).length) return { css: "", vars: {} };
+  //#end
 
   // ---- what changes: the tokens of the moved seeds, the steps of their scales, and everything that reads them ------------------
   const readers = {};
@@ -191,6 +211,9 @@ function retheme(seeds, options) {
   };
   for (const k in moved) if (tokenOfSeed[k] !== undefined) touch(tokenOfSeed[k]);
   for (const s in SC) if (moved[SC[s].base] !== undefined || moved[SC[s].ratio] !== undefined) for (const p in T) if (T[p].scale === s) touch(p);
+  //#brands
+  for (const p in page) touch(p);
+  //#end
   while (queue.length) for (const q of readers[queue.shift()] || []) touch(q);
 
   // ---- values: a colour in one cell (the modes it is read under), from the moved seeds through the same functions the build runs ----
@@ -215,8 +238,7 @@ function retheme(seeds, options) {
   //#end
   //#brands
   // in a brand a call may give a value to a token the brand points at another, so the chain ends there and the combination asked for is the one to read
-  const modesOf = (cell, cm) => (brand === undefined ? cell.modes || {} : cm);
-  const sourceOf = (cell, cm) => colourAt((brand !== undefined && cell.chain.find((q) => moved[T[q].seed] !== undefined)) || cell.chain.at(-1), modesOf(cell, cm));
+  const sourceOf = (cell, cm) => colourAt(cell.chain.find((q) => moved[T[q].seed]) || cell.chain.at(-1), cm);
   //#end
   // a table step takes the curve's lightness for its cell's seed, as the build does (Q839)
   const curveAt = (r, src) => functions.ladderLightness(r.label, LADDERS[r.source].anchor, src.l * 100, LADDERS[r.source].row === "neutral");
@@ -232,28 +254,10 @@ function retheme(seeds, options) {
     if (c === undefined) fail("cannot read the colour " + text);
     return c;
   };
-  //#brands
-  // a moved seed's cell that one value in a brand leaves alone, as the sheet prints it, by the build's merge: a table's entries stay; a pair's second value stays under a bare colour and goes with { base }
-  const kept = (p, cm) => {
-    const m = moved[T[p].seed];
-    const pair = SD[T[p].seed].pair;
-    if (brand === undefined || (m.dark === undefined && pair === true && !m.bare)) return undefined;
-    // the value takes the place of the pair the brand wrote, so what is below it is the theme's
-    const t = pair ? data.tokens[p] : T[p];
-    const text = textAt(t, cm);
-    // a pair writes both sides of its mode, one value the base
-    const side = T[p].dep[0];
-    return text === textAt(t, m.dark === undefined ? {} : { [side]: cm[side] }) ? undefined : text;
-  };
-  //#end
   const colourIn = (p, cm) => {
     const t = T[p];
     if (isSeed(t)) {
       const m = moved[t.seed];
-      //#brands
-      const text = m && kept(p, cm);
-      if (text !== undefined) return read(text, cm);
-      //#end
       return m !== undefined ? (m.dark !== undefined && sideOf(p, cm) === "dark" ? m.dark : m.light) : read(textAt(t, cm), cm);
     }
     if (R[p] !== undefined) {
@@ -264,13 +268,13 @@ function retheme(seeds, options) {
       //#end
       //#brands
       // a brand's data holds no derived value (it follows from the brand's seeds), but for a step nothing can compute
-      if (!changed.has(p) && (brand === undefined || typeof r.pin === "string" || (r.steps || [r]).some((s) => (s.args || []).includes(null)))) return read(cell.value);
+      if (typeof r.pin === "string" || !changed.has(p) && (!brand || (r.steps || [r]).some((s) => (s.args || []).includes(null)))) return read(cell.value);
       //#end
       //#plain
       const cmc = cell.modes || {};
       //#end
       //#brands
-      const cmc = modesOf(cell, cm);
+      const cmc = cm;
       //#end
       const src = sourceOf(cell, cm);
       if (r.fn === "ladder") {
@@ -368,10 +372,8 @@ function retheme(seeds, options) {
     // a step a scale pins in some cell has cells: the text there, or none where it follows the seed
     if (t.scale !== undefined) return (t.cells && cellFor(t, cm).v) || stepText(p);
     //#brands
-    if (isSeed(t) && moved[t.seed] !== undefined) {
-      const text = kept(p, cm);
-      if (text !== undefined) return text;
-    }
+    // a page's call reads a seed the brand writes itself: as printed (one length, number or text is in the seed's own entry)
+    if (isSeed(t) && !moved[t.seed] && (isColour(t.seed) || t.dep.length)) return textAt(t, cm);
     //#end
     if (isSeed(t) && !isColour(t.seed)) return seedText(t.seed, p, cm);
     if (R[p] !== undefined) {
@@ -400,21 +402,39 @@ function retheme(seeds, options) {
   // ---- the rules: S's own, over every mode its tokens depend on; then the copies of each mode value's block, descendants of S (ADR 0003 decision 9) ----
   const lines = [];
   //#brands
-  const brandOwn = [];
+  // every line by its token and mode value: a page's call hands them to its calls for the brands, which write only what is another value there
+  const texts = {};
+  const put = (list, key, line) => {
+    texts[key] = line;
+    if (page?.[key] !== line) list.push(line);
+  };
   //#end
   const copies = {};
   for (const p in T) {
     if (!changed.has(p) || T[p].off) continue; // a token the sheet left out (tokens: used) is worked out, never written
     const D = depOf(T[p]);
+    //#plain
     lines.push(T[p].variable + ": " + toggled(p, D, {}) + ";");
+    //#end
     //#brands
-    if (T[p].brand) brandOwn.push(lines[lines.length - 1]);
+    put(lines, p, T[p].variable + ": " + toggled(p, D, {}) + ";");
     //#end
     // vary: the modes the value varies by that no printed declaration is for (the sheet leaves a token that cannot change at build time out of those blocks): written here too, so a block of the mode re-declares what it reads
+    //#plain
     for (const m of D.concat(T[p].vary || [])) {
+    //#end
+    //#brands
+    // in a brand also the modes the theme's value varies by: the theme's copies hold there
+    for (const m of new Set(D.concat(T[p].vary || [], !brand ? [] : depOf(data.tokens[p])))) {
+    //#end
       for (const v of MODES[m].values) {
         const line = T[p].variable + ": " + toggled(p, D.filter((x) => x !== m), { [m]: v }) + ";";
+        //#plain
         ((copies[m] ||= {})[v] ||= []).push(line);
+        //#end
+        //#brands
+        put(((copies[m] ||= {})[v] ||= []), p + "|" + m + "|" + v, line);
+        //#end
       }
     }
   }
@@ -423,31 +443,30 @@ function retheme(seeds, options) {
   const inside = (s) => sel + " :where(" + s + ")";
   //#end
   //#brands
+  const attr = data.brand.slice(8, data.brand.indexOf("="));
+  // a brand's configured selector counts where the element has no brand attribute (the attribute wins, as in the sheet)
+  const classOf = (b) => (brands[b].selector ? ", " + brands[b].selector + ":where(:not(" + attr + "]))" : "");
+  // the end of a list of selectors that holds the brands' own, but for one brand's; and the default brand
+  const classes = (not) => Object.keys(brands).map((b) => (b === not ? "" : classOf(b))).join("");
+  const main = data.brand.slice(8, -1);
+  const below = sel === ":root" ? "" : ":where(" + sel + " *)";
   let home = sel;
   let inside = (s) => sel + " :where(" + s + ")";
   let mine;
   let others;
-  if (brand !== undefined) {
-    const attr = data.brand.slice(8, data.brand.indexOf("="));
-    // a brand's configured selector counts where the element has no brand attribute (the attribute wins, as in the sheet)
-    const classOf = (b) => (brands[b].selector === undefined ? [] : [brands[b].selector + ":where(:not(" + attr + "]))"]);
+  // the elements s whose nearest brand is the one a rule is for: under first and not under another brand inside it; then the same one level deeper (again, in another one in first)
+  const near = (first, again, others, s) => {
+    const other = first + " :is(" + others + ")";
+    const end = (path) => s + ":where(:not(" + path + ", " + path + " *))";
+    return first + " " + end(other) + ", :where(" + other + ") " + again + " " + end(other + " " + again + " :is(" + others + ")");
+  };
+  if (brand) {
     const self = attr + '="' + brand + '"]';
-    mine = [self].concat(classOf(brand)).join(", ");
-    if (classOf(brand).length) mine = ":is(" + mine + ")";
-    others = [attr + "]:not(" + self + ")"].concat(Object.keys(brands).filter((b) => b !== brand).flatMap(classOf)).join(", ");
-    // an element whose nearest brand is this one: under it and not under another brand inside it; then the same one level deeper (this brand in another in this one)
-    const near = (s) => {
-      let path = mine;
-      const list = [];
-      for (let i = 0; i < 2; i++) {
-        const other = path + " :is(" + others + ")";
-        list.push(mine + " :where(" + path + " " + s + "):where(:not(" + other + ", " + other + " *))");
-        path = other + " " + mine;
-      }
-      return list.join(", ");
-    };
-    home = sel === ":root" ? mine : mine + ":where(" + sel + ", " + sel + " *), " + near(":where(" + sel + ")");
-    inside = (s) => near(":where(" + s + ")" + (sel === ":root" ? "" : ":where(" + sel + " *)"));
+    mine = classOf(brand) ? ":is(" + self + classOf(brand) + ")" : self;
+    others = attr + "]:not(" + self + ")" + classes(brand);
+    if (page) mine += below;
+    home = page || !below ? mine : mine + ":where(" + sel + ", " + sel + " *), " + near(mine, mine, others, ":where(" + sel + ")");
+    inside = (s) => near(mine, mine, others, ":where(" + s + ")" + (page ? "" : below));
   }
   //#end
   const out = [];
@@ -455,24 +474,40 @@ function retheme(seeds, options) {
   if (lines.length) out.push(rule(sel, lines));
   //#end
   //#brands
-  if (lines.length) out.push(rule(home, lines));
+  // a page's call under a selector: what holds on the selector's element and below it outside other brands is stronger than a brand's sheet, what holds in the brands inside it is weaker
+  const part = [];
+  const start = below && !brand ? part : out;
+  if (lines.length) start.push(rule(home, lines));
   //#end
   for (const m of Object.keys(MODES)) {
     const info = MODES[m];
     for (const v of [info.default, ...info.values.filter((x) => x !== info.default)]) {
       const block = copies[m]?.[v];
+      //#plain
       if (block !== undefined) out.push(rule(inside(info.selectors.find((x) => x[0] === v)[1]), block));
+      //#end
+      //#brands
+      if (block?.length) {
+        const s = info.selectors.find((x) => x[0] === v)[1];
+        out.push(rule(inside(s), block));
+        if (start === part) part.push(rule(near(sel, main, attr + "]:not(" + main + ")" + classes(), ":where(" + s + ")"), block));
+      }
+      //#end
     }
   }
   //#brands
-  // the default brand's block: the root's values at the default brand, as the sheet writes it (descendants of S, like the mode copies)
-  if (brand === undefined && brandOwn.length) out.push(rule(sel + data.brand, brandOwn));
-  // a brand nested in this one: its own block re-declares what a brand changes; the tokens only this call changes go back to the theme's values there, as the sheet prints them
-  if (brand !== undefined) {
-    const back = [];
+  let back = [];
+  if (page) return out;
+  if (brand) {
+    // a brand nested in this one: its own block re-declares what a brand changes; the tokens only this call changes go back to the theme's values there, as the sheet prints them
     asTheme = true;
     for (const p in T) if (changed.has(p) && !T[p].off && !T[p].brand) back.push(T[p].variable + ": " + toggled(p, depOf(data.tokens[p]), {}) + ";");
-    if (back.length) out.push(rule(mine + " :where(" + others + ")" + (sel === ":root" ? "" : ":where(" + sel + " *)"), back));
+    if (back.length) back = [rule(mine + " :where(" + others + ")" + below, back)];
+  } else if (lines.length) {
+    // an element with a brand starts from the theme's new values (one with the brand on the theme's root has other ones below it), and each brand then writes what is another value in it
+    out.push(rule(sel + " :where(" + attr + "]" + classes() + ")", lines));
+    if (below) part.push(rule(sel + " :where(" + main + ")", lines));
+    for (const b in brands) out.push(...retheme(seeds, { selector: sel, brand: b }, texts));
   }
   //#end
   const vars = {};
@@ -485,7 +520,16 @@ function retheme(seeds, options) {
     const px = T[s + ".px"];
     if (moved[SC[s].base] !== undefined && SD[SC[s].base].live === true && px !== undefined && !px.off) vars[px.variable] = digits(baseOf(SC[s]));
   }
+  //#plain
   return { css: out.length ? "@layer " + data.layer + " {\n" + out.join("\n\n") + "\n}\n" : "", vars };
+  //#end
+  //#brands
+  // a layer per kind of call, so the order of the sheets decides nothing: what a brand puts back, the page's, a selector's in the brands inside it, a brand's, then a selector's and a brand's under a selector
+  const layers = ["back", "page", "inner", "brand", "part", "part-brand"].map((n) => data.layer + "." + n);
+  const wrap = (name, list) => (list.length ? "@layer " + name + " {\n" + list.join("\n\n") + "\n}\n" : "");
+  const body = wrap(layers[0], back) + wrap(layers[brand ? (below ? 5 : 3) : below ? 2 : 1], out) + wrap(layers[4], part);
+  return { css: body && "@layer " + layers.join(", ") + ";\n" + body, vars };
+  //#end
 }`;
 /** The text a theme without brands in its sheet prints. */
 export const RETHEME_SOURCE = formOf(TEXT, false);

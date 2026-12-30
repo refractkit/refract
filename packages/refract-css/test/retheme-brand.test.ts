@@ -1,5 +1,5 @@
 // Step 135c (Q857, ADR 0003 decision 9): `retheme`'s base is always the root theme, at the default brand. The derivation data of a theme with brand-mode brands names no mode it does not define (the generated `brand` mode is in none of `modes`,
-// `tokens[].dep`, `tokens[].decls[].mode`, `resolved[].cells[].modes`), and `retheme` of every colour seed gives the same sheet as for the theme without the brands: it prints no brand toggle and no brand copy.
+// `tokens[].dep`, `tokens[].decls[].mode`, `resolved[].cells[].modes`), and `retheme` of every colour seed gives the same rules as for the theme without the brands, then the rules that keep each brand's own values: it prints no brand toggle.
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
@@ -42,17 +42,23 @@ describe("the derivation data of a theme with brand-mode brands", () => {
 });
 
 describe.each([":root", ".x"])("retheme(seeds, { selector: %s }) on a theme with brand-mode brands", (selector) => {
-  it.each(Object.keys(SEEDS))("%s: a sheet, the same as for the theme without the brands (the base is the root theme)", async (name) => {
+  it.each(Object.keys(SEEDS))("%s: the rules of the theme without the brands (the base is the root theme), then the brands'", async (name) => {
     const plain = await loadModule(await filesOf(await worked()));
     const branded = await loadModule(await filesOf({ ...(await worked()), brands: BRANDS }));
     const full = (branded["retheme"] as (s: R, o: R) => { css: string })(SEEDS[name], { selector }).css;
     const b = (plain["retheme"] as (s: R, o: R) => { css: string })(SEEDS[name], { selector }).css;
-    // step 301 (item 11): the default brand's block is written again, so it is the one rule a brand adds; the rest is the sheet of the theme without the brands, and the block holds no brand toggle
-    const block = /\n\n {2}[^\n]*data-df-brand="default"\]\) \{\n[^}]*\n {2}\}/.exec(full)?.[0] ?? "";
-    const a = full.replace(block, "");
-    expect(a).toContain(`${selector} {`);
-    expect(a.match(/.*brand.*/)?.[0]).toBeUndefined();
-    expect(block.match(/--[a-z]+-brand-/)).toBeNull();
-    expect(a).toBe(b);
+    // the rules of the theme without the brands come first, as they are (under a selector, its own rule is in the layer of its own, `part`); what follows is for elements with a brand (each brand keeps its own values), and no value holds a brand toggle
+    const inner = b.slice(b.indexOf("\n") + 1, b.lastIndexOf("\n}"));
+    const rules = inner.split("\n\n");
+    const layerOf = (name: string): string => new RegExp(`@layer refract\\.scopes\\.runtime\\.${name} \\{\\n([\\s\\S]*?)\\n\\}\\n`).exec(full)?.[1] ?? "";
+    expect(full).toMatch(/^@layer [^;{]*;\n@layer /);
+    expect(rules[0]).toContain(`${selector} {`);
+    if (selector === ":root") expect(layerOf("page").startsWith(inner)).toBe(true);
+    else {
+      expect(layerOf("part").startsWith(rules[0]!)).toBe(true);
+      expect(layerOf("inner").startsWith(rules.slice(1).join("\n\n"))).toBe(true);
+    }
+    expect(full).toContain("[data-df-brand]");
+    expect(full.match(/--[a-z]+-brand-/)).toBeNull();
   });
 });

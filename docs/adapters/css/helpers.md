@@ -292,9 +292,9 @@ It returns `attribute`, `script` (the source with no tags, for a file or a hash-
 is a partial raw theme nested as a child theme writes it, and a path that is not a seed is an error that names `extends`
 as the fix. It returns `{ css, vars }`: `css` is an `@layer refract.scopes.runtime` rule for the selector (the theme root
 by default), which must load after `theme.css`, and `vars` holds the seeds marked `live: true`, for an inline `style`.
-In a theme with brands, the values are the default brand's: `css` also re-declares the default brand's block, so an
-element under `data-acme-brand="default"` takes the new seeds too. Another brand keeps its own values, unless you name
-it in [`brand`](#rule-retheme-brand).
+In a theme with brands, the seeds are the theme's: every brand reads what a build gives with the new seeds in the theme.
+A seed the brand writes itself keeps the brand's value, also when the brand is on `<html>`; the others move. To move a
+brand's own seed, name the brand in [`brand`](#rule-retheme-brand).
 
 ```ts
 import { retheme } from "@refract-theme/derivations";
@@ -317,10 +317,14 @@ both sides.
 <a id="rule-retheme-brand"></a>
 `brand` moves the seeds of one brand of the theme: on an element with the brand's attribute, and below it, each token
 reads what a build gives with the same seeds written in that brand. A seed you leave out keeps the brand's value. With a
-`selector` too, the rule holds only on and inside the elements it matches. Here one value over a pair sets the first
-value only, as in a brand of the theme. A brand with its own file (an island) and a name the theme does not have are
-errors; for the default brand, leave `brand` out. [An example with its output](../../theme/brands.md#change-a-seed-inside-one-brand)
+`selector` too, the rule holds only on and inside the elements it matches. A brand with its own file (an island) and a
+name the theme does not have are errors; for the default brand, leave `brand` out. [An example with its output](../../theme/brands.md#change-a-seed-inside-one-brand)
 is on the Brands page. Brands nested in one another are followed for two turns (`ocean` in `forest` in `ocean`), not deeper.
+
+<a id="rule-retheme-order"></a>
+In a theme with brands you can add the results in any order, as sheets or as strings in the page head: a brand's result
+wins over the page's inside that brand, and one with a `selector` wins over one without. Each result is worked out from
+the built theme, so seeds that feed one colour (a text colour picked over a background) belong in one call.
 
 <a id="rule-retheme-apply"></a>
 `retheme.apply(target, seeds, { brand? })` writes the rule into a stylesheet the page adopts: the selector is `:root` when the target
@@ -336,7 +340,7 @@ remove();
 ```
 
 <a id="rule-retheme-server"></a>
-For server rendering, print `retheme(seeds).css` in the page head.
+For server rendering, print `retheme(seeds).css` in the page head, after `theme.css`.
 
 <a id="rule-retheme-vars"></a>
 `vars` holds a seed marked `live: true`: its value as a variable you can set inline, with no stylesheet. For a theme whose `colors.brand` ladder is live, `retheme({ colors: { brand: "#e8590c" } }).vars` is:

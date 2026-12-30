@@ -6,7 +6,7 @@ const TEXT = String.raw`/**
  * Writes retheme(seeds) into a constructable stylesheet the page adopts: a document is S = :root, an element (attached to the page) is marked data-<prefix>-retheme="<n>" and is S. Returns the function that removes the sheet and the mark; a second apply on
  * one target replaces the first (the CSS is computed first, so a seed that throws leaves the first in place). Document sheets stay before element sheets. Warns (development only, once per seed) for a seed outside sRGB, and once for an applied element
  * inside another (the inner one reads the outer one's mode copies, ADR 0003 decision 9).
- * options.brand: the sheet for that brand (retheme's option); on one target, a sheet per brand and one without are kept side by side, each replaced only by its own kind, and the ones without a brand stay before the ones with.
+ * options.brand: the sheet for that brand (retheme's option); on one target, a sheet per brand and one without are kept side by side, each replaced only by its own kind.
  */
 retheme.apply = function (target, seeds, options) {
   if (typeof document === "undefined") throw new Error("retheme.apply needs a document; on a server, write retheme(seeds).css into the page");
@@ -44,15 +44,13 @@ retheme.apply = function (target, seeds, options) {
   const list = [...root.adoptedStyleSheets];
   //#plain
   const at = isDoc ? list.findIndex((x) => x.el) : -1;
-  //#end
-  //#brands
-  // the document's before the elements'; in each, the ones without a brand before the ones with, whose rules must win inside the brand
-  const rank = (isDoc ? 0 : 2) + (brand === undefined ? 0 : 1);
-  sheet.rank = rank;
-  const at = list.findIndex((x) => x.rank > rank);
-  //#end
   sheet.el = !isDoc;
   list.splice(at < 0 ? list.length : at, 0, sheet);
+  //#end
+  //#brands
+  // the layers of the css order the kinds of sheets
+  list.push(sheet);
+  //#end
   root.adoptedStyleSheets = list;
   if (!isDoc) target.setAttribute(attr, mark);
   sheet.on = 1;

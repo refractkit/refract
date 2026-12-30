@@ -1,7 +1,7 @@
 // The derivation data in the shape the derivations module holds (ADR 0008 decision 6, Q261), written from core's neutral data (`model.derivations`): names through `core.variableName`, printed forms as the sheets print
 // them (the declarations `tokenBlock` and `scopeBlock` plan, so the data cannot say what the CSS does not), colours spelled as `oklch()`, layer names as the CSS layers. The golden is
 // `packages/theme-fixtures/golden/expected/css-only/derivations.json`.
-import type { Core, DerivationResolved, DerivationScale, DerivationSeed, PrintContext, ThemeModel, Token } from "@refractkit/core/adapter";
+import type { Core, DerivationResolved, DerivationScale, DerivationSeed, PrintContext, ThemeModel } from "@refractkit/core/adapter";
 import { layerNames } from "./layers.js";
 import { hashOf } from "./printed-hash.js";
 import { PRINTED_MIN } from "./printed-min.js";
@@ -134,12 +134,9 @@ function brandsData(model: ThemeModel, core: Core, ctx: PrintContext, full: Bloc
     for (const [k, s] of Object.entries(b.seeds)) {
       const key = keyOf.get(k)!;
       const was = d.seeds[key];
-      const t = s.token === null ? undefined : tokenOf.get(s.token);
       if (s.token !== null && d.tokens[s.token] === undefined) continue;
-      const root = model.tokens.find((x) => x.path === s.token);
-      const pair = pairOf(t, root);
       const isColour = s.unit === undefined;
-      if (was === undefined || pair !== pairOf(root, root) || (isColour ? was.unit !== undefined : JSON.stringify(s) !== JSON.stringify(was))) seeds[key] = { ...s, ...(pair !== undefined && { pair }) };
+      if (was === undefined || (isColour ? was.unit !== undefined : JSON.stringify(s) !== JSON.stringify(was))) seeds[key] = s;
     }
     const ladders = Object.fromEntries(Object.entries(b.ladders).flatMap(([p, l]) => (l.anchor === d.ladders[p]?.anchor && l.row === d.ladders[p]?.row ? [] : [[p, { ...(l.anchor !== undefined && { anchor: l.anchor }), ...(l.row !== undefined && { row: l.row }) }]])));
     const scaleOf = ({ at: _at, cells: _cells, ...x }: DerivationScale): Json => ({ ...x, base: keyOf.get(x.base) ?? x.base });
@@ -149,19 +146,6 @@ function brandsData(model: ThemeModel, core: Core, ctx: PrintContext, full: Bloc
   }
   return out;
 }
-const inModes = (t: Token, pair: boolean): boolean => t.overrides.some((o) => o.condition.mode !== undefined && !o.source.startsWith("brands.") && (o.source === t.rawPath) === pair);
-/** Whether a seed's second value is a pair's: one value in a brand takes the pair's place, over the theme's table when it has one. A pair's source is the token's own; a table's entry has its own. */
-const pairOf = (t: Token | undefined, root: Token | undefined): true | "table" | undefined => (t === undefined || !inModes(t, true) ? undefined : root !== undefined && inModes(root, false) ? "table" : true);
-/** The theme's seeds, a pair marked: only a theme with brands needs the mark. */
-const markPairs = (model: ThemeModel): Json => {
-  const at = new Map(model.tokens.map((t) => [t.path, t] as const));
-  return Object.fromEntries(
-    Object.entries(model.derivations!.seeds).map(([k, s]) => {
-      const pair = s.token === null ? undefined : pairOf(at.get(s.token), at.get(s.token));
-      return [k, pair === undefined ? s : { ...s, pair }];
-    }),
-  );
-};
 /** A token's declarations by mode value (`""` the root's): the media-bound ones repeat a value's own. */
 const brandText = (decls: readonly DeclRecord[], read: (text: string) => string): Map<string, string> =>
   new Map(decls.filter((x) => x.bind !== true && x.scope === undefined).map((x) => [x.mode === undefined ? "" : JSON.stringify([x.mode, x.modeValue]), read(x.value)] as const));
@@ -251,7 +235,7 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
     resolved[path] = { ...rest, cells: kept.map((c) => ({ ...(c.scope !== undefined && { scope: c.scope }), ...(c.modes !== undefined && { modes: c.modes }), chain: [...c.chain], value: core.spell(c.colour, "oklch") })) };
   }
   return {
-    data: { prefix, layer: layerNames(1).find((n) => /^refract\.scopes\.runtime$/.test(n))!, rootSize: ctx.rootSize, modes, ...(brand !== undefined && { brand, brands: brandsData(model, core, ctx, full, refsOf, generated) }), scopes, seeds: brand !== undefined ? markPairs(model) : d.seeds, tokens, resolved, ladders: d.ladders, scales: d.scales },
+    data: { prefix, layer: layerNames(1).find((n) => /^refract\.scopes\.runtime$/.test(n))!, rootSize: ctx.rootSize, modes, ...(brand !== undefined && { brand, brands: brandsData(model, core, ctx, full, refsOf, generated) }), scopes, seeds: d.seeds, tokens, resolved, ladders: d.ladders, scales: d.scales },
     functions: d.functions.map((f) => f.name),
   };
 }
@@ -306,7 +290,7 @@ const DATA_TYPES = (brands: boolean): readonly string[] => [
   '  | (ResolvedBase & { fn: "ladder"; pin: string })',
   "  | (ResolvedBase & { fn: string; args: unknown[] })",
   '  | (ResolvedBase & { fn: "chain"; steps: Step[] });',
-  `export interface Seed { token: string | null; value?: string | number; px?: number; unit?: string | null; live?: true${brands ? '; pair?: true | "table"' : ""} }`,
+  "export interface Seed { token: string | null; value?: string | number; px?: number; unit?: string | null; live?: true }",
   'export interface Decl { text?: string; refs?: string[]; value?: string; mode?: string; modeValue?: string | boolean; bind?: true; scope?: string }',
   "/** `off`: the sheet leaves this token out (tokens: used). retheme works it out and never writes it. */",
   'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; vary?: string[]; scale?: string; cells?: { modes?: Record<string, string>; v?: string }[]; off?: true; brand?: true; decls: Decl[] }',
@@ -323,7 +307,7 @@ const DATA_TYPES = (brands: boolean): readonly string[] => [
   "  rootSize: number;",
   "  modes: Record<string, { attribute: string; values: (string | boolean)[]; default: string | boolean; toggles: [string | boolean, string][]; selectors: [string | boolean, string][]; sets?: [string | boolean, string[]][]; bind?: Record<string, string> }>;",
   "  brand?: string;",
-  ...(brands ? ["  brands: Record<string, BrandData>;"] : []),
+  ...(brands ? ["  brands: Record<Brand, BrandData>;"] : []),
   "  scopes: Record<string, { attribute: string; value: string; depth: number }>;",
   "  seeds: Record<string, Seed>;",
   "  tokens: Record<string, TokenData>;",
@@ -378,7 +362,7 @@ export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintConte
     "/** The derivation data: seeds by raw path, every token with where it is declared, resolved colours with their chain and ladder parameters, the ladders and the scales. */",
     ...DATA_TYPES(brands.length > 0),
     "export declare const data: Data;",
-    "/** The seeds of this theme, as the partial raw theme a child theme writes (nested; a dotted key throws): what `retheme` takes. A pair is [the mode's default value, its other value]; one value replaces both. */",
+    "/** The seeds of this theme, as the partial raw theme a child theme writes (nested; a dotted key throws): what `retheme` takes. A pair is [the mode's default value, its other value]; one value replaces both, with a brand too. */",
     seedsType(seedKeys, seedType),
     ...names.map((n) => `export declare const ${n}: ${SIGNATURES[n] ?? "(...args: never[]) => unknown"};`),
     "export interface Rethemed { css: string; vars: Record<string, string> }",
@@ -386,7 +370,7 @@ export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintConte
     ...(brands.length > 0
       ? [
           `export type Brand = ${brands.map((b) => JSON.stringify(b)).join(" | ")};`,
-          "/** With `brand`, the rules hold on an element with that brand's attribute and below it, inside `selector`, and every token reads what a build gives with the same seeds written in the brand; other brands and the page outside stay as they are. */",
+          "/** With `brand`, the rules hold on an element with that brand's attribute and below it, inside `selector`, and every token reads what a build gives with the same seeds written in the brand; other brands and the page outside stay as they are. The order of the sheets does not matter. */",
         ]
       : []),
     `export declare function retheme(seeds: Seeds, options?: { selector?: string${brands.length > 0 ? "; brand?: Brand" : ""} }): Rethemed;`,
