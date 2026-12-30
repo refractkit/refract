@@ -1,4 +1,4 @@
-// The derivation data in the shape the derivations module holds (ADR 0008 decision 6, Q261), written from core's neutral data (`model.derivations`): names through `core.variableName`, printed forms as the sheets print
+// The derivation data in full (ADR 0008 decision 6, Q261; `printed-data.ts` cuts it to what the derivations module holds), written from core's neutral data (`model.derivations`): names through `core.variableName`, printed forms as the sheets print
 // them (the declarations `tokenBlock` and `scopeBlock` plan, so the data cannot say what the CSS does not), colours spelled as `oklch()`, layer names as the CSS layers. The golden is
 // `packages/theme-fixtures/golden/expected/css-only/derivations.json`.
 import type { Core, DerivationResolved, DerivationScale, DerivationSeed, EntryValue, Expr, PrintContext, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
@@ -7,6 +7,8 @@ import { hashOf } from "./printed-hash.js";
 import { PRINTED_MIN } from "./printed-min.js";
 import { RETHEME_APPLY_BRANDS_SOURCE, RETHEME_APPLY_SOURCE } from "./retheme-apply-source.js";
 import { RETHEME_BRANDS_SOURCE, RETHEME_BRANDS_WIDTHS_SOURCE, RETHEME_SOURCE, RETHEME_WIDTHS_SOURCE } from "./retheme-source.js";
+import { isFixed, NAMES_SOURCE, printedData } from "./printed-data.js";
+import type { Way } from "./printed-data.js";
 import type { Names } from "./expression.js";
 import { declarationValue, modeSelector, nameFormOf, scopeBlock, seedUnitOf, tokenBlock, varNames } from "./tokens.js";
 import type { Block, DeclRecord } from "./tokens.js";
@@ -210,9 +212,6 @@ function waysAt(r: DerivationResolved | undefined, combo: Combo, generated: Read
   return all.some((w) => isFixed(w as Way)) ? [] : all;
 }
 
-/** A step no function can compute again: a ladder step pinned to a plain colour, or a chain with an argument the data cannot hold. Its printed value is data; any other derived value follows from the seeds. */
-type Way = DerivationResolved | NonNullable<DerivationResolved["cells"][number]["own"]>;
-const isFixed = (r: Way): boolean => ("pin" in r && typeof r.pin === "string") || ("steps" in r ? r.steps : "args" in r ? [r] : []).some((s) => s.args.includes(null));
 /** A value as printed, and the tokens it reads where a mode points a seed at another token (in a toggle expression too, when two modes do). */
 const valued = (value: string, refsOf: (text: string) => string[]): Json => {
   const refs = refsOf(value);
@@ -346,7 +345,7 @@ function brandsData(model: ThemeModel, core: Core, ctx: PrintContext, full: Bloc
 const brandText = (decls: readonly DeclRecord[], read: (text: string) => string): Map<string, string> =>
   new Map(decls.filter((x) => x.bind !== true && x.scope === undefined).map((x) => [x.mode === undefined ? "" : JSON.stringify([x.mode, x.modeValue]), read(x.value)] as const));
 
-/** The data of the module: `{ prefix, layer, rootSize, modes, scopes, seeds, tokens, resolved, ladders, scales }` (the golden's `data`), and the names of the functions it uses. */
+/** The data in full, which `printedData` writes shorter: `{ prefix, layer, rootSize, modes, scopes, seeds, tokens, resolved, ladders, scales }` (the golden's `data`; an entry of `tokens` has its `decls`), and the names of the functions it uses. */
 export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext, block: Block, full: Block = block): { data: Json; functions: string[] } | undefined {
   const d = model.derivations;
   if (d === undefined) return undefined;
@@ -544,7 +543,8 @@ const SIGNATURES: Readonly<Record<string, string>> = {
 
 /** The shape of `data`, written once for the `.d.ts`: what the entries hold, as the data prints them. */
 const DATA_TYPES = (brands: boolean, widths: boolean): readonly string[] => [
-  "export interface Cell { scope?: string; modes?: Record<string, string | boolean>; chain: string[]; value: string; own?: { fn: string; source: string; [key: string]: unknown } }",
+  "/** `value`: the colour there, where the token's `text` does not say it. */",
+  "export interface Cell { modes?: Record<string, string | boolean>; value?: string; own?: { fn: string; source: string; [key: string]: unknown } }",
   "export interface Step { fn: string; args: unknown[] }",
   "interface ResolvedBase { source: string; cells: Cell[] }",
   "/** A cell's `own`: how the colour is made there, when not as the entry says. */",
@@ -554,15 +554,15 @@ const DATA_TYPES = (brands: boolean, widths: boolean): readonly string[] => [
   "  | (ResolvedBase & { fn: string; args: unknown[] })",
   '  | (ResolvedBase & { fn: "chain"; steps: Step[] });',
   "export interface Seed { token: string | null; value?: string | number; px?: number; unit?: string | null; min?: number; max?: number; live?: true }",
-  '/** `modeValue: ""`, as `""` for a mode in `modes` elsewhere: the value where no mode has one, the token\'s base. No page shows it; a ladder picks its anchor from it. */',
-  'export interface Decl { text?: string; refs?: string[]; value?: string; mode?: string; modeValue?: string | boolean; bind?: true; scope?: string }',
-  "/** `cells`: the text in each combination of modes, where a scale pins a step or a structured value holds worked-out colours ([text, the colour's key in `resolved`, text, …]). `off`: the sheet leaves this token out (tokens: used). retheme works it out and never writes it. */",
-  'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; vary?: string[]; scale?: string; ' + (widths ? "kept?: { modes: Record<string, string | boolean> }[]; " : "") + 'cells?: { modes?: Record<string, string>; v?: string | string[] }[]; off?: true; brand?: true; decls: Decl[] }',
-  'export interface Scale { curve: string; base: string; ratio?: string; unit: string | null; ' + (widths ? "value?: number | string; " : "") + 'px?: number; precision?: number; steps: Record<string, number>; at?: Record<string, number | string>; cells?: { modes: Record<string, string>; value?: number' + (widths ? " | string" : "") + '; curve?: string; ratio?: number; steps?: Record<string, number>; precision?: number; at?: Record<string, number | string> }[] }',
+  '/** A token\'s printed text: one for every mode value, or one level for each mode of the token\'s `dep`, in that order. `""` is the text of the mode\'s default value, and of every value that is not named. When all are named, `""` is the text where no mode has a value (no page shows it; a ladder picks its anchor from it). */',
+  "export type Text = string | { [value: string]: Text };",
+  "/** `cells`: the text in each combination of modes, where a scale pins a step or a structured value holds worked-out colours ([text, the colour's key in `resolved`, text, …]). `off`: the sheet leaves this token out (tokens: used). retheme works it out and never writes it. `seed`: an entry of `seeds` has it as its `token`. */",
+  'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: true; dep: string[]; text: Text; vary?: string[]; scale?: string; ' + (widths ? "kept?: { modes?: Record<string, string | boolean> }[]; " : "") + 'cells?: { modes?: Record<string, string | boolean>; v?: string | string[] }[]; off?: true; brand?: true }',
+  'export interface Scale { curve: string; base: string; ratio?: string; unit: string | null; ' + (widths ? "value?: number | string; " : "") + 'px?: number; precision?: number; steps: Record<string, number>; at?: Record<string, number | string>; cells?: { modes: Record<string, string | boolean>; value?: number' + (widths ? " | string" : "") + '; curve?: string; ratio?: number; steps?: Record<string, number>; precision?: number; at?: Record<string, number | string> }[] }',
   ...(brands
     ? [
         "/** What a brand changes: an entry replaces the theme's of the same key (null: the brand does not derive that colour); a value that follows from the brand's seeds is not held. */",
-        "export interface BrandData { selector?: string; seeds?: Record<string, Seed>; tokens?: Record<string, Partial<TokenData>>; resolved?: Record<string, { fn: string; source: string; cells: (Omit<Cell, \"value\"> & { value?: string })[] } | null>; ladders?: Record<string, { anchor?: number; row?: \"chromatic\" | \"neutral\"; free?: number[]; live?: true }>; scales?: Record<string, Scale> }",
+        "export interface BrandData { selector?: string; seeds?: Record<string, Seed>; tokens?: Record<string, Partial<TokenData>>; resolved?: Record<string, Resolved | null>; ladders?: Record<string, { anchor?: number; row?: \"chromatic\" | \"neutral\"; free?: number[]; live?: true }>; scales?: Record<string, Scale> }",
       ]
     : []),
   "export interface Data {",
@@ -574,9 +574,11 @@ const DATA_TYPES = (brands: boolean, widths: boolean): readonly string[] => [
   ...(brands ? ["  brands: Record<Brand, BrandData>;"] : []),
   "  scopes: Record<string, { attribute: string; value: string; depth: number }>;",
   "  seeds: Record<string, Seed>;",
+  "  /** How a variable begins, by how its token's path does: the module fills in `variable` from it. */",
+  "  names: Record<string, string>;",
   "  tokens: Record<string, TokenData>;",
   "  resolved: Record<string, Resolved>;",
-  "  ladders: Record<string, { curve: string; labels: number[]; at: Record<string, unknown>; anchor?: number; row?: \"chromatic\" | \"neutral\"; free?: number[]; live?: true }>;",
+  "  ladders: Record<string, { curve: string; anchor?: number; row?: \"chromatic\" | \"neutral\"; free?: number[]; live?: true }>;",
   "  scales: Record<string, Scale>;",
   ...(widths ? ["  /** Each width a token's value changes at, narrowest first: its media condition, and the entries that are another from there to the next one. */", `  widths: [string, Partial<Pick<Data, "seeds" | "tokens" | "resolved" | "scales"${brands ? ' | "brands"' : ""}>>][];`] : []),
   "}",
@@ -615,7 +617,8 @@ export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintConte
   const apply = brands.length > 0 ? RETHEME_APPLY_BRANDS_SOURCE : RETHEME_APPLY_SOURCE;
   const js = [
     "// The derivations of this theme (generated by refract: do not edit). It imports nothing, so a stray or missing copy of refract can't break it; load it only where `retheme` is used.",
-    `export const data = ${JSON.stringify(made.data)};`,
+    `export const data = ${JSON.stringify(printedData(made.data))};`,
+    NAMES_SOURCE,
     ...d.functions.map((f) => `\n${PRINTED_MIN[hashOf(f.source)] ?? f.source}`),
     ...(names.length > 0 ? [`\nexport { ${names.join(", ")} };`] : []),
     `\n// every function above by name: the one place retheme looks them up\nconst functions = { ${all.join(", ")} };`,
@@ -626,7 +629,7 @@ export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintConte
   const dts = [
     "// The types of derivations.js (generated by refract: do not edit).",
     "export interface Colour { l: number; c: number; h: number; alpha: number }",
-    "/** The derivation data: seeds by raw path, every token with where it is declared, resolved colours with their chain and ladder parameters, the ladders and the scales. */",
+    "/** The derivation data: seeds by raw path, every token with its variable and its text in each mode, how each colour made from another follows from it, the ladders and the scales. */",
     ...DATA_TYPES(brands.length > 0, widths),
     "export declare const data: Data;",
     "/** The seeds of this theme, as the partial raw theme a child theme writes (nested; a dotted key throws): what `retheme` takes. A pair is [the mode's default value, its other value]; one value replaces both, with a brand too. */",

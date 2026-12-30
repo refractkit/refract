@@ -294,8 +294,11 @@ function rethemeAt(data, touched, seeds, options, page) {
   const reads = (from, to) => (readers[from] ||= []).push(to);
   // how a colour is made in a cell: as the entry says, or the cell's own way
   const ways = (r) => [r, ...r.cells.flatMap((c) => c.own || [])];
+  // the token a variable is, by the text that opens a reference to it
+  const pathOf = {};
+  for (const p in T) pathOf["var(" + T[p].variable] = p;
   for (const p in T) {
-    for (const d of T[p].decls) if (d.scope === undefined) for (const r of d.refs || []) reads(r, p);
+    for (const [v] of JSON.stringify(T[p].text).matchAll(/var\(--[\w-]+/g)) reads(pathOf[v], p);
     if (T[p].scale) reads(T[p].scale, p);
   }
   for (const p in R) {
@@ -351,7 +354,7 @@ function rethemeAt(data, touched, seeds, options, page) {
     return m[+(m.length > 1 && cm && inCell(modeNameOf(k), cm) !== modeOf(k).default)];
   };
   // the cell that holds in a combination of modes: the data puts the one with the most modes first and the base's last (for a scale's step: the first that makes the step another way)
-  const cellFor = (r, cm, step) => r?.cells?.find((c) => !c.scope && (!step || c.steps?.[step] !== undefined) && Object.entries(c.modes || {}).every(([m, v]) => inCell(m, cm) === v));
+  const cellFor = (r, cm, step) => r?.cells?.find((c) => (!step || c.steps?.[step] !== undefined) && Object.entries(c.modes || {}).every(([m, v]) => inCell(m, cm) === v));
   // a ladder's anchor and row: as built, but for one over another colour (free: the labels its anchor may be), which is defined where that colour is and picks them again from the new one
   //#flat
   const ladderOf = (s) => {
@@ -374,7 +377,7 @@ function rethemeAt(data, touched, seeds, options, page) {
   const curveAt = (r, src) => functions.ladderLightness(r.label, anchorOf(r), src.l * 100, ladderOf(r.source).row === "neutral");
   const colourAt = (p, cm) => (memo[[p, cm && Object.entries(cm).sort()]] ||= colourIn(p, cm));
   // the token a printed text is a plain reference to
-  const refOf = (text) => Object.keys(T).find((p) => text === "var(" + T[p].variable + ")");
+  const refOf = (text) => pathOf[text.slice(0, -1)];
   const read = (text, cm) => {
     const q = refOf(text);
     const c = q ? colourAt(q, cm) : colourOf(text);
@@ -387,11 +390,11 @@ function rethemeAt(data, touched, seeds, options, page) {
     if (cell) {
       const r = cell.own || R[p];
       //#plain
-      if (typeof r.pin === "string" || !changed.has(p)) return read(cell.value);
+      if (typeof r.pin === "string" || !changed.has(p)) return read(cell.value ?? textAt(T[p], cm));
       //#end
       //#brands
       // a brand's data holds no derived value (it follows from the brand's seeds), but for a step nothing can compute
-      if (typeof r.pin === "string" || !changed.has(p) && (!brand || /null/.test(JSON.stringify(r.args || r.steps)))) return read(cell.value);
+      if (typeof r.pin === "string" || !changed.has(p) && (!brand || /null/.test(JSON.stringify(r.args || r.steps)))) return read(cell.value ?? textAt(T[p], cm));
       //#end
       const src = colourAt(r.source, cm);
       if (r.fn === "ladder") {
@@ -494,23 +497,8 @@ function rethemeAt(data, touched, seeds, options, page) {
     return lengthText(sc.curve === "modular" ? functions.modular(base, ratio, sc.steps[name], precision) : functions.multiples(base, sc.steps[name], precision), /rem/.test(from) ? "rem" : sc.unit);
     //#end
   };
-  /** The leg of a toggle expression var(--t-a, X) var(--t-b, Y) that a toggle name opens: X, with the brackets balanced. */
-  const leg = (text, name) => {
-    const rest = text.split("var(" + name + ", ")[1];
-    let depth = 1;
-    return rest ? rest.slice(0, [...rest].findIndex((ch) => !(depth += ch === "(" ? 1 : ch === ")" ? -1 : 0))) : text;
-  };
-  /** A token's printed text in one combination of its modes: the declaration of the first mode, with the other modes' toggles resolved. */
-  const textAt = (t, cm) => {
-    const D = t.dep;
-    const list = t.decls.filter((d) => d.scope === undefined && d.bind !== true);
-    let d;
-    const first = D.find((m) => (d = list.find((x) => x.mode === m && x.modeValue === inCell(m, cm))));
-    d ||= list.find((x) => x.mode === undefined);
-    let text = d.text ?? d.value;
-    for (const m of D) if (m !== first) text = leg(text, MODES[m].toggles.find((x) => x[0] === inCell(m, cm))?.[1]);
-    return text;
-  };
+  /** A token's text in one combination of its modes: one level per mode it depends on, "" for the default and for a value with no text of its own. */
+  const textAt = (t, cm) => t.dep.reduce((text, m) => (typeof text === "string" ? text : text[inCell(m, cm)] ?? text[""]), t.text);
   //#brands
   // set for the last rule: the tokens' own values, as the sheet prints them
   let asTheme;

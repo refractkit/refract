@@ -118,7 +118,7 @@ export default {
 
 ### `derivations`
 
-`derivations: false` leaves out `derivations.js`, the module `retheme` imports. A theme that derives something (a ladder, a scale, a role) has one, and it is not small: about 20 kB (7.5 kB gzip) for a theme with one colour ladder. An app that never calls `retheme` can drop it:
+`derivations: false` leaves out `derivations.js`, the module `retheme` imports. A theme that derives something (a ladder, a scale, a role) has one, and it is not small: about 16 kB (7 kB gzip) for a theme with one colour ladder. An app that never calls `retheme` can drop it:
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";

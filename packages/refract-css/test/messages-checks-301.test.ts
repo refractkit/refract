@@ -29,7 +29,9 @@ describe("item 6: retheme of a harmony member's ladder", () => {
     // the data: the member's steps read the member, with their own labels
     const data = m["data"] as R;
     expect(data["resolved"]["colors.brand-complement.600"]).toMatchObject({ fn: "ladder", source: "colors.brand-complement", label: 600 });
-    expect(data["ladders"]["colors.brand-complement"].labels).toEqual(data["ladders"]["colors.brand"].labels);
+    const labels = (path: string): number[] => (Object.values(data["resolved"]) as R[]).filter((r) => r["fn"] === "ladder" && r["source"] === path).map((r) => r["label"] as number);
+    expect(labels("colors.brand-complement")).toEqual(labels("colors.brand"));
+    expect(labels("colors.brand")).toHaveLength(11);
   });
 });
 

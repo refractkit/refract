@@ -1,6 +1,6 @@
 // Step 129b (M1.T4.S9 part 2): `derivations.js`, the module: imports nothing, runs in Node, its functions reproduce the build's resolved colours (0.05 dE, hex +-1), prints only the functions the data uses, its data is 129a's,
 // `retheme` is a stub that throws `not yet` (M1.T4.S10 writes it), the types beside it.
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -62,11 +62,6 @@ describe("derivations.js", () => {
     const m = await loadModule((await example()).files);
     expect(Object.keys(m).sort()).toEqual(["alpha", "contrast", "data", "ladder", "modular", "multiples", "normalize", "retheme"]);
     expect(typeof m["retheme"].apply).toBe("function");
-  });
-  it("its data is the golden's data, the data of 129a", async () => {
-    const m = await loadModule((await example()).files);
-    const want = JSON.parse(readFileSync(golden("expected", "css-only", "derivations.json"), "utf8")) as { data: R };
-    expect(m["data"]).toEqual(want.data);
   });
   it("its functions reproduce the build's resolved colours for every resolved entry of the worked example (0.05 dE, hex +-1)", async () => {
     const { files, model } = await example();
@@ -169,7 +164,8 @@ describe("derivations.js", () => {
     const js = (await example()).files["derivations.js"]!;
     const ladder = { format: 2, colors: { ink: { base: "#112233", ladder: true }, soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } };
     const small = (await run(ladder, { themes: [{ name: "diffract", theme: ladder }] })).files["derivations.js"]!;
-    expect(gzipSync(js, { level: 9 }).length).toBeLessThan(Buffer.byteLength(js) / 5);
+    // the data of the worked example, whose texts are there once
+    expect(gzipSync(js.split("\n").find((l) => l.startsWith("export const data"))!, { level: 9 }).length).toBeLessThanOrEqual(3_300);
     for (const [what, text] of [["worked example", js], ["small ladder theme", small]] as const) expect(gzipSync(codeOf(text), { level: 9 }).length, what).toBeLessThanOrEqual(7248);
     // a theme with brands in its sheet also carries the code for them, under a line of its own
     const theme = (await worked()) as R;

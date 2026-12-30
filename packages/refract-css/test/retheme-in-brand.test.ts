@@ -320,7 +320,7 @@ describe("the data and the types", () => {
   it("a brand's data holds what the brand changes, not the values that follow from it", async () => {
     const data = (await loadModule(await filesOf(THEME)))["data"] as R;
     expect(Object.keys(data["brands"])).toEqual(["acme", "zed"]);
-    expect(data["brands"]["acme"]).toEqual({ tokens: { "colors.brand": { form: "seed", seed: "colors.brand.base", decls: [{ value: "oklch(0.5 0.1193 242.749)" }] } } });
+    expect(data["brands"]["acme"]).toEqual({ tokens: { "colors.brand": { form: "seed", seed: true, text: "oklch(0.5 0.1193 242.749)" } } });
   });
   it("a call that names a brand of the theme type-checks, and a wrong name does not", async () => {
     const dir = mkdtempSync(join(tmpdir(), "refract-brand-types-"));

@@ -10,6 +10,7 @@ import { css } from "../src/index.ts";
 import { parseSheets, resolve } from "./cascade.ts";
 import type { El } from "./cascade.ts";
 import { loadModule } from "./load-module.ts";
+import { refsOf } from "./token-text.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const load = async (...path: string[]): Promise<R> => (await import(pathToFileURL(golden(...path)).href)) as R;
@@ -33,8 +34,8 @@ type Data = {
   modes: Record<string, { attribute: string; values: (string | boolean)[]; default: string | boolean; bind?: Record<string, string> }>;
   seeds: Record<string, { token: string | null }>;
   scales: Record<string, { base: string; ratio?: string }>;
-  tokens: Record<string, { variable: string; seed?: string; scale?: string; decls: { refs?: string[]; scope?: string }[] }>;
-  resolved: Record<string, { source: string; pin?: unknown; fn: string; cells: { scope?: string; chain: string[] }[]; steps?: { fn: string; args: unknown[] }[]; args?: unknown[] }>;
+  tokens: Record<string, { variable: string; seed?: true; scale?: string; dep: string[]; text: unknown }>;
+  resolved: Record<string, { source: string; pin?: unknown; fn: string; cells: { own?: { source: string } }[]; steps?: { fn: string; args: unknown[] }[]; args?: unknown[] }>;
 };
 interface Combo {
   name: string;
@@ -139,14 +140,14 @@ function closure(data: Data, seeds: R): Set<string> {
   walk(seeds, "");
   const seedKeys = keys.map((p) => (p in data.seeds ? p : `${p}.base` in data.seeds ? `${p}.base` : `${p}.ratio`));
   const set = new Set<string>();
-  for (const [p, t] of Object.entries(data.tokens)) if ((t.seed !== undefined && seedKeys.includes(t.seed)) || (t.scale !== undefined && seedKeys.some((k) => k === data.scales[t.scale!]?.base || k === data.scales[t.scale!]?.ratio))) set.add(p);
+  for (const [p, t] of Object.entries(data.tokens)) if (seedKeys.some((k) => data.seeds[k]?.token === p) || (t.scale !== undefined && seedKeys.some((k) => k === data.scales[t.scale!]?.base || k === data.scales[t.scale!]?.ratio))) set.add(p);
   const reads = (p: string): string[] => {
-    const own = (data.tokens[p]?.decls ?? []).filter((d) => d.scope === undefined).flatMap((d) => d.refs ?? []);
+    const own = data.tokens[p] === undefined ? [] : refsOf(data, data.tokens[p]);
     const r = data.resolved[p];
     if (r === undefined || typeof r.pin === "string") return own;
     const steps = r.fn === "chain" ? r.steps! : [r];
     const picks = steps.flatMap((x) => (x.fn === "contrast" ? ((x.args as unknown[])[0] as string[]) : []));
-    return [...own, r.source, ...r.cells.filter((c) => c.scope === undefined).flatMap((c) => c.chain), ...picks];
+    return [...own, r.source, ...r.cells.flatMap((c) => c.own?.source ?? []), ...picks];
   };
   for (let grew = true; grew; ) {
     grew = false;

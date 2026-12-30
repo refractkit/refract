@@ -1,11 +1,12 @@
 // Step 135c (Q857, ADR 0003 decision 9): `retheme`'s base is always the root theme, at the default brand. The derivation data of a theme with brand-mode brands names no mode it does not define (the generated `brand` mode is in none of `modes`,
-// `tokens[].dep`, `tokens[].decls[].mode`, `resolved[].cells[].modes`), and `retheme` of every colour seed gives the same rules as for the theme without the brands, then the rules that keep each brand's own values: it prints no brand toggle.
+// `tokens[].dep`, `tokens[].text`, `resolved[].cells[].modes`), and `retheme` of every colour seed gives the same rules as for the theme without the brands, then the rules that keep each brand's own values: it prints no brand toggle.
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 import { loadModule } from "./load-module.ts";
+import { textsOf } from "./token-text.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const worked = async (): Promise<R> => ((await import(pathToFileURL(golden("theme", "theme.ts")).href)) as R)["default"] as R;
@@ -33,7 +34,7 @@ describe("the derivation data of a theme with brand-mode brands", () => {
     const named = new Set<string>();
     for (const t of Object.values<R>(data.tokens)) {
       for (const d of t.dep as string[]) named.add(d);
-      for (const d of t.decls as R[]) if (d.mode !== undefined) named.add(d.mode);
+      for (const v of textsOf(t)) expect(v).not.toContain("-brand-");
     }
     for (const r of Object.values<R>(data.resolved)) for (const c of r.cells as R[]) for (const k of Object.keys(c.modes ?? {})) named.add(k);
     expect([...named].filter((x) => !known.has(x))).toEqual([]);

@@ -135,7 +135,7 @@ function wrong(data: R, before: Record<string, string>, patch: string, child: Re
 const ownSeed = (data: R, brand: string, name: string): boolean => {
   const k = name.replace(/, a pair$/, "");
   const own = data["brands"][brand].seeds?.[k] as R | undefined;
-  return own !== undefined && new Set(data["tokens"][own["token"]]?.decls.map((d: R) => d["value"])).size === 1;
+  return own !== undefined && typeof data["tokens"][own["token"]]?.text === "string";
 };
 
 describe("retheme gives what a child theme with the same seeds gives, token by token, mode by mode", () => {
