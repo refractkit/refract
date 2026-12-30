@@ -199,6 +199,35 @@ describe.each(ENGINES)("retheme.apply equals the child build's computed values, 
       expect(r.bad).toEqual([]);
     });
   }
+  it("values per breakpoint: at each viewport width, below, at and above the breakpoint, the values of the child build", async () => {
+    const { alpha, ref } = (await load("types", "builders.ts")) as R;
+    const theme = small(
+      { brand: { base: "#336699", at: { md: "#993366" }, soft: alpha("colors.brand", 0.5) } },
+      { breakpoints: { md: 768 }, modes: light, typography: { fontSize: { base: 16, at: { md: 18 }, scale: { ratio: 1.25 } } }, layout: { sizes: { box: { base: 100, at: { md: 200 } }, same: ref("layout.sizes.box") } } },
+    );
+    const c: Case = { name: "widths", parent: async () => theme, seeds: { colors: { brand: "#228855" }, typography: { fontSize: { base: 20 } }, layout: { sizes: { box: 120 } } } };
+    const [p, ch] = [await sheetsOf(theme), await sheetsOf({ format: 2, extends: theme, ...c.seeds })];
+    await withPage(engine, { dir: fixtureDir(p, ch) }, async (page) => {
+      const boxes: string[] = [];
+      for (const width of [600, 767, 768, 1100]) {
+        await page.setViewportSize({ width, height: 700 });
+        // the child build's page is as wide as this one: the breakpoint is the same in both
+        await page.evaluate((w) => void ((document.getElementById("ref") as HTMLElement).style.cssText = `width:${w}px;height:200px;border:0`), width);
+        const r = await run(page, c, false);
+        expect(r.seen).toBeGreaterThan(50);
+        expect(r.bad.map((b) => `${width}px: ${b}`)).toEqual([]);
+        boxes.push(
+          await page.evaluate((seeds) => {
+            const remove = (window as any).rt.retheme.apply(document, seeds); // eslint-disable-line @typescript-eslint/no-explicit-any
+            const got = getComputedStyle(document.documentElement).getPropertyValue("--df-sizes-box").trim();
+            remove();
+            return got;
+          }, c.seeds),
+        );
+      }
+      expect(boxes).toEqual(["120px", "120px", "200px", "200px"]);
+    });
+  });
   it("the check can fail: a child build with other seeds disagrees", async () => {
     const parent = await worked();
     const c = CASES[0]!;

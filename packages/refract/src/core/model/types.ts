@@ -948,6 +948,8 @@ export interface DerivationToken {
   readonly form: "seed" | "value" | "expression";
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly dep: readonly string[];
+  /** In a model at one width (`Derivations.widths`): the combinations of modes in which the token's `at` value is the one that holds, so a changed seed does not reach it. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly kept?: readonly Readonly<Record<string, string | boolean>>[];
 }
 /** One function the derivations use, as self-contained JS source (ESM, no import) a printer writes into the derivations module ("one set of functions"). */
 export interface DerivationFunction {
@@ -979,6 +981,11 @@ export interface Derivations {
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly brands?: Readonly<Record<string, ThemeModel>>;
+  /**
+   * The theme at each width (px) where a token's value changes, narrowest first: the model with the values that hold from there to the next one (no entry has a width), with its own derivation data. Absent when no token has an `at` value.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly widths?: readonly { readonly px: number; readonly model: ThemeModel }[];
 }
 
 /** The whole contract between core and adapters: three parts and nothing else (and, on a brand call or a theme with islands, the scope data). */

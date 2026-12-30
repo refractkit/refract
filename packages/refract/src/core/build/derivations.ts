@@ -11,6 +11,8 @@ import { parseColour } from "../colour/parse.js";
 import { isObj } from "../is-obj.js";
 import type { DerivationCell, DerivationLadder, DerivationResolved, DerivationScale, DerivationSeed, DerivationStep, DerivationToken, Derivations, Expr, Form, Override, ThemeModel, Token } from "../model/types.js";
 import { derivationFunctions } from "./derivation-code.js";
+import { rangePx } from "../model/range-px.js";
+import { readerOf, registerValues } from "./readers.js";
 import { pickOverride } from "./values.js";
 
 /** A number without the binary tail (53.439 / 100 is 0.53439). */
@@ -20,6 +22,8 @@ const same = (a: ColourValue, b: ColourValue): boolean => a.l === b.l && a.c ===
 const numeric = (e: Expr | undefined): number | undefined => (e !== undefined && e.kind === "literal" && e.value.kind === "number" ? (e.value as { value: number }).value : undefined);
 type Combo = Readonly<Record<string, string | boolean>>;
 const comboKey = (c: Combo | undefined): string => JSON.stringify(Object.entries(c ?? {}).sort(([x], [y]) => (x < y ? -1 : 1)));
+/** Whether an entry is for a combination of modes. */
+const inModes = (modes: Combo | undefined) => (o: Override): boolean => comboKey(o.condition.mode) === comboKey(modes);
 
 /** What the data could not say, as a build error: a colour printed resolved with no entry, a function with no source text. */
 export interface DerivationProblem {
@@ -84,6 +88,27 @@ const scaleOver = (t: Token, f: ScaleForm, v: Expr) => {
 };
 
 type Sources = Readonly<Record<string, { readonly source?: string } | undefined>>;
+/** A token at one width, with the combinations of its modes in which its width value is the one that holds. */
+type Wide = Token & { readonly kept?: readonly Combo[] };
+/** A model as it stands at one viewport width: each token's value and its entry for each combination of modes are the ones that hold there, no entry has a width, and a value is read at that width. */
+function atWidth(model: ThemeModel, px: number): ThemeModel {
+  const read = readerOf(model);
+  const pick = (t: Token, modes: Combo = {}): Override | undefined => pickOverride(t, (m) => modes[m], { px, range: (r) => rangePx(r, model.context) }).override;
+  const tokens = model.tokens.map((t): Wide => {
+    const same = ({ condition: { mode } }: Override): Override[] => t.overrides.filter(inModes(mode));
+    const held = t.overrides
+      .filter((o) => pick({ ...t, overrides: same(o) }, o.condition.mode) === o)
+      // a width entry is a value alone: the scale or the ladder beside it is the entry's without a width
+      .map((o) => ({ ...o, condition: { mode: o.condition.mode }, form: o.form ?? t.form, generators: same(o).find((x) => !x.condition.at)?.generators }));
+    const { value, form } = held.find((o) => !o.condition.mode) ?? t;
+    const cells = (t.cells ?? [{ modes: {} }]).map(({ modes }) => ({ modes, computed: read(t.path, modes, px) }));
+    const kept = cells.map((c) => c.modes).filter((c) => pick(t, c)?.condition.at);
+    return { ...t, value, form, computed: read(t.path, undefined, px), overrides: held.filter((o) => o.condition.mode), cells: t.cells && cells, kept: kept[0] && kept } as Wide;
+  });
+  const made = { ...model, tokens };
+  registerValues(made, (path, modes) => read(path, modes, px));
+  return made;
+}
 /**
  * The data of a theme. `brands` are the brand-mode brands' own models (each the theme with the brand's values merged over it): `Derivations.brands` holds each with the data read off it, so a printer can say what a token is
  * in a brand (`retheme` for a brand); the functions are one list for the theme and its brands.
@@ -91,14 +116,24 @@ type Sources = Readonly<Record<string, { readonly source?: string } | undefined>
 export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, sources: Sources = {}, seedKeep: readonly string[] = [], brands: ReadonlyMap<string, ThemeModel> = new Map(), rangeOf: RangeOf = () => undefined): { derivations: Derivations; problems: DerivationProblem[] } {
   const own = dataOf(model, islands, seedKeep, rangeOf);
   const ofBrand = [...brands].map(([name, m]) => [name, m, dataOf(m, new Map(), seedKeep, rangeOf)] as const);
-  const printed = derivationFunctions([...new Set([...own.used, ...ofBrand.flatMap(([, , d]) => d.used)])], Object.fromEntries(Object.entries(sources).flatMap(([n, f]) => (f?.source === undefined ? [] : [[n, f.source] as const]))));
+  // the theme at each width a token's value changes at; what it can't say there is what it can't say at the base
+  const edges = [...new Set(model.tokens.flatMap((t) => t.overrides).flatMap((o) => (o.condition.at && rangePx(o.condition.at, model.context)) || []))].filter((x) => x < Infinity).sort((a, b) => a - b);
+  const widths = edges.map((px) => {
+    const at = atWidth(model, px);
+    return { px, model: Object.assign(at, { derivations: derivationData(at, new Map(), sources, seedKeep, new Map([...brands].map(([name, m]) => [name, atWidth(m, px)])), rangeOf).derivations }) };
+  });
+  const printed = derivationFunctions([...own.used, ...ofBrand.flatMap(([, , d]) => [...d.used]), ...widths.flatMap((w) => w.model.derivations!.functions.map((f) => f.name))], sources);
   // a brand's problem is told once, under the brand, when the theme does not have it itself
-  const said = new Set(own.problems.map((p) => p.path));
-  const problems = [...own.problems, ...ofBrand.flatMap(([name, , d]) => d.problems.filter((p) => !said.has(p.path)).map((p) => ({ ...p, path: `brands.${name}.${p.path}` })))];
+  const problems = [...own.problems, ...ofBrand.flatMap(([name, , d]) => d.problems.filter((p) => !own.problems.some((q) => q.path === p.path)).map((p) => ({ ...p, path: `brands.${name}.${p.path}` })))];
   for (const n of printed.missing) problems.push({ code: "build.derivation-source-missing", path: n, problem: `a colour written with ${n} is one the page can recompute (retheme), and ${n} has no JavaScript text to carry to the page`, fix: `write the colour without ${n}, or give the function a \`source\` (the text of a function declaration named ${n}, with no imports)` });
   const { functions } = printed;
   return {
-    derivations: { ...own.data, functions, ...(ofBrand.length > 0 && { brands: Object.fromEntries(ofBrand.map(([name, m, d]) => [name, { ...m, derivations: { ...d.data, functions } }])) }) },
+    derivations: {
+      ...own.data,
+      functions,
+      ...(ofBrand[0] && { brands: Object.fromEntries(ofBrand.map(([name, m, d]) => [name, Object.assign(m, { derivations: { ...d.data, functions } })])) }),
+      ...(widths[0] && { widths }),
+    },
     problems,
   };
 }
@@ -106,16 +141,16 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
 /** The numbers a token's slot takes. */
 type RangeOf = (t: Token) => { readonly min?: number; readonly max?: number } | undefined;
 /** The data read off one model, without the functions: their names, in the order the data first uses them. */
-function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, seedKeep: readonly string[], rangeOf: RangeOf): { data: Omit<Derivations, "functions" | "brands">; used: string[]; problems: DerivationProblem[] } {
+function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, seedKeep: readonly string[], rangeOf: RangeOf): { data: Omit<Derivations, "functions" | "brands">; used: ReadonlySet<string>; problems: DerivationProblem[] } {
   const tokens = model.tokens;
   const tokenOf = new Map(tokens.map((t) => [t.path, t] as const));
   /** The seed token a generated token comes from, and which generator made it: the token's `source` is the generator's (`colors.violet.ladder`). */
   const madeBy = (t: Token): { parent: Token; key: string } | undefined => {
     const m = /^(.*)\.(ladder|scale)$/.exec(t.source ?? "");
     // a harmony member carries its source's ladder (and its `source`): its steps are the member's, whose path they extend, not the source's
-    const own = m === null || m[2] !== "ladder" ? undefined : tokenOf.get(t.path.slice(0, t.path.lastIndexOf(".")));
-    const parent = m === null ? undefined : own !== undefined && own !== t && (own.generators ?? []).some((g) => g.key === "ladder" && g.source === t.source) ? own : tokenOf.get(m[1]!);
-    return m === null || parent === undefined || parent === t || !(parent.generators ?? []).some((g) => g.key === m[2]) ? undefined : { parent, key: m[2]! };
+    const own = m?.[2] === "ladder" ? tokenOf.get(t.path.slice(0, t.path.lastIndexOf("."))) : undefined;
+    const parent = own !== t && own?.generators?.some((g) => g.key === "ladder" && g.source === t.source) ? own : tokenOf.get(m?.[1] ?? "");
+    return parent && parent !== t && parent.generators?.some((g) => g.key === m![2]) ? { parent, key: m![2]! } : undefined;
   };
   const seedPath = (t: Token): string => t.rawPath;
 
@@ -131,8 +166,8 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
         const f = generators?.some((g) => g.key === "scale") ? mergeScale(form, generatorOf({ generators }, "scale")) : form;
         if ("problem" in f || mode === undefined || at !== undefined || container !== undefined) return [];
         const { steps, ...over } = scaleOver(t, f, value);
-        const own = made.filter((x) => x.overrides.some((o) => comboKey(o.condition.mode) === comboKey(mode))).map((x) => x.path.slice(t.path.length + 1)).filter((n) => n !== "px");
-        return [{ modes: { ...mode } as Record<string, string>, ...Object.fromEntries(Object.entries(over).filter(([k, x]) => x !== undefined && differs(x, base[k as "at"]))), ...(own.length > 0 && { steps: Object.fromEntries(own.map((n) => [n, steps[n] ?? 0])) }), at: f.at ?? {} }];
+        const own = made.filter((x) => x.overrides.some(inModes(mode))).map((x) => x.path.slice(t.path.length + 1)).filter((n) => n !== "px");
+        return [{ modes: { ...mode } as Record<string, string>, ...Object.fromEntries(Object.entries(over).filter(([k, x]) => x !== undefined && differs(x, base[k as "at"]))), ...(own[0] && { steps: Object.fromEntries(own.map((n) => [n, steps[n] ?? 0])) }), at: f.at ?? {} }];
       })
       .sort((a, b) => Object.keys(b.modes).length - Object.keys(a.modes).length);
     return cells.some((c) => Object.keys(c).length > 2 || differs(c.at, base.at)) ? cells : [];
@@ -155,7 +190,7 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
         ...(t.kind === "length" && typeof value === "number"
           ? own ? { value: `${value}${lit.unit}`, unit: t.unit ?? "px" } : { px: value, unit: t.unit ?? "px" }
           : { value, ...(t.kind !== "color" && { unit: t.kind === "time" ? "ms" : null }), ...(t.kind !== "length" && typeof value === "number" && rangeOf(t)) }),
-        ...(t.live === true && { live: true as const }),
+        ...(t.live && { live: true as const }),
       };
     }
     for (const g of t.generators ?? []) {
@@ -164,7 +199,7 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
         if (form === undefined || "problem" in scaleSteps(form)) continue;
         const base = seedOf.get(t.path) ?? seedPath(t);
         const ratio = `${t.path}.scale.ratio`;
-        if (form.curve === "modular" && form.ratio !== undefined) seeds[ratio] = { token: null, value: form.ratio, unit: null, ...(t.live === true && { live: true as const }) };
+        if (form.curve === "modular" && form.ratio !== undefined) seeds[ratio] = { token: null, value: form.ratio, unit: null, ...(t.live && { live: true as const }) };
         // a scale over a reference has no seed: its unit is the token's
         const unit = t.kind === "length" ? (seeds[base]?.unit ?? t.unit ?? "px") : t.kind === "time" ? "ms" : null;
         // a kind that rounds its steps itself (whole ms, two places of an opacity) says so in the steps' own expression
@@ -174,17 +209,17 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
         scales[t.path] = {
           curve: form.curve,
           base,
-          ...(form.curve === "modular" && form.ratio !== undefined && { ratio }),
+          ...(ratio in seeds && { ratio }),
           unit,
           ...(unit === "rem" && { px: model.context.rootSize }),
           ...(precision !== undefined && { precision }),
           steps,
           ...(form.at !== undefined && { at: form.at }),
-          ...(cells.length > 0 && { cells }),
+          ...(cells[0] && { cells }),
         };
       } else if (g.key === "ladder") {
         const d = isObj(g.data) ? g.data : {};
-        const generated = tokens.filter((x) => x.source === g.source && x !== t && x.path.startsWith(`${t.path}.`)).map((x) => Number(x.path.slice(t.path.length + 1))).filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+        const generated = tokens.filter((x) => x.source === g.source && x !== t && x.path.startsWith(`${t.path}.`)).map((x) => Number(x.path.slice(t.path.length + 1))).filter(Number.isFinite).sort((a, b) => a - b);
         ladders[t.path] = { curve: typeof d["curve"] === "string" ? d["curve"] : "table", labels: Array.isArray(d["labels"]) ? (d["labels"] as number[]) : generated, at: isObj(d["at"]) ? (d["at"] as Record<string, unknown>) : {} };
       }
     }
@@ -202,7 +237,7 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
     const source = made.parent.path;
     const label = t.path.slice(source.length + 1);
     // the pins and the anchor of the mode entry the step's own comes from, over the ladder's
-    const entry = o && generatorOf(made.parent.overrides.find((x) => comboKey(x.condition.mode) === comboKey(o.condition.mode)), "ladder");
+    const entry = o && generatorOf(made.parent.overrides.find(inModes(o.condition.mode)), "ladder");
     const over = isObj(entry) ? entry : {};
     const anchor = typeof over["anchor"] === "number" && { anchor: over["anchor"] };
     const step = { fn: "ladder" as const, source, label: Number(label) };
@@ -223,7 +258,7 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
     const own = madeBy(t)?.key === "ladder" || chainOf(v);
     if (!own && t.overrides.some((o) => o.condition.mode && chainOf(o.value))) partly.add(t.path);
     const bare = own || partly.has(t.path) ? bareOf(t, v) : undefined;
-    if (bare !== undefined) resolved[t.path] = bare;
+    if (bare) resolved[t.path] = bare;
     if (seedOf.has(t.path)) continue;
     // a join of literals only (tokens`Canvas`, a system colour) is text the pair's cell holds, as the dark cell does: nothing derives from a token, so there is nothing for the module to compute
     const text = v.kind === "derive" && v.fn === "join" && v.args.every((a) => a.kind === "literal");
@@ -234,12 +269,12 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
   // a table ladder's curve inputs: the anchor (the step that is the seed) and the row of the table, read where the palette is defined (the seed, or the parent's seed a child names, kept under the slot's `seedKeep` key)
   for (const [path, l] of Object.entries(ladders)) {
     if (l.curve !== "table") continue;
-    const anchor = tokens.find((x) => madeBy(x)?.parent.path === path && resolved[x.path] !== undefined && (resolved[x.path] as { anchor?: unknown }).anchor === true);
+    const anchor = tokens.find((x) => madeBy(x)?.parent.path === path && (resolved[x.path] as { anchor?: unknown } | undefined)?.anchor === true);
     const from = generatorOf(tokenOf.get(path), "ladder");
-    const keptKey = isObj(from) ? seedKeep.find((k) => typeof from[k] === "string") : undefined;
-    const named = isObj(from) && keptKey !== undefined ? parseColour(from[keptKey] as string) : undefined;
+    const seed = isObj(from) && seedKeep.map((k) => from[k]).find((x) => typeof x === "string");
+    const named = typeof seed === "string" ? parseColour(seed) : undefined;
     const chroma = named?.kind === "colour" ? named.colour.c : colourOf(tokenOf.get(path)?.computed)?.c ?? 1;
-    ladders[path] = { ...l, ...(anchor !== undefined && { anchor: Number(anchor.path.slice(path.length + 1)) }), row: chroma < 0.05 ? "neutral" : "chromatic" };
+    ladders[path] = { ...l, ...(anchor && { anchor: Number(anchor.path.slice(path.length + 1)) }), row: chroma < 0.05 ? "neutral" : "chromatic" };
   }
   const modeDefault = (m: string): string | boolean | undefined => {
     const info = model.context.modes[m];
@@ -256,22 +291,22 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
     }
     return out;
   };
-  /** A token's cells: one per combination of the modes it varies by (the combination named), or the one base cell. */
-  const cellsOf = (t: Token | undefined): { modes?: Combo; colour: ColourValue }[] => {
-    if (t === undefined) return [];
-    const cells = (t.vary ?? []).length > 0 ? t.cells ?? [] : [];
-    if (cells.length > 0) return cells.flatMap((c) => (colourOf(c.computed) === undefined ? [] : [{ modes: c.modes, colour: colourOf(c.computed)! }]));
-    return colourOf(t.computed) === undefined ? [] : [{ colour: colourOf(t.computed)! }];
-  };
+  /** A token's values: one per combination of the modes it varies by (the combination named), or the one base value. */
+  const valuesAt = (t: Token): readonly { modes?: Combo; computed?: unknown }[] => (t.vary?.length && t.cells?.length ? t.cells : [{ computed: t.computed }]);
+  /** The same of a colour: the values that are one. */
+  const cellsOf = (t: Token | undefined): { modes: Combo | undefined; colour: ColourValue }[] =>
+    (t ? valuesAt(t) : []).flatMap(({ modes, computed }) => {
+      const colour = colourOf(computed);
+      return colour ? [{ modes, colour }] : [];
+    });
   const islandTokens = [...islands].map(([name, m]) => [name, new Map(m.tokens.map((t) => [t.path, t] as const))] as const);
   const withCells: Record<string, DerivationResolved> = {};
   const overrideIn = (t: Token, modes: Combo | undefined): Override | undefined => pickOverride(t, (m) => modes?.[m] ?? modeDefault(m)).override;
   /** A cell of an entry: `own` where the colour is made another way there. */
-  const cellOf = (base: Bare, own: Bare, modes: Combo | undefined, colour: ColourValue): DerivationCell => ({ ...(modes !== undefined && { modes }), chain: chainIn(tokenOf, own.source, modes), colour, ...(differs(own, base) && { own }) });
+  const cellOf = (base: Bare, own: Bare, modes: Combo | undefined, colour: ColourValue): DerivationCell => ({ ...(modes && { modes }), chain: chainIn(tokenOf, own.source, modes), colour, ...(differs(own, base) && { own }) });
   for (const [path, r] of Object.entries(resolved)) {
     const t = tokenOf.get(path)!;
     const root = cellsOf(t);
-    const rootBy = new Map(root.map((c) => [comboKey(c.modes), c] as const));
     // the function, its arguments or its source may be another in a mode
     const cells = root.map((c) => {
       const o = overrideIn(t, c.modes);
@@ -280,9 +315,9 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
     // an island's cells: every cell, compared with the theme's cell of the same modes (chain and colour)
     for (const [name, of] of islandTokens) {
       for (const c of cellsOf(of.get(path))) {
-        const own = rootBy.get(comboKey(c.modes)) ?? root[0];
+        const own = root.find((x) => comboKey(x.modes) === comboKey(c.modes)) ?? root[0];
         const chain = chainIn(of, r.source, c.modes);
-        if (own === undefined || chainIn(tokenOf, r.source, c.modes).join() !== chain.join() || !same(own.colour, c.colour)) cells.push({ scope: name, ...(c.modes !== undefined && { modes: c.modes }), chain, colour: c.colour });
+        if (own === undefined || chainIn(tokenOf, r.source, c.modes).join() !== chain.join() || !same(own.colour, c.colour)) cells.push({ scope: name, ...(c.modes && { modes: c.modes }), chain, colour: c.colour });
       }
     }
     withCells[path] = { ...r, cells } as DerivationResolved;
@@ -291,7 +326,7 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
   // the colours inside a structured value (a shadow's `alpha(…)`), each an entry of its own, `<token>#<n>`: the n-th the text holds
   for (const t of tokens) {
     if (t.kind === "color") continue;
-    for (const c of t.vary?.length && t.cells ? t.cells : [{ modes: undefined, computed: t.computed }]) {
+    for (const c of valuesAt(t)) {
       const { value, form } = overrideIn(t, c.modes) ?? t;
       foldsOf(value, c.computed, form ?? t.form ?? ({} as Form)).forEach(([own, colour], i) => {
         const { cells, ...base } = (withCells[`${t.path}#${i}`] ??= { ...own, cells: [] } as DerivationResolved);
@@ -303,13 +338,15 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
   const tokenData: Record<string, DerivationToken> = {};
   for (const t of tokens) {
     const made = madeBy(t);
+    const scale = made?.key === "scale" ? made.parent : undefined;
     const raw = seedOf.get(t.path);
+    const { kept } = t as Wide;
     const form = t.path in withCells && !partly.has(t.path) ? "value" : t.value.kind === "literal" ? "seed" : t.form?.css === "resolved" ? "value" : "expression";
-    tokenData[t.path] = { ...(raw !== undefined && { seed: raw }), form, dep: [...((made?.key === "scale" && t.path === `${made.parent.path}.px` ? made.parent.dep : t.dep) ?? [])], ...(made?.key === "scale" && { scale: made.parent.path }) };
+    tokenData[t.path] = { ...(raw && { seed: raw }), form, dep: [...((t.path === `${scale?.path}.px` ? scale!.dep : t.dep) ?? [])], ...(scale && { scale: scale.path }), ...(kept && { kept }) };
   }
 
-  const used: string[] = [];
-  const use = (n: string): void => void (used.includes(n) || used.push(n));
+  const used = new Set<string>();
+  const use = (n: string): unknown => used.add(n);
   // a colour seed is read from text by `retheme`: the parser, and the map that brings the seed into sRGB
   const colourSeed = Object.values(seeds).some((x) => x.token !== null && x.unit === undefined && typeof x.value === "string");
   if (Object.keys(withCells).length > 0 || colourSeed) use("color.normalize");

@@ -972,8 +972,6 @@ const valuesStage: StageFn = (s) => {
       return { ...tables.kindOf(t.kind)?.range, ...(min !== undefined && { min }) };
     };
     const made = derivationData(s.model, new Map(islands.map((b) => [b.name, own.get(b)!] as const)), tables.functions, seedKeepsOf(s.grammars.subsystems), new Map(modeBrands.map((b) => [b.name, own.get(b)!] as const)), rangeOf);
-    // a brand's model in the data is a new object: tied to its values, so an adapter's core reads it
-    for (const b of modeBrands) registerValues(made.derivations.brands![b.name]!, of.get(b)!.at, of.get(b)!.query);
     emit(s, made.problems.map((p) => msg(p.code, p.path, p.problem, p.fix)));
     const withModels = scopes.map((sc) => ({ ...sc, model: own.get(islands.find((b) => b.name === sc.name)!)! }));
     s.model = { ...s.model, ...(scopes.length > 0 && { scopes: withModels }), derivations: made.derivations };
@@ -1144,22 +1142,12 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
     // the models an adapter is given are copies, frozen; a brand's holds the theme's rules (as resolved for the theme) and its own tokens (Q764)
     const seen = new Map<object, unknown>();
     const theme = s.model;
-    const same = (m: ThemeModel, from: ThemeModel): ThemeModel => {
-      registerValues(m, readerOf(from), valuesOf(from));
-      return m;
-    };
     // the islands first: the theme's scope entries hold the same frozen island models the adapter is handed for the island's call (Q821)
-    s.brandModels = s.brandModels.map((b) => {
-      const whole: ThemeModel = { ...b.model, rules: theme.rules };
-      const frozen = same(frozenCopy(whole, seen), b.model);
-      seen.set(b.model, frozen);
-      return { ...b, model: frozen };
-    });
-    // the brands' models in the derivation data: the frozen copy holds these, tied to their values too
-    for (const m of Object.values(theme.derivations?.brands ?? {})) same(frozenCopy(m, seen), m);
-    const frozenTheme = same(frozenCopy(theme, seen), theme);
-    s.model = frozenTheme;
-    s.options.onModel?.(frozenTheme);
+    s.brandModels = s.brandModels.map((b) => ({ ...b, model: frozenCopy(Object.assign(b.model, { rules: theme.rules }), seen) }));
+    s.model = frozenCopy(theme, seen);
+    // every model copied (the islands', in the derivation data the brands' and the theme's at each width) reads the values its original does
+    for (const [from, copy] of seen as Map<ThemeModel, ThemeModel>) if (from.rules) registerValues(copy, readerOf(from), valuesOf(from));
+    s.options.onModel?.(s.model);
   }
   const config = s.config!;
   const theme = s.theme!;

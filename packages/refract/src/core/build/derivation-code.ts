@@ -84,7 +84,7 @@ ${adjust.replace(/^/gm, "  ")}
  * The units the names need, each once, a needed unit before the unit that needs it: the ones core owns (the colour map, the scales; `tidy` is shared by the two scales, so the second drops its copy), the ladder (made from the
  * text of `adjust`), and the functions whose text a subsystem owns (`sources`). A name that has no text is `missing`.
  */
-export function derivationFunctions(names: readonly string[], sources: Readonly<Record<string, string>>): { functions: DerivationFunction[]; missing: string[] } {
+export function derivationFunctions(names: readonly string[], sources: Readonly<Record<string, { readonly source?: string } | undefined>>): { functions: DerivationFunction[]; missing: string[] } {
   const out: DerivationFunction[] = [];
   const missing: string[] = [];
   const add = (name: string): void => {
@@ -94,11 +94,13 @@ export function derivationFunctions(names: readonly string[], sources: Readonly<
       if (u.needs !== undefined) add(u.needs);
       const tidied = out.some((f) => f.source.includes(TIDY));
       out.push({ name, source: tidied ? u.source.replace(`${TIDY}\n`, "") : u.source, exports: u.exports });
-    } else if (name === "ladder") {
-      if (sources["adjust"] === undefined) missing.push("adjust");
-      else out.push({ name, source: ladderSource(sources["adjust"]), exports: ["ladder"] });
-    } else if (sources[name] !== undefined) out.push({ name, source: sources[name]!, exports: [name] });
-    else if (!missing.includes(name)) missing.push(name);
+      return;
+    }
+    // a ladder's steps are the `adjust` of the theme's functions
+    const from = name === "ladder" ? "adjust" : name;
+    const source = sources[from]?.source;
+    if (source !== undefined) out.push({ name, source: from === name ? source : ladderSource(source), exports: [name] });
+    else if (!missing.includes(from)) missing.push(from);
   };
   names.forEach(add);
   return { functions: out, missing };

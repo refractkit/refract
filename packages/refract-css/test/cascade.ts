@@ -8,7 +8,21 @@ export interface El {
 export interface Env {
   /** The media conditions that are true, as written in the sheet: `(prefers-color-scheme: dark)`. */
   media: string[];
+  /** The viewport's width in px; without it no width condition is true. */
+  width?: number;
 }
+/** Whether a media condition holds: a width range (`(width >= 768px)`, `(768px <= width < 64rem)`), or one of the conditions named as true. */
+const holds = (cond: string, env: Env): boolean => {
+  const range = /^\((?:([\d.]+)(px|r?em) <= )?width(?: (>=|<) ([\d.]+)(px|r?em))?\)$/.exec(cond);
+  if (range === null) {
+    if (/width/.test(cond)) throw new Error(`cascade: the media condition "${cond}" is not one this resolver knows`);
+    return env.media.includes(cond);
+  }
+  const px = (n: string, unit: string): number => +n * (unit === "px" ? 1 : 16);
+  const [, lo, loUnit, op, n, unit] = range;
+  if (env.width === undefined || (lo !== undefined && env.width < px(lo, loUnit!))) return false;
+  return op === undefined || (op === "<" ? env.width < px(n!, unit!) : env.width >= px(n!, unit!));
+};
 interface Rule {
   selectors: string[];
   decls: [string, string][];
@@ -23,6 +37,9 @@ export interface Sheet {
 }
 
 const strip = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, "");
+
+/** The widths to read a page at: below, at and above each width the sheets name; none when they name none. */
+export const widthsOf = (...sheets: Sheet[]): number[] => [...new Set(sheets.flatMap((s) => s.rules.flatMap((r) => r.media.flatMap((m) => (/width/.test(m) ? [...m.matchAll(/([\d.]+)(px|r?em)/g)].map((x) => +x[1]! * (x[2] === "px" ? 1 : 16)) : [])))))].sort((a, b) => a - b).flatMap((w) => [w - 1, w, w + 1]).filter((w) => w >= 0);
 
 /** Parses sheets in the order they are applied (the layer statement of the first names the order; later layer names are appended). */
 export function parseSheets(...sheets: string[]): Sheet {
@@ -226,7 +243,7 @@ export function resolve(sheet: Sheet, chain: El[], env: Env): Map<string, string
     const sub = chain.slice(0, n + 1);
     const won = new Map<string, { text: string; key: Key }>();
     for (const r of sheet.rules) {
-      if (!r.media.every((m) => env.media.includes(m))) continue;
+      if (!r.media.every((m) => holds(m, env))) continue;
       let best: Hit = no;
       for (const s of r.selectors) {
         const h = complex(s, sub);

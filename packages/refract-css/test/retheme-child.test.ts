@@ -2,12 +2,13 @@
 // the themes in retheme-fixtures.ts is moved once, a seed that varies by a mode of two values also as a pair, and all the seeds of a theme together. There is no list of exceptions.
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import type { Core, ThemeModel } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 import { agree, combos, trees, written } from "./brand-oracle.ts";
 import type { R } from "./brand-oracle.ts";
-import { parseSheets, resolve } from "./cascade.ts";
+import { parseSheets, resolve, widthsOf } from "./cascade.ts";
 import type { El } from "./cascade.ts";
 import { loadModule } from "./load-module.ts";
 import { BRANDS, FIXTURES } from "./retheme-fixtures.ts";
@@ -19,11 +20,17 @@ const THEMES: Record<string, () => Promise<R>> = {
   ...Object.fromEntries(Object.entries(FIXTURES).map(([name, t]) => [name, async () => ({ format: 2, ...t })])),
 };
 
+/** The model a build's files were printed from, with the helpers that read it. */
+const MODELS = new WeakMap<object, { model: ThemeModel; core: Core }>();
 /** The files of a build, or its first error. */
 const tryBuild = async (theme: R): Promise<Record<string, string> | string> => {
-  const r = await build(theme as never, { prefix: "df", adapters: ["css"] } as never, { adapters: { css } } as never);
+  let read: { model: ThemeModel; core: Core } | undefined;
+  const spy = { ...css, print: (model: ThemeModel, core: Core, ctx: never) => ((read = { model, core }), css.print(model, core, ctx)) };
+  const r = await build(theme as never, { prefix: "df", adapters: ["css"] } as never, { adapters: { css: spy } } as never);
   const error = r.messages.find((m) => m.level === "error");
-  return error !== undefined ? `${error.code} ${error.path}: ${error.problem}` : (r.outputs["css"] as Record<string, string>);
+  if (error !== undefined) return `${error.code} ${error.path}: ${error.problem}`;
+  MODELS.set(r.outputs["css"]!, read!);
+  return r.outputs["css"] as Record<string, string>;
 };
 /** The first of the raw themes that builds: a mode table nests in the order the theme wrote it. */
 const childFiles = async (themes: readonly R[]): Promise<Record<string, string>> => {
@@ -58,17 +65,18 @@ function valuesFor(k: string, s: R): [unknown, unknown] {
   if (k.startsWith("borders.style")) return ["dashed", "dotted"];
   return k.includes("easing") ? ["ease-in", "ease-out"] : ["Georgia, serif", "Arial, serif"];
 }
-/** The calls for each seed of a theme (or, with `view`, of a brand), and what a child writes for each: a value replaces a seed in every mode, so a child writes each cell of its table. */
-function movesOf(data: R, view: R = data, colours?: [string, string]): Move[] {
+/** The calls for each seed of a theme (or, with `view`, of a brand), and what a child writes for each: a value replaces a seed in every mode, so a child writes each cell of its table (a value of a mode the theme writes no cell for takes the base, and the base's width values). */
+function movesOf(data: R, view: R = data, colours?: [string, string], theme: R = {}): Move[] {
   const out: Move[] = [];
   const all: Move = { name: "all the seeds together", seeds: {}, child: [{}, {}] };
   for (const [k, s] of Object.entries(view["seeds"] as R)) {
     const token = data["tokens"][s["token"]] as R | undefined;
     const dep = Object.keys(data["modes"]).filter((m) => (token?.["dep"] as string[] | undefined)?.includes(m));
     const valuesOf = (m: string): (string | boolean)[] => data["modes"][m].values.filter((x: unknown) => x !== data["modes"][m].default);
-    const cells = (list: string[], v: unknown, side: (m: string, x: unknown) => unknown): unknown =>
-      list.length === 0 ? v : { base: v, modes: Object.fromEntries(list.map((m, i) => [m, Object.fromEntries(valuesOf(m).map((x) => [String(x), cells(list.slice(i + 1), side(m, v), side)]))])) };
-    const child = (v: unknown, side: (m: string, x: unknown) => unknown): R[] => [dep, [...dep].reverse()].map((list) => nest(list.length > 0 ? k.replace(/\.base$/, "") : k, cells(list, v, side)));
+    const cells = (list: string[], v: unknown, side: (m: string, x: unknown) => unknown, raw: R | undefined): unknown =>
+      list.length === 0 ? v : { base: v, modes: Object.fromEntries(list.map((m, i) => [m, Object.fromEntries(valuesOf(m).filter((x) => raw?.["modes"]?.[m] === undefined || String(x) in raw["modes"][m]).map((x) => [String(x), cells(list.slice(i + 1), side(m, v), side, raw?.["modes"]?.[m]?.[String(x)])]))])) };
+    const raw = k.replace(/\.base$/, "").split(".").reduce<R | undefined>((o, x) => o?.[x], theme);
+    const child = (v: unknown, side: (m: string, x: unknown) => unknown): R[] => [dep, [...dep].reverse()].map((list) => nest(list.length > 0 ? k.replace(/\.base$/, "") : k, cells(list, v, side, raw)));
     const [a, b] = colours ?? valuesFor(k, s as R);
     const one: Move = { name: k, seeds: nest(k, a), child: child(a, (_, x) => x) };
     out.push(one);
@@ -95,16 +103,38 @@ const alike = (a: string | undefined, b: string | undefined): boolean => {
   const [x, y] = [a, b].map((t) => t?.split(/([\d.]+)(?=%)/) ?? []);
   return agree(a, b) || (x!.length === 3 && y!.length === 3 && x![0] === y![0] && x![2] === y![2] && Math.abs(+x![1]! - +y![1]!) <= 0.01);
 };
-/** Every token a page shows after the call, against the child's sheet. */
-function wrong(data: R, before: string, patch: string, child: string, chains: (attrs: Record<string, string>, other: Record<string, string>) => El[][], limit: number): string[] {
-  const [after, want] = [parseSheets(before, patch), parseSheets(child)];
+/**
+ * A token's value in the child theme's model where the last element of a chain stands, as text (JSON for a structured one). The sheet leaves some width values out (a token made from a seed, on a page with no
+ * attribute of a mode the seed has values for, and from a seed with a width inside a mode in a theme with brands), so at a width the model decides what the child's sheet has otherwise, and a value the theme's own sheet has wrong is not the call's where the two models agree.
+ */
+const modelled = (data: R, files: Record<string, string>, path: string, chain: El[], media: string[], width: number): string | undefined => {
+  const { model, core } = MODELS.get(files)!;
+  const nearest = (attribute: string): string | undefined => chain.map((el) => el.attrs[attribute]).filter((x) => x !== undefined).pop();
+  const modes = Object.fromEntries(Object.entries(data["modes"] as R).map(([m, i]) => [m, i["values"].find((v: unknown) => String(v) === nearest(i["attribute"])) ?? Object.entries((i["bind"] ?? {}) as R).find(([, q]) => media.includes(q as string))?.[0] ?? i["default"]]));
+  const v = core.valueAt(model, path, { ...modes, ...(data["brands"] !== undefined && { brand: nearest("data-df-brand") ?? "default" }) }, { width }) as R | undefined;
+  return v?.["kind"] === "color" ? core.spell(v["value"], "oklch") : v?.["kind"] === "length" ? `${+Number(v["value"]).toFixed(4)}${v["unit"]}` : v?.["kind"] === "number" ? String(v["value"]) : JSON.stringify(v);
+};
+/** Every token a page shows after the call, against the child's sheet; below, at and above each width either names. */
+function wrong(data: R, before: Record<string, string>, patch: string, child: Record<string, string>, chains: (attrs: Record<string, string>, other: Record<string, string>) => El[][], limit: number): string[] {
+  const [old, after, want] = [parseSheets(tokensOf(before)), parseSheets(tokensOf(before), patch), parseSheets(tokensOf(child))];
   const list = combos(data["modes"]);
   const out: string[] = [];
-  for (const c of some(list, limit))
-    for (const chain of chains(c.attrs, list[list.length - 1]!.attrs)) {
-      const [g, w] = [resolve(after, chain, { media: c.media }), resolve(want, chain, { media: c.media })];
-      for (const [p, t] of Object.entries(data["tokens"] as R)) if (!alike(g.get(t.variable), w.get(t.variable))) out.push(`${p} (${c.name}): ${g.get(t.variable)}, a child theme has ${w.get(t.variable)}`);
-    }
+  const widths = widthsOf(after, want);
+  for (const width of widths.length > 0 ? widths : [undefined])
+    for (const c of some(list, limit))
+      for (const chain of chains(c.attrs, list[list.length - 1]!.attrs)) {
+        const env = { media: c.media, ...(width !== undefined && { width }) };
+        const [g, w] = [resolve(after, chain, env), resolve(want, chain, env)];
+        for (const [p, t] of Object.entries(data["tokens"] as R)) {
+          const have = g.get(t.variable);
+          if (alike(have, w.get(t.variable))) continue;
+          if (width !== undefined) {
+            const [was, now] = [before, child].map((f) => modelled(data, f, p, chain, c.media, width));
+            if (alike(have, now) || (was === now && have === resolve(old, chain, env).get(t.variable))) continue;
+          }
+          out.push(`${p} (${c.name}${width === undefined ? "" : `, ${width}px`}): ${have}, a child theme has ${w.get(t.variable)}`);
+        }
+      }
   return out;
 }
 
@@ -122,9 +152,9 @@ describe("retheme gives what a child theme with the same seeds gives, token by t
     const mod = await loadModule(files);
     const data = mod["data"] as R;
     let moved = 0;
-    for (const m of movesOf(data)) {
+    for (const m of movesOf(data, data, undefined, theme)) {
       const child = await childFiles(m.child.map((raw) => ({ format: 2, extends: theme, ...raw })));
-      expect(wrong(data, tokensOf(files), mod["retheme"](m.seeds).css as string, tokensOf(child), sections, 8).slice(0, 4), m.name).toEqual([]);
+      expect(wrong(data, files, mod["retheme"](m.seeds).css as string, child, sections, 8).slice(0, 4), m.name).toEqual([]);
       moved++;
     }
     expect(moved).toBeGreaterThan(0);
@@ -141,7 +171,7 @@ describe("values at the edges are a child theme's too", () => {
     for (const colour of EDGES)
       for (const m of movesOf(data, data, [colour, EDGES[(EDGES.indexOf(colour) + 1) % 4]!]).filter((x) => data["seeds"][x.name.replace(/, a pair$/, "")]?.unit === undefined)) {
         const child = await childFiles(m.child.map((raw) => ({ format: 2, extends: theme, ...raw })));
-        expect(wrong(data, tokensOf(files), mod["retheme"](m.seeds).css as string, tokensOf(child), sections, 4).slice(0, 4), `${m.name} ${colour}`).toEqual([]);
+        expect(wrong(data, files, mod["retheme"](m.seeds).css as string, child, sections, 4).slice(0, 4), `${m.name} ${colour}`).toEqual([]);
       }
   });
   it("a length in px over one in rem or em is written as the slot writes it", async () => {
@@ -150,7 +180,7 @@ describe("values at the edges are a child theme's too", () => {
     const { retheme, data } = await loadModule(files) as R;
     for (const v of ["40px", "3rem", "-4px", "44%", 40, "0.5em"]) {
       const seeds = { typography: { fontSize: { a: v, b: v } }, layout: { sizes: { a: v, c: v } } };
-      expect(wrong(data, tokensOf(files), retheme(seeds).css, tokensOf(await childFiles([{ format: 2, extends: theme, ...seeds }])), sections, 4), String(v)).toEqual([]);
+      expect(wrong(data, files, retheme(seeds).css, await childFiles([{ format: 2, extends: theme, ...seeds }]), sections, 4), String(v)).toEqual([]);
     }
     expect(retheme({ typography: { fontSize: { a: "40px" } } }).css).toContain("--df-text-a: 2.5rem;");
   });
@@ -167,12 +197,12 @@ describe("in a theme with brands: the brand's call is the theme with the seed in
     const chains = (brand: string) => (attrs: Record<string, string>): El[][] => trees(brand, names.filter((b) => b !== brand).slice(0, 1), attrs).map((t) => t.chain);
     for (const brand of [undefined, names[0]!]) {
       const view: R = brand === undefined ? data : { ...data, seeds: { ...data["seeds"], ...data["brands"][brand].seeds } };
-      for (const m of movesOf(data, view)) {
+      for (const m of movesOf(data, view, undefined, theme)) {
         // a seed the brand writes itself keeps the brand's value on the page's call, in every mode the theme has no value of its own for (the child here writes one for each)
         if (brand === undefined && names.some((b) => (m.name.startsWith("all ") ? Object.keys(data["seeds"]) : [m.name]).some((k) => ownSeed(data, b, k)))) continue;
         const child = await childFiles(m.child.map((raw) => (brand === undefined ? { format: 2, extends: theme, ...raw } : { ...theme, brands: { ...theme["brands"], [brand]: written(theme["brands"][brand], raw) } })));
         const patch = mod["retheme"](m.seeds, brand === undefined ? undefined : { brand }).css as string;
-        expect(wrong(data, tokensOf(files), patch, tokensOf(child), chains(brand ?? names[0]!), 3).slice(0, 4), `${m.name}, ${brand ?? "the page"}`).toEqual([]);
+        expect(wrong(data, files, patch, child, chains(brand ?? names[0]!), 3).slice(0, 4), `${m.name}, ${brand ?? "the page"}`).toEqual([]);
       }
     }
   });

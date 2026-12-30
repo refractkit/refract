@@ -46,8 +46,10 @@ for (const file of ["src/retheme-source.ts", "src/retheme-apply-source.ts"]) {
   const text = readFileSync(new URL(file, here), "utf8");
   const m = /^const TEXT = String\.raw`([\s\S]*?)`;$/m.exec(text);
   if (m === null) throw new Error(`gen-printed-min: ${file} has no source text`);
-  // the two printed forms, cut as `formOf` in src/retheme-source.ts cuts them: for a theme without brands, and for one with
-  for (const brands of [false, true]) sources.add(m[1].replace(/^[ \t]*\/\/#(brands|plain)\n([\s\S]*?)^[ \t]*\/\/#end\n/gm, (_, kind, lines) => ((kind === "brands") === brands ? lines : "")));
+  // the printed forms, cut as `formOf` in src/retheme-source.ts cuts them: for a theme with or without brands, with or without width values
+  for (const brands of [false, true])
+    for (const widths of [false, true])
+      sources.add(m[1].replace(/^[ \t]*\/\/#(?!end)([a-z ]+)\n([\s\S]*?)^[ \t]*\/\/#end\n/gm, (_, kind, lines) => (kind.split(" ").every((k) => ({ brands, plain: !brands, widths, flat: !widths })[k]) ? lines : "")));
 }
 
 // the top-level names a text declares and another text (or the module's export list) reads stay; a helper nothing reads is dropped

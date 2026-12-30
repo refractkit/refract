@@ -6,19 +6,81 @@
 //
 // Two forms of the one text: a theme with no brand of its own sheet prints the plain form, which only refuses the `brand` option, so it carries no byte for the feature. The lines between `//#brands` and `//#end` are for a theme with brands,
 // those between `//#plain` and `//#end` for one without. `scripts/gen-printed-min.mjs` cuts the text the same way.
-/** The text as a theme with brands (`true`) or without (`false`) prints it. */
-export const formOf = (text: string, brands: boolean): string => text.replace(/^[ \t]*\/\/#(brands|plain)\n([\s\S]*?)^[ \t]*\/\/#end\n/gm, (_, kind: string, lines: string) => ((kind === "brands") === brands ? lines : ""));
+// The same for widths: `//#widths` is for a theme with a token that has a value per breakpoint (`at`), `//#flat` for one without; a line with two words is for a theme that is both.
+/** The text as a theme with or without brands, and with or without width values, prints it. */
+export const formOf = (text: string, brands: boolean, widths = false): string =>
+  text.replace(/^[ \t]*\/\/#(?!end)([a-z ]+)\n([\s\S]*?)^[ \t]*\/\/#end\n/gm, (_, kind: string, lines: string) => (kind.split(" ").every((k) => ({ brands, plain: !brands, widths, flat: !widths })[k]) ? lines : ""));
 
 const TEXT = String.raw`/**
  * Re-declares the theme's seeds at runtime (ADR 0003 decision 9): seeds is a partial raw theme with a child theme's paths; the result is { css, vars }. css is complete: one rule for the selector (the theme root by default) with the changed tokens and
  * everything that follows from them, then their mode blocks; vars is the subset a page can set inline (live seeds no mode table re-declares).
  * options.brand: the rules hold on an element with that brand's attribute and below it, and every token reads what a build gives with the same seeds written in the brand.
  */
-//#plain
+//#widths
+function retheme(seeds, options) {
+  const nameOf = (line) => String(line).split(":")[0];
+  // the data at the base and at each width: what a width changes is laid over the rest
+  const views = [[, data], ...data.widths.map(([media, over]) => {
+    const view = { ...data };
+    for (const k in over) view[k] = { ...data[k], ...over[k] };
+    return [media, view];
+  })];
+  // a token one width changes is written at every width: run until no width adds one
+  const touched = {};
+  let before, runs;
+  do {
+    const rows = {};
+    before = JSON.stringify(touched);
+    runs = views.map(([media, view]) => [media, rethemeAt(view, touched, rows, seeds, options)]);
+  } while (before !== JSON.stringify(touched));
+  const { vars, first } = runs[0][1];
+  const was = {};
+  //#end
+  //#brands widths
+  const seen = {};
+  //#end
+  //#widths
+  const text = {};
+  for (const [media, { lists }] of runs)
+    for (const layer in lists) {
+      // a variable with another value at this width is written again in every rule of the layer that has it, so their order is what it was
+      const now = {};
+      for (const [s, lines] of lists[layer]) for (const l of lines) now[layer + nameOf(l)] += s + l;
+      const rules = [];
+      for (const [s, lines] of lists[layer]) {
+        //#end
+        //#plain widths
+        const own = lines.filter((l) => now[layer + nameOf(l)] !== was[layer + nameOf(l)]);
+        //#end
+        //#brands widths
+        // a line in an array is the page's own, which a brand's rule leaves out unless it wrote another before
+        const own = lines.filter((l) => {
+          const k = layer + nameOf(l);
+          return now[k] !== was[k] && (seen[s + k] ||= l.trim);
+        });
+        //#end
+        //#widths
+        if (own.length) rules.push(s + " {\n  " + own.join("\n  ") + "\n}");
+        if (media) for (const l of own) delete vars[nameOf(l)];
+      }
+      Object.assign(was, now);
+      if (rules.length) (text[layer] ||= []).push((media ? "@media " + media + " {\n" + rules.join("\n\n").replace(/^(?=.)/gm, "  ") + "\n}" : rules.join("\n\n")).replace(/^(?=.)/gm, "  "));
+    }
+  const css = Object.keys(text).map((layer) => "@layer " + layer + " {\n" + text[layer].join("\n\n") + "\n}\n").join("");
+  return { css: css && first + css, vars };
+}
+//#end
+//#plain flat
 function retheme(seeds, options) {
 //#end
-//#brands
+//#brands flat
 function retheme(seeds, options, page) {
+//#end
+//#plain widths
+function rethemeAt(data, touched, rows, seeds, options) {
+//#end
+//#brands widths
+function rethemeAt(data, touched, rows, seeds, options, page) {
 //#end
   const fail = (message) => {
     throw new Error("retheme: " + message);
@@ -66,7 +128,14 @@ function retheme(seeds, options, page) {
   // the brand's view of the data: the theme's, with what the brand changes laid over it (an entry of the brand replaces the theme's; null: the theme derives the colour, the brand does not)
   const own = brands[brand] || {};
   const T = { ...data.tokens };
+  //#end
+  //#brands flat
   for (const p in own.tokens) T[p] = { ...T[p], seed: undefined, scale: undefined, vary: undefined, cells: undefined, ...own.tokens[p] };
+  //#end
+  //#brands widths
+  for (const p in own.tokens) T[p] = { ...T[p], seed: undefined, scale: undefined, vary: undefined, cells: undefined, kept: undefined, ...own.tokens[p] };
+  //#end
+  //#brands
   const R = { ...data.resolved, ...own.resolved };
   for (const p in R) if (R[p] === null) delete R[p];
   const SC = { ...data.scales, ...own.scales };
@@ -126,11 +195,21 @@ function retheme(seeds, options, page) {
       // a page's call: the seeds the brand writes itself keep the brand's values (of a seed with modes, the cells it writes: movedAt)
       if (page && !T[q]?.dep.length && (own.seeds?.[k] || own.tokens?.[q])) continue;
       // the brand points this token at another: the call gives it a value again, over the theme's own entry
+      //#end
+      //#brands flat
       if (!page && q && !T[q].seed && !T[q].scale) {
+      //#end
+      //#brands widths
+      if (!page && q && !T[q].seed && !T[q].scale && !T[q].kept) {
+      //#end
+      //#brands
         T[q] = data.tokens[q];
         delete R[q];
       }
     }
+    //#end
+    //#widths
+    if (!k && /\.(at|when)(\.|$)/.test(p)) wrong("is a value for a width, which stays as built: " + EXTENDS);
     //#end
     if (!k) wrong('is not a seed of this theme' + nearPaths(p) + ': only a literal token or a scale\'s base or ratio moves at runtime: ' + EXTENDS);
     if (Array.isArray(v)) {
@@ -208,7 +287,14 @@ function retheme(seeds, options, page) {
   //#brands
   for (const p in page) touch(p);
   //#end
+  //#widths
+  const kin = (touched[brand] ||= {});
+  for (const p in kin) touch(p);
+  //#end
   while (queue.length) for (const q of readers[queue.shift()] || []) touch(q);
+  //#widths
+  for (const p of changed) kin[p] = 1;
+  //#end
 
   // ---- values: a colour in one cell (the modes it is read under), from the moved seeds through the same functions the build runs ----
   const memo = {};
@@ -217,6 +303,10 @@ function retheme(seeds, options, page) {
   /** What the caller wrote for a seed, in one cell: a pair resolves its side per cell (Q852). */
   const movedAt = (k, cm) => {
     const m = moved[k];
+    //#widths
+    // a width's own value stays as built
+    if (cellFor({ cells: T[tokenOfSeed[k]]?.kept }, cm)) return;
+    //#end
     //#brands
     const q = tokenOfSeed[k];
     if (page && q && textAt(T[q], cm) !== textAt(data.tokens[q], cm)) return;
@@ -226,7 +316,14 @@ function retheme(seeds, options, page) {
   // the cell that holds in a combination of modes: the data puts the one with the most modes first and the base's last (for a scale's step: the first that makes the step another way)
   const cellFor = (r, cm, step) => r?.cells?.find((c) => !c.scope && (!step || c.steps?.[step] !== undefined) && Object.entries(c.modes || {}).every(([m, v]) => inCell(m, cm) === v));
   // a ladder's anchor and row: as built, but for one over another colour (free: the labels its anchor may be), which is defined where that colour is and picks them again from the new one
+  //#flat
   const ladderOf = (s) => {
+  //#end
+  //#widths
+  // picked once, at the base (the first call of a run), for every width
+  const ladderOf = (s) => (rows[brand + s] ||= ladderIn(s));
+  const ladderIn = (s) => {
+  //#end
     const l = LADDERS[s];
     if (!l.free || !changed.has(s)) return l;
     const c = colourAt(s, {});
@@ -384,7 +481,14 @@ function retheme(seeds, options, page) {
   const texts = {};
   const put = (list, key, line) => {
     texts[key] = line;
+    //#end
+    //#brands flat
     if (page?.[key] !== line) list.push(line);
+    //#end
+    //#brands widths
+    list.push(page?.[key] !== line ? line : [line]);
+    //#end
+    //#brands
   };
   //#end
   const copies = {};
@@ -416,7 +520,12 @@ function retheme(seeds, options, page) {
       }
     }
   }
+  //#flat
   const rule = (selector, lines) => "  " + selector + " {\n" + lines.map((l) => "    " + l).join("\n") + "\n  }";
+  //#end
+  //#widths
+  const rule = (selector, lines) => [selector, lines];
+  //#end
   //#plain
   const inside = (s) => sel + " :where(" + s + ")";
   //#end
@@ -485,7 +594,14 @@ function retheme(seeds, options, page) {
     // an element with a brand starts from the theme's new values (one with the brand on the theme's root has other ones below it), and each brand then writes what is another value in it
     out.push(rule(sel + " :where(" + attr + "]" + classes() + ")", lines));
     if (below) part.push(rule(sel + " :where(" + main + ")", lines));
+    //#end
+    //#brands flat
     for (const b in brands) out.push(...retheme(seeds, { selector: sel, brand: b }, texts));
+    //#end
+    //#brands widths
+    for (const b in brands) out.push(...rethemeAt(data, touched, rows, seeds, { selector: sel, brand: b }, texts));
+    //#end
+    //#brands
   }
   //#end
   const vars = {};
@@ -499,12 +615,20 @@ function retheme(seeds, options, page) {
     const t = T[s + ".px"];
     if (moved[SC[s].base] && SD[SC[s].base].live && t && !t.off && !t.dep.length) vars[t.variable] = digits(baseOf(s, {}));
   }
-  //#plain
+  //#plain widths
+  return { lists: { [data.layer]: out }, first: "", vars };
+  //#end
+  //#plain flat
   return { css: out.length ? "@layer " + data.layer + " {\n" + out.join("\n\n") + "\n}\n" : "", vars };
   //#end
   //#brands
   // a layer per kind of call, so the order of the sheets decides nothing: what a brand puts back, the page's, a selector's in the brands inside it, a brand's, then a selector's and a brand's under a selector
   const layers = ["back", "page", "inner", "brand", "part", "part-brand"].map((n) => data.layer + "." + n);
+  //#end
+  //#brands widths
+  return { lists: { [layers[0]]: back, [layers[brand ? (below ? 5 : 3) : below ? 2 : 1]]: out, [layers[4]]: part }, first: "@layer " + layers.join(", ") + ";\n", vars };
+  //#end
+  //#brands flat
   const wrap = (name, list) => (list.length ? "@layer " + name + " {\n" + list.join("\n\n") + "\n}\n" : "");
   const body = wrap(layers[0], back) + wrap(layers[brand ? (below ? 5 : 3) : below ? 2 : 1], out) + wrap(layers[4], part);
   return { css: body && "@layer " + layers.join(", ") + ";\n" + body, vars };
@@ -514,3 +638,6 @@ function retheme(seeds, options, page) {
 export const RETHEME_SOURCE = formOf(TEXT, false);
 /** The text a theme with brands prints: `retheme(seeds, { brand })` too. */
 export const RETHEME_BRANDS_SOURCE = formOf(TEXT, true);
+/** The same two for a theme with width values. */
+export const RETHEME_WIDTHS_SOURCE = formOf(TEXT, false, true);
+export const RETHEME_BRANDS_WIDTHS_SOURCE = formOf(TEXT, true, true);

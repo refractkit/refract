@@ -14,7 +14,7 @@ import { css } from "../src/index.ts";
 import { hashOf } from "../src/printed-hash.ts";
 import { PRINTED_MIN } from "../src/printed-min.ts";
 import { RETHEME_APPLY_BRANDS_SOURCE, RETHEME_APPLY_SOURCE } from "../src/retheme-apply-source.ts";
-import { RETHEME_BRANDS_SOURCE, RETHEME_SOURCE } from "../src/retheme-source.ts";
+import { RETHEME_BRANDS_SOURCE, RETHEME_BRANDS_WIDTHS_SOURCE, RETHEME_SOURCE, RETHEME_WIDTHS_SOURCE } from "../src/retheme-source.ts";
 import { loadModule } from "./load-module.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -176,6 +176,13 @@ describe("derivations.js", () => {
     const branded = { ...theme, brands: { acme: { colors: { violet: { base: "oklch(58% 0.19 150)" } } }, zed: { colors: { red: { base: "oklch(55% 0.2 340)" } } } } };
     const withBrands = (await run(branded, { themes: [{ name: "diffract", theme: branded }] })).files["derivations.js"]!;
     expect(gzipSync(codeOf(withBrands), { level: 9 }).length, "a theme with brands").toBeLessThanOrEqual(8064);
+    // and so does one with a value per breakpoint
+    const wide = (t: R): R => ({ ...t, breakpoints: { md: 768 }, layout: { ...t["layout"], sizes: { ...t["layout"]?.["sizes"], box: { base: 10, at: { md: 20 } } } } });
+    for (const [what, t, max] of [["a theme with widths", theme, 7680], ["a theme with widths and brands", branded, 8640]] as const) {
+      const text = (await run(wide(t), { themes: [{ name: "diffract", theme: wide(t) }] })).files["derivations.js"]!;
+      expect(text, what).toContain("@media");
+      expect(gzipSync(codeOf(text), { level: 9 }).length, what).toBeLessThanOrEqual(max);
+    }
   });
   it("Q846: the printed code is the minified source: retheme and every function print as the table says, with the error messages kept", async () => {
     const js = (await example()).files["derivations.js"]!;
@@ -188,7 +195,12 @@ describe("derivations.js", () => {
     const theme = (await worked()) as R;
     const branded = { ...theme, brands: { acme: { colors: { violet: { base: "oklch(58% 0.19 150)" } } } } };
     const withBrands = (await run(branded, { themes: [{ name: "diffract", theme: branded }] })).files["derivations.js"]!;
-    for (const [what, printed, sources] of [["without brands", js, [RETHEME_SOURCE, RETHEME_APPLY_SOURCE]], ["with brands", withBrands, [RETHEME_BRANDS_SOURCE, RETHEME_APPLY_BRANDS_SOURCE]]] as const)
+    // a theme with a value per breakpoint prints a form of its own, a theme without one no byte of it
+    const wide = (t: R): R => ({ ...t, breakpoints: { md: 768 }, layout: { ...t["layout"], sizes: { ...t["layout"]?.["sizes"], box: { base: 10, at: { md: 20 } } } } });
+    const widths = (await run(wide(theme), { themes: [{ name: "diffract", theme: wide(theme) }] })).files["derivations.js"]!;
+    const both = (await run(wide(branded), { themes: [{ name: "diffract", theme: wide(branded) }] })).files["derivations.js"]!;
+    for (const text of [js, withBrands]) expect(/data\.widths|@media|rethemeAt/.test(text)).toBe(false);
+    for (const [what, printed, sources] of [["with widths", widths, [RETHEME_WIDTHS_SOURCE, RETHEME_APPLY_SOURCE]], ["with both", both, [RETHEME_BRANDS_WIDTHS_SOURCE, RETHEME_APPLY_BRANDS_SOURCE]], ["without brands", js, [RETHEME_SOURCE, RETHEME_APPLY_SOURCE]], ["with brands", withBrands, [RETHEME_BRANDS_SOURCE, RETHEME_APPLY_BRANDS_SOURCE]]] as const)
       for (const source of sources) {
         const min = PRINTED_MIN[hashOf(source)];
         expect(min, what).toBeDefined();
