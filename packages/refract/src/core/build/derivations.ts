@@ -74,11 +74,18 @@ const foldsOf = (e: Expr | undefined, c: unknown, form?: Form): [Bare, ColourVal
 };
 const generatorOf = (x: Pick<Override, "generators"> | undefined, key: string): unknown => x?.generators?.find((g) => g.key === key)?.data;
 const differs = (x: unknown, y: unknown): boolean => JSON.stringify(x) !== JSON.stringify(y);
+/** The base of a scale as the steps read it: a number (px for a length), or its text: a rem in a px slot, whose steps are in rem, and any other unit or expression, which the build leaves to the browser. */
+const growsFrom = (v: Expr, slot: string | undefined, rootSize: number): number | string | undefined => {
+  if (v.kind !== "literal") return undefined;
+  const { value, unit, text } = v.value as { value?: unknown; unit?: string; text?: string };
+  if (typeof value !== "number") return text;
+  return unit === "rem" && slot === unit ? value * rootSize : unit === undefined || unit === "px" || unit === "ms" ? value : `${value}${unit}`;
+};
 /** What a scale is over a base's value: a step is the exponent of the ratio, or the factor; a length scale rounds to its curve's places when it names none. */
-const scaleOver = (t: Token, f: ScaleForm, v: Expr) => {
+const scaleOver = (t: Token, f: ScaleForm, v: Expr, rootSize: number) => {
   const steps = scaleSteps(f);
   return {
-    value: v.kind === "literal" && typeof (v.value as { value?: unknown }).value === "number" ? (v.value as { value: number }).value : undefined,
+    value: growsFrom(v, t.unit, rootSize),
     curve: f.curve,
     ratio: f.ratio,
     steps: "problem" in steps ? {} : Object.fromEntries(steps.map((s) => [s.name, (s.exponent ?? s.factor ?? 0) as number])),
@@ -159,13 +166,13 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
    * `steps` holds the steps the entry makes another way: of two modes that hold together, one may move the base and the other the ratio, so the base and each step are read from the first cell that has them.
    */
   const scaleCells = (t: Token, form: ScaleForm): NonNullable<DerivationScale["cells"]>[number][] => {
-    const base = scaleOver(t, form, t.value);
+    const base = scaleOver(t, form, t.value, model.context.rootSize);
     const made = tokens.filter((x) => x !== t && madeBy(x)?.parent === t);
     const cells = t.overrides
       .flatMap(({ condition: { mode, at, container }, generators, value }) => {
         const f = generators?.some((g) => g.key === "scale") ? mergeScale(form, generatorOf({ generators }, "scale")) : form;
         if ("problem" in f || mode === undefined || at !== undefined || container !== undefined) return [];
-        const { steps, ...over } = scaleOver(t, f, value);
+        const { steps, ...over } = scaleOver(t, f, value, model.context.rootSize);
         const own = made.filter((x) => x.overrides.some(inModes(mode))).map((x) => x.path.slice(t.path.length + 1)).filter((n) => n !== "px");
         return [{ modes: { ...mode } as Record<string, string>, ...Object.fromEntries(Object.entries(over).filter(([k, x]) => x !== undefined && differs(x, base[k as "at"]))), ...(own[0] && { steps: Object.fromEntries(own.map((n) => [n, steps[n] ?? 0])) }), at: f.at ?? {} }];
       })
@@ -204,7 +211,7 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
         const unit = t.kind === "length" ? (seeds[base]?.unit ?? t.unit ?? "px") : t.kind === "time" ? "ms" : null;
         // a kind that rounds its steps itself (whole ms, two places of an opacity) says so in the steps' own expression
         const round = tokens.flatMap((x) => (x.source === g.source && x.value.kind === "derive" && x.value.fn === "round" ? [numeric(x.value.args[1]) ?? 1] : []))[0];
-        const { steps, precision = round && (-Math.round(Math.log10(round)) || 0) } = scaleOver(t, form, t.value);
+        const { value, steps, precision = round && (-Math.round(Math.log10(round)) || 0) } = scaleOver(t, form, t.value, model.context.rootSize);
         const cells = scaleCells(t, form);
         scales[t.path] = {
           curve: form.curve,
@@ -213,6 +220,7 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
           unit,
           ...(unit === "rem" && { px: model.context.rootSize }),
           ...(precision !== undefined && { precision }),
+          ...((t as Wide).kept && { value }),
           steps,
           ...(form.at !== undefined && { at: form.at }),
           ...(cells[0] && { cells }),

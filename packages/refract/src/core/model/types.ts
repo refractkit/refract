@@ -927,6 +927,8 @@ export interface DerivationScale {
   readonly ratio?: string;
   /** The seed's unit (`px`, `rem`, `ms`), null when it has none. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly unit: string | null;
+  /** In a model at one width (`Derivations.widths`), when the base there is a value of the width's own: what the steps grow from, a number (px for a length) or the text of a unit the browser works out. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly value?: number | string;
   /** Px per rem, when the unit is `rem`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly px?: number;
   /** The decimal places the steps are rounded to (a length scale: the written one or the curve's default; a time or an opacity: its kind's). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
@@ -935,8 +937,8 @@ export interface DerivationScale {
   readonly steps: Readonly<Record<string, number>>;
   /** The pins as written in the base, step → literal; a pinned step is fixed under `retheme`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly at?: Readonly<Record<string, number | string>>;
-  /** The mode cells that change the scale, each with only what it changes: the mode combination, the base's number (`value`, in px for a length), the ratio, the curve, the precision, `steps`, the steps it makes another way than the base (a pinned one too, and `ratio` for a live scale's ratio token), and `at`, every pin that holds there (the base's with the entry's merged over), always there. The cell with the most modes comes first, two alike in the theme's order: the base's number is the first matching cell's, a step is made by the first matching cell that lists it. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
-  readonly cells?: readonly { readonly modes: Readonly<Record<string, string>>; readonly value?: number; readonly curve?: "modular" | "multiples"; readonly ratio?: number; readonly steps?: Readonly<Record<string, number>>; readonly precision?: number; readonly at: Readonly<Record<string, number | string>> }[];
+  /** The mode cells that change the scale, each with only what it changes: the mode combination, the base's number (`value`, in px for a length; the text of a unit the browser works out, such as `1.25em`), the ratio, the curve, the precision, `steps`, the steps it makes another way than the base (a pinned one too, and `ratio` for a live scale's ratio token), and `at`, every pin that holds there (the base's with the entry's merged over), always there. The cell with the most modes comes first, two alike in the theme's order: the base's number is the first matching cell's, a step is made by the first matching cell that lists it. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly cells?: readonly { readonly modes: Readonly<Record<string, string>>; readonly value?: number | string; readonly curve?: "modular" | "multiples"; readonly ratio?: number; readonly steps?: Readonly<Record<string, number>>; readonly precision?: number; readonly at: Readonly<Record<string, number | string>> }[];
 }
 /** What a token is to `retheme`: where it comes from (`seed`, `scale`), how it prints (`form`) and the modes its printed declaration depends on. */
 export interface DerivationToken {

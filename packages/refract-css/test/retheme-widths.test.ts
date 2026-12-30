@@ -34,6 +34,12 @@ describe("retheme keeps the values a token has per width", () => {
     expect(text.slice(text.indexOf("@media"))).toContain("--df-text: 1.125rem;");
     expect(retheme({}).css).toBe("");
   });
+  it("a scale over a text at a breakpoint: rem is worked out, a unit the browser works out stays the build's expression with the new ratio", async () => {
+    const at = async (md: unknown): Promise<string> => (await loadModule(await filesOf({ format: 2, breakpoints: { md: 768 }, typography: { fontSize: { base: 16, at: { md }, scale: { ratio: 1.25 } } } }))).retheme({ typography: { fontSize: { scale: { ratio: 1.3 } } } }).css.split("@media")[1] as string;
+    expect(await at("1.25rem")).toContain("--df-text-lg: 1.625rem;");
+    expect(await at("20px")).toContain("--df-text-lg: 1.625rem;");
+    expect(await at("1.25em")).toContain("--df-text-lg: round(calc(var(--df-text) * pow(1.3, 1)), 0.0625rem);");
+  });
   it("vars holds no seed with a value per width: an inline style would win over it", async () => {
     const { retheme } = await loadModule(await filesOf(T));
     expect(retheme({ layout: { spacing: 11, gutters: 6 } }).vars).toEqual({ "--df-gutter": "6px" });
@@ -69,6 +75,51 @@ describe("retheme keeps the values a token has per width", () => {
     const all = retheme({ layout: { sizes: { box: 111 } } }, { selector: ".card" }).css as string;
     for (const layer of ["inner", "part"]) expect(all).toMatch(new RegExp(`@layer refract\\.scopes\\.runtime\\.${layer} \\{[\\s\\S]*@media \\(width >= 768px\\)`));
     expect(wrong(data, [tokensOf(files), all], inTheme, (attrs) => [[{ attrs: { "data-df-brand": "default" } }, card(), { attrs }], [{ attrs: {} }, card(), { attrs: { ...attrs, "data-df-brand": "zed" } }]]).slice(0, 4)).toEqual([]);
+  });
+});
+
+// Every form a value at a breakpoint takes, beside each form of the token it is on: a call returns CSS for each seed (the first two rows of the scales threw once). That the values are right is retheme-child.test.ts.
+describe("no form of a value per breakpoint stops a call", () => {
+  const ref = (path: string, ...modifiers: R[]): R => ({ ref: path, ...(modifiers.length > 0 && { modifiers }) });
+  const box = "layout.sizes.box";
+  const LENGTHS = [10, "1.25rem", "20px", "1.5em", "50%", "2vw", "clamp(1rem, 2vw, 2rem)", "calc(1rem + 2px)", ref(box), ref(box, { multiply: 2 }), ref(box, { add: "3px" }), ref("layout.sizes.share")];
+  const COLOURS = ["#993366", "oklch(60% 0.1 20)", "transparent", ref("colors.ink"), ref("colors.ink", { alpha: 0.3 })];
+  const base: R = { format: 2, colors: { ink: { ladder: "#1a1a2e" } }, breakpoints: { md: 768 }, modes: { density: ["roomy", "compact"] } };
+  /** Where the value stands: at a breakpoint, up to one, at one inside a mode, at one beside a mode. */
+  const PLACES: Record<string, (from: unknown, x: unknown) => R> = {
+    "at md": (from, x) => ({ base: from, at: { md: x } }),
+    "up to md": (from, x) => ({ base: from, when: [{ if: { at: { max: "md" } }, value: x }] }),
+    "at md in compact": (from, x) => ({ base: from, modes: { density: { compact: { base: 8, at: { md: x } } } } }),
+    "at md beside compact": (from, x) => ({ base: from, at: { md: 12 }, modes: { density: { compact: x } } }),
+  };
+  const slots = (token: R): R[] => [{ typography: { fontSize: token } }, { layout: { spacing: token } }];
+  const lengths = (place: string): R[] =>
+    [ref(box), ref(box, { multiply: 2 }), 16].flatMap((from) => [{ ratio: 1.5 }, { sm: 0.5, lg: 2 }, undefined].flatMap((scale) => LENGTHS.filter((x) => !(scale && place === "at md beside compact" && /\(/.test(String(x)))).flatMap((x) => slots({ ...PLACES[place]!(from, x), ...(scale && { scale }) }).map((t) => ({ ...base, ...t, layout: { ...t["layout"], sizes: { box: 100, share: "50%" } } })))));
+  const FORMS: Record<string, R[]> = {
+    ...Object.fromEntries(Object.keys(PLACES).map((place) => [`a length and a scale, ${place}`, lengths(place)])),
+    "a live length and scale": LENGTHS.slice(0, 3).flatMap((x) => slots({ base: 16, live: true, scale: { ratio: 1.5 }, at: { md: x } }).map((t) => ({ ...base, ...t }))),
+    "a text at the base, a number at the breakpoint": ["50%", "1.5rem", "2em"].map((from) => ({ ...base, layout: { sizes: { part: { base: from, at: { md: 200 } } } } })),
+    "a colour and a ladder": ["#336699", ref("colors.ink")].flatMap((from) => [undefined, true].flatMap((ladder) => COLOURS.map((x) => ({ ...base, colors: { ink: "#1a1a2e", c: { base: from, at: { md: x }, ...(ladder && !(typeof x === "object" && "modifiers" in x) && { ladder }) }, soft: ref("colors.c", { alpha: 0.4 }) } })))),
+    "a number, a time and a family": [{ ...base, effects: { opacity: { base: 0.8, scale: { half: 0.5 }, at: { md: 0.5 } } }, animation: { duration: { base: 100, scale: { fast: 0.5 }, at: { md: 300 } } }, typography: { fontFamily: { a: { base: "Georgia", at: { md: "Arial" } } } } }],
+  };
+  const newFor = (path: string, s: R): unknown[] => {
+    const n = s["px"] ?? s["value"];
+    if (path.endsWith(".ratio")) return [1.7];
+    if (typeof n === "number") return n <= 1 ? [0.6] : s["px"] === undefined ? [n + 3] : [n + 3, "2rem"];
+    return s["unit"] === undefined ? ["#cc3366"] : ["33%"];
+  };
+  it.each(Object.keys(FORMS))("%s", { timeout: 60_000 }, async (name) => {
+    for (const theme of FORMS[name]!) {
+      const { data, retheme } = await loadModule(await filesOf(theme));
+      for (const [path, s] of Object.entries(data["seeds"] as R))
+        for (const v of newFor(path, s as R)) {
+          const seeds = path.split(".").reduceRight<unknown>((o, k) => ({ [k]: o }), v);
+          const what = `${JSON.stringify({ ...theme, format: undefined, breakpoints: undefined, modes: undefined })}: ${path} = ${JSON.stringify(v)}`;
+          let css = "";
+          expect(() => (css = retheme(seeds).css as string), what).not.toThrow();
+          expect(css, what).not.toMatch(/NaN|undefined|null/);
+        }
+    }
   });
 });
 

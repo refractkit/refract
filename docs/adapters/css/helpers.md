@@ -335,7 +335,7 @@ A value the theme writes for a [breakpoint](../../theme/breakpoints.md) (`at`, `
 writes only the base value: with `fontSize: { base: 16, at: { md: 18 } }`, `retheme({ typography: { fontSize: { base: 20 } } })`
 gives 20 below `md` and 18 from `md` up, and each step of the scale follows the value that holds at that width. The `css` then has
 an `@media` block per breakpoint. To move the value of a breakpoint too, use a child theme (`extends`): `at` in the seeds is an
-error. Such a seed, marked `live`, is not in `vars`: an inline value would hold at every width.
+error.
 
 <a id="rule-retheme-brand"></a>
 `brand` moves the seeds of one brand of the theme: on an element with the brand's attribute, and below it, each token
@@ -400,10 +400,10 @@ after an upgrade, after a change of the theme, and when the theme gets its first
 { "--acme-color-brand": "oklch(0.6442 0.1916 41.6866)" }
 ```
 
-Spread it into an element's `style` and its subtree takes the colour, the shades following in hue and chroma; their lightness, which the build works out from the seed, moves with `css` only. A theme with no live seed has `vars: {}`.
+Spread it into an element's `style` and its subtree takes the colour, the shades following in hue and chroma; their lightness, which the build works out from the seed, moves with `css` only. A live seed with a value per breakpoint is not in `vars`, because an inline value would hold at every width: use `css` for it. A theme with no live seed has `vars: {}`.
 
 <a id="rule-derivations-exports"></a>
-`derivations.js` also exports `data`, the derivation data as a plain object (`prefix`, `layer`, `rootSize`, `modes`, `scopes`, `seeds`, `tokens`, `resolved`, `ladders`, `scales`, with brands `brand` and `brands`, what each brand changes, and with values per breakpoint `widths`, what differs from each breakpoint on: the seeds `retheme` accepts, each token's variable and what it reads), and `normalize(colour, seed?)`, the function that maps an `{ l, c, h, alpha }` colour into sRGB the way the build does. Both are for a tool or a colour picker that must agree with the build, and are typed in `derivations.d.ts`.
+`derivations.js` also exports `data` and `normalize(colour, seed?)`. `data` is a plain object with what `retheme` works from: the seeds it accepts (`seeds`), each token's variable and what it reads (`tokens`), and `prefix`, `layer`, `rootSize`, `modes`, `scopes`, `resolved`, `ladders` and `scales`. A theme with brands adds `brand` and `brands` (what each brand changes), and one with values per breakpoint adds `widths` (what is another value from each breakpoint on). `normalize` maps an `{ l, c, h, alpha }` colour into sRGB the way the build does. Both are for a tool or a colour picker that must agree with the build, and are typed in `derivations.d.ts`.
 
 ## Find the files
 

@@ -1145,7 +1145,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
     // the islands first: the theme's scope entries hold the same frozen island models the adapter is handed for the island's call (Q821)
     s.brandModels = s.brandModels.map((b) => ({ ...b, model: frozenCopy(Object.assign(b.model, { rules: theme.rules }), seen) }));
     s.model = frozenCopy(theme, seen);
-    // every model copied (the islands', in the derivation data the brands' and the theme's at each width) reads the values its original does
+    // every model copied (the islands', in the derivation data the brands' and the theme's at each width) reads the values its original does; of the objects copied, a model is the one with `rules`
     for (const [from, copy] of seen as Map<ThemeModel, ThemeModel>) if (from.rules) registerValues(copy, readerOf(from), valuesOf(from));
     s.options.onModel?.(s.model);
   }

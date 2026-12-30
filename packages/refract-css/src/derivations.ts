@@ -278,15 +278,19 @@ const brandText = (decls: readonly DeclRecord[], read: (text: string) => string)
 export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext, block: Block, full: Block = block): { data: Json; functions: string[] } | undefined {
   const d = model.derivations;
   if (d === undefined) return undefined;
-  const at = (d.widths ?? []).map(({ px, model: m }) => ({ px, m, block: tokenBlock(m, core, ctx.prefix, ctx.rootSize), full: tokenBlock(m, core, ctx.prefix, ctx.rootSize, { untrimmed: true }) }));
+  // the unit a scale's steps round in is its base's, read with no modes and no width: the theme's own at every width, as in the sheet (a text such as `1.25em` at a width does not change it)
+  const inTheme: Core = { ...core, valueAt: (m, path, ...where) => (where.length === 0 ? core.valueAt(model, path) : core.valueAt(m, path, ...where)) };
+  const at = (d.widths ?? []).map(({ px, model: m }) => ({ px, m, block: tokenBlock(m, inTheme, ctx.prefix, ctx.rootSize), full: tokenBlock(m, inTheme, ctx.prefix, ctx.rootSize, { untrimmed: true }) }));
   // the tokens whose text a width changes: a mode's block says their value again at every width
   const texts = (b: Block, p: string): string => JSON.stringify(b.decls.get(p)?.map((x) => x.value));
   const wide = new Set(Object.keys(d.tokens).filter((p) => at.some((w) => texts(w.full, p) !== texts(full, p))));
   const made = dataOf(model, core, ctx, block, full, wide);
   if (at.length > 0) {
     const { queryUnit } = model.context;
-    made.data["widths"] = at.map(({ px, m, ...w }) => [`(width >= ${queryUnit === "px" ? `${px}px` : `${px / 16}${queryUnit}`})`, changes(made.data, dataOf(m, core, ctx, w.block, w.full, wide).data)]);
+    made.data["widths"] = at.map(({ px, m, ...w }) => [`(width >= ${queryUnit === "px" ? `${px}px` : `${px / 16}${queryUnit}`})`, changes(made.data, dataOf(m, inTheme, ctx, w.block, w.full, wide).data)]);
   }
+  // a scale over a text in a mode (1.25em): the form for widths is the one that leaves such a step to the browser
+  else if ([made.data, ...Object.values((made.data["brands"] ?? {}) as Entries)].some((x) => Object.values((x["scales"] ?? {}) as Record<string, DerivationScale>).some((sc) => sc.cells?.some((c) => typeof c.value === "string")))) made.data["widths"] = [];
   return made;
 }
 type Entries = Record<string, Json>;
@@ -314,7 +318,8 @@ function changes(base: Json, now: Json): Json {
           tokens: Object.fromEntries(Object.entries((y["tokens"] ?? {}) as Entries).map(([k, t]) => [k, { ...seeded(t, known), ...(t["vary"] !== undefined && { vary: t["vary"] }) }])),
         };
       }
-      const told = (t: Json): string => JSON.stringify(Object.entries(t).filter(([k]) => k !== "decls" || base["brands"] !== undefined || !(key === "tokens" && t["scale"] !== undefined && t["form"] !== "expression")).sort(), (_, v: unknown) => (Array.isArray(v) ? v.filter((c: Json | undefined) => c?.["scope"] === undefined) : v));
+      // a step left to the browser is written from its text
+      const told = (t: Json): string => JSON.stringify(Object.entries(t).filter(([k, v]) => k !== "decls" || base["brands"] !== undefined || JSON.stringify(v).includes("calc(") || !(key === "tokens" && t["scale"] !== undefined && t["form"] !== "expression")).sort(), (_, v: unknown) => (Array.isArray(v) ? v.filter((c: Json | undefined) => c?.["scope"] === undefined) : v));
       if (told(x) !== told(y)) found[p] = y;
     }
     if (Object.keys(found).length > 0) out[key] = found;
@@ -465,7 +470,7 @@ const DATA_TYPES = (brands: boolean, widths: boolean): readonly string[] => [
   'export interface Decl { text?: string; refs?: string[]; value?: string; mode?: string; modeValue?: string | boolean; bind?: true; scope?: string }',
   "/** `cells`: the text in each combination of modes, where a scale pins a step or a structured value holds worked-out colours ([text, the colour's key in `resolved`, text, …]). `off`: the sheet leaves this token out (tokens: used). retheme works it out and never writes it. */",
   'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; vary?: string[]; scale?: string; ' + (widths ? "kept?: { modes: Record<string, string | boolean> }[]; " : "") + 'cells?: { modes?: Record<string, string>; v?: string | string[] }[]; off?: true; brand?: true; decls: Decl[] }',
-  'export interface Scale { curve: string; base: string; ratio?: string; unit: string | null; px?: number; precision?: number; steps: Record<string, number>; at?: Record<string, number | string>; cells?: { modes: Record<string, string>; value?: number; curve?: string; ratio?: number; steps?: Record<string, number>; precision?: number; at?: Record<string, number | string> }[] }',
+  'export interface Scale { curve: string; base: string; ratio?: string; unit: string | null; ' + (widths ? "value?: number | string; " : "") + 'px?: number; precision?: number; steps: Record<string, number>; at?: Record<string, number | string>; cells?: { modes: Record<string, string>; value?: number' + (widths ? " | string" : "") + '; curve?: string; ratio?: number; steps?: Record<string, number>; precision?: number; at?: Record<string, number | string> }[] }',
   ...(brands
     ? [
         "/** What a brand changes: an entry replaces the theme's of the same key (null: the brand does not derive that colour); a value that follows from the brand's seeds is not held. */",
@@ -517,7 +522,7 @@ export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintConte
   // a token that is a seed in a brand only (the theme points it at another) is a path the call takes with that brand
   const seedOf = (k: string): DerivationSeed => d.seeds[k] ?? brands.map((b) => brandData[b]!.seeds?.[k]).find((x) => x !== undefined)!;
   const seedKeys = [...new Set([...Object.keys(d.seeds), ...brands.flatMap((b) => Object.keys(brandData[b]!.seeds ?? {}))])].sort();
-  const widths = d.widths !== undefined;
+  const widths = (made.data as Json)["widths"] !== undefined;
   const code = brands.length > 0 ? (widths ? RETHEME_BRANDS_WIDTHS_SOURCE : RETHEME_BRANDS_SOURCE) : widths ? RETHEME_WIDTHS_SOURCE : RETHEME_SOURCE;
   const apply = brands.length > 0 ? RETHEME_APPLY_BRANDS_SOURCE : RETHEME_APPLY_SOURCE;
   const js = [

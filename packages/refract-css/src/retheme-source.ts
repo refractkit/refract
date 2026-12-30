@@ -21,19 +21,20 @@ function retheme(seeds, options) {
   const nameOf = (line) => String(line).split(":")[0];
   // the data at the base and at each width: what a width changes is laid over the rest
   const views = [[, data], ...data.widths.map(([media, over]) => {
-    const view = { ...data };
+    const view = { ...data, base: data };
     for (const k in over) view[k] = { ...data[k], ...over[k] };
     return [media, view];
   })];
   // a token one width changes is written at every width: run until no width adds one
   const touched = {};
+  const sizes = () => String(Object.values(touched).map((s) => s.size));
   let before, runs;
   do {
-    const rows = {};
-    before = JSON.stringify(touched);
-    runs = views.map(([media, view]) => [media, rethemeAt(view, touched, rows, seeds, options)]);
-  } while (before !== JSON.stringify(touched));
-  const { vars, first } = runs[0][1];
+    touched.r = {}; // the ladders' anchors and rows, picked once in a run
+    before = sizes();
+    runs = views.map(([media, view]) => [media, rethemeAt(view, touched, seeds, options)]);
+  } while (before !== sizes());
+  const { vars } = runs[0][1];
   const was = {};
   //#end
   //#brands widths
@@ -67,7 +68,13 @@ function retheme(seeds, options) {
       if (rules.length) (text[layer] ||= []).push((media ? "@media " + media + " {\n" + rules.join("\n\n").replace(/^(?=.)/gm, "  ") + "\n}" : rules.join("\n\n")).replace(/^(?=.)/gm, "  "));
     }
   const css = Object.keys(text).map((layer) => "@layer " + layer + " {\n" + text[layer].join("\n\n") + "\n}\n").join("");
-  return { css: css && first + css, vars };
+  //#end
+  //#plain widths
+  return { css, vars };
+}
+//#end
+//#brands widths
+  return { css: css && runs[0][1].first + css, vars };
 }
 //#end
 //#plain flat
@@ -77,10 +84,10 @@ function retheme(seeds, options) {
 function retheme(seeds, options, page) {
 //#end
 //#plain widths
-function rethemeAt(data, touched, rows, seeds, options) {
+function rethemeAt(data, touched, seeds, options) {
 //#end
 //#brands widths
-function rethemeAt(data, touched, rows, seeds, options, page) {
+function rethemeAt(data, touched, seeds, options, page) {
 //#end
   const fail = (message) => {
     throw new Error("retheme: " + message);
@@ -117,11 +124,22 @@ function rethemeAt(data, touched, rows, seeds, options, page) {
   if (brand === "default") fail('"default" is the theme itself: leave brand out');
   //#end
   if (none) fail('"' + brand + (Object.hasOwn(data.scopes, brand) ? '" is an island: change it in the theme and build, or use selector' : '" is not a brand of this theme, which has ' + named));
+  //#widths
+  // a seed takes the values it takes at the base, whatever it holds at this width
+  const base = data.base || data;
+  //#end
   //#plain
   const T = data.tokens;
   const R = data.resolved;
   const SC = data.scales;
+  //#end
+  //#plain flat
   const SD = data.seeds;
+  //#end
+  //#plain widths
+  const SD = base.seeds;
+  //#end
+  //#plain
   const LADDERS = data.ladders;
   //#end
   //#brands
@@ -139,7 +157,14 @@ function rethemeAt(data, touched, rows, seeds, options, page) {
   const R = { ...data.resolved, ...own.resolved };
   for (const p in R) if (R[p] === null) delete R[p];
   const SC = { ...data.scales, ...own.scales };
+  //#end
+  //#brands flat
   const SD = { ...data.seeds, ...own.seeds };
+  //#end
+  //#brands widths
+  const SD = { ...base.seeds, ...base.brands[brand]?.seeds };
+  //#end
+  //#brands
   const LADDERS = { ...data.ladders, ...own.ladders };
   //#end
   const NAMED = { "minor-second": 1.067, "major-second": 1.125, "minor-third": 1.2, "major-third": 1.25, "perfect-fourth": 1.333, "augmented-fourth": 1.414, "perfect-fifth": 1.5, golden: 1.618 };
@@ -147,7 +172,13 @@ function rethemeAt(data, touched, rows, seeds, options, page) {
   const digits = (n) => (/e/.test(n) ? n.toFixed(20).replace(/\.?0+$/, "") : String(n));
   const round = (n, places) => Math.round(n * 10 ** places) / 10 ** places || 0;
   const rootPx = data.rootSize;
+  //#flat
   const pxOf = (text) => parseFloat(text) * (/rem\s*$/.test(text) ? rootPx : 1);
+  //#end
+  //#widths
+  // a text in another unit is no number of px
+  const pxOf = (text) => String(text).replace(/px|rem/, "") * (/m/.test(text) ? rootPx : 1);
+  //#end
   const lengthText = (px, unit) => (unit === "rem" ? digits(round(px / rootPx, 4) || px / rootPx) + unit : digits(px) + (unit || ""));
 
   // ---- the seeds: which token each is, and what the caller wrote -----------------------------------------------------------------
@@ -274,8 +305,14 @@ function rethemeAt(data, touched, rows, seeds, options, page) {
       for (const s of r.steps || [r]) if (s.fn === "contrast") for (const q of [].concat(s.args[0], s.args[2])) reads(q, p);
     }
   }
+  //#flat
   const changed = new Set();
   const queue = [];
+  //#end
+  //#widths
+  const changed = (touched[brand] ||= new Set());
+  const queue = [...changed];
+  //#end
   const touch = (p) => {
     if (!changed.has(p)) {
       changed.add(p);
@@ -287,14 +324,7 @@ function rethemeAt(data, touched, rows, seeds, options, page) {
   //#brands
   for (const p in page) touch(p);
   //#end
-  //#widths
-  const kin = (touched[brand] ||= {});
-  for (const p in kin) touch(p);
-  //#end
   while (queue.length) for (const q of readers[queue.shift()] || []) touch(q);
-  //#widths
-  for (const p of changed) kin[p] = 1;
-  //#end
 
   // ---- values: a colour in one cell (the modes it is read under), from the moved seeds through the same functions the build runs ----
   const memo = {};
@@ -321,7 +351,7 @@ function rethemeAt(data, touched, rows, seeds, options, page) {
   //#end
   //#widths
   // picked once, at the base (the first call of a run), for every width
-  const ladderOf = (s) => (rows[brand + s] ||= ladderIn(s));
+  const ladderOf = (s) => (touched.r[brand + s] ||= ladderIn(s));
   const ladderIn = (s) => {
   //#end
     const l = LADDERS[s];
@@ -386,33 +416,79 @@ function rethemeAt(data, touched, rows, seeds, options, page) {
     return "oklch(" + l + " " + ch + " " + (ch === 0 ? 0 : round((round(c.h, 4) + 360) % 360, 4)) + (a >= 1 ? "" : " / " + a) + ")";
   };
   const seedText = (k, cm) => {
+    //#flat
     const v = movedAt(k, cm) ?? SD[k].px ?? SD[k].value;
     return typeof v === "number" ? lengthText(v, SD[k].unit) : String(v);
+    //#end
+    //#plain widths
+    const v = movedAt(k, cm);
+    return typeof v === "number" ? lengthText(v, SD[k].unit) : v;
+    //#end
+    //#brands widths
+    // one that is not moved is what the data at this width has
+    const m = movedAt(k, cm);
+    const s = m === undefined ? own.seeds?.[k] || data.seeds[k] : SD[k];
+    const v = m ?? s.px ?? s.value;
+    return typeof v === "number" ? lengthText(v, s.unit) : String(v);
+    //#end
   };
   // the number a scale grows from in a cell: the seed's, or the one a reference leads to
   const baseOf = (s, cm) => {
+    //#flat
     const px = (p) => {
       const x = valueAt(p, cm);
       const q = refOf(x);
       return q ? px(q) : pxOf(x);
     };
+    //#end
+    //#widths
+    // the text x in the slot of p, or what p holds: a reference, calc(a * 2) and calc(a + b), one inside another; a rem in a px slot stays a text, as the steps are in rem there
+    const px = (p, x = valueAt(p, cm)) => {
+      const q = refOf(x);
+      const [, a, op, b] = /^calc\((.*) ([*+]) (\S+)\)$/.exec(x) || [];
+      if (q) return px(q);
+      if (op === "+") return pxOf(px(p, a)) + pxOf(px(p, b));
+      if (a) return String(px(p, a)).replace(/[\d.]+/, (n) => n * px(p, b));
+      return (SD[T[p].seed] || SC[T[p].scale])?.unit === "rem" ? pxOf(x) : x;
+    };
+    //#end
     const sc = SC[s];
+    //#flat
     const n = movedAt(sc.base, cm) ?? (refOf(textAt(T[s], cm)) ? px(s) : cellFor(sc, cm)?.value ?? SD[sc.base].px ?? SD[sc.base].value);
     if (!(n > -Infinity)) fail(s + " grows from a value it cannot read: " + EXTENDS);
     return n;
+    //#end
+    //#widths
+    return movedAt(sc.base, cm) ?? (/var\(/.test(textAt(T[s], cm)) ? px(s) : cellFor(sc, cm)?.value ?? sc.value ?? SD[sc.base].px ?? SD[sc.base].value);
+    //#end
   };
   const stepText = (p, cm) => {
     const s = T[p].scale;
     const name = p.slice(s.length + 1);
     const sc = { ...SC[s], ...cellFor(SC[s], cm, name) };
+    //#flat
     const base = baseOf(s, cm);
+    //#end
+    //#widths
+    const from = baseOf(s, cm);
+    const base = pxOf(from);
+    //#end
     // a mode's own ratio stays, as in a child theme
     const ratio = movedAt(sc.ratio, cm) ?? SD[sc.ratio]?.value ?? sc.ratio;
     // a live scale's own tokens: the ratio, and the unitless px the rounded steps read
     if (name === "ratio") return digits(ratio);
+    //#widths
+    // over a text such as 1.25em the build leaves the step to the browser: as printed, with the ratio that holds
+    if (isNaN(base)) return textAt(T[p], cm).replace(/pow\([\d.]+/, "pow(" + ratio);
+    //#end
     if (name === "px") return digits(base);
     const precision = sc.precision ?? 10;
+    //#flat
     return lengthText(sc.curve === "modular" ? functions.modular(base, ratio, sc.steps[name], precision) : functions.multiples(base, sc.steps[name], precision), sc.unit);
+    //#end
+    //#widths
+    return lengthText(sc.curve === "modular" ? functions.modular(base, ratio, sc.steps[name], precision) : functions.multiples(base, sc.steps[name], precision), /rem/.test(from) ? "rem" : sc.unit);
+    //#end
   };
   const depOf = (t) => Object.keys(MODES).filter((m) => t.dep.includes(m));
   const of = (list, v) => list.find((x) => x[0] === v)[1];
@@ -453,7 +529,13 @@ function rethemeAt(data, touched, rows, seeds, options, page) {
     // a page's call reads a seed the brand writes itself: one length, number or text is in the seed's own entry
     if (t.seed && !isColour(t.seed) && !t.dep.length) return seedText(t.seed, cm);
     //#end
+    //#flat
     if (t.scale && t.form !== "expression") return stepText(p, cm);
+    //#end
+    //#widths
+    // a live scale is an expression at the base too
+    if (t.scale && base.tokens[p].form !== "expression") return stepText(p, cm);
+    //#end
     // a colour the build worked out; a live one is printed as an expression the browser recomputes from the seed's variable, but for a table step's lightness, which depends on the seed's and is written again
     const cell = cellFor(R[p], cm);
     const r = cell && (cell.own || R[p]);
@@ -582,6 +664,15 @@ function rethemeAt(data, touched, rows, seeds, options, page) {
       //#end
     }
   }
+  //#widths
+  const vars = {};
+  // a live seed, or a live scale's ratio, which is a token beside its steps; and the unitless px token its rounded steps read
+  for (const k in moved)
+    for (const p of [tokenOfSeed[k] ?? k.replace(".scale.", "."), tokenOfSeed[k] + ".px"]) {
+      const t = T[p];
+      if (SD[k].live && t && !t.off && !t.dep.length) vars[t.variable] = valueAt(p, {});
+    }
+  //#end
   //#brands
   let back = [];
   if (page) return out;
@@ -599,11 +690,12 @@ function rethemeAt(data, touched, rows, seeds, options, page) {
     for (const b in brands) out.push(...retheme(seeds, { selector: sel, brand: b }, texts));
     //#end
     //#brands widths
-    for (const b in brands) out.push(...rethemeAt(data, touched, rows, seeds, { selector: sel, brand: b }, texts));
+    for (const b in brands) out.push(...rethemeAt(data, touched, seeds, { selector: sel, brand: b }, texts));
     //#end
     //#brands
   }
   //#end
+  //#flat
   const vars = {};
   for (const k in moved) {
     // a live scale's ratio is a token beside its steps
@@ -615,8 +707,9 @@ function rethemeAt(data, touched, rows, seeds, options, page) {
     const t = T[s + ".px"];
     if (moved[SC[s].base] && SD[SC[s].base].live && t && !t.off && !t.dep.length) vars[t.variable] = digits(baseOf(s, {}));
   }
+  //#end
   //#plain widths
-  return { lists: { [data.layer]: out }, first: "", vars };
+  return { lists: { [data.layer]: out }, vars };
   //#end
   //#plain flat
   return { css: out.length ? "@layer " + data.layer + " {\n" + out.join("\n\n") + "\n}\n" : "", vars };

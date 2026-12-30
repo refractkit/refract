@@ -57,6 +57,37 @@ export const FIXTURES: Record<string, R> = {
     colors: { ...ink, tint: { base: "#336699", at: { md: "#993366" } }, soft: alpha("colors.tint", 0.5), pair: { base: "#112233", at: { md: "#223344" }, modes: dark({ base: "#ddeeff", at: { lg: "#ffffff" } }) }, thin: alpha("colors.pair", 0.3), reads: ref("colors.pair"), grade: { base: "oklch(50% 0.15 250)", ladder: true, at: { md: "oklch(60% 0.1 20)" } }, lit: { base: "oklch(50% 0.15 150)", live: true, ladder: true, at: { md: "oklch(40% 0.1 80)" } }, made: { base: alpha("colors.hot", 0.5), at: { md: alpha("colors.ink", 0.2), lg: "#00ff00" } }, on: ref("colors.tint", { contrast: [ref("colors.paper"), ref("colors.ink")] }), over: { base: ref("colors.grade"), ladder: true } },
     effects: { shadow: { one: { base: { offsetX: 0, offsetY: 1, blur: 2, color: alpha("colors.tint", 0.1) }, at: { md: { offsetX: 0, offsetY: 4, blur: 2, color: alpha("colors.ink", 0.3) } } }, reads: { offsetX: 0, offsetY: 1, blur: 2, color: alpha("colors.tint", 0.4) } } },
   },
+  "widths: texts under a scale": {
+    modes: { density: D.density },
+    breakpoints: BP,
+    typography: { fontSize: { base: 16, scale: { ratio: 1.25 }, at: { md: "1.25rem", lg: "1.5em" } } },
+    layout: {
+      spacing: { base: 16, scale: { sm: 0.5, lg: 1.5 }, at: { md: "1.25rem", lg: "20px" }, modes: { density: { compact: { base: "1.5em", at: { md: 9, lg: "0.5rem" } } } } },
+      gutters: { base: 10, live: true, scale: { ratio: 1.25 }, at: { md: "1.5rem", lg: "2rem" } },
+      sizes: { base: 20, scale: { half: 0.5 }, at: { sm: "50%", md: "clamp(1rem, 2vw, 2rem)", lg: 30 }, part: { base: 200, at: { md: "50%", lg: "20rem" } }, share: { base: "50%", at: { md: 300 } } },
+    },
+  },
+  "widths: a scale over a reference": {
+    modes: { density: D.density },
+    breakpoints: BP,
+    typography: { fontSize: { base: ref("layout.sizes.box"), scale: { ratio: 1.25 }, at: { md: 18, lg: "1.5rem" } } },
+    layout: {
+      sizes: { box: { base: 12, at: { sm: "1.25rem", lg: "2em" } }, other: { base: 12, at: { sm: "1.25rem", lg: 18 } }, wide: { base: 20, modes: { density: { compact: 14 } } } },
+      spacing: { base: ref("layout.sizes.box"), scale: { ratio: 1.5 }, at: { md: 10 } },
+      gutters: { base: ref("layout.sizes.wide"), scale: { sm: 0.5, lg: 2 }, at: { md: ref("layout.sizes.other") }, modes: { density: { compact: { base: 6, at: { md: "1.5em" } } } } },
+    },
+  },
+  "widths: a scale over a product or a sum": {
+    modes: { density: D.density },
+    breakpoints: BP,
+    typography: { fontSize: { base: 16, scale: { ratio: 1.25 }, at: { sm: ref("layout.sizes.wide", { multiply: 2 }, { add: "3px" }), md: ref("layout.sizes.other", { multiply: 1.5 }) } } },
+    layout: {
+      sizes: { box: { base: 12, at: { lg: 18 } }, other: { base: 12, at: { md: "1.25rem", lg: "2em" } }, wide: { base: 20, modes: { density: { compact: 14 } } } },
+      spacing: { base: ref("layout.sizes.box", { multiply: 2 }), scale: { ratio: 1.5 }, at: { md: ref("layout.sizes.box", { multiply: 3 }, { multiply: 0.5 }) } },
+      gutters: { base: 10, scale: { sm: 0.5, lg: 2 }, at: { sm: ref("layout.sizes.other", { multiply: 1.5 }), md: ref("layout.sizes.wide", { add: "1rem" }) } },
+    },
+  },
+  "a text in a mode under a scale": { modes: { density: D.density }, typography: { fontSize: { base: 16, scale: { ratio: 1.25 }, modes: { density: { compact: "1.25em" } } } }, layout: { spacing: { base: 16, scale: { sm: 0.5 }, modes: { density: { compact: "1.25rem" } } }, gutters: { base: 10, scale: { ratio: 1.5 }, modes: { density: { compact: "50%" } } } } },
   "a scale changed in two modes": {
     modes: D,
     layout: {
@@ -114,6 +145,9 @@ export const BRANDS: Record<string, R> = {
   "a seed that is": { acme: { colors: { ink: "#003300" }, layout: { sizes: { base: 24 } } }, zed: { colors: { hot: "#22aa55" } } },
   "live ladders": { acme: { colors: { accent: "oklch(40% 0.1 150)" } } },
   widths: { acme: { typography: { fontSize: { base: 20 } } } },
+  "a text in a mode": { acme: { layout: { spacing: { base: 12 } } }, zed: { typography: { fontSize: { base: 20 } } } },
+  "widths: texts": { acme: { layout: { spacing: { base: 12 }, sizes: { base: 24, part: 150 } } }, zed: { typography: { fontSize: { base: 20 } }, layout: { gutters: { base: 7, at: { md: "0.75rem" } } } } },
+  "widths: a scale over": { acme: { layout: { sizes: { box: 15 } } }, zed: { layout: { spacing: { base: 14, at: { md: "1rem" } }, sizes: { wide: 25 } } } },
   "widths: scales": { acme: { typography: { fontSize: { base: 20 } }, layout: { sizes: { box: { base: 120, at: { md: 260 } }, same: 44 } } }, zed: { layout: { spacing: { base: 9, at: { lg: 11 } } } } },
   "widths: beside": { acme: { layout: { gutters: { base: 11 }, sizes: { inner: { base: 110, at: { md: 130 } } } } }, zed: { layout: { sizes: { box: 130 } } } },
   "widths: colours": { acme: { colors: { tint: "#22aa55", pair: ["#331111", "#ffeeee"] } }, zed: { colors: { hot: { base: "#22aa55", at: { md: "#aa2255" } } } } },
