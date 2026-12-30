@@ -406,7 +406,7 @@ utilities
   names one by one: refract check --list=utilities <start>, such as p-
 ```
 
-A long line is cut: `and 60 more`. The path is the start of a class without the theme's prefix or the conditions (`p-`, `bg-brand`); each class is then listed with its declaration, and `m-` lists `-m-` too. Write a start that begins with a dash as `--list=utilities=-m-`. `--json` has `utilities: [{ family, classes: [{ name, css, used? }], used?, bytes? }]`, the classes the path picks or all of them (`bytes` only without a path).
+A long line is cut: `and 60 more`. The path is the start of a class without the theme's prefix or the conditions (`p-`, `bg-brand`); each class is then listed with its declaration, and `m-` lists `-m-` too. A mixin's class is found by its name after the domain as well (`control` finds `colors-control`); in `--json` its `css` has the declarations with no condition, and `when` the others: `[{ condition: "hover", css }]`. Write a start that begins with a dash as `--list=utilities=-m-`. `--json` has `utilities: [{ family, classes: [{ name, css, when?, used? }], used?, bytes? }]`, the classes the path picks or all of them (`bytes` only without a path).
 
 ```txt
 modes

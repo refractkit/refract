@@ -334,6 +334,12 @@ function mixins(node: unknown, path: string, out: Entry[], messages: Message[]):
   for (const [k, v] of Object.entries(node)) mixins(v, sub(path, k), out, messages);
 }
 
+/** The paths of the theme's mixins, in written order. */
+export function mixinPaths(raw: Dict): string[] {
+  const under = (node: unknown, path: string): string[] => (!isPlain(node) ? [] : MIXIN_KEYS.some((k) => k in node) ? [path] : Object.entries(node).flatMap(([k, v]) => under(v, `${path}.${k}`)));
+  return Object.entries(raw).flatMap(([d, x]) => (isPlain(x) ? under(x["mixins"], `${d}.mixins`) : []));
+}
+
 /**
  * Lowers the components and mixins of a merged, shape-checked raw theme. Mixins first (every domain's `mixins` in written order, then
  * `components.mixins`), then the components in written order, each part's block followed by the axis-value content addressed to it.

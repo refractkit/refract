@@ -950,6 +950,16 @@
     },
     "utilities": {
       "type": "object",
+      "properties": {
+        "mixins": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "description": "The mixins that print a class (`colors.mixins.control`), one path each, in the order they win: of two on an element the later one. The class is the prefix and the path without `mixins` (`acme-colors-control`). Absent when the theme lists none."
+        }
+      },
       "additionalProperties": {
         "$ref": "#/$defs/utility-family"
       },

@@ -78,7 +78,7 @@ Every top-level key is always there; an empty one prints `{}` or `[]` (`fonts: [
 `??`. The one exception is `variables`, which is absent when the theme has none.
 
 <a id="rule-manifest-version"></a>
-`manifest`: the format version, `1`.
+`manifest`: the format version, `1`. A new key that a reader can ignore keeps the number.
 
 ### Read the theme's settings
 
@@ -149,6 +149,7 @@ stylesheet your page loads when it uses it.
 `properties`, `-` and the value with its dots as `-` (`padding` and `lg` under `md` are `acme-md:p-lg`; an empty entry leaves out its `-` too, and a negative's `-` comes first: `acme--m-lg`).
 `exceptions` holds what that rule gets wrong: a value to what stands for it (`"layout.spacing": ""`), `"<property> <value>"` to the whole class, or `"<condition>:"` to its prefix (`"size=base:": "base"`).
 Classes that set two properties (`size-md`, `rounded-t-md`) are not listed.
+`utilities.mixins` is no family but a list: the paths of the [mixins that print a class](../theme/utilities.md#a-mixin-as-a-class), in the order they win, the last one over the others (`["colors.mixins.control"]`). The class is `<prefix>-` and the path without `mixins` (`acme-colors-control`). It is absent when no mixin prints one, so skip the key when you loop over the families.
 
 <a id="rule-manifest-structures"></a>
 `structures.<domain>.<kind>.<name>`: the structures, the layout classes core generates (layout's columns, stacks, grids

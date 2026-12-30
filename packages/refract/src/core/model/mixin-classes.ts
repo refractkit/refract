@@ -20,11 +20,14 @@ export type Unranked = Omit<Rule, "order" | "tier">;
 /** The mixin entries that landed on these owners. */
 export const landed = (parts: readonly ComposedPart[]): Set<string> => new Set(parts.flatMap((p) => p.entries.flatMap((e) => e.from)));
 
-/** The rules of the listed mixins, per layer (the four bands, then the visitor's settings): the classes in the order of the theme's mixins, each class's rules in a part's order. `parts`: the theme's, for a read of one. */
-export function mixinRules(theme: Dict, names: readonly UtilityNameEntry[], entries: readonly Entry[], parts: readonly PlacedPart[], context: Context, prefix: string): { layers: Unranked[][]; messages: Message[]; from: Set<string> } {
+/** The rules of the listed mixins, per layer (the four bands, then the visitor's settings): the classes domain by domain (`domains`, then the component mixins), in each the order the theme writes, so its key order decides nothing; each class's rules in a part's order. `parts`: the theme's, for a read of one. `paths`: the mixins with a class, in the order they win. */
+export function mixinRules(theme: Dict, names: readonly UtilityNameEntry[], entries: readonly Entry[], parts: readonly PlacedPart[], context: Context, prefix: string, domains: readonly string[]): { layers: Unranked[][]; messages: Message[]; from: Set<string>; paths: string[] } {
   const layers: Unranked[][] = [[], [], [], [], []];
   const messages: Message[] = [];
-  const say = (code: Code, path: string, problem: string, fix: string): void => void messages.push({ code, level: CODES[code].level, path, problem, fix });
+  // the mixins that can't be a class: the fix of one listed through a group names the others of the group
+  const refused = new Map<string, Message[]>();
+  const refuse = (path: string, m: Message): void => void refused.set(path, [...(refused.get(path) ?? []), m]);
+  const say = (code: Code, path: string, problem: string, fix: string): void => refuse(path, { code, level: CODES[code].level, path, problem, fix });
   const listed = ((theme["utilities"] as Dict)["mixins"] ?? []) as string[];
   const mixins = entries.filter((e) => e.owner.kind === "mixin");
   const pathOf = new Map(mixins.map((e) => [e.source, e.owner.path]));
@@ -34,30 +37,32 @@ export function mixinRules(theme: Dict, names: readonly UtilityNameEntry[], entr
     ...names.map((e) => [e.value, e.token ?? `the keyword ${e.keyword}`] as const),
   ]);
   const o = orderContextOf(context);
-  const classes = new Map<string, { path: string; at: string; owner: Owner }>();
-  for (const path of new Set(pathOf.values())) {
+  const classes = new Map<string, { path: string; owner: Owner }>();
+  const mine: { path: string; index: number }[] = [];
+  const rank = (path: string): number => (domains.indexOf(path.split(".")[0]!) + domains.length + 1) % (domains.length + 1);
+  for (const path of [...new Set(pathOf.values())].sort((a, b) => rank(a) - rank(b))) {
     const i = listed.findIndex((x) => `${path}.`.startsWith(`${x}.`));
     if (i < 0) continue;
-    const at = `utilities.mixins[${i}]`;
     const c = utilityClass(classPath(path.replace(".mixins.", ".")), "", { prefix });
     const was = taken.get(c.value);
-    if (was !== undefined) say("name.clash", at, `the class ${JSON.stringify(c.name)} would be printed for ${was} and for ${path}`, "rename one of the two, or leave the mixin out of utilities.mixins");
+    if (was !== undefined) say("name.clash", path, `the class ${JSON.stringify(c.name)} would be printed for ${was} and for ${path}`, "rename one of the two");
     taken.set(c.value, path);
-    classes.set(`components.${c.name}`, { path, at, owner: { kind: "utility", path: "utilities.mixins", name: c.name, selector: c.selector! } });
+    mine.push({ path, index: i });
+    classes.set(`components.${c.name}`, { path, owner: { kind: "utility", path: "utilities.mixins", name: c.name, selector: c.selector! } });
   }
-  const { composed, messages: found } = composeEntries([...mixins, ...[...classes].map(([path, { path: used, at }]): Entry => ({ owner: { kind: "global", path }, condition: {}, declarations: [], use: [used], source: at }))], theme, context, { siteOrder: siteOrder(context) });
+  const { composed, messages: found } = composeEntries([...mixins, ...[...classes].map(([path, { path: used }]): Entry => ({ owner: { kind: "global", path }, condition: {}, declarations: [], use: [used], source: used }))], theme, context, { siteOrder: siteOrder(context) });
   // a ring of mixins is the parts' pass's error
-  for (const m of found) if (m.code !== "build.mixin-cycle") messages.push({ ...m, path: m.path.replace(".use[0]", ""), fix: "a class belongs to no component: take that condition out of the mixin, or leave the mixin out of utilities.mixins" });
+  for (const m of found) if (m.code !== "build.mixin-cycle") refuse(m.path.replace(".use[0]", ""), { ...m, fix: "a class belongs to no component: take that condition out of the mixin" });
   messages.push(...pseudoContent(composed));
   for (const p of placeParts(composed, context)) {
-    const { path, at, owner } = classes.get(p.owner.path)!;
+    const { path, owner } = classes.get(p.owner.path)!;
     // each rule is told by the mixin's entry that wrote it last
     const { ordered } = orderEntries(p.entries.map((e) => ({ ...e, source: e.from[e.from.length - 1]! })), p.owner.path, undefined, o);
     // two entries of one mixin were judged with that mixin
     messages.push(...findOverlaps(ordered, p.owner.path, undefined, o, { skip: (a, b) => pathOf.get(a.source) === pathOf.get(b.source) }));
     const text = JSON.stringify(p.entries.map((e) => e.declarations));
     for (const [, v] of new Set(text.matchAll(/"kind":"local","path":"([^"]+)"/g)))
-      if (!text.includes(`"property":"--${v}"`)) say("ref.local-unset", at, `${path} reads the variable ${v}, which nothing in it sets`, "give the mixin its own vars, or leave it out of utilities.mixins");
+      if (!text.includes(`"property":"--${v}"`)) say("ref.local-unset", path, `${path} reads the variable ${v}, which nothing in it sets`, "give the mixin its own vars");
     for (const { entry: e } of ordered)
       layers[e.place.layer ? 4 : e.place.band]!.push({
         owner,
@@ -69,7 +74,13 @@ export function mixinRules(theme: Dict, names: readonly UtilityNameEntry[], entr
         source: e.source,
       });
   }
+  for (const { path, index } of mine) {
+    const from = listed[index]!;
+    const rest = mine.filter((c) => c.index === index && !refused.has(c.path)).map((c) => JSON.stringify(c.path));
+    const out = from === path || rest.length === 0 ? `leave ${from} out of utilities.mixins` : `list the others one by one in place of ${JSON.stringify(from)}: ${rest.join(", ")}`;
+    messages.push(...(refused.get(path) ?? []).map((m) => ({ ...m, path: `utilities.mixins[${index}]`, fix: `${m.fix}, or ${out}` })));
+  }
   // the message names the class, not the owner it was composed under
   for (const m of messages) m.problem = m.problem.replace(/components\.(\S+)/g, (x, c: string) => (classes.has(x) ? c : x));
-  return { layers, messages, from: landed(composed) };
+  return { layers, messages, from: landed(composed), paths: mine.map((c) => c.path) };
 }

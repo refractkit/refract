@@ -218,6 +218,24 @@ describe("every class is one override, and every override a class", () => {
     expect(names).toHaveLength(14);
     for (const f of names) expect(files[f], f).toBe(readFileSync(golden("utilities", "expected", f), "utf8"));
   });
+  it("a listed mixin is a path in the manifest, no family: no module, no override, and no warning from helpers that take none", async () => {
+    const warn = spy();
+    vi.stubEnv("NODE_ENV", "development");
+    const colors = { ink: "#0e1117", mixins: { control: { css: { color: "red" } } } };
+    const both = await made({ colors, layout: { spacing: { md: 16 } }, utilities: { spacing: true, mixins: ["colors.mixins.control"] } });
+    expect(both.manifest["utilities"]["mixins"]).toEqual(["colors.mixins.control"]);
+    expect(Object.keys(both.files).filter((f) => f.startsWith("utilities/"))).toEqual(["utilities/spacing.js", "utilities/spacing.d.ts"]);
+    expect(Object.values(both.files).join("")).not.toContain("MixinsOverrides");
+    expect(classOf(both.data, { padding: "md" })).toBe("df-p-md");
+    classOf(both.data, { color: "ink" });
+    expect(warnings.splice(0).join()).toContain('sets "color"');
+    const only = await made({ colors, utilities: { mixins: ["colors.mixins.control"] } });
+    expect(only.manifest["utilities"]).toEqual({ mixins: ["colors.mixins.control"] });
+    expect(classOf(only.data, {})).toBe("df-button");
+    expect(warn.mock.calls.filter(([m]) => String(m).includes("createHelpers"))).toEqual([]);
+    const schema = JSON.parse(readFileSync(new URL("../../refract/schema/manifest.v1.schema.json", import.meta.url), "utf8")) as R;
+    for (const m of [both.manifest, only.manifest]) expect(validate(schema, m)).toEqual([]);
+  });
   it("the manifest's utilities fit its schema", async () => {
     const schema = JSON.parse(readFileSync(new URL("../../refract/schema/manifest.v1.schema.json", import.meta.url), "utf8")) as R;
     expect(validate(schema, (await made(await worked())).manifest)).toEqual([]);

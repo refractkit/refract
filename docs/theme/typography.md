@@ -541,7 +541,7 @@ The widths, the hover and the pseudo-element print in the rules of the parts tha
 }
 ```
 
-A style used by a part may also change at a width through `when: [{ if: { at: "md" }, css: { … } }]`. A mode condition in a style (`if: { mode: … }`) is not built yet: the build skips the entry and warns (`build.not-yet`), so put the mode entry on the part that uses the style.
+A style used by a part may also change at a width through `when: [{ if: { at: "md" }, css: { … } }]`. A mode condition in a style (`if: { mode: … }`) is not built yet for a part or a global element: the build skips the entry and warns (`build.not-yet`), so put the mode entry on the part that uses the style. In a class that [`utilities.mixins`](utilities.md#a-mixin-as-a-class) prints, it works.
 
 <!-- level: advanced personas=5,6 -->
 ## Units, modes and brands

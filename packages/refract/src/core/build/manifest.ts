@@ -91,7 +91,7 @@ export function variablesOf(model: ThemeModel, prefix: string): Dict[] {
 
 /** The manifest of one theme: the keys in the order the golden has them. */
 /** `named`: whether a kind's references print its name, so its tokens print no variable (`reference: "name"`): `variable: null`. */
-export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: ResolvedTheme, printed: readonly Printed[], named: (kind: string) => boolean, raw: Dict = {}, varies?: Map<string, Record<string, Varied>>, namespaces: Readonly<Record<string, string>> = {}, islands: readonly { name: string; model: ThemeModel }[] = [], trimmed: ReadonlySet<string> | null = null, utilities: Readonly<Record<string, OverrideFamily>> = {}): Dict {
+export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: ResolvedTheme, printed: readonly Printed[], named: (kind: string) => boolean, raw: Dict = {}, varies?: Map<string, Record<string, Varied>>, namespaces: Readonly<Record<string, string>> = {}, islands: readonly { name: string; model: ThemeModel }[] = [], trimmed: ReadonlySet<string> | null = null, utilities: Readonly<Record<string, OverrideFamily>> = {}, mixins?: readonly string[]): Dict {
   const prefix = config.prefix;
   const c = model.context;
   const variables = variablesOf(model, prefix);
@@ -139,7 +139,7 @@ export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: Res
     scopes,
     presets: {},
     structures: structuresOf(model, prefix, named, lists, namespaces),
-    utilities,
+    utilities: { ...utilities, ...(mixins?.length && { mixins }) },
     tokens: Object.fromEntries(model.tokens.map((t) => [t.path, { variable: named(t.kind) ? null : variableName(t.path, { prefix, namespaces }), kind: t.kind, ...(trimmed?.has(t.path) && { trimmed: true }), ...(t.description !== undefined && { $description: t.description }), ...(t.extensions !== undefined && { $extensions: t.extensions }) }])),
     ...(variables.length > 0 && { variables }),
     peers,

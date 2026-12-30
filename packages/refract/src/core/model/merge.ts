@@ -875,7 +875,8 @@ function checkRemoved(parent: Dict, merged: Dict, grammar: AnyNode, messages: Me
   const reads = [...referencesOf(merged, grammar), ...brandWrites(merged)];
   const dangling = reads.filter((r) => !resolves(fm, r) && resolves(fp, r));
   const groups = new Map<string, { removed: ReturnType<typeof removedOf>; readers: Reference[] }>();
-  for (const r of dangling.filter((x) => x.kind !== "state")) {
+  const listed = (r: Reference): boolean => r.kind === "mixin" && r.path[0] === "utilities";
+  for (const r of dangling.filter((x) => x.kind !== "state" && !listed(x))) {
     const removed = removedOf(r, fp, fm);
     const key = `${removed.what}|${removed.name}`;
     const g = groups.get(key) ?? { removed, readers: [] };
@@ -901,6 +902,10 @@ function checkRemoved(parent: Dict, merged: Dict, grammar: AnyNode, messages: Me
   }
   const states = dangling.filter((x) => x.kind === "state");
   if (states.length > 0) dropReaders(merged, states, messages);
+  // a list of mixin classes only adds, so a child can take none out of it: a mixin it removes goes from the list too
+  dropReaders(merged, dangling.filter(listed), messages, (r) => `the mixin ${r.target}`, "mixin");
+  const u = merged["utilities"];
+  if (isPlain(u) && Object.keys(u).length === 0) delete merged["utilities"];
   const axes = axisReaders(parent, merged);
   if (axes.length > 0) dropReaders(merged, axes, messages, (r) => (r.part === undefined ? `the axis ${r.target}` : `the axis value ${r.target}: ${r.part}`), "axis value");
 }

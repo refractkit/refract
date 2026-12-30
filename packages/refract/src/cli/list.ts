@@ -97,8 +97,8 @@ export interface ListedWidth {
 }
 export interface ListedFamily {
   family: string;
-  /** Each class with its declarations. */
-  classes: { name: string; css: string; used?: boolean }[];
+  /** Each class with its declarations. A mixin's class has those under a condition in `when`, in the order they print, the condition in the words of the text list (`hover`, `within(root:hover)`); `css` is empty when every one has a condition. */
+  classes: { name: string; css: string; when?: { condition: string; css: string }[]; used?: boolean }[];
   /** How many printed; absent without a scan. */
   used?: number;
   /** The bytes of the family's printed CSS; absent when no CSS instance prints it. */
@@ -439,14 +439,17 @@ function utilitiesOf(model: Model, result: BuildResult, vars: ReadonlyMap<string
   // a mixin's class has all of the mixin's rules: the declarations on the element first, then each condition's (`hover { … }`)
   const names = new Map([...vars, ...[...readableOf(result.files)].flatMap(([name, r]) => (r.kind === "component" && r.path !== undefined ? [[r.path, name] as const] : []))]);
   const declared = (r: Model["rules"][number]): string => r.declarations.map((d) => `${names.get(d.property.slice(2)) ?? kebabCase(d.property)}: ${cssText(d.value, names)}`).join("; ");
-  const more = new Map<string, string>();
+  const more = new Map<string, Pick<ListedFamily["classes"][number], "css" | "when">>();
   for (const r of model.rules) {
     if (r.owner.kind !== "utility") continue;
     const family = r.owner.path.slice("utilities.".length) || "utilities";
     let classesOf = families.get(family);
     if (classesOf === undefined) families.set(family, (classesOf = new Map()));
-    const rule = family === "mixins" ? Object.keys(r.condition).length === 0 ? declared(r) : `${conditionWords(r.condition)} { ${declared(r)} }` : undefined;
-    if (rule !== undefined) more.set(r.owner.name!, more.has(r.owner.name!) ? `${more.get(r.owner.name!)!}; ${rule}` : rule);
+    if (family === "mixins") {
+      const { css, when = [] } = more.get(r.owner.name!) ?? { css: "" };
+      const plain = Object.keys(r.condition).length === 0;
+      more.set(r.owner.name!, plain ? { css: declared(r), ...(when.length > 0 && { when }) } : { css, when: [...when, { condition: conditionWords(r.condition), css: declared(r) }] });
+    }
     if (!classesOf.has(r.owner.name!)) classesOf.set(r.owner.name!, r);
   }
   // a stack a file writes (`md:hover:p-sm`) is in the sheet and has no rule of the model: it is listed with the class of its value
@@ -475,7 +478,7 @@ function utilitiesOf(model: Model, result: BuildResult, vars: ReadonlyMap<string
       const value = parts.pop()!;
       // `m-` picks `-m-` too; `-m-` the negatives only
       const bare = value.startsWith("-") && filter?.startsWith("-") === false ? value.slice(1) : value;
-      if (filter !== undefined && ![bare, value, name, name.slice(lead.length)].some((x) => x.startsWith(filter))) return [];
+      if (filter !== undefined && ![bare, value, name, name.slice(lead.length), ...(mixins ? [value.slice(value.indexOf("-") + 1)] : [])].some((x) => x.startsWith(filter))) return [];
       const used = printed?.has(selector);
       const [head, rest] = split(value, r);
       let line = heads.get(head);
@@ -483,7 +486,7 @@ function utilitiesOf(model: Model, result: BuildResult, vars: ReadonlyMap<string
       line.values.add(rest);
       if (parts.length > 0) line.under.add(parts.join(":"));
       if (used === true) line.used++;
-      return [{ name, css: more.get(name) ?? declared(r), ...(used !== undefined && { used }) }];
+      return [{ name, ...(more.get(name) ?? { css: declared(r) }), ...(used !== undefined && { used }) }];
     });
     if (classes.length === 0) return [];
     // by property, then up the scale, then by prefix
@@ -588,7 +591,7 @@ export function listLines(lists: readonly ThemeList[], filter?: string): string[
       for (const f of l.utilities) {
         lines.push(`  ${f.family}  ${f.classes.length} class${f.classes.length === 1 ? "" : "es"}${f.used === undefined ? "" : `, ${f.used} used`}${f.bytes === undefined ? "" : `, ${(f.bytes / 1000).toFixed(1)} kB${f.used === undefined ? "" : " printed"}`}`);
         // one by one only when asked for some of them
-        if (filter !== undefined) for (const c of f.classes) lines.push(`${f.family === "mixins" ? `    ${c.name}  ${c.css}` : cut(`    ${c.name}  ${c.css}`)}${c.used === true ? "  used" : ""}`);
+        if (filter !== undefined) for (const c of f.classes) lines.push(`${f.family === "mixins" ? `    ${c.name}  ${[...(c.css === "" ? [] : [c.css]), ...(c.when ?? []).map((w) => `${w.condition} { ${w.css} }`)].join("; ")}` : cut(`    ${c.name}  ${c.css}`)}${c.used === true ? "  used" : ""}`);
         else
           for (const x of f.lines) {
             const under = x.under.length === 0 ? "" : `   under: ${fit(x.under.map((u) => [u, 1]), 50, ", ")}`;

@@ -2,6 +2,7 @@
 // override. The model holds every class the lists make and the stacks `keep` names; a stack only a file writes joins the CSS alone, so the manifest, the types and the JSON never follow what an app wrote so far.
 import { nearest } from "../schema/nearest.js";
 import type { Stack } from "../model/utilities.js";
+import { classPath } from "../names/utility.js";
 import type { UtilityNameEntry } from "../names/utility.js";
 import type { Rule } from "../model/types.js";
 import { overriddenClasses } from "./overrides.js";
@@ -53,8 +54,8 @@ export interface ThemeUtilities {
 }
 const stackName = (lead: string, s: Stack): string => `${lead}${s.prefix}:${s.entry.value}`;
 
-/** `utilities.keep` read against the classes the theme makes (`made`: bare names, with one prefix or none), and what is wrong with the others. */
-export function keepOf(keep: readonly string[], made: ReadonlySet<string>, lead: string, read: ThemeUtilities["read"]): { keep: NonNullable<ThemeUtilities["keep"]>; unknown: { index: number; problem: string; fix: string }[] } {
+/** `utilities.keep` read against the classes the theme makes (`made`: bare names, with one prefix or none; `mixins`: the mixins' among them), and what is wrong with the others. */
+export function keepOf(keep: readonly string[], made: ReadonlySet<string>, lead: string, read: ThemeUtilities["read"], mixins: readonly string[]): { keep: NonNullable<ThemeUtilities["keep"]>; unknown: { index: number; problem: string; fix: string }[] } {
   const names = new Set<string>();
   const stacks: Stack[] = [];
   const unknown: { index: number; problem: string; fix: string }[] = [];
@@ -71,10 +72,13 @@ export function keepOf(keep: readonly string[], made: ReadonlySet<string>, lead:
     }
     // the prefixes in another order, the theme prefix written too, or a typo: in the whole name, or after its prefixes
     const bare = lead !== "" && name.startsWith(lead) ? name.slice(lead.length) : name;
+    // a mixin's path, or a group's (`colors.mixins.text`, `colors-text`): the classes it stands for
+    const group = classPath(bare.replace(".mixins", ""));
+    const under = mixins.filter((x) => x === group || x.startsWith(`${group}-`));
     const colon = bare.lastIndexOf(":") + 1;
     const value = nearest(bare.slice(colon), [...made].filter((x) => !x.includes(":")));
     const near = known(bare) ?? nearest(bare, [...made]) ?? (value && known(bare.slice(0, colon) + value));
-    unknown.push({ index, problem: `${JSON.stringify(name)} is no class this theme makes`, fix: near === undefined ? "write a class of a listed family, under prefixes that family lists, or remove it" : `write ${JSON.stringify(near)}, or remove it` });
+    unknown.push({ index, problem: `${JSON.stringify(name)} is no class this theme makes`, fix: under.length > 0 ? `write ${under.map((x) => JSON.stringify(x)).join(", ")}, or remove it` : near === undefined ? "write a class of a listed family, under prefixes that family lists, or of a mixin utilities.mixins lists, or remove it" : `write ${JSON.stringify(near)}, or remove it` });
   });
   return { keep: { names, stacks }, unknown };
 }

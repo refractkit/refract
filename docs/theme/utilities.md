@@ -317,7 +317,7 @@ The build also warns, once a file, about a class that starts as a utility of the
 
 ### A mixin as a class
 
-`mixins` prints a [mixin](anatomy.md#mixins-how-a-foundation-reaches-a-component) as one class, for a look you want on elements of your own markup:
+`mixins` prints a [mixin](anatomy.md#mixins-how-a-foundation-reaches-a-component) as one class, for a look you want on elements of your own markup. List a mixin when the look is a set of rules and nothing more. Write a [component](components.md) when it has parts, choices such as a size or a tone, or a helper that sets its attributes.
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -364,15 +364,19 @@ export default {
 
 In your markup: `class="acme-colors-control"`.
 
+A theme with `utilities: true` needs the object form first, because `true` holds no list. Name the starter families in it, `utilities: { spacing: true, colors: true, …, mixins: [...] }`, as [the `utilities` key](#the-utilities-key) lists them.
+
 - **The name** is the mixin's path without `mixins`: `typography.mixins.text.label` is `typography-text-label`, and `components.mixins.control-box` is `components-control-box`.
-- **A group lists every mixin below it:** `typography.mixins.text`. A path that names no mixin is an error with the nearest name.
+- **A group lists every mixin below it:** `typography.mixins.text`, not a whole `typography.mixins`. A path that names no mixin is an error with the nearest name.
+- **It costs CSS:** the mixin's rules print again for the class, beside those of each component that uses it. An app prints only the classes it uses; a published theme prints all of them, so there a group prints every mixin below it.
+- **A [child theme](child-themes.md)'s list adds to its parent's.** `mixins: null` in the child removes them all. A mixin the child removes from the theme leaves the list, with the note `merge.removed-condition`.
 - **The whole mixin prints:** its `css`, `states`, `at`, `when`, pseudo-elements, variables and the mixins it uses. Each rule goes with its state, so the class beats a part under the same state and loses to a later one, as [every class does](#where-a-class-sits-in-the-cascade).
-- **A property class beside it wins:** `class="acme-colors-control acme-bg-ink"` has the `ink` background, but the hover above still shows. Of two mixin classes, the one that comes later in the theme wins, whatever order you list or write them in.
+- **A property class beside it wins:** `class="acme-colors-control acme-bg-ink"` has the `ink` background, but the hover above still shows. Of two mixin classes, the later one wins in this order: `colors`, `typography`, `layout`, `borders`, `effects`, `animation`, then `components`. Inside one of these, it is the order you write the mixins in, a child theme's new ones last. The order of the theme's keys, of the list and of the names in `class` changes nothing.
 - **It takes no prefix:** there is no `md:colors-control`. Put the condition in the mixin.
 - **A mode in it** (`if: { mode: { theme: "dark" } }`) matches as [the prefix `dark:` does](#what-a-mode-or-group-prefix-matches): any element around the class with that attribute counts, not the nearest. A token with a value per mode follows the nearest.
 - **A mixin made for one component can't be a class:** one that reads an axis or a part by its short name is an error, because a class belongs to no component. Name the component too: `within: { part: "card.root" }`.
 - **Two classes with one name** are the error `name.clash`, for example a mixin `colors.mixins.control` and a component `colors` with a part `control`.
-- **An app prints the ones it uses,** and `keep` takes their names, as for [every class](#only-what-you-use-is-printed). A [component's helper](#override-one-part-from-markup) takes properties only, no mixins.
+- **An app prints the ones it uses,** and `keep` takes their names, as for [every class](#only-what-you-use-is-printed): whole class names without the theme prefix (`colors-control`), not a group or a path. A [component's helper](#override-one-part-from-markup) takes properties only, no mixins.
 
 ### Override one part from markup
 

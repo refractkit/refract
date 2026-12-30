@@ -425,7 +425,7 @@ export function modulesOf(manifest: Dict, varies: ReadonlyMap<string, Record<str
         (targets[part.instance] ??= []).push(`${camel(name)}.${camel(p)}`);
       }
   const index = indexOf(manifest);
-  const utilities = Object.entries((manifest["utilities"] ?? {}) as Record<string, OverrideFamily>);
+  const utilities = Object.entries((manifest["utilities"] ?? {}) as Record<string, OverrideFamily>).filter(([f]) => f !== "mixins");
   const families = utilities.map(([f]) => f);
   const { prefix } = manifest["theme"] as { prefix: string };
   const out: Record<string, string> = { "_runtime.d.ts": runtimeTypes(registry, families), "index.js": index.js, "index.d.ts": index.types };

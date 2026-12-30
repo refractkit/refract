@@ -36,6 +36,7 @@ import type { Message } from "../messages/index.js";
 import { editDistance, formatPath, isPlain } from "../schema/index.js";
 import type { AnyNode, ObjNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
+import { mixinPaths } from "./components.js";
 import { generatedNames, generatorNode, stepHint } from "./generated.js";
 import { cssOf, cssReads, factsOf, hasPath, referencesOf } from "./refs.js";
 import type { Reference } from "./refs.js";
@@ -335,9 +336,11 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
       let i = 0;
       while (i < segs.length && isPlain(node) && segs[i]! in node) node = node[segs[i++]!];
       const keys = isPlain(node) && i < segs.length ? Object.keys(node) : [];
-      const close = i < segs.length ? near(segs[i]!, keys).map((k) => [...segs.slice(0, i), k].join(".")) : [];
+      // before `<domain>.mixins` the keys are no mixins: the nearest of the theme's
+      const all = i < 2 ? mixinPaths(theme) : [];
+      const close = i < 2 ? near(r.target, all) : i < segs.length ? near(segs[i]!, keys).map((k) => [...segs.slice(0, i), k].join(".")) : [];
       out.push(
-        msg("ref.unknown-mixin", where(r), `unknown mixin ${q(r.target)}`, close.length > 0 ? didYouMean(close) : keys.length > 0 ? `${segs.slice(0, i).join(".")} holds ${list(keys)}` : "write the path of a mixin of this theme (colors.mixins.solid)"),
+        msg("ref.unknown-mixin", where(r), `unknown mixin ${q(r.target)}`, close.length > 0 ? didYouMean(close) : all.length > 0 ? `write one of the theme's mixins: ${list(all)}` : i > 1 && keys.length > 0 ? `${segs.slice(0, i).join(".")} holds ${list(keys)}` : "write the path of a mixin of this theme (colors.mixins.solid)"),
       );
     } else if (r.kind === "state" && !states.has(r.target)) {
       // a key under `states` (or a preset's) declares an alias: `buildContext` reports a bad one

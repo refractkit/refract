@@ -68,7 +68,7 @@ import { rawThemeOf } from "../grammar/top.js";
 import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { catalogueData } from "../catalogue-data.js";
 import { tokenValues } from "../names/css-text.js";
-import { utilityNames } from "../names/utility.js";
+import { classPath, utilityNames } from "../names/utility.js";
 import { prefixesOf, printableNames, stackReader, utilityRules } from "../model/utilities.js";
 import { landed, mixinRules } from "../model/mixin-classes.js";
 import { keepOf, usedClasses } from "./utilities.js";
@@ -235,6 +235,8 @@ export interface Grammars {
 interface State {
   /** What a part helper's overrides read, per utility family; empty without `utilities`. */
   overrides?: Record<string, OverrideFamily>;
+  /** The mixins that print a class, in the order they win. */
+  mixinPaths?: readonly string[] | undefined;
   /** The theme's utility classes, for printing only some of them; absent without `utilities`. */
   utilities?: ThemeUtilities;
   /** The paths `apply` wrote, for pointing a later message back at the utility. */
@@ -870,9 +872,9 @@ const valuesStage: StageFn = (s) => {
   const where = (b: BrandRun): Partial<Message> => ({ theme: b.name, ...(b.entry?.file !== undefined && { file: b.entry.file }) });
   for (const b of s.brands.filter((x) => x.entry !== undefined)) {
     const changed: string[] = [];
-    for (const key of ["components", "globals"]) {
-      const mine = b.theme[key];
-      const theirs = s.merged![key];
+    for (const [i, key] of ["components", "globals", "utilities", ...s.grammars.subsystems.map((x) => x.key)].entries()) {
+      // of the domains and the utilities, only their mixins are rules
+      const [mine, theirs] = [b.theme, s.merged!].map((t) => (i < 2 ? t[key] : { mixins: (t[key] as Dict | null | undefined)?.["mixins"] }));
       // a name the parent lacks is not a rule change: it is refused below (an added component) and not repeated here
       if (isPlain(mine) && isPlain(theirs)) for (const [n, v] of Object.entries(mine)) if (n in theirs && JSON.stringify(v) !== JSON.stringify(theirs[n])) changed.push(`${key}.${n}`);
     }
@@ -1065,14 +1067,14 @@ const rulesStage: StageFn = (s) => {
   emit(s, statePaint(s.composed, s.context));
   // a moded part declaration becomes a generated variable on its carrier rule (T5.S8, ADR 0003 decision 5)
   const varied = varyingRules(ordered.rules, s.context);
-  const mixins = isPlain(u) && u["mixins"] ? mixinRules(t, named!.names, s.entries, s.composed, s.context, s.config?.prefix ?? "") : undefined;
+  const mixins = isPlain(u) && u["mixins"] ? mixinRules(t, named!.names, s.entries, s.composed, s.context, s.config?.prefix ?? "", s.grammars.subsystems.map((x) => x.key)) : undefined;
+  s.mixinPaths = mixins?.paths;
   emit(s, mixins?.messages ?? []);
   // a mixin's `mode` condition prints on its class: only a part or an element that uses the mixin goes without
-  const onParts = landed(s.composed);
-  const elements = JSON.stringify(t["globals"] ?? "").includes(".mixins.");
-  emit(s, varied.messages.filter((m) => m.code !== NOT_YET_CODE || elements || onParts.has(m.path) || !mixins?.from.has(m.path)));
   // the global elements (T5.S9): lowered like a part, ordered like a mixin
   const globals0 = lowerGlobals(t, s.tokens!);
+  const used = mixins && landed([...s.composed, ...composeEntries([...s.entries.filter((e) => e.owner.kind === "mixin"), ...globals0.entries], t, s.context, { siteOrder: siteOrder(s.context) }).composed]);
+  emit(s, varied.messages.filter((m) => m.code !== NOT_YET_CODE || !mixins?.from.has(m.path) || used!.has(m.path)));
   const globalUnits = withUnits(globals0.entries, numberEnv);
   const globals = { ...globals0, entries: globalUnits.entries, messages: [...globals0.messages, ...globalUnits.messages, ...checkRefusedWords(s.grammars.subsystems, s.tokens!, globals0.entries, numberEnv.catalogue)] };
   // `reducedMotion: "scoped"` limits the floor to the theme root: with the default root (:root) that is the whole page (Q410, Q928)
@@ -1134,7 +1136,7 @@ const rulesStage: StageFn = (s) => {
     const read = stackReader(u, names, catalogue, context);
     utility = rules([]);
     const list = isPlain(u) && Array.isArray(u["keep"]) ? (u["keep"] as string[]) : [];
-    const kept = list.length === 0 ? undefined : keepOf(list, new Set(utility.map((r) => r.owner.name!.slice(lead.length))), lead, read);
+    const kept = list.length === 0 ? undefined : keepOf(list, new Set(utility.map((r) => r.owner.name!.slice(lead.length))), lead, read, (s.mixinPaths ?? []).map((x) => classPath(x.replace(".mixins.", "."))));
     emit(s, (kept?.unknown ?? []).map((x) => msg("value.utility-keep-unknown", `utilities.keep[${x.index}]`, x.problem, x.fix)));
     if (kept !== undefined && kept.keep.stacks.length > 0) utility = rules(kept.keep.stacks);
     const ns = prefixNamespace(context);
@@ -1389,7 +1391,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   // the manifest: core's own file, once per theme, whatever instances printed (ADR 0005 decision 1); an instance that printed nothing is not listed
   if (s.model !== undefined) {
     const varies = new Map<string, Record<string, Varied>>();
-    const make = (): Record<string, unknown> => manifestOf(s.model!, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged, varies, namespaceTable(s.grammars.subsystems), s.brandModels, left ?? null, s.overrides);
+    const make = (): Record<string, unknown> => manifestOf(s.model!, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged, varies, namespaceTable(s.grammars.subsystems), s.brandModels, left ?? null, s.overrides, s.mixinPaths);
     let manifest = make();
     // the index and component modules, beside `_runtime.js` in the class side's folder (ADR 0005 decision 4, plan M1.T6.S12). An instance that prints one of those names itself fails alone, and then the manifest is made again, so it lists no instance that is not printed
     if (classSide !== undefined && files[classSide.instance.name] !== undefined) {

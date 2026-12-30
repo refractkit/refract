@@ -230,7 +230,7 @@ export const createHelpers = (manifest) => {
   const scopes = {};
   for (const [name, entry] of Object.entries(manifest.scopes ?? {})) scopes[name] = { route: entry.route, attributes: entry.attributes, ...(entry.class ? { class: entry.class } : {}) };
   const prefix = manifest.theme?.prefix ? `${manifest.theme.prefix}-` : "";
-  const utilities = Object.values(manifest.utilities ?? {}).map((family) => ({ ...family, prefix }));
+  const utilities = Object.values(manifest.utilities ?? {}).filter((family) => family.properties).map((family) => ({ ...family, prefix }));
   const components = {};
   for (const [name, entry] of Object.entries(manifest.components ?? {})) {
     const modes = {};
