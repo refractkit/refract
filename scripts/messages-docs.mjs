@@ -170,6 +170,12 @@ export async function buildPage(root = REPO) {
   out.push("# Messages", "<!-- template: reference -->", "<!-- docs-check: values-ok the fix texts name values of keys that their own pages list -->", "");
   out.push("Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.", "");
   const pkgTotal = Object.values(pkgRows).flat().length;
+  // a registry code whose area is a package's (`import.…`, printed by the core's command) is listed with that package's codes
+  for (const area of Object.keys(rows)) {
+    if (AREA_TEXT[area]) continue;
+    if (!PACKAGE_AREAS[area]) return { problems: [`the area ${area} of the registry has no title in scripts/messages-text.mjs`] };
+    pkgRows[area] = [...(pkgRows[area] ?? []), ...rows[area]].sort((x, y) => (x.code < y.code ? -1 : 1));
+  }
   const cliOutside = (rows.cli ?? []).filter((r) => r.outside).length;
   out.push(`A message prints as \`theme.ts: error[shape.unknown-key] colour: …\`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all ${count + cliOutside + pkgTotal} codes: ${count} of the core${cliOutside ? `, ${cliOutside} more the command line prints,` : ""} and ${pkgTotal} of the adapter and importer packages.`, "");
   out.push("A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `dtcg` and `import` declare theirs; `migrate` does not.", "");
