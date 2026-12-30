@@ -11,7 +11,7 @@ const DOMAINS = ["colors", "typography", "layout", "borders", "effects", "animat
 export const mixinClass = (domain: string, group: string, name: string): string => [domain, group, name].map(kebab).join("-");
 
 /** The classes the components and their parts take. */
-function componentClasses(raw: Dict): Set<string> {
+export function componentClasses(raw: Dict): Set<string> {
   const out = new Set<string>();
   for (const [c, node] of Object.entries(isObj(raw["components"]) ? (raw["components"] as Dict) : {})) {
     if (c === "mixins" || !isObj(node)) continue;
@@ -21,19 +21,25 @@ function componentClasses(raw: Dict): Set<string> {
   return out;
 }
 
+const old = (s: string): string => s.replace(/[^a-zA-Z0-9_-]/g, "-").toLowerCase();
+
+/** 0.1's class of a recipe: it left a layout group out where the recipe's name says it (`layout-stack-row`). */
+function oldClass(domain: string, group: string, name: string): string {
+  const one = old(group).replace(/s$/, "");
+  const said = domain === "layout" && (old(name) === one || old(name).startsWith(`${one}-`));
+  return [domain, ...(said ? [] : [old(group)]), old(name)].join("-");
+}
+
 /** 0.1's class of each mixin the written theme lists, to 0.2's, both without the theme prefix (`typography-text-label`). 0.1 lower-cased the names, and left a layout group out where the recipe's name says it (`layout-stack-row`). */
 export function mixinMoves(raw: Dict): Map<string, string> {
   const out = new Map<string, string>();
   const listed = isObj(raw["utilities"]) && Array.isArray((raw["utilities"] as Dict)["mixins"]) ? ((raw["utilities"] as Dict)["mixins"] as string[]) : [];
-  const old = (s: string): string => s.replace(/[^a-zA-Z0-9_-]/g, "-").toLowerCase();
   for (const path of listed) {
     const [domain, , group, name] = path.split(".") as [string, string, string, string | undefined];
     const mixins = isObj(raw[domain]) ? (raw[domain] as Dict)["mixins"] : undefined;
     const items = isObj(mixins) && isObj((mixins as Dict)[group]) ? ((mixins as Dict)[group] as Dict) : {};
     for (const n of name === undefined ? Object.keys(items).filter((k) => isObj(items[k])) : [name]) {
-      const one = old(group).replace(/s$/, "");
-      const said = domain === "layout" && (old(n) === one || old(n).startsWith(`${one}-`));
-      out.set([domain, ...(said ? [] : [old(group)]), old(n)].join("-"), mixinClass(domain, group, n));
+      out.set(oldClass(domain, group, n), mixinClass(domain, group, n));
     }
   }
   return out;
@@ -57,4 +63,29 @@ export function listMixins(raw: Dict, classes: ReadonlySet<string>): void {
   }
   if (list.length === 0) return;
   raw["utilities"] = { ...(isObj(raw["utilities"]) ? (raw["utilities"] as Dict) : {}), mixins: list };
+}
+
+/** Every class 0.1 printed for a subsystem recipe of its theme (a variant has its own), with the 0.2 class the written theme lists for it, or why there is none. */
+export function recipeClasses(theme: Dict, raw: Dict, classes: ReadonlySet<string>): { was: string; now?: string; why?: string }[] {
+  const moves = mixinMoves(raw);
+  const taken = componentClasses(raw);
+  const out: { was: string; now?: string; why?: string }[] = [];
+  for (const domain of DOMAINS) {
+    const recipes = isObj(theme[domain]) ? (theme[domain] as Dict)["recipes"] : undefined;
+    if (!isObj(recipes)) continue;
+    for (const [group, items] of Object.entries(recipes)) {
+      if (!isObj(items)) continue;
+      for (const [name, body] of Object.entries(items)) {
+        if (!isObj(body)) continue;
+        for (const n of [name, ...Object.keys(isObj(body["variants"]) ? (body["variants"] as Dict) : {}).map((v) => `${name}-${v}`)]) {
+          const was = oldClass(domain, group, n);
+          const now = moves.get(was);
+          const cls = mixinClass(domain, group, n);
+          if (now !== undefined) out.push({ was, now });
+          else out.push({ was, why: classes.has(cls) || taken.has(cls) ? `its class ${cls} is also a utility class or a component's, so the mixin is not listed in utilities.mixins: rename one of them` : `the written theme has no mixin for it (see the report's items on ${domain}.recipes)` });
+        }
+      }
+    }
+  }
+  return out;
 }

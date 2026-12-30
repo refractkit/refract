@@ -135,6 +135,8 @@ export interface ScanResult {
   items: ReportItem[];
   /** `{ "<0.1 class>": "<0.2 class>" | null }`, in code-unit order. A class built at run time is `"<its literal part>*": null`. */
   classes: Record<string, string | null>;
+  /** The 0.1 classes that mark a group or a peer, which are no classes in 0.2: what to write instead. A codemod does not put these under `class`. */
+  markers?: Record<string, string>;
   /** `{ "<0.1 variable>": "<0.2 variable>" | null }`: `--acme-colors-brand`, `$acme-colors-brand`. */
   variables: Record<string, string | null>;
   files: number;
@@ -165,8 +167,11 @@ export function scan(i: ScanInput): ScanResult {
   const classRe = new RegExp(String.raw`(?<![\w$-])${esc(lead)}(${CLASS_SUBS})-([A-Za-z0-9_-]*)`, "g");
   const varRe = new RegExp(String.raw`(?<![\w-])(--|\$)${esc(lead)}((?:${VAR_SUBS})-[A-Za-z0-9_-]*)`, "g");
   const anyRe = /(?<![\w$])[\w${}.-]*?(-(?:utilities|components)-)[\w-]*/g;
-  // the class that marks a group for the `group-` utility classes: an attribute in 0.2
-  const groupRe = lead !== "" && Object.keys(i.utilityNames.states).some((s) => s.startsWith("group-")) ? new RegExp(String.raw`(?<![\w$-])${esc(lead)}group(?![\w$-])`, "g") : undefined;
+  // the classes that mark a group or a peer for the `group-` and `peer-` utility classes: no class in 0.2
+  const marks = ["group", "peer"].filter((m) => Object.keys(i.utilityNames.states).some((s) => s.startsWith(`${m}-`)));
+  const groupRe = lead !== "" && marks.length > 0 ? new RegExp(String.raw`(?<![\w$-])${esc(lead)}(?:${marks.join("|")})(?![\w$-])`, "g") : undefined;
+  // a class joined from a list of parts (`["dt-utilities", state, "p"].join("-")`): the literal start is all that is known
+  const joinRe = lead === "" ? undefined : /\[\s*((?:["'`][\w-]*["'`]\s*(?:,\s*)?)+)[^\]]*\]\s*\.join\(\s*(["'`])-\2\s*\)/g;
   const places = new Map<string, string[]>();
   const vplaces = new Map<string, string[]>();
   const built = new Map<string, string[]>();
@@ -205,6 +210,12 @@ export function scan(i: ScanInput): ScanResult {
           const key = `*${m[1]!}*`;
           built.set(key, [...(built.get(key) ?? []), `${name}:${k + 1}`]);
         }
+        for (const m of joinRe === undefined ? [] : l.matchAll(joinRe)) {
+          const literal = [...m[1]!.matchAll(/["'`]([\w-]*)["'`]/g)].map((x) => x[1]!).join("-");
+          if (literal !== i.was && !literal.startsWith(lead)) continue;
+          const key = `${literal}-*`;
+          built.set(key, [...(built.get(key) ?? []), `${name}:${k + 1}`]);
+        }
         for (const m of groupRe === undefined ? [] : l.matchAll(groupRe)) places.set(m[0], [...(places.get(m[0]) ?? []), `${name}:${k + 1}`]);
         for (const m of l.matchAll(varRe)) {
           const rest = l.slice(m.index! + m[0].length);
@@ -217,6 +228,7 @@ export function scan(i: ScanInput): ScanResult {
     }
   }
   const classes: Record<string, string | null> = {};
+  const markers: Record<string, string> = {};
   const variables: Record<string, string | null> = {};
   const full = (c: string): string => (i.prefix === "" ? c : `${i.prefix}-${c}`);
   const at0 = (at: string[]): ReportItem["source"] => {
@@ -234,7 +246,13 @@ export function scan(i: ScanInput): ScanResult {
     const at = places.get(cls)!;
     if (cls === `${lead}group`) {
       const attr = `data-${[i.prefix, "group"].filter((x) => x !== "").join("-")}`;
-      put(cls, attr, `the 0.1 class ${cls} marks a group: 0.2 reads the attribute ${attr}`, `write ${attr} on the element in place of the class`, at);
+      markers[cls] = `${attr} attribute: write ${attr} on the element in place of the class`;
+      items.push({ kind: "call-site", path: `markers.${cls}`, source: at0(at), what: `the 0.1 class ${cls} marks a group: 0.2 reads the attribute ${attr} (${at.length} ${at.length === 1 ? "place" : "places"})`, fix: `write ${attr} on the element in place of the class`, entries: at });
+      continue;
+    }
+    if (cls === `${lead}peer`) {
+      markers[cls] = "nothing: peer variants are not in 0.2";
+      items.push({ kind: "call-site", path: `markers.${cls}`, source: at0(at), what: `the 0.1 class ${cls} marks a peer: peer variants are not in 0.2 (${at.length} ${at.length === 1 ? "place" : "places"})`, fix: "take the class out, and write what its peer- classes did as css on a part", entries: at });
       continue;
     }
     const mixin = moves.get(cls.slice(lead.length).toLowerCase());
@@ -293,7 +311,7 @@ export function scan(i: ScanInput): ScanResult {
   }
   if (i.customNaming)
     items.push({ kind: "call-site", path: "classes", source: {}, what: "the classes in the scanned files were not listed: a target names its classes with naming, so migrate cannot tell which names are 0.1's classes", fix: "read the old names from the markup or the printed CSS: 0.2's names are the catalogue's (migrate-classes.json is written empty)", entries: [] });
-  return { items, classes, variables, files: list.length, hits, empty };
+  return { items, classes, variables, ...(Object.keys(markers).length > 0 && { markers }), files: list.length, hits, empty };
 }
 
 /** The facts of a built manifest the scan needs, with the trial build's prefix (`df`) replaced by 0.2's. */

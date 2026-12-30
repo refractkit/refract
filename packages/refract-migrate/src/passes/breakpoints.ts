@@ -6,7 +6,7 @@ import { DEFAULT_BREAKPOINTS } from "./conditions.js";
 import type { Dict } from "../types.js";
 
 export interface BreakpointPlan {
-  /** Where the widths come from: the 0.1 theme's own key, or 0.1's defaults written because the theme names a breakpoint and wrote none. `none`: the theme names no breakpoint. */
+  /** Where the widths come from: the 0.1 theme's own key, or 0.1's defaults written because the theme uses a breakpoint and wrote none. `none`: the theme uses no breakpoint. */
   how: "written" | "defaults" | "none";
   /** What the 0.2 theme's `breakpoints` is, before the zero-width rule; undefined when nothing is written. */
   write: Dict | undefined;
@@ -33,12 +33,21 @@ export function utilitiesNameBreakpoints(old: Dict): boolean {
   return Object.values(u).some((c) => isObj(c) && (on(c["breakpoints"]) || (isObj(c["families"]) && Object.values(c["families"]).some((f) => isObj(f) && f["breakpoints"] === true))));
 }
 
+/** Whether 0.1 printed a fixed container, which steps through the breakpoints' widths: the container, or one of its variants, is `fixed` or names no mode, and a theme with `layout` and no container had a fixed one. */
+export function fixedContainer(old: Dict): boolean {
+  const layout = old["layout"];
+  if (!isObj(layout) || Object.keys(layout).length === 0) return false;
+  const fixed = (v: unknown): boolean => v === "fixed" || (isObj(v) && (v["base"] === undefined || v["base"] === "fixed"));
+  const c = layout["container"];
+  return c === undefined || fixed(c) || (isObj(c) && isObj(c["variants"]) && Object.values(c["variants"]).some(fixed));
+}
+
 export function planBreakpoints(old: Dict, child = false): BreakpointPlan {
   const own = old["breakpoints"];
   const numbers = (o: Dict): Record<string, number> => Object.fromEntries(Object.entries(o).filter((e): e is [string, number] => typeof e[1] === "number"));
   if (isObj(own)) return { how: "written", write: { ...own }, effective: numbers(own) };
-  // no key: 0.1 applied its own defaults, so a theme that names a breakpoint keeps them (Q1265); 0.2's starter set has other widths
+  // no key: 0.1 applied its own defaults, so a theme that names a breakpoint, or prints a fixed container, keeps them (Q1265); 0.2's starter set has other widths
   // a child has no breakpoints of its own to write: its parent's are the ones it reads
-  if (!child && (namedBreakpoints(old).size > 0 || utilitiesNameBreakpoints(old))) return { how: "defaults", write: { ...DEFAULT_BREAKPOINTS }, effective: { ...DEFAULT_BREAKPOINTS } };
+  if (!child && (namedBreakpoints(old).size > 0 || utilitiesNameBreakpoints(old) || fixedContainer(old))) return { how: "defaults", write: { ...DEFAULT_BREAKPOINTS }, effective: { ...DEFAULT_BREAKPOINTS } };
   return { how: "none", write: undefined, effective: {} };
 }

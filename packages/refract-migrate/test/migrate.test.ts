@@ -32,6 +32,9 @@ const read = (dir: string, f: string): string => readFileSync(join(dir, f), "utf
 const readFileSyncList = (dir: string): string[] => readdirSync(dir);
 const errors = (ms: { level: string }[]): number => ms.filter((m) => m.level === "error").length;
 
+/** 0.1's default widths, written with the fixed container that steps through them. */
+const WIDTHS = { sm: 576, md: 768, lg: 992, xl: 1280 };
+
 describe("1. a theme of plain literal tokens", () => {
   it("writes its token domains, a report with only the summary line, and exits 0; a second run refuses, --force writes the same bytes", async () => {
     const dir = temp({ "tokens-only.json": fixture("tokens-only") });
@@ -39,17 +42,17 @@ describe("1. a theme of plain literal tokens", () => {
     expect(first.code).toBe(0);
     const theme = JSON.parse(read(dir, "theme.json")) as Record<string, unknown>;
     // plain tokens are written as they are; a layout also gets the container 0.1 printed (Q1264)
-    expect(theme).toEqual({ format: 2, ...JSON.parse(fixture("tokens-only")), layout: { ...JSON.parse(fixture("tokens-only")).layout, container: { base: "fixed" } } });
+    expect(theme).toEqual({ format: 2, ...JSON.parse(fixture("tokens-only")), breakpoints: WIDTHS, layout: { ...JSON.parse(fixture("tokens-only")).layout, container: { base: "fixed" } } });
     expect(Object.keys(theme)[0]).toBe("format");
     const report = read(dir, "migrate-report.md");
     // plain tokens need no rewrite; the report says which assumption it made about the shades and that 0.2 does not generate the named tones 0.1 did (4 for each of the 2 colours, Q1181, Q1206)
-    // (1 done: the container a layout always had, Q1264)
+    // (2 done: the container a layout always had, Q1264, and the widths it steps through)
     // no --scan and no content globs: one line says the call sites were not read (step 223b)
-    expect(report).toContain("0 call sites · 1 done · mechanical: 0 rewrites\n\ncall sites not scanned: pass --scan\n\nshades follow modes: no (0.1's default)\n");
+    expect(report).toContain("0 call sites · 2 done · mechanical: 1 rewrites\n\ncall sites not scanned: pass --scan\n\nshades follow modes: no (0.1's default)\n");
     expect(report).toContain("## Dropped");
     expect(report).toContain("- colors.brand: light: --<prefix>-colors-brand-light, lighter: --<prefix>-colors-brand-lighter, dark: --<prefix>-colors-brand-dark, darker: --<prefix>-colors-brand-darker\n");
     expect(report).toContain("- colors.ink: light: --<prefix>-colors-ink-light");
-    expect(report).not.toContain("## Mechanical rewrites");
+    expect(report).toContain("## Mechanical rewrites\n\n| rewrite | count |\n| --- | --- |\n| breakpoints | 1 |\n\n");
     expect(report).not.toContain("## Decisions");
     // it builds
     expect(errors((await build(theme, { prefix: "df", adapters: [] } as never, { json: true } as never)).messages)).toBe(0);
@@ -65,7 +68,7 @@ describe("1. a theme of plain literal tokens", () => {
 
   it("keeps the order of the 0.1 file after format", () => {
     const r = migrate({ layout: { spacing: { sm: 8 } }, colors: { brand: "#6d28d9" } });
-    expect(Object.keys(r.raw)).toEqual(["format", "layout", "colors"]);
+    expect(Object.keys(r.raw)).toEqual(["format", "layout", "colors", "breakpoints"]);
   });
 });
 
@@ -245,7 +248,7 @@ describe("4. core's bin dispatches to the package", () => {
     expect(r.status, r.stderr).toBe(0);
     const env = JSON.parse(r.stdout) as { command: string; ok: boolean; result: { out: string } };
     expect(env).toMatchObject({ command: "migrate", ok: true, result: { out: "theme.json" } });
-    expect(JSON.parse(read(dir, "theme.json"))).toEqual({ format: 2, ...JSON.parse(fixture("tokens-only")), layout: { ...JSON.parse(fixture("tokens-only")).layout, container: { base: "fixed" } } });
+    expect(JSON.parse(read(dir, "theme.json"))).toEqual({ format: 2, ...JSON.parse(fixture("tokens-only")), breakpoints: WIDTHS, layout: { ...JSON.parse(fixture("tokens-only")).layout, container: { base: "fixed" } } });
     // the package's own bin runs the same
     execFileSync(process.execPath, [join(PKG, "dist/bin.cjs"), "migrate", "old.json", "--force"], { cwd: dir });
     // without the package: core says which one to install

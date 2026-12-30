@@ -191,7 +191,7 @@ describe("keep names are the 0.2 class names, or listed (finding 7)", () => {
     const wrong: string[] = [];
     for (const [from, to] of rewritten) {
       // `apply` is for a part's own element, so core's parser refuses group-<state>: (a marked ancestor's state): the rest of the name is what it reads
-      // the build prints the root classes of the two font scales as `font` and `font-family`, which `apply` does not read
+      // the build prints the root classes of the two font scales as `font` and `font-family`, which `apply` does not read; `refract-migrate/test/utilities-compare.test.ts` compares their CSS
       if (/(^|:)font(-family)?$/.test(to)) continue;
       const p = parseApply(to.replace("group-", ""), ix);
       if (p.problems.length > 0 || p.utilities.length !== 1 || p.utilities[0]!.declarations.length === 0) wrong.push(`${from} -> ${to}: ${p.problems.map((x) => x.problem).join("; ")}`);
@@ -276,7 +276,8 @@ describe("rewritten keep names say what 0.1's CSS said (222b)", () => {
       const k = keepName(`df-utilities-${name}`, "df", r.utilityNames, raw);
       if (!("to" in k)) continue;
       rewritten++;
-      // words `apply` reads two ways, or not at all, that the build prints as one class: migrate's own compare test builds and compares them
+      // words `apply` reads two ways, or not at all, that the build prints as one class: their declarations and conditions are compared from the built CSS by
+      // `refract-migrate/test/utilities-compare.test.ts` ("each mapped class has 0.1's declarations under 0.1's condition", the utilities fixture)
       if (/(^|:)(text-muted|border-muted|font|font-family)$/.test(k.to)) continue;
       const grouped = k.to.includes("group-");
       const p = parseApply(k.to.replace("group-", ""), ix);

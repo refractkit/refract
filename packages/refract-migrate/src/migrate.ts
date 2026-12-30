@@ -3,8 +3,9 @@
 import { componentsOf, draftAxes } from "./axes.js";
 import { deriveAxes } from "./parent-axes.js";
 import { followRenames, renameReservedComponents } from "./output-names.js";
-import { listMixins } from "./passes/mixin-classes.js";
-import { settleNames, tellClasses } from "./passes/utilities.js";
+import { mergeChild } from "./merge-child.js";
+import { componentClasses, listMixins, mixinMoves, recipeClasses } from "./passes/mixin-classes.js";
+import { keywordClash, settleNames, tellClasses } from "./passes/utilities.js";
 import { PASSES } from "./passes/index.js";
 import { clone, formatPath, isObj } from "./path.js";
 import { orderItems, renderReport } from "./report.js";
@@ -29,6 +30,8 @@ export interface MigrateOptions {
   child?: boolean;
   /** The places a patch put a value over a null an earlier patch wrote. */
   readded?: string[][];
+  /** A child's parent as 0.1 data, for the list of the classes 0.1 printed for the child. */
+  below?: Dict;
   /** A child's parent migrated in memory: its axis map and its 0.1 theme. */
   parentAxes?: AxisMap;
   parentOld?: Dict;
@@ -64,6 +67,8 @@ export interface MigrateResult {
   winners: WinnerPlan[];
   /** The line that leads a theme with utilities. */
   headline?: string;
+  /** A child's theme over its parent, for reading class names (absent for a root theme). */
+  merged?: Dict;
   /** The 0.1 colour utility classes read the dropped tones. */
   tonesReadByUtilities?: boolean;
 }
@@ -146,7 +151,7 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
   for (const [name, entry] of Object.entries(options.axes ?? {})) if (!(name in axes)) axes[name] = entry;
 
   const winners: WinnerPlan[] = [];
-  const utilityNames: UtilityNames = { states: {}, breakpoints: [], containers: {}, old: [], classes: 0, bases: {}, excluded: {}, mapped: 0, lost: {}, exact: true };
+  const utilityNames: UtilityNames = { states: {}, breakpoints: [], containers: {}, old: [], classes: 0, bases: {}, keywords: {}, recipes: [], excluded: {}, mapped: 0, lost: {}, exact: true };
   const axisClasses: AxisClass[] = [];
   const ctx: Ctx = {
     old,
@@ -275,9 +280,37 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
   // a component or part named like a name the SCSS or styled-components output spells itself is renamed, with a report line (step 104). It runs after the passes because the part names are theirs to make (an axis, a modifier), so the rename follows what the passes recorded instead
   // the passes recorded the old names (call-site classes, winner plans, report paths, 0.1 lines): they follow the rename
   const lines: ReportItem[] = [];
-  // two utility classes with one name leave one token out, and a component or a part named like a class is renamed with the reserved ones: the written theme builds
-  const made = settleNames(ordered, utilityNames);
-  const renamed = renameReservedComponents(ordered, (i) => lines.push(i), made);
+  // two utility classes with one name leave one token out, and a component or a part named like a class is renamed with the reserved ones: the written theme builds.
+  // A child is settled over its parent, and what it cannot rename there leaves the child's families instead
+  const parent = options.child === true ? options.parent : undefined;
+  const held = parent === undefined ? new Set<string>() : new Set([...componentClasses(parent), ...mixinMoves(parent).values()]);
+  let whole: Dict | undefined;
+  let made: Set<string>;
+  if (parent === undefined) made = settleNames(ordered, utilityNames);
+  else {
+    whole = mergeChild(parent, ordered);
+    const before = isObj(whole["utilities"]) ? (whole["utilities"] as Dict) : {};
+    whole["utilities"] = { ...before };
+    made = settleNames(whole, utilityNames, held);
+    const after = whole["utilities"] as Dict;
+    const own = isObj(ordered["utilities"]) ? (ordered["utilities"] as Dict) : {};
+    const changed: Dict = {};
+    for (const [fam, spec] of Object.entries(after)) {
+      if (!isObj(spec) || spec === before[fam]) continue;
+      changed[fam] = { ...(isObj(own[fam]) ? (own[fam] as Dict) : {}), exclude: spec["exclude"] };
+    }
+    for (const k of keywordClash(whole, held)) {
+      changed[k.fam] = { ...(isObj(changed[k.fam]) ? (changed[k.fam] as Dict) : isObj(own[k.fam]) ? (own[k.fam] as Dict) : {}), include: { properties: k.keep } };
+      items.push({ kind: "check", path: `utilities.${k.fam}`, source: {}, what: `the parent has the class ${k.cls} on a component, a part or a mixin, which the keyword class of ${k.prop} would take: the child leaves that property out`, fix: `rename it in the parent (components.<name>: write <name>-ui), then take include.properties out of the child's utilities.${k.fam}`, entries: [] });
+    }
+    if (Object.keys(changed).length > 0) {
+      ordered["utilities"] = { ...own, ...changed };
+      whole["utilities"] = { ...after, ...Object.fromEntries(Object.entries(changed).map(([f, v]) => [f, { ...(isObj(after[f]) ? (after[f] as Dict) : {}), ...(v as Dict) }])) };
+    }
+  }
+  // (a child's component that the parent has too is the parent's class, already settled there)
+  const inherited = parent === undefined ? new Set<string>() : componentClasses(parent);
+  const renamed = renameReservedComponents(ordered, (i) => lines.push(i), new Set([...made, ...mixinMoves(parent ?? {}).values()].filter((c) => !inherited.has(c))));
   followRenames(renamed, { axisClasses, winners, items });
   for (const k of [...origin.keys()]) {
     const to = renamed.path(k);
@@ -285,7 +318,25 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
   }
   items.push(...lines);
   listMixins(ordered, made);
-  tellClasses(ordered, utilityNames, (i) => ctx.item(i));
+  // a child's class list and recipe classes are the whole theme's: what 0.1 printed for the parent and the patches together
+  const under = options.child === true ? (options.below ?? options.parentOld) : undefined;
+  if (under !== undefined && whole !== undefined) {
+    const all = migrate(mergeChild(under, old), { ...(options.keepTones === true && { keepTones: true }), ...(options.axes !== undefined && { axes: options.axes }) });
+    Object.assign(utilityNames, all.utilityNames);
+    const ofUtilities = (p: string): boolean => /^utilities(\.|$)/.test(p);
+    for (let k = items.length - 1; k >= 0; k--) if (ofUtilities(items[k]!.path)) items.splice(k, 1);
+    items.push(...all.items.filter((i) => ofUtilities(i.path)));
+  } else {
+    tellClasses(whole ?? ordered, utilityNames, (i) => ctx.item(i));
+    utilityNames.recipes = recipeClasses(old, ordered, made);
+    if (utilityNames.recipes.length > 0)
+      ctx.item({ kind: "utility", path: "utilities.mixins", from: ["utilities"], what: "0.1 printed a class for every recipe: each recipe class is a mixin printed as a class in 0.2 (utilities.mixins) under its new name, or is gone", fix: "change the markup to the new name; an app build prints only the ones its files write", entries: utilityNames.recipes.map((r) => (r.now === undefined ? `<was>-${r.was}: ${r.why!}` : `<was>-${r.was} -> <prefix>-${r.now}`)) });
+  }
+
+  // a size written in px is printed in rem by 0.2, and the classes follow the reader's font size
+  const fontSize = isObj(ordered["typography"]) ? (ordered["typography"] as Dict)["fontSize"] : undefined;
+  if ((utilityNames.old.length > 0 || utilityNames.recipes.length > 0) && Object.values(isObj(fontSize) ? fontSize : { base: fontSize }).some((v) => typeof v === "string" && /px$/.test(v)))
+    ctx.item({ kind: "utility", path: "typography.fontSize", from: ["typography", "fontSize"], what: "font sizes written in px print in rem (16px is 1rem), in classes too: they follow the reader's browser font size", fix: "nothing to do unless the page sets another root font size: write it as rootSize" });
 
   // 0.1's colour utility classes read the named tones 0.2 does not write: those classes are lost, and the report says so (step 222b)
   const colourUtils = isObj(old["utilities"]) && isObj((old["utilities"] as Dict)["colors"]) ? ((old["utilities"] as Dict)["colors"] as Dict) : (old["utilities"] as Dict | undefined)?.["colors"] === true ? {} : undefined;
@@ -299,14 +350,13 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
       ctx.item({ kind: "dropped", path: "utilities.colors", what: "colour classes 0.1 made for named tones 0.2 does not write are lost (0.2 writes a tone only where a token, part or element reads it)", fix: "write the tone again (--keep-tones, or by hand) and add the class by hand in a part, or use the palette's base", entries: dropped.flatMap((d) => d.names.map((n) => n.split(":")[0]!.trim()).flatMap((tone) => chosen.map((f) => `${was}-utilities-${f}-${d.token.replace(/^colors\./, "").split(".").map((x) => x.toLowerCase()).join("-")}-${tone}`))) });
     }
   }
-  const total = utilityNames.old.length;
-  const about = utilityNames.exact ? "" : "about ";
-  const headline = total > 0 && isObj(ordered["utilities"]) ? `${utilityNames.mapped} of ${about}${total} 0.1 utility classes have a 0.2 class in the migrated theme (${total - utilityNames.mapped} have none, listed with why). An app build prints only the classes its files write in the new spelling: change your markup (--scan writes migrate-classes.json, old name to new) or the class is gone; name the classes built at run time in utilities.keep` : undefined;
+  const headline = headlineOf(utilityNames, isObj((whole ?? ordered)["utilities"]));
   const file = options.file;
   const shades = options.shadesFollowModes === true ? `yes (${options.shadesSource ?? "flag"})` : "no (0.1's default)";
   const sorted = orderItems(items);
   return {
     raw: clone(ordered),
+    ...(whole !== undefined && { merged: clone(whole) }),
     report: renderReport({ ...(file !== undefined && { file }), items: sorted, colours, rewrites, deltaE, dropped, shades, ...(headline !== undefined && { headline }), ...(tonesReadByUtilities && { tonesReadByUtilities }) }),
     items: sorted,
     axes,
@@ -325,6 +375,22 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
 }
 
 /** Migrates a 0.1 raw theme (plain data: a `ref("x")` is the `{ ref: "x" }` it returns) to a 0.2 one, with its report. Throws `MigrateUsageError` when the input is not a 0.1 theme. */
+/** The report's first line, and the run's: how much of 0.1's class surface the migrated theme has, and what the markup needs. */
+function headlineOf(n: UtilityNames, utilities: boolean): string | undefined {
+  const parts: string[] = [];
+  const total = n.old.length;
+  if (total > 0 && utilities) {
+    const none = total - n.mapped;
+    const tones = Object.entries(n.lost).reduce((x, [why, l]) => (why.startsWith("the generated tones") ? x + l.length : x), 0);
+    parts.push(`${n.mapped} of ${n.exact ? "" : "about "}${total} 0.1 utility classes have a 0.2 class in the migrated theme (${none} ${none === 1 ? "has" : "have"} none, listed with why${tones * 2 > none ? "; most are generated tones, which --keep-tones writes" : ""}). An app build prints only the classes its files write in the new spelling: change your markup (--scan writes migrate-classes.json, old name to new) or the class is gone; name the classes built at run time in utilities.keep`);
+  }
+  if (n.recipes.length > 0) {
+    const kept = n.recipes.filter((r) => r.now !== undefined).length;
+    parts.push(`0.1's ${n.recipes.length} recipe ${n.recipes.length === 1 ? "class is" : "classes are"} listed old to new in the report (${kept} printed as ${kept === 1 ? "a mixin class" : "mixin classes"}): an app build prints only the ones its files write, so change your markup`);
+  }
+  return parts.length === 0 ? undefined : parts.join(". ");
+}
+
 export function migrate(raw01: unknown, options: MigrateOptions = {}): MigrateResult {
   return migrateWith(PASSES, raw01, options);
 }

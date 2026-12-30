@@ -114,10 +114,75 @@ describe("what a user reads", () => {
     // p-sm, p-none, and each again under group-hover
     expect(stdout).toContain("The migrated theme has 4 utility classes. ");
     const map = (JSON.parse(readFileSync(join(dir, "migrate-classes.json"), "utf8")) as R)["classes"] as Record<string, string | null>;
-    const prefix = /data-(\w+)-group/.exec(map["dt-group"]!)![1]!;
+    const markers = (JSON.parse(readFileSync(join(dir, "migrate-classes.json"), "utf8")) as R)["markers"] as Record<string, string>;
+    const prefix = /data-(\w+)-group/.exec(markers["dt-group"]!)![1]!;
     expect(map["dt-utilities-group-hover-padding-sm"]).toBe(`${prefix}-group-hover:p-sm`);
     expect(map["dt-utilities-padding-base"]).toBeNull();
     const report = readFileSync(join(dir, "migrate-report.md"), "utf8");
     expect(report).toContain("the base spacing value has no class");
+  });
+});
+
+describe("the class map of a run on a JSON theme with no config", () => {
+  async function scanned(theme: R, markup: string, pkg = "acme-web"): Promise<{ map: R; stdout: string }> {
+    const dir = tmp();
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: pkg }));
+    writeFileSync(join(dir, "old.json"), JSON.stringify(theme));
+    writeFileSync(join(dir, "a.tsx"), markup);
+    let stdout = "";
+    expect(await runMigrate(["old.json", "--out", "theme.json", "--scan", "a.tsx"], { cwd: dir, stdout: { write: (t) => (stdout += t) }, stderr: { write: () => undefined } })).toBe(0);
+    return { map: JSON.parse(readFileSync(join(dir, "migrate-classes.json"), "utf8")) as R, stdout };
+  }
+  const theme = { layout: { spacing: { base: "8px", variants: { sm: "4px" } }, container: { base: "fixed" } }, containers: { sideBar: { sizes: { sm: 300 } } }, components: { recipes: { card: { box: { css: { gap: "4px" } }, title: { css: { gap: "2px" } } } } }, utilities: { spacing: { families: ["padding"], states: ["group-hover", "peer-focus"] } } };
+  const markup = '<a className="dt-group dt-peer dt-layout-container dt-components-card-box dt-cq-sidebar dt-utilities-padding-sm" />\n';
+
+  it("every class carries the prefix the build prints, and the headline says the prefix changed", async () => {
+    const { map, stdout } = await scanned(theme, markup);
+    const prefix = String(map["classes"]["dt-utilities-padding-sm"]).split("-")[0]!;
+    expect(prefix).not.toBe("dt");
+    for (const c of ["dt-layout-container", "dt-components-card-box", "dt-cq-sidebar"]) expect(map["classes"][c], c).toMatch(new RegExp(`^${prefix}-`));
+    expect(stdout).toContain(`The class prefix is ${prefix}- now (0.1: dt-)`);
+  });
+  it("the group and peer markers are no classes: they stand under their own key", async () => {
+    const { map } = await scanned(theme, markup);
+    expect(Object.keys(map["classes"])).not.toContain("dt-group");
+    expect(map["markers"]["dt-group"]).toMatch(/^data-\w+-group attribute/);
+    expect(map["markers"]["dt-peer"]).toMatch(/peer variants are not in 0\.2/);
+  });
+  it("a class joined from parts is a name built at run time", async () => {
+    const { map } = await scanned(theme, 'const c = ["dt-utilities", "hover", size].join("-");\nconst d = ["dt", "utilities", "padding", "sm"].join(\'-\');\n');
+    expect(Object.keys(map["classes"])).toEqual(expect.arrayContaining(["dt-utilities-hover-*", "dt-utilities-padding-sm-*"]));
+  });
+});
+
+describe("the headline", () => {
+  it("one class with none has its grammar, and tones that are most of the loss name --keep-tones", () => {
+    const one = migrate({ layout: { spacing: { base: "8px", variants: { sm: "4px" } } }, utilities: { spacing: { families: ["padding"] } } });
+    expect(one.headline).toContain("(1 has none, listed with why)");
+    const tones = migrate({ colors: { ink: "#111111" }, utilities: { colors: true } });
+    expect(tones.headline).toContain("--keep-tones");
+  });
+});
+
+describe("what else prints otherwise is listed", () => {
+  it("a fixed container with no breakpoints keeps 0.1's widths, with or without utilities", async () => {
+    const widths = { sm: 576, md: 768, lg: 992, xl: 1280 };
+    const spacing = { base: "8px" };
+    for (const layout of [{ spacing }, { spacing, container: "fixed" }, { spacing, container: { inset: "base" } }, { spacing, container: { base: "fluid", variants: { wide: "fixed" } } }]) {
+      const r = migrate({ layout });
+      expect(r.raw["breakpoints"], JSON.stringify(layout)).toEqual(widths);
+      expect(r.items.some((i) => i.path === "breakpoints" && i.what.includes("576")), JSON.stringify(layout)).toBe(true);
+    }
+    const built = (await build(migrate({ layout: { spacing } }).raw as never, { prefix: "df", adapters: ["css"] } as never, { adapters: { css } } as never)) as unknown as { outputs: R };
+    const text = String(built.outputs["css"]["theme.css"]);
+    for (const w of [576, 768, 992, 1280]) expect(text).toContain(`(width >= ${w}px)`);
+    expect(text).not.toContain("(width >= 640px)");
+    for (const layout of [{ spacing, container: "fluid" }, { spacing, container: "960px" }, {}]) expect(migrate({ layout }).raw["breakpoints"], JSON.stringify(layout)).toBeUndefined();
+    expect(migrate({ layout: { spacing }, breakpoints: { md: 700 } }).raw["breakpoints"]).toEqual({ md: 700 });
+  });
+  it("a font size written in px prints in rem in its utility and recipe classes", () => {
+    const theme = { typography: { fontSize: { base: "16px" } }, utilities: { typography: { families: ["font-size"] } } };
+    expect(migrate(theme).items.some((i) => i.what.includes("rem"))).toBe(true);
+    expect(migrate({ typography: { fontSize: { base: "16px" } } }).items.some((i) => i.what.includes("print in rem"))).toBe(false);
   });
 });

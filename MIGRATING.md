@@ -79,9 +79,9 @@ npx refract migrate theme-ok.config.ts
 ```
 
 ```txt
-The migrated theme has 65 utility classes. 36 of 78 0.1 utility classes have a 0.2 class in the migrated theme (42 have none, listed with why). An app build prints only the classes its files write in the new spelling: change your markup (--scan writes migrate-classes.json, old name to new) or the class is gone; name the classes built at run time in utilities.keep
+The migrated theme has 65 utility classes. 36 of 78 0.1 utility classes have a 0.2 class in the migrated theme (42 have none, listed with why; most are generated tones, which --keep-tones writes). An app build prints only the classes its files write in the new spelling: change your markup (--scan writes migrate-classes.json, old name to new) or the class is gone; name the classes built at run time in utilities.keep. 0.1's 1 recipe class is listed old to new in the report (1 printed as a mixin class): an app build prints only the ones its files write, so change your markup
 wrote theme.json (1837 bytes) and migrate-report.md and refract.config.ts from theme-ok.config.ts
-21 decisions to make · 2 guesses to review · 0 colour changes · 8 renames · 1 call sites · 3 done · mechanical: 12 rewrites
+22 decisions to make · 2 guesses to review · 0 colour changes · 8 renames · 1 call sites · 3 done · mechanical: 12 rewrites
 0 errors
 ```
 
@@ -247,7 +247,14 @@ So a 0.1 class in your markup does nothing until you change it: `dt-utilities-pa
   size; write a step), and generated tones that are not written (`--keep-tones` writes them). The report lists every one
   under its reason.
 - **Some print otherwise:** `hover` applies only where the pointer can hover, a `group-` class reads the attribute
-  `data-dt-group` in place of the class `dt-group`, and a border-width class also sets `border-style: solid`.
+  `data-dt-group` in place of the class `dt-group` (`migrate-classes.json` lists it under `markers`, not `classes`),
+  `disabled` also matches `aria-disabled="true"`, and a border-width class also sets `border-style: solid`. A `light:`
+  class applies only where the theme attribute says `light`; 0.1 also applied it when the operating system prefers light
+  and no attribute was set. Font sizes written in
+  px print in rem, and a theme that writes no breakpoints gets 0.2's container widths (the report says so; write 0.1's as
+  `breakpoints` to keep them).
+- **The class prefix can change.** A theme file with no build config takes your package's name (`dt-p-md` becomes
+  `acme-p-md` in a package named `acme`); the run says so. Set `prefix: "dt"` in `refract.config.ts` to keep it.
 - **A component or part named like a utility class** is renamed, and the report says to what.
 
 ## Read the report

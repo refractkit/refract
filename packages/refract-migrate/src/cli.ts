@@ -402,7 +402,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
     }
   }
   const childParent = loaded.child === true ? await childExtends(loaded.parent, flags.parent, dirname(input), dirname(outPath), named, o.cwd, mem?.raw) : undefined;
-  const options = { file: named, ...(childParent?.data !== undefined && { parent: childParent.data }), ...(mem !== undefined && { parentAxes: mem.axes, parentOld: loaded.parent01 }), ...(given !== undefined && mem === undefined && { axes: given }), ...(flags.deltaE !== undefined && { deltaE: flags.deltaE }), ...(flags.shadesFollowModes || loaded.shadesFollowModes === true ? { shadesFollowModes: true, shadesSource: flags.shadesFollowModes ? ("flag" as const) : ("config" as const) } : {}), ...(flags.keepTones && { keepTones: true }), ...(loaded.child === true && { child: true, ...(loaded.readded !== undefined && { readded: loaded.readded }) }), ...(loaded.locate !== undefined && { locate: loaded.locate }) };
+  const options = { file: named, ...(childParent?.data !== undefined && { parent: childParent.data }), ...(mem !== undefined && { parentAxes: mem.axes, parentOld: loaded.parent01 }), ...(loaded.parent01 !== undefined && { below: loaded.parent01 }), ...(given !== undefined && mem === undefined && { axes: given }), ...(flags.deltaE !== undefined && { deltaE: flags.deltaE }), ...(flags.shadesFollowModes || loaded.shadesFollowModes === true ? { shadesFollowModes: true, shadesSource: flags.shadesFollowModes ? ("flag" as const) : ("config" as const) } : {}), ...(flags.keepTones && { keepTones: true }), ...(loaded.child === true && { child: true, ...(loaded.readded !== undefined && { readded: loaded.readded }) }), ...(loaded.locate !== undefined && { locate: loaded.locate }) };
   let result;
   try {
     result = migrate(loaded.data, options);
@@ -582,6 +582,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
   }
   // the scripts of the nearest package.json that call 0.1's build flags (Q1222): listed, never edited
   const pkg = nearestPackage(dirname(input));
+  naming ??= { was: "dt", now: resolveConfig(undefined, { ...(pkg?.json !== undefined && { packageJson: pkg.json as { name?: string } }) }).config?.prefix ?? "df" };
   if (pkg !== undefined) {
     const rel = relative(dirname(outPath), pkg.file).split(sep).join("/");
     items.push(...scriptItems(pkg, rel.startsWith("..") || isAbsolute(rel) ? "package.json" : rel));
@@ -729,7 +730,6 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
     }
   }
   // the names the written theme prints that 0.1 printed another way (a mode's attribute, a container's class and name), with the prefix the build will use
-  naming ??= { was: "dt", now: resolveConfig(undefined, { ...(pkg?.json !== undefined && { packageJson: pkg.json as { name?: string } }) }).config?.prefix ?? "df" };
   items.push(...namingItems(raw, naming, named));
   for (const it of items) {
     if (!/^(modes|containers|utilities)(\.|$)/.test(it.path)) continue;
@@ -772,7 +772,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
       const a = asPosix(abs);
       return wroters.some((w) => a.startsWith(`${w.dir}/`) && w.is(a.slice(w.dir.length + 1).split("/")[0] ?? "") && !a.slice(w.dir.length + 1).includes("/"));
     };
-    scanned = scan({ globs, cwd: o.cwd, skip, wrote, names: { files: oldNames, adapters: new Set(outTargets.map((t) => t.use)), outDirs, roots: [...new Set([project, resolve(o.cwd)])].map(asPosix), disabled }, was: naming.classPrefix ?? naming.was, prefix: naming.now, customNaming, utilityNames: result.utilityNames, axisClasses: result.axisClasses, raw, ...(manifestFacts !== undefined && { manifest: manifestFacts }) });
+    scanned = scan({ globs, cwd: o.cwd, skip, wrote, names: { files: oldNames, adapters: new Set(outTargets.map((t) => t.use)), outDirs, roots: [...new Set([project, resolve(o.cwd)])].map(asPosix), disabled }, was: naming.classPrefix ?? naming.was, prefix: naming.now, customNaming, utilityNames: result.utilityNames, axisClasses: result.axisClasses, raw: result.merged ?? raw, ...(manifestFacts !== undefined && { manifest: manifestFacts }) });
     items.push(...scanned.items);
     for (const g of scanned.empty) {
       const what = `the glob ${JSON.stringify(g)} matches no file`;
@@ -806,12 +806,14 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
   const callsListed = ordered.filter((x) => x.kind === "call-site" && true).length;
   // how many utility classes the migrated theme has: the trial build's, a theme with errors has none
   const made = new Set((builtRules ?? []).flatMap((r) => (r.owner?.kind === "utility" && r.owner.name !== undefined ? [r.owner.name] : [])));
-  const headline = result.headline === undefined || made.size === 0 ? result.headline : `The migrated theme has ${made.size} utility classes. ${result.headline}`;
+  const counted = result.headline === undefined || made.size === 0 ? result.headline : `The migrated theme has ${made.size} utility classes. ${result.headline}`;
+  const was = naming.classPrefix ?? naming.was;
+  const headline = counted === undefined || was === naming.now ? counted : `${counted}. The class prefix is ${naming.now === "" ? "empty" : `${naming.now}-`} now (0.1: ${was === "" ? "none" : `${was}-`}): set prefix in refract.config.ts to keep ${was === "" ? "none" : was}`;
   const rows = coverage({ old: loaded.data, raw, rewrites: rewritesAll, items: ordered, ...(kids.length > 0 && { children: kids.length }), ...(configFacts !== undefined && { config: configFacts }), ...(loaded.child === true && { child: true }), ...(scanned !== undefined && { scan: { files: scanned.files, listed: callsListed } }), renamed: ordered.filter((x) => x.kind === "rename" && x.path.endsWith(".files")).reduce((n, x) => n + x.entries.filter(realRename).length, 0) });
   const { text: report, summary: reportSummary } = renderReportParts({ file: named, items: ordered, scan: scanned === undefined ? false : { files: scanned.files, hits: scanned.hits, empty: scanned.empty }, coverage: rows, colours: coloursAll, rewrites: rewritesAll, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped, shades: result.shades, next, ...(headline !== undefined && { headline }), ...(result.tonesReadByUtilities === true && { tonesReadByUtilities: true }) });
   const text = themeText(raw, format, format === "ts" ? corePackage() : "");
   const written: string[] = [];
-  const files: (readonly [string, string, string])[] = [[outPath, out, text], ...kids.map((k) => [k.outPath, k.out, k.text] as const), [reportPath, reportShown, report], ...(configText === undefined ? [] : [[configPath, configShown, configText] as const]), ...(scanned === undefined ? [] : [[classesPath, shownPath(o.cwd, classesPath), `${JSON.stringify({ classes: scanned.classes, variables: scanned.variables }, null, 2)}\n`] as const])];
+  const files: (readonly [string, string, string])[] = [[outPath, out, text], ...kids.map((k) => [k.outPath, k.out, k.text] as const), [reportPath, reportShown, report], ...(configText === undefined ? [] : [[configPath, configShown, configText] as const]), ...(scanned === undefined ? [] : [[classesPath, shownPath(o.cwd, classesPath), `${JSON.stringify({ classes: scanned.classes, variables: scanned.variables, ...(scanned.markers !== undefined && { markers: scanned.markers }) }, null, 2)}\n`] as const])];
   for (const [path, shownAs, content] of files) {
     try {
       writeAtomic(path, content);

@@ -103,6 +103,10 @@ export interface UtilityNames {
   old: string[];
   /** Each of `old` without its conditions (`md-hover-padding-sm` -> `padding-sm`). */
   bases: Record<string, string>;
+  /** Those of `old`'s bases that 0.1 printed as keywords (`w-full`), not as a token's class. */
+  keywords: Record<string, true>;
+  /** 0.1's recipe classes, without the prefix: each one's 0.2 mixin class, or why it has none. */
+  recipes: { was: string; now?: string; why?: string }[];
   /** How many classes 0.1 made (the length of `old`). */
   classes: number;
   /** The tokens left out of a family so no two classes have one name (`fontSize:muted` -> why). */

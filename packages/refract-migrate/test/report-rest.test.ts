@@ -618,7 +618,7 @@ describe("4. every fixture: the unmigrated items it keeps, and why", () => {
     "config/scope-object-parent.config.ts": ["extends"],
   };
   /** Snapshots and case lists of the tests (0.1's own printed output, rule tables): data a test reads, not inputs of migrate. */
-  const DATA = ["children-0.1.json", "children-cases.json", "components.axes.json", "golden-0.1.json", "layout-0.1.json", "layout-keys.json", "utilities-golden-rules-0.1.json", "media-0.1.json", "winners-0.1.json", "winners-cases.json"];
+  const DATA = ["children-0.1.json", "children-cases.json", "components.axes.json", "golden-0.1.json", "layout-0.1.json", "layout-keys.json", "utilities-golden-rules-0.1.json", "utilities-cases-0.1.json", "media-0.1.json", "winners-0.1.json", "winners-cases.json"];
   const THEMES = readdirSync(FIX).filter((f) => /\.(json|cjs)$/.test(f) && !DATA.includes(f));
   const CONFIGS = readdirSync(join(FIX, "config")).filter((f) => f.endsWith(".config.ts") && f !== "media-unit.config.ts");
 
