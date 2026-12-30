@@ -1,12 +1,13 @@
 // What an island prints, as data (ADR 0003 decision 7, "Brand islands"; Q207; plan M1.T4.S8): the tokens the island's root block re-declares, the mode blocks it copies and its depth. An island is a brand call with its own graph:
 // it is compared with the theme here, once, so a printer reads `ThemeModel.scope` and decides nothing. No format is known here: "the text differs" is judged on what a printer is told to print (`print`, the derivation, the value), not on CSS.
 import { BRAND_MODE } from "../model/brand-name.js";
+import { rangePx } from "../model/range-px.js";
 import type { Context, Computed, ScopeCopy, ScopeInfo, ThemeModel, Token } from "../model/types.js";
 import type { Core, ValueEntry } from "../output/adapter.js";
 
 type Mode = string | boolean;
 type Combo = Readonly<Record<string, Mode>>;
-type At = (path: string, modes?: Combo) => Computed | undefined;
+type At = (path: string, modes?: Combo, width?: number) => Computed | undefined;
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** A token as written: its value and its tables. Equal text-wise when these are equal (an alias to another target, a seed, a table cell, a derivation's arguments all show here). */
@@ -73,7 +74,9 @@ export function islandScope(core: Core, input: IslandInput): ScopeInfo {
   const parentOf = new Map(parent.model.tokens.map((t) => [t.path, t] as const));
   const writtenOf = new Map(input.parentWritten.map((t) => [t.path, t] as const));
   const modes = (t: Token | undefined): string[] => (t?.vary ?? []).filter((m) => m !== BRAND_MODE);
-  // 1. changed: the island's own value or tables differ from the theme's, or its value differs under some combination of the modes either side varies by
+  // every width a value of either side starts or ends at: a token can read a changed one at a width only
+  const edges = [...new Set([parent, island].flatMap(({ model }) => model.tokens.flatMap((t) => t.overrides.flatMap((o) => (o.condition.at && rangePx(o.condition.at, model.context)) ?? []))))].filter((px) => px < Infinity);
+  // 1. changed: the island's own value or tables differ from the theme's, or its value differs under some combination of the modes either side varies by, at some width
   const set = new Set<string>();
   for (const t of island.model.tokens) {
     const p = parentOf.get(t.path);
@@ -83,7 +86,8 @@ export function islandScope(core: Core, input: IslandInput): ScopeInfo {
       continue;
     }
     const names = [...new Set([...modes(t), ...modes(p)])];
-    if (combosOf(island.model.context, names).some((c) => !same(island.at(t.path, c), parent.at(t.path, { ...c, [BRAND_MODE]: input.resets?.value ?? "default" })))) set.add(t.path);
+    const differs = (c: Combo, width?: number): boolean => !same(island.at(t.path, c, width), parent.at(t.path, { ...c, [BRAND_MODE]: input.resets?.value ?? "default" }, width));
+    if (combosOf(island.model.context, names).some((c) => [undefined, ...edges].some((px) => differs(c, px)))) set.add(t.path);
   }
   // 1b. an island inside another prints what that one prints (Q808), and every token a brand-mode brand changes (Q809), at its own value
   const inIsland = new Set(island.model.tokens.map((t) => t.path));

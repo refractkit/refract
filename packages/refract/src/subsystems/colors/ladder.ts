@@ -12,6 +12,9 @@ import { oklchText } from "../../core/colour/text.js";
 import { LADDER_TABLE_SOURCE, TAPER } from "../../core/colour/ladder-table.js";
 import { BASE_KINDS } from "../../core/kinds.js";
 import { message } from "../../core/messages/index.js";
+import { pickOverride } from "../../core/model/pick-override.js";
+import type { AtWidth } from "../../core/model/pick-override.js";
+import { rangePx } from "../../core/model/range-px.js";
 import type { Expr, Override, Token } from "../../core/model/types.js";
 import type { FnValue, GeneratorSeed, HookContext } from "../../core/subsystem.js";
 
@@ -316,20 +319,24 @@ const overLadder = (base: Record<string, unknown>, over: Record<string, unknown>
 const labelsOf = (d: Record<string, unknown>): number[] =>
   [...new Set([...(Array.isArray(d["labels"]) ? (d["labels"] as number[]) : LADDER_LABELS), ...(isPlain(d["at"]) ? Object.keys(d["at"]).map(Number) : [])])].sort((a, b) => a - b);
 
+/** Where a seed is read: an entry's condition, or a combination of the modes (`false`: an on/off mode that is off, which no condition names). */
+type Holds = Omit<Override["condition"], "mode"> & { readonly mode?: Readonly<Record<string, string | boolean>> };
 /** The value of a seed's operand for the evaluator: a number or length literal as it is, anything else as the colour it holds. */
-function operandValue(e: Expr, from: GeneratorSeed, depth: number, cell?: Override["condition"]): FnValue | undefined {
+function operandValue(e: Expr, from: GeneratorSeed, depth: number, cell?: Holds, width?: AtWidth): FnValue | undefined {
   if (e.kind === "literal" && e.value.kind !== "color") {
     const v = e.value as { kind: string; value: unknown; unit?: string };
     return { kind: v.kind, value: v.value, ...(v.unit !== undefined && { unit: v.unit }) };
   }
-  const c = seedColour(e, from, depth + 1, cell);
+  const c = seedColour(e, from, depth + 1, cell, width);
   return c ? { kind: "color", value: c } : undefined;
 }
 /**
  * A token's value under a cell (an override's condition), picked as the evaluator picks: under a mode-only cell, the mode entry with the most keys whose modes all hold there (a width or
- * container entry is not a mode value), else the token's own value; under a width or container cell, the entry written for that exact condition, else as for its modes.
+ * container entry is not a mode value), else the token's own value; under a width or container cell, the entry written for that exact condition, else as for its modes. With `at`, the entry
+ * that applies at that width under the cell's modes.
  */
-function cellValue(t: { value: Expr; overrides: readonly Override[] }, cell: Override["condition"] | undefined): Expr {
+function cellValue(t: { value: Expr; overrides: readonly Override[] }, cell: Holds | undefined, at?: AtWidth): Expr {
+  if (at !== undefined) return pickOverride(t, (m) => cell?.mode?.[m], at).override?.value ?? t.value;
   if (cell === undefined) return t.value;
   if (cell.at !== undefined || cell.container !== undefined) {
     const key = JSON.stringify(cell);
@@ -352,18 +359,18 @@ function cellValue(t: { value: Expr; overrides: readonly Override[] }, cell: Ove
  * The mapped colour a seed expression holds: a colour literal, a reference followed down to one (the token's own value; its mode values are cells, below), or a derivation
  * (`adjust`, `shift`, `alpha` of a seed, a ref to a generated step) evaluated by the one evaluator over the values of the tokens it reads.
  */
-export function seedColour(e: Expr, from: GeneratorSeed, depth = 0, cell?: Override["condition"]): ColourValue | undefined {
+export function seedColour(e: Expr, from: GeneratorSeed, depth = 0, cell?: Holds, width?: AtWidth): ColourValue | undefined {
   if (depth > 16) return undefined;
   if (e.kind === "ref") {
     const t = from.lookup?.(e.path);
-    return t ? seedColour(cellValue(t, cell), from, depth + 1, cell) : undefined;
+    return t ? seedColour(cellValue(t, cell, width), from, depth + 1, cell, width) : undefined;
   }
   if (e.kind === "derive") {
     const values: Record<string, FnValue> = {};
     const reads = (x: Expr): void => {
       if (x.kind === "ref") {
         const t = from.lookup?.(x.path);
-        const v = t && operandValue(cellValue(t, cell), from, depth + 1, cell);
+        const v = t && operandValue(cellValue(t, cell, width), from, depth + 1, cell, width);
         if (v) values[x.path] = v;
       } else if (x.kind === "derive") x.args.forEach(reads);
     };
@@ -419,12 +426,68 @@ export function ladderAnchorFor(settings: unknown, seedText: string): Record<str
   return anchor === undefined ? undefined : { anchor };
 }
 
+/** A cell worked out: its settings, where they are written and what the curve reads of the seed there; `skip` when it has no colour. */
+interface LadderCell {
+  readonly o: { readonly condition: Override["condition"]; readonly source: string };
+  readonly d: Record<string, unknown>;
+  readonly source: string;
+  readonly place: StepPlace;
+  readonly skip: boolean;
+  /** The cell that would apply here without this one. */
+  readonly was?: Omit<LadderCell, "o">;
+}
 /** One place a ladder's steps hold besides the token's own: a mode value of the token, or of the token its seed refers to. */
 interface InCell {
   readonly o: { readonly condition: Override["condition"]; readonly value: Expr; readonly source: string };
   readonly u?: { readonly data: unknown; readonly source: string };
   /** A cell of the token this one's seed reads, not written here: `ladder` when that token is a ladder (it says its own far-seed), `plain` otherwise. */
   readonly inherited?: "ladder" | "plain";
+}
+
+/**
+ * The ladder's cells hold one lightness of the seed each, and the seed's colour can change where no cell does: at a width or in a mode of a token that a cell's value (or a seed made by a function) reads. Every combination
+ * of the modes and width ranges of the tokens read is checked against the cell that applies there (`pickOverride`), and one that has another lightness or other settings is a cell of its own.
+ */
+function missingCells(from: GeneratorSeed, context: HookContext, cells: readonly LadderCell[], base: Omit<LadderCell, "o">): LadderCell[] {
+  const read = [from.token as Pick<Token, "path" | "value" | "overrides">];
+  const follow = (e: Expr): void => {
+    if (e.kind === "derive") e.args.forEach(follow);
+    const t = e.kind === "ref" ? from.lookup?.(e.path) : undefined;
+    if (t && !read.some((x) => x.path === t.path)) read.push(t);
+  };
+  for (const t of read) [t.value, ...t.overrides.map((o) => o.value)].forEach(follow);
+  if (read.slice(1).every((t) => t.overrides.length === 0)) return [];
+  const conditions = read.flatMap((t) => t.overrides.map((o) => o.condition));
+  const range: AtWidth["range"] = (at) => rangePx(at, context);
+  const edges = [...new Set([0, ...conditions.flatMap((c) => (c.at && range(c.at)) ?? [])])].filter((x) => x < Infinity).sort((a, b) => a - b);
+  const name = (px: number): string => context.breakpoints.find((b) => b.px === px)?.name ?? `${px}px`;
+  const combos = [...new Set(conditions.flatMap((c) => Object.keys(c.mode ?? {})))].reduce<Record<string, string | boolean>[]>((list, m) => {
+    const info = context.modes[m];
+    return list.flatMap((c) => (info?.kind === "values" ? info.values : [false, true]).map((v) => ({ ...c, [m]: v })));
+  }, [{}]);
+  const conditioned = cells.filter((c) => !c.skip).map((cell) => ({ condition: cell.o.condition, cell }));
+  return combos.flatMap((mode) =>
+    edges.flatMap((px, i): LadderCell[] => {
+      const width: AtWidth = { px, range };
+      const own = pickOverride(from.token, (m) => mode[m], width).override;
+      const mine = cells.find((c) => c.o === own) ?? base;
+      const was = pickOverride({ overrides: conditioned }, (m) => mode[m], width).override?.cell ?? base;
+      const colour = seedColour(own?.value ?? from.token.value, from, 0, { mode }, width);
+      if (!colour || (was.d === mine.d && was.place.anchor === mine.place.anchor && Math.abs(colour.l * 100 - was.place.lightness!) < 1e-9)) return [];
+      const at = { ...(px > 0 && { min: name(px) }), ...(edges[i + 1] !== undefined && { max: name(edges[i + 1]!) }) };
+      const on = Object.fromEntries(Object.entries(mode).filter((e): e is [string, string | true] => e[1] !== false));
+      const condition = { ...(Object.keys(on).length > 0 && { mode: on }), ...(Object.keys(at).length > 0 && { at }) };
+      return [{ o: { condition, source: mine.source }, d: mine.d, source: mine.source, place: { ...mine.place, lightness: colour.l * 100 }, skip: false, was }];
+    }),
+  );
+}
+/** Whether leaving out the entry `b` would let `a` apply in its place: both can hold, and `b` wins where they do (`first`: `a` is written before `b`, which decides a tie). */
+function hides(a: Override["condition"], b: Override["condition"], range: AtWidth["range"], first: boolean): boolean {
+  const of = (c: Override["condition"]) => ({ keys: Object.keys(c.mode ?? {}).length, w: (c.at && range(c.at)) ?? ([0, Infinity] as const) });
+  const [x, y] = [of(a), of(b)];
+  if (Object.entries(a.mode ?? {}).some(([m, v]) => b.mode?.[m] !== undefined && b.mode[m] !== v) || Math.max(x.w[0], y.w[0]) >= Math.min(x.w[1], y.w[1])) return false;
+  const order = y.keys - x.keys || y.w[0] - x.w[0] || x.w[1] - y.w[1];
+  return order > 0 || (order === 0 && !first);
 }
 
 /**
@@ -444,8 +507,12 @@ export const expandLadder =
     const pinsOf = (d: Record<string, unknown>): Record<string, unknown> => (isPlain(d["at"]) ? d["at"] : {});
     /** The seed's colour for a cell, or undefined with the error said once (`table` reads it; `linear` does not). */
     const said = new Set<string>();
+    const px: AtWidth["range"] = (at) => rangePx(at, context);
+    const defaults = Object.fromEntries(Object.entries(context.modes).map(([m, info]) => [m, info.kind === "values" ? info.default : false]));
     const colourAt = (e: Expr, source: string, cell?: Override["condition"]): ColourValue | undefined => {
-      const c = seedColour(e, from, 0, cell);
+      // a width entry's value is read at the width's lower edge, the modes it does not name at their defaults
+      const edge = cell?.at && px(cell.at);
+      const c = edge ? seedColour(e, from, 0, { mode: { ...defaults, ...cell!.mode } }, { px: edge[0], range: px }) : seedColour(e, from, 0, cell);
       if (!c && !said.has(source)) {
         said.add(source);
         const ring = seedRing(seed, from);
@@ -528,7 +595,7 @@ export const expandLadder =
       }
       e = t.value;
     }
-    const cells = inCells.map(({ o, u, inherited }) => {
+    const cells = inCells.map(({ o, u, inherited }): LadderCell => {
       const source = u?.source ?? o.source;
       const entry = u ? ladderData(u.data) : {};
       if (u && "curve" in entry && ladderCurve(u.data) !== curve) report(u.source, `a mode entry cannot change the ladder's curve (${curve})`, "write the curve on the token");
@@ -547,16 +614,27 @@ export const expandLadder =
       if (curve === "table" && colour && k !== undefined && !member && inherited !== "ladder") farSeed(colour, k, inherited === undefined ? source : where, "note", "in this mode's entry (modes.<mode>.<value>.ladder)");
       return { o, d, source, place: placeOf(d, colour, k), skip: curve === "table" && !colour };
     });
+    const atBase = { d: base, source: where, place: ownPlace, skip: false };
+    // again until none is missing: a cell where an on/off mode is off can't name it, so it can take a place where the mode is on
+    for (let more = curve === "table" && own ? 3 : 0; more > 0; more--) {
+      const found = missingCells(from, context, cells, atBase);
+      cells.push(...found);
+      if (found.length === 0) break;
+    }
     const made: Token[] = [];
     for (const label of labels) {
       const value = stepOf(label, base, where, ownPlace);
       if (!value) continue;
-      const overrides: Override[] = [];
-      for (const c of cells) {
-        if (c.skip || !labelsOf(c.d).includes(label)) continue;
-        const e = stepOf(label, c.d, c.source, c.place);
-        if (e && JSON.stringify(e) !== JSON.stringify(value)) overrides.push({ condition: c.o.condition, value: e, source: c.source });
-      }
+      const text = JSON.stringify(value);
+      const at = (c: Omit<LadderCell, "o">): Expr | undefined => (c.skip || !labelsOf(c.d).includes(label) ? undefined : stepOf(label, c.d, c.source, c.place));
+      const all = cells.flatMap((c) => {
+        const e = at(c);
+        // a cell worked out for the seed's sake says nothing where the step is the one it would hide
+        return e && !(c.was && JSON.stringify(e) === JSON.stringify(at(c.was) ?? value)) ? [{ condition: c.o.condition, value: e, source: c.source }] : [];
+      });
+      // an entry equal to the base is left out, but where another one would apply in its place
+      const says = all.map((o) => JSON.stringify(o.value) !== text);
+      const overrides: Override[] = all.filter((o, i) => says[i] || all.some((x, j) => says[j] && hides(x.condition, o.condition, px, j < i)));
       made.push({ path: `${seed}.${label}`, kind: from.token.kind, value, overrides, source: where, rawPath: where });
     }
     return made;

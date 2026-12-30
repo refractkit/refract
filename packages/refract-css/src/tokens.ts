@@ -299,8 +299,8 @@ function mediaOf(model: ThemeModel, min: number | undefined, max: number | undef
  * The `@media` blocks of breakpoint values: one block per window (narrowest last, so it wins), the values sharing a window and a selector in one rule; `bind` wraps a block in a mode's media binding. The
  * caller says where the rules go (`selectorsOf`): a token's own come right after the root (before the bindings and the mode blocks, which have the same specificity and come later: a mode value holds at every width), a mode cell's own after every mode block.
  */
-function windowBlocks(out: Emit, list: readonly Window[], selectorsOf: (w: Window) => { sel: string; bind?: string }[]): string[] {
-  const groups = new Map<string, { bind?: string; media: string; rules: Map<string, string[]> }>();
+function windowBlocks(out: Emit, list: readonly Window[], selectorsOf: (w: Window) => { sel: string | readonly string[]; bind?: string }[]): string[] {
+  const groups = new Map<string, { bind?: string; media: string; rules: Map<string | readonly string[], string[]> }>();
   for (const w of [...list].sort((a, b) => a.lo - b.lo || b.hi - a.hi))
     for (const { sel, bind } of selectorsOf(w)) {
       const k = `${bind ?? ""}\0${w.media}`;
@@ -487,7 +487,10 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   const multi = (path: string): boolean => dependsOnSeveral(tokenOf.get(path)!);
   const single = [...plan].filter(([path, p]) => !multi(path) && p.windows.length > 0).map(([path, p]) => ({ t: tokenOf.get(path)!, p }));
   // each mode value's block holds one value for every width, over the root's breakpoint values: they are said again under its selector, the value's own or the token's
-  const inModes = single.flatMap(({ t, p }) => ordered.flatMap((m) => blockValues(m.info).flatMap((value) => (p.blocks.has(key(m.name, value)) ? windowsFor(t, p.windows, model, { [m.name]: value }) : []))));
+  const inValue = ({ t, p }: (typeof single)[number], m: ModeRef, value: Mode) => (p.blocks.has(key(m.name, value)) ? windowsFor(t, p.windows, model, { [m.name]: value }) : []);
+  const inModes = single.flatMap((x) => ordered.flatMap((m) => blockValues(m.info).flatMap((value) => inValue(x, m, value))));
+  /** A mode value's breakpoint values under another selector than its attribute's (a brand's own, the parts whose `sets` fixes it): right after that rule, so the attribute's block still wins on the same element. */
+  const windowsUnder = (sel: string | readonly string[], m: ModeRef, value: Mode): string[] => windowBlocks(out, ownFirst(single.flatMap((x) => inValue(x, m, value))), () => [{ sel }]);
   parts.push(...windowBlocks(out, single.flatMap(({ t, p }) => windowsFor(t, p.windows, model)), () => [{ sel: ":root" }]));
   // the bindings: a bound value's block again, inside its media query, on a root with no attribute of the mode (an attribute always beats a binding)
   for (const mode of ordered)
@@ -523,9 +526,9 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
         const own = typeof value === "string" ? mode.info.selectors[value] : undefined;
         const decls = valueDecls(mode, value);
         if (own === undefined || decls.length === 0) continue;
-        const text = rule(assertTokenSelector(own), decls, 1);
-        parts.push(text);
-        selectors.push({ brand: String(value), selector: own, bytes: new TextEncoder().encode(text).length });
+        const texts = [rule(assertTokenSelector(own), decls, 1), ...windowsUnder(own, mode, value)];
+        parts.push(...texts);
+        selectors.push({ brand: String(value), selector: own, bytes: new TextEncoder().encode(texts.join("")).length });
       }
     // the part `sets` rules: one rule per value on the selector list of every part that sets it, with the value's block declarations (toggle lines, colour scheme, padding), before the mode's blocks
     // the unconditioned rules first, then the conditioned ones, so a part's axis or within `sets` beats its own base `sets` (Q889; two conditioned `sets` that can both hold are core's error)
@@ -535,7 +538,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
         if (list.length === 0) continue;
         const decls = valueDecls(mode, value);
         if (decls.length === 0) continue;
-        parts.push(rule(list, decls, 1));
+        parts.push(rule(list, decls, 1), ...windowsUnder(list, mode, value));
         setsPrinted.push({ mode: mode.name, value, selectors: list });
       }
     for (const value of blockValues(mode.info)) {

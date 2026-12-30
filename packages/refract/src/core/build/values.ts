@@ -14,6 +14,7 @@ import { message } from "../messages/make.js";
 import type { Message } from "../messages/index.js";
 import { BRAND_MODE } from "../model/brand-name.js";
 import type { Cell, Computed, Context, Expr, Form, Override, Range, Read, Token } from "../model/types.js";
+import { pickOverride } from "../model/pick-override.js";
 import { rangePx } from "../model/range-px.js";
 
 /** One theme or brand: its full token set and its context. `scope` is "" for the theme and `brands.<name>` for a brand. */
@@ -90,25 +91,7 @@ interface Node {
   where: Map<string, Set<string>>;
 }
 
-/**
- * The entry that applies under a combination (the winner order of `Override`): the most mode keys among those whose modes all hold, then the narrower width; index -1 and no override is the base.
- * A width entry holds only when `width` is given (`px` in its range, min inclusive, max exclusive; `range` gives an `at` in px); a container entry never does (no container is in a token's context).
- */
-export function pickOverride(t: Token, at: (mode: string) => Mode | undefined, width?: { px: number; range: (at: Range) => readonly [number, number] | undefined }): { index: number; override?: Override } {
-  let best: { index: number; override?: Override } = { index: -1 };
-  let keys = -1, lo = 0, hi = Infinity;
-  t.overrides.forEach((o, index) => {
-    const c = o.condition;
-    const k = Object.entries(c.mode ?? {});
-    const r = c.at === undefined ? ([0, Infinity] as const) : width?.range(c.at);
-    if (c.container !== undefined || r === undefined || (c.at !== undefined && !(width!.px >= r[0] && width!.px < r[1])) || !k.every(([m, v]) => at(m) === v)) return;
-    if (k.length < keys || (k.length === keys && !(r[0] > lo || (r[0] === lo && r[1] < hi)))) return;
-    [keys, lo, hi] = [k.length, r[0], r[1]];
-    best = { index, override: o };
-  });
-  return best;
-}
-
+export { pickOverride };
 export { readerOf, registerValues, valueAt, valuesOf } from "./readers.js";
 
 /**

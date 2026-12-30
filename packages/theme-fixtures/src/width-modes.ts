@@ -45,6 +45,34 @@ export const FORMS_OF: Record<string, R> = {
     },
   },
   "a live scale with widths and no mode": { breakpoints: BP, layout: { spacing: { base: 10, live: true, scale: { sm: 0.5, lg: 2 }, at: { md: 12, lg: 14 } } }, typography: { fontSize: { base: 16, live: true, scale: "major-third", at: { md: 20 } } } },
+  "a ladder whose width or mode value reads a token with values of its own": {
+    modes: { ...T, ...D },
+    breakpoints: { sm: 500, ...BP },
+    colors: {
+      plain: "oklch(70% 0.1 100)",
+      grade: { base: "oklch(50% 0.15 250)", at: { md: "oklch(92% 0.08 100)", lg: "oklch(20% 0.2 140)" } },
+      early: { base: "oklch(50% 0.15 250)", at: { sm: "oklch(85% 0.1 20)" }, modes: { theme: { dark: { base: "oklch(30% 0.1 250)", at: { lg: "oklch(60% 0.1 90)" } } } } },
+      dense: { base: "oklch(45% 0.1 200)", modes: { density: { roomy: "oklch(55% 0.1 200)", compact: "oklch(80% 0.1 200)" } } },
+      a: { base: ref("colors.plain"), ladder: true, at: { md: ref("colors.grade") } },
+      b: { base: ref("colors.plain"), ladder: true, at: { md: ref("colors.early") } },
+      c: { base: ref("colors.plain"), ladder: true, modes: { density: { compact: ref("colors.grade") } } },
+      d: { base: ref("colors.plain"), ladder: true, modes: { theme: { dark: { base: ref("colors.dense"), ladder: { at: { 100: { l: 96 } } } } } } },
+      e: { base: ref("colors.dense"), ladder: true, at: { lg: ref("colors.early", { adjust: { c: 0.7 } }) } },
+      f: { base: ref("colors.a"), ladder: true, when: [{ if: { at: { max: "sm" } }, value: ref("colors.dense") }] },
+      g: { base: ref("colors.grade", { adjust: { c: 0.9 } }), ladder: true },
+      on: ref("colors.a.300", { alpha: 0.5 }),
+    },
+  },
+  "a ladder whose mode value reads a token with values of its own, beside a mode that is on or off": {
+    modes: { ...T, dense: [true] },
+    breakpoints: BP,
+    colors: {
+      grade: { base: "oklch(50% 0.15 250)", at: { md: "oklch(85% 0.1 100)" } },
+      a: { base: "oklch(60% 0.15 30)", ladder: true, modes: { theme: { dark: { base: ref("colors.grade"), modes: { dense: { true: "oklch(40% 0.1 300)" } } } }, dense: { true: "oklch(75% 0.1 200)" } } },
+      b: { base: ref("colors.a"), ladder: true, at: { lg: ref("colors.grade") } },
+    },
+  },
+  "a ladder whose mode value equals the base": { modes: D, breakpoints: BP, colors: { ink: { base: "oklch(50% 0.15 250)", ladder: true, at: { md: "oklch(80% 0.1 20)" }, modes: { density: { compact: "oklch(50% 0.15 250)" } } }, same: { base: "oklch(50% 0.15 250)", ladder: true, at: { md: "oklch(80% 0.1 20)", lg: "oklch(50% 0.1 90)" } } } },
   "a mode value that equals the base": {
     modes: D,
     breakpoints: BP,
@@ -91,6 +119,7 @@ export const BRANDS_OF: Record<string, Record<string, R>> = {
   "a value the build can't know, and a live one": { acme: { layout: { sizes: { v: 30 }, spacing: { base: 20 } } } },
   "two modes": { acme: { layout: { spacing: { base: 20 } } } },
   "a width whose value refers to a token that changes at a wider one": { acme: { layout: { sizes: { other: 3 } } }, zed: { layout: { sizes: { box: 30 } } }, high: { layout: { gutters: 18, spacing: 18 } } },
+  "a ladder whose width or mode value reads a token with values of its own": { acme: { colors: { grade: "oklch(40% 0.1 120)" } }, zed: { colors: { early: { at: { sm: "oklch(75% 0.1 300)" } } } } },
   "a mode value that equals the base": { acme: { layout: { sizes: { a: 30, b: { at: { lg: 40 } } } }, colors: { paper: "#0000cc" } }, zed: { layout: { sizes: { e: { base: 16, modes: { density: { compact: 16 } } } }, spacing: 20 } } },
   "a mode value that equals the base, two modes": { acme: { layout: { sizes: { a: 30, d: 16 } } } },
 };

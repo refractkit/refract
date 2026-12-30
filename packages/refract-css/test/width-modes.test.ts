@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Core, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
-import { BP, BRANDS_OF, FORMS_OF, ref } from "@theme-registry/theme-fixtures/width-modes";
+import { BRANDS_OF, FORMS_OF } from "@theme-registry/theme-fixtures/width-modes";
 import { css } from "../src/index.ts";
 import { agree, written } from "./brand-oracle.ts";
 import type { R } from "./brand-oracle.ts";
@@ -55,7 +55,7 @@ function atWidth(raw: R, px: number): R {
   return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, ["colors", "typography", "layout", "effects", "animation", "borders"].includes(k) ? go(v, k) : v]));
 }
 
-/** The anchor of a ladder is where the palette is defined, whatever its seed is at a width: each ladder of a theme written at a width is given the label its seed has without one (`anchorOf`). */
+/** The anchor of a ladder is where the palette is defined, whatever its seed is at a width: each ladder of a theme written at a width is given the label its seed has without one (`anchorOf`). The table's row for a near-grey seed is read there too and a flat theme can't say it: the seeds here have a chroma above 0.05. */
 function anchored(raw: R, anchorOf: (path: string) => number | undefined): R {
   const go = (v: unknown, path: string): unknown => {
     if (!isObj(v) || VALUE.some((k) => k in v)) return v;
@@ -104,9 +104,45 @@ function chainsOf(attrs: Record<string, string>, other: Record<string, string>):
   const over = Object.fromEntries(Object.entries(other).filter(([k]) => k in attrs)); // a section with an attribute the element lacks is another combination
   return [[attrs], [{}, attrs], [a, b], [b, a], [over, attrs]].map((c) => c.map((x) => ({ attrs: x })));
 }
+const kebab = (s: string): string => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+/** The parts that fix a mode, for every value of every mode: one with the value as its own `sets`, one with the default as its own and each value by its axis, one inside a part of the axis (`within`). */
+function partsFor(modes: R): R {
+  const out: R = {};
+  for (const [m, info] of Object.entries(modes)) {
+    if (info.attribute === undefined || m === "brand") continue;
+    const values = info.values.filter((v: unknown) => v !== false); // a part can fix an on/off mode to on only
+    for (const v of values) out[`own-${m}-${v}`] = { sets: { [m]: v } };
+    const each = (cond: (v: string) => R): R[] => values.map((v: unknown) => ({ if: cond(`v${v}`), sets: { [m]: v } }));
+    out[`by-${m}`] = { axes: { pick: values.map((v: unknown) => `v${v}`) }, parts: { root: { ...(info.default !== false && { sets: { [m]: info.default } }), when: each((pick) => ({ axis: { pick } })) }, inner: { when: each((pick) => ({ within: { part: "root", axis: { pick } } })) } } };
+  }
+  return out;
+}
+/** The trees in which parts fix the modes a combination has attributes for, each worth the combination's own attributes. */
+function partTrees(modes: R, attrs: Record<string, string>, other: Record<string, string>): El[][] {
+  const fixed = Object.entries(modes).flatMap(([m, info]) => (m !== "brand" && attrs[info.attribute] !== undefined ? [{ m, attribute: info.attribute as string, v: attrs[info.attribute]! }] : []));
+  if (fixed.length === 0 || fixed.some((f) => f.v === "false")) return [];
+  const own = (list: typeof fixed): string[] => list.map((f) => `df-own-${kebab(f.m)}-${f.v}`);
+  const over = Object.fromEntries(Object.entries(other).filter(([k]) => k in attrs));
+  const picks = Object.assign({}, ...fixed.map((f) => ({ [`data-df-by-${kebab(f.m)}-pick`]: `v${f.v}` }))) as Record<string, string>;
+  const by = { attrs: picks, classes: fixed.map((f) => `df-by-${kebab(f.m)}`) };
+  return [
+    [{ attrs: {} }, { attrs: {}, classes: own(fixed) }],
+    [{ attrs: over }, { attrs: {}, classes: own(fixed) }, { attrs: {} }],
+    // the attribute on the same element beats the part's value
+    [{ attrs: {} }, { attrs, classes: fixed.map((f) => `df-own-${kebab(f.m)}-${over[f.attribute]}`) }],
+    [{ attrs: over }, by],
+    [{ attrs: {} }, { ...by, classes: [...by.classes, ...fixed.map((f) => `df-own-${kebab(f.m)}-${over[f.attribute]}`)] }],
+    ...(fixed.length === 1 ? [[{ attrs: {} }, by, { attrs: over }, { attrs: {}, classes: [`df-by-${kebab(fixed[0]!.m)}-inner`] }]] : [
+      // one mode by a part, the rest by attributes: on one element, above it, below it
+      [{ attrs: {} }, { attrs: Object.fromEntries(fixed.slice(1).map((f) => [f.attribute, f.v])), classes: own(fixed.slice(0, 1)) }],
+      [{ attrs: Object.fromEntries(fixed.slice(1).map((f) => [f.attribute, f.v])) }, { attrs: {}, classes: own(fixed.slice(0, 1)) }],
+      [{ attrs: {}, classes: own(fixed.slice(0, 1)) }, { attrs: Object.fromEntries(fixed.slice(1).map((f) => [f.attribute, f.v])) }],
+    ]),
+  ];
+}
 const textOf = (core: Core, v: R | undefined): string | undefined => (v?.["kind"] === "color" ? core.spell(v["value"], "oklch") : v?.["kind"] === "length" ? `${+Number(v["value"]).toFixed(4)}${v["unit"]}` : v?.["kind"] === "number" ? String(v["value"]) : undefined);
 
-interface Found { seen: number; page: string[]; model: string[]; when: string[]; tokens: Set<string> }
+interface Found { seen: number; unseen: Set<string>; page: string[]; model: string[]; when: string[]; tokens: Set<string> }
 /** The value `core.values()` says for a combination at a width, read by its own rule: of the entries that hold, the one with the most modes, then the last; a mode's value without a width beats an entry that names fewer modes. Undefined where no width entry holds. */
 function saidAt(b: Built, path: string, values: Record<string, unknown>, width: number): R | undefined {
   const e = b.entries.get(path)!;
@@ -115,17 +151,40 @@ function saidAt(b: Built, path: string, values: Record<string, unknown>, width: 
   const best = e.when.filter((w) => w.condition.kind === "at" && (w.condition.min ?? 0) <= width && width < (w.condition.max ?? Infinity) && keys(w.combo) >= cell).reduce<R | undefined>((a, w) => (a === undefined || keys(w.combo) >= keys(a["combo"]) ? w : a), undefined);
   return best?.["value"] as R | undefined;
 }
+/** The px of a printed length: its units at a font size of 16px, `calc()`, `round()`, `pow()`, `min()`, `max()` and `clamp()` worked out; undefined for one with another unit. */
+function pxOf(text: string | undefined): number | undefined {
+  if (text === undefined || /%|[\d.](?!(?:px|r?em)\b)[a-z]/.test(text)) return undefined;
+  const js = text.replace(/([\d.]+)(px|r?em)\b/g, (_, n: string, u: string) => String(+n * (u === "px" ? 1 : 16))).replace(/\bcalc\(/g, "(");
+  const out = new Function("round", "pow", "min", "max", "clamp", `return ${js}`)((a: number, b: number) => Math.round(+(a / b).toFixed(6)) * b, Math.pow, Math.min, Math.max, (a: number, b: number, c: number) => Math.max(a, Math.min(b, c))) as number;
+  return +out.toFixed(3);
+}
+/**
+ * The themes a flat one can't be written for: at a width the base of a scale is a text (`2em`, `50%`, `clamp()`), which `scale` takes in an `at` and not in a `base`, or rounds in another unit. The page is compared with `core.valueAt` instead, in px. What that can't see: a value the
+ * model has wrong itself, the unit a value prints in, and the tokens listed here, which have no value in the model at some width (a step over such a text: the browser works it out).
+ */
+const BY_MODEL: Record<string, string[]> = {
+  "widths: texts under a scale": ["layout.spacing.sm", "layout.spacing.lg", "layout.sizes.half", "layout.sizes", "typography.fontSize.xs", "typography.fontSize.sm", "typography.fontSize.md", "typography.fontSize.lg", "typography.fontSize.xl", "typography.fontSize.2xl"],
+  "widths: a scale over a reference": ["layout.gutters.sm", "layout.gutters.lg"],
+  "widths: a scale over a product or a sum": ["typography.fontSize.xs", "typography.fontSize.sm", "typography.fontSize.md", "typography.fontSize.lg", "typography.fontSize.xl", "typography.fontSize.2xl"],
+};
 /** Where the page and the model (`core.valueAt`) differ from the theme written at the width. `brands`: a brand's name and the raw theme it stands for (the theme's own under `default`). */
-async function compare(theme: R, brands: Record<string, R> = {}, islands: R[] = []): Promise<Found> {
-  const page = await made(Object.keys(brands).length > 0 && islands.length === 0 ? { ...theme, brands } : theme, islands);
+async function compare(theme: R, brands: Record<string, R> = {}, islands: R[] = [], o: { selectors?: boolean; byModel?: boolean } = {}): Promise<Found> {
+  const plain = await made(theme);
+  const modes = (await loadModule(plain.files))["data"]["modes"] as R;
+  const withParts: R = { ...theme, components: { ...theme["components"], ...partsFor(modes) } };
+  const page =
+    islands.length > 0 ? await made(theme, islands)
+    : o.selectors === true ? await made(withParts, Object.entries(brands).map(([n, b]) => ({ name: n, theme: { format: 2, extends: withParts, ...b }, route: "mode", selector: `.is-${n}` })))
+    : await made(Object.keys(brands).length > 0 ? { ...withParts, brands } : withParts);
   const data = (await loadModule(page.files))["data"] as R;
-  const out: Found = { seen: 0, page: [], model: [], when: [], tokens: new Set() };
+  const out: Found = { seen: 0, unseen: new Set(), page: [], model: [], when: [], tokens: new Set() };
   const sides: [string | undefined, R][] = [[undefined, theme], ...Object.entries(brands).map(([n, b]): [string, R] => [n, written(theme, b) as R])];
+  /** An element in a brand: by its attribute, or by the selector the config gives it. */
+  const marked = (brand: string, el: El = { attrs: {} }): El => (o.selectors === true ? { ...el, classes: [...(el.classes ?? []), `is-${brand}`] } : { ...el, attrs: { ...el.attrs, "data-df-brand": brand } });
   const all = combosOf(data["modes"]);
   const other = all[all.length - 1]!.attrs;
   // the theme's own breakpoints: a width the sheet says nothing about is one it may have left out
   const widths = [0, ...page.model.context.breakpoints.flatMap((b) => [b.px - 1, b.px, b.px + 1])];
-  const plain = await made(theme);
   for (const [brand, raw] of sides) {
     const own = brand === undefined ? plain : await made(raw);
     // the label whose step is the seed itself; a brand that writes the seed keeps the theme's
@@ -135,26 +194,34 @@ async function compare(theme: R, brands: Record<string, R> = {}, islands: R[] = 
       return from.model.tokens.filter((t) => t.path.startsWith(`${path}.`)).map((t) => Number(t.path.slice(path.length + 1))).find((l) => Number.isFinite(l) && text(`${path}.${l}`) === text(path));
     };
     for (const width of widths) {
-      const want = await made(anchored(atWidth(raw, width), anchorOf));
-      for (const c of some(all, 40))
-        for (const [i, chain] of chainsOf(c.attrs, other).entries()) {
-          const within = brand === undefined ? [chain] : [chain.map((el, n) => (n === 0 ? { attrs: { ...el.attrs, "data-df-brand": brand } } : el)), [{ attrs: {} }, { attrs: { "data-df-brand": brand } }, ...chain], ...(i === 0 ? [[...chain, { attrs: { "data-df-brand": brand } }]] : [])];
+      const want = o.byModel === true ? undefined : await made(anchored(atWidth(raw, width), anchorOf));
+      for (const c of some(all, 40)) {
+        const wants = want === undefined ? undefined : resolve(want.sheet, [{ attrs: c.attrs }], { media: c.media });
+        for (const [i, chain] of [...chainsOf(c.attrs, other), ...(islands.length > 0 ? [] : partTrees(data["modes"], c.attrs, other))].entries()) {
+          const within = brand === undefined ? [chain] : [chain.map((el, n) => (n === 0 ? marked(brand, el) : el)), [{ attrs: {} }, marked(brand), ...chain], ...(i === 0 ? [[...chain, marked(brand)]] : [])];
           for (const [k, tree] of within.entries()) {
             const have = resolve(page.sheet, tree, { media: c.media, width });
-            const wants = resolve(want.sheet, chain, { media: c.media });
             for (const [p, t] of Object.entries(data["tokens"] as R)) {
               out.seen++;
+              const modes = { ...c.values, ...(Object.keys(brands).length > 0 && { brand: brand ?? "default" }) };
+              const said = page.core.valueAt(page.model, p, modes, { width }) as R | undefined;
+              if (wants === undefined) {
+                const [h, m] = [pxOf(have.get(t.variable)), said?.["kind"] === "number" ? +Number(said["value"]).toFixed(3) : pxOf(textOf(page.core, said))];
+                if (m === undefined) { if (textOf(page.core, said) === undefined) out.unseen.add(p); else if (have.get(t.variable) !== textOf(page.core, said)) out.page.push(`${p} (${brand ?? "the theme"}, ${c.name}, ${width}px, tree ${i}.${k}): ${have.get(t.variable)}, the model has ${textOf(page.core, said)}`); }
+                else if (h === undefined || Math.abs(h - m) > 0.01) out.page.push(`${p} (${brand ?? "the theme"}, ${c.name}, ${width}px, tree ${i}.${k}): ${have.get(t.variable)}, the model has ${m}px`);
+                continue;
+              }
               const [a, b] = [have.get(t.variable), wants.get(t.variable)];
               if (!agree(a, b)) { out.page.push(`${p} (${brand ?? "the theme"}, ${c.name}, ${width}px, tree ${i}.${k}): ${a}, wanted ${b}`); out.tokens.add(p); }
               if (i > 0 || k > 0 || islands.length > 0) continue;
-              const modes = { ...c.values, ...(Object.keys(brands).length > 0 && { brand: brand ?? "default" }) };
-              const [x, y] = [textOf(page.core, page.core.valueAt(page.model, p, modes, { width }) as R | undefined), textOf(want.core, want.core.valueAt(want.model, p, c.values) as R | undefined)];
+              const [x, y] = [textOf(page.core, said), textOf(want!.core, want!.core.valueAt(want!.model, p, c.values) as R | undefined)];
               if (!agree(x, y)) out.model.push(`${p} (${brand ?? "the theme"}, ${c.name}, ${width}px): ${x}, wanted ${y}`);
               const z = textOf(page.core, saidAt(page, p, modes, width));
               if (z !== undefined && !agree(z, y)) out.when.push(`${p} (${brand ?? "the theme"}, ${c.name}, ${width}px): ${z}, wanted ${y}`);
             }
           }
         }
+      }
     }
   }
   return out;
@@ -165,17 +232,10 @@ const load = async (url: string): Promise<R> => (await import(/* @vite-ignore */
 
 describe("every token has the value of its width, in every mode and with no attribute at all", () => {
   it.each(Object.keys({ ...FORMS_OF, ...WIDE }))("%s", { timeout: 120_000 }, async (name) => {
-    const f = await compare({ format: 2, ...({ ...FORMS_OF, ...WIDE })[name] });
+    const f = await compare({ format: 2, ...({ ...FORMS_OF, ...WIDE })[name] }, {}, [], { byModel: name in BY_MODEL });
     expect(f.seen).toBeGreaterThan(0);
+    expect([...f.unseen]).toEqual(BY_MODEL[name] ?? []);
     expect([f.page.length, f.page.slice(0, 4), f.model.slice(0, 4), f.when.slice(0, 4)]).toEqual([0, [], [], []]);
-  });
-  it("a ladder whose width entry refers to a token with widths of its own: the page has the model's value at each of them", async () => {
-    const b = await made({ format: 2, breakpoints: BP, colors: { plain: "oklch(70% 0.1 100)", grade: { base: "oklch(50% 0.15 250)", at: { md: "oklch(92% 0.01 20)", lg: "oklch(20% 0.2 140)" } }, over: { base: ref("colors.plain"), ladder: true, at: { md: ref("colors.grade") } } } });
-    for (const width of [767, 768, 1023, 1024])
-      for (const label of [100, 400, 700, 950]) {
-        const page = resolve(b.sheet, [{ attrs: {} }], { media: [], width }).get(`--df-color-over-${label}`);
-        expect(agree(page, textOf(b.core, b.core.valueAt(b.model, `colors.over.${label}`, {}, { width }) as R | undefined)), `${label} at ${width}: ${page}`).toBe(true);
-      }
   });
   it.each(["the worked example", "the starter theme"])("%s", { timeout: 120_000 }, async (name) => {
     const theme = name === "the starter theme" ? (await load(new URL("../../refract-starter/src/index.ts", import.meta.url).href))["starter"] : (await load(pathToFileURL(golden("theme", "theme.ts")).href))["default"];
@@ -189,13 +249,17 @@ describe("in a theme with brands: at the default brand, in a brand, in a section
   // a pair in a brand replaces the dark entry's value: written out, as `written` keeps the entry
   brands["widths: colours"] = { ...brands["widths: colours"]!, acme: { colors: { tint: "#22aa55", pair: { base: "#331111", modes: { theme: { dark: { base: "#ffeeee" } } } } } } };
   it.each(Object.keys(brands))("%s", { timeout: 240_000 }, async (name) => {
-    const f = await compare({ format: 2, ...all[name] }, brands[name]);
+    const f = await compare({ format: 2, ...all[name] }, brands[name], [], { byModel: name in BY_MODEL });
+    expect([...f.unseen]).toEqual(BY_MODEL[name] ?? []);
     expect([f.page.length, f.page.slice(0, 4), f.model.slice(0, 4), f.when.slice(0, 4)]).toEqual([0, [], [], []]);
+  });
+  it.each(Object.keys(BRANDS_OF))("by a selector of the config: %s", { timeout: 240_000 }, async (name) => {
+    const f = await compare({ format: 2, ...FORMS_OF[name] }, BRANDS_OF[name]!, [], { selectors: true });
+    expect([f.page.length, f.page.slice(0, 4)]).toEqual([0, []]);
   });
   it.each(Object.keys(BRANDS_OF))("as islands: %s", { timeout: 240_000 }, async (name) => {
     const theme: R = { format: 2, ...FORMS_OF[name] };
-    // an island that changes only a token another one reads at a width does not count the reader as changed (core's `islandScope` compares the values without a width): `zed` of this theme is left out
-    const brands = Object.fromEntries(Object.entries(BRANDS_OF[name]!).filter(([n]) => name !== "a width whose value refers to a token that changes at a wider one" || n !== "zed"));
+    const brands = BRANDS_OF[name]!;
     const f = await compare(theme, brands, Object.entries(brands).map(([n, b]) => ({ name: n, theme: { format: 2, extends: theme, ...b }, route: "island" })));
     expect([f.page.length, f.page.slice(0, 4)]).toEqual([0, []]);
   });
