@@ -31,7 +31,7 @@ export const alike = (a: string | undefined, b: string | undefined): boolean => 
 };
 
 export interface Compared { seen: number; wrong: string[]; theme: R }
-/** Two calls on one random theme: for the page or a selector, and for a brand where the theme has one. */
+/** The calls on one random theme: for the page or a selector, and for each brand. */
 export async function compareRandom(seed: number): Promise<Compared> {
   const { theme, modes } = randomTheme(seed);
   const { chance, pick, next } = randomOf(seed ^ 0x5bd1e995);
@@ -41,13 +41,16 @@ export async function compareRandom(seed: number): Promise<Compared> {
   const out: Compared = { seen: 0, wrong: [], theme };
   const bps = theme["breakpoints"] as Record<string, number>;
   const brands = Object.keys((theme["brands"] ?? {}) as R);
-  for (const brand of [undefined, ...(brands[0] === undefined ? [] : [pick(brands)])]) {
-    const selector = chance(0.25) && brands.length === 0 ? ".card" : undefined;
+  const first = brands[0] === undefined ? undefined : pick(brands);
+  for (const brand of [undefined, ...(first === undefined ? [] : [first, ...brands.filter((b) => b !== first)])]) {
+    const selector = chance(0.25) ? ".card" : undefined;
     const own = brand === undefined ? {} : (data["brands"][brand] as R);
     const seedsOf: R = { ...data["seeds"], ...(own["seeds"] as R | undefined) };
     const names = Object.keys(seedsOf);
     let seeds: R = {}, child: R = {};
     const chosen = new Set(Array.from({ length: 1 + Math.floor(next() * 3) }, () => pick(names)));
+    // with brands now and then every seed, so what a brand writes over a reference is worked out again
+    if (brands.length > 0 && (seed + brands.indexOf(brand!)) % 3 === 0) for (const k of names) chosen.add(k);
     for (const k of chosen) {
       const s = seedsOf[k] as R, path = k.replace(/\.base$/, "");
       const make = (): unknown => (k.endsWith(".ratio") ? pick([1.3, 1.5]) : s["unit"] === undefined ? `oklch(${pick([35, 52, 66, 78, 90])}% ${pick([0.1, 0.1, 0.03, 0])} ${pick([60, 200, 330])})` : k.includes("duration") ? pick([140, 260]) : pick([7, 13, 19, 27]));
@@ -77,14 +80,17 @@ export async function compareRandom(seed: number): Promise<Compared> {
       const [x, y] = [Object.fromEntries(e.slice(0, 1)), Object.fromEntries(e.slice(1))];
       const el = (attrs: Record<string, string> = {}, ...classes: string[]): El => ({ attrs, ...(classes.length > 0 && { classes }) });
       const fixed = theme["components"] === undefined || e.length < Object.keys(modes).length || Object.values(c.attrs).includes("false") ? undefined : Object.keys(modes).map((m) => `df-own-${m}-${c.attrs[data["modes"][m].attribute]}`);
-      const sets = fixed === undefined ? [] : [[el(), el({}, ...fixed)], [el(other), el({}, ...fixed), el()]];
+      // the parts alone, and on an element with an attribute, which wins
+      const sets = fixed === undefined ? [] : [[el(), el({}, ...fixed)], [el(other), el({}, ...fixed), el()], [el(), el(other, ...fixed)], [el(), el(list[0]!.attrs, ...fixed)]];
       const chains: El[][] =
-        selector !== undefined ? [[el(), el(c.attrs, "card")], [el(c.attrs), el({}, "card")], [el(), el({}, "card"), el(c.attrs)]]
+        // (an element the selector matches inside a brand takes the seed over the brand's own: no child theme says that)
+        selector !== undefined && brands.length > 0 ? trees(brand ?? first!, brands.filter((b) => b !== (brand ?? first)).slice(0, 1), c.attrs).map((t) => [el(), el({}, "card"), ...t.chain])
+        : selector !== undefined ? [[el(), el(c.attrs, "card")], [el(c.attrs), el({}, "card")], [el(), el({}, "card"), el(c.attrs)]]
         : brands.length > 0 ? [...trees(brand ?? pick(brands), brands.filter((b) => b !== brand).slice(0, 1), c.attrs).map((t) => t.chain), ...sets.flatMap((s) => [s, [{ attrs: { "data-df-brand": brand ?? brands[0]! } }, ...s]])]
         : [[el(c.attrs)], [el(), el(c.attrs)], [el(), el(x), el(y)], [el(), el(y), el(x)], [el(), el(other), el(c.attrs)], ...sets];
       for (const width of [0, 768, 1024])
         for (const [i, chain] of chains.entries()) {
-          if (brands.length > 0 && (i + seed + width) % 3 !== 0) continue;
+          if (brands.length > 0 && !chain.some((x) => x.classes?.[0]?.startsWith("df-own")) && (i + seed + width) % 3 !== 0) continue;
           const env = { media: c.media, width };
           const [g, w] = [resolve(after, chain, env), resolve(wanted, chain, env)];
           for (const [p, t] of Object.entries(data["tokens"] as R)) {

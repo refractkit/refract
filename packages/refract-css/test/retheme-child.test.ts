@@ -10,7 +10,7 @@ import { agree, combos, trees, written } from "./brand-oracle.ts";
 import type { R } from "./brand-oracle.ts";
 import { parseSheets, resolve, widthsOf } from "./cascade.ts";
 import type { El } from "./cascade.ts";
-import { childOf } from "./child-of.ts";
+import { childOf, isForm } from "./child-of.ts";
 import type { Pair } from "./child-of.ts";
 import { loadModule } from "./load-module.ts";
 import { BRANDS, FIXTURES } from "./retheme-fixtures.ts";
@@ -51,7 +51,11 @@ interface Move {
   seeds: R;
   /** The child's raw values, in each order its mode tables may nest. */
   child: R[];
+  /** The child has a value for a mode where the theme has none. */
+  adds?: boolean;
 }
+/** How many values for a mode a form writes, nested ones too (an entry with settings alone is none). */
+const cellsIn = (form: R | undefined): number => (typeof form !== "object" ? 0 : Object.values((form["modes"] ?? {}) as R).flatMap((t) => Object.values(t as R)).reduce<number>((n, e) => n + (isForm(e) && !("base" in e) ? 0 : 1) + cellsIn(e as R), 0));
 /** A new value of a seed by its kind: `[one, another]`. */
 function valuesFor(k: string, s: R): [unknown, unknown] {
   const n = (s["px"] ?? s["value"]) as number | string;
@@ -68,14 +72,15 @@ function movesOf(data: R, view: R = data, colours?: [string, string], theme: R =
   const bps = (theme["breakpoints"] ?? {}) as Record<string, number>;
   const all: Move = { name: "all the seeds together", seeds: {}, child: [{}, {}] };
   for (const [k, s] of Object.entries(view["seeds"] as R)) {
+    if (s["value"] === "none") continue; // a shadow has no other text
     const token = data["tokens"][s["token"]] as R | undefined;
     const dep = Object.keys(data["modes"]).filter((m) => (token?.["dep"] as string[] | undefined)?.includes(m));
     const valuesOf = (m: string): (string | boolean)[] => data["modes"][m].values.filter((x: unknown) => x !== data["modes"][m].default);
     const cells = (list: string[], v: unknown, side: (m: string, x: unknown, value: unknown) => unknown, raw: R | undefined): unknown =>
       list.length === 0 ? v : { base: v, modes: Object.fromEntries(list.map((m, i) => [m, Object.fromEntries(data["modes"][m].values.filter((x: unknown) => (raw?.["modes"]?.[m] === undefined ? x !== data["modes"][m].default : String(x) in raw["modes"][m])).map((x: unknown) => [String(x), cells(list.slice(i + 1), side(m, v, x), side, raw?.["modes"]?.[m]?.[String(x)])]))])) };
     const raw = k.replace(/\.base$/, "").split(".").reduce<R | undefined>((o, x) => o?.[x], theme);
-    // a token with width values: written from the raw theme, as a mode may have a value at a width only
-    const wide = view === data && /"(?:at|when)":/.test(JSON.stringify(raw) ?? "") && !JSON.stringify(raw).includes("[\"") && !k.endsWith(".ratio");
+    // a token with width values: written from the raw theme, as a mode may have a value at a width only; with brands too, as a value for a mode the theme has none for would win over a brand's
+    const wide = view === data && raw !== undefined && (theme["brands"] !== undefined || /"(?:at|when)":/.test(JSON.stringify(raw) ?? "")) && !JSON.stringify(raw).includes("[\"") && !k.endsWith(".ratio");
     const child = (v: unknown, side: (m: string, x: unknown, value: unknown) => unknown, pair?: Pair): R[] => wide ? [nest(k.replace(/\.base$/, ""), childOf(raw, v, bps, pair))] : [dep, [...dep].reverse()].map((list) => nest(list.length > 0 ? k.replace(/\.base$/, "") : k, cells(list, v, side, raw)));
     const [a, b] = colours ?? valuesFor(k, s as R);
     const one: Move = { name: k, seeds: nest(k, a), child: child(a, (_, x) => x) };
@@ -83,7 +88,10 @@ function movesOf(data: R, view: R = data, colours?: [string, string], theme: R =
     all.seeds = merge(all.seeds, one.seeds);
     all.child = all.child.map((c, i) => merge(c, one.child[i] ?? one.child[0]!));
     const main = token?.["dep"]?.[0] as string | undefined;
-    if (main !== undefined && valuesOf(main).length === 1) out.push({ name: `${k}, a pair`, seeds: nest(k, [a, b]), child: child(a, (m, x, value) => (m === main && value !== data["modes"][m].default ? b : x), { mode: main, other: String(valuesOf(main)[0]), value: b }) });
+    if (main !== undefined && valuesOf(main).length === 1) {
+      const pair = child(a, (m, x, value) => (m === main && value !== data["modes"][m].default ? b : x), { mode: main, other: String(valuesOf(main)[0]), value: b });
+      out.push({ name: `${k}, a pair`, seeds: nest(k, [a, b]), child: pair, adds: wide && cellsIn(k.replace(/\.base$/, "").split(".").reduce<R | undefined>((o, x) => o?.[x], pair[0])) > cellsIn(raw) });
+    }
   }
   return out.length > 1 && view === data ? [...out, all] : out;
 }
@@ -180,11 +188,11 @@ describe("in a theme with brands: the brand's call is the theme with the seed in
     const data = mod["data"] as R;
     const names = Object.keys(data["brands"]);
     const chains = (brand: string) => (attrs: Record<string, string>): El[][] => trees(brand, names.filter((b) => b !== brand).slice(0, 1), attrs).map((t) => t.chain);
-    for (const brand of [undefined, names[0]!]) {
+    for (const brand of [undefined, ...names]) {
       const view: R = brand === undefined ? data : { ...data, seeds: { ...data["seeds"], ...data["brands"][brand].seeds } };
       for (const m of movesOf(data, view, undefined, theme)) {
-        // a seed the brand writes itself keeps the brand's value on the page's call, in every mode the theme has no value of its own for (the child here writes one for each)
-        if (brand === undefined && names.some((b) => (m.name.startsWith("all ") ? Object.keys(data["seeds"]) : [m.name]).some((k) => ownSeed(data, b, k)))) continue;
+        // the second value of a pair where the theme writes no value and a brand writes the token: whose holds there no child theme says
+        if (brand === undefined && m.adds === true && names.some((b) => ownSeed(data, b, m.name))) continue;
         const child = await childFiles(m.child.map((raw) => (brand === undefined ? { format: 2, extends: theme, ...raw } : { ...theme, brands: { ...theme["brands"], [brand]: written(theme["brands"][brand], raw) } })));
         const patch = mod["retheme"](m.seeds, brand === undefined ? undefined : { brand }).css as string;
         expect(wrong(data, files, patch, child, chains(brand ?? names[0]!), 3).slice(0, 4), `${m.name}, ${brand ?? "the page"}`).toEqual([]);

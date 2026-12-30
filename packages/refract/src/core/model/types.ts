@@ -839,7 +839,7 @@ export interface DerivationSeed {
 export interface DerivationCell {
   /** The island's name; absent on the theme's cell. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly scope?: string;
-  /** The modes the cell holds for, when the colour varies by mode. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  /** The modes the cell holds for, when the colour varies by mode. A mode value `""` means no mode has a value: the token's base, which no page shows and a ladder picks its anchor from. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly modes?: Readonly<Record<string, string | boolean>>;
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly chain: readonly string[];

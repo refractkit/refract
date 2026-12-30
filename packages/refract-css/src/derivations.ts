@@ -275,7 +275,8 @@ function brandsData(model: ThemeModel, core: Core, ctx: PrintContext, full: Bloc
       const r = b.resolved[path];
       const seed = t.seed === undefined ? undefined : keyOf.get(t.seed)!;
       const colour = tokenOf.get(path)!.kind === "color";
-      const follows = folds.has(path) && rootFolds.has(path) ? true : r !== undefined ? !isFixed(r) && !(seedTokens.has(path) && r.cells.some((c) => isFixed(c.own ?? r))) && ![...text.values(), ...rootText.values()].some((x) => LIVE.test(x)) : t.scale !== undefined && t.form !== "expression" ? true : seed !== undefined && !colour && cells.length === 1;
+      // (a value that is a seed in the brand only, at one width, is no seed of the data: its text says it)
+      const follows = folds.has(path) && rootFolds.has(path) ? true : seed !== undefined && !seedTokens.has(path) ? false : r !== undefined ? !isFixed(r) && !(seedTokens.has(path) && r.cells.some((c) => isFixed(c.own ?? r))) && ![...text.values(), ...rootText.values()].some((x) => LIVE.test(x)) : t.scale !== undefined && t.form !== "expression" ? true : seed !== undefined && !colour && cells.length === 1;
       // a colour made by functions in one mode only follows there
       const derivedAt = (k: string): boolean => [r, d.resolved[path]].every((x) => madeIn(x, k, model)) && [text, rootText].every((m) => /^oklch\([\d.]/.test(at(m, k)));
       const own = new Map(cells.map((k) => [k, !seedTokens.has(path) || (k !== "" && !text.has(k)) ? at(text, k) : written(path, at(text, k), at(rootText, k), k === "" ? defaults : Object.fromEntries([JSON.parse(k) as [string, string | boolean]]))] as const));
@@ -429,8 +430,9 @@ function dataOf(model: ThemeModel, core: Core, ctx: PrintContext, block: Block, 
       toggles: (info.kind === "values" ? [...info.values] : [true, false]).map((w) => [w, core.toggleName(m, w === true ? "on" : w === false ? "off" : w, { prefix })]),
       // the selector of each value's block, as the sheet writes it (a copy of a mode block under a selector is this one under it)
       selectors: (info.kind === "values" ? [...info.values] : [false, true]).map((w) => [w, modeSelector(core, prefix, m, w)]),
-      // the selectors of the parts that fix a value (`sets`, ADR 0003 decision 6), the rule's list: a copy of the rule under another selector is this one under it
-      ...(block.sets.some((x) => x.mode === m) && { sets: block.sets.filter((x) => x.mode === m).map((x) => [x.value, x.selectors]) }),
+      // the selectors of the parts that fix a value (`sets`, ADR 0003 decision 6), the rule's list: a copy of the rule under another selector is this one under it;
+      // with brands not on an element with the mode's attribute, which wins there: a brand's call leaves out a block that is the page's own, so its copy of the part's rule would beat the page's block for the attribute
+      ...(block.sets.some((x) => x.mode === m) && { sets: block.sets.filter((x) => x.mode === m).map((x) => [x.value, generated.size > 0 ? x.selectors.map((one) => `${one}:not([${core.modeAttributeName(m, { prefix })}])`) : x.selectors]) }),
       ...(info.kind === "values" && info.bind !== undefined && { bind: Object.fromEntries(Object.entries(info.bind).map(([v, b]) => [v, `(${b.feature}: ${b.value})`])) }),
     };
   }
@@ -552,6 +554,7 @@ const DATA_TYPES = (brands: boolean, widths: boolean): readonly string[] => [
   "  | (ResolvedBase & { fn: string; args: unknown[] })",
   '  | (ResolvedBase & { fn: "chain"; steps: Step[] });',
   "export interface Seed { token: string | null; value?: string | number; px?: number; unit?: string | null; min?: number; max?: number; live?: true }",
+  '/** `modeValue: ""`, as `""` for a mode in `modes` elsewhere: the value where no mode has one, the token\'s base. No page shows it; a ladder picks its anchor from it. */',
   'export interface Decl { text?: string; refs?: string[]; value?: string; mode?: string; modeValue?: string | boolean; bind?: true; scope?: string }',
   "/** `cells`: the text in each combination of modes, where a scale pins a step or a structured value holds worked-out colours ([text, the colour's key in `resolved`, text, …]). `off`: the sheet leaves this token out (tokens: used). retheme works it out and never writes it. */",
   'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; vary?: string[]; scale?: string; ' + (widths ? "kept?: { modes: Record<string, string | boolean> }[]; " : "") + 'cells?: { modes?: Record<string, string>; v?: string | string[] }[]; off?: true; brand?: true; decls: Decl[] }',

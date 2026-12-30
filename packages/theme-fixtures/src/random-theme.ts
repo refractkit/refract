@@ -75,16 +75,24 @@ export function randomTheme(seed: number): { theme: R; modes: Record<string, (st
   }
   // a brand writes values the theme does not have, so what it writes can be told from what it leaves
   if (chance(0.45)) {
+    const apart = randomOf(seed ^ 0x3c6ef372);
+    // a length that is a reference, with a value of its own at a breakpoint, which a brand may write over
+    const over = wide ? apart.pick([undefined, undefined, "s2", "spacing"]) : undefined;
+    const reference = { base: ref("layout.sizes.s0"), at: { md: apart.pick([10, 12]) } };
+    if (over === "s2") theme["layout"]["sizes"][over] = reference;
+    if (over === "spacing") theme["layout"][over] = { ...sp, ...reference };
     const names = chance(0.4) ? ["acme", "zed"] : ["acme"];
     theme["brands"] = Object.fromEntries(names.map((b, n) => {
       const writes: R[] = [];
       for (const [path, value] of [...sizes.map((s) => [`layout.sizes.${s}`, () => 31 + n] as const), ["layout.spacing", () => 33 + n] as const, ["typography.fontSize", () => 23 + n] as const, ...["c0", "c1", "l0", "l1"].map((c) => [`colors.${c}`, () => `oklch(${41 + n}% ${pick([0.11, 0.02])} 300)`] as const)]) {
-        if (!chance(0.3)) continue;
+        if (!chance(0.3) && path !== `layout.${over === "s2" ? "sizes.s2" : over}`) continue;
         const form = at(theme, path) as R;
         const entries = Object.entries((form["modes"] ?? {}) as R).flatMap(([m, t]) => Object.keys(t as R).map((v) => [m, v] as const));
         const [m, v] = entries.length > 0 ? pick(entries) : ["", ""];
         const other = form["live"] === true ? undefined : path.startsWith("colors.") ? ref("colors.night") : path.startsWith("layout.sizes.") ? undefined : ref("layout.sizes.s0");
-        writes.push(nest(path, pick([value(), value(), { base: value() }, ...(other === undefined || path.startsWith("typography") ? [] : [other]), ...(m === "" ? [] : [{ modes: { [m]: { [v]: value() } } }]), ...(wide ? [{ at: { md: value() } }] : [])])));
+        const made = pick([value(), value(), { base: value() }, ...(other === undefined || path.startsWith("typography") ? [] : [other]), ...(m === "" ? [] : [{ modes: { [m]: { [v]: value() } } }]), ...(wide ? [{ at: { md: value() } }] : [])]);
+        // (drawn apart, so the other themes stay the ones their seeds gave)
+        writes.push(nest(path, wide && apart.chance(0.5) ? { base: value(), at: { md: path === "layout.spacing" ? "1rem" : value() } } : made));
       }
       return [b, writes.reduce(merge, {})];
     }).filter(([, v]) => Object.keys(v as R).length > 0));

@@ -312,7 +312,7 @@ step the theme put it on, so `brand-700` stays the brand colour if it was. The s
 another step, and the shades around it differ. A ladder over another colour (`base: ref("colors.seed")`) has no colour of its own to
 keep: when that colour moves, the step nearest its lightness takes it, as in a child theme. An `anchor` the theme writes stays, and the
 shades around it are those of a grey when the new colour is one. A part that fixes a mode ([`sets`](../../theme/modes.md#parts-in-a-mode))
-shows the new values of that mode.
+shows the new values of that mode, unless the same element has the mode's attribute, which wins.
 
 ```ts
 import { retheme } from "@refract-theme/derivations";
@@ -331,7 +331,7 @@ export const tenant = retheme({ colors: { brand: "#e8590c" } }, { selector: ".te
 A [pair](../../start/glossary.md#rule-glossary-pair) is written as in the raw theme, `[default, other]`: the first value
 belongs to the mode's default value, the second to its other value (`[light, dark]` for `theme`). One value replaces
 both sides. The second also counts where the theme writes no value for the other mode; a value for a breakpoint that holds there
-stays as built. A number the build refuses for a token (an opacity of 3, a duration below 0) is an error here too.
+stays as built. Inside a brand that writes the token itself, the brand's value holds in that mode instead. A number the build refuses for a token (an opacity of 3, a duration below 0) is an error here too.
 
 <a id="rule-retheme-widths"></a>
 A value the theme writes for a [breakpoint](../../theme/breakpoints.md) (`at`, `when`) stays as built, as in a child theme that
@@ -343,7 +343,8 @@ error.
 <a id="rule-retheme-brand"></a>
 `brand` moves the seeds of one brand of the theme: on an element with the brand's attribute, and below it, each token
 reads what a build gives with the same seeds written in that brand. A seed you leave out keeps the brand's value. With a
-`selector` too, the rule holds only on and inside the elements it matches. A brand with its own file (an island) and a
+`selector` too, the rule holds only on and inside the elements it matches. With a `selector` and no `brand`, an element it matches
+inside a brand takes the new seed over the brand's own. A brand with its own file (an island) and a
 name the theme does not have are errors; for the default brand, leave `brand` out. [An example with its output](../../theme/brands.md#change-a-seed-inside-one-brand)
 is on the Brands page. Brands nested in one another are followed for two turns (`ocean` in `forest` in `ocean`), not deeper.
 

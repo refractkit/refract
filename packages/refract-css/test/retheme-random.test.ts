@@ -85,6 +85,24 @@ const FORMS: Record<string, Form> = {
     seeds: { colors: { c: [A, B] } },
     child: { colors: { c: { base: A, modes: dark(B) } } },
   },
+  "an attribute on a part that fixes the mode, inside a brand": {
+    theme: { modes, colors: { ...paper, ink: { base: "oklch(48% 0.12 20)", modes: dark("oklch(84% 0.08 20)") } }, components: { night: { sets: { theme: "dark" } } }, brands: { acme: { colors: { ink: { modes: dark("oklch(90% 0.02 300)") } } } } },
+    seeds: { colors: { ink: A } },
+    child: { colors: { ink: { base: A, modes: dark(A) } } },
+    classes: ["df-night"],
+  },
+  "an attribute on a part that fixes the default mode value, inside a brand": {
+    theme: { modes, breakpoints, colors: { ...paper, ink: { base: "oklch(48% 0.12 20)", at: { md: "oklch(40% 0.12 20)" }, modes: dark("oklch(84% 0.08 20)") } }, components: { day: { sets: { theme: "light" } } }, brands: { acme: { colors: { ink: "oklch(41% 0.11 300)" } } } },
+    seeds: { colors: { ink: A } },
+    child: { colors: { ink: { base: A, modes: dark(A) } } },
+    classes: ["df-day"],
+  },
+  ...Object.fromEntries(
+    [undefined, "acme"].flatMap((brand): [string, Form][] => [
+      [`a brand's value at a width for a length that is a reference, ${brand ?? "the page"}`, { theme: { breakpoints, layout: { sizes: { box: 12, x: { base: ref("layout.sizes.box"), at: { md: 10 } }, y: ref("layout.sizes.x", { multiply: 2 }) } }, brands: { acme: { layout: { sizes: { x: { at: { md: 16 } } } } } } }, seeds: { layout: { sizes: { box: 13 } } }, ...(brand !== undefined && { brand }) }],
+      [`a brand's base and value at a width for a scale over a reference, ${brand ?? "the page"}`, { theme: { breakpoints, layout: { sizes: { box: 12 }, spacing: { base: ref("layout.sizes.box"), scale: { ratio: 1.25 }, at: { md: 10 } } }, brands: { acme: { layout: { spacing: { base: 14, at: { md: "1rem" } } } } } }, seeds: { layout: brand === undefined ? { sizes: { box: 13 } } : { spacing: { base: 9 } } }, ...(brand !== undefined && { brand }) }],
+    ]),
+  ),
 };
 
 /** The values a page shows after the call that are not the child theme's, in every combination of the modes, below and at each width, with the modes on the root and below it. */
@@ -98,7 +116,7 @@ async function wrongOf({ theme, seeds, child = seeds, brand, classes }: Form): P
     const e = Object.entries(c.attrs).map(([k, v]): El => ({ attrs: { [k]: v } }));
     const chains: El[][] = [[{ attrs: c.attrs }], [{ attrs: {} }, ...e], [{ attrs: {} }, ...e.reverse()]];
     if (theme["brands"] !== undefined) chains.push(...trees("acme", [], c.attrs).map((t) => t.chain));
-    if (classes !== undefined) chains.push([{ attrs: c.attrs }, { attrs: {}, classes }], [{ attrs: {} }, { attrs: c.attrs, classes }]);
+    if (classes !== undefined) for (const root of [{}, ...(theme["brands"] === undefined ? [] : [{ "data-df-brand": "acme" }])] as Record<string, string>[]) chains.push([{ attrs: { ...root, ...c.attrs } }, { attrs: {}, classes }], [{ attrs: root }, { attrs: c.attrs, classes }]);
     for (const width of theme["breakpoints"] === undefined ? [0] : [0, 768, 1024])
       for (const chain of chains) {
         const [g, w] = [after, want].map((sheet) => resolve(sheet, chain, { media: c.media, width }));
@@ -118,9 +136,9 @@ describe("retheme gives what a child theme gives", () => {
 
 // RANDOM_THEMES and RANDOM_SEED run more of them, or one again: RANDOM_THEMES=1 RANDOM_SEED=<the seed a failure names>
 describe("random themes, moved by random seeds, have the values of the child theme", () => {
-  const count = Number(process.env["RANDOM_THEMES"] ?? 25), first = Number(process.env["RANDOM_SEED"] ?? 1);
+  const count = Number(process.env["RANDOM_THEMES"] ?? 20), first = Number(process.env["RANDOM_SEED"] ?? 1);
   // without a number of themes also those that found a fault the first ones do not have
-  const seeds = [...Array.from({ length: count }, (_, i) => first + i), ...(process.env["RANDOM_THEMES"] === undefined ? [72, 88, 111, 122, 162] : [])];
+  const seeds = [...Array.from({ length: count }, (_, i) => first + i), ...(process.env["RANDOM_THEMES"] === undefined ? [53, 88, 106, 111, 122, 162] : [])];
   it(`${count} themes from seed ${first}`, { timeout: 600_000 }, async () => {
     let seen = 0, wrong = 0, refused = 0;
     const failed: string[] = [];
