@@ -55,7 +55,7 @@ function follow(fix: string, name: string, theme: R, text: string): { theme: R; 
   const t = structuredClone(theme);
   let file = text;
   let cls = name;
-  const written = /^write "([^"]+)"$/.exec(fix);
+  const written = /^write "([^"]+)"(?:$|, .*: a spacing class)/.exec(fix);
   if (written !== null) {
     cls = written[1]!;
     file = text.split(name).join(cls);
@@ -131,9 +131,45 @@ describe("each fix, followed", () => {
     const over = async (name: string, utilities: unknown, own: R = {}): Promise<string[]> =>
       (await reported({ "src/A.tsx": `<p className="${name}" />`, "parent.json": JSON.stringify(themed(utilities)) }, { theme: { format: 2, extends: "./parent.json", ...own } })).flatMap((m) => m.names!.map((x) => `${x.name} = ${x.fix}`));
     expect(await over("x-hover:p-lg", true)).toEqual([`x-hover:p-lg = write utilities: { spacing: { states: ["hover"] } }`]);
-    expect(await over("x-active:bg-ink", true, { utilities: { keep: ["p-sm"] } })).toEqual([`x-active:bg-ink = write utilities: { colors: { states: ["hover", "focusVisible", "active"] } }`]);
+    expect(await over("x-active:bg-ink", true, { utilities: { keep: ["p-sm"] } })).toEqual([`x-active:bg-ink = write utilities.colors as { states: ["hover", "focusVisible", "active"] }`]);
     expect(await over("x-active:bg-ink", true, { utilities: { colors: { states: ["hover"] } } })).toEqual([`x-active:bg-ink = add "active" to utilities.colors.states`]);
-    expect(await over("x-text-ink", { colors: { include: { properties: ["bg"] } } })).toEqual([`x-text-ink = add "text" to utilities.colors.include.properties; the list is the parent theme's and yours replaces it, so write all of it`]);
+    expect(await over("x-text-ink", { colors: { include: { properties: ["bg"] } } })).toEqual([`x-text-ink = write utilities: { colors: { include: { properties: ["bg", "text"] } } }`]);
+  });
+  it("in a child theme: one fix for all a family misses, which keeps what the child has; followed, every name is a class", async () => {
+    const starter = { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] };
+    for (const [parent, own, names, fix] of [
+      [true, { colors: true, radii: true }, "x-hover:bg-ink x-active:bg-ink x-fill-ink", `write utilities.colors as { states: ["hover", "active"], include: null } in place of true`],
+      [true, { colors: { at: ["md"] }, radii: true }, "x-active:bg-ink x-dark:bg-ink x-md:bg-ink", `write utilities.colors as { states: ["hover", "focusVisible", "active"], at: ["md"], modes: ["dark"] }`],
+      [true, true, "x-active:bg-ink x-hover:p-sm", undefined],
+      [{ colors: { exclude: ["rare"], include: ["ink"] } }, { spacing: true }, "x-bg-rare x-bg-brand", `write utilities.colors as { include: { tokens: ["ink", "colors.rare", "colors.brand"] }, exclude: null }`],
+      [{ colors: { ...starter, modes: ["dark"] }, radii: true }, true, "x-dark:bg-ink", `write utilities: { spacing: true, radii: null } in place of utilities: true`],
+      [{ colors: { ...starter, modes: ["dark"] }, spacing: true }, true, "x-dark:bg-ink", "remove utilities: true, so the parent theme's holds"],
+      [{ colors: { states: ["hover"] } }, { colors: true, radii: true }, "x-hover:bg-ink", "remove utilities.colors: true, so the parent theme's holds"],
+    ] as [unknown, unknown, string, string | undefined][]) {
+      const files = { "src/A.tsx": `<p className="${names}" />`, "parent.json": JSON.stringify(themed(parent)) };
+      const child = (utilities: unknown): R => ({ format: 2, extends: "./parent.json", utilities });
+      const [m] = await reported(files, { theme: child(own) });
+      if (fix === undefined) {
+        expect(m!.names!.map((x) => x.fix)).toEqual([`write utilities: { colors: { states: ["hover", "focusVisible", "active"] } } in place of utilities: true`, `write utilities: { spacing: { states: ["hover"] } } in place of utilities: true`]);
+        continue;
+      }
+      expect([...new Set(m!.names!.map((x) => x.fix))]).toEqual([fix]);
+      const gone = fix.startsWith("remove");
+      const value = gone ? "undefined" : /(?:as|write utilities:) (\{.*\})(?: in place|$)/.exec(fix)![1]!;
+      const written = new Function(`return ${value}`)() as R;
+      const after = await run(files, { theme: child(/^(?:write|remove) utilities:/.test(fix) ? written : { ...(own as R), colors: written }) });
+      expect(after.r.messages.filter((x) => x.level !== "note"), fix).toEqual([]);
+      const sheet = readFileSync(join(after.dir, "refract", "theme.css"), "utf8");
+      for (const n of names.split(" ")) expect(sheet, n).toContain(`.${n.replace(/[^\w-]/g, "\\$&")}`);
+    }
+  });
+  it("a spacing class with no size: the sizes to write", async () => {
+    await followed("x-p", `write "x-p-sm", "x-p-md" or "x-p-lg": a spacing class names its size`);
+    expect(await fixes(`<p className="x-gap-x x--m x-md:p x-bg" />`)).toEqual([
+      `x--m = write "x--m-sm", "x--m-md" or "x--m-lg": a spacing class names its size`,
+      `x-gap-x = write "x-gap-x-sm", "x-gap-x-md" or "x-gap-x-lg": a spacing class names its size`,
+      `x-md:p = write "x-md:p-sm", "x-md:p-md" or "x-md:p-lg": a spacing class names its size`,
+    ]);
   });
   it("a token that include or exclude leaves out", async () => {
     await followed("x-bg-rare", `remove "rare" from utilities.colors.exclude`);
@@ -257,6 +293,9 @@ describe("the message", () => {
     const two = await reported({ "src/A.tsx": `const a = x;\n\n<p id="x-bg-bran" />\n<p className="x-p-smm" />\n<p className="x-bg-bran" />` });
     expect(two[0]!.names!.map((n) => [n.name, n.line])).toEqual([["x-p-smm", 4], ["x-bg-bran", 5]]);
     expect(two[0]!.line).toBe(4);
+    // names with one fix are said together
+    const one = await reported({ "src/A.tsx": `<p className="x-md:bg-ink x-dark:bg-ink x-p-smm" />` }, { theme: themed({ spacing: true, colors: {} }) });
+    expect(one[0]!.fix).toBe(`x-dark:bg-ink, x-md:bg-ink: add "md" to utilities.colors.at and add "dark" to utilities.colors.modes; x-p-smm: write "x-p-sm"`);
   });
   it("is found beside long class lists, in a template over lines, after comment marks inside strings, and beside components with short names", async () => {
     const long = Array.from({ length: 80 }, () => "x-p-sm x-bg-ink").join(" ");
@@ -312,7 +351,7 @@ describe("with no prefix", () => {
     const numbers = got.filter((x) => x.endsWith(none)).map((x) => x.slice(0, -none.length));
     expect(numbers.filter((n) => !/-(?:\d+(?:\.\d+)?|\d*x*[sl]|md)$/.test(n))).toEqual([]);
     expect(numbers).toContain("tw-gap-4");
-    const dark = `write utilities: { spacing: true, colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"], modes: ["dark"] } } in place of utilities: true`;
+    const dark = `write utilities: { colors: { modes: ["dark"] } } in place of utilities: true`;
     expect(got.filter((x) => !x.endsWith(none))).toEqual(["bg-black", "text-white"].map((c) => `tw-dark:${c} = ${dark}`));
   });
 });

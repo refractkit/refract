@@ -136,7 +136,7 @@ prints the changed files per output with the build summary.
 <a id="rule-build-summary"></a>
 The summary has a line for each fact the build found: a padded mode, a live tree, a brand, an island, the derivations
 module and its size; then the CSS size per instance, with a second line when it prints
-[utility classes](../theme/utilities.md#the-utilities-key) (their count and bytes, and the family with the most bytes with how many of its classes carry a prefix, as in `css utilities: 873 classes, 73.1 kB, 5.8 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)`, printed under the `css:` line), the browser floor, the token types file, the `wrote` line, a
+[utility classes](../theme/utilities.md#the-utilities-key) (their count and bytes, and the family with the most bytes with how many of its classes carry a prefix, as in `css utilities: 843 classes, 71.4 kB, 5.7 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)`, printed under the `css:` line), the browser floor, the token types file, the `wrote` line, a
 pointer to the variable names, and the counts. This is the line form, what a pipe or a CI log gets; a terminal gets
 [the form below](#rule-output-forms), with the same facts.
 
@@ -161,7 +161,7 @@ and stderr both) they print a header, one row per output, the messages as blocks
 (a pipe, a file, a CI log) they print the line form above, byte for byte what earlier runs printed. `--json` is never
 affected. `FORCE_COLOR` set to anything but `0` or `false` asks for the terminal form without a terminal.
 A CSS output that prints utility classes has a `Utilities` row under its `CSS` row, such as
-`Utilities    873 classes, 73.1 kB, 5.8 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)`.
+`Utilities    843 classes, 71.4 kB, 5.7 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)`.
 
 ```txt
 refract 0.2.0 build  theme.ts → ./refract  (no config file: defaults)
@@ -377,28 +377,28 @@ The starter's, for an app that uses some of them:
 
 ```txt
 utilities
-  spacing  279 classes, 9 used, 0.5 kB printed
-    m-  xs sm md lg xl 2xl 3xl 4xl auto   also: -m m -m-…
-    p-  xs sm md lg xl 2xl 3xl 4xl   also: p   3 used
-    gap-  xs sm md lg xl 2xl 3xl 4xl x y   also: gap
-    mx-  xs sm md lg xl 2xl 3xl 4xl auto   also: -mx mx -mx-…
-    my-  xs sm md lg xl 2xl 3xl 4xl auto   also: -my my -my-…
-    px-  xs sm md lg xl 2xl 3xl 4xl   also: px
-    py-  xs sm md lg xl 2xl 3xl 4xl   also: py   1 used
+  spacing  249 classes, 9 used, 0.5 kB printed
+    m-  xs sm md lg xl 2xl 3xl 4xl auto   also: -m-…
+    p-  xs sm md lg xl 2xl 3xl 4xl   3 used
+    gap-  xs sm md lg xl 2xl 3xl 4xl x y
+    mx-  xs sm md lg xl 2xl 3xl 4xl auto   also: -mx-…
+    my-  xs sm md lg xl 2xl 3xl 4xl auto   also: -my-…
+    px-  xs sm md lg xl 2xl 3xl 4xl
+    py-  xs sm md lg xl 2xl 3xl 4xl   1 used
     gap-x-  xs sm md lg xl 2xl 3xl 4xl
     gap-y-  xs sm md lg xl 2xl 3xl 4xl
-    mb-  xs sm md lg xl 2xl 3xl 4xl auto   also: -mb mb -mb-…
-    me-  xs sm md lg xl 2xl 3xl 4xl auto   also: -me me -me-…
-    ml-  xs sm md lg xl 2xl 3xl 4xl auto   also: -ml ml -ml-…
-    mr-  xs sm md lg xl 2xl 3xl 4xl auto   also: -mr mr -mr-…
-    ms-  xs sm md lg xl 2xl 3xl 4xl auto   also: -ms ms -ms-…
-    mt-  xs sm md lg xl 2xl 3xl 4xl auto   also: -mt mt -mt-…   5 used
-    pb-  xs sm md lg xl 2xl 3xl 4xl   also: pb
-    pe-  xs sm md lg xl 2xl 3xl 4xl   also: pe
-    pl-  xs sm md lg xl 2xl 3xl 4xl   also: pl
-    pr-  xs sm md lg xl 2xl 3xl 4xl   also: pr
-    ps-  xs sm md lg xl 2xl 3xl 4xl   also: ps
-    pt-  xs sm md lg xl 2xl 3xl 4xl   also: pt
+    mb-  xs sm md lg xl 2xl 3xl 4xl auto   also: -mb-…
+    me-  xs sm md lg xl 2xl 3xl 4xl auto   also: -me-…
+    ml-  xs sm md lg xl 2xl 3xl 4xl auto   also: -ml-…
+    mr-  xs sm md lg xl 2xl 3xl 4xl auto   also: -mr-…
+    ms-  xs sm md lg xl 2xl 3xl 4xl auto   also: -ms-…
+    mt-  xs sm md lg xl 2xl 3xl 4xl auto   also: -mt-…   5 used
+    pb-  xs sm md lg xl 2xl 3xl 4xl
+    pe-  xs sm md lg xl 2xl 3xl 4xl
+    pl-  xs sm md lg xl 2xl 3xl 4xl
+    pr-  xs sm md lg xl 2xl 3xl 4xl
+    ps-  xs sm md lg xl 2xl 3xl 4xl
+    pt-  xs sm md lg xl 2xl 3xl 4xl
   colors  594 classes, 8 used, 0.6 kB printed
     border-  accent accent-hover accent-on accent-pressed accent-subtle accent-subtle-hover and 60 more   under: hover, focus-visible   1 used
     bg-  accent accent-hover accent-on accent-pressed accent-subtle accent-subtle-hover accent-subtle-pressed and 59 more   under: hover, focus-visible   3 used

@@ -23,10 +23,13 @@ export function unknownFiles({ themes, written, own }: UnknownInput): UnknownFil
   const { lead } = themes[0]!.facts;
   if (lead === "" && !themes.some((t) => t.facts.used)) return [];
   const made = new Set(themes.flatMap((t) => [...t.facts.made]));
-  const check = judge(themes, new Set(written.uses.map((u) => u.name)), written.defined);
+  /** The names written as classes: with all of them known, a fix covers those that need the same family. */
+  const together = new Set<string>();
+  const check = judge(themes, new Set(written.uses.map((u) => u.name)), written.defined, together);
   const roots = [...written.roots];
   /** What to say of a name, worked out once. */
   const said = new Map<string, string | null>();
+
   const say = (name: string, built: boolean): string | undefined => {
     const key = built ? `${name} +` : name;
     let fix = said.get(key);
@@ -43,9 +46,11 @@ export function unknownFiles({ themes, written, own }: UnknownInput): UnknownFil
     list.push(name);
   }
   const files = new Map<string, UnknownFile["names"]>();
-  for (const [file, list] of suspects) {
-    // the file is read once more, whatever the number of its names
-    const places = written.places(file);
+  // the file is read once more, whatever the number of its names
+  const read = [...suspects].map(([file, list]) => [file, list, written.places(file)] as const);
+  for (const [, list, places] of read) for (const name of list) if (places.get(name)?.some((p) => p.built !== true)) together.add(name.slice(lead.length));
+  said.clear();
+  for (const [file, list, places] of read) {
     for (const name of list) {
       for (const place of places.get(name) ?? []) {
         const fix = say(name, place.built === true);
@@ -62,7 +67,8 @@ export function unknownFiles({ themes, written, own }: UnknownInput): UnknownFil
     const shown = names.slice(0, LISTED);
     const rest = names.length - shown.length;
     const problem = `no utility class of this theme: ${shown.map((x) => `${q(x.name)} (line ${x.line})`).join(", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
-    return { file, line: names[0]!.line, problem, fix: shown.map((x) => (names.length === 1 ? x.fix : `${x.name}: ${x.fix}`)).join("; "), names };
+    const fixes = [...new Set(shown.map((x) => x.fix))].map((fix) => `${shown.filter((x) => x.fix === fix).map((x) => x.name).join(", ")}: ${fix}`);
+    return { file, line: names[0]!.line, problem, fix: names.length === 1 ? names[0]!.fix : fixes.join("; "), names };
   });
 }
 
@@ -200,7 +206,6 @@ const apart = (a: string, b: string): boolean => {
 };
 
 type Entry = UtilityFacts["names"][number];
-type Settings = { include?: unknown; exclude?: unknown };
 const q = (s: string): string => JSON.stringify(s);
 /** What a name of one property starts with: `p-`, `-mt-`, `bg-`. */
 export const headOf = (e: Entry): string | undefined => {
@@ -226,13 +231,30 @@ const source = (v: unknown): string => {
   const entries = Object.entries(v).map(([k, x]) => `${k}: ${source(x)}`);
   return entries.length === 0 ? "{}" : `{ ${entries.join(", ")} }`;
 };
-/** Whether a list of a family (`states`, `include.properties`) is the parent theme's: `own` is what a child writes, undefined for a theme with no parent. */
-const isParents = (own: unknown, ...path: readonly string[]): boolean => own !== undefined && own !== true && path.reduce<unknown>((o, k) => (typeof o === "object" && o !== null ? (o as Record<string, unknown>)[k] : undefined), own) === undefined;
+type Dict = Record<string, unknown>;
+const isDict = (v: unknown): v is Dict => typeof v === "object" && v !== null && !Array.isArray(v);
+/** A family's settings, `include` as `{ properties, tokens }`. */
+const familyOf = (v: unknown): Dict => (isDict(v) ? { ...v, ...(Array.isArray(v["include"]) && { include: { tokens: v["include"] } }) } : {});
+/** What a child writes over `parent` to have `want`: what differs, and `null` for what goes. */
+const over = (parent: unknown, want: Dict): Dict => {
+  const p = isDict(parent) ? parent : {};
+  const out: Dict = {};
+  for (const [k, v] of Object.entries(want)) if (JSON.stringify(p[k]) !== JSON.stringify(v)) out[k] = isDict(v) && isDict(p[k]) ? over(p[k], v) : v;
+  for (const [k, v] of Object.entries(p)) if (v !== null && !(k in want)) out[k] = null;
+  return out;
+};
+/** What a name needs of a family's lists: words added, or taken out (`exclude`). */
+interface Need {
+  theme: number;
+  family: string;
+  lists: { path: readonly string[]; word: string; out?: true }[];
+}
 /** `"a"`, `"a" or "b"`, `"a", "b" or "c"`. */
 const either = (words: readonly string[]): string => (words.length === 1 ? words[0]! : `${words.slice(0, -1).join(", ")} or ${words[words.length - 1]!}`);
 
 /** The judgment of a name (bare, without the theme prefix) that a file writes as a class: what to do about it, or nothing. */
-export function judge(themes: readonly { name: string; facts: UtilityFacts }[], written: ReadonlySet<string>, defined: ReadonlySet<string>): (name: string, built: boolean) => string | undefined {
+// `together`: the names the files write as classes, once they are known: what several of them need of one family is one fix
+export function judge(themes: readonly { name: string; facts: UtilityFacts }[], written: ReadonlySet<string>, defined: ReadonlySet<string>, together: ReadonlySet<string>): (name: string, built: boolean) => string | undefined {
   const lead = themes[0]!.facts.lead;
   const bare = new Set(themes.flatMap((t) => [...t.facts.made].map((x) => x.slice(lead.length))));
   const kept = themes.flatMap((t) => [...(t.facts.keep?.names ?? [])]);
@@ -289,26 +311,85 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     }
     return undefined;
   };
-  /** A token a family's `include` or `exclude` leaves out. */
-  const leftOut = (value: string, pres: readonly string[]): string | undefined => {
-    for (const [i, t] of themes.entries()) {
-      const e = every(i).get(value);
-      if (e === undefined || !listed.has(e.family) || !pres.every((p) => listed.get(e.family)!.has(p))) continue;
-      const settings = t.facts.settings;
-      if (typeof settings !== "object" || settings === null) continue;
-      const f = (settings as Record<string, Settings | true>)[e.family];
-      if (typeof f !== "object" || e.token === undefined) continue;
-      const at = `utilities.${e.family}`;
-      const inc = Array.isArray(f.include) ? { tokens: f.include as unknown } : ((f.include ?? {}) as { properties?: readonly string[]; tokens?: unknown });
-      const out = ((f.exclude ?? []) as string[]).filter((x) => covers(x, e.token!));
-      const steps: string[] = [];
-      if (out.length > 0) steps.push(`remove ${out.map(q).join(" and ")} from ${at}.exclude`);
-      if (inc.properties !== undefined && !inc.properties.some((p) => p === e.short || p === e.property)) steps.push(`add ${q(e.short ?? e.property)} to ${at}.include.properties`);
-      if (Array.isArray(inc.tokens) && !(inc.tokens as string[]).some((x) => covers(x, e.token!))) steps.push(`add ${q(e.token)} to ${at}.include${Array.isArray(f.include) ? "" : ".tokens"}`);
-      const theirs = ["include", "exclude"].every((k) => isParents(t.facts.own, e.family, k));
-      if (steps.length > 0) return `${steps.join(" and ")}${where(i)}${theirs ? "; the list is the parent theme's and yours replaces it, so write all of it" : ""}`;
+  /** What a class of a listed family needs, whose token or property the family's `include` or `exclude` leaves out. */
+  const leftOut = (value: string, pres: readonly string[]): Need | undefined => {
+    for (const [theme, t] of themes.entries()) {
+      const e = every(theme).get(value);
+      if (e === undefined || e.token === undefined || !listed.has(e.family) || !pres.every((p) => listed.get(e.family)!.has(p))) continue;
+      const written = (t.facts.settings as Dict)[e.family];
+      if (!isDict(written)) continue;
+      const f = familyOf(written) as { include?: { properties?: readonly string[]; tokens?: unknown }; exclude?: readonly string[] };
+      const lists: Need["lists"] = (f.exclude ?? []).filter((x) => covers(x, e.token!)).map((word) => ({ path: ["exclude"], word, out: true }));
+      const { properties, tokens } = f.include ?? {};
+      if (properties !== undefined && !properties.some((p) => p === e.short || p === e.property)) lists.push({ path: ["include", "properties"], word: e.short ?? e.property });
+      if (Array.isArray(tokens) && !(tokens as string[]).some((x) => covers(x, e.token!))) lists.push({ path: ["include", "tokens"], word: e.token });
+      if (lists.length > 0) return { theme, family: e.family, lists };
     }
     return undefined;
+  };
+  /** What a class needs whose family doesn't list its prefixes. */
+  const unlisted = (value: string, pres: readonly string[]): Need | undefined => {
+    const made = byValue.get(value);
+    if (made === undefined || pres.length === 0 || !pres.every((p) => single(p) !== undefined)) return undefined;
+    const kinds = pres.map(kind).filter((k) => k !== undefined);
+    const missing = pres.filter((p) => !listed.get(made.entry.family)!.has(p));
+    // two prefixes of one kind never stack, and with all of them listed there is nothing to add
+    if (new Set(pres).size < pres.length || new Set(kinds).size < kinds.length || missing.length === 0) return undefined;
+    return {
+      theme: made.theme,
+      family: made.entry.family,
+      lists: missing.map((p) => {
+        const [key, word] = single(p)!;
+        return { path: [key], word: key === "modes" && p.endsWith("=on") ? p.slice(0, -3) : key === "modes" ? p : word };
+      }),
+    };
+  };
+  const needOf = (name: string): Need | undefined => {
+    const pres = name.split(":");
+    const value = pres.pop()!;
+    if (stackOf(name) !== undefined || bare.has(name)) return undefined;
+    return bare.has(value) ? unlisted(value, pres) : any(value) ? leftOut(value, pres) : undefined;
+  };
+  /** The one fix for what every written name needs of the family: words for the theme's own lists; where a list is the parent's or none is written, the whole value, since a child's list replaces its parent's. */
+  const fixOf = (need: Need): string => {
+    const { theme, family: f } = need;
+    const { starter, own, parent, settings } = themes[theme]!.facts;
+    const lists = [...[...together].flatMap((x) => needOf(x) ?? []), need]
+      .filter((n) => n.theme === theme && n.family === f)
+      .flatMap((n) => n.lists)
+      .filter((x, i, all) => all.findIndex((y) => y.word === x.word && y.path.join() === x.path.join()) === i);
+    const child = own !== undefined;
+    const mine = child ? own : settings;
+    const families = (settings === true ? starter : settings) as Dict;
+    const want = structuredClone(familyOf(families[f]));
+    for (const { path, word, out } of lists) {
+      let at = want;
+      for (const k of path.slice(0, -1)) at = (at[k] ??= {}) as Dict;
+      const k = path[path.length - 1]!;
+      const list = (at[k] ?? []) as string[];
+      at[k] = out ? list.filter((x) => x !== word) : [...list, word];
+      if ((at[k] as string[]).length === 0) delete at[k];
+    }
+    const at = `utilities.${f}`;
+    const end = where(theme);
+    const theirs = (parent === true ? starter : (parent ?? {})) as Dict;
+    // what the child's `true` turned off, and the parent has as wanted
+    const back = (key: string): string => `remove ${key}: true, so the parent theme's holds${end}`;
+    if (mine === true) {
+      const all = { ...families, [f]: want };
+      const value = child ? over(Object.fromEntries(Object.entries(theirs).map(([k, v]) => [k, isDict(v) ? familyOf(v) : v])), all) : all;
+      return Object.keys(value).length === 0 ? back("utilities") : `write utilities: ${source(value)} in place of utilities: true${end}`;
+    }
+    const writes = isDict(mine) ? mine[f] : undefined;
+    const has = (path: readonly string[]): boolean => path.reduce<unknown>((o, k) => (isDict(o) ? o[k] : undefined), familyOf(writes)) !== undefined;
+    if (writes !== true && (!child || lists.every((x) => has(x.path)))) {
+      const listAt = (path: readonly string[]): string => `${at}.${path[1] === "tokens" && isDict(writes) && Array.isArray(writes["include"]) ? "include" : path.join(".")}`;
+      return `${lists.map((x) => (x.out ? `remove ${q(x.word)} from ${listAt(x.path)}` : `add ${q(x.word)} to ${listAt(x.path)}`)).join(" and ")}${end}`;
+    }
+    const whole = source(child ? over(familyOf(theirs[f]), want) : want);
+    if (writes === true && whole === "{}") return back(at);
+    if (writes === true) return `write ${at} as ${whole} in place of true${end}`;
+    return isDict(mine) && Object.keys(mine).length > 0 ? `write ${at} as ${whole}${end}` : `write utilities: { ${f}: ${whole} }${end}`;
   };
   /** What a name of any property starts with, in the themes or not: a name that starts as one is no typo of another property's. */
   let shorts: string[] | undefined;
@@ -357,35 +438,17 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     // a capital letter typed in a class
     if (bare.has(lower)) return write(lower);
     if (stack !== undefined) return write(stack);
-    const made = byValue.get(value);
-    if (made !== undefined && bare.has(value) && pres.length > 0 && known) {
-      const kinds = pres.map(kind).filter((k) => k !== undefined);
-      const missing = pres.filter((p) => !listed.get(made.entry.family)!.has(p));
-      // two prefixes of one kind never stack, and with all of them listed there is nothing to add
-      if (new Set(pres).size < pres.length || new Set(kinds).size < kinds.length || missing.length === 0) return undefined;
-      const f = made.entry.family;
-      const adds: Record<string, string[]> = {};
-      for (const p of missing) {
-        const [key, word] = single(p)!;
-        (adds[key] ??= []).push(key === "modes" ? (p.endsWith("=on") ? p.slice(0, -3) : p) : word);
-      }
-      const { starter, own, settings: written } = themes[made.theme]!.facts;
-      const settings = (written === true ? starter : written) as Record<string, unknown>;
-      const family: Record<string, unknown> = settings[f] === true ? {} : { ...(settings[f] as Record<string, unknown>) };
-      const inherited = Object.keys(adds).every((k) => isParents(own, f, k));
-      if (written === true || inherited) {
-        for (const [key, words] of Object.entries(adds)) family[key] = [...((family[key] as string[] | undefined) ?? []), ...words];
-        // over a parent's families the one is enough, and in it the lists that change, whole: a child's list replaces its parent's
-        if (inherited) return `write utilities: ${source({ [f]: Object.fromEntries(Object.keys(adds).map((k) => [k, family[k]])) })}${where(made.theme)}`;
-        return `write utilities: ${source({ ...starter, [f]: family })} in place of utilities: true${where(made.theme)}`;
-      }
-      if (settings[f] === true) return `write utilities.${f} as ${source(adds)} in place of true${where(made.theme)}`;
-      return `${Object.entries(adds)
-        .flatMap(([key, words]) => words.map((word) => `add ${q(word)} to utilities.${f}.${key}`))
-        .join(" and ")}${where(made.theme)}`;
+    // a class of the theme under prefixes its family leaves out, or one its lists leave out; any other utility the catalogue knows is no typo
+    if (bare.has(value) ? known && pres.length > 0 : any(value)) {
+      const need = needOf(name);
+      return need && fixOf(need);
     }
-    // a utility the catalogue knows is no typo
-    if (!bare.has(value) && any(value)) return leftOut(value, pres);
+    // a spacing class with no step
+    const steps = known ? classes.filter(({ x, v }) => x.startsWith(`${name}-`) && byValue.get(v)?.entry.family === "spacing" && byValue.get(v)!.entry.token !== undefined && headOf(byValue.get(v)!.entry) === `${value}-`).map((c) => c.x).sort(bySize) : [];
+    if (steps.length > 0) {
+      const md = Math.max(steps.indexOf(`${name}-md`), 1);
+      return `${write(...steps.slice(md - 1))}: a spacing class names its size`;
+    }
     const under = name.slice(0, name.length - value.length);
     // a typo in the value, or (under a prefix that is none) in the prefixes
     const found = classes.filter(({ x, pre, v }) => (known ? pre === under && oneEdit(value, v) && !apart(value, v) && typo(value, v) : v === value && oneEdit(name, x))).map((c) => c.x);

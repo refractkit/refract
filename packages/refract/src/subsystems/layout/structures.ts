@@ -3,6 +3,7 @@
 // reads its token. An owner's rules are in A0004.7's order (base, `at` entries, values, `at` + value), and a `when` entry is one rule.
 import { parseAlias } from "../../core/grammar/values.js";
 import { message } from "../../core/messages/make.js";
+import { classesOf } from "../../core/model/components.js";
 import { conditionKey, parseIf } from "../../core/model/condition.js";
 import type { Condition, Declaration, Expr, LengthUnit, Rule, TypedValue } from "../../core/model/types.js";
 import { isPlain } from "../../core/schema/builder.js";
@@ -158,7 +159,7 @@ export const structures: StructuresHook = (slice, ctx) => {
   return out;
 };
 
-/** A component whose anchor class prints as a structure's (`row`, `col`, `container`, `stack-<name>`, `grid-<name>`): both rules would print on one class. `name.clash`, at the component. */
+/** A component whose anchor class prints as a structure's (`row`, `col`, `container`, `stack-<name>`, `grid-<name>`): both rules would print on one class. `name.clash`, at the component; a part's class warns. */
 export function structureClash(query: CheckQuery): Message[] {
   if (query.brand !== undefined) return [];
   const anchors = new Map<string, string>();
@@ -167,9 +168,10 @@ export function structureClash(query: CheckQuery): Message[] {
     const [, , kind, leaf] = r.owner.path.split(".") as [string, string, string, string | undefined];
     anchors.set(kebab(kind === "columns" ? (leaf ?? kind) : leaf === undefined ? kind : `${kind.replace(/s$/, "")}-${leaf}`), `layout.${kind === "columns" ? kind : r.owner.path.slice(18)}`);
   }
-  const comps = isPlain(query.theme["components"]) ? (query.theme["components"] as D) : {};
-  return Object.keys(comps).flatMap((c) => {
-    const s = c === "mixins" ? undefined : anchors.get(kebab(c));
-    return s === undefined ? [] : [message("name.clash", `components.${c}`, `the component ${c} prints the class of the structure ${s}`, "rename the component")];
+  return classesOf(query.theme as D).flatMap(([cls, path]) => {
+    const s = anchors.get(cls);
+    const [, c, , part] = path.split(".");
+    const what = part === undefined ? "component" : "part";
+    return s === undefined ? [] : [message(part === undefined ? "name.clash" : "name.class-twice", path, `the ${what} ${part === undefined ? c : `${part} of ${c}`} prints the class of the structure ${s}`, `rename the ${what}`)];
   });
 }

@@ -490,8 +490,6 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
   const facts: { name: string; facts: UtilityFacts }[] = [];
   let building = "";
   let classWords: (() => ReturnType<typeof scanText> | undefined) | undefined;
-  /** The scan's two lines when a theme's classes were found in files that read no variable. */
-  let foundClasses: (() => void) | undefined;
   if (o.modelOnly !== true && (rc.contentDefault || rc.content.length > 0) && rc.adapters.some((a) => a.tokens === "used")) {
     // the build's own output is never scanned: an old theme.css holds every variable
     const outFolders = outputFolders(cwd, rc);
@@ -527,10 +525,6 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     scanNote = `content scan: ${lister}, ${plural(scan.files, "file")}`;
     const written = rc.contentDefault ? "" : ` + ${plural(rc.content.length, "glob")}`;
     contentLine = scan.files > 0 ? `content: whole project${written}, ${plural(scan.files, "file")} (${lister})` : read === 0 ? `content: default${written}, 0 files, every token printed (${lister})` : `content: default${written}, no variable read in ${plural(read, "file")}, every token printed (${lister})`;
-    foundClasses = () => {
-      scanNote = `content scan: ${lister}, ${plural(read, "file")}`;
-      contentLine = `content: whole project${written}, ${plural(read, "file")} (${lister})`;
-    };
     for (const g of scan.unmatched) messages.push({ code: "cli.content-no-match", level: "warning", path: "config.content", problem: `the content glob ${JSON.stringify(g)} matches no file`, fix: "fix the glob (it is relative to the config folder), or remove it" });
     if (!rc.contentDefault && scan.unmatched.length > 0 && scan.unmatched.length === rc.content.filter((g) => !g.startsWith("!")).length) messages.push({ code: "cli.content-no-files", level: "warning", path: "config.content", problem: "content lists no file, so the written globs add nothing to the project scan", fix: "list the folders or globs of the files that read the variables (relative to the config folder)" });
     const said = new Set<string>();
@@ -736,7 +730,6 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     results.push({ theme: t, result });
     if (result.summary !== undefined) summaries.push({ theme: t.name, ...(includes.length > 0 && { includes }), ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), ...(result.summary.trimmed !== undefined && { trimmed: result.summary.trimmed }), ...(result.summary.classes !== undefined && { classes: result.summary.classes }), ...(result.summary.floor !== undefined && { floor: result.summary.floor }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
-  if (summaries.some((x) => x.trimmed !== undefined)) foundClasses?.();
   // a name in the app's files that starts as a utility class does and is none, judged against every theme's classes: nothing is said unless all of them built
   const read = facts.length > 0 ? classWords?.() : undefined;
   const names = read?.written;

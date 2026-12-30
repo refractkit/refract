@@ -29,7 +29,7 @@ function cssText(c: CssSummary, files: string[]): string {
   return `${sheet === undefined ? "css" : basename(sheet)}  ${parts.join(" · ")}`;
 }
 
-/** The text form of an instance's utility classes, with what to cut: the family with the most bytes and how many of its classes carry a prefix. `873 classes, 73.1 kB, 5.8 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)` */
+/** The text form of an instance's utility classes, with what to cut: the family with the most bytes and how many of its classes carry a prefix. `843 classes, 71.4 kB, 5.7 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)` */
 export function utilitiesText(u: NonNullable<CssSummary["utilities"]>): string {
   const weight = (f: NonNullable<CssSummary["utilities"]>["families"][string]): number => f.plain.raw + f.prefixed.raw;
   const [name, f] = Object.entries(u.families).sort(([a, x], [b, y]) => weight(y) - weight(x) || (a < b ? -1 : 1))[0]!;
@@ -88,9 +88,9 @@ export function groupsOf(rc: ResolvedConfig, facts: ThemeFacts[], arrow: string)
   return { headline: multiTheme ? `${facts.length} themes` : facts[0] === undefined ? "" : whereOf(facts[0].theme, arrow), groups, multiTheme };
 }
 
-/** The one line of an instance's utility classes: `utility classes: 12 of 873 printed (861 in no scanned file; tokens: "all" prints them, utilities.keep names some)`, or that all printed because no file uses the theme. */
+/** The one line of an instance's utility classes: `utility classes: 12 of 843 printed (831 in no scanned file; tokens: "all" prints them, utilities.keep names some)`, or that all printed because no file uses the theme. */
 export const classText = (c: ClassReport): string =>
-  `${c.instance === "css" ? "" : `${c.instance} `}utility classes: ${c.noneIn === undefined ? `${c.kept} of ${c.total} printed (${c.total - c.kept} in no scanned file; tokens: "all" prints them, utilities.keep names some)` : `all ${c.total} printed (no class, variable or import of the theme in ${c.noneIn} file${c.noneIn === 1 ? "" : "s"})`}`;
+  `${c.instance === "css" ? "" : `${c.instance} `}utility classes: ${c.noneIn === undefined ? `${c.kept} of ${c.total} printed (${c.total - c.kept} in no scanned file; tokens: "all" prints them, utilities.keep names some)` : `all ${c.total} printed (no class, variable or import of the theme in the ${c.noneIn === 1 ? "one file" : `${c.noneIn} files`} read; if the app is in another folder, name its files in content)`}`;
 
 /** The one line for an instance that left tokens out: `tokens: 2 of 5 printed (3 unread; content scan: walk, 3 files; tokens: "all" keeps them, tokens: { keep } keeps some; refract check --list=trimmed names them)`. The instance is named when it is not `css`; `scan` is where the scan read from, when the caller has it. */
 export const trimText = (t: TrimReport, scan = ""): string =>

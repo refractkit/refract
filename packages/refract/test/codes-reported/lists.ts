@@ -68,6 +68,7 @@ export const NAMED: Readonly<Record<string, readonly string[]>> = {
   "refract/test/shape-check.test.ts": ["shape.not-json"],
   "refract/test/subsystem-hooks.test.ts": ["build.hook-failed", "build.no-generator"],
   "refract/test/token-trimming.test.ts": ["cli.content-unknown-var", "config.tokens-keep-unmatched", "config.tokens-used-without-scan"],
+  "refract/test/utilities-child.test.ts": ["name.class-twice"],
   "refract/test/utility-scan.test.ts": ["value.utility-keep-unknown"],
   "refract/test/utility-unknown.test.ts": ["value.utility-class-unknown"],
   "refract/test/utility-unprintable.test.ts": ["value.utility-unprintable"],

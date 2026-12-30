@@ -78,8 +78,8 @@ describe("an override is a utility class after the part's own", () => {
   });
   it("a keyword that is a whole class is written without the start the property's keywords share; a root token by its path", async () => {
     const { button, classes } = await made({ layout: { spacing: 4 }, typography: { fontFamily: "Inter" }, utilities: { layout: true, spacing: true, typography: true } });
-    const all = classOf(button, { display: "hidden", alignItems: "center", flexDirection: "col", flex: 1, padding: "layout.spacing", margin: "-layout.spacing", fontFamily: "typography.fontFamily" });
-    expect(all).toBe("df-hidden df-items-center df-flex-col df-flex-1 df-p df--m df-font-family");
+    const all = classOf(button, { display: "hidden", alignItems: "center", flexDirection: "col", flex: 1, inset: "layout.spacing", top: "-layout.spacing", fontFamily: "typography.fontFamily" });
+    expect(all).toBe("df-hidden df-items-center df-flex-col df-flex-1 df-inset df--top df-font-family");
     for (const c of all.split(" ")) expect(classes).toContain(c);
   });
   it("filter, which two families set, takes a token by its full path; a theme with no prefix", async () => {

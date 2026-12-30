@@ -207,7 +207,7 @@ A name you choose (a colour, a step, a component, an axis, a mode) is letters, d
 ### Keep two names apart
 
 <a id="rule-names-clash"></a>
-Two names that print the same are a clash: `colors.brandHover` and the child `colors.brand.hover` both print `--acme-color-brand-hover`, and the build stops on the second. A name with a dot is refused (`name.invalid`), and so is a breakpoint named like a width (`"700px"`). A component that prints the class of a layout structure the theme has is a clash too: `row` and `col` with `layout.columns`, `container` with `layout.columns` or `layout.container`, and `stack-<name>` or `grid-<name>` for a stack or grid it has (`name.clash`, [Layout](layout.md#build-stacks-and-grids)).
+Two names that print the same are a clash: `colors.brandHover` and the child `colors.brand.hover` both print `--acme-color-brand-hover`, and the build stops on the second. A name with a dot is refused (`name.invalid`), and so is a breakpoint named like a width (`"700px"`). A component that prints the class of a layout structure the theme has is a clash too: `row` and `col` with `layout.columns`, `container` with `layout.columns` or `layout.container`, and `stack-<name>` or `grid-<name>` for a stack or grid it has (`name.clash`, [Layout](layout.md#build-stacks-and-grids)). A part prints `<component>-<part>`: where that is also the class of another component, of its part or of a structure (`card` with the part `title`, and `card-title`), the build warns (`name.class-twice`).
 
 ### Avoid the reserved words
 

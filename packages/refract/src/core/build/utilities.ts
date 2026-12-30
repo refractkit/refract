@@ -26,7 +26,7 @@ export interface ScanText {
   report?(facts: UtilityFacts): void;
 }
 /** What the report of names that are no class needs of one built theme. */
-export interface UtilityFacts extends Pick<ThemeUtilities, "lead" | "names" | "all" | "read" | "keep" | "settings" | "starter" | "own" | "prefixes" | "members"> {
+export interface UtilityFacts extends Pick<ThemeUtilities, "lead" | "names" | "all" | "read" | "keep" | "settings" | "starter" | "own" | "parent" | "prefixes" | "members"> {
   /** The classes the theme makes, as printed. */
   readonly made: ReadonlySet<string>;
   /** Whether a file writes a class of the theme or imports its output. */
@@ -47,6 +47,8 @@ export interface ThemeUtilities {
   readonly starter: Readonly<Record<string, unknown>>;
   /** Of a child theme: what its own file writes; the rest of `settings` is its parent's. */
   readonly own?: unknown;
+  /** And what its parent has. */
+  readonly parent?: unknown;
   /** Every single prefix a family can list: as a class writes it, the key it is listed under, and as that list writes it. */
   readonly prefixes: () => readonly (readonly [prefix: string, key: string, word: string])[];
   /** A `data-`/`aria-` prefix that a state holds, and so is written by the state's name. */
@@ -82,16 +84,16 @@ export function keepOf(keep: readonly string[], made: ReadonlySet<string>, lead:
     const colon = bare.lastIndexOf(":") + 1;
     const value = nearest(bare.slice(colon), [...made].filter((x) => !x.includes(":")));
     const near = known(bare) ?? nearest(bare, [...made]) ?? (value && known(bare.slice(0, colon) + value));
-    unknown.push({ index, problem: `${JSON.stringify(name)} is no class this theme makes`, fix: under.length > 0 ? `write ${under.map((x) => JSON.stringify(x)).join(", ")}, or remove it` : near === undefined ? "write a class of a listed family, under prefixes that family lists, or of a mixin utilities.mixins lists, or remove it" : `write ${JSON.stringify(near)}, or remove it` });
+    unknown.push({ index, problem: `${JSON.stringify(name)} is no class this theme makes`, fix: under.length > 0 ? `write ${under.map((x) => JSON.stringify(x)).join(", ")}, or remove it` : near === undefined ? "write a class the theme makes (refract check --list=utilities lists them), or remove it" : `write ${JSON.stringify(near)}, or remove it` });
   });
   return { keep: { names, stacks }, unknown };
 }
 
-/** The classes of the theme that the scanned files use (as printed), the stacks among them that are not in the model, and whether a file uses the theme: it writes a class, or imports the output (an override's words alone are no sign). */
-export function usedClasses(u: ThemeUtilities, made: ReadonlySet<string>, text: ScanText): { names: Set<string>; stacks: Stack[]; found: boolean } {
+/** The classes of the theme that the scanned files use (as printed), the stacks among them that are not in the model, and whether a file uses the theme: it writes a class (one of a utility, or of a component or a part: `parts`), or imports the output (an override's words alone are no sign). */
+export function usedClasses(u: ThemeUtilities, made: ReadonlySet<string>, text: ScanText, parts: readonly (readonly [string, string])[]): { names: Set<string>; stacks: Stack[]; found: boolean } {
   const names = new Set([...made].filter((name) => text.has(name)));
   const stacks: Stack[] = [];
-  let found = text.imports === true || [...names].some((name) => text.classes.has(name));
+  let found = text.imports === true || [...names].some((name) => text.classes.has(name)) || (u.lead !== "" && parts.some(([name]) => text.classes.has(u.lead + name))); // with no prefix `button` is any word
   for (const name of new Set([...text.classes, ...(text.themeClasses ?? [])])) {
     if (made.has(name) || !name.startsWith(u.lead) || !name.includes(":")) continue;
     const s = u.read(name.slice(u.lead.length));

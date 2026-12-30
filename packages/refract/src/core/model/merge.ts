@@ -1104,13 +1104,20 @@ function mergeWith(parent: object, child: object, options: MergeOptions, route: 
     ctx.messages.push(msg("merge.external-changed", "external", "the child changes the external settings its parent sets", "remove external from the child: it keeps the parent's (a child may add external only when its parent has none)"));
   // `breakpoints: true` is the standard set: a child's map changes only the names it writes over it (ADR 0001 decision 9)
   const base = strip(P);
+  const own = strip(C);
   // a brand merges over the theme without the brands (it is one of them); the brands a scoped child would inherit are not its own (below)
   if (route === "brand") delete base["brands"];
   if (base["breakpoints"] === true && isPlain(C["breakpoints"])) base["breakpoints"] = { ...STANDARD_BREAKPOINTS };
   // and `utilities: true` the starter set: a child's object adds to it, changes a family of it or removes one
   if (base["utilities"] === true && isPlain(C["utilities"])) base["utilities"] = STARTER_SET;
+  // a family's `include` as a list is its tokens: over the parent's `{ properties }`, those stay
+  const lists = [base, own].map((t) => (isPlain(t["utilities"]) ? (t["utilities"] = { ...t["utilities"] }) : {}) as Record<string, { include?: unknown } | undefined>);
+  for (const f of Object.keys(lists[1]!)) {
+    const list = lists.map((t) => Array.isArray(t[f]?.include));
+    if (list[0] !== list[1] && lists.every((t) => t[f]?.include)) for (const t of lists) if (Array.isArray(t[f]!.include)) t[f] = { ...t[f], include: { tokens: t[f]!.include } };
+  }
   const root = unwrap(options.grammar);
-  const body = root.tag === "obj" ? mergeObj(root, base, strip(C), [], ctx) : clone(strip(C));
+  const body = root.tag === "obj" ? mergeObj(root, base, own, [], ctx) : clone(own);
   const external = C["external"] ?? P["external"];
   const merged = clone<Dict>({ format: P["format"] ?? C["format"] ?? 2, ...(external !== undefined && { external }), ...body });
   if (route !== undefined && route !== "brand") {

@@ -17,7 +17,7 @@ const dir = mkdtempSync(join(tmpdir(), "refract-starter-overrides-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("the starter's utility classes as overrides", () => {
-  it.each([["utilities: true", true, 873], ["every family", EVERY, 2536]])("%s: each class is reached, or sets two properties at once", async (label, utilities, count) => {
+  it.each([["utilities: true", true, 843], ["every family", EVERY, 2506]])("%s: each class is reached, or sets two properties at once", async (label, utilities, count) => {
     const r = await build({ ...starter, utilities, components: { button: { css: { padding: 8 } } } } as never, { prefix: "df", adapters: [{ use: "css" }] } as never, { adapters: { css } } as never);
     const out = join(dir, String(count));
     for (const [path, text] of Object.entries(r.outputs["css"] as Record<string, string>)) {

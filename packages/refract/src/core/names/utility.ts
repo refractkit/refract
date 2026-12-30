@@ -230,7 +230,7 @@ const keyedCovers = (map: Readonly<Record<string, readonly string[]>>, path: str
 /**
  * Every utility name the theme's families print (no conditions), and every pair of them with one name (an error naming both, nothing renamed). `utilities` is the theme's
  * `utilities` value (`true`, or family → `true` | `null` | settings); a family prints each property of its family (`include.properties`: by short or CSS name) × its keywords and the tokens of its
- * default domains (`include.tokens` / `exclude` narrow them), and the negative of each token where the entry takes one. `tokens` is every token path of the theme. `keep` says which token classes are made: a name it refuses never exists, so it clashes with nothing.
+ * default domains (`include.tokens` / `exclude` narrow them; the family `spacing` leaves out the domain's own token, so there is no bare `p` or `gap`), and the negative of each token where the entry takes one. `tokens` is every token path of the theme. `keep` says which token classes are made: a name it refuses never exists, so it clashes with nothing.
  */
 export function utilityNames(utilities: unknown, catalogue: CatalogueData, tokens: readonly string[], o: UtilityNameOptions & { readonly values?: ReadonlyMap<string, string>; readonly keep?: (name: string, property: string, token: string, family: string) => boolean } = {}): { names: UtilityNameEntry[]; clashes: UtilityClash[] } {
   const families = Object.entries(((utilities === true ? STARTER_SET : utilities) ?? {}) as Record<string, unknown>)
@@ -258,7 +258,8 @@ export function utilityNames(utilities: unknown, catalogue: CatalogueData, token
         }
         if (domains.length === 0) continue;
         for (const path of tokens) {
-          if (!domains.some((d) => inDomain(path, d))) continue;
+          // a spacing class names its step: a bare `p` or `gap` would be found in any text
+          if (!domains.some((d) => inDomain(path, d)) || (family === "spacing" && domains.includes(path))) continue;
           if (!listsIt(path)) continue;
           if (cfg.exclude?.some((e) => covers(e, path, domains))) continue;
           for (const negative of r.entry.negative === true ? [false, true] : [false]) {
@@ -302,7 +303,7 @@ export function utilityNames(utilities: unknown, catalogue: CatalogueData, token
         first,
         second,
         problem: `${listed(ns)} would be printed for two tokens, ${first.token}${prop(first)} and ${second.token}${prop(second)}`,
-        fix: "rename one of the two tokens (nothing is renamed for you, so adding a token never changes a class), or leave one out of its family with exclude",
+        fix: "rename one of the two tokens, or leave one out of its family with exclude",
       };
     const [kw, tok] = first.keyword !== undefined ? [first, second] : [second, first];
     return {

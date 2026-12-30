@@ -936,12 +936,14 @@ export const componentClasses = (name: string, c: Dict): [string, string][] => [
 /** The class of every component and part of a theme, without the theme prefix, with the path that makes it. */
 export const classesOf = (raw: Dict): [string, string][] => Object.entries((raw["components"] ?? {}) as Dict).flatMap(([n, c]) => (n !== "mixins" && isPlain(c) ? componentClasses(n, c) : []));
 
-/** Two names that print one attribute: `data-<component>-<axis>` twice, or a mode's `data-<mode>` on one of them. `name.clash`, at the later name. */
+/** Two names that print one attribute: `data-<component>-<axis>` twice, or a mode's `data-<mode>` on one of them. `name.clash`, at the later name. Two that print one class, a part among them, warn. */
 export function checkComponentNames(raw: Dict, context: Context): Message[] {
   const out: Message[] = [];
   const seen = new Map<string, string>();
   for (const m of Object.keys(context.modes)) seen.set(m, `the mode ${m}`);
   const comps = isPlain(raw["components"]) ? (raw["components"] as Dict) : {};
+  /** The class of each component and part so far → what prints it. */
+  const classes = new Map<string, string>();
   // a part's class against a container's anchor class (`<prefix>-cq-<name>`, Q429, Q922): the prefix is the same on both sides
   const anchors = new Map(context.containers.map((x) => [`cq-${kebab(x.name)}`, x.name]));
   for (const [name, c] of Object.entries(comps)) {
@@ -951,6 +953,10 @@ export function checkComponentNames(raw: Dict, context: Context): Message[] {
     for (const [cls, path] of componentClasses(name, c)) {
       const hit = anchors.get(cls);
       if (hit !== undefined) out.push(msg("name.clash", path, `the class of ${path} is .<prefix>-${cls}, which is also the anchor class of the container ${hit} (containers.${hit})`, "rename the component or part, or the container"));
+      // two spellings of one name (`navLink`, `nav-link`) are the names' own error
+      const was = classes.get(cls);
+      if (was === undefined) classes.set(cls, path);
+      else if (kebab(was) !== kebab(path)) out.push(msg("name.class-twice", path, `the class .<prefix>-${cls} is printed for ${was} and for ${path}, so an element with it takes both styles`, "rename one of the two"));
     }
     if (!isPlain(c["axes"])) continue;
     for (const a of Object.keys(c["axes"] as Dict)) {

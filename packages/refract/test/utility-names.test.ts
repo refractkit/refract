@@ -205,8 +205,11 @@ describe("utilityNames: a theme's families", () => {
   it("utilities: true is spacing and colours; each family prints its properties × keywords and tokens", () => {
     const { names, clashes } = utilityNames(true, catalogue, TOKENS);
     const set = new Set(names.map((n) => n.name));
-    for (const n of ["p-md", "px-sm", "m-auto", "-m-md", "gap-md", "p", "bg-ink", "text-ink", "bg-brand-600", "border-ink", "text-current"]) expect(set.has(n), n).toBe(true);
+    for (const n of ["p-md", "px-sm", "m-auto", "-m-md", "gap-md", "bg-ink", "text-ink", "bg-brand-600", "border-ink", "text-current"]) expect(set.has(n), n).toBe(true);
     expect(set.has("text-sm"), "typography is not in the starter set").toBe(false);
+    for (const n of ["p", "px", "-m", "mt", "gap", "gap-x"]) expect(set.has(n), `${n}: a spacing class names its step`).toBe(false);
+    const other = new Set(utilityNames({ radii: true, borders: true, layout: true }, catalogue, TOKENS).names.map((n) => n.name));
+    for (const n of ["rounded", "border", "inset"]) expect(other.has(n), n).toBe(TOKENS.includes({ rounded: "borders.radius", border: "borders.width", inset: "layout.spacing" }[n]!));
     expect(set.has("w-prose"), "sizing is not in the starter set").toBe(false);
     expect(clashes).toEqual([]);
   });
@@ -276,7 +279,7 @@ describe("the clash check (Q420): two classes with one name are an error naming 
       level: "error",
       path: "utilities.typography",
       problem: 'the utility class "df-text-sm" would be printed for two tokens, colors.sm (color) and typography.fontSize.sm (font-size)',
-      fix: "rename one of the two tokens (nothing is renamed for you, so adding a token never changes a class), or leave one out of its family with exclude",
+      fix: "rename one of the two tokens, or leave one out of its family with exclude",
     });
   });
   it("no clash when the families that meet are not both listed", async () => {
@@ -307,7 +310,7 @@ describe("adding a token renames nothing (ADR 0007 decision 4)", () => {
 
 describe("the worked example's tokens, every family listed: names, no error", () => {
   it.each([
-    ["the worked example", golden("theme", "theme.ts"), 1723, ["df-p-md", "df-flex", "df-rounded-full", "df-w-full"]],
+    ["the worked example", golden("theme", "theme.ts"), 1693, ["df-p-md", "df-flex", "df-rounded-full", "df-w-full"]],
     ["the extras shapes (brands, utilities)", golden("extras", "theme", "shapes.ts"), 239, ["df-flex", "df-w-full"]],
   ])("%s", async (_, file, COUNT, samples) => {
     const theme = (await import(pathToFileURL(file).href)).default as Record<string, unknown>;

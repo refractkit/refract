@@ -490,7 +490,7 @@ move by its seeds, and five components to edit.
 
 ### What `init --starter` writes
 
-With `--theme-format json`, `theme.json` says `"extends": "@refractkit/starter"`.
+With `--theme-format json`, `theme.json` says `"extends": "@refractkit/starter"`; `init --help` lists the formats.
 
 <a id="rule-starter-files"></a>
 `theme.ts` extends the starter and sets one seed, the brand colour:
@@ -516,9 +516,8 @@ export default {
 --acme-color-accent-on
 ```
 
-The starter fills the six foundations: colours from the brand seed (a shade ladder, a neutral tint, a danger red, and roles
-such as `text`, `surface`, `accent` and `danger`, each with a dark value), type and spacing steps, radii, shadows, the
-`theme` and `density` modes, the page's `globals` and [utility classes](#this-one-button-wider). It holds no component.
+The starter fills the six foundations ([what it holds](#what-the-starter-holds)): colours from the brand seed, with a dark
+value for each role, type and spacing steps, radii, shadows, two modes, the page's `globals` and [utility classes](#this-one-button-wider). It holds no component.
 `npx refract check --list` prints its seeds and modes.
 
 `format: 2` says the file is a 0.2 theme, not a 0.1 one; `refract check --fix` adds it where it is missing.
@@ -558,13 +557,14 @@ export default {
 } satisfies RawThemeInclude;
 ```
 
-It is the button of [getting started](getting-started.md#2-add-a-button), over the starter's tokens:
+It is the button of [getting started](getting-started.md#2-add-a-button), over the starter's tokens, with the same
+markup, `<button class="acme-button" data-acme-button-kind="soft">`:
 
 <a id="rule-starter-apply"></a>
 - **`apply`** is a string of utility words, read against the starter's tokens: `px-md` is the `md` spacing step as
-  inline padding, `rounded-md` the `md` radius, `bg-accent` and `text-accent-on` the accent role's colours. A
-  `hover:` or `disabled:` prefix puts the word under that state, with the order and the guards `states` has. It builds
-  the same rules `css` and `ref()` would; an unknown word is an error that names the nearest one. `css` stays the form
+  inline padding, `bg-accent` the accent role's colour. A
+  `hover:` or `disabled:` prefix puts the word under that state. It builds
+  the rules `css` and `ref()` would; an unknown word is an error that names the nearest. `css` stays the form
   for anything a word lacks.
 - **`use`** lists mixins, named bundles of rules. `borders.mixins.hairline` and `borders.mixins.focus-ring` come with the
   starter: the border, and the focus outline (with its forced-colours form).
@@ -584,18 +584,18 @@ export default {
 ```
 
 On a theme with no such rules of its own it raises the Safari floor to 16.4; the starter with its templates already needs
-16.5 ([Browser support](../adapters/css/start.md#browser-support)).
+Chrome 119 and Safari 16.5, for the field's `:user-invalid` ([Browser support](../adapters/css/start.md#browser-support)).
 
 ### This one button wider
 
 <a id="rule-starter-wider"></a>
 The starter has utility classes: spacing (`acme-px-lg`, `acme-mt-sm`) and background, text and border colours, the
-colours also under `hover:` and `focus-visible:`. For one button, write the class (`class="acme-button acme-px-lg"`) or
-give the helper an override:
+colours also under `hover:` and `focus-visible:` (`refract check --list=utilities` lists them). For one button, write the
+class (`class="acme-button acme-px-lg"`) or give the helper an override, a CSS property and a step:
 
 <!-- docs-check: skip the button is in an include file -->
 ```tsx
-import button from "@refract-theme/components/button";
+import button from "@refract-theme/components/button"; // with no bundler: "./refract/components/button.js"
 
 export const Save = () => <button {...button({ kind: "soft" }, { paddingInline: "lg" })}>Save</button>;
 ```
@@ -604,7 +604,8 @@ export const Save = () => <button {...button({ kind: "soft" }, { paddingInline: 
 {"className":"acme-button acme-px-lg","data-acme-button-kind":"soft"}
 ```
 
-It wins over the padding of the button. Once your app loads `theme.css`, only the classes your files use are in it;
+It wins over the padding of the button. The first build prints every class (95 kB, 9 kB gzipped); once a file loads
+`theme.css` or has a class of the theme, only those your files use stay (about 20 kB, 3 kB gzipped).
 `utilities: { radii: true }` in your theme adds a family, `utilities: null` leaves all out ([Utilities](../theme/utilities.md)).
 
 ### Change a seed
@@ -623,23 +624,22 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-To give one role its own colour, write that role in `theme.ts` (`text: ["#1f2937", "#f9fafb"]`): your value replaces the
+To give one role its own colour, write it in `theme.ts` (`text: ["#1f2937", "#f9fafb"]`): your value replaces the
 starter's for that role only.
 
 ### Change or replace a component
 
 <a id="rule-starter-replace"></a>
 To change the button, edit `src/components/button.theme.ts`. To write your own, delete that file and write the component
-anywhere else: under `components` in `theme.ts`, or in a file of your own. A component with the same name in
-`theme.ts` and in an `include` file is an error, and the build exits 1 naming both files:
+anywhere else: under `components` in `theme.ts`, or in a file of your own. The same name in
+two files is an error, and the build exits 1 naming both:
 
 ```txt
 src/components/button.theme.ts: error[config.include-duplicate] components.button: the component components.button is written in theme.ts and in src/components/button.theme.ts; keep it in one file: remove it from src/components/button.theme.ts or from theme.ts
 ```
 
 <a id="rule-starter-add"></a>
-A component of your own can be a new file beside the five, with the same shape as the button file (a file of the
-`src/**/*.theme.ts` kind needs no config):
+A component of your own can be a new `*.theme.ts` file beside the five, shaped like the button file:
 
 <!-- docs-check: skip an include file (RawThemeInclude) over the starter's roles; the starter package is built by its own tests -->
 ```ts
@@ -666,8 +666,7 @@ export default {
 
 <a id="rule-starter-density"></a>
 The starter declares the `density` mode (`comfortable`, the default, and `compact`): the spacing base is 4px, and 3px
-under `compact`. Change the spacing and either keep the starter's and change nothing, or write `compact` with your base.
-A new `base` alone leaves `compact` at 3px, and the build warns (`merge.hidden-base`: "layout.spacing writes a base
+under `compact`. A new `base` alone leaves `compact` at 3px, and the build warns (`merge.hidden-base`: "layout.spacing writes a base
 the parent hides at density.compact"). Write both:
 
 ```ts theme

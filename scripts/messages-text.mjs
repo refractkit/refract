@@ -137,6 +137,7 @@ export const TEXT = {
   "name.reserved": ["a name is a word the grammar keeps for that place (`default`, `base`, an axis named `style`, a mode named `brand`)", "name it for what it is", "names"],
   "name.invalid": ["a name has a dot or looks like a width, or prints as something a page would read as another thing", "write a name of letters, digits, `-` and `_`", "names"],
   "name.clash": ["two names print the same CSS name (`brandHover` and `brand.hover`; two breakpoints with one width)", "rename one of them", "names"],
+  "name.class-twice": ["a part prints the class of another component's part, of a component (`card` with the part `title`, and `card-title`) or of a structure", "rename one of the two", "names"],
   "name.hash-collision": ["two selectors of `globals.elements` hash to the same 12 characters", "change one selector by a harmless difference", "globals"],
   "name.hash-lengthened": ["a global element's mode variable takes a longer hash because another selector's hash starts the same", "nothing: it is a note", "globals"],
   "name.kebab-property": ["a `css` key is written in kebab-case (`padding-top`)", "write it in camelCase (`paddingTop`); `--fix` renames it", "declvalues"],

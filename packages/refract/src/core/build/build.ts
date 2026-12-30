@@ -1013,19 +1013,20 @@ const rulesStage: StageFn = (s) => {
     // two classes with one name are an error naming both (ADR 0007 decision 4, Q420), whichever adapters run: nothing is renamed
     // a brand changes values and may add a font family (nothing else), so its tokens are read too
     const values = tokenValues(s.tokens ?? []);
+    const at = (family: string): string => (u === true ? "utilities" : `utilities.${family}`);
     named = utilityNames(u, catalogue, [...new Set([...(s.tokens ?? []), ...s.brands.flatMap((x) => x.tokens ?? [])].map((x) => x.path))], { prefix: s.config?.prefix ?? "", values, keep: printable.keep });
-    for (const [family, problem] of printable.left()) found.push(msg("value.utility-unprintable", u === true ? "utilities" : `utilities.${family}`, problem, `change the token so that property prints it, or name the properties you want in utilities.${family}.include.properties`));
-    for (const c of named.clashes) found.push(msg("name.clash", u === true ? "utilities" : `utilities.${c.second.family}`, c.problem, c.fix));
-    // a component's or a part's class too: both rules would be on one element
+    for (const [family, problem] of printable.left()) found.push(msg("value.utility-unprintable", at(family), problem, `change the token so that property prints it, or name the properties you want in utilities.${family}.include.properties`));
+    for (const c of named.clashes) found.push(msg("name.clash", at(c.second.family), c.problem, c.fix));
+    // a component's or a part's class too: both rules would be on one element. `exclude` takes a token's children out with it, so for a token that has some only a rename helps
     const made = new Map(named.names.map((e) => [e.value, e]));
     for (const [cls, path] of classesOf(t)) {
       const e = made.get(cls);
-      if (e !== undefined) found.push(msg("name.clash", path, `the class ${JSON.stringify(e.name)} would be printed for ${path} and for ${e.token ?? `the keyword ${e.keyword}`} (${kebab(e.property)}), a class of utilities.${e.family}`, `rename the ${path.includes(".parts.") ? "part" : "component"}, or ${e.token === undefined ? `name the properties you want in utilities.${e.family}.include.properties` : `leave the token out of its classes: exclude: ["${e.token}"] in utilities.${e.family}`}`));
+      if (e !== undefined) found.push(msg("name.clash", path, `the class ${JSON.stringify(e.name)} would be printed for ${path} and for ${e.token ?? `the keyword ${e.keyword}`} (${kebab(e.property)}), a class of utilities.${e.family}`, `rename the ${path.includes(".parts.") ? "part" : "component"}${e.token === undefined ? `, or name the properties you want in utilities.${e.family}.include.properties` : named.names.some((x) => x.token?.startsWith(`${e.token}.`)) ? "" : `, or leave the token out of its classes: exclude: ["${e.token}"] in utilities.${e.family}`}`));
     }
     // what an override writes for a class: a value that would name two is an error too
     const overrides = overridesOf(u, named.names, catalogue, s.context!, values);
     s.overrides = overrides.families;
-    for (const c of overrides.clashes) found.push(msg("name.clash", u === true ? "utilities" : `utilities.${c.family}`, c.problem, "rename the token, or leave it out of its family with exclude"));
+    for (const c of overrides.clashes) found.push(msg("name.clash", at(c.family), c.problem, "rename the token, or leave it out of its family with exclude"));
     // the condition prefixes share one namespace (ADR 0007 decision 4, ADR 0012 decision 2)
     for (const p of checkUtilityPrefixes(u, s.context!)) found.push(msg(p.code, p.path, p.problem, p.fix));
   }
@@ -1163,7 +1164,7 @@ const rulesStage: StageFn = (s) => {
       });
     };
     const all = (): ReturnType<typeof utilityNames>["names"] => utilityNames(Object.fromEntries(catalogue.families.map((x) => [x, true])), catalogue, s.tokens!.map((t) => t.path), { prefix }).names;
-    s.utilities = { lead, overrides: s.overrides ?? {}, read, rules, names, all, settings: u, starter: STARTER_SET, ...(hasExtends(s.input) && { own: s.input["utilities"] ?? {} }), prefixes, members: ns.members ?? {}, ...(kept !== undefined && { keep: kept.keep }) };
+    s.utilities = { lead, overrides: s.overrides ?? {}, read, rules, names, all, settings: u, starter: STARTER_SET, ...(hasExtends(s.input) && { own: s.input["utilities"] ?? {}, parent: s.stages![s.stages!.length - 2]?.["utilities"] }), prefixes, members: ns.members ?? {}, ...(kept !== undefined && { keep: kept.keep }) };
   }
   s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules, ...globalVaried.rules, ...utility] };
   return "stub";
@@ -1223,10 +1224,10 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   // the utility classes an instance prints (ADR 0007 decision 8): worked out once, when an instance asks
   const made = new Set((s.model?.rules ?? []).flatMap((r) => (r.owner.kind === "utility" ? [r.owner.name!] : [])));
   let usedOnce: ReturnType<typeof usedClasses> | undefined;
-  const used = (): typeof usedOnce => (s.utilities === undefined || s.options.scan?.text === undefined ? undefined : (usedOnce ??= usedClasses(s.utilities, made, s.options.scan.text())));
+  const used = (): typeof usedOnce => (s.utilities === undefined || s.options.scan?.text === undefined ? undefined : (usedOnce ??= usedClasses(s.utilities, made, s.options.scan.text(), classesOf(s.merged!))));
   const classReports: ClassReport[] = [];
   /** The rules a CSS instance prints when the scan chooses its utility classes, `noneIn` when it found nothing of the theme (all of them print); undefined: the model's rules. */
-  const classesOf = (instance: ResolvedInstance): { rules: readonly Rule[]; noneIn?: number } | undefined => {
+  const classRules = (instance: ResolvedInstance): { rules: readonly Rule[]; noneIn?: number } | undefined => {
     if (s.utilities === undefined || instance.tokens !== "used" || skipOf(instance.options).has("utilities")) return undefined;
     const found = used();
     if (found === undefined) return undefined;
@@ -1244,7 +1245,8 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   let left: ReadonlySet<string> | null | undefined;
   const trimmed = (keep: ReadonlySet<string>, out: ReadonlySet<string>, rules: readonly Rule[]): ReadonlySet<string> | undefined => {
     const scan = s.options.scan;
-    if (scan === undefined || (scan.files === 0 && used()?.found !== true) || s.model === undefined) return undefined;
+    // only a file that reads a variable by name says how the app reads them: one with a class or an import may put the names together in code
+    if (!scan?.files || s.model === undefined) return undefined;
     // a token only a utility reads is kept when the instance prints that class (`out`: what it leaves out)
     const model = { ...s.model, rules: rules.filter((r) => r.owner.kind !== "utility" || !ruleSkipped(r, out)) };
     return usedTokens(model, scan.vars, { prefix: config.prefix, namespaces: namespaceTable(s.grammars.subsystems), named: namedKind([...s.grammars.subsystems, CORE_SUBSYSTEM]), brands: s.brandModels.map((b) => b.model), keep });
@@ -1288,16 +1290,16 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       // only the CSS adapter honours the set so far; M2.2: scss joins when it prints
       let trim: ReadonlySet<string> | undefined;
       const tokens = ((s.written?.adapters ?? [])[i] as { tokens?: unknown } | undefined)?.tokens;
-      const classes = use === "css" && adapter.name === "css" ? classesOf(instance) : undefined;
+      const classes = use === "css" && adapter.name === "css" ? classRules(instance) : undefined;
       if (instance.tokens === "used" && use === "css" && adapter.name === "css") {
         const keep = keptBy(instance.keep ?? [], s.model!.tokens.map((t) => t.path));
         keep.unmatched.forEach((e) => found.push(msg("config.tokens-keep-unmatched", formatPath(["adapters", i, "tokens", "keep"]), `the keep entry ${JSON.stringify(e)} of the instance ${instance.name} matches no token`, "fix the path or the glob, or remove it")));
         trim = trimmed(keep.kept, skipOf(instance.options), classes?.rules ?? s.model!.rules);
         if (trim === undefined && s.options.scan === undefined)
           found.push(msg("config.tokens-used-without-scan", formatPath(["adapters", i, "tokens"]), `the instance ${instance.name} prints only the tokens something reads, and this build was given no scan of the content files: every token is printed`, "build with the CLI (it scans content), or pass options.scan, or set tokens: \"all\""));
-        // the CLI's scan read no variable name and no class: the config stage says this when it knows
+        // no file reads a variable (with no text to look for classes in, the config stage says it)
         else if (trim === undefined && tokens !== undefined)
-          found.push(msg("config.tokens-used-without-scan", formatPath(["adapters", i, "tokens"]), `tokens: ${tokens === "used" ? '"used"' : "{ keep }"} is set on ${instance.name} and there is no scan of the content to read (no file was read): every token is printed`, "write content: the files that read the variables (the default is the whole project), or remove tokens"));
+          found.push(msg("config.tokens-used-without-scan", formatPath(["adapters", i, "tokens"]), `tokens: ${tokens === "used" ? '"used"' : "{ keep }"} is set on ${instance.name} and no scanned file reads a variable of the theme by name: every token is printed`, "write content: the files that read the variables (the default is the whole project), or remove tokens"));
       }
       const result = await runInstance(s, adapter, instance, theme, config, at, trim, classes?.noneIn === undefined ? classes?.rules : undefined);
       if (classes !== undefined && result.files !== undefined) {

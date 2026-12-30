@@ -170,8 +170,8 @@ interface FileText {
   defined: string[];
   roots: string[];
 }
-/** A file whose words are no override: styles, prose and pictures. A page is one too, unless it has a script. The classes in it count all the same. */
-const NO_OVERRIDES = /\.(?:css|scss|sass|less|styl|md|txt|svg)$/i;
+/** A file whose words are no override: styles, prose, pictures and the token types the build writes (every step of the theme is in them). A page is one too, unless it has a script. The classes in it count all the same. */
+const NO_OVERRIDES = /\.(?:css|scss|sass|less|styl|md|txt|svg|tokens\.d\.ts)$/i;
 const noOverrides = (file: string, text: string): boolean => NO_OVERRIDES.test(file) || (/\.html$/i.test(file) && !/<script/i.test(text));
 /** An import of any kind (`import`, `export … from`, `require(`, `@import`, `@use`, `<link href`, `<script src`); the capture is the path as written. */
 const IMPORT = /(?:@(?:import|use|forward)\b|\bimport\b|\bfrom\b|\bhref\s*=|\bsrc\s*=|\brequire\s*\()[^\n;"'`]*["'`(]([^"'`()\s]+)/g;

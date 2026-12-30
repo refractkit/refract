@@ -42,6 +42,14 @@ describe("a child's utilities", () => {
       expect(await say(null)).toEqual(new Set());
     }
   });
+  it("an include as a list is its tokens: over the parent's properties, those stay", async () => {
+    const narrow = { spacing: true, colors: { ...colors, include: { ...colors["include"], tokens: ["ink"] } } };
+    expect(await over(true, { colors: { include: ["ink"] } }, 1)).toEqual(await alone(narrow));
+    expect(await over(true, { colors: { include: ["ink"] } }, 1)).toEqual(await over(true, { colors: { include: { tokens: ["ink"] } } }, 1));
+    expect(await over({ colors: { include: ["ink"] } }, { colors: { include: { properties: ["bg"] } } }, 1)).toEqual(await alone({ colors: { include: { properties: ["bg"], tokens: ["ink"] } } }));
+    expect(await over({ colors: { include: ["ink"] } }, { colors: { include: ["muted"] } }, 1)).toEqual(await alone({ colors: { include: ["muted"] } }));
+    expect(await over(true, { colors: { include: null } }, 1)).toEqual(await alone({ spacing: true, colors: { states: ["hover", "focusVisible"] } }));
+  });
   it("true starts over, as it does for a family", async () => {
     expect(await over({ spacing: { states: ["hover"] }, radii: true }, true, 1)).toEqual(await alone(true));
     expect(await over({ colors: { states: ["hover"] } }, { colors: true }, 1)).toEqual(await alone({ colors: true }));
@@ -59,6 +67,10 @@ describe("a component's class that is a utility's", () => {
     const part = await clashes({ utilities: true, components: { p: { parts: { root: red, md: red } } } });
     expect(part.map((m) => m[0])).toEqual(["components.p.parts.md"]);
     expect(part[0]![2]).toContain("rename the part");
+    // a token with children takes them out too, so only a rename is said; a component named as a spacing property is no clash
+    const rounded = await clashes({ borders: { radius: { base: 4, md: 6 } }, utilities: { radii: true }, components: { rounded: red } });
+    expect(rounded.map((m) => m[2])).toEqual(["rename the component"]);
+    expect(await clashes({ layout: { spacing: { base: 4, md: 16 } }, utilities: true, components: { p: red, gap: red, "gap-x": red, m: red } })).toEqual([]);
   });
   it("a keyword's class; none once the token is out, the family is not listed or the names differ", async () => {
     const [m] = await clashes({ utilities: { layout: true }, components: { grid: red } });
@@ -66,5 +78,21 @@ describe("a component's class that is a utility's", () => {
     expect(await clashes({ utilities: { colors: { exclude: ["muted"] } }, components: { "text-muted": red } })).toEqual([]);
     expect(await clashes({ utilities: { spacing: true }, components: { "text-muted": red, grid: red } })).toEqual([]);
     expect(await clashes({ components: { "text-muted": red } })).toEqual([]);
+  });
+});
+
+describe("a part's class that another part, a component or a structure prints", () => {
+  const twice = async (more: R): Promise<[string, string, string, string][]> => (await run({ ...BASE, ...more })).r.messages.filter((m) => m.code === "name.class-twice").map((m) => [m.level, m.path, m.problem, m.fix!]);
+  const parts = (...names: string[]): R => ({ parts: Object.fromEntries(["root", ...names].map((n) => [n, red])) });
+  it("warns, names both and what to rename", async () => {
+    const both = "so an element with it takes both styles";
+    expect(await twice({ components: { card: parts("title"), "card-title": red } })).toEqual([["warning", "components.card-title", `the class .<prefix>-card-title is printed for components.card.parts.title and for components.card-title, ${both}`, "rename one of the two"]]);
+    expect(await twice({ components: { cardTitle: parts("x"), card: parts("title-x") } })).toEqual([["warning", "components.card.parts.title-x", `the class .<prefix>-card-title-x is printed for components.cardTitle.parts.x and for components.card.parts.title-x, ${both}`, "rename one of the two"]]);
+    expect(await twice({ layout: { stacks: { sm: { gap: 8 } } }, components: { stack: parts("sm") } })).toEqual([["warning", "components.stack.parts.sm", "the part sm of stack prints the class of the structure layout.stacks.sm", "rename the part"]]);
+  });
+  it("nothing for names that differ, a root part, or two spellings of one name, which is an error of its own", async () => {
+    expect(await twice({ components: { card: parts("title"), cards: parts("title"), title: red } })).toEqual([]);
+    expect(await twice({ components: { card: parts("titleX", "title-x") } })).toEqual([]);
+    expect(await twice({ components: { "nav-link": red, navLink: red } })).toEqual([]);
   });
 });

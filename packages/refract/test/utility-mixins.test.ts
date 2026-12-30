@@ -214,7 +214,7 @@ describe("what prints, and the counts", () => {
     const fix = async (name: string) => (await app(`"x-p-sm"`, theme({ keep: [name] }))).r.messages.find((m) => m.code === "value.utility-keep-unknown")!.fix;
     expect(await fix("colors.mixins.control")).toBe('write "colors-control", or remove it');
     for (const group of ["colors.mixins.tone", "colors-tone"]) expect(await fix(group)).toBe('write "colors-tone-calm", "colors-tone-loud", or remove it');
-    expect(await fix("zzzzzzzz")).toBe("write a class of a listed family, under prefixes that family lists, or of a mixin utilities.mixins lists, or remove it");
+    expect(await fix("zzzzzzzz")).toBe("write a class the theme makes (refract check --list=utilities lists them), or remove it");
   });
   it("without a scan, and in a published theme, all of them print", async () => {
     for (const config of [{}, { package: "@acme/theme" }]) expect((await app(undefined, theme(), config)).classes).toEqual(expect.arrayContaining(["colors-control", "colors-tone-calm", "colors-tone-loud", "p-sm"]));

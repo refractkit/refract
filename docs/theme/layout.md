@@ -500,7 +500,7 @@ A `gap` is a `ref()` to a step, a number (px) or a length string.
 Also:
 
 - A stack or grid that changes at a width: its `when: [{ if: { at: "md" }, direction: "row" }]` entry (see [Breakpoints](breakpoints.md)). An entry may set any key of the stack or grid (a stack's `inline` too), and its `if` takes a breakpoint, `{ max }`, `{ only }` or `{ min, max }`; a literal width (`"700px"`) is refused (`name.invalid`).
-- The names the structures print are taken: a [component](components.md) named `row`, `col`, `container`, `stack-<name>` or `grid-<name>`, for a structure the theme has, would print the same class, and the build stops: `error[name.clash] components.row: the component row prints the class of the structure layout.columns; rename the component`.
+- The names the structures print are taken (a part whose class is one, such as the part `sm` of a component `stack`, is the warning `name.class-twice`): a [component](components.md) named `row`, `col`, `container`, `stack-<name>` or `grid-<name>`, for a structure the theme has, would print the same class, and the build stops: `error[name.clash] components.row: the component row prints the class of the structure layout.columns; rename the component`.
 
 ```ts theme
 import { ref } from "@refractkit/core";

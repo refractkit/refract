@@ -23,7 +23,7 @@ export interface CatalogueDataShort {
  * One CSS property (keyed by its camelCase name): its shorts (`[]`: a keyword is a whole class name, and a token's utility uses the CSS name), keywords (class name, or the word after a
  * short, → CSS value), ordered default domains, utility family and kind (the model's token kind a `css` value of it reads, `color` not `colour`; `null`: keywords only). The flags change
  * names or values: `negative` (a short takes `-`), `bare` (what a bare number means: `px`, `percent` or `number`; a bare `0` is read on every `length` entry without it) with its `bareRange`, `list` (it takes a list), `implies` (declarations a utility of it adds when none of
- * those properties is set). The types are wide (`number`, `boolean`, `string`) so that the JSON, imported as it is, is assignable to them without a cast.
+ * those properties is set). The classes of the family `spacing` always name a step: its domain's own token has none (no bare `p` or `gap`). The types are wide (`number`, `boolean`, `string`) so that the JSON, imported as it is, is assignable to them without a cast.
  */
 export interface CatalogueDataEntry {
   readonly shorts: readonly CatalogueDataShort[];

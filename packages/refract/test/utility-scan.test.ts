@@ -71,7 +71,9 @@ describe("core with a scan given", () => {
     expect(none.r.summary!.trimmed).toBeUndefined();
     const one = await run(`"x-p-lg"`, { files: 0 });
     expect(one.classes).toEqual(["p-lg"]);
-    expect(one.r.summary!.trimmed).toHaveLength(1);
+    // a class is no sign of how the variables are read: all of them print
+    expect(one.r.summary!.trimmed).toBeUndefined();
+    expect(one.sheet).toContain("--x-color-rare");
     expect(none.r.summary!.classes).toEqual([{ instance: "css", kept: ALL.length, total: ALL.length, noneIn: 1 }]);
   });
   it("2, 6. a written class prints, in the place it has among all, and the tokens of the others go", async () => {
@@ -180,7 +182,7 @@ describe("the CLI on files on disk", () => {
         "src/App.tsx": `export const A = () => <p className="x-p-sm x-md:hover:bg-ink">a</p>;`,
         "src/Box.tsx": `export const Box = ({ gap }) => button({}, { marginInline: gap });`,
         "src/Use.vue": `<Box gap="lg" />`,
-        "src/a.css": `.a { @apply x-text-ink; }`,
+        "src/a.css": `.a { @apply x-text-ink; color: var(--x-color-brand); }`,
         "README.md": "Use `x-mb-md`.",
         "refract.config.json": JSON.stringify({ themes: ["./theme.json"], adapters: ["css"], prefix: "x" }),
       },
@@ -208,6 +210,25 @@ describe("the CLI on files on disk", () => {
       expect(classesIn(readFileSync(file, "utf8")), JSON.stringify(more)).toEqual(ALL);
     }
   });
+  it("1c. an app that puts variable names together in code keeps every variable, with utilities and without; a file that reads one by name starts the trimming, the same in both", async () => {
+    const vars = async (files: Record<string, string>, utilities: unknown): Promise<string[]> => {
+      const { utilities: _, ...plain } = THEME;
+      const dir = project({ ...files, "refract.config.json": JSON.stringify({ themes: ["./theme.json"], adapters: ["css"], prefix: "x" }) }, utilities === undefined ? plain : { ...THEME, utilities });
+      expect((await buildFiles({ cwd: dir })).ok).toBe(true);
+      return [...new Set([...out(dir).matchAll(/(--x-[\w-]+):/g)].map((m) => m[1]!))].sort();
+    };
+    const helper = `import button from "../refract/components/button.js";\nexport const tone = (role) => ({ className: button().className, style: { color: \`var(--\${"x"}-color-\${role})\` } });`;
+    const built = `export const tone = (role) => \`var(--x-color-\${role})\`;`;
+    const all = await vars({ "src/a.ts": "" }, undefined);
+    expect(all).toContain("--x-color-rare");
+    for (const files of [{ "src/a.ts": helper }, { "src/a.css": `@import "../refract/theme.css";` }, { "src/a.tsx": `<p class="x-p-lg x-bg-ink">` }, { "index.html": `<a class="x-button">` }] as Record<string, string>[])
+      for (const u of [undefined, true, THEME.utilities]) expect(await vars(files, u), JSON.stringify([files, u])).toEqual(all);
+    for (const files of [{ "src/a.css": `.a { color: var(--x-color-ink) }` }, { "src/a.ts": built }] as Record<string, string>[]) {
+      const off = await vars(files, undefined);
+      for (const u of [true, THEME.utilities]) expect(await vars(files, u), JSON.stringify([files, u])).toEqual(off);
+    }
+    expect((await vars({ "src/a.css": `.a { color: var(--x-color-ink) }` }, true)).length).toBeLessThan(all.length);
+  });
   it("3d. an app that writes only overrides is trimmed when a file imports the theme's output; one that does not prints all, and the line says so", async () => {
     const use = `button({}, { padding: "lg" })`;
     const built = async (files: Record<string, string>, config: R = {}): Promise<{ classes: string[]; summary: string; sheet: string }> => {
@@ -226,7 +247,7 @@ describe("the CLI on files on disk", () => {
     ]) {
       const r = await built({ "src/A.tsx": `${line}\n${use}` });
       expect(r.classes, line).toEqual(["p-lg", "lg:p-lg"]);
-      expect(r.sheet, line).not.toContain("--x-color-rare");
+      expect(r.sheet, line).toContain("--x-color-rare");
     }
     for (const [f, text] of [["src/a.css", `@import url("../refract/theme.css");`], ["index.html", `<link rel="stylesheet" href="/refract/theme.css">`]] as const) expect((await built({ "src/A.tsx": use, [f]: text })).classes.length, f).toBeLessThan(4);
     expect((await built({ "src/A.tsx": `import b from "@kit/components/button"; ${use}` }, { alias: "@kit" })).classes.length).toBeLessThan(4);
@@ -237,7 +258,21 @@ describe("the CLI on files on disk", () => {
       expect(r.sheet).toContain("--x-color-rare");
       expect(r.summary).toMatch(new RegExp(`"classes":\\[\\{"instance":"css","kept":${ALL.length},"total":${ALL.length},"noneIn":\\d+\\}\\]`));
     }
-    expect(classText({ instance: "css", kept: 621, total: 621, noneIn: 14 })).toBe("utility classes: all 621 printed (no class, variable or import of the theme in 14 files)");
+    expect(classText({ instance: "css", kept: 621, total: 621, noneIn: 14 })).toBe("utility classes: all 621 printed (no class, variable or import of the theme in the 14 files read; if the app is in another folder, name its files in content)");
+    // a component's or a part's class is a sign; with no prefix it is a word like any other
+    const card = { ...THEME, components: { ...THEME.components, card: { parts: { root: { css: { color: "red" } }, title: { css: { color: "red" } } } } } };
+    for (const [prefix, cls, sign] of [["x", "x-button", true], ["x", "x-card-title", true], ["x", "x-buttons", false], ["", "button", false]] as const) {
+      const dir = project({ "index.html": `<a class="${cls}">`, "refract.config.json": JSON.stringify({ themes: ["./theme.json"], adapters: ["css"], prefix }) }, card);
+      const r = await buildFiles({ cwd: dir });
+      const [c] = (r.result as R)["themes"]?.[0]?.summary?.classes ?? JSON.parse(/"classes":(\[\{"instance".*?\}\])/.exec(JSON.stringify(r.result))![1]!);
+      expect([c.kept, c.noneIn], cls).toEqual(sign ? [0, undefined] : [c.total, 2]);
+    }
+  });
+  it("3h. tokens: used written out, and no file that reads a variable: the note says so", async () => {
+    const dir = project({ "src/A.tsx": `"x-p-lg"`, "refract.config.json": JSON.stringify({ themes: ["./theme.json"], adapters: [{ use: "css", tokens: "used" }], prefix: "x" }) });
+    const r = await buildFiles({ cwd: dir });
+    expect(r.messages.filter((m) => m.code === "config.tokens-used-without-scan").map((m) => m.problem)).toEqual(['tokens: "used" is set on css and no scanned file reads a variable of the theme by name: every token is printed']);
+    expect(classesIn(out(dir))).toEqual(["p-lg"]);
   });
   it("3e. styles, prose, pictures and a page with no script write no override; every other file may, and a class counts in all", async () => {
     const over = `padding "lg"`;
@@ -252,6 +287,14 @@ describe("the CLI on files on disk", () => {
       const classes = classesIn(out(dir));
       expect([f, classes.includes("p-lg"), classes.includes("m-sm")]).toEqual([f, found, true]);
     }
+  });
+  it("3i. the token types a build writes beside the theme are no overrides: a second build prints the same", async () => {
+    const dir = project({ "src/A.tsx": `import "@refract-theme/theme.css"; const label = "padding";` });
+    await buildFiles({ cwd: dir });
+    const first = out(dir);
+    expect(existsSync(join(dir, "theme.tokens.d.ts"))).toBe(true);
+    await buildFiles({ cwd: dir });
+    expect(out(dir)).toBe(first);
   });
   it("3f. a theme file reached by extends counts for its classes only, listed by content too", async () => {
     for (const content of [undefined, ["./parent.json"]]) {
