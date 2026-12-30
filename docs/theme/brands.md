@@ -599,6 +599,46 @@ const { css } = retheme({ colors: { brand: "#e8590c" } }, { selector: ".tenant" 
 
 Only seeds move: a token that reads another, such as `accent: ref("colors.brand.700")`, is not a seed, and `retheme` throws an error that names `extends`. [What each way costs](../start/first-hour.md#what-each-way-costs) compares `brands`, `live` and `retheme`. A seed written `live: true` moves every step that reads it when a variable is set in CSS (see [live](../start/glossary.md#rule-glossary-live)).
 
+### Change a seed inside one brand
+
+A brand the theme does have can take a new seed too: name it in `brand`. On an element with that brand, and below it, every token reads what a build gives with the seed written in the brand. The other brands and the page around it keep their values.
+
+```ts theme
+import { alpha } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { brand: "#6d28d9", wash: alpha("colors.brand", 0.2) },
+  brands: {
+    ocean: { colors: { brand: "#0369a1" } },
+    forest: { colors: { brand: "#047857" } },
+  },
+} satisfies RawThemeInput;
+```
+
+```ts
+import { retheme } from "@refract-theme/derivations";
+
+export const { css } = retheme({ colors: { brand: "#e8590c" } }, { brand: "ocean" });
+```
+
+```css
+@layer refract.scopes.runtime {
+  [data-acme-brand="ocean"] {
+    --acme-color-brand: oklch(0.6442 0.1916 41.6866);
+    --acme-color-wash: oklch(0.6442 0.1916 41.6866 / 0.2);
+  }
+}
+```
+
+The colour and what follows from it move in `ocean`; `forest` does not. `retheme.apply(document, seeds, { brand: "ocean" })` puts the same rules in the page, and [the options](../adapters/css/helpers.md#rule-retheme-brand) say how it works with a `selector` and with a sheet for the whole page.
+
+`brand` changes seeds of a brand in the main sheet, and that is all it does:
+
+- A brand that prints its own file (`route: "island"`) is an error: change it in the theme and build, or use `selector`.
+- A name the theme does not have is an error that lists the brands: `brand` does not make a new one, `selector` does.
+- One colour over a [pair](../start/glossary.md#rule-glossary-pair) sets the light value only, as [in the theme](#avoid-a-bare-colour-over-a-pair): write the pair.
+
 ## Common mistakes
 
 The build stops with a message that names the key and says what to write instead. Each line shows the message the build prints, without the theme's name.

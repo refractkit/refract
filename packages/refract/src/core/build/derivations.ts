@@ -55,7 +55,28 @@ function chainOf(e: Expr): { source: string; steps: DerivationStep[] } | undefin
 
 type Bare = DerivationResolved extends infer R ? (R extends unknown ? Omit<R, "cells"> : never) : never;
 
-export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, sources: Readonly<Record<string, { readonly source?: string } | undefined>> = {}, seedKeep: readonly string[] = []): { derivations: Derivations; problems: DerivationProblem[] } {
+type Sources = Readonly<Record<string, { readonly source?: string } | undefined>>;
+/**
+ * The data of a theme. `brands` are the brand-mode brands' own models (each the theme with the brand's values merged over it): `Derivations.brands` holds each with the data read off it, so a printer can say what a token is
+ * in a brand (`retheme` for a brand); the functions are one list for the theme and its brands.
+ */
+export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, sources: Sources = {}, seedKeep: readonly string[] = [], brands: ReadonlyMap<string, ThemeModel> = new Map()): { derivations: Derivations; problems: DerivationProblem[] } {
+  const own = dataOf(model, islands, seedKeep);
+  const ofBrand = [...brands].map(([name, m]) => [name, m, dataOf(m, new Map(), seedKeep)] as const);
+  const printed = derivationFunctions([...new Set([...own.used, ...ofBrand.flatMap(([, , d]) => d.used)])], Object.fromEntries(Object.entries(sources).flatMap(([n, f]) => (f?.source === undefined ? [] : [[n, f.source] as const]))));
+  // a brand's problem is told once, under the brand, when the theme does not have it itself
+  const said = new Set(own.problems.map((p) => p.path));
+  const problems = [...own.problems, ...ofBrand.flatMap(([name, , d]) => d.problems.filter((p) => !said.has(p.path)).map((p) => ({ ...p, path: `brands.${name}.${p.path}` })))];
+  for (const n of printed.missing) problems.push({ code: "build.derivation-source-missing", path: n, problem: `a colour written with ${n} is one the page can recompute (retheme), and ${n} has no JavaScript text to carry to the page`, fix: `write the colour without ${n}, or give the function a \`source\` (the text of a function declaration named ${n}, with no imports)` });
+  const { functions } = printed;
+  return {
+    derivations: { ...own.data, functions, ...(ofBrand.length > 0 && { brands: Object.fromEntries(ofBrand.map(([name, m, d]) => [name, { ...m, derivations: { ...d.data, functions } }])) }) },
+    problems,
+  };
+}
+
+/** The data read off one model, without the functions: their names, in the order the data first uses them. */
+function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, seedKeep: readonly string[]): { data: Omit<Derivations, "functions" | "brands">; used: string[]; problems: DerivationProblem[] } {
   const tokens = model.tokens;
   const tokenOf = new Map(tokens.map((t) => [t.path, t] as const));
   /** The seed token a generated token comes from, and which generator made it: the token's `source` is the generator's (`colors.violet.ladder`). */
@@ -220,7 +241,5 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
     else if (!(r.fn === "ladder" && "pin" in r && typeof r.pin === "string")) use(r.fn);
   }
   for (const [p, s] of Object.entries(scales)) if (tokenOf.get(p)?.live !== true) use(`scale.${s.curve}`); // a live scale is the browser's: no function
-  const printed = derivationFunctions(used, Object.fromEntries(Object.entries(sources).flatMap(([n, f]) => (f?.source === undefined ? [] : [[n, f.source] as const]))));
-  for (const n of printed.missing) problems.push({ code: "build.derivation-source-missing", path: n, problem: `a colour written with ${n} is one the page can recompute (retheme), and ${n} has no JavaScript text to carry to the page`, fix: `write the colour without ${n}, or give the function a \`source\` (the text of a function declaration named ${n}, with no imports)` });
-  return { derivations: { seeds, tokens: tokenData, resolved: withCells, ladders, scales, functions: printed.functions }, problems };
+  return { data: { seeds, tokens: tokenData, resolved: withCells, ladders, scales }, used, problems };
 }

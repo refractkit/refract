@@ -288,12 +288,13 @@ It returns `attribute`, `script` (the source with no tags, for a file or a hash-
 ## Change a seed at run time: `retheme`
 
 <a id="rule-retheme"></a>
-`retheme(seeds, { selector? })`, from `@refract-theme/derivations`, re-declares seeds at runtime with no compiler. `seeds`
+`retheme(seeds, { selector?, brand? })`, from `@refract-theme/derivations`, re-declares seeds at runtime with no compiler. `seeds`
 is a partial raw theme nested as a child theme writes it, and a path that is not a seed is an error that names `extends`
 as the fix. It returns `{ css, vars }`: `css` is an `@layer refract.scopes.runtime` rule for the selector (the theme root
 by default), which must load after `theme.css`, and `vars` holds the seeds marked `live: true`, for an inline `style`.
 In a theme with brands, the values are the default brand's: `css` also re-declares the default brand's block, so an
-element under `data-acme-brand="default"` takes the new seeds too. Another brand keeps its own values.
+element under `data-acme-brand="default"` takes the new seeds too. Another brand keeps its own values, unless you name
+it in [`brand`](#rule-retheme-brand).
 
 ```ts
 import { retheme } from "@refract-theme/derivations";
@@ -313,10 +314,19 @@ A [pair](../../start/glossary.md#rule-glossary-pair) is written as in the raw th
 belongs to the mode's default value, the second to its other value (`[light, dark]` for `theme`). One value replaces
 both sides.
 
+<a id="rule-retheme-brand"></a>
+`brand` moves the seeds of one brand of the theme: on an element with the brand's attribute, and below it, each token
+reads what a build gives with the same seeds written in that brand. A seed you leave out keeps the brand's value. With a
+`selector` too, the rule holds only on and inside the elements it matches. Here one value over a pair sets the first
+value only, as in a brand of the theme. A brand with its own file (an island) and a name the theme does not have are
+errors; for the default brand, leave `brand` out. [An example with its output](../../theme/brands.md#change-a-seed-inside-one-brand)
+is on the Brands page. Brands nested in one another are followed for two turns (`ocean` in `forest` in `ocean`), not deeper.
+
 <a id="rule-retheme-apply"></a>
-`retheme.apply(target, seeds)` writes the rule into a stylesheet the page adopts: the selector is `:root` when the target
+`retheme.apply(target, seeds, { brand? })` writes the rule into a stylesheet the page adopts: the selector is `:root` when the target
 is `document`, or the target element. It returns a function that removes the sheet. A second `apply` on one target
-replaces the first, and it throws without a document.
+replaces the first, and it throws without a document. A sheet for a brand and one without stand side by side on one
+target: each call replaces only the sheet of the same `brand`.
 
 ```ts
 import { retheme } from "@refract-theme/derivations";
@@ -338,7 +348,7 @@ For server rendering, print `retheme(seeds).css` in the page head.
 Spread it into an element's `style` and its subtree takes the colour, the shades following. A theme with no live seed has `vars: {}`.
 
 <a id="rule-derivations-exports"></a>
-`derivations.js` also exports `data`, the derivation data as a plain object (`prefix`, `layer`, `rootSize`, `modes`, `scopes`, `seeds`, `tokens`, `resolved`, `ladders`, `scales`: the seeds `retheme` accepts, each token's variable and what it reads), and `normalize(colour, seed?)`, the function that maps an `{ l, c, h, alpha }` colour into sRGB the way the build does. Both are for a tool or a colour picker that must agree with the build, and are typed in `derivations.d.ts`.
+`derivations.js` also exports `data`, the derivation data as a plain object (`prefix`, `layer`, `rootSize`, `modes`, `scopes`, `seeds`, `tokens`, `resolved`, `ladders`, `scales`, and with brands `brand` and `brands`, what each brand changes: the seeds `retheme` accepts, each token's variable and what it reads), and `normalize(colour, seed?)`, the function that maps an `{ l, c, h, alpha }` colour into sRGB the way the build does. Both are for a tool or a colour picker that must agree with the build, and are typed in `derivations.d.ts`.
 
 ## Find the files
 

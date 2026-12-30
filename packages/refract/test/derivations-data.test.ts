@@ -169,3 +169,24 @@ describe("review fixes (129c): modes, chains, units, pins", () => {
     expect(d.functions.map((f) => f.name)).not.toContain("scale.multiples");
   });
 });
+
+describe("a brand's own model in the data", () => {
+  const theme = { colors: { ink: { ladder: "#336699" }, wash: { ref: "colors.ink.500" } }, layout: { spacing: { base: 4, scale: { sm: 2 } } } };
+  it("each brand of the main sheet has its model, the theme with the brand's values, with the derivation data read off it", async () => {
+    const { d } = await run({ ...theme, brands: { acme: { colors: { ink: "#993366" }, layout: { spacing: { base: 5 } } }, zed: { colors: { wash: "#abcdef" } } } });
+    expect(Object.keys(d.brands!)).toEqual(["acme", "zed"]);
+    const acme = d.brands!["acme"]!.derivations!;
+    expect(Object.values(acme.seeds).find((s) => s.token === "colors.ink")).toMatchObject({ value: "#993366" });
+    expect(Object.values(acme.seeds).find((s) => s.token === "layout.spacing")).toMatchObject({ px: 5 });
+    expect(d.brands!["zed"]!.derivations!.tokens["colors.wash"]!.form).toBe("seed");
+    expect(d.tokens["colors.wash"]!.form).toBe("expression");
+    expect(acme.functions).toEqual(d.functions);
+    expect(Object.isFrozen(d.brands!["acme"])).toBe(true);
+  });
+  it("a theme with no brands, or with an island only, has none", async () => {
+    const root = { format: 2, ...theme };
+    expect((await run(theme)).d.brands).toBeUndefined();
+    const island = await run(theme, { themes: [{ name: "main", theme: root }, { name: "blue", theme: { extends: root, colors: { ink: "#0000aa" } }, route: "island" }] });
+    expect(island.d.brands).toBeUndefined();
+  });
+});

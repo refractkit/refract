@@ -44,9 +44,10 @@ if (missing.length > 0) throw new Error("gen-printed-min: the probe themes do no
 
 for (const file of ["src/retheme-source.ts", "src/retheme-apply-source.ts"]) {
   const text = readFileSync(new URL(file, here), "utf8");
-  const m = /export const \w+ = String\.raw`([\s\S]*)`;\s*$/.exec(text);
-  if (m === null) throw new Error(`gen-printed-min: ${file} has no exported source text`);
-  sources.add(m[1]);
+  const m = /^const TEXT = String\.raw`([\s\S]*?)`;$/m.exec(text);
+  if (m === null) throw new Error(`gen-printed-min: ${file} has no source text`);
+  // the two printed forms, cut as `formOf` in src/retheme-source.ts cuts them: for a theme without brands, and for one with
+  for (const brands of [false, true]) sources.add(m[1].replace(/^[ \t]*\/\/#(brands|plain)\n([\s\S]*?)^[ \t]*\/\/#end\n/gm, (_, kind, lines) => ((kind === "brands") === brands ? lines : "")));
 }
 
 // the top-level names a text declares and another text (or the module's export list) reads stay; a helper nothing reads is dropped

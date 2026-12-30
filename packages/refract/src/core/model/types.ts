@@ -967,6 +967,11 @@ export interface Derivations {
   readonly scales: Readonly<Record<string, DerivationScale>>;
   /** Only the functions the data uses, in the order the data first uses them. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly functions: readonly DerivationFunction[];
+  /**
+   * Each brand-mode brand's own model (the theme with the brand's values merged over it, no rules), by name, with the derivation data read off it: what a token is in that brand. Absent when the theme has none.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  readonly brands?: Readonly<Record<string, ThemeModel>>;
 }
 
 /** The whole contract between core and adapters: three parts and nothing else (and, on a brand call or a theme with islands, the scope data). */

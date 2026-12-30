@@ -960,7 +960,9 @@ const valuesStage: StageFn = (s) => {
   scopes.sort((x, y) => islands.findIndex((b) => b.name === x.name) - islands.findIndex((b) => b.name === y.name));
   if (s.model !== undefined) {
     // the derivation data the derivations module is printed from (ADR 0008 decision 6): read off the finished models, the islands' too; each island's model also sits on its scope entry (Q821)
-    const made = derivationData(s.model, new Map(islands.map((b) => [b.name, own.get(b)!] as const)), tablesOf(s.grammars.subsystems).functions, seedKeepsOf(s.grammars.subsystems));
+    const made = derivationData(s.model, new Map(islands.map((b) => [b.name, own.get(b)!] as const)), tablesOf(s.grammars.subsystems).functions, seedKeepsOf(s.grammars.subsystems), new Map(modeBrands.map((b) => [b.name, own.get(b)!] as const)));
+    // a brand's model in the data is a new object: tied to its values, so an adapter's core reads it
+    for (const b of modeBrands) registerValues(made.derivations.brands![b.name]!, of.get(b)!.at, of.get(b)!.query);
     emit(s, made.problems.map((p) => msg(p.code, p.path, p.problem, p.fix)));
     const withModels = scopes.map((sc) => ({ ...sc, model: own.get(islands.find((b) => b.name === sc.name)!)! }));
     s.model = { ...s.model, ...(scopes.length > 0 && { scopes: withModels }), derivations: made.derivations };
@@ -1134,6 +1136,8 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       seen.set(b.model, frozen);
       return { ...b, model: frozen };
     });
+    // the brands' models in the derivation data: the frozen copy holds these, tied to their values too
+    for (const m of Object.values(theme.derivations?.brands ?? {})) same(frozenCopy(m, seen), m);
     const frozenTheme = same(frozenCopy(theme, seen), theme);
     s.model = frozenTheme;
     s.options.onModel?.(frozenTheme);

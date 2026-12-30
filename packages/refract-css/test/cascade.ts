@@ -127,7 +127,7 @@ const no: Hit = { ok: false, spec: [0, 0, 0] };
 const add = (a: Spec, b: Spec): Spec => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const cmp = (a: Spec, b: Spec): number => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 
-/** One compound selector against the last element of a chain: `:root`, `.class`, `[a]`, `[a="v"]`, `:where(...)`, `:not(...)` (their arguments may use the descendant combinator), `*`. */
+/** One compound selector against the last element of a chain: `:root`, `.class`, `[a]`, `[a="v"]`, `:where(...)`, `:is(...)`, `:not(...)` (each of whose arguments may be a complex selector), `*`. */
 function compound(sel: string, chain: El[]): Hit {
   const el = chain[chain.length - 1]!;
   const isRoot = chain.length === 1;
@@ -158,11 +158,18 @@ function compound(sel: string, chain: El[]): Hit {
       i += m[0].length;
     } else if (rest.startsWith(":where(")) {
       const [body, next] = inner(i + 7);
-      if (!compoundList(body, chain).ok) return no;
+      if (!anyOf(body, chain).ok) return no;
+      i = next;
+    } else if (rest.startsWith(":is(")) {
+      const [body, next] = inner(i + 4);
+      const h = anyOf(body, chain);
+      if (!h.ok) return no;
+      // the specificity of the most specific argument, matched or not: every argument here is one class
+      spec = add(spec, h.spec);
       i = next;
     } else if (rest.startsWith(":not(")) {
       const [body, next] = inner(i + 5);
-      const h = compoundList(body, chain);
+      const h = anyOf(body, chain);
       if (h.ok) return no;
       spec = add(spec, notSpec(body));
       i = next;
@@ -174,7 +181,7 @@ function compound(sel: string, chain: El[]): Hit {
   }
   return { ok: true, spec };
 }
-const compoundList = (body: string, chain: El[]): Hit => {
+const anyOf = (body: string, chain: El[]): Hit => {
   let best: Hit = no;
   for (const part of splitTop(body, ",")) {
     const h = complex(part, chain);
@@ -195,7 +202,7 @@ function notSpec(body: string): Spec {
 
 /** A complex selector (compounds separated by the descendant combinator) against the last element of a chain. */
 function complex(sel: string, chain: El[]): Hit {
-  if (/[>+~]/.test(sel.replace(/\[[^\]]*\]|\([^)]*\)/g, ""))) throw new Error(`cascade: the combinator in "${sel}" is not one this resolver knows`);
+  if (/[>+~]/.test(sel.replace(/\[[^\]]*\]/g, ""))) throw new Error(`cascade: the combinator in "${sel}" is not one this resolver knows`);
   const parts = splitTop(sel, /\s/);
   const at = (pi: number, ei: number): Hit => {
     const h = compound(parts[pi]!, chain.slice(0, ei + 1));
