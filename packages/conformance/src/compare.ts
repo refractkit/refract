@@ -2,8 +2,7 @@
 // and nothing here imports either.
 import Color from "colorjs.io";
 import { defineAdapter } from "@refractkit/core/adapter";
-import type { ConditionDescriptor, Core, EntryValue } from "@refractkit/core/adapter";
-
+import type { ConditionDescriptor, Core, EntryValue, ThemeModel } from "@refractkit/core/adapter";
 
 /** A mode combination: only the modes named; every other mode is at its default. `{}` is the defaults. */
 export type Combo = Readonly<Record<string, string | boolean>>;
@@ -47,6 +46,12 @@ export interface ReadEnv {
    * naming the width. Tokens take breakpoints only today (a container query lives on a part).
    */
   when?: ConditionDescriptor;
+}
+/** The environment a reader gets for a model: one builder for the token form and the resolve form. */
+export function envOf(core: Core, model: ThemeModel, kinds: ReadEnv["kinds"], prefix: string, rootSize: number): ReadEnv {
+  const modes: Record<string, { values: readonly (string | boolean)[]; default: string | boolean }> = {};
+  for (const [m, info] of Object.entries(model.context.modes)) modes[m] = info.kind === "values" ? { values: info.values, default: info.default } : { values: [false, true], default: false };
+  return { prefix, rootSize, variableName: (p) => core.variableName(p, { prefix }), kinds, modes };
 }
 export interface TokenReader {
   /** The token paths the files hold (a path with no token in the model fails: a ghost). */

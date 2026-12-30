@@ -9,8 +9,8 @@ import { build } from "@refractkit/core/build";
 import { watchReports } from "./codes.js";
 import { clashTheme, fixtures as defaultFixtures } from "./fixtures.js";
 import type { Fixture } from "./fixtures.js";
-import { conditionText, differs } from "./compare.js";
-import type { AdapterUnderTest, Combo, Read, ReadEnv, ReadValue } from "./compare.js";
+import { conditionText, differs, envOf } from "./compare.js";
+import type { AdapterUnderTest, Combo, Read, ReadValue } from "./compare.js";
 
 export type { Fixture } from "./fixtures.js";
 export type { ConditionDescriptor, EntryValue } from "@refractkit/core/adapter";
@@ -130,9 +130,8 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
     const again = await run(fx.theme, [use], fx.themes);
     if (fingerprint(again.outputs[name]) !== fingerprint(out)) fail({ check: "determinism", fixture: fx.name, message: "two builds of the same theme printed different files (your adapter is not deterministic)" });
 
-    const modes: Record<string, { values: readonly (string | boolean)[]; default: string | boolean }> = {};
-    for (const [m, info] of Object.entries(model.context.modes)) modes[m] = info.kind === "values" ? { values: info.values, default: info.default } : { values: [false, true], default: false };
-    const env: ReadEnv = { prefix, rootSize: hold.rootSize ?? 16, variableName: (p) => core!.variableName(p, { prefix }), kinds: Object.fromEntries(entries.map((e) => [e.path, e.kind])), modes };
+    const env = envOf(core, model, Object.fromEntries(entries.map((e) => [e.path, e.kind])), prefix, hold.rootSize ?? 16);
+    const modes = env.modes;
     const reader = read(out, env);
     // one reader per width a token's `when` names, asked like the page at that width (`env.when`)
     const atWidth = new Map<string, ReturnType<Read>>();
@@ -353,5 +352,11 @@ export const lines = (r: Report): string[] => r.failures.map((f) => `[${f.check}
 
 export { DEFAULT_WIDTH, layerLines, layersConformance } from "./layers.js";
 export type { Emulate, Interaction, KnownDivergence, LayersFailure, LayersFixture, LayersObservation, LayersOptions, LayersPage, LayersProbe, LayersReading, LayersReport, LayersRunner } from "./layers.js";
+export { resolveConformance, resolveLines } from "./resolve.js";
+export type { ResolveFailure, ResolveFixture, ResolveOptions, ResolveRead, ResolveReport, StyleReader } from "./resolve.js";
+export { factsTheme, resolveFixtures } from "./resolve-fixtures.js";
+export { nativeValue } from "./native-value.js";
+export type { NativeShadow } from "./native-value.js";
+export type { PartContext } from "@refractkit/core/query";
 export { readProbeInPage, holdsInPage, contentWidthInPage } from "./in-page.js";
 export { layersFixtures } from "./layers-fixtures.js";

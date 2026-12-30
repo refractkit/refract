@@ -4,7 +4,7 @@ The conformance suite for Refract output adapters. It builds a set of themes wit
 
 - **Token form** (`runTokenConformance`, `describeConformance`): the files are read back (you write one `read` function) and compared with `core.values()` and `core.entryAt()`: every token, in every mode combination and at every breakpoint it changes at, with its name, unit and colour tolerance. No browser.
 - **Layers form** (`layersConformance`): for an adapter that prints CSS. The files are loaded in a real browser and every part's computed style is compared with the model's `resolve()`. It needs `playwright-core` and installed browsers.
-- **Resolve form**: coming with React Native.
+- **Resolve form** (`resolveConformance`, experimental): for an adapter whose target has no cascade, such as React Native. The style your files give a part in a context is compared with the model's `resolve()`. No browser.
 
 ## Install
 
@@ -147,3 +147,79 @@ In a theme with `utilities` a part is also read with one utility class on it. A 
 - Inside an island the root's classes are read. A class only the island's theme has is not: an island's file prints no utility classes.
 - An adapter with `capabilities.utilities: false`, or an instance that skips `utilities`, is not read with any, and the report says so.
 - **The order among utility classes is not read.** Each probe has one class, so a printer that puts `lg:` before `md:`, or `px-` before `p-`, inside the right layer passes. To check it, print the classes in the order of the model's utility rules (`Rule.order` of the rules with `owner.kind: "utility"`, a later one wins), and compare the order of the classes in each of your layers with it.
+
+## The resolve form
+
+Experimental until the React Native adapter ships, as core's part queries are: a change comes in a 0.2.x patch with a changelog note.
+
+```ts
+// test/resolve.test.ts
+import { expect, it } from "vitest";
+import { nativeValue, resolveConformance, resolveLines } from "@refractkit/conformance";
+import type { ResolveRead } from "@refractkit/conformance";
+import { myNativeAdapter, styleOf } from "../src/index.ts";   // styleOf: the merge your runtime does when it renders a part
+
+const read: ResolveRead = (files) => {
+  const doc = JSON.parse(String(files["styles.json"]));
+  return {
+    parts: () => Object.keys(doc.parts),                 // "button.root", ...
+    style(part, context) {                               // context: axes, states, modes, ancestors, width, ... (core's PartContext)
+      if (!doc.parts[part]) return undefined;
+      const style = styleOf(doc, part, context);         // { paddingTop: 4, color: "#336699", opacity: 0.5, ... }, by CSS property
+      return Object.fromEntries(Object.entries(style).map(([p, v]) => [p, nativeValue(p, v)]));
+    },
+    drops: ["cursor", "userSelect"],                     // CSS properties your target has no key for
+  };
+};
+
+it("every part has the model's style in every context", async () => {
+  const report = await resolveConformance({ adapter: myNativeAdapter, read });
+  expect(resolveLines(report)).toEqual([]);
+}, 60_000);
+```
+
+For an adapter with `capabilities.cascade: "resolve"`; any other value is an error. `resolveConformance({ adapter, read, instance?, fixtures? })` returns `{ failures, counts, skipped }`. The fixtures default to `resolveFixtures()`: the component themes of the layers form, and `facts` (data, aria, direction, a pseudo-element, a token that changes at a width, inherited values). Your token files are the token form's to check: run both.
+
+- **The style** is keyed by CSS property in camelCase, as core's `resolve()` names them (longhands: `paddingTop`, `rowGap`, `backgroundColor`), so map your target's own keys back. It holds the inherited text values too (`color`, `fontSize`, ...): a target with no cascade inherits none, so a label's `color` from its root is part of the label's style. A property the model does not set fails.
+- **`nativeValue(property, v)`** turns a number or a string of your target into the suite's `ReadValue`: a number is points, ms on a duration, or a plain number where CSS takes one; `"50%"` and `"1em"` are lengths; a list on `boxShadow` is a shadow.
+- **A field the context leaves out** is at its default. A part that is not the root sits in its root: when `ancestors` does not list it, it is there at its defaults. An ancestor's `sets` changes the modes below it, so apply it before you read a token for the part.
+- **Values** compare as in the token form (Rules, above). A length may also be in points where the model has `rem` (`env.rootSize` px each), a colour may stand for its text (`transparent`), and a duration is `{ type: "time" }` in ms.
+- **`drops`** names properties that must be absent, not ones that may be. The model's values for them are skipped and counted; one your files print after all fails.
+- **A failure** has the fixture, part, context and property, with both values as text (`want`, `got`). `resolveLines` joins the contexts that fail alike into one line. A `read`, `parts()` or `style()` that throws is a failure where it threw, and a fixture whose parts were read with no value compared fails.
+
+```txt
+golden button.root {"axes":{"kind":"solid","position":"none"},"states":["disabled"],"modes":{"size":"sm","theme":"light","tone":"accent"}} opacity: the files give 0.4, the model says 0.45 (components.button.parts.root.states.disabled): 0.45 vs {"type":"number","value":0.4} (and in 1727 more contexts)
+```
+
+### The contexts a part is read in
+
+A *look* is one set of the part's rules that hold together: `kind: soft` with `hover`, say. Two contexts under which the same rules hold are one look. A part is read:
+
+- in each of its looks, under every combination of the modes its rules read (core's `contexts(model, part)`);
+- at its defaults inside each ancestor, in every look of the ancestor that changes what the part inherits or a mode the ancestor `sets`, one ancestor at a time;
+- in each of these again under each value of every other mode, alone;
+- and at a width inside each range of a token it reads or inherits, when the token changes at a breakpoint.
+
+None of these is capped: the worked example has 8,808 contexts and 362,652 compared properties, about 2 seconds. `counts` has `contexts:<fixture>` and `checks:<fixture>`.
+
+### Values your target writes another way
+
+The style is compared as CSS, so where your adapter converts a value, the reader gives back the CSS value it converted from:
+
+| CSS | Your target | The reader gives |
+| --- | --- | --- |
+| `visibility: hidden` | `opacity: 0` and no touches | `visibility: hidden`, and `opacity` as the part has it without the conversion |
+| `lineHeight: 1.5` at 16px | 24 points | `1.5` (points divided by the part's font size) |
+| `borderTopStyle: none` | a width of 0 | `borderTopStyle: none`, and the width the model has |
+| a colour rounded to 8 bits per channel | `rgb(50, 117, 180)` | `{ type: "color", text, lossy: true }` (`nativeValue` sets it for whole channels; hex needs nothing) |
+
+A conversion that loses the CSS value cannot be read back from the style alone: print the original beside it, or read it from the entries your files hold. `drops` is not a way around one: the property would have to be absent in every context.
+
+### Not read
+
+- What core cannot give (a derivation written in a declaration), values of a kind outside `capabilities.kinds`, and parts core's queries do not fully model (`uncovered()`): counted in `skipped`.
+- Rules under a condition outside `capabilities.conditions`, or on a pseudo-element with `pseudoElements: false`: left out of the build, and said in `skipped`.
+- Two modes the part does not read, together: each is tried alone, so an inherited token that varies by both is read under both only where one rule of the part or of the ancestor reads them.
+- What a part inherits under an ancestor's `data` or `has` rule: a context gives an ancestor by its axes, states and aria.
+- The parts inside an island, utility classes, and a component in another's instance part.
+- What a pseudo-element inherits from its own element: core's query gives it only what its own rules and its ancestors set, so a style that adds the element's `color` under `pseudo: "before"` fails.

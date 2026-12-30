@@ -72,7 +72,7 @@ with the model's; `"layers"` renders the output in a browser and compares comput
 winners; `"resolve"` compares the adapter's printed styles per context.
 
 <a id="rule-conformance-status"></a>
-The `"tokens"` and `"layers"` forms are built. The `"resolve"` form is not built yet.
+All three forms are built. The `"resolve"` form (`resolveConformance`) is experimental until the React Native adapter ships.
 
 ### Run the token form on your adapter
 
