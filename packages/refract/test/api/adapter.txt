@@ -1,0 +1,581 @@
+# The public API of @refractkit/core/adapter. Written by `pnpm --filter @refractkit/core api:write`; do not edit.
+stable Adapter | interface Adapter<O extends ObjNode | undefined = ObjNode | undefined> extends AdapterSpec<O>
+stable Adapter.[ADAPTER] | readonly [ADAPTER]: true;
+experimental AdapterFloor | interface AdapterFloor
+experimental AdapterFloor.by | by: { chrome: string; safari: string; firefox: string; };
+experimental AdapterFloor.chrome | chrome: number;
+experimental AdapterFloor.features | features: { name: string; chrome: number; safari: number; firefox: number; }[];
+experimental AdapterFloor.firefox | firefox: number;
+experimental AdapterFloor.safari | safari: number;
+stable AdapterSpec | interface AdapterSpec<O extends ObjNode | undefined = ObjNode | undefined>
+stable AdapterSpec.api | api?: number;
+stable AdapterSpec.capabilities | capabilities: Capabilities;
+stable AdapterSpec.codes | codes?: CodeDeclarations;
+stable AdapterSpec.contract | contract?(model: ThemeModel, core: Core): unknown;
+stable AdapterSpec.defaults | defaults?: Readonly<Record<string, unknown>>;
+stable AdapterSpec.exports | exports?(model: ThemeModel, core: Core, ctx: PrintContext<OptionsOf<O>>): Record<string, string>;
+experimental AdapterSpec.floor | floor?(files: Readonly<Record<string, string | Uint8Array>>): AdapterFloor | undefined;
+stable AdapterSpec.markup | markup?(model: ThemeModel, core: Core, ctx: PrintContext<OptionsOf<O>>): { classes?: Readonly<Record<string, string>>; scopes?: Readonly<Record<string, string>>; };
+stable AdapterSpec.name | name: string;
+stable AdapterSpec.options | options?: O;
+stable AdapterSpec.peers | peers?: Readonly<Record<string, string>> | ((options: OptionsOf<O>) => Readonly<Record<string, string>>);
+stable AdapterSpec.print | print(model: ThemeModel, core: Core, ctx: PrintContext<OptionsOf<O>>): readonly File[] | Promise<readonly File[]>;
+stable AnyNode | type AnyNode = StrNode | NumNode | BoolNode | LitNode | OneOfNode | UnknownNode | NilNode | ArrNode | ObjNode | ChoiceNode | DefNode;
+stable ArrNode | interface ArrNode<T = unknown> extends NodeBase<readonly T[]>
+stable ArrNode.item | readonly item: AnyNode;
+stable ArrNode.opts | readonly opts: ArrOptions;
+stable ArrNode.partial | partial(): ArrNode<T>;
+stable ArrNode.tag | readonly tag: "arr";
+stable AtCondition | interface AtCondition
+stable AtCondition.kind | kind: "at";
+stable AtCondition.max | max?: number;
+stable AtCondition.min | min?: number;
+stable AtCondition.unit | unit: "px";
+stable AxisInfo | interface AxisInfo
+stable AxisInfo.default | readonly default?: string | number | boolean;
+stable AxisInfo.order | readonly order: number;
+stable AxisInfo.responsive | readonly responsive?: { readonly axis: string; readonly breakpoint: string; };
+stable AxisInfo.values | readonly values: readonly (string | number | boolean)[];
+stable BANDS | const BANDS: readonly [ "base", "interactive", "selected", "invalid-disabled" ]
+stable Band | type Band = (typeof BANDS)[number];
+stable BindInfo | interface BindInfo
+stable BindInfo.feature | readonly feature: string;
+stable BindInfo.value | readonly value: string;
+stable BoolNode | interface BoolNode extends NodeBase<boolean>
+stable BoolNode.tag | readonly tag: "bool";
+stable Bps | type Bps = Pick<Context, "breakpoints">;
+stable Breakpoint | interface Breakpoint
+stable Breakpoint.min | readonly min: Extract<TypedValue, { kind: "length"; }>;
+stable Breakpoint.name | readonly name: string;
+stable Breakpoint.px | readonly px: number;
+stable CORE_STATE_MEMBERS | const CORE_STATE_MEMBERS: Readonly<Record<string, readonly string[]>>
+stable Capabilities | interface Capabilities
+stable Capabilities.cascade | cascade: Cascade;
+stable Capabilities.conditions | conditions?: readonly string[];
+stable Capabilities.family | family?: "css";
+stable Capabilities.instanceParts | instanceParts?: boolean;
+stable Capabilities.kinds | kinds: readonly string[];
+stable Capabilities.pseudoElements | pseudoElements?: boolean;
+stable Capabilities.rules | rules?: boolean;
+stable Capabilities.strategies | strategies?: readonly string[];
+stable Capabilities.utilities | utilities?: boolean;
+stable Cascade | type Cascade = "tokens" | "layers" | "resolve";
+stable Cell | interface Cell
+stable Cell.computed | readonly computed?: Computed;
+stable Cell.modes | readonly modes: Readonly<Record<string, string | boolean>>;
+stable CodeDeclaration | interface CodeDeclaration
+stable CodeDeclaration.doc | doc?: string;
+stable CodeDeclaration.level | level: Level;
+stable CodeDeclarations | type CodeDeclarations = Readonly<Record<string, CodeDeclaration>>;
+experimental ColourCheck | interface ColourCheck
+experimental ColourCheck.apca | readonly apca: number;
+experimental ColourCheck.background | readonly background: { readonly color: string; readonly source: Source; readonly part: string; readonly layers: number; readonly token?: Token; };
+experimental ColourCheck.context | readonly context: PartContext;
+experimental ColourCheck.part | readonly part: string;
+experimental ColourCheck.text | readonly text: { readonly color: string; readonly source: Source; readonly inherited?: true; readonly token?: Token; };
+experimental ColourCheck.wcag2 | readonly wcag2: number;
+stable ColourForm | type ColourForm = "hex" | "rgb" | "oklch";
+stable ColourTyped | interface ColourTyped
+stable ColourTyped.kind | kind: "color";
+stable ColourTyped.value | value: ColourValue;
+stable ColourValue | interface ColourValue
+stable ColourValue.alpha | readonly alpha: number;
+stable ColourValue.c | readonly c: number;
+stable ColourValue.h | readonly h: number;
+stable ColourValue.l | readonly l: number;
+stable Computed | type Computed = TypedValue | { readonly kind: "color"; readonly value: ColourValue; };
+stable Condition | interface Condition
+stable Condition.aria | readonly aria?: Readonly<Record<string, string>>;
+stable Condition.at | readonly at?: Range;
+stable Condition.axis | readonly axis?: Readonly<Record<string, string>>;
+stable Condition.container | readonly container?: Readonly<Record<string, Range>>;
+stable Condition.data | readonly data?: Readonly<Record<string, string>>;
+stable Condition.env | readonly env?: readonly Env[];
+stable Condition.has | readonly has?: Subject;
+stable Condition.mode | readonly mode?: Readonly<Record<string, string | true>>;
+stable Condition.pseudo | readonly pseudo?: string;
+stable Condition.state | readonly state?: StateSet;
+stable Condition.within | readonly within?: Within;
+stable ConditionDescriptor | type ConditionDescriptor = AtCondition | ContainerCondition;
+stable Container | interface Container
+stable Container.establishedBy | readonly establishedBy?: readonly { readonly component: string; readonly part: string; readonly source: string; }[];
+stable Container.name | readonly name: string;
+stable Container.sizes | readonly sizes: Readonly<Record<string, Extract<TypedValue, { kind: "length"; }>>>;
+stable Container.type | readonly type: "inline-size" | "size";
+stable ContainerCondition | interface ContainerCondition
+stable ContainerCondition.kind | kind: "container";
+stable ContainerCondition.max | max?: number;
+stable ContainerCondition.min | min?: number;
+stable ContainerCondition.name | name: string;
+stable ContainerCondition.unit | unit: "px";
+stable Context | interface Context
+stable Context.axes | readonly axes: Readonly<Record<string, Readonly<Record<string, AxisInfo>>>>;
+stable Context.breakpoints | readonly breakpoints: readonly Breakpoint[];
+stable Context.containerOrder | readonly containerOrder?: readonly string[];
+stable Context.containers | readonly containers: readonly Container[];
+stable Context.external | readonly external?: { readonly prefix: string; };
+stable Context.fontFaces | readonly fontFaces: readonly FontFamilyFaces[];
+stable Context.instances | readonly instances?: Readonly<Record<string, string>>;
+stable Context.kinds | readonly kinds: readonly string[];
+stable Context.modes | readonly modes: Readonly<Record<string, ModeInfo>>;
+stable Context.nests | readonly nests?: readonly string[];
+stable Context.queryUnit | readonly queryUnit: "px" | "em" | "rem";
+stable Context.rootSize | readonly rootSize: number;
+stable Context.tokens | readonly tokens?: ReadonlySet<string>;
+stable Context.vocabulary | readonly vocabulary: { states: readonly StateInfo[]; pseudoElements: readonly string[]; };
+stable Core | interface Core
+stable Core.anchorName | anchorName(component: string, o?: Pick<NameOptionsOf, "prefix">): string;
+stable Core.attributeName | attributeName(component: string, axis: string, o?: NameOptionsOf): string;
+stable Core.camel | camel(s: string): string;
+stable Core.cascadeKey | cascadeKey(model: ThemeModel, rule: Rule): readonly number[];
+experimental Core.checks | checks(model: ThemeModel): ColourCheck[];
+stable Core.className | className(component: string, o?: NameOptionsOf): string;
+stable Core.componentVarName | componentVarName(component: string, name: string, o?: NameOptionsOf): string;
+stable Core.compose | compose(model: ThemeModel): readonly Rule[];
+stable Core.conditionOf | conditionOf(model: ThemeModel, rule: Rule): { key: string; condition: Condition; negatesDisabled: boolean; };
+stable Core.containerAnchorName | containerAnchorName(name: string, o?: Pick<NameOptionsOf, "prefix">): string;
+experimental Core.contexts | contexts(model: ThemeModel, part: string): PartContext[];
+experimental Core.entries | entries(model: ThemeModel, part: string): PartEntry[];
+stable Core.entryAt | entryAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>): ValueEntry | undefined;
+stable Core.identifier | identifier(path: string): string;
+stable Core.kebab | kebab(s: string): string;
+stable Core.keyframesName | keyframesName(name: string, o?: Pick<NameOptionsOf, "prefix">): string;
+stable Core.longhandsOf | longhandsOf(property: string): ReadonlySet<string>;
+experimental Core.mergeEntries | mergeEntries(model: ThemeModel, part: string, list: readonly PartEntry[], context: PartContext): Map<string, { expr: Expr; source: Source; }>;
+stable Core.mixinVarName | mixinVarName(mixin: string, name: string, o?: NameOptionsOf): string;
+stable Core.modeAttributeName | modeAttributeName(mode: string, o?: Pick<NameOptionsOf, "prefix">): string;
+stable Core.overlaps | overlaps(a: string, b: string): boolean;
+stable Core.padName | padName(mode: string, k: number, o?: NameOptionsOf): string;
+stable Core.partVarName | partVarName(component: string, part: string, property: string, o?: NameOptionsOf): string;
+stable Core.parts | parts(model: ThemeModel): string[];
+stable Core.pxSeedName | pxSeedName(scalePath: string, o?: NameOptionsOf): string;
+experimental Core.resolve | resolve(model: ThemeModel, part: string, context?: PartContext): Resolved[];
+stable Core.segments | segments(path: string): string[];
+stable Core.spell | spell(value: ColourValue | EntryValue, form: ColourForm): string;
+stable Core.surfaceSubjects | surfaceSubjects(model: ThemeModel): SurfaceSubjects;
+stable Core.toggleName | toggleName(mode: string, value: string, o?: NameOptionsOf): string;
+experimental Core.tokenInfo | tokenInfo(model: ThemeModel, path: string): TokenInfo | undefined;
+experimental Core.twinsOf | twinsOf(longhand: string, dir: "ltr" | "rtl"): readonly string[];
+experimental Core.uncovered | uncovered(model: ThemeModel, part: string): { source: Source; reason: string; }[];
+stable Core.unknown | unknown(member: unknown): never;
+stable Core.valueAt | valueAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>, options?: { width?: number; }): EntryValue | undefined;
+stable Core.values | values(model: ThemeModel): ValueEntry[];
+stable Core.variableName | variableName(path: string, o?: NameOptionsOf): string;
+stable Core.varyingAt | varyingAt(v: Varying, combo: Readonly<Record<string, string | boolean>>): VaryingLeaf;
+stable Core.walk | walk(expr: Expr, visitor: Visitor): void;
+stable CoreDeriveFn | type CoreDeriveFn = "add" | "adjust" | "alpha" | "contrast" | "multiply" | "pow" | "round" | "shift";
+stable Declaration | interface Declaration
+stable Declaration.property | readonly property: string;
+stable Declaration.source | readonly source: Source;
+stable Declaration.value | readonly value: Expr;
+experimental DerivationCell | interface DerivationCell
+experimental DerivationCell.chain | readonly chain: readonly string[];
+experimental DerivationCell.colour | readonly colour: ColourValue;
+experimental DerivationCell.modes | readonly modes?: Readonly<Record<string, string | boolean>>;
+experimental DerivationCell.own | readonly own?: Omit<DerivationLadderStep, "cells"> | Omit<DerivationColourPin, "cells"> | Omit<DerivationApplied, "cells"> | Omit<DerivationChain, "cells">;
+experimental DerivationCell.scope | readonly scope?: string;
+experimental DerivationFunction | interface DerivationFunction
+experimental DerivationFunction.exports | readonly exports: readonly string[];
+experimental DerivationFunction.name | readonly name: string;
+experimental DerivationFunction.source | readonly source: string;
+experimental DerivationLadder | interface DerivationLadder
+experimental DerivationLadder.anchor | readonly anchor?: number;
+experimental DerivationLadder.at | readonly at: Readonly<Record<string, unknown>>;
+experimental DerivationLadder.curve | readonly curve: string;
+experimental DerivationLadder.labels | readonly labels: readonly number[];
+experimental DerivationLadder.row | readonly row?: "chromatic" | "neutral";
+experimental DerivationResolved | type DerivationResolved = DerivationLadderStep | DerivationColourPin | DerivationApplied | DerivationChain;
+experimental DerivationScale | interface DerivationScale
+experimental DerivationScale.at | readonly at?: Readonly<Record<string, number | string>>;
+experimental DerivationScale.base | readonly base: string;
+experimental DerivationScale.cells | readonly cells?: readonly { readonly modes: Readonly<Record<string, string>>; readonly value?: number | string; readonly curve?: "modular" | "multiples"; readonly ratio?: number; readonly steps?: Readonly<Record<string, number>>; readonly precision?: number; readonly at: Readonly<Record<string, number | string>>; }[];
+experimental DerivationScale.curve | readonly curve: "modular" | "multiples";
+experimental DerivationScale.precision | readonly precision?: number;
+experimental DerivationScale.px | readonly px?: number;
+experimental DerivationScale.ratio | readonly ratio?: string;
+experimental DerivationScale.steps | readonly steps: Readonly<Record<string, number>>;
+experimental DerivationScale.unit | readonly unit: string | null;
+experimental DerivationScale.value | readonly value?: number | string;
+experimental DerivationSeed | interface DerivationSeed
+experimental DerivationSeed.live | readonly live?: true;
+experimental DerivationSeed.max | readonly max?: number;
+experimental DerivationSeed.min | readonly min?: number;
+experimental DerivationSeed.px | readonly px?: number;
+experimental DerivationSeed.token | readonly token: string | null;
+experimental DerivationSeed.unit | readonly unit?: string | null;
+experimental DerivationSeed.value | readonly value?: string | number;
+experimental DerivationToken | interface DerivationToken
+experimental DerivationToken.dep | readonly dep: readonly string[];
+experimental DerivationToken.form | readonly form: "seed" | "value" | "expression";
+experimental DerivationToken.kept | readonly kept?: readonly Readonly<Record<string, string | boolean>>[];
+experimental DerivationToken.scale | readonly scale?: string;
+experimental DerivationToken.seed | readonly seed?: string;
+experimental Derivations | interface Derivations
+experimental Derivations.brands | readonly brands?: Readonly<Record<string, ThemeModel>>;
+experimental Derivations.functions | readonly functions: readonly DerivationFunction[];
+experimental Derivations.ladders | readonly ladders: Readonly<Record<string, DerivationLadder>>;
+experimental Derivations.resolved | readonly resolved: Readonly<Record<string, DerivationResolved>>;
+experimental Derivations.scales | readonly scales: Readonly<Record<string, DerivationScale>>;
+experimental Derivations.seeds | readonly seeds: Readonly<Record<string, DerivationSeed>>;
+experimental Derivations.tokens | readonly tokens: Readonly<Record<string, DerivationToken>>;
+experimental Derivations.widths | readonly widths?: readonly { readonly px: number; readonly model: ThemeModel; }[];
+stable DeriveFn | type DeriveFn = CoreDeriveFn | (string & {});
+stable EasingValue | interface EasingValue
+stable EasingValue.kind | kind: "easing";
+stable EasingValue.value | value: string;
+stable Edit | interface Edit
+stable Edit.path | path: readonly (string | number)[];
+stable Edit.rename | rename?: string;
+stable Edit.value | value?: unknown;
+stable EntryValue | type EntryValue = TypedValue | ColourTyped | TimeValue | EasingValue;
+stable Env | type Env = string | { dir: "rtl" | "ltr"; };
+stable Expr | type Expr = { readonly kind: "literal"; readonly value: TypedValue; } | { readonly kind: "ref"; readonly path: string; } | { readonly kind: "local"; readonly path: string; } | { readonly kind: "external"; readonly name: string; } | { readonly kind: "var"; readonly name: string; readonly fallback?: Expr; } | { readonly kind: "derive"; readonly fn: DeriveFn; readonly args: readonly Expr[]; readonly params?: Readonly<Record<string, string | number | boolean>>; } | { readonly kind: "struct"; readonly valueKind: string; readonly layers: readonly Readonly<Record<string, Expr>>[]; };
+stable FIRST_PARTY_KINDS | const FIRST_PARTY_KINDS: readonly [...]
+stable FIRST_PARTY_KINDS["animation"] | "animation"
+stable FIRST_PARTY_KINDS["color"] | "color"
+stable FIRST_PARTY_KINDS["easing"] | "easing"
+stable FIRST_PARTY_KINDS["fontFamily"] | "fontFamily"
+stable FIRST_PARTY_KINDS["fontWeight"] | "fontWeight"
+stable FIRST_PARTY_KINDS["gradient"] | "gradient"
+stable FIRST_PARTY_KINDS["integer"] | "integer"
+stable FIRST_PARTY_KINDS["keyframes"] | "keyframes"
+stable FIRST_PARTY_KINDS["length"] | "length"
+stable FIRST_PARTY_KINDS["lineHeight"] | "lineHeight"
+stable FIRST_PARTY_KINDS["number"] | "number"
+stable FIRST_PARTY_KINDS["opacity"] | "opacity"
+stable FIRST_PARTY_KINDS["ratio"] | "ratio"
+stable FIRST_PARTY_KINDS["shadow"] | "shadow"
+stable FIRST_PARTY_KINDS["string"] | "string"
+stable FIRST_PARTY_KINDS["strokeStyle"] | "strokeStyle"
+stable FIRST_PARTY_KINDS["textTransform"] | "textTransform"
+stable FIRST_PARTY_KINDS["time"] | "time"
+stable FIRST_PARTY_KINDS["transition"] | "transition"
+stable File | interface File
+stable File.contents | contents: string | Uint8Array;
+stable File.path | path: string;
+stable File.role | role?: "derivations";
+stable FirstPartyKind | type FirstPartyKind = (typeof FIRST_PARTY_KINDS)[number];
+stable FontFace | interface FontFace
+stable FontFace.display | readonly display: string;
+stable FontFace.preload | readonly preload?: { href: string; type?: string; crossorigin: "anonymous"; };
+stable FontFace.src | readonly src: readonly { url: string; format: FontFormat | null; }[];
+stable FontFace.stretch | readonly stretch?: string;
+stable FontFace.style | readonly style?: string;
+stable FontFace.unicodeRange | readonly unicodeRange?: string;
+stable FontFace.weight | readonly weight: string;
+stable FontFallback | interface FontFallback
+stable FontFallback.ascentOverride | readonly ascentOverride?: string;
+stable FontFallback.descentOverride | readonly descentOverride?: string;
+stable FontFallback.family | readonly family: string;
+stable FontFallback.lineGapOverride | readonly lineGapOverride?: string;
+stable FontFallback.local | readonly local: string;
+stable FontFallback.sizeAdjust | readonly sizeAdjust?: string;
+stable FontFamilyFaces | interface FontFamilyFaces
+stable FontFamilyFaces.faces | readonly faces: readonly FontFace[];
+stable FontFamilyFaces.fallback | readonly fallback?: FontFallback;
+stable FontFamilyFaces.family | readonly family: string;
+stable FontFamilyFaces.source | readonly source: Source;
+stable FontFormat | type FontFormat = "woff2" | "woff" | "truetype" | "opentype";
+stable Form | interface Form
+stable Form.css | readonly css: "resolved" | "expression";
+stable Form.fields | readonly fields?: Readonly<Record<string, "resolved" | "expression">>;
+stable Form.values | readonly values: "resolved" | "derivation";
+stable GROUP_PART | const GROUP_PART = "group"
+stable GeneratorUse | interface GeneratorUse
+stable GeneratorUse.data | readonly data: unknown;
+stable GeneratorUse.key | readonly key: string;
+stable GeneratorUse.source | readonly source: Source;
+stable Infer | type Infer<N> = N extends { readonly __type?: infer T; } ? T : never;
+stable LengthUnit | type LengthUnit = "px" | "rem" | "em" | "%" | "ch" | "ex" | "lh" | "rlh" | "cap" | "ic" | "pt" | "pc" | "cm" | "mm" | "in" | "vw" | "vh" | "vi" | "vb" | "vmin" | "vmax" | "svw" | "svh" | "lvw" | "lvh" | "dvw" | "dvh" | "cqw" | "cqh" | "cqi" | "cqb" | "cqmin" | "cqmax";
+stable LengthValue | interface LengthValue
+stable LengthValue.kind | kind: "length";
+stable LengthValue.unit | unit: string;
+stable LengthValue.value | value: number;
+stable Level | type Level = "error" | "warning" | "note";
+stable LitNode | interface LitNode<V extends string | number | boolean = string | number | boolean> extends NodeBase<V>
+stable LitNode.tag | readonly tag: "lit";
+stable LitNode.value | readonly value: V;
+stable Message | interface Message
+stable Message.code | code: string;
+stable Message.col | col?: number;
+stable Message.edit | edit?: Edit;
+stable Message.file | file?: string;
+stable Message.fix | fix?: string;
+stable Message.level | level: Level;
+stable Message.line | line?: number;
+stable Message.names | names?: readonly { name: string; line: number; fix: string; file?: string; }[];
+stable Message.path | path: string;
+stable Message.problem | problem: string;
+stable Message.sources | sources?: { path: string; theme?: string; }[];
+stable Message.suggestions | suggestions?: Suggestion[];
+stable Message.theme | theme?: string;
+stable ModeInfo | type ModeInfo = { order: number; pad?: boolean; padded?: true; flip?: false; generated?: true; } & ({ kind: "values"; values: readonly string[]; default: string; bind?: Readonly<Record<string, BindInfo>>; scheme?: Readonly<Record<string, "light" | "dark">>; selectors?: Readonly<Record<string, string>>; } | { kind: "onOff"; bind?: BindInfo; });
+stable ModeValue | interface ModeValue
+stable ModeValue.combo | combo: Readonly<Record<string, string | boolean>>;
+stable ModeValue.value | value?: EntryValue;
+stable NameOptions | interface NameOptions
+stable NameOptions.condition | condition?: string;
+stable NameOptions.namespaces | namespaces?: Readonly<Record<string, string>>;
+stable NameOptions.part | part?: string;
+stable NameOptions.prefix | prefix?: string;
+stable NameOptionsOf | interface NameOptionsOf
+stable NameOptionsOf.condition | condition?: string;
+stable NameOptionsOf.namespaces | namespaces?: Readonly<Record<string, string>>;
+stable NameOptionsOf.part | part?: string;
+stable NameOptionsOf.prefix | prefix?: string;
+stable NumNode | interface NumNode extends NodeBase<number>
+stable NumNode.opts | readonly opts: NumOptions;
+stable NumNode.tag | readonly tag: "num";
+stable NumberValue | interface NumberValue
+stable NumberValue.kind | kind: "number";
+stable NumberValue.value | value: number;
+stable ObjNode | interface ObjNode<T = unknown> extends NodeBase<T>
+stable ObjNode.opts | readonly opts: ObjOptions;
+stable ObjNode.partial | partial(): ObjNode<PartialOf<T>>;
+stable ObjNode.props | readonly props: Readonly<Record<string, AnyProp>>;
+stable ObjNode.tag | readonly tag: "obj";
+stable OneOfNode | interface OneOfNode<V extends string | number = string | number> extends NodeBase<V>
+stable OneOfNode.tag | readonly tag: "oneof";
+stable OneOfNode.values | readonly values: readonly V[];
+stable OptionsOf | type OptionsOf<O> = [ O ] extends [ ObjNode<infer T> ] ? (unknown extends T ? Readonly<Record<string, unknown>> : T & { readonly skip?: readonly string[]; }) : Readonly<Record<string, unknown>>;
+stable Override | interface Override
+stable Override.cells | readonly cells?: readonly Cell[];
+stable Override.computed | readonly computed?: Computed;
+stable Override.condition | readonly condition: Condition;
+stable Override.form | readonly form?: Form;
+stable Override.generators | readonly generators?: readonly GeneratorUse[];
+stable Override.source | readonly source: Source;
+stable Override.value | readonly value: Expr;
+stable Owner | interface Owner
+stable Owner.kind | readonly kind: "part" | "mixin" | "global" | "structural" | "utility";
+stable Owner.name | readonly name?: string;
+stable Owner.path | readonly path: string;
+stable Owner.responsive | readonly responsive?: readonly string[];
+stable Owner.selector | readonly selector?: string;
+experimental PartContext | interface PartContext extends Facts
+experimental PartContext.ancestors | readonly ancestors?: readonly PartFacts[];
+experimental PartContext.containers | readonly containers?: Readonly<Record<string, number>>;
+experimental PartContext.data | readonly data?: Readonly<Record<string, string>>;
+experimental PartContext.dir | readonly dir?: "ltr" | "rtl";
+experimental PartContext.env | readonly env?: readonly string[];
+experimental PartContext.has | readonly has?: readonly PartFacts[];
+experimental PartContext.modes | readonly modes?: Readonly<Record<string, Mode>>;
+experimental PartContext.pseudo | readonly pseudo?: string;
+experimental PartContext.width | readonly width?: number;
+experimental PartEntry | interface PartEntry
+experimental PartEntry.band | readonly band: Band;
+experimental PartEntry.declarations | readonly declarations: readonly EntryDeclaration[];
+experimental PartEntry.excludesDisabled | readonly excludesDisabled?: true;
+experimental PartEntry.negatesDisabled | readonly negatesDisabled?: true;
+experimental PartEntry.order | readonly order: number;
+experimental PartEntry.source | readonly source: Source;
+experimental PartEntry.style | readonly style: Readonly<Record<string, Expr>>;
+experimental PartEntry.tier | readonly tier: number;
+experimental PartEntry.when | readonly when: Condition;
+stable PrintContext | interface PrintContext<Opts = Readonly<Record<string, unknown>>>
+stable PrintContext.banner | banner?: string;
+stable PrintContext.brand | brand?: string;
+stable PrintContext.brands | brands?: readonly string[];
+stable PrintContext.first | first?: boolean;
+experimental PrintContext.layers | layers?: { own?: Readonly<Record<string, unknown>>; extends?: string | true; children?: Readonly<Record<string, { own: Readonly<Record<string, unknown>>; extends?: string | true; route: "mode" | "island"; selector?: string; }>>; };
+stable PrintContext.minify | minify?: boolean;
+stable PrintContext.name | name: string;
+stable PrintContext.options | options: Opts;
+stable PrintContext.out | out: string;
+stable PrintContext.prefix | prefix: string;
+experimental PrintContext.raw | raw?: Readonly<Record<string, unknown>>;
+stable PrintContext.report | report(message: ReportInput): void;
+stable PrintContext.root | root?: string;
+stable PrintContext.rootSize | rootSize: number;
+stable PrintContext.theme | theme: string;
+stable Range | interface Range
+stable Range.max | readonly max?: string;
+stable Range.min | readonly min?: string;
+stable Range.only | readonly only?: string;
+stable Read | interface Read
+stable Read.by | readonly by: "value" | "reference";
+stable Read.path | readonly path: string;
+stable ReadForm | type ReadForm = { readonly form: "plain"; readonly excludeDisabled: boolean; } | { readonly form: "chain"; readonly depth: number; readonly excludeDisabled: boolean; };
+stable ReportInput | interface ReportInput
+stable ReportInput.code | code: string;
+stable ReportInput.fix | fix?: string;
+stable ReportInput.level | level?: "error" | "warning" | "note";
+stable ReportInput.path | path: string;
+stable ReportInput.problem | problem: string;
+stable ReportInput.sources | sources?: readonly { path: string; }[];
+experimental Resolved | interface Resolved
+experimental Resolved.inherited | readonly inherited?: true;
+experimental Resolved.property | readonly property: string;
+experimental Resolved.source | readonly source: Source;
+experimental Resolved.token | readonly token?: { readonly path: string; readonly when: Readonly<Record<string, string | boolean>>; };
+experimental Resolved.value | readonly value: Computed | { readonly kind: "unresolved"; readonly expr: Expr; };
+stable Rule | interface Rule
+stable Rule.band | readonly band: Band;
+stable Rule.condition | readonly condition: Condition;
+stable Rule.declarations | readonly declarations: readonly Declaration[];
+stable Rule.negatesDisabled | readonly negatesDisabled?: true;
+stable Rule.order | readonly order: number;
+stable Rule.owner | readonly owner: Owner;
+stable Rule.part | readonly part?: string;
+stable Rule.read | readonly read?: ReadForm;
+stable Rule.sets | readonly sets?: SetsRef;
+stable Rule.source | readonly source: Source;
+stable Rule.tier | readonly tier: number;
+stable Rule.use | readonly use?: readonly string[];
+stable Rule.varying | readonly varying?: readonly Varying[];
+stable ScopeCopy | interface ScopeCopy
+stable ScopeCopy.mode | readonly mode: string;
+stable ScopeCopy.tokens | readonly tokens: readonly string[];
+stable ScopeCopy.value | readonly value: string | boolean;
+stable ScopeInfo | interface ScopeInfo
+stable ScopeInfo.changed | readonly changed: readonly string[];
+stable ScopeInfo.copies | readonly copies: readonly ScopeCopy[];
+stable ScopeInfo.deepest | readonly deepest: number;
+stable ScopeInfo.depth | readonly depth: number;
+stable ScopeInfo.inside | readonly inside?: readonly string[];
+stable ScopeInfo.model | readonly model?: ThemeModel;
+stable ScopeInfo.name | readonly name: string;
+stable ScopeInfo.notExtended | readonly notExtended?: readonly string[];
+stable ScopeInfo.reads | readonly reads: readonly string[];
+stable ScopeInfo.resets | readonly resets?: { readonly mode: string; readonly value: string; };
+stable ScopeInfo.themeSurface | readonly themeSurface?: true;
+stable SetsRef | type SetsRef = Readonly<Record<string, string | true>>;
+stable ShadowValue | interface ShadowValue
+stable ShadowValue.kind | kind: "shadow";
+stable ShadowValue.value | value: readonly Readonly<Record<string, EntryValue>>[];
+stable Source | type Source = string;
+stable StateInfo | interface StateInfo
+stable StateInfo.as | readonly as?: string;
+stable StateInfo.band | readonly band: Band;
+stable StateInfo.core | readonly core: boolean;
+stable StateInfo.guard | readonly guard?: StateMember;
+stable StateInfo.members | readonly members?: readonly StateMember[];
+stable StateInfo.name | readonly name: string;
+stable StateInfo.native | readonly native?: "outside";
+stable StateInfo.position | readonly position: number;
+stable StateMember | type StateMember = Readonly<{ state?: string; aria?: string | readonly string[] | Readonly<Record<string, string | undefined>>; data?: string | readonly string[] | Readonly<Record<string, string | undefined>>; class?: string; }>;
+stable StateSet | interface StateSet
+stable StateSet.all | readonly all?: readonly string[];
+stable StateSet.any | readonly any?: readonly string[];
+stable StateSet.not | readonly not?: readonly string[];
+stable StrNode | interface StrNode extends NodeBase<string>
+stable StrNode.opts | readonly opts: StrOptions;
+stable StrNode.tag | readonly tag: "str";
+stable StringValue | interface StringValue
+stable StringValue.kind | kind: "string";
+stable StringValue.value | value: string;
+stable Subject | interface Subject
+stable Subject.aria | readonly aria?: Readonly<Record<string, string>>;
+stable Subject.axis | readonly axis?: Readonly<Record<string, string>>;
+stable Subject.part | readonly part?: string;
+stable Subject.state | readonly state?: StateSet;
+stable Suggestion | interface Suggestion
+stable Suggestion.edit | edit?: Edit;
+stable Suggestion.text | text: string;
+experimental SurfaceSubjects | interface SurfaceSubjects
+experimental SurfaceSubjects.brand | readonly brand?: { readonly values: readonly string[]; readonly default: string; readonly selectors: Readonly<Record<string, string>>; };
+experimental SurfaceSubjects.islands | readonly islands: readonly string[];
+experimental SurfaceSubjects.parts | readonly parts: readonly Rule[];
+experimental SurfaceSubjects.themeMode | readonly themeMode?: { readonly name: string; readonly values: readonly string[]; readonly default: string; };
+stable ThemeModel | interface ThemeModel
+stable ThemeModel.context | readonly context: Context;
+experimental ThemeModel.derivations | readonly derivations?: Derivations;
+stable ThemeModel.rules | readonly rules: readonly Rule[];
+stable ThemeModel.scope | readonly scope?: ScopeInfo;
+stable ThemeModel.scopes | readonly scopes?: readonly ScopeInfo[];
+stable ThemeModel.tokens | readonly tokens: readonly Token[];
+stable ThemeModel.version | readonly version: string;
+stable TimeValue | interface TimeValue
+stable TimeValue.kind | kind: "time";
+stable TimeValue.unit | unit: "ms";
+stable TimeValue.value | value: number;
+stable Token | interface Token
+stable Token.cells | readonly cells?: readonly Cell[];
+stable Token.computed | readonly computed?: Computed;
+stable Token.dep | readonly dep?: readonly string[];
+stable Token.description | readonly description?: string;
+stable Token.extensions | readonly extensions?: Readonly<Record<string, unknown>>;
+stable Token.form | readonly form?: Form;
+stable Token.generators | readonly generators?: readonly GeneratorUse[];
+stable Token.kind | readonly kind: string;
+stable Token.live | readonly live?: true;
+stable Token.overrides | readonly overrides: readonly Override[];
+stable Token.path | readonly path: string;
+stable Token.rawPath | readonly rawPath: Source;
+stable Token.reads | readonly reads?: readonly Read[];
+stable Token.source | readonly source?: Source;
+stable Token.unit | readonly unit?: string;
+stable Token.value | readonly value: Expr;
+stable Token.vary | readonly vary?: readonly string[];
+experimental TokenInfo | interface TokenInfo
+experimental TokenInfo.cells | readonly cells: readonly Cell[];
+experimental TokenInfo.dependents | readonly dependents: readonly string[];
+experimental TokenInfo.kind | readonly kind: string;
+experimental TokenInfo.path | readonly path: string;
+experimental TokenInfo.reads | readonly reads: readonly Read[];
+experimental TokenInfo.source | readonly source?: Source;
+stable TypedValue | type TypedValue = { readonly kind: "length"; readonly value: number; readonly unit: LengthUnit; readonly from?: "string" | "literal"; } | { readonly kind: "number"; readonly value: number; } | { readonly kind: "color"; readonly value: string; } | { readonly kind: "string"; readonly value: string; readonly from?: "literal"; } | { readonly kind: "css"; readonly text: string; } | { readonly kind: string; readonly value: unknown; };
+stable UnknownNode | interface UnknownNode extends NodeBase<unknown>
+stable UnknownNode.tag | readonly tag: "unknown";
+stable ValueEntry | interface ValueEntry
+stable ValueEntry.alias | alias?: string;
+stable ValueEntry.derivation | derivation?: Expr;
+stable ValueEntry.description | description?: string;
+stable ValueEntry.extensions | extensions?: Readonly<Record<string, unknown>>;
+stable ValueEntry.fields | fields?: Readonly<Record<string, "resolved" | "expression">>;
+stable ValueEntry.kind | kind: string;
+stable ValueEntry.modes | modes: readonly ModeValue[];
+stable ValueEntry.path | path: string;
+stable ValueEntry.print | print: "resolved" | "expression";
+stable ValueEntry.source | source: string;
+stable ValueEntry.value | value?: EntryValue;
+stable ValueEntry.when | when: readonly WhenValue[];
+stable Varying | interface Varying
+stable Varying.at | readonly at: number;
+stable Varying.base | readonly base?: Expr;
+stable Varying.cells | readonly cells: readonly { readonly mode: Readonly<Record<string, string | true>>; readonly value: Expr; readonly source: Source; }[];
+stable Varying.fallback | readonly fallback?: string;
+stable Varying.hash | readonly hash?: string;
+stable Varying.modes | readonly modes: readonly string[];
+stable Varying.property | readonly property: string;
+stable Varying.suffix | readonly suffix: string;
+stable Varying.unlisted | readonly unlisted?: true;
+stable VaryingLeaf | type VaryingLeaf = { readonly kind: "value"; readonly value: Expr; } | { readonly kind: "fallback"; readonly suffix: string; } | { readonly kind: "unlisted"; };
+stable Visitor | type Visitor = (node: Expr) => boolean | void;
+stable WhenValue | interface WhenValue
+stable WhenValue.combo | combo?: Readonly<Record<string, string | boolean>>;
+stable WhenValue.condition | condition: ConditionDescriptor;
+stable WhenValue.derivation | derivation?: Expr;
+stable WhenValue.fields | fields?: Readonly<Record<string, "resolved" | "expression">>;
+stable WhenValue.print | print?: "resolved" | "expression";
+stable WhenValue.value | value?: EntryValue;
+stable WhenValue.via | via?: string;
+stable Within | interface Within extends Subject
+stable Within.data | readonly data?: Readonly<Record<string, string>>;
+stable Within.depth | readonly depth?: number;
+stable Within.disabled | readonly disabled?: true;
+stable Within.has | readonly has?: Subject;
+stable Within.part | readonly part: string;
+stable anchorName | const anchorName: (component: string, o?: Pick<NameOptions, "prefix">) => string
+stable attributeName | const attributeName: (component: string, axis: string, o?: NameOptions) => string
+stable boundPx | function boundPx(bound: string, context: Bps): number | undefined;
+stable camel | const camel: (name: string) => string
+stable className | const className: (component: string, o?: NameOptions) => string
+stable componentVarName | const componentVarName: (component: string, name: string, o?: NameOptions) => string
+stable containerAnchorName | const containerAnchorName: (name: string, o?: Pick<NameOptions, "prefix">) => string
+stable defineAdapter | function defineAdapter<O extends ObjNode | undefined = undefined>(spec: AdapterSpec<O>): Adapter<O>;
+stable identifier | const identifier: (path: string) => string
+stable isA11yEnv | const isA11yEnv: (condition: Pick<Condition, "env">) => boolean
+stable isColor | const isColor: (v: TypedValue) => v is Extract<TypedValue, { kind: "color"; }>
+stable isLength | const isLength: (v: TypedValue) => v is Extract<TypedValue, { kind: "length"; }>
+stable isNumber | const isNumber: (v: TypedValue) => v is Extract<TypedValue, { kind: "number"; }>
+stable isString | const isString: (v: TypedValue) => v is Extract<TypedValue, { kind: "string"; }>
+stable kebab | const kebab: (name: string) => string
+stable keyframesName | const keyframesName: (name: string, o?: NameOptions) => string
+stable layerNames | function layerNames(depth?: number): string[];
+stable mixinVarName | const mixinVarName: (mixin: string, name: string, o?: NameOptions) => string
+stable modeAttributeName | const modeAttributeName: (mode: string, o?: NameOptions) => string
+stable partVarName | const partVarName: (component: string, part: string, property: string, o?: NameOptions) => string
+stable rangePx | function rangePx(range: Range, context: Bps): [ number, number ] | undefined;
+stable segments | const segments: (path: string) => string[]
+stable toggleName | const toggleName: (mode: string, value: string, o?: NameOptions) => string

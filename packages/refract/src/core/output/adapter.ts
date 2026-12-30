@@ -1,4 +1,4 @@
-// The output interface, tier 1 (docs/output-interface-0.2.md, Q723-Q732; ADR 0010 decision 10): `defineAdapter` and the types an adapter writes against. Experimental until M2.1.
+// The output interface, tier 1 (docs/output-interface-0.2.md, Q723-Q732; ADR 0010 decision 10): `defineAdapter` and the types an adapter writes against. What is not marked `@experimental` is frozen at contract level 1 (the 0.2 contract freeze).
 // An adapter is `print(model, core, ctx)` returning files; core checks what the adapter says it prints before it is called (`build/adapter-core.ts`). Only `defineAdapter` is runtime
 // here, the rest are types, so the `./adapter` entry stays small. Tier 2 (rules: `compose`, `contexts`, `resolve`, `renderPart`) comes with M1.T5.
 import type { ColourValue } from "../colour/convert.js";
@@ -90,7 +90,6 @@ export interface WhenValue {
   /**
    * Present when the entry is not one of the token's own but the width of a token it reads (`via`, the path of the token that has the `at` entry): the token's value at that width. An output that prints
    * the token as a live reference (CSS `var()`) needs no rule for it (CSS skips it when it prints an expression); an output that prints values does.
-   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   via?: string;
 }
@@ -138,7 +137,6 @@ export interface Capabilities {
   /**
    * The family of outputs that share files: `"css"` for an adapter that prints the class side (CSS, Sass, styled-components). `ctx.first` is `true` on the first
    * instance of the family that builds a theme, and on it alone: it prints the files the members would all print alike. The helpers and the manifest's class strings come from the first member whose `markup` gives `classes`.
-   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   family?: "css";
 }
@@ -148,12 +146,10 @@ export interface File {
   path: string;
   /**
    * Text, or bytes for a binary file.
-   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   contents: string | Uint8Array;
   /**
    * What the file is for, when core reports on it: `"derivations"` is the derivations module, whose size the build reports in `summary.derivations`. Core reads the marked file by the path it was printed under and knows nothing else about it; an unknown value fails the conformance suite.
-   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   role?: "derivations";
 }
@@ -170,7 +166,6 @@ export interface ReportInput {
   fix?: string;
   /**
    * The other places the message is about, as source paths (a clash names every member).
-   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   sources?: readonly { path: string }[];
 }
@@ -185,12 +180,10 @@ export interface PrintContext<Opts = Readonly<Record<string, unknown>>> {
   options: Opts;
   /**
    * The instance's `minify`: the adapter prints no whitespace or comments, the same rules. `false` unless the config says so.
-   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   minify?: boolean;
   /**
    * The instance's `banner`: the comment text the adapter puts at the top of the files it prints; absent when the config sets none.
-   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   banner?: string;
   prefix: string;
@@ -206,19 +199,17 @@ export interface PrintContext<Opts = Readonly<Record<string, unknown>>> {
   brand?: string;
   /**
    * On the theme's call, which comes last: the names of the brands, for a file that spans them. A brand call's `model` is the whole model too (the theme's rules, the brand's tokens); `brand` names the layer.
-   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   brands?: readonly string[];
   /**
    * `true` on the first instance of this adapter in the config, `false` on a later one; for an adapter with a `capabilities.family`, on the first instance of the family that builds this theme. A file the
    * instances would all write alike (the derivations module) is written by the first only.
-   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   first?: boolean;
   /**
    * The raw theme as authored: merged with `extends`, before `apply` expands (so `apply` entries are still there), deep-frozen. One object per build, shared by every instance and every call: a brand call gets the theme's raw, not the brand's.
    * For an adapter that carries the raw theme's own entries (the DTCG profile). Absent on the call that only reads `exports`.
-   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   * @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note.
    */
   raw?: Readonly<Record<string, unknown>>;
   /**
@@ -226,7 +217,7 @@ export interface PrintContext<Opts = Readonly<Record<string, unknown>>> {
    * - `own`: this theme's own layer before it was merged with its parent (`extends` removed, no `format` the build added). Absent for a theme with no `extends`.
    * - `extends`: its parent as it writes it: a path (relative to the theme file it was written in) or a package specifier (`"@diffract/theme/raw"`); `true` when the parent is imported as an object and has no specifier.
    * - `children`: the scoped `themes` entries (`route: "island"` or `"mode"`) this theme builds, in config order, each with its own layer, `extends` as above, `route` and `selector`.
-   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   * @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note.
    */
   layers?: {
     own?: Readonly<Record<string, unknown>>;
@@ -251,51 +242,51 @@ export interface Core {
   valueAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>, options?: { width?: number }): EntryValue | undefined;
   /** A token's entry under any combination of modes (the others at their defaults): the value there, and the form, derivation and fields of the entry that applies (the most mode keys among those whose modes hold). Throws on a model the build did not make. */
   entryAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>): ValueEntry | undefined;
-  /** The leaf of a part rule's `Varying` under a full mode combination: a value, the variable it falls back to, or unlisted. @experimental */
+  /** The leaf of a part rule's `Varying` under a full mode combination: a value, the variable it falls back to, or unlisted. */
   varyingAt(v: Varying, combo: Readonly<Record<string, string | boolean>>): VaryingLeaf;
-  /** A part's entries in order (`resolve ≡ merge(filter(entries))`); `part` qualified (`button.root`). @experimental */
+  /** A part's entries in order (`resolve ≡ merge(filter(entries))`); `part` qualified (`button.root`). @experimental Experimental until the React Native adapter: a 0.2.x patch may change it, with a changelog note. */
   entries(model: ThemeModel, part: string): PartEntry[];
-  /** A part's winners in a context: typed values with sources, `inherited` from ancestor parts. @experimental */
+  /** A part's winners in a context: typed values with sources, `inherited` from ancestor parts. @experimental Experimental until the React Native adapter: a 0.2.x patch may change it, with a changelog note. */
   resolve(model: ThemeModel, part: string, context?: PartContext): Resolved[];
-  /** Every context a part distinguishes (axes × states × ancestors' states × modes, deduplicated by the rules that hold). @experimental */
+  /** Every context a part distinguishes (axes × states × ancestors' states × modes, deduplicated by the rules that hold). @experimental Experimental until the React Native adapter: a 0.2.x patch may change it, with a changelog note. */
   contexts(model: ThemeModel, part: string): PartContext[];
-  /** Every text/background pairing of every part and context: WCAG 2 ratio and APCA Lc, as data. @experimental */
+  /** Every text/background pairing of every part and context: WCAG 2 ratio and APCA Lc, as data. @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
   checks(model: ThemeModel): ColourCheck[];
-  /** A token for a tool: source, values per mode combination, reads, dependents. @experimental */
+  /** A token for a tool: source, values per mode combination, reads, dependents. @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
   tokenInfo(model: ThemeModel, path: string): TokenInfo | undefined;
-  /** Every part of the model, qualified (`button.root`). @experimental */
+  /** Every part of the model, qualified (`button.root`). */
   parts(model: ThemeModel): string[];
-  /** Merge entries in a context (filter, then later wins): the winners as expressions with sources; `resolve` is this over `entries`, then values. @experimental */
+  /** Merge entries in a context (filter, then later wins): the winners as expressions with sources; `resolve` is this over `entries`, then values. @experimental Experimental until the React Native adapter: a 0.2.x patch may change it, with a changelog note. */
   mergeEntries(model: ThemeModel, part: string, list: readonly PartEntry[], context: PartContext): Map<string, { expr: Expr; source: Source }>;
   /**
    * The model's rules with each part's `use` folded in: the mixins' declarations in `use` order, then the part's own, merged per condition (the later writer
-   * wins and takes the later place); each declaration keeps its `source`, each rule its `use`; a used mixin's conditioned entry is a rule of the part here. Format-neutral: every adapter's input. @experimental
+   * wins and takes the later place); each declaration keeps its `source`, each rule its `use`; a used mixin's conditioned entry is a rule of the part here. Format-neutral: every adapter's input.
    */
   compose(model: ThemeModel): readonly Rule[];
   /**
    * A rule's place in the cascade across parts (the key tuple: env layer, band, position in the band, kind, count, relation): lower prints first. The keys depend only on the
-   * condition, so one order holds for every part; inside one part `Rule.order` is the full rank. @experimental
+   * condition, so one order holds for every part; inside one part `Rule.order` is the full rank.
    */
   cascadeKey(model: ThemeModel, rule: Rule): readonly number[];
   /**
    * A rule's condition for a reader of rules as data: `key` is its C13 short string (`kind=soft:hover`, `base` for none; the manifest's spelling, the part's own names unqualified), `condition` the canonical object without the disabled
-   * negation the build added, and `negatesDisabled` whether a printer negates `disabled` on the hover and active alternatives (the rule's own flag, or the negation the build put on the condition). @experimental
+   * negation the build added, and `negatesDisabled` whether a printer negates `disabled` on the hover and active alternatives (the rule's own flag, or the negation the build put on the condition).
    */
   conditionOf(model: ThemeModel, rule: Rule): { key: string; condition: Condition; negatesDisabled: boolean };
-  /** Every longhand a property sets or resets, through every shorthand level, with each one's logical/physical spellings in any writing mode. @experimental */
+  /** Every longhand a property sets or resets, through every shorthand level, with each one's logical/physical spellings in any writing mode. */
   longhandsOf(property: string): ReadonlySet<string>;
-  /** Whether two properties set a common longhand in some writing mode (`padding` and `paddingInline` do, `outline` and `outlineOffset` do not). @experimental */
+  /** Whether two properties set a common longhand in some writing mode (`padding` and `paddingInline` do, `outline` and `outlineOffset` do not). */
   overlaps(a: string, b: string): boolean;
   /**
    * For the default branch of a `switch` over a model union (`Expr`, `Owner.kind`, a condition): `default: return core.unknown(node);`. It throws, so the instance fails and names the member. Core gives an
    * adapter the model of its `api` level, so this is a guard, never the normal path.
    */
   unknown(member: unknown): never;
-  /** The other spelling of a longhand in a horizontal writing mode (`paddingInlineStart` → `paddingLeft` in `ltr`). @experimental */
+  /** The other spelling of a longhand in a horizontal writing mode (`paddingInlineStart` → `paddingLeft` in `ltr`). @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
   twinsOf(longhand: string, dir: "ltr" | "rtl"): readonly string[];
-  /** What the queries do not model for a part (conditioned mixin entries), so a tool can say so. @experimental */
+  /** What the queries do not model for a part (conditioned mixin entries), so a tool can say so. @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
   uncovered(model: ThemeModel, part: string): { source: Source; reason: string }[];
-  /** What `globals.themeSurface` and the scoped reduced-motion floor apply to: the theme mode, the parts that set it (with their conditions), the brand mode's values and the islands. A printer spells them. @experimental */
+  /** What `globals.themeSurface` and the scoped reduced-motion floor apply to: the theme mode, the parts that set it (with their conditions), the brand mode's values and the islands. A printer spells them. */
   surfaceSubjects(model: ThemeModel): SurfaceSubjects;
   spell(value: ColourValue | EntryValue, form: ColourForm): string;
   segments(path: string): string[];
@@ -346,12 +337,10 @@ export interface AdapterSpec<O extends ObjNode | undefined = ObjNode | undefined
    * The subpaths the instance adds to the package's `exports`: subpath (`.`, or `./theme.css`, `./scopes/*.css`: main first) to the file or pattern it reaches, both relative to the instance's
    * folder; any other key is an error. Called once with the theme's model, in `print`'s argument order, and also for an instance `--only` leaves out, so it reads the model and the options only. Core puts the
    * instance's folder in front of each subpath for the manifest (`.` becomes the folder).
-   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   exports?(model: ThemeModel, core: Core, ctx: PrintContext<OptionsOf<O>>): Record<string, string>;
   /**
    * The defaults of the instance options the manifest lists beside the ones the config wrote (`files: "single"`), in the order they are listed.
-   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   defaults?: Readonly<Record<string, unknown>>;
   /** An adapter's own markup or type contract for a non-class output (styled-components' generated components), listed in manifest.json at `outputs.<instance>.contract`. A CSS-family adapter's class side is `markup`'s, not this. */
@@ -359,14 +348,13 @@ export interface AdapterSpec<O extends ObjNode | undefined = ObjNode | undefined
   /**
    * The class side of the manifest's own entries, written by a CSS-family adapter (the part class strings and the island files in `components`, `structures` and `scopes`; `contract` is for any other markup contract), for `manifest.json`: `classes` maps a part (`button.root`) to the class string its element carries, `scopes` an island's name to its stylesheet's
    * subpath (`./scopes/blue.css`, in `exports`' spelling). Called like `exports`, with the theme's model and the options only, also for an instance `--only` leaves out. Absent: a part's class is its anchor, an island has no file.
-   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   markup?(model: ThemeModel, core: Core, ctx: PrintContext<OptionsOf<O>>): { classes?: Readonly<Record<string, string>>; scopes?: Readonly<Record<string, string>> };
   /**
    * The browser floor of what the instance printed: the lowest Chrome (and Edge), Safari and Firefox that read the files, and the feature that set each line (`"base"` when none went beyond it).
    * Called once per instance after its last `print`, with every file the instance printed by path; a CSS-family adapter reads the CSS it wrote (Refract's own constructs: user `css` text is not scanned). Absent for an adapter with
    * no browser target (JSON, DTCG). The build summary's `floor` is the maximum per browser over the instances that return one. A throw or a malformed result is a build warning, not an instance failure.
-   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   * @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note.
    */
   floor?(files: Readonly<Record<string, string | Uint8Array>>): AdapterFloor | undefined;
   /**
@@ -387,7 +375,7 @@ export interface AdapterSpec<O extends ObjNode | undefined = ObjNode | undefined
   peers?: Readonly<Record<string, string>> | ((options: OptionsOf<O>) => Readonly<Record<string, string>>);
 }
 
-/** A browser floor: the version of each engine's line (Edge follows Chrome; three desktop engines for now), the feature that set each line, and every feature found with its own lines (a tie shows here). @experimental */
+/** A browser floor: the version of each engine's line (Edge follows Chrome; three desktop engines for now), the feature that set each line, and every feature found with its own lines (a tie shows here). @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
 export interface AdapterFloor {
   chrome: number;
   safari: number;

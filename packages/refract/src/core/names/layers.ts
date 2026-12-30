@@ -3,7 +3,7 @@
 const BANDS = ["base", "interactive", "selected", "invalid-disabled"] as const;
 const scopes = (name: string, depth: number): string[] => [name, ...Array.from({ length: depth }, (_, i) => `${name}.d${i + 1}`)];
 
-/** The names, in cascade order: `refract.tokens`, `refract.reset`, the globals, the four bands (parts, instances, scopes, utilities), the bare scopes, then the environment layers. @experimental */
+/** The names, in cascade order: `refract.tokens`, `refract.reset`, the globals, the four bands (parts, instances, scopes, utilities), the bare scopes, then the environment layers. */
 export function layerNames(depth = 1): string[] {
   const d = Math.max(1, depth);
   return [

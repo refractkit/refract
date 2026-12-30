@@ -3,6 +3,6 @@ import type { Condition } from "./types.js";
 
 /**
  * Whether a rule of this condition sits in the env layer (`refract.env.*`), after every band: its `env` holds an accessibility setting (`reduced-motion`, `motion-safe`, `forced-colors`,
- * `more-contrast`). A utility's or a part's `band` does not say it, so a printer asks here. @experimental
+ * `more-contrast`). A utility's or a part's `band` does not say it, so a printer asks here.
  */
 export const isA11yEnv = (condition: Pick<Condition, "env">): boolean => (condition.env ?? []).some((e) => /^(reduced-motion|motion-safe|forced-colors|more-contrast)$/.test(e as string));

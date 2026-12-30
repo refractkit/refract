@@ -1,6 +1,13 @@
-// M2.1.T2.S1: the message codes an adapter reports against the ones it declares (`codes` of `defineAdapter`). A build prints an undeclared code; this suite, run by the author, is where it is a fault. Both forms use it.
+// M2.1.T2.S1: the message codes an adapter reports against the ones it declares (`codes` of `defineAdapter`). A build prints an undeclared code; this suite, run by the author, is where it is a fault. All three forms use it.
 import { defineAdapter } from "@refractkit/core/adapter";
+import { build } from "@refractkit/core/build";
 import type { AdapterUnderTest } from "./compare.js";
+
+/** One line per capability key the core does not know (a misspelt key is read by nothing), as the build words it. All three forms fail on them. */
+export async function capabilityFaults(adapter: AdapterUnderTest): Promise<string[]> {
+  const r = await build({ format: 2, colors: { a: "#336699" } } as never, { prefix: "df", adapters: [{ use: adapter }] } as never);
+  return r.messages.filter((m) => m.code === "adapter.unknown-capability").map((m) => `${m.problem}; ${m.fix}`);
+}
 
 const own = <T>(o: Readonly<Record<string, T>> | undefined, k: string): T | undefined => (o !== undefined && Object.hasOwn(o, k) ? o[k] : undefined);
 

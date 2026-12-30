@@ -18,6 +18,7 @@ export type PartFacts = Facts & { readonly part: string };
  * A rendering context of one part: what holds on the element and its ancestors. Absent fields take their defaults (axes and modes their
  * defaults, no states). States are state names (`hover`, an alias's members; an alias name given directly holds, but not on a disabled part); `aria`
  * matches only an entry's `aria` condition, not the core states or alias members spelled as aria (pass the state).
+ * @experimental Experimental until the React Native adapter: a 0.2.x patch may change it, with a changelog note.
  */
 export interface PartContext extends Facts {
   readonly modes?: Readonly<Record<string, Mode>>;
@@ -41,6 +42,7 @@ export type EntryDeclaration = { readonly property: string; readonly value: Expr
 /**
  * One entry of a part: its condition (`when`), its plain declarations (`style`, longhands, mixins first) and the full written
  * order with varyings (`declarations`), its place in the order. A consumer merges them with `core.mergeEntries`; the flags are the model's own forms.
+ * @experimental Experimental until the React Native adapter: a 0.2.x patch may change it, with a changelog note.
  */
 export interface PartEntry {
   readonly when: Condition;
@@ -55,7 +57,7 @@ export interface PartEntry {
   readonly tier: number;
   readonly source: Source;
 }
-/** A winner of `resolve()`: the typed value (`unresolved` with the expression when core cannot give one: a derivation or join in a declaration, a structured value, an external), its source, `inherited` from an ancestor part. */
+/** A winner of `resolve()`: the typed value (`unresolved` with the expression when core cannot give one: a derivation or join in a declaration, a structured value, an external), its source, `inherited` from an ancestor part. @experimental Experimental until the React Native adapter: a 0.2.x patch may change it, with a changelog note. */
 export interface Resolved {
   readonly property: string;
   readonly value: Computed | { readonly kind: "unresolved"; readonly expr: Expr };

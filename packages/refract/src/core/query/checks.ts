@@ -11,7 +11,7 @@ import { backgroundOf, colourOf, parts } from "./library.js";
 import { contexts, resolve, withRoot } from "./resolve.js";
 import type { PartContext, PartFacts } from "./resolve.js";
 
-/** One measured pairing. Colours as `#rrggbb` (as printed); `background.part` is the part whose layer is opaque (the checked part or an ancestor). */
+/** One measured pairing. Colours as `#rrggbb` (as printed); `background.part` is the part whose layer is opaque (the checked part or an ancestor). @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
 export interface ColourCheck {
   readonly part: string;
   /** The context measured, with every ancestor used (the root included). */

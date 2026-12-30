@@ -10,7 +10,7 @@ import type { Core, EntryValue, ThemeModel } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
 import { parts, resolve, uncovered } from "@refractkit/core/query";
 import type { PartContext, Resolved } from "@refractkit/core/query";
-import { watchReports } from "./codes.js";
+import { capabilityFaults, watchReports } from "./codes.js";
 import { colourDiffers, differs, envOf } from "./compare.js";
 import type { AdapterUnderTest, ReadEnv, ReadValue } from "./compare.js";
 import type { Fixture } from "./fixtures.js";
@@ -140,6 +140,7 @@ export async function resolveConformance({ adapter, read, instance = {}, fixture
   const report: ResolveReport = { failures: [], counts: { parts: 0, contexts: 0, checks: 0, presenceOnly: 0 }, skipped: [] };
   const { failures, counts } = report;
   const caps = adapter.capabilities;
+  for (const message of await capabilityFaults(adapter)) failures.push({ fixture: "-", part: "-", message });
   if (caps.cascade !== "resolve") {
     failures.push({ fixture: "-", part: "-", message: `adapter ${adapter.name} states cascade ${JSON.stringify(caps.cascade)}: this form compares the style per context of an adapter for a target with no cascade and needs "resolve"` });
     return report;

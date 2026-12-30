@@ -9,7 +9,7 @@ You install `@refractkit/core` (it has the `refract` command) and the adapter yo
 
 | Package | What it is | Level |
 | --- | --- | --- |
-| `@refractkit/core` | the core and the `refract` command | stable; its output interface (`@refractkit/core/adapter`) is experimental |
+| `@refractkit/core` | the core and the `refract` command | stable, its output interface (`@refractkit/core/adapter`) included: [frozen](../adapters/custom/contract.md#rule-contract-freeze) from 0.2.4 |
 | `@refractkit/css` | the CSS adapter: `theme.css`, the typed helpers | stable |
 | `@refractkit/json` | the JSON adapter ([JSON](../adapters/json.md)) | experimental |
 | `@refractkit/dtcg` | the DTCG adapter ([Export](../adapters/dtcg/export.md)) | experimental |

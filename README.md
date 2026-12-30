@@ -51,7 +51,7 @@ to a styled button.
 
 | Package | What it is | Version |
 | --- | --- | --- |
-| `@refractkit/core` | core and the `refract` command; its output interface (`/adapter`) is experimental through 0.2.x | 0.2.0 |
+| `@refractkit/core` | core and the `refract` command; its output interface (`/adapter`) is frozen from 0.2.4 | 0.2.0 |
 | `@refractkit/css` | CSS adapter | 0.2.0 |
 | `@refractkit/json` | JSON adapter | 0.2.0, experimental through 0.2.x |
 | `@refractkit/dtcg` | DTCG adapter | 0.2.0, experimental through 0.2.x |

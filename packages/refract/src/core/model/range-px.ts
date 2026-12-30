@@ -3,7 +3,7 @@ import { boundPx } from "./bound-px.js";
 import type { Bps } from "./bound-px.js";
 import type { Range } from "./types.js";
 
-/** A breakpoint range as the px interval `[from, to)` it covers (`Infinity` for no upper edge); `only` reads names, a width has no next breakpoint. `undefined` when a name is not declared. @experimental */
+/** A breakpoint range as the px interval `[from, to)` it covers (`Infinity` for no upper edge); `only` reads names, a width has no next breakpoint. `undefined` when a name is not declared. */
 export function rangePx(range: Range, context: Bps): [number, number] | undefined {
   const bps = context.breakpoints;
   let lo = 0;

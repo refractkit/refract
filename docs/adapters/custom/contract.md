@@ -3,17 +3,19 @@
 
 The reference for writing an adapter: the one entry of core an adapter imports, the spec `defineAdapter` checks, what `print` receives, and how to read the model.
 
-Look a key up here instead of reading the source of the adapters Refract ships; [Write an adapter](write-an-adapter.md) builds one from nothing. The contract is **experimental until the 0.2 contract freeze**: a change can ship in a 0.2.x patch with a changelog note.
+Look a key up here instead of reading the source of the adapters Refract ships; [Write an adapter](write-an-adapter.md) builds one from nothing.
 
 <a id="rule-contract-freeze"></a>
-At the freeze the fields that are stable are named: additions are allowed after, and a removal is a major change.
+The contract is **frozen** as contract level 1. A stable export or member changes or goes only in a minor `0.x` release with a migration note, never in a patch; a new export or an optional field may arrive in any release. A few parts are marked `@experimental` in the types, and a `0.2.x` patch may change them, with a changelog note ([the list](#rule-contract-experimental)).
+
+<a id="rule-contract-experimental"></a>
+Experimental until the React Native adapter: the part queries `core.entries`, `core.resolve`, `core.contexts` and `core.mergeEntries`, with their types `PartContext`, `PartEntry` and `Resolved`. Experimental after the freeze: the derivation data (`model.derivations` and the `Derivation*` types), the browser floor (`floor`, `AdapterFloor`), `ctx.raw` and `ctx.layers`, and the queries for tools, `core.checks`, `core.tokenInfo`, `core.uncovered` and `core.twinsOf`, with `ColourCheck`, `TokenInfo` and `SurfaceSubjects`.
 
 ## Quick start
 
 The smallest adapter names itself, says which kinds of value it prints and returns the files to write:
 
 ```ts
-// Experimental until the 0.2 contract freeze: this contract may change in a 0.2.x patch, with a changelog note.
 import { defineAdapter } from "@refractkit/core/adapter";
 
 export default defineAdapter({
@@ -64,10 +66,12 @@ These are optional:
 | `contract(model, core)` | the adapter's own markup or type contract for a non-class output, listed in `manifest.json` under `outputs.<instance>.contract` |
 | `floor(files)` | the browser floor of what the instance printed, for an adapter with a browser target |
 | `options` | the schema the build checks an instance's options with, built with `@refractkit/core/options`; see [below](#rule-spec-options) |
+| `api` | the contract level the adapter is written for ([below](#rule-spec-api)); absent is `1` |
+| `peers` | the packages the printed files import, with their version ranges ([below](#rule-spec-peers)) |
 | `codes` | the message codes the adapter reports, `{ "<name>.<code>": { level, doc? } }`: the config's `messages` can set them ([Declare your message codes](write-an-adapter.md#declare-your-message-codes)) |
 
 <a id="rule-spec-options"></a>
-Give `options` a schema and the build checks each instance's options against it, as it does for a built-in adapter: a wrong value gets the shape messages, a key the schema does not have gets `config.adapter-option` with the nearest option named, and the build does not print `config.adapter-unchecked`. Build the schema with `@refractkit/core/options`: `obj`, `str`, `num`, `bool`, `lit`, `oneOf`, `arr`, `rec`, `choice` and `unknown`, with `opt` and `req` for a key. In `obj`, a bare node (`header: str()`) is a **required** key and `opt(str())` an optional one. The node types (`AnyNode`, `ObjNode`, `Prop`) and `Infer<node>`, the TypeScript type of a node, come from `@refractkit/core/options` too (and the types from `@refractkit/core/adapter`). The root must be an `obj`. Both entries are experimental, like the rest of the contract.
+Give `options` a schema and the build checks each instance's options against it, as it does for a built-in adapter: a wrong value gets the shape messages, a key the schema does not have gets `config.adapter-option` with the nearest option named, and the build does not print `config.adapter-unchecked`. Build the schema with `@refractkit/core/options`: `obj`, `str`, `num`, `bool`, `lit`, `oneOf`, `arr`, `rec`, `choice` and `unknown`, with `opt` and `req` for a key. In `obj`, a bare node (`header: str()`) is a **required** key and `opt(str())` an optional one. The node types (`AnyNode`, `ObjNode`, `Prop`) and `Infer<node>`, the TypeScript type of a node, come from `@refractkit/core/options` too (and the types from `@refractkit/core/adapter`). The root must be an `obj`. Both entries are frozen with the rest of the contract.
 
 ```ts
 import { defineAdapter } from "@refractkit/core/adapter";
@@ -90,6 +94,29 @@ export default defineAdapter({
 Core owns these keys of every instance: `use`, `name`, `theme`, `out`, `skip`, `minify`, `banner` and `tokens`. Leave them out of the schema: the build never hands them to it (`skip` is still in `ctx.options`, typed `readonly string[] | undefined`, and core checks what it holds). Any other key, whatever a built-in adapter calls it (`files`, `shadow`, `modes`, `prefix`), is your schema's: core applies none of the built-ins' option shapes to a package adapter. `adapter` and `outDir` are retired 0.1 options and refused on every instance. Without `options` the build notes `config.adapter-unchecked` (once from the config and once from the adapter, "the adapter gave no options schema, so its options are not checked") for any instance that carries a key besides `use`, and an option of yours is read from `ctx.options` as written. `defaults` lists your options' defaults in the manifest either way. An `options` that is not an `obj` schema made with `@refractkit/core/options` fails the instance with a message that names the adapter as the fault.
 
 An adapter that declares them shows them in `manifest.json`: [`exports`, `defaults` and `contract` in the `outputs` entry](../every-build.md#rule-manifest-outputs-example). `floor(files)` returns `{ chrome, safari, firefox, by, features }` (the lowest version of each browser, the feature that sets it and every feature found), and the build summary prints it as the CSS adapter's does; a `floor` that throws or returns a bad shape gives the warning `build.floor-failed` and the summary has no floor line.
+
+<a id="rule-spec-api"></a>
+`api` is the contract level, a whole number from 1; `1` is the only level so far, and absent means `1`. A model member added later belongs to a higher level, and core gives an adapter the model of its own level, so an adapter keeps working when the model grows. A level the installed core does not know fails the instance with a message naming both levels; anything that is not a whole number from 1 makes `defineAdapter` throw. `api`, `peers` and `core.unknown` came with `@refractkit/core` 0.2.4: an adapter that uses one of them states `"@refractkit/core": "^0.2.4"` or higher as its peer range, because an older core does not read the two keys and has no `core.unknown`.
+
+<a id="rule-spec-peers"></a>
+`peers` names the packages the printed files import, each with a version range, as an object or as a function of the instance's options:
+
+```ts
+import { defineAdapter } from "@refractkit/core/adapter";
+
+export default defineAdapter({
+  name: "styled",
+  capabilities: { kinds: ["color"], cascade: "tokens" },
+  api: 1,
+  peers: { "styled-components": "^6.1.0", react: ">=18 <20 || ^20.1" },
+  print: () => [{ path: "styled.js", contents: 'import styled from "styled-components";\n' }],
+});
+```
+
+The `peers` of the generated `manifest.json` have, for each package, the versions that every instance accepts, so one list covers the whole build. A range is written with `^`, `~`, `>=`, `>`, `<=`, `<`, an exact or partial version (`18`, `18.2.0`), `18.x`, `*`, and `||` between alternatives; comparators separated by a space all hold. Prereleases, hyphen ranges, tags and `workspace:` are not read. A range in another form, or ranges that leave no version, fail the later instance (`adapter.peer-clash`).
+
+<a id="rule-spec-unknown-capability"></a>
+A key in `capabilities` that the installed core does not know is a note of the build (`adapter.unknown-capability`, naming the closest known key), not an error: a newer adapter still loads on an older core in its peer range. The [conformance suite](test-it.md) fails it, so a misspelt key does not ship.
 
 <a id="rule-spec-capabilities"></a>
 `capabilities` has two required keys. `kinds` lists the value kinds the adapter prints (`FIRST_PARTY_KINDS` is all of
@@ -187,13 +214,43 @@ The model's own types are exported from `./adapter`, read-only: tokens, modes, t
 states), the context, rules, owners, parts, conditions and bands. Reading is free at every tier. The helpers are
 conveniences over the same model, not the only way in.
 
+<a id="rule-model-unknown"></a>
+The unions of the model (an expression's `kind`, an owner's `kind`, a condition) may get members at a higher level. End a `switch` over one with `default: return core.unknown(node);`. Core gives an adapter the model of its `api` level, so this should never run; if it does, it throws, the instance fails and the message names the member.
+
+```ts
+import { defineAdapter } from "@refractkit/core/adapter";
+import type { Core, Expr } from "@refractkit/core/adapter";
+
+const describe = (core: Core, node: Expr): string => {
+  switch (node.kind) {
+    case "literal": return "a value";
+    case "ref": return `the token ${node.path}`;
+    case "local": return `the component variable ${node.path}`;
+    case "external": return `the outside token ${node.name}`;
+    case "var": return `the variable ${node.name}`;
+    case "derive": return `the function ${node.fn}`;
+    case "struct": return `a ${node.valueKind}`;
+    default: return core.unknown(node);
+  }
+};
+
+export default defineAdapter({
+  name: "sources",
+  capabilities: { kinds: ["color"], cascade: "tokens" },
+  print(model, core) {
+    const lines = model.tokens.map((t) => `${t.path}: ${describe(core, t.value)}`);
+    return [{ path: "sources.txt", contents: `${lines.join("\n")}\n` }];
+  },
+});
+```
+
 <a id="rule-model-queries"></a>
 An adapter that prints rules reads them through the part queries, which are core's and need no names: `core.parts(model)`
 lists the parts, `core.entries(model, part)` gives a part's ordered entries, `core.mergeEntries` merges a list in one
 context, `core.contexts(model, part)` lists the contexts the part tells apart, `core.resolve(model, part, context)` gives
 the winning declarations there as typed values with their source paths, `core.uncovered` says what the queries do not
 model, and `core.checks(model)` gives the colour checks as data. The order of an entry is the model's, never the
-adapter's.
+adapter's. All of these but `core.parts` are experimental ([the list](#rule-contract-experimental)).
 
 <a id="rule-model-entries"></a>
 `entries()` is for an adapter with no cascade. It prints each part's entries once, with the token values per mode,
@@ -201,7 +258,6 @@ instead of one object per context. `resolve(context)` equals the entries filtere
 `resolve()` and `contexts()` remain for tools and conformance tests. A rule-reading adapter:
 
 ```ts
-// Experimental until the 0.2 contract freeze.
 import { FIRST_PARTY_KINDS, defineAdapter } from "@refractkit/core/adapter";
 
 export default defineAdapter({
@@ -228,7 +284,7 @@ button.root {"axis":{"kind":"solid"}}: 2 declarations
 A utility rule (`owner.kind` `"utility"`, only with `utilities: true` in the capabilities) puts its class under its prefix's condition. A mixin's class (`owner.path` `"utilities.mixins"`) has several rules of one `owner.name`, and their conditions are any a part's rule can have: a pseudo-element, a `has`, or a `within` of a named part, which has `read` as in a part's rule. Two of the others read an element around the class. A `within` whose `part` is `GROUP_PART` (`"group"`, exported from `./adapter`) is a `group-` prefix: an ancestor marked `data-<prefix>-group` (`modeAttributeName("group", { prefix })`), never the element itself and never a part, so do not look the name up among the components. Test `owner.kind` first, and for a utility `within.part`: only `GROUP_PART` is the marked ancestor, any other is a part. Only this `within` has `data`, the ancestor's `data-` attributes, where an empty value means the attribute is present. A `mode` (`{ theme: "dark" }`, the prefix `dark:`) holds on or below an element with the mode's attribute at that value, on or below a part whose `sets` fixes it (under the `sets` rule's own condition), and, when the context's mode has a `bind` for the value, in that media query while the root has no attribute of the mode. The CSS package's `selector()` prints all of these.
 
 <a id="rule-model-shape"></a>
-A model has five keys: `version`, `context`, `tokens`, `rules` and `derivations`. `context` is the registry (`breakpoints`, `containers`, `modes`, `vocabulary`, `kinds`, `axes`, `fontFaces`, `rootSize`, `queryUnit`); `derivations` is the data `retheme` runs (`seeds`, `tokens`, `resolved`, `ladders`, `scales`, `functions`). A token has `path`, `kind`, `value`, `computed`, `overrides`, `reads`, `vary`, `dep`, `cells`, `form`, `unit`, `live`, `description`, `extensions`, `generators`, `source` and `rawPath`. All of it is read-only, and experimental until the freeze like the rest of the contract.
+A model has five keys: `version`, `context`, `tokens`, `rules` and `derivations`. `context` is the registry (`breakpoints`, `containers`, `modes`, `vocabulary`, `kinds`, `axes`, `fontFaces`, `rootSize`, `queryUnit`); `derivations` is the data `retheme` runs (`seeds`, `tokens`, `resolved`, `ladders`, `scales`, `functions`). A token has `path`, `kind`, `value`, `computed`, `overrides`, `reads`, `vary`, `dep`, `cells`, `form`, `unit`, `live`, `description`, `extensions`, `generators`, `source` and `rawPath`. All of it is read-only, and stable except `derivations`, which is experimental.
 
 <a id="rule-model-rules"></a>
 A rule has an `owner`, an optional `part`, a `condition`, a `band`, an `order`, a `tier` and its `declarations`. The shapes you meet when you print one:
@@ -266,7 +322,7 @@ For the theme of the [CLI page](../../reference/cli.md) it writes `rules.txt` (t
 ```
 
 <a id="rule-core-members"></a>
-`core` has 38 members. Tier 1 is what a token adapter needs; tier 2 what an adapter that prints rules adds. 
+`core` has 39 members. Tier 1 is what a token adapter needs; tier 2 what an adapter that prints rules adds. 
 
 | Member | Returns | Tier |
 | --- | --- | --- |
@@ -284,6 +340,7 @@ For the theme of the [CLI page](../../reference/cli.md) it writes `rules.txt` (t
 | `conditionOf(model, rule)` | a rule's condition as data: its short `key` (`kind=soft:hover`, `base`), the condition object and `negatesDisabled` | 2 |
 | `varyingAt(varying, combo)` | the leaf of a rule's varying value under a full mode combination | 2 |
 | `walk(expr, visitor)` | visits an expression as data, parents first; return `false` to skip children | 2 |
+| `unknown(node)` | throws, naming a model member the adapter does not know ([the switch](#rule-model-unknown)) | 1 |
 | `surfaceSubjects(model)` | what `themeSurface` and the scoped reduced-motion floor apply to | 2 |
 | `longhandsOf(property)`, `overlaps(a, b)`, `twinsOf(longhand, dir)` | the longhands a property sets; whether two properties set a common one; the other spelling of a longhand in a writing direction | 2 |
 | `checks(model)` | every text and background pair of every part and context with its WCAG 2 ratio and APCA Lc | 2 |
@@ -301,7 +358,7 @@ The naming helpers return the build's own spelling, so two adapters agree:
 `./adapter` also exports these values besides `defineAdapter`, the type guards and `FIRST_PARTY_KINDS`: `BANDS` (the cascade bands in order), `CORE_STATE_MEMBERS` (the core states with their selectors), `layerNames(depth?)` (the cascade layer names in order), `boundPx(bound, context)` (a width or a breakpoint name in px) and `rangePx(range, context)` (a breakpoint range as the px interval it covers), `isA11yEnv(condition)` (whether a rule sits in the `refract.env` layer: an accessibility setting such as `reduced-motion`, not `print` or `dir`), and 14 of the 17 naming helpers as plain functions (`variableName`, `padName` and `pxSeedName` are on `core` only).
 
 <a id="rule-package-exports"></a>
-The first-party packages' own exports are not part of the contract: `@refractkit/css` exports `floorOf`, `FLOOR_FEATURES`, `layerStatement`, `selector`, `fontsFile`, `forcedColorsFixes` and more, and `@refractkit/dtcg` exports `dtcgShape`, `dtcgValue`, `fromDTCGValue` and `DTCG_TYPES`. They are internal until the freeze and can change in a 0.2.x patch; an adapter of yours reads the model through `core`.
+The first-party packages' own exports are not part of the contract: `@refractkit/css` exports `floorOf`, `FLOOR_FEATURES`, `layerStatement`, `selector`, `fontsFile`, `forcedColorsFixes` and more, and `@refractkit/dtcg` exports `dtcgShape`, `dtcgValue`, `fromDTCGValue` and `DTCG_TYPES`. The freeze does not cover them, so they can change in a 0.2.x patch; an adapter of yours reads the model through `core`.
 
 <a id="rule-model-no-cascade"></a>
 A value with no cascade-free form (a `join` with `var()`, a `calc()` over viewport units, a value over `{ external }` or

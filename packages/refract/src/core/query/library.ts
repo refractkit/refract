@@ -9,7 +9,7 @@ import type { Cell, Read, Source, ThemeModel } from "../model/types.js";
 import { resolve, withRoot } from "./resolve.js";
 import type { PartContext, Resolved, TokenReader } from "./resolve.js";
 
-/** One token for a tool: its source, its value per mode combination (`Token.cells`; a token that varies with no mode: one cell of its `computed`), what it reads and what reads it. */
+/** One token for a tool: its source, its value per mode combination (`Token.cells`; a token that varies with no mode: one cell of its `computed`), what it reads and what reads it. @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
 export interface TokenInfo {
   readonly path: string;
   readonly kind: string;

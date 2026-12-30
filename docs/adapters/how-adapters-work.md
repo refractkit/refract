@@ -43,7 +43,7 @@ An adapter prints the finished theme in one format; the [glossary](../start/glos
 | `css` | `theme.css`, the stylesheet, and the files beside it | stable | [CSS](css/start.md) |
 | `json` | `theme.json`, the theme as data for a script or a pipeline | experimental | [JSON](json.md) |
 | `dtcg` | `dtcg/`, DTCG 2025.10 files for a design tool | experimental | [DTCG export](dtcg/export.md), [import](dtcg/import.md) |
-| your own | whatever you write | experimental | [Custom](custom/write-an-adapter.md) |
+| your own | whatever you write | yours; the [contract](custom/contract.md#rule-contract-freeze) is frozen | [Custom](custom/write-an-adapter.md) |
 
 > **Not built yet:** `scss`, `styled-components` and `react-native`. An instance of one fails the build and writes nothing, so leave it out until it arrives ([the table](../reference/config.md#adapters) lists them).
 

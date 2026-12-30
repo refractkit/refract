@@ -4,6 +4,7 @@ import { BRAND_MODE } from "../model/brand-name.js";
 import type { Rule, ThemeModel } from "../model/types.js";
 import { isThemeMode } from "./padding.js";
 
+/** @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
 export interface SurfaceSubjects {
   /** The theme mode (the one that declares `scheme`): the attribute `data-<prefix>-<name>` marks every element that carries it. Absent: the theme has none. */
   readonly themeMode?: { readonly name: string; readonly values: readonly string[]; readonly default: string };

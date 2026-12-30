@@ -6,7 +6,7 @@
 import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import type { ConditionDescriptor, Core, EntryValue, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
-import { watchReports } from "./codes.js";
+import { capabilityFaults, watchReports } from "./codes.js";
 import { clashTheme, fixtures as defaultFixtures } from "./fixtures.js";
 import type { Fixture } from "./fixtures.js";
 import { conditionText, differs, envOf } from "./compare.js";
@@ -105,6 +105,7 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
   counts["capabilities"]!++;
   if (!Array.isArray(caps.kinds) || caps.kinds.length === 0) fail({ check: "capabilities", fixture: "-", message: "capabilities.kinds is empty or not a list" });
   if (!["tokens", "layers", "resolve"].includes(caps.cascade)) fail({ check: "capabilities", fixture: "-", message: `capabilities.cascade is ${JSON.stringify(caps.cascade)}` });
+  for (const message of await capabilityFaults(adapter)) fail({ check: "capabilities", fixture: "-", message });
   const tokenCascade = caps.cascade === "tokens";
 
   const unknownAt = new Set<string>();

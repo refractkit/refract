@@ -6,7 +6,7 @@ An adapter prints the finished theme in a format of your own: a text list, a pla
 It is a file or a package with the same contract the CSS, JSON and DTCG adapters are written against, so a format you need is a few lines and a config entry, not a fork. This page builds a small one, a few lines at a time, and runs it in a real build. The [contract](contract.md) is the reference for everything the walkthrough only touches, and [Test it](test-it.md) checks an adapter against the model.
 
 <a id="rule-contract-status"></a>
-The contract is **experimental until the 0.2 contract freeze**: it is public from 0.2.0, but a change can ship in a 0.2.x patch with a changelog note, and an adapter states a peer range on `@refractkit/core`. The [glossary](../../start/glossary.md#rule-glossary-adapter) says what an adapter and an adapter instance are.
+The contract is **frozen** as contract level 1: what is stable in it changes only in a minor `0.x` release with a migration note, and the few experimental parts are [listed in the contract](contract.md#rule-contract-experimental). An adapter states a peer range on `@refractkit/core`. The [glossary](../../start/glossary.md#rule-glossary-adapter) says what an adapter and an adapter instance are.
 
 ## Quick start
 
@@ -26,7 +26,6 @@ export default {
 Create `adapters/plain.ts` in the project. Everything an adapter needs comes from one entry of core, `@refractkit/core/adapter` ([the contract](contract.md#rule-contract-entry)). An adapter is the value `defineAdapter` returns. It needs a `name`, what it can print (`capabilities`) and a `print` function that receives the finished theme and returns the files to write:
 
 ```ts
-// Experimental until the 0.2 contract freeze: this contract may change in a 0.2.x patch, with a changelog note.
 import { defineAdapter, isColor, isLength, isNumber, isString } from "@refractkit/core/adapter";
 import type { EntryValue } from "@refractkit/core/adapter";
 
@@ -213,7 +212,6 @@ The instance writes nothing, and the other instances still print. `config.adapte
 A theme with [brands](../../theme/brands.md) reaches the adapter in one of two ways. By default a brand is a mode: its values are entries in `t.modes`, and [Print a token that changes in a mode](#print-a-token-that-changes-in-a-mode) already prints them (`colors.brand [brand=ocean] = #0369a1`), in the one file. With `brands: "island"` in the config ([values](../../reference/values.md#values-brands); [Build config](../../theme/build-config.md#brands-and-scoped-themes)) each brand is a call of `print` of its own, before the theme's, and `ctx.brand` holds its name; an adapter names its files from it, or the brands would overwrite one another. Here is the whole file, with that path:
 
 ```ts
-// Experimental until the 0.2 contract freeze: this contract may change in a 0.2.x patch, with a changelog note.
 import { defineAdapter, isColor, isLength, isNumber, isString } from "@refractkit/core/adapter";
 import type { EntryValue, File } from "@refractkit/core/adapter";
 

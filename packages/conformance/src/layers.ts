@@ -7,7 +7,7 @@
 // A theme with utilities is also read with one utility class on the part, one per condition that is a state or a visitor's setting: it wins over the part's rules of its own band and lower, and loses to the later ones (`refract.<band>.utilities`,
 // and `refract.env.utilities` above every band), alone and beside each of the part's states and settings. The class is the model's name for it.
 import { defineAdapter, isA11yEnv } from "@refractkit/core/adapter";
-import { watchReports } from "./codes.js";
+import { capabilityFaults, watchReports } from "./codes.js";
 import type { Core, Expr, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
 import { entries, resolve, uncovered, valueAt } from "@refractkit/core/query";
@@ -794,6 +794,7 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(canon(a)) === J
 /** Runs the layers form. Each fixture is built once with the adapter and rendered as a page per emulation (the island scopes read against the child as its own root). */
 export async function layersConformance({ adapter, instance = {}, fixtures, run, pageSize = 1000 }: LayersOptions): Promise<LayersReport> {
   const report: LayersReport = { failures: [], known: [], counts: { pages: 0, probes: 0, checks: 0 }, skipped: [] };
+  for (const message of await capabilityFaults(adapter)) report.failures.push({ fixture: "-", part: "-", context: {}, probe: "capabilities", message });
   if (adapter.capabilities.cascade !== "layers") {
     report.failures.push({ fixture: "-", part: "-", context: {}, probe: "-", message: `adapter ${adapter.name} states cascade ${JSON.stringify(adapter.capabilities.cascade)}: this form renders CSS in a browser and needs "layers"` });
     return report;

@@ -1,7 +1,7 @@
 // core's naming helper (ADR 0001 §5, ADR 0010 decision 6, Q753, Q755). Two families, the smaller API: the neutral one (`segments`, `kebab`, `camel`, `identifier`) gives the segments of a path and the
 // case functions, and an adapter of any language composes its own names from them; the CSS-family grammar (`variableName`, `toggleName`, ... `keyframesName`) stays here as exported conveniences, and spells every
 // name kebab-case (`--df-text`), as CSS, SCSS and HTML do. A camelCase adapter (Swift, Kotlin) spells from `segments` and `camel`, and checks its own clashes. An empty prefix drops its segment.
-// Exported from `./adapter` as `@experimental` named exports and on `core`.
+// Exported from `./adapter` as named exports and on `core`.
 import { kebab } from "./kebab.js";
 
 export { kebab };
@@ -49,7 +49,7 @@ export const variableName = (path: string, o: NameOptions = {}): string => {
 /**
  * "A toggle: `--<prefix>-<mode>-<value>`": mode and value kebab (`--df-high-contrast-on`); an on/off mode's two are `-on` and `-off` (pass `on`/`off` as the value). `--df-theme-dark`.
  */
-/** The class that establishes a named container on any element: `<prefix>-cq-<name>` (the manifest's `containers.<name>.anchor` and the CSS free anchor). @experimental */
+/** The class that establishes a named container on any element: `<prefix>-cq-<name>` (the manifest's `containers.<name>.anchor` and the CSS free anchor). */
 export const containerAnchorName = (name: string, o: Pick<NameOptions, "prefix"> = {}): string => join(o.prefix, "cq", kebab(name));
 
 export const toggleName = (mode: string, value: string, o: NameOptions = {}): string => `--${join(o.prefix, kebab(mode), kebab(value))}`;
