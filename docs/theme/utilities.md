@@ -366,6 +366,26 @@ One rule spells values and conditions: **write what stands in the class**, the c
 
 An override under a condition replaces the part's values while its condition holds, and logs nothing. A part that has one value for the property loses nothing, so padding, size, radius and type are quiet in most parts. The message is about the part you call: for an [instance part](components.md#make-a-part-out-of-another-component) it does not look at the component that the part sits on. Helpers from `createHelpers` do not give it, since the manifest does not hold what a part loses.
 
+#### A component with its own defaults
+
+Give your defaults first and the caller's overrides after them:
+
+```tsx
+import button, { type ButtonOverrides, type ButtonRootProps } from "@refract-theme/components/button";
+
+const defaults = { padding: "lg" } satisfies ButtonOverrides;
+
+export const SaveButton = ({ overrides, ...props }: ButtonRootProps & { overrides?: ButtonOverrides }) => (
+  <button {...button(props, { ...defaults, ...overrides })}>Save</button>
+);
+```
+
+- **A caller's property replaces your default whole.** `{ padding: { md: "md" } }` has no `base`, so `lg` is gone at every width. To keep it, the caller writes `{ padding: { base: "lg", md: "md" } }`.
+- **A longhand adds to it.** With a caller's `paddingInline`, both classes are written, and `paddingInline` sets the inline sides.
+- **`padding: undefined` drops the default too.** To keep it, write `{ ...overrides, padding: overrides?.padding ?? "lg" }`.
+- **A class by hand does what the override does.** `className="acme-p-lg"` shows the same as `{ padding: "lg" }`, with no message. The helper `apply(element, …)` takes an old override off the element, but not a class from `className`.
+- **With both for one property, the sheet's order decides, not the string's:** `className="acme-p-md"` beats `{ padding: "lg" }`, by [the rules below](#where-a-class-sits-in-the-cascade).
+
 ### Where a class sits in the cascade
 
 A class sits with the state of its prefix: `bg-ink` with the base rules, `hover:bg-ink` with the hover rules, after the parts of the same state. So a class beats the part in its own [band of states](states.md) and loses to the part in a later band: `bg-ink` on a button replaces its background and keeps its hover, and `hover:bg-ink` replaces its hover. A width, a container, `print` or a direction keeps the class with the base rules (`md:p-md`); a state comes later, so `hover:` beats `md:`, where Tailwind has `md:` beat `hover:`. The visitor's settings (`reduced-motion:`, `forced-colors:`, `more-contrast:`) come after every state.
