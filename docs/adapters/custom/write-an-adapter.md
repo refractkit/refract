@@ -6,7 +6,7 @@ An adapter prints the finished theme in a format of your own: a text list, a pla
 It is a file or a package with the same contract the CSS, JSON and DTCG adapters are written against, so a format you need is a few lines and a config entry, not a fork. This page builds a small one, a few lines at a time, and runs it in a real build. The [contract](contract.md) is the reference for everything the walkthrough only touches, and [Test it](test-it.md) checks an adapter against the model.
 
 <a id="rule-contract-status"></a>
-The contract is **frozen** as contract level 1: what is stable in it changes only in a minor `0.x` release with a migration note (`0.3.0`, say), and the few experimental parts are [listed in the contract](contract.md#rule-contract-experimental). An adapter states a peer range on `@refractkit/core`. The [glossary](../../start/glossary.md#rule-glossary-adapter) says what an adapter and an adapter instance are.
+The contract is **frozen** as contract level 1: what is stable in it changes only in a minor `0.x` release with a migration note (`0.3.0`, say), and the few experimental parts are [listed in the contract](contract.md#rule-contract-experimental). The keys of `defineAdapter` you can build on are `name`, `capabilities`, `print`, `options`, `defaults`, `exports`, `markup`, `codes`, `api` and `peers` ([the spec](contract.md#rule-spec-required)). An adapter states a peer range on `@refractkit/core`. The [glossary](../../start/glossary.md#rule-glossary-adapter) says what an adapter and an adapter instance are.
 
 ## Quick start
 
@@ -77,6 +77,9 @@ When an instance of an adapter of your own carries any key besides `use` (the `n
 
 A theme with a kind the adapter does not list, such as a shadow, fails that instance and writes nothing of it, with the fix in the message: `effects.shadow.card is a shadow token, and the adapter prints color, length, number, string (the instance plain); list shadow in the instance's skip to leave these tokens out, or use an adapter that prints shadow`. `{ use: "./adapters/plain.ts", name: "plain", skip: ["shadow"] }` leaves them out and the build says so in a note; the other instances still print either way.
 
+<a id="rule-contract-shared-output"></a>
+The first instance of every adapter writes at that same top, so two different adapters can meet there. Give your files names no other adapter uses, or move the instance into a folder of its own with `out` (`{ use: "./adapters/plain.ts", name: "plain", out: "plain" }`). Two instances that write one file fail the later one with `config.shared-output`.
+
 ## Print a token that changes in a mode
 
 `surface` has a dark value, and the file above shows only its light one. The other combinations are in `t.modes`; print them after the token's own line:
@@ -95,8 +98,11 @@ A value is an `EntryValue`. A colour is its numbers, which `core.spell(value, "h
 length is `{ kind: "length", value, unit }`, a number `{ kind: "number", value }`, a string `{ kind: "string", value }`, a time
 `{ kind: "time", value, unit: "ms" }`, an easing `{ kind: "easing", value }` and a shadow `{ kind: "shadow", value: layers }`,
 each layer holding its fields as values. The guards `isColor`, `isLength`, `isNumber` and `isString` narrow a value to the
-first four. A token that depends on a mode has one more entry per combination in `t.modes` (`{ combo, value }`, `combo`
+first four; [the others need a cast](#print-times-shadows-and-easings). A token that depends on a mode has one more entry per combination in `t.modes` (`{ combo, value }`, `combo`
 naming only the modes it depends on); `core.valueAt(model, path, { theme: "dark" })` reads one token in any combination.
+
+<a id="rule-contract-no-value"></a>
+`t.value` is `undefined` when only the app knows the value: an `{ external }` token or a `{ var }`. Print the token's name all the same, with no value, as `text` above does. The conformance suite fails a token that is missing from your files.
 
 The file now has the dark value too:
 
@@ -126,6 +132,44 @@ layout.spacing.gap @768- = 24px
 ```
 
 An adapter that leaves `t.when` out prints the base only; [Test it](test-it.md#run-the-token-form-on-your-adapter) fails it, naming the token and the width.
+
+## Print times, shadows and easings
+
+To print more kinds, list them in `kinds` and give each a `case`. This adapter is `plain` with three more:
+
+```ts
+import { defineAdapter, isColor, isLength, isNumber, isString } from "@refractkit/core/adapter";
+import type { Core, EasingValue, EntryValue, ShadowValue, TimeValue } from "@refractkit/core/adapter";
+
+const text = (core: Core, v: EntryValue): string => {
+  if (typeof v !== "object") return String(v); // a bare flag
+  if (isColor(v)) return core.spell(v, "hex");
+  if (isLength(v)) return `${v.value}${v.unit}`;
+  if (isNumber(v) || isString(v)) return String(v.value);
+  switch (v.kind) {
+    case "time": return `${(v as TimeValue).value}ms`;
+    case "easing": return (v as EasingValue).value;
+    case "boolean": return String(v.value); // a shadow layer's `inset`
+    case "css": return (v as { kind: "css"; text: string }).text; // never with cascade "tokens"
+    case "shadow": return (v as ShadowValue).value
+      .map((layer) => Object.entries(layer).map(([field, x]) => `${field}:${text(core, x)}`).join(" "))
+      .join(", ");
+    default: return core.unknown(v);
+  }
+};
+
+export default defineAdapter({
+  name: "kinds",
+  capabilities: { kinds: ["color", "length", "number", "string", "time", "easing", "shadow"], cascade: "tokens" },
+  print(model, core) {
+    const lines = core.values(model).map((t) => `${t.path} = ${t.value === undefined ? "" : text(core, t.value)}`);
+    return [{ path: "kinds.txt", contents: `${lines.join("\n")}\n` }];
+  },
+});
+```
+
+<a id="rule-contract-kinds"></a>
+The casts are needed because a value's `kind` is an open list: a later kind, or one with no type of its own (`transition`, `gradient`), is `{ kind: string, value: unknown }`. So `v.kind === "time"` alone does not tell TypeScript that `v.value` is a number. CSS text (`{ kind: "css", text }`) reaches only an adapter whose `cascade` is not `"tokens"`; a token adapter gets no value for it. End the `switch` with `core.unknown(v)`: it throws, naming what you did not handle ([open unions](contract.md#rule-model-unknown)). So give every kind in `kinds` a `case` first.
 
 ## Say what is wrong
 
@@ -195,9 +239,10 @@ An option of the instance (`{ use: "./adapters/plain.ts", name: "plain", header:
  export const plain = defineAdapter({
    name: "plain",
 +  options,
++  defaults: { names: "path" },
 ```
 
-`defineAdapter` reads the schema's type, so in `print` (and in `exports` and `markup`) `ctx.options` is typed `{ header?: string; names?: "path" | "identifier" }` with no cast, and `ctx.options.nope` is a type error. A bare node in `obj` (`header: str()`) is a required key; `opt(…)` makes it optional.
+`defineAdapter` reads the schema's type, so in `print` (and in `exports` and `markup`) `ctx.options` is typed `{ header?: string; names?: "path" | "identifier" }` with no cast, and `ctx.options.nope` is a type error. A bare node in `obj` (`header: str()`) is a required key; `opt(…)` makes it optional. `defaults` has the same type and is what the manifest lists; it does not fill `ctx.options`, so write `ctx.options.names ?? "path"` in `print`.
 
 A wrong value (`names: "both"`) gets the shape messages, and a key the schema does not have is `config.adapter-option` with the nearest option named, so `{ use: "./adapters/plain.ts", name: "plain", hedaer: "tokens" }` prints:
 
@@ -243,27 +288,97 @@ export const plain = defineAdapter({
 export default plain;
 ```
 
+## Go beyond tokens
+
+<a id="rule-contract-tiers"></a>
+This page built a token adapter, `cascade: "tokens"`. A target that takes rules too says `"layers"` (it has the CSS cascade and layers) or `"resolve"` (no cascade: the adapter prints each part's styles), and [reads the rules](contract.md#reading-the-model). The [conformance suite](test-it.md#get-the-conformance-suite) has a form for each of the three.
+
+Start with the tokens. A `"layers"` or `"resolve"` adapter that prints only tokens already passes the token form, which makes a good first milestone. It says nothing about your rules until you run their form.
+
 ## Publish it
 
 <a id="rule-install-package"></a>
 A published adapter is an ordinary package whose default export is the value `defineAdapter` returned. Give it
-`@refractkit/core` as a peer dependency with the range it was written against, and name it so people find it. Its users name the package in `use` ([Configure adapters](../configure-adapters.md#rule-install-use)).
+`@refractkit/core` as a peer dependency with the range it was written against, and name it so people find it. Its users name the package in `use` ([Configure adapters](../configure-adapters.md#rule-install-use)). A small one looks like this:
+
+```txt
+acme-plain/
+  package.json
+  tsconfig.json          type-checks src/ and test/
+  tsconfig.build.json    compiles src/ to dist/
+  src/index.ts           export default defineAdapter({ … })
+  test/tokens.test.ts    the conformance test
+```
+
+`package.json`:
 
 ```json
 {
   "name": "acme-plain",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "type": "module",
-  "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist"],
   "keywords": ["refract-adapter"],
-  "peerDependencies": { "@refractkit/core": "^0.2.0" }
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "prepublishOnly": "npm run build"
+  },
+  "peerDependencies": { "@refractkit/core": "^0.2.4" },
+  "devDependencies": {
+    "@refractkit/conformance": "^0.2.1",
+    "@refractkit/core": "^0.2.4",
+    "typescript": "^5.4.2",
+    "vitest": "^4.1.10"
+  }
+}
+```
+
+`tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true
+  },
+  "include": ["src", "test"]
+}
+```
+
+`tsconfig.build.json`:
+
+```json
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "declaration": true,
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"]
 }
 ```
 
 - **The name** is `@scope/name` or an unscoped name with a dash (`acme-plain`): a bare `plain` is read as a built-in name and refused. The first-party packages carry the keyword `refract-adapter`; use it, so a search for adapters finds yours.
 - **The export** is the default. A named export is read only when it is the package's name in camel case (`acmePlain`), so export the adapter as the default (`export default plain;`, as the walkthrough does).
 - **The options**: give the adapter an `options` schema ([the spec](contract.md#rule-spec-options)) so the build checks them; without one your users see `config.adapter-unchecked` twice per build, and your README is the only check.
+- **`peers` is not `peerDependencies`.** If the files you print import a package, name it in the adapter's [`peers`](contract.md#rule-spec-peers). `@refractkit/core` goes in `peerDependencies` only.
+- **The files** have names of their own ([why](#rule-contract-shared-output)).
 
 ## Common mistakes
 

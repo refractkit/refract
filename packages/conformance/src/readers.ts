@@ -17,7 +17,7 @@ export const scalar = (kind: string, v: string): ReadValue => {
   if (kind === "color") return { type: "color", text: t };
   if (kind === "time") { const m = t.match(/^(-?[\d.]+)(ms|s)$/); if (m) return { type: "time", value: Number(m[1]) * (m[2] === "s" ? 1000 : 1) }; }
   if (kind === "length") { const m = t.match(/^(-?[\d.]+)(px|rem|em|%)$/); if (m) return { type: "length", value: Number(m[1]), unit: m[2]! }; if (/^-?[\d.]+$/.test(t)) return { type: "number", value: Number(t) }; }
-  if (["number", "fontWeight", "lineHeight", "opacity", "ratio"].includes(kind) && /^-?[\d.]+$/.test(t)) return { type: "number", value: Number(t) };
+  if (["number", "integer", "fontWeight", "lineHeight", "opacity", "ratio"].includes(kind) && /^-?[\d.]+$/.test(t)) return { type: "number", value: Number(t) };
   if (kind === "easing") return { type: "easing", text: t };
   if (kind === "fontFamily") return { type: "fontFamily", names: t.split(",").map((x) => x.trim().replace(/^['"]|['"]$/g, "")) };
   if (["transition", "gradient", "animation", "keyframes"].includes(kind)) return { type: "opaque" };

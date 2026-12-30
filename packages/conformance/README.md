@@ -51,7 +51,7 @@ const read: Read = (files, env) => {
       const at = env.when;
       const w = at && t.when?.filter((e) => e.condition.min === at.min && e.condition.max === at.max && holds(e.combo)).sort((a, b) => Object.keys(b.combo ?? {}).length - Object.keys(a.combo ?? {}).length)[0];
       const hit = w ?? t.modes?.find((m) => holds(m.combo));
-      return { type: "text", text: String(hit ? hit.value : t.value) };   // see ReadValue
+      return { type: "text", text: String(hit ? hit.value : t.value) };   // see "What `read` returns"
     },
   };
 };
@@ -60,6 +60,42 @@ describeConformance(myAdapter, read);
 
 `@refractkit/conformance/readers` has two readers you can reuse: `readJson` (DTCG 2025.10 shapes, `theme.json`) and `readCssVariables` (custom properties with the cascade emulated), plus `scalar(kind, text)` for CSS-like text.
 `runTokenConformance(options)` returns `{ failures, counts, skipped }` for any test runner (`lines(report)` turns the failures into one line each). The fixtures (the worked example and six small themes: two modes, every kind, external values, brands, islands, responsive values) are bundled in the package.
+
+## What `read` returns
+
+`value(path, combo)` returns a `ReadValue`, or `undefined` when your files print no value. The type follows the model's value, so a `fontWeight` of `600` is a `number` and `bold` is `text`.
+
+| `type` | Fields | For | `scalar(kind, text)` gives it |
+| --- | --- | --- | --- |
+| `color` | `text` (any CSS colour), `lossy?` | colours | for `color` |
+| `length` | `value`, `unit` | lengths | for `length`: `16px`, `1rem`, `1em`, `50%` (a bare number comes back as `number`) |
+| `time` | `value`, in ms | times | for `time`: `200ms`, `0.2s` |
+| `number` | `value` | `number`, `fontWeight`, `lineHeight`, `opacity`, `ratio`, `integer` | for those kinds |
+| `easing` | `bezier` (4 numbers) or `text`; keywords and `cubic-bezier(...)` compare as numbers | easings | for `easing` |
+| `fontFamily` | `names`, a list; quotes are spelling | font families | for `fontFamily` |
+| `shadow` | `layers`: `inset`, `offsetX`, `offsetY`, `blur`, `spread` (px numbers), `color`, `lossy?` | shadows | never: build it |
+| `opaque` | none: a value is there and you can't read it. Presence only, counted in `presenceOnly` | transitions, gradients, animations, keyframes | for those kinds |
+| `text` | `text` | strings and keywords (`textTransform`, `strokeStyle`, a ratio such as `16 / 9`) | anything else |
+
+A shadow, from files that hold each layer as `{ "offsetY": "4px", "blur": "8px", "color": "#0000001a" }`:
+
+```ts
+import type { ReadValue } from "@refractkit/conformance";
+
+type Layer = { offsetX?: string; offsetY: string; blur: string; spread?: string; color: string; inset?: boolean };
+
+export const shadow = (layers: readonly Layer[]): ReadValue => ({
+  type: "shadow",
+  layers: layers.map((l) => ({
+    inset: l.inset === true,
+    offsetX: parseFloat(l.offsetX ?? "0"), // parseFloat drops the `px`
+    offsetY: parseFloat(l.offsetY),
+    blur: parseFloat(l.blur),
+    spread: parseFloat(l.spread ?? "0"),
+    color: l.color,
+  })),
+});
+```
 
 ## What a fixture asks
 
@@ -88,8 +124,6 @@ A failing run names the fixture, the token and who is at fault (your adapter, or
 - **Units.** A length is read in the unit core holds (`rem` stays `rem`, never converted); a time in ms; a shadow's fields in px. Zero may be a bare `0`. Numbers compare to 1e-4, absolute, after the unit.
 - **Colours.** Hex output (6 or 8 digits): within 1 per 8-bit channel, alpha within 1/255. Any other form: within 0.05 dE (the colour module's OKLab, x100), alpha within 1e-4. A reader whose text is rounded (JSON's 4-decimal components) sets `lossy: true` and is compared like hex.
 - **Defaults and `{}`.** `value(path, {})` is the token at the defaults of every mode. A combination names only some modes; the others are at their defaults (`env.modes`, or read from your own files).
-- **Easing** is `{ type: "easing", bezier: [4 numbers] }` or text; keywords and `cubic-bezier(...)` compare as numbers. **Font family** is `{ type: "fontFamily", names }`: a list, quotes are spelling.
-- **`opaque`** says a value is there and you can't read its shape: presence only, counted in `presenceOnly` (gradient, transition, animation, keyframes today).
 - **`undefined`, not a throw.** `value` returns undefined when your files print no value (it is a failure for a known value, required for an unknowable one). `name` returns the name as printed; with `expectedName(path, core, env)` it must equal it (the CSS adapter passes `core.variableName`). Printed names must be unique.
 - **`names()`** lists what your files hold; a path the model does not have is a ghost and fails. **`alias?(path)`** is checked against the model's alias when it returns one.
 - **Kinds.** An out-of-kind token makes core refuse the instance, so the suite builds with `skip` set to every kind outside your `kinds` and lists each in `skipped`; a separate check pins core's refusal.

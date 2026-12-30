@@ -10,7 +10,7 @@ Use them once an adapter prints something you do not want to check by eye: a wro
 A quick check with `build()`:
 
 <a id="rule-contract-test"></a>
-Test an adapter without installing it: the programmatic `build()` takes a third argument, `{ adapters }`, that maps the names in the config to adapter objects (a name needs a hyphen, as a package name has), and returns each instance's files as text in `outputs`. This script builds a two-colour theme with a tiny adapter of its own and prints the file:
+Test an adapter without installing it: the programmatic `build()` takes a third argument, `{ adapters }`, that maps the names in the config to adapter objects (a name needs a hyphen, as a package name has), and returns each instance's files as text in `outputs` (core's own, such as `manifest.json`, are in `files`). This script builds a two-colour theme with a tiny adapter of its own and prints the file:
 
 ```ts
 import { defineAdapter, isColor } from "@refractkit/core/adapter";
@@ -57,7 +57,7 @@ This shows that an adapter prints and what it prints. It does not show that the 
 ### Get the conformance suite
 
 <a id="rule-conformance-install"></a>
-The suite is the package `@refractkit/conformance` (Node 22.18 or later). It is not on npm yet: it comes in a later 0.2 release, and until then the install below fails. Install it as a dev dependency, with `vitest` for the token form; `@refractkit/core` is its peer, the one your adapter is written against:
+The suite is the package `@refractkit/conformance` (Node 22.18 or later). Install it as a dev dependency, with `vitest` for the token form; `@refractkit/core` is its peer, the one your adapter is written against:
 
 ```sh
 pnpm add -D @refractkit/conformance vitest
@@ -129,6 +129,26 @@ pnpm exec vitest run test/plain.test.ts
 
 A passing run reports the test as passed. A wrong adapter fails with one line for each difference, naming the fixture, the token and who is at fault (the adapter, or core); [Common mistakes](#common-mistakes) shows two.
 
+### Read back names that lose the path
+
+<a id="rule-conformance-names"></a>
+`names()` answers with token paths. If your format prints `colorsBrand` for `colors.brand`, you can't split the name back into a path. Go the other way: name every path the model holds, which is `Object.keys(env.kinds)`, with the function `print` uses, and look your printed names up:
+
+```ts
+const nameOf = (path: string): string => path.replace(/[.-](\w)/g, (_, c: string) => c.toUpperCase());
+
+// `printed`: the names read from your files. `paths`: Object.keys(env.kinds)
+export const names = (printed: ReadonlySet<string>, paths: readonly string[]) => {
+  const pathOf = new Map(paths.map((p) => [nameOf(p), p]));
+  return {
+    names: () => [...printed].map((n) => pathOf.get(n) ?? n), // a name of no token stays, and fails as a ghost
+    name: (p: string) => (printed.has(nameOf(p)) ? nameOf(p) : undefined),
+  };
+};
+```
+
+Put these two in the object `read` returns, beside `value`. Such names can also collide (`a.bC` and `a.b-c`): report that from the adapter.
+
 ### See what it checks
 
 - Every token the model holds is in your files, with the right value at the defaults and in every combination of modes, and no file holds a token the model does not have (a ghost).
@@ -142,7 +162,7 @@ A passing run reports the test as passed. A wrong adapter fails with one line fo
 - Colours compare within one 8-bit channel when your text is hex, and within 0.05 dE in any other form; numbers compare to 1e-4 after the unit; a length is read in the unit core holds, so `rem` stays `rem`.
 
 <a id="rule-conformance-token"></a>
-The suite's README lists every rule, the value shapes `read` may return (`color`, `length`, `time`, `number`, `text`, `easing`, `fontFamily`, `shadow`, and `opaque` for a value you can print but not read back), and the readers it ships for the JSON and the CSS adapters.
+The suite's README has [every shape `read` may return](https://github.com/refractkit/refract/blob/main/packages/conformance/README.md#what-read-returns), with how to read a shadow back, [every rule](https://github.com/refractkit/refract/blob/main/packages/conformance/README.md#rules) and the readers it ships for the JSON and the CSS adapters.
 
 A token's values change at breakpoints only; a container query lives on a part ([Change a token at a width](../../theme/breakpoints.md#change-a-token-at-a-width)), so the token form asks no container width. The value of a token at a width under a mode its entries do not name (`ink` at `md` under `dark`) is not asked: core has no value for it yet. The layers form below reads the rules of parts at breakpoints, containers, `has` and forced colors; a part value that reads a token that changes at a breakpoint is a known gap there. Each form's report says what it skipped and why.
 

@@ -197,7 +197,7 @@ no replace. An adapter names its brand files from `ctx.brand`.
 <a id="rule-call-folder"></a>
 The instance's folder is the theme's output folder for the first instance of an adapter, and `<name>/` inside it for
 every later one: two instances of one adapter write side by side without clashing. `exports` and `ctx.name` are how an
-adapter puts its own files under its name.
+adapter puts its own files under its name. The first instances of two different adapters share the top folder, so [file names must differ](write-an-adapter.md#rule-contract-shared-output).
 
 <a id="rule-call-report"></a>
 `ctx.report({ code, path, level, problem, fix, sources? })` (`sources` lists the other source paths a message is about, such as every member of a clash) adds a message at a source path; the build prints it like any other,
@@ -217,7 +217,7 @@ values per combination of the modes it depends on (`modes`), its responsive valu
 is a plain reference, its derivation as data when it is not a literal, and `print`: `"resolved"` or `"expression"`, the
 form the model fixes. An adapter follows `print` and never decides it. `core.valueAt` and `core.entryAt` read one token
 in any combination of modes. A value core cannot know (over `{ external }` or `{ var }`) has no `value`, and core has
-already reported it.
+already reported it; [print its name all the same](write-an-adapter.md#rule-contract-no-value). For `time`, `easing`, `shadow` and CSS text, which have no type guard, see [the casts](write-an-adapter.md#rule-contract-kinds).
 
 <a id="rule-model-types"></a>
 The model's own types are exported from `./adapter`, read-only: tokens, modes, the registry (breakpoints, containers,
@@ -225,7 +225,7 @@ states), the context, rules, owners, parts, conditions and bands. Reading is fre
 conveniences over the same model, not the only way in.
 
 <a id="rule-model-unknown"></a>
-The unions of the model (an expression's `kind`, an owner's `kind`, a typed value's `kind`) may get members at a higher level. End a `switch` over one with `default: return core.unknown(node);`. Core gives an adapter the model of its `api` level, so this should never run; if it does, it throws, the message names the member and the instance fails, also when the adapter catches the error.
+The unions of the model (an expression's `kind`, an owner's `kind`, a typed value's `kind`) may get members at a higher level. End a `switch` over one with `default: return core.unknown(node);`. Core gives an adapter the model of its `api` level, so this should never run; if it does, it throws, the message names the member and the instance fails, also when the adapter catches the error. A value's `kind` includes kinds with no type of their own (`transition`, `gradient`, …), so give [each kind in your `capabilities.kinds` a `case`](write-an-adapter.md#print-times-shadows-and-easings) before that default.
 
 ```ts
 import { defineAdapter } from "@refractkit/core/adapter";
