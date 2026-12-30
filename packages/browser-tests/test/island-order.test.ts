@@ -12,7 +12,7 @@ import { built } from "../src/fixture.ts";
 import { deltaE, parseComputed } from "../src/colour.ts";
 import type { Sheet } from "../src/fixture.ts";
 import { ENGINES, withPage } from "../src/index.ts";
-import { colourProbes, inForce } from "../src/sections.ts";
+import { colourProbes, inForce, modesIn } from "../src/sections.ts";
 import type { Attrs } from "../src/sections.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -88,7 +88,7 @@ describe.each(ENGINES)("the island file before and after theme.css, %s", (engine
         const combo = inForce(f.parent, os, {}, sec.chain);
         const sheet = sec.island ? f.blue : f.parent;
         probes.forEach((p, i) => {
-          const want = sheet.core.spell(sheet.core.entryAt(sheet.model, p.path, { ...combo, brand: "default" })!.value!, "oklch");
+          const want = sheet.core.spell(sheet.core.entryAt(sheet.model, p.path, modesIn(sheet.model, { ...combo, brand: "default" }))!.value!, "oklch");
           const got = reads[sc]![si]![i]!;
           if (deltaE(parseComputed(got), parseComputed(want)) >= 0.05) bad.push(`${sec.name} (${os.scheme}) ${p.path}: ${got} vs the model ${want}`);
         });
@@ -137,7 +137,7 @@ describe.each(ENGINES)("the island wins inside it under a root retheme (Q850), %
           if (!sec.island) return;
           const combo = inForce(f.parent, os, {}, sec.chain);
           probes.forEach((p, i) => {
-            const at = (s: Sheet): string => s.core.spell(s.core.entryAt(s.model, p.path, { ...combo, brand: "default" })!.value!, "oklch");
+            const at = (s: Sheet): string => s.core.spell(s.core.entryAt(s.model, p.path, modesIn(s.model, { ...combo, brand: "default" }))!.value!, "oklch");
             const island = at(f.blue), parent = at(f.parent);
             if (deltaE(parseComputed(island), parseComputed(parent)) < 0.5) return; // not the island's: the retheme may move it
             owned++;

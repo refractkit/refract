@@ -1,7 +1,7 @@
 // Sections: the page of nested elements the correctness fixtures read (M1.T4.S11). A section is a chain of elements, outer to inner, each carrying mode attributes; a page is the OS (colour scheme, contrast) and the attributes of the root.
 // The oracle is the model: the modes in force on the innermost element (the nearest attribute of each mode, else the binding that holds at the root, else the default) give a combination, and `core.entryAt(model, path, combination)` the value.
 // Nothing here reads the printed sheet back.
-import type { Core, EntryValue } from "@refractkit/core/adapter";
+import type { Core, EntryValue, ThemeModel } from "@refractkit/core/adapter";
 import type { Page } from "playwright-core";
 import type { Sheet } from "./fixture.ts";
 
@@ -134,3 +134,6 @@ export async function mismatches(page: Page, sheet: Sheet, sections: readonly Se
   return { bad: out.bad.map((b) => `${label}: ${b}`), checks: out.checks };
 }
 
+/** The part of a combination a model has the modes of: a theme with no brands has no `brand` mode, and `core.entryAt` throws on a mode the theme does not have. */
+export const modesIn = (model: ThemeModel, combo: Readonly<Record<string, string | boolean>>): Record<string, string | boolean> =>
+  Object.fromEntries(Object.entries(combo).filter(([mode]) => model.context.modes[mode] !== undefined));

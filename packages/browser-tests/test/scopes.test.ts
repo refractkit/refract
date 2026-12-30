@@ -11,7 +11,7 @@ import { built } from "../src/fixture.ts";
 import type { Sheet } from "../src/fixture.ts";
 import { deltaE, parseComputed } from "../src/colour.ts";
 import { ENGINES, withPage } from "../src/index.ts";
-import { colourProbes, inForce } from "../src/sections.ts";
+import { colourProbes, inForce, modesIn } from "../src/sections.ts";
 import type { Attrs, Os } from "../src/sections.ts";
 import { sheetsOf } from "../src/retheme.ts";
 
@@ -124,9 +124,9 @@ async function count(engine: (typeof ENGINES)[number]): Promise<Count[]> {
       const c: Count = { name: sec.name, os: os.scheme, tokens: probes.length, equalS: 0, equalBrand: 0, neither: [], same: 0, wrongForPlain: 0, inside: 0, wrongInside: [] };
       probes.forEach((p, i) => {
         const engineValue = got[si]![i]!;
-        const brandText = parent.core.spell(parent.core.entryAt(parent.model, p.path, combo)!.value!, "oklch");
+        const brandText = parent.core.spell(parent.core.entryAt(parent.model, p.path, modesIn(parent.model, combo))!.value!, "oklch");
         // S's expectation: S as its own root theme at the default brand, also with a brand outside S (reading A: S's base is the root theme, so S replaces the outer brand's values, the brand's tables included)
-        const sText = scoped.core.spell(scoped.core.entryAt(scoped.model, p.path, sCombo)!.value!, "oklch");
+        const sText = scoped.core.spell(scoped.core.entryAt(scoped.model, p.path, modesIn(scoped.model, sCombo))!.value!, "oklch");
         if (!sec.chain.some((l) => l.s)) {
           if (!near(engineValue, brandText)) c.wrongForPlain++;
           return;
@@ -136,7 +136,7 @@ async function count(engine: (typeof ENGINES)[number]): Promise<Count[]> {
         if (inside != null) {
           c.inside++;
           const sheet = inBrand[inside]!;
-          const want = sheet.core.spell(sheet.core.entryAt(sheet.model, p.path, sCombo)!.value!, "oklch");
+          const want = sheet.core.spell(sheet.core.entryAt(sheet.model, p.path, modesIn(sheet.model, sCombo))!.value!, "oklch");
           if (!near(engineValue, want)) c.wrongInside.push(`${p.path}: ${engineValue} vs ${want}`);
         }
         const isS = near(engineValue, sText), isB = near(engineValue, brandText);
