@@ -121,9 +121,8 @@ describe("random themes, moved by random seeds, have the values of the child the
   const count = Number(process.env["RANDOM_THEMES"] ?? 25), first = Number(process.env["RANDOM_SEED"] ?? 1);
   // without a number of themes also those that found a fault the first ones do not have
   const seeds = [...Array.from({ length: count }, (_, i) => first + i), ...(process.env["RANDOM_THEMES"] === undefined ? [72, 88, 111, 122, 162] : [])];
-  // two faults of the sheet the build writes, not of the call, are counted apart: a brand's ladder steps lose to the theme's steps for a width or for more modes, and a brand's value for a width over a token with a mode prints two values
   it(`${count} themes from seed ${first}`, { timeout: 600_000 }, async () => {
-    let seen = 0, wrong = 0, build = 0, refused = 0;
+    let seen = 0, wrong = 0, refused = 0;
     const failed: string[] = [];
     for (const seed of seeds) {
       const r = await compareRandom(seed).catch((err: unknown) => {
@@ -133,10 +132,9 @@ describe("random themes, moved by random seeds, have the values of the child the
       if (r === undefined) { refused++; continue; }
       seen += r.seen;
       wrong += r.wrong.length;
-      build += r.build.length;
       if (r.wrong.length > 0 && failed.length < 3) failed.push(`seed ${seed}: ${r.wrong.length} wrong, first ${r.wrong[0]}\n${JSON.stringify(r.theme)}`);
     }
-    if (process.env["RANDOM_THEMES"] !== undefined) console.log(`${count} themes from seed ${first}: ${seen} values, ${wrong} wrong (${build} more in a brand the build gets wrong), ${refused} themes refused`);
+    if (process.env["RANDOM_THEMES"] !== undefined) process.stderr.write(`${count} themes from seed ${first}: ${seen} values, ${wrong} wrong, ${refused} themes refused\n`);
     expect(seen).toBeGreaterThan(count * 1000);
     expect(refused).toBeLessThanOrEqual(Math.ceil(seeds.length / 25));
     expect([wrong, ...failed]).toEqual([0]);

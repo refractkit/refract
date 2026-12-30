@@ -534,9 +534,9 @@ function checkBase(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx): 
 /** Whether a child writes a new seed for a token: a bare value, or the token form with a base or a seed of its own. */
 /** The seed a value writes: a string, or a pair's first (default) side (a re-seeded pair keeps the parent's anchor as a plain seed does). */
 const seedOf = (v: unknown): string | undefined => (typeof v === "string" ? v : Array.isArray(v) && typeof v[0] === "string" ? v[0] : undefined);
+/** Whether a child gives the slot a seed: a value, or a reference to one. */
 function writesSeed(c: unknown, seedKey: string): boolean {
-  if (!isPlain(c)) return seedOf(c) !== undefined;
-  return seedOf(c["base"]) !== undefined || typeof c[seedKey] === "string";
+  return !isPlain(c) || "ref" in c || c["base"] !== undefined || typeof c[seedKey] === "string";
 }
 /**
  * A palette re-seeded over its parent's keeps where the parent's seed sat: the merge writes the parent's first seed into the
@@ -554,7 +554,7 @@ function keepSeed(n0: AnyNode, p: unknown, c: unknown, merged: unknown): unknown
   if (prev === undefined || set(had) || set(merged[sk])) return merged;
   const now = merged[sk];
   const seedNow = typeof now === "string" ? now : seedOf(merged["base"]);
-  if (seedNow === undefined || seedNow === prev) return merged;
+  if (seedNow === prev) return merged;
   const out: Dict = { ...merged };
   const more = tn?.opts.seedKeepWith?.(had, prev) ?? {};
   if (typeof now === "string") {

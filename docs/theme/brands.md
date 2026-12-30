@@ -243,7 +243,7 @@ export default {
 
 ### A seed far from the middle
 
-A brand's seed takes the shade the theme's seed has: the shade nearest the theme seed's own lightness (700 here, the shade nearest `#6d28d9`), or the [`anchor`](../reference/values.md#values-colors-ladder-anchor) the theme set. A seed far from the lightness of that shade, such as a pale yellow, squeezes the shades around it, and the build warns and names the fix: tell the ladder which shade the seed is. `{ base, ladder: { anchor: 200 } }` makes the seed `brand-200`, and the shades spread around it.
+A brand's seed takes the shade the theme's seed has: the shade nearest the theme seed's own lightness (700 here, the shade nearest `#6d28d9`), or the [`anchor`](../reference/values.md#values-colors-ladder-anchor) the theme set. A reference as the brand's seed (`{ ref: "colors.sea" }`) takes that shade too. A seed far from the lightness of that shade, such as a pale yellow, squeezes the shades around it, and the build warns and names the fix: tell the ladder which shade the seed is. `{ base, ladder: { anchor: 200 } }` makes the seed `brand-200`, and the shades spread around it.
 
 ```ts theme expect=value.far-seed
 import { ref, contrast } from "@refractkit/core";

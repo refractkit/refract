@@ -10,18 +10,6 @@ const bound = (b: unknown, bps: Bps): number => bps[String(b)] ?? Number.parseFl
 /** The px range of an `at` condition: a name is from there up. */
 export const rangeOf = (at: unknown, bps: Bps): [number, number] => (isObj(at) ? [at["min"] === undefined ? 0 : bound(at["min"], bps), at["max"] === undefined ? Infinity : bound(at["max"], bps)] : [bound(at, bps), Infinity]);
 
-/** mulberry32: neighbouring seeds give unrelated themes. */
-export function randomOf(seed: number): { next: () => number; chance: (p: number) => boolean; pick: <T>(xs: readonly T[]) => T } {
-  let state = seed;
-  const next = (): number => {
-    let t = (state = (state + 0x6d2b79f5) | 0);
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  return { next, chance: (p) => next() < p, pick: (xs) => xs[Math.floor(next() * xs.length)]! };
-}
-
 export interface Won { keys: number; range: [number, number]; value: unknown; wide: boolean }
 /** What a token form says at one place, by the rule for the winner: the most modes, then the narrower width, then the first written. */
 export function winnerAt(form: R, values: Record<string, unknown>, px: number, bps: Bps): Won | undefined {

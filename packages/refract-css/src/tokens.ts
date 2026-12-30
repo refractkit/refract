@@ -481,12 +481,49 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   };
   const pruned = pruneInsensitive(plan, ordered, key, name, new Set(model.tokens.filter((t) => (t.vary ?? []).some((m) => generatedModes.has(m))).map((t) => t.path)), shows);
 
+  // a token that depends on more than one mode prints its windows whole, below: one rule per selector cannot give every combination its value
+  const multi = (path: string): boolean => dependsOnSeveral(tokenOf.get(path)!);
+  // a token that depends on more than one mode: each of its windows prints as the base does, every block in the base's order inside the `@media`, each declaration a toggle expression over the other modes whose legs are
+  // the cascade's value at that width. Every element then finds a rule of its own combination in the last matching window block (a rule per window and selector cannot: they tie at (0,1,0), and a compound
+  // selector needs the attributes on one element).
+  const modesIn = (path: string): ModeRef[] => ordered.filter((m) => (tokenOf.get(path)!.vary ?? []).includes(m.name));
+  const texts = new Map<string, Map<string, string>>(); // a token and a range -> its text at the root ("") and under each mode value
+  const textsAt = (path: string, windows: readonly Window[], span: Span): Map<string, string> => {
+    const id = `${path}\0${span.media}`;
+    const known = texts.get(id);
+    if (known !== undefined) return known;
+    const made = new Map<string, string>();
+    texts.set(id, made);
+    const t = tokenOf.get(path)!;
+    const dep = ordered.filter((m) => (t.dep ?? []).includes(m.name));
+    const leaf = (c: Combo): string =>
+      legOf(t, windows, model, span, c, () => {
+        const at = core.entryAt(model, path, c);
+        if (at === undefined) throw new NotYet("a value core cannot give under a combination of modes");
+        return declarationValue(at, n);
+      });
+    try {
+      made.set("", leaf(Object.fromEntries(dep.map((m) => [m.name, defaultOf(m.info)]))));
+      for (const m of modesIn(path)) for (const v of blockValues(m.info)) made.set(key(m.name, v), toggleExpression(core, prefix, dep.filter((x) => x !== m), { [m.name]: v }, leaf));
+    } catch (err) {
+      if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
+      notYet.push({ entry: entries.find((x) => x.path === path)!, why: err.message, noForm: err instanceof NoForm });
+    }
+    return made;
+  };
+  const wide = [...plan].filter(([path, p]) => multi(path) && p.windows.length > 0).map(([path, p]) => {
+    const base = JSON.stringify([["", p.root.value], ...modesIn(path).flatMap((m) => blockValues(m.info).map((v) => [key(m.name, v), p.blocks.get(key(m.name, v))?.value]))]);
+    return [path, { ...p, spans: saidOnce(spansOf(p.windows, model), model, (s) => JSON.stringify([...textsAt(path, p.windows, s)]), base) }] as const;
+  });
+
   // every mode of the registry prints its toggle lines, whatever its value count and `flip`, whether or not a token or an island reads them (Q825, which narrows Q810): adding an island never changes this file (goal 6).
   // The generated `brand` mode is the exception: its lines print where a declaration reads them, below.
   const used = new Set<string>();
   for (const m of ordered) if (m.info.generated !== true) used.add(m.name);
   // only a generated mode's toggles are decided by the declarations that read them
   for (const { blocks } of plan.values()) for (const d of blocks.values()) d.reads.forEach((m) => used.add(m));
+  const inWide = wide.flatMap(([path, p]) => p.spans.flatMap((w) => [...textsAt(path, p.windows, w.of).values()])).join();
+  for (const m of generatedModes) if (inWide.includes(`var(${core.toggleName(m, "default", { prefix })},`)) used.add(m);
   const toggles = (m: ModeRef, on: Mode): string[] => (used.has(m.name) ? toggleValues(m.info).map((w) => `${core.toggleName(m.name, wordOf(w), { prefix })}: ${w === on ? "initial" : "var(--_,)"};`) : []);
   const scheme = (mode: ModeRef, value: Mode): string[] => {
     const v = mode === schemeMode ? schemeOf(value) : undefined;
@@ -510,8 +547,6 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   const rootDecls = [...[...plan.values()].map((p) => p.root.text), ...ordered.flatMap((m) => toggles(m, defaultOf(m.info))), ...(schemeMode !== undefined ? scheme(schemeMode, defaultOf(schemeMode.info)) : [])];
   const parts: string[] = rootDecls.length > 0 ? [rule(assertTokenSelector(":root"), rootDecls, 1)] : []; // no empty rule for a theme with no tokens
   // the breakpoint values (ADR 0002 decision 5): a token's own right after the root, so every binding and mode block (the same specificity, later) wins over them
-  // a token that depends on more than one mode prints its windows whole, below: one rule per selector cannot give every combination its value
-  const multi = (path: string): boolean => dependsOnSeveral(tokenOf.get(path)!);
   const single = [...plan].filter(([path, p]) => !multi(path) && p.windows.length > 0).map(([path, p]) => ({ t: tokenOf.get(path)!, p }));
   // each mode value's block holds one value for every width, over the root's breakpoint values: they are said again under its selector, the value's own or the token's
   const inValue = ({ t, p }: (typeof single)[number], m: ModeRef, value: Mode) => (p.blocks.has(key(m.name, value)) ? windowsFor(t, p.windows, model, { [m.name]: value }) : []);
@@ -575,38 +610,6 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   }
   // a mode cell's own breakpoint values, after every mode block
   parts.push(...windowBlocks(out, ownFirst(inModes), (w) => cellSelectors(core, prefix, ordered, w)));
-  // a token that depends on more than one mode: each of its windows prints as the base does, every block in the base's order inside the `@media`, each declaration a toggle expression over the other modes whose legs are
-  // the cascade's value at that width. Every element then finds a rule of its own combination in the last matching window block (a rule per window and selector cannot: they tie at (0,1,0), and a compound
-  // selector needs the attributes on one element).
-  const modesIn = (path: string): ModeRef[] => ordered.filter((m) => (tokenOf.get(path)!.vary ?? []).includes(m.name));
-  const texts = new Map<string, Map<string, string>>(); // a token and a range -> its text at the root ("") and under each mode value
-  const textsAt = (path: string, windows: readonly Window[], span: Span): Map<string, string> => {
-    const id = `${path}\0${span.media}`;
-    const known = texts.get(id);
-    if (known !== undefined) return known;
-    const made = new Map<string, string>();
-    texts.set(id, made);
-    const t = tokenOf.get(path)!;
-    const dep = ordered.filter((m) => (t.dep ?? []).includes(m.name));
-    const leaf = (c: Combo): string =>
-      legOf(t, windows, model, span, c, () => {
-        const at = core.entryAt(model, path, c);
-        if (at === undefined) throw new NotYet("a value core cannot give under a combination of modes");
-        return declarationValue(at, n);
-      });
-    try {
-      made.set("", leaf(Object.fromEntries(dep.map((m) => [m.name, defaultOf(m.info)]))));
-      for (const m of modesIn(path)) for (const v of blockValues(m.info)) made.set(key(m.name, v), toggleExpression(core, prefix, dep.filter((x) => x !== m), { [m.name]: v }, leaf));
-    } catch (err) {
-      if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
-      notYet.push({ entry: entries.find((x) => x.path === path)!, why: err.message, noForm: err instanceof NoForm });
-    }
-    return made;
-  };
-  const wide = [...plan].filter(([path, p]) => multi(path) && p.windows.length > 0).map(([path, p]) => {
-    const base = JSON.stringify([["", p.root.value], ...modesIn(path).flatMap((m) => blockValues(m.info).map((v) => [key(m.name, v), p.blocks.get(key(m.name, v))?.value]))]);
-    return [path, { ...p, spans: saidOnce(spansOf(p.windows, model), model, (s) => JSON.stringify([...textsAt(path, p.windows, s)]), base) }] as const;
-  });
   const spans = new Map<string, Span>();
   for (const [, p] of wide) for (const w of p.spans) spans.set(w.media, w);
   for (const span of [...spans.values()].sort((a, b) => a.lo - b.lo || b.hi - a.hi)) {

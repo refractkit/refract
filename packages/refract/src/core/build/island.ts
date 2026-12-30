@@ -1,6 +1,7 @@
 // What an island prints, as data (ADR 0003 decision 7, "Brand islands"; Q207; plan M1.T4.S8): the tokens the island's root block re-declares, the mode blocks it copies and its depth. An island is a brand call with its own graph:
 // it is compared with the theme here, once, so a printer reads `ThemeModel.scope` and decides nothing. No format is known here: "the text differs" is judged on what a printer is told to print (`print`, the derivation, the value), not on CSS.
 import { BRAND_MODE } from "../model/brand-name.js";
+import { pickOverride } from "../model/pick-override.js";
 import { rangePx } from "../model/range-px.js";
 import type { Context, Computed, ScopeCopy, ScopeInfo, ThemeModel, Token } from "../model/types.js";
 import type { Core, ValueEntry } from "../output/adapter.js";
@@ -103,14 +104,27 @@ export function islandScope(core: Core, input: IslandInput): ScopeInfo {
       }
   }
   const changed = island.model.tokens.filter((t) => set.has(t.path)).map((t) => t.path);
-  // 3. the copies: each mode a changed token varies by in the main sheet (it prints a block of that mode), per value, the tokens whose text there differs from the main sheet's
+  // 3. the copies: each mode a changed token varies by, per value, the tokens whose text there differs from the main sheet's
   const copies: ScopeCopy[] = [];
+  /** Whether the theme's token has a width's value in the mode where the island's has none: the island says its value there, whatever the texts without a width are. */
+  const covered = (t: Token, p: Token, mode: string, value: Mode): boolean =>
+    p.overrides.some((o) => o.condition.at) &&
+    combosOf(island.model.context, modes(t).filter((m) => m !== mode)).some((c) =>
+      edges.some((px) => {
+        const [theirs, own] = [p, t].map((x) => pickOverride(x, (m) => ({ ...c, [mode]: value })[m], { px, range: (r) => rangePx(r, parent.model.context) }).override?.condition.at);
+        return theirs !== undefined && own === undefined;
+      }),
+    );
   const registry = Object.entries(island.model.context.modes).sort((a, b) => a[1].order - b[1].order).map(([n]) => n);
   for (const mode of registry) {
     if (mode === BRAND_MODE) continue;
     for (const value of blockValues(island.model.context, mode)) {
       const tokens = island.model.tokens
-        .filter((t) => set.has(t.path) && modes(parentOf.get(t.path)).includes(mode) && blockKey(core, island.model, t, mode, value) !== blockKey(core, parent.model, parentOf.get(t.path)!, mode, value))
+        .filter((t) => {
+          const p = parentOf.get(t.path);
+          // a mode only the island's token varies by has no block in the main sheet: the island says every value of it
+          return set.has(t.path) && (modes(p).includes(mode) ? blockKey(core, island.model, t, mode, value) !== blockKey(core, parent.model, p!, mode, value) || covered(t, p!, mode, value) : modes(t).includes(mode));
+        })
         .map((t) => t.path);
       // the copies of the islands it extends: inside them their copy of a mode block wins over the main sheet's, so this island says its own value there too
       const also = (input.ancestors ?? []).flatMap((a) => a.copies.filter((c) => c.mode === mode && c.value === value).flatMap((c) => c.tokens));

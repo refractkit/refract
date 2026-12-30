@@ -7,8 +7,9 @@
 import { canonicalize } from "../model/condition.js";
 
 import { BRAND_MODE } from "../model/brand-name.js";
-import type { Condition, Context, ModeInfo, Override, Token } from "../model/types.js";
-import { pickOverride } from "./values.js";
+import { rangePx } from "../model/range-px.js";
+import type { Context, ModeInfo, Override, Range, Token } from "../model/types.js";
+import { pickOverride } from "../model/pick-override.js";
 
 /** One brand-mode brand's full form: the theme's tokens with the brand's values merged over them (`BrandRun.tokens`). */
 export interface BrandTokens {
@@ -27,11 +28,9 @@ export const withBrandMode = (context: Context, names: readonly string[], select
 
 type ModeCond = Readonly<Record<string, string | true>>;
 const sameness = (t: Token): string => JSON.stringify([t.value, t.overrides.map((o) => [o.condition, o.value])]);
-/** A condition of modes alone: a table cell, not a width or a container. */
-const modesOnly = (c: Condition): c is Condition & { mode: ModeCond } => c.mode !== undefined && Object.keys(c).every((k) => k === "mode");
 
 export interface BrandChanges {
-  /** The theme's tokens with each changed token's brand entries added. */
+  /** The theme's tokens; the values stage adds the brands' entries (`withBrandEntries`), which need the widths of the context. */
   tokens: Token[];
   /** Per brand, the tokens whose own value or tables differ from the theme's (their dependents are found by the graph, after the values stage). */
   changed: Record<string, string[]>;
@@ -39,35 +38,61 @@ export interface BrandChanges {
   added: { brand: string; path: string; kind: string }[];
 }
 
-/** Each brand-mode brand's difference from the theme, as entries on the `brand` mode (rules in the file's head). */
+/** What each brand writes that differs from the theme. */
 export function brandChanges(tokens: readonly Token[], brands: readonly BrandTokens[]): BrandChanges {
-  const added: BrandChanges["added"] = [];
-  const changed: Record<string, string[]> = {};
-  const extra = new Map<string, Override[]>();
   const own = new Map(tokens.map((t) => [t.path, t] as const));
-  for (const b of brands) {
-    changed[b.name] = [];
-    for (const bt of b.tokens) {
-      const t = own.get(bt.path);
-      if (t === undefined) {
-        added.push({ brand: b.name, path: bt.path, kind: bt.kind });
-        continue;
-      }
-      if (sameness(t) === sameness(bt)) continue;
-      changed[b.name]!.push(bt.path);
-      const source = (s: string): string => `brands.${b.name}.${s}`;
-      const entries: Override[] = [];
-      // every combination of the tables either side writes: the brand's value under it is the brand's own pick, so the brand's tables replace the theme's whole (a table the brand lacks falls back to its base)
-      const cells = new Map<string, ModeCond>([["{}", {}]]);
-      for (const o of [...t.overrides, ...bt.overrides]) if (modesOnly(o.condition)) cells.set(JSON.stringify(Object.entries(o.condition.mode).sort()), o.condition.mode);
-      for (const cell of cells.values()) {
-        const { override } = pickOverride(bt, (m) => cell[m]);
-        entries.push({ condition: canonicalize({ mode: { ...cell, [BRAND_MODE]: b.name } }), value: override?.value ?? bt.value, source: source(override?.source ?? bt.source ?? bt.path) });
-      }
-      // a width or a container table of the brand keeps its own condition, for the brand's value only
-      for (const o of bt.overrides) if (!modesOnly(o.condition)) entries.push({ ...o, condition: canonicalize({ ...o.condition, mode: { ...o.condition.mode, [BRAND_MODE]: b.name } }), source: source(o.source) });
-      extra.set(bt.path, [...(extra.get(bt.path) ?? []), ...entries]);
-    }
-  }
-  return { tokens: tokens.map((t) => (extra.has(t.path) ? { ...t, overrides: [...t.overrides, ...extra.get(t.path)!] } : t)), changed, added };
+  const added = brands.flatMap((b) => b.tokens.filter((t) => !own.has(t.path)).map((t) => ({ brand: b.name, path: t.path, kind: t.kind })));
+  const changed = Object.fromEntries(brands.map((b) => [b.name, b.tokens.filter((t) => own.has(t.path) && sameness(own.get(t.path)!) !== sameness(t)).map((t) => t.path)]));
+  return { tokens: [...tokens], changed, added };
+}
+
+/**
+ * The entries that give a token the brand's own value wherever the brand is: for each set of modes that an entry of either side names (and what two of them make together), the brand's pick there, and its pick at each width where that
+ * is another. Of those that hold, the set with every mode another names is the largest, so its entry has one mode more (`brand`) than any entry of the theme and wins by the one rule (`pickOverride`).
+ */
+function entriesOf(t: Token, bt: Token, brand: string, context: Context): Override[] {
+  const sets = new Map<string, ModeCond>();
+  const add = (c: ModeCond): unknown => sets.set(JSON.stringify(Object.entries(c).sort()), c);
+  add({});
+  for (const { condition: c } of [...t.overrides, ...bt.overrides]) if (c.container === undefined) add(c.mode ?? {});
+  // a Map visits what is added on the way
+  for (const a of sets.values()) for (const b of [...sets.values()]) if (Object.entries(b).every(([m, v]) => (a[m] ?? v) === v)) add({ ...a, ...b });
+  const range = (r: Range) => rangePx(r, context);
+  const edges = [...new Set([0, ...bt.overrides.flatMap(({ condition: c }) => (c.at && range(c.at)) ?? [])])].filter((x) => x < Infinity).sort((a, b) => a - b);
+  const name = (px: number): string => context.breakpoints.find((b) => b.px === px)?.name ?? `${px}px`;
+  const entry = ({ condition, value, source }: Override, mode: ModeCond = {}): Override => ({ condition: canonicalize({ ...condition, mode: { ...mode, [BRAND_MODE]: brand } }), value, source: `brands.${brand}.${source}` });
+  return [
+    ...[...sets.values()].flatMap((mode) => {
+      const said = (px?: number) => {
+        const { value, source } = pickOverride(bt, (m) => mode[m], px === undefined ? undefined : { px, range }).override ?? { value: bt.value, source: bt.source ?? bt.path };
+        return { value, source, text: JSON.stringify(value) };
+      };
+      const base = said();
+      const row = edges.map(said);
+      // a run of ranges with one value is one entry, to the next with the base's value (a later one starts later and wins); the first ends where its value does, for an entry of every width is the base
+      const wide = row.flatMap((v, i) => {
+        if (v.text === base.text || (i > 0 && row[i - 1]!.text === v.text && !(i === 1 && row.every((x) => x.text === v.text)))) return [];
+        const end = i > 0 ? row.findIndex((x, j) => j > i && x.text === base.text) : Math.max(1, row.findIndex((x) => x.text !== v.text));
+        return [{ ...v, condition: { at: { ...(i > 0 && { min: name(edges[i]!) }), ...(end > 0 && { max: name(edges[end]!) }) } } }];
+      });
+      return [{ ...base, condition: {} }, ...wide].map((o) => entry(o, mode));
+    }),
+    // a container is no place of the evaluator's: kept as written
+    ...bt.overrides.filter((o) => o.condition.container !== undefined).map((o) => ({ ...o, ...entry(o, o.condition.mode) })),
+  ];
+}
+
+/** The layers of the values stage with each brand's entries in the theme's tokens, where the context has the generated `brand` mode (an island's run has none). */
+export function withBrandEntries<L extends { scope: string; tokens: readonly Token[]; context: Context }>(layers: readonly L[]): readonly L[] {
+  const [main, ...brands] = layers;
+  if (main?.context.modes[BRAND_MODE]?.generated !== true) return layers;
+  const of = brands.map((b) => ({ name: b.scope.slice("brands.".length), tokens: new Map(b.tokens.map((t) => [t.path, t] as const)) }));
+  const tokens = main.tokens.map((t): Token => {
+    const more = of.flatMap((b) => {
+      const bt = b.tokens.get(t.path);
+      return bt === undefined || sameness(t) === sameness(bt) ? [] : entriesOf(t, bt, b.name, main.context);
+    });
+    return more.length === 0 ? t : { ...t, overrides: [...t.overrides, ...more] };
+  });
+  return [{ ...main, tokens }, ...brands];
 }

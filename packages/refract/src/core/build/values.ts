@@ -13,6 +13,7 @@ import { message } from "../messages/make.js";
 
 import type { Message } from "../messages/index.js";
 import { BRAND_MODE } from "../model/brand-name.js";
+import { withBrandEntries } from "./brand-mode.js";
 import type { Cell, Computed, Context, Expr, Form, Override, Range, Read, Token } from "../model/types.js";
 import { pickOverride } from "../model/pick-override.js";
 import { rangePx } from "../model/range-px.js";
@@ -98,7 +99,8 @@ export { readerOf, registerValues, valueAt, valuesOf } from "./readers.js";
  * Resolves the values of every layer. Returns each layer's tokens with `reads`, `vary`, `dep`, `form`, `cells` and `computed` filled (a token with no value to compute has no `computed`),
  * each layer's messages (the evaluator's errors, `ref.cycle`, `value.alternatives`) and each layer's `valueAt`.
  */
-export function resolveValues(layers: readonly Layer[], tables: Tables, rootSize: number): { tokens: Token[][]; messages: Message[][]; at: At[]; query: ValuesQuery[] } {
+export function resolveValues(given: readonly Layer[], tables: Tables, rootSize: number): { tokens: Token[][]; messages: Message[][]; at: At[]; query: ValuesQuery[] } {
+  const layers = withBrandEntries(given);
   const messages: Message[][] = layers.map(() => []);
   const maps = layers.map((l) => new Map(l.tokens.map((t) => [t.path, t] as const)));
   const modeInfo = (li: number, m: string) => layers[li]!.context.modes[m] ?? layers.find((l) => l.context.modes[m])?.context.modes[m];

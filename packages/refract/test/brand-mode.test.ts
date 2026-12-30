@@ -5,9 +5,9 @@ import { defineAdapter, FIRST_PARTY_KINDS } from "../src/adapter";
 import { build } from "../src/build";
 import type { BuildResult } from "../src/build";
 import type { RefractConfig } from "../src/config";
-import { brandChanges } from "../src/core/build/brand-mode";
+import { brandChanges, withBrandEntries, withBrandMode } from "../src/core/build/brand-mode";
 import { valueAt } from "../src/core/build/values";
-import type { Token } from "../src/core/model/types";
+import type { Context, Token } from "../src/core/model/types";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const NONE = { adapters: [] } as unknown as RefractConfig;
@@ -128,7 +128,9 @@ describe("3. nesting: each brand is one value holding its full difference from t
     const C = [t("a", "B"), t("b", "C"), t("c", "root")]; // C extends B: it keeps B's `a` and changes `b`
     const r = brandChanges(root, [{ name: "B", tokens: B }, { name: "C", tokens: C }]);
     expect(r.changed).toEqual({ B: ["a"], C: ["a", "b"] });
-    const entries = (p: string) => r.tokens.find((x) => x.path === p)!.overrides.map((o) => [o.condition.mode, (o.value as { value: { value: string } }).value.value]);
+    const context = withBrandMode({ modes: {}, breakpoints: [] } as unknown as Context, ["B", "C"]);
+    const [main] = withBrandEntries([{ scope: "", tokens: root, context }, { scope: "brands.B", tokens: B, context }, { scope: "brands.C", tokens: C, context }]);
+    const entries = (p: string) => main!.tokens.find((x) => x.path === p)!.overrides.map((o) => [o.condition.mode, (o.value as { value: { value: string } }).value.value]);
     expect(entries("a")).toEqual([[{ brand: "B" }, "B"], [{ brand: "C" }, "B"]]);
     expect(entries("b")).toEqual([[{ brand: "C" }, "C"]]);
     expect(entries("c")).toEqual([]);

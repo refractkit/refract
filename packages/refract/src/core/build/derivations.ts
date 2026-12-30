@@ -103,8 +103,8 @@ function atWidth(model: ThemeModel, px: number): ThemeModel {
   const pick = (t: Token, modes: Combo = {}): Override | undefined => pickOverride(t, (m) => modes[m], { px, range: (r) => rangePx(r, model.context) }).override;
   const tokens = model.tokens.map((t): Wide => {
     const same = ({ condition: { mode } }: Override): Override[] => t.overrides.filter(inModes(mode));
-    // a width entry is a value alone: the scale beside it is the entry's without a width, and the ladder the token's own, as the steps are made
-    const flat = (o: Override, mode: Combo | undefined = o.condition.mode): Override => ({ ...o, condition: { mode: mode as Override["condition"]["mode"] }, form: o.form ?? t.form, generators: o.condition.at ? same(o).find((x) => !x.condition.at)?.generators?.filter((g) => g.key !== "ladder") : o.generators });
+    // a width entry is a value alone: the scale or the ladder beside it is the entry's without a width
+    const flat = (o: Override, mode: Combo | undefined = o.condition.mode): Override => ({ ...o, condition: { mode: mode as Override["condition"]["mode"] }, form: o.form ?? t.form, generators: o.condition.at ? same(o).find((x) => !x.condition.at)?.generators : o.generators });
     const made = t.overrides.filter((o) => pick({ ...t, overrides: same(o) }, o.condition.mode) === o);
     const held = made.map((o) => flat(o));
     // of two entries with as many modes the narrower width won: without its width it is said for the combination

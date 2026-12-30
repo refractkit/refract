@@ -173,6 +173,13 @@ const stringSeed = (value: Expr): boolean => value.kind === "literal" && ((value
 const asFn = (value: Expr): FnValue | undefined => (value.kind === "literal" ? { kind: value.value.kind, value: (value.value as { value: unknown }).value, ...((value.value as { unit?: string }).unit !== undefined && { unit: (value.value as { unit?: string }).unit }) } : undefined);
 const same = (a: Expr, b: Expr): boolean => JSON.stringify(a) === JSON.stringify(b);
 
+/** The entries a generated token needs: those with another value than the base's, and those with the base's value over one of them (it holds too, and has fewer modes or other widths). */
+function needed(list: readonly Override[], base: Expr): Override[] {
+  const others = list.filter((o) => !same(o.value, base));
+  const modes = (o: Override): [string, unknown][] => Object.entries(o.condition.mode ?? {});
+  return list.filter((o) => others.includes(o) || others.some((x) => modes(x).every(([m, v]) => o.condition.mode?.[m] === v)));
+}
+
 /** A pin's length string: a number with `px`, `rem` or `em` (no function, no keyword, no other unit: a pin is a value). */
 export const PIN_LENGTH = /^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:px|rem|em)$/;
 /** The refusal of a pin that is no number and no such length. */
@@ -275,7 +282,7 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
       path: ratioPath,
       kind: "number",
       value: lit(form.ratio!),
-      overrides: cells.filter((c) => c.override?.generators?.some((g) => g.key === "scale") && c.form.ratio !== undefined && c.form.ratio !== form.ratio).map((c) => ({ condition: c.override!.condition, value: lit(c.form.ratio!), source: c.source })),
+      overrides: needed(cells.filter((c) => c.override?.generators?.some((g) => g.key === "scale") && c.form.ratio !== undefined).map((c) => ({ condition: c.override!.condition, value: lit(c.form.ratio!), source: c.source })), lit(form.ratio!)),
       live: true,
       source: where,
       rawPath: where,
@@ -284,12 +291,11 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
   if (withPx) {
     // the seed's px as a number; a reference (or any non-literal) seed has no number at build, so px is a derivation of it, and the printer reads its px (Q662)
     const readsSeed = derive("multiply", ref(seed), lit(1));
-    const overrides: Override[] = [];
-    for (const o of token.overrides) {
+    const overrides = token.overrides.map((o) => {
       const v = pxOf(o.value, context.rootSize);
-      if (v !== undefined ? v !== seedPx : seedPx !== undefined) overrides.push({ condition: o.condition, value: v !== undefined ? lit(v) : readsSeed, source: o.source });
-    }
-    made.push({ path: pxPath, kind: "number", value: seedPx !== undefined ? lit(seedPx) : readsSeed, overrides, live: true, source: where, rawPath: where });
+      return { condition: o.condition, value: v !== undefined ? lit(v) : readsSeed, source: o.source };
+    });
+    made.push({ path: pxPath, kind: "number", value: seedPx !== undefined ? lit(seedPx) : readsSeed, overrides: needed(overrides, seedPx !== undefined ? lit(seedPx) : readsSeed), live: true, source: where, rawPath: where });
   }
 
   /** The kind's check of a step in one cell, through the evaluator: the problem text, or undefined. */
@@ -330,9 +336,10 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
         else report(`${c.source}.at.${s.name}`, `the pin of ${s.name} is ${bad.value}: ${bad.problem}, under ${under}`, bad.fix);
         continue;
       }
-      if (!same(e, value)) overrides.push({ condition: c.override!.condition, value: e, source: c.source });
+      // a scale of the entry's own is said also where it gives the base's step: an entry with fewer modes may give another
+      if (!same(e, value) || c.override!.generators?.some((g) => g.key === "scale")) overrides.push({ condition: c.override!.condition, value: e, source: c.source });
     }
-    made.push({ path: `${seed}.${s.name}`, kind: token.kind, ...(token.unit !== undefined && token.kind === "length" && { unit: token.unit }), value, overrides, ...(live && { live: true as const }), source: where, rawPath: where });
+    made.push({ path: `${seed}.${s.name}`, kind: token.kind, ...(token.unit !== undefined && token.kind === "length" && { unit: token.unit }), value, overrides: needed(overrides, value), ...(live && { live: true as const }), source: where, rawPath: where });
   }
   return made;
 }

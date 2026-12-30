@@ -246,7 +246,7 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-The entry for one value of a mode takes `anchor` and `at` as well, so a dark ladder may keep its seed on a step and pin a shade; a [brand](brands.md#pin-a-shade-in-a-brand) takes them the same way. A label the token does not have is an error (`build.token-mode-adds`), and so is a `curve`.
+The entry for one value of a mode takes `anchor` and `at` as well, so a dark ladder may keep its seed on a step and pin a shade, and an `at` written in the entry takes the same settings; a [brand](brands.md#pin-a-shade-in-a-brand) takes them the same way. A label the token does not have is an error (`build.token-mode-adds`), and so is a `curve`.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";

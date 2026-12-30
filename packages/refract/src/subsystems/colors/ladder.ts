@@ -439,7 +439,9 @@ interface LadderCell {
 /** One place a ladder's steps hold besides the token's own: a mode value of the token, or of the token its seed refers to. */
 interface InCell {
   readonly o: { readonly condition: Override["condition"]; readonly value: Expr; readonly source: string };
+  /** The ladder settings of the entry; a width's value takes those of the entry it is written in (`within`), which says what is wrong with them. */
   readonly u?: { readonly data: unknown; readonly source: string };
+  readonly within?: boolean;
   /** A cell of the token this one's seed reads, not written here: `ladder` when that token is a ladder (it says its own far-seed), `plain` otherwise. */
   readonly inherited?: "ladder" | "plain";
 }
@@ -573,7 +575,13 @@ export const expandLadder =
     const member = isPlain(from.token.extensions?.["com.refractkit.profile"]) && "source" in (from.token.extensions["com.refractkit.profile"] as object);
     if (curve === "table" && own && !member) farSeed(own, anchor!, from.token.source ?? where, "warning");
     // the cells: the token's mode values, then those of the token its seed refers to that the token does not write itself (Q663)
-    const inCells: InCell[] = from.token.overrides.map((o) => ({ o, u: o.generators?.find((g) => g.key === "ladder") }));
+    const settings = (o: Override) => o.generators?.find((g) => g.key === "ladder");
+    const inCells: InCell[] = from.token.overrides.map((o) => {
+      const { mode, ...where } = o.condition;
+      const own = settings(o);
+      const entry = own || !mode || Object.keys(where).length === 0 ? undefined : from.token.overrides.find((x) => JSON.stringify(x.condition) === JSON.stringify({ mode }));
+      return { o, u: own ?? (entry && settings(entry)), within: !own };
+    });
     const seen = new Set(inCells.map((c) => JSON.stringify(c.o.condition)));
     for (let e = from.token.value, depth = 0; e.kind === "ref" && depth < 16; depth++) {
       const t = from.lookup?.(e.path);
@@ -586,19 +594,19 @@ export const expandLadder =
       }
       e = t.value;
     }
-    const cells = inCells.map(({ o, u, inherited }): LadderCell => {
-      const source = u?.source ?? o.source;
+    const cells = inCells.map(({ o, u, within, inherited }): LadderCell => {
+      const source = within ? o.source : (u?.source ?? o.source);
       const entry = u ? ladderData(u.data) : {};
-      if (u && "curve" in entry && ladderCurve(u.data) !== curve) report(u.source, `a mode entry cannot change the ladder's curve (${curve})`, "write the curve on the token");
-      if (u) {
+      if (u && !within && "curve" in entry && ladderCurve(u.data) !== curve) report(u.source, `a mode entry cannot change the ladder's curve (${curve})`, "write the curve on the token");
+      if (u && !within) {
         // the rules that read the curve, on the merged form: the entry takes the token's curve
         const v = { ...entry, curve };
         for (const i of [...anchorUnderLinear(v), ...lightnessUnderTable(v), ...Object.keys(isPlain(entry["at"]) ? entry["at"] : {}).flatMap((k) => outside(Number(k), curve, ["at", k]))]) report(`${u.source}.${(i.path ?? []).join(".")}`, i.text!.problem, i.text!.fix ?? "");
       }
       const d = u ? overLadder(base, entry) : base;
-      if (u) for (const l of labelsOf(d)) if (!labels.includes(l)) report(u.source, `${l} is a label the entry adds, and a mode never adds a token`, `write ${seed}.ladder with ${l} first, then its pin for this mode`, "build.token-mode-adds");
+      if (u && !within) for (const l of labelsOf(d)) if (!labels.includes(l)) report(u.source, `${l} is a label the entry adds, and a mode never adds a token`, `write ${seed}.ladder with ${l} first, then its pin for this mode`, "build.token-mode-adds");
       const explicit = typeof entry["anchor"] === "number" ? entry["anchor"] : undefined;
-      if (curve === "table") checkAnchor(explicit, d, `${source}.anchor`, false);
+      if (curve === "table" && !within) checkAnchor(explicit, d, `${source}.anchor`, false);
       const colour = curve === "table" ? colourAt(o.value, source, o.condition) : undefined;
       const k = explicit ?? anchor;
       // said once, at the key written: an inherited cell of a seed that is a ladder is that ladder's to say, one of a plain seed is said at this ladder (not at the seed's own `.base`)

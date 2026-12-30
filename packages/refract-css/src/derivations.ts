@@ -588,8 +588,8 @@ export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintConte
   const made = derivationData(model, core, ctx, block, full);
   const d = model.derivations;
   if (made === undefined || d === undefined) return undefined;
-  // a theme whose seeds have no dependent has nothing to retheme: no module
-  if (Object.keys(d.resolved).length === 0 && Object.keys(d.scales).length === 0 && !Object.values(d.tokens).some((t) => t.dep.length > 0)) return undefined;
+  // a theme whose seeds have no dependent, at any width, has nothing to retheme: no module
+  if (Object.keys(d.scales).length === 0 && !Object.values(d.tokens).some((t) => t.dep.length > 0) && [d, ...(d.widths ?? []).map((w) => w.model.derivations!)].every((x) => Object.keys(x.resolved).length === 0)) return undefined;
   const all = d.functions.flatMap((f) => f.exports);
   // the module exports what a page can use; the parser and the ladder's lightness stay inside it (retheme's own reading of a seed)
   const names = all.filter((n) => n !== "parseColour" && n !== "ladderLightness");

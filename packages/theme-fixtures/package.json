@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./compare": "./src/compare/index.ts",
     "./width-modes": "./src/width-modes.ts",
+    "./random-theme": "./src/random-theme.ts",
     "./report-codes": "./src/report-codes.ts",
     "./golden/*": "./golden/*"
   },
