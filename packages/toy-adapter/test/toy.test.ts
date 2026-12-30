@@ -60,7 +60,8 @@ describe("the toy token adapter, through the built package exports", () => {
 
   it("a plain alias is kept or resolved by the adapter's format (Q728)", async () => {
     const resolved = (await run(theme())).tokens();
-    expect(resolved["colors.alias"]).toEqual({ value: "#111111" });
+    // resolved, it changes in dark mode as the token it reads does
+    expect(resolved["colors.alias"]).toEqual({ value: "#111111", modes: [{ combo: { theme: "light" }, value: "#111111" }, { combo: { theme: "dark" }, value: "#eeeeee" }] });
     const kept = (await run(theme(), { aliases: "keep" })).tokens();
     expect(kept["colors.alias"]).toEqual({ alias: "colors.ink" });
     expect(kept["colors.soft"].value).toBe("#11111180"); // a derivation is not a plain reference: it keeps its value

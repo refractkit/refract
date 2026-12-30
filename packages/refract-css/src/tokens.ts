@@ -274,8 +274,8 @@ interface Window {
   value: string;
   decl: string;
 }
-/** A token's breakpoint values (`at` is the shorthand of the `when` entries), each as a declaration; the media text is the parts' for an `at`. A value core can't spell throws as the token's own does. */
-function windowsOf(e: ValueEntry, model: ThemeModel, n: Names, name: string, readable: boolean): Window[] {
+/** A token's breakpoint values (`at` is the shorthand of the `when` entries), each as a declaration; the media text is the parts' for an `at`. A value core can't spell throws as the token's own does. `declared`: the declaration itself changes in a mode (the token's `dep`), not only what it reads. */
+function windowsOf(e: ValueEntry, model: ThemeModel, n: Names, name: string, readable: boolean, declared: boolean): Window[] {
   const all = e.when.flatMap((w) => {
     const c = w.condition;
     const range = c.kind === "at" ? mediaOf(model, c.min, c.max) : undefined;
@@ -290,7 +290,7 @@ function windowsOf(e: ValueEntry, model: ThemeModel, n: Names, name: string, rea
   for (const x of said) for (const w of all) if (!said.has(w) && meet(w, x)) said.add(w); // a Set visits what is added on the way
   const list = all.filter((w) => said.has(w)).map(({ repeats: _, ...w }): Window => w);
   // a declaration that depends on no mode has one text per width: core gives an entry per combination when what it reads varies, and each is the same `var()`
-  return e.modes.length > 0 ? list : [...new Map(list.map(({ combo: _, ...w }) => [`${w.lo}|${w.hi}`, w] as const)).values()];
+  return declared ? list : [...new Map(list.map(({ combo: _, ...w }) => [`${w.lo}|${w.hi}`, w] as const)).values()];
 }
 /** The `@media` text of a width range; undefined for one that is every width. */
 function mediaOf(model: ThemeModel, min: number | undefined, max: number | undefined): string | undefined {
@@ -450,7 +450,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
         if (!(t.vary ?? []).includes(mode.name)) continue;
         for (const value of blockValues(mode.info)) blocks.set(key(mode.name, value), blockDecl(e, mode, value));
       }
-      const windows = windowsOf(e, model, n, name(e.path), readable);
+      const windows = windowsOf(e, model, n, name(e.path), readable, (t.dep ?? []).length > 0);
       plan.set(e.path, { root, blocks, windows });
     } catch (err) {
       if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
@@ -714,7 +714,7 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     const e = entryOf.get(path);
     if (e === undefined) return [];
     try {
-      return windowsOf(e, model, n, core.variableName(path, { prefix }), readable);
+      return windowsOf(e, model, n, core.variableName(path, { prefix }), readable, (tokenOf.get(path)?.dep ?? []).length > 0);
     } catch (err) {
       if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
       notYet.push({ entry: e, why: err.message, noForm: err instanceof NoForm });

@@ -150,7 +150,7 @@ const comboKey = (c: Combo | undefined): string => JSON.stringify(Object.entries
 function entryOf(model: ThemeModel, t: Token, css: boolean, byPath: ReadonlyMap<string, Token>): ValueEntry {
   const read = readerOf(model);
   const root = model.context.rootSize;
-  const modes: ModeValue[] = (t.dep ?? []).length === 0 ? [] : combosOf(model.context, t.dep!).map((combo) => ({ combo, ...valueProp(shaped(t, read(t.path, combo), css, root)) }));
+  const modes: ModeValue[] = (t.vary ?? []).length === 0 ? [] : combosOf(model.context, t.vary!).map((combo) => ({ combo, ...valueProp(shaped(t, read(t.path, combo), css, root)) }));
   const range = (x: Range) => widthOf(x, model.context);
   const window = (lo: number, hi: number): ConditionDescriptor => ({ kind: "at", ...(lo > 0 && { min: lo }), ...(hi < Infinity && { max: hi }), unit: "px" });
   /** A value as an entry of `when` says it: with the expression and its form when it is not a literal. */

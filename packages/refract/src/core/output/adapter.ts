@@ -91,7 +91,7 @@ export interface ValueEntry {
   kind: string;
   /** The value at the defaults. Absent when it can't be known (core reported it already). */
   value?: EntryValue;
-  /** One per combination of the modes the value depends on (`dep`), never the full product; `combo` names only those modes. */
+  /** One per combination of the modes the value changes in, through what it reads too (the token's `vary`), never the full product; `combo` names only those modes. An adapter that prints a reference as a reference (`var()`) reads the shorter `Token.dep`: the modes the printed text changes in. */
   modes: readonly ModeValue[];
   /** Its width (and container) entries, each with its value at its width (what it reads, read there); plus the widths of the tokens it reads that it has no entry of its own for (`via`, clipped to where its own entries do not hold). The `at` entries are ordered wide to narrow (lower min first, then higher max): the last one that holds wins, as CSS's sorted media blocks; among entries that hold, the one with more mode keys in `combo` wins. An entry whose value depends on modes carries its full combination. */
   when: readonly WhenValue[];

@@ -46,8 +46,8 @@ describe("what the suite looked at", () => {
     for (const [a, read, extra] of [[toy, readToy, {}], [css, readCssVariables, { expectedName: cssName }], [json, readJson, { instance: { modes: true } }]] as const) {
       const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read, fixtures: [brandsTheme], ...extra });
       expect(lines(r), a.name).toEqual([]);
-      // ink and soft print per theme and brand (2 x 3 each), plain and the spacing per brand (3 each); the alias reads the soft one by reference
-      expect(r.counts["modes"], a.name).toBe(18);
+      // ink and soft print per theme and brand (2 x 3 each), plain and the spacing per brand (3 each); the alias changes with the soft one it reads (2 x 3)
+      expect(r.counts["modes"], a.name).toBe(24);
     }
   }, 60_000);
 
@@ -183,6 +183,13 @@ describe("the suite finds what it should (each against a deliberately wrong adap
     expect(l).toContain("[present] two-modes layout.spacing.tight");
     expect(l).toContain("[present] two-modes colors.ghost");
   }, 60_000);
+  it("a token that changes in a mode only through what it reads, printed without that mode", async () => {
+    const fixture = { name: "through", theme: { format: 2, colors: { ink: ["#111111", "#eeeeee"], text: { ref: "colors.ink" }, line: { ref: "colors.text" } }, effects: { shadow: { focus: { offsetX: 0, offsetY: 0, blur: 0, spread: 2, color: { ref: "colors.ink" } } } } } };
+    const only = async (a: AdapterUnderTest) => lines(await runTokenConformance({ adapter: a, read: readToy, fixtures: [fixture as never] })).join("\n");
+    expect(await only(toy as AdapterUnderTest)).toBe("");
+    const l = await only(wrap((d) => { for (const p of ["colors.text", "colors.line", "effects.shadow.focus"]) at(d, p, (t) => { delete t["modes"]; }); }));
+    for (const p of ["colors.text", "colors.line", "effects.shadow.focus"]) expect(l).toContain(`[modes] through ${p} (adapter): at {"theme":"dark"}`);
+  }, 60_000);
   it("a fractional number rounded, a ratio and a stroke style changed, an easing changed", async () => {
     const l = await run(wrap((d) => { at(d, "effects.opacity", (t) => { t["value"] = 0.33; }); at(d, "layout.aspectRatio.wide", (t) => { t["value"] = 1.6; }); at(d, "borders.style", (t) => { t["value"] = "solid"; }); at(d, "animation.easing.sharp", (t) => { t["value"] = "cubic-bezier(0.4, 0, 0.6, 0.9)"; }); }));
     expect(l).toContain("[default] every-kind effects.opacity");
@@ -191,7 +198,7 @@ describe("the suite finds what it should (each against a deliberately wrong adap
     expect(l).toContain("[default] every-kind animation.easing.sharp");
   }, 60_000);
   it("a changed shadow layer, a changed font family, an on/off mode value", async () => {
-    const l = await run(wrap((d) => { at(d, "effects.shadow.card", (t) => { t["value"][0].blur = 5; }); at(d, "typography.fontFamily", (t) => { t["value"] = "Inter, 'Open Sans', sans-serif"; }); at(d, "colors.b", (t) => { t["modes"][1].value = "#ffffff"; }); }));
+    const l = await run(wrap((d) => { at(d, "effects.shadow.card", (t) => { t["value"][0].blur = 5; if (t["modes"]) t["modes"][0].value[0].blur = 5; }); at(d, "typography.fontFamily", (t) => { t["value"] = "Inter, 'Open Sans', sans-serif"; }); at(d, "colors.b", (t) => { t["modes"][1].value = "#ffffff"; }); }));
     expect(l).toContain("[default] two-modes effects.shadow.card");
     expect(l).toContain("[default] every-kind typography.fontFamily");
     expect(l).toContain("[modes] every-kind colors.b");

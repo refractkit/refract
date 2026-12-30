@@ -35,11 +35,13 @@ export const toy = defineAdapter({
     const named = (path: string): string => (ctx.options["names"] === "identifier" ? core.identifier(path) : path);
     const out: Record<string, unknown> = {};
     let resolved = 0;
+    // an alias kept as an alias follows the modes of the token it names: only the modes its own text changes in (`dep`) are printed
+    const dep = new Map(model.tokens.map((t) => [t.path, t.dep ?? []]));
     for (const t of core.values(model) as ValueEntry[]) {
       if (!keep && t.alias !== undefined) resolved++;
       out[named(t.path)] = {
         ...(keep && t.alias !== undefined ? { alias: named(t.alias) } : { value: plain(core, t.value) }),
-        ...(t.modes.length > 0 && { modes: t.modes.map((m) => ({ combo: m.combo, value: plain(core, m.value) })) }),
+        ...(t.modes.length > 0 && !(keep && t.alias !== undefined && dep.get(t.path)!.length === 0) && { modes: t.modes.map((m) => ({ combo: m.combo, value: plain(core, m.value) })) }),
         ...(t.when.length > 0 && { when: t.when.map((w) => ({ condition: w.condition, ...(w.combo && { combo: w.combo }), value: plain(core, w.value) })) }),
         ...(t.derivation !== undefined && t.derivation.kind !== "ref" && { derivation: derivationOf(core, t.derivation) }),
       };

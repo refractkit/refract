@@ -213,7 +213,7 @@ read it. A helper called with a model it did not build throws.
 <a id="rule-model-values"></a>
 A token adapter starts from `core.values(model)`: one entry per token, with its `path`, its `value` at the defaults as a
 typed value (a colour as numbers that `core.spell(value, "hex")` writes, a length with its unit, a time in ms), its
-values per combination of the modes it depends on (`modes`), its responsive values (`when`: each at its width, what it reads read there, and the widths of a responsive token it reads, marked `via`; ordered wide to narrow, the last that holds wins, and among those that hold the one with more modes in its `combo`), the path it aliases when it
+values per combination of the modes it changes in, through what it reads too (`modes`), its responsive values (`when`: each at its width, what it reads read there, and the widths of a responsive token it reads, marked `via`; ordered wide to narrow, the last that holds wins, and among those that hold the one with more modes in its `combo`), the path it aliases when it
 is a plain reference, its derivation as data when it is not a literal, and `print`: `"resolved"` or `"expression"`, the
 form the model fixes. An adapter follows `print` and never decides it. `core.valueAt` and `core.entryAt` read one token
 in any combination of modes. A value core cannot know (over `{ external }` or `{ var }`) has no `value`, and core has
