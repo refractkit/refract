@@ -49,11 +49,13 @@ const fwd = (p) => p.replace(/\\/g, "/");
 /**
  * The findings each cell is expected to report (an id per known, documented behaviour that is not a pass-or-fail of the cell).
  * With --strict a cell that ran must report exactly this set: a finding that goes away or a new one fails the run.
- *  - bun-file-copy:           Bun copies a file: folder, so the app sees a rebuild only after the next `bun install`
+ *  - bun-file-copy:           Bun older than 1.5 copies a file: folder, so the app sees a rebuild only after the next `bun install`
  *  - deploy-files:            pnpm deploy drops the gitignored refract/ unless the app's `files` lists it
  *  - deploy-after-build-only: a build inside the deployed folder cannot reach the theme by its workspace path (nor a .ts in node_modules)
  *  - workspace-stub:          a workspace package with the stub installed resolves the stub, not the app's link
  */
+/** Whether the Bun of this machine links `link:` folders (1.5 or newer); the bun cell sets it. */
+let bunLinks = false;
 const EXPECTED = {
   bun: ["bun-file-copy"],
   "pnpm-deploy-legacy": ["deploy-files", "deploy-after-build-only"],
@@ -318,7 +320,7 @@ async function plainApp(pm, dir, findings) {
   writeJson(join(dir, "package.json"), withStub);
   const second = initEnv(await refractOk(dir, ["init", "--json"]));
   const linkSpec = readJson(join(dir, "package.json")).devDependencies["@refractkit/manifest"];
-  const want = pm === "npm" || pm === "bun" ? "file:theme/out/manifest" : "link:theme/out/manifest";
+  const want = pm === "npm" || (pm === "bun" && !bunLinks) ? "file:theme/out/manifest" : "link:theme/out/manifest";
   if (linkSpec !== want) throw new Error(`init left "@refractkit/manifest": ${JSON.stringify(linkSpec)} (wanted ${JSON.stringify(want)}); changes: ${second.changes.filter((c) => c.kind !== "keep").map((c) => c.what).join(" | ").slice(0, 300)}`);
   notes.push(`init replaced the stub's range with ${linkSpec}`);
   if (!existsSync(join(dir, "theme", "out", "manifest", "package.json"))) await refractOk(dir, ["build"]);
@@ -328,7 +330,8 @@ async function plainApp(pm, dir, findings) {
     // bun installs a file: folder as a copy: a later refract build is not seen until the next bun install
     findings.add("bun-file-copy");
     notes.push("FINDING bun-file-copy: bun copies the file: manifest (no link), so the app sees a rebuild only after the next `bun install`");
-  } else notes.push(`linked as a ${linkKind(dir, "theme/out/manifest")}`);
+  } else if (pm === "bun" && !(existsSync(m) && lstatSync(m).isSymbolicLink())) throw new Error("bun install made no link of the link: manifest");
+  else notes.push(`linked as a ${linkKind(dir, "theme/out/manifest")}`);
   // 3. resolve and import through the link; the helper `scope` export
   const c = await nodeImport(dir, "@refractkit/manifest/components/button", "m.default({ kind: 'soft' })");
   if (!c.value || !JSON.stringify(c.value).includes("button")) throw new Error(`the linked component returned ${JSON.stringify(c.value)}`);
@@ -428,6 +431,10 @@ CELLS["docker-check"] = async (dir) => {
 
 CELLS.bun = async (dir) => {
   const v = await need("bun");
+  // Bun links a `link:` folder from 1.5 on, and init writes that; for an older one it writes `file:`, which Bun copies
+  const [major, minor] = String(v).split(".").map(Number);
+  bunLinks = major > 1 || (major === 1 && minor >= 5);
+  if (bunLinks) EXPECTED.bun = [];
   const findings = new Set();
   const notes = await plainApp("bun", dir, findings);
   return { pm: `bun ${v}`, note: notes.join("; "), findings };
