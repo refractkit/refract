@@ -129,6 +129,32 @@ pnpm exec vitest run test/plain.test.ts
 
 A passing run reports the test as passed. A wrong adapter fails with one line for each difference, naming the fixture, the token and who is at fault (the adapter, or core); [Common mistakes](#common-mistakes) shows two.
 
+### Test an adapter that prints Less or Sass
+
+<a id="rule-conformance-compile"></a>
+The suite reads `.css` files only. Wrap your adapter in the test, compile what it prints, and give the suite the wrapper. This one is for Less (`pnpm add -D less`):
+
+<!-- docs-check: skip imports the less package and the adapter's own file, which the docs check does not install -->
+```ts
+// test/compile.ts
+import { defineAdapter } from "@refractkit/core/adapter";
+import less from "less";
+import adapter from "../src/index.ts";
+
+export default defineAdapter({
+  ...adapter,
+  async print(model, core, ctx) {
+    const files = await adapter.print(model, core, ctx);
+    const sources = files.filter((f) => f.path.endsWith(".less"));
+    return Promise.all(sources.map(async (f) => ({ path: f.path.replace(/\.less$/, ".css"), contents: (await less.render(String(f.contents))).css })));
+  },
+});
+```
+
+A file that `@import`s another needs both on disk before `less.render`. Sass works the same way, with `compileString` from `sass`.
+
+> **Warning:** Less drops the comma of an empty fallback: `var(--_,)` comes out as `var(--_)`, and the mode switches stop working. Write it as a string, `@off: ~"var(--_,)";`. Check the compiled CSS, not only your source.
+
 ### Read back names that lose the path
 
 <a id="rule-conformance-names"></a>
@@ -215,5 +241,6 @@ The conformance suite names the fixture, the token and who is at fault. With the
 ## Next steps
 
 - [Write an adapter](write-an-adapter.md): The adapter used on this page.
+- [Print a component's rules](print-rules.md): What the browser form checks, built up for one button.
 - [The contract](contract.md): What an adapter is checked against.
 - [Configure adapters](../configure-adapters.md): The adapter in a project's config.

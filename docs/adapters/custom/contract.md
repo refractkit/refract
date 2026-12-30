@@ -303,7 +303,37 @@ A rule has an `owner`, an optional `part`, a `condition`, a `band`, an `order`, 
 - A declaration is `{ property, value, source }`: the property as written in the theme (`paddingBlock`), its `source` path in the theme, and `value`, an expression node.
 - An expression node has a `kind`: `literal` (`value`, a typed value), `ref` (`path` of a token), `local` (`path` of a component variable), `external` (`name`), `var` (`name`, optional `fallback`), `derive` (`fn`, `args`, optional `params`) and `struct` (`valueKind`, `layers`, each field an expression).
 
-An adapter that prints rules takes `core.compose(model)` (the rules with each part's `use` folded in), orders them by `core.cascadeKey` and names each condition with `core.conditionOf`. This one writes the first declaration of every rule, in the order a stylesheet would print them:
+<a id="rule-model-shapes"></a>
+**Conditions.** `rule.condition` holds only the keys that apply; `{}` is the base. Every key must hold.
+
+| Key | Shape | Holds when |
+| --- | --- | --- |
+| `state` | `{ all?, any?, not? }`, lists of state names | the element is in all of `all`, one of `any`, none of `not` |
+| `aria`, `data` | `{ name: value }`, the name without `aria-` or `data-`; a bare `data` name has the value `""` | the element has the attribute |
+| `axis` | `{ axis: value }`, values as strings | the component's choice is that value |
+| `mode` | `{ mode: value \| true }` | the mode has that value. On token overrides and utility rules; a part keeps its mode values in `varying` |
+| `at` | `{ min?, max?, only? }`: breakpoint names or widths (`"700px"`); `max` is not included | the window is that wide (`rangePx`) |
+| `container` | `{ container: range }`, sizes from `context.containers` | the container is that wide |
+| `env` | a list of names (`reduced-motion`, `print`) and `{ dir }`, a text direction | the environment matches |
+| `has` | `{ part?, state?, aria?, axis? }` | something inside matches |
+| `within` | the same, with a qualified `part` (`card.root`), and `has?`, `data?`, `depth?`, `disabled?` | a part above matches; `rule.read` says how far up to look and whether to exclude disabled ones |
+| `pseudo` | a name (`before`, `placeholder`) | the rule styles that pseudo-element |
+
+**States.** `context.vocabulary.states` lists `{ name, core, band, position, members?, as? }`. A core state matches `CORE_STATE_MEMBERS[name]` and any `members` the theme added. A member is one of `{ state }` (that state's members), `{ aria }`, `{ data }` (an attribute name, a list that must all be there, or `{ name: value }`) or `{ class }`.
+
+**`Varying`.** `rule.varying` holds the declarations that change with a mode ([an example](print-rules.md#print-a-part-that-changes-in-a-mode)).
+
+| Field | Shape |
+| --- | --- |
+| `property` | as in a declaration |
+| `modes` | the modes read, in order |
+| `cells` | `[{ mode: { theme: "dark" }, value, source }]`, `value` an expression |
+| `base?` | the value where no cell applies |
+| `suffix`, `at`, `fallback?`, `unlisted?`, `hash?` | the condition's part of the variable's name, the place among the declarations, and what to write where the part has no value: [experimental](#rule-contract-experimental) |
+
+`core.varyingAt(v, combo)` gives the leaf for one combination: `{ kind: "value", value }`, or the experimental `fallback` and `unlisted`.
+
+An adapter that prints rules takes `core.compose(model)` (the rules with each part's `use` folded in), orders them by `core.cascadeKey` and names each condition with `core.conditionOf`. [Print a component's rules](print-rules.md) does it for one button. This adapter writes the first declaration of every rule, in the order a stylesheet would print them:
 
 ```ts
 import { FIRST_PARTY_KINDS, defineAdapter } from "@refractkit/core/adapter";
@@ -377,7 +407,7 @@ reported. Opaque CSS text is printed as written by a CSS-family adapter; any oth
 
 <a id="rule-model-names"></a>
 The naming helpers ([the table above](#rule-core-members)) are on `core`, and a
-printer asks them for a name instead of building one. Two tokens that spell to one name in the adapter's format are a
+printer asks them for a name instead of building one. `core.variableName` already applies the theme's namespaces (`colors.brand` is `--acme-color-brand`, `typography.fontSize.md` is `--acme-text-md`), so don't map them yourself. Two tokens that spell to one name in the adapter's format are a
 clash the adapter reports.
 
 ## The utility catalogue

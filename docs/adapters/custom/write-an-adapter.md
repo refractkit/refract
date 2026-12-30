@@ -171,6 +171,29 @@ export default defineAdapter({
 <a id="rule-contract-kinds"></a>
 The casts are needed because a value's `kind` is an open list: a later kind, or one with no type of its own (`transition`, `gradient`), is `{ kind: string, value: unknown }`. So `v.kind === "time"` alone does not tell TypeScript that `v.value` is a number. CSS text (`{ kind: "css", text }`) reaches only an adapter whose `cascade` is not `"tokens"`; a token adapter gets no value for it. End the `switch` with `core.unknown(v)`: it throws, naming what you did not handle ([open unions](contract.md#rule-model-unknown)). So give every kind in `kinds` a `case` first.
 
+### Gradients, transitions, animations and keyframes
+
+<a id="rule-contract-composite"></a>
+These four are lists too. Each layer is an object of fields, and each field a typed value. `"none"` in place of the list means none.
+
+| `kind` | A layer holds | In CSS |
+| --- | --- | --- |
+| `gradient` | `type`, `angle` (degrees), `shape`, `position`, `stops` (a list of `color` and `position`, 0 to 1) | `linear-gradient(135deg, #3b5bdb 0%, #ffffff 100%)` |
+| `transition` | `property` (a name or a list of names), `duration` and `delay` (plain numbers, in ms), `timingFunction` | `opacity 200ms ease-out 50ms` |
+| `animation` | `keyframes`, `duration`, `delay`, `timingFunction`, `iterationCount`, `direction`, `fillMode`, `playState` | `200ms ease-out acme-fade-in infinite` |
+| `keyframes` | `selector` (`from`, `50%`) and `declarations` (a list with one object of property and value) | `@keyframes acme-fade-in { … }` |
+
+`stops` and `declarations` are lists inside a value: read their `.value`. An animation's `keyframes` value holds the frames, not their name. Take the name from the reference in `t.derivation`, and let `core.keyframesName` spell it:
+
+```ts
+import type { Core, ValueEntry } from "@refractkit/core/adapter";
+
+export const animationName = (core: Core, t: ValueEntry, prefix: string): string | undefined => {
+  const field = t.derivation?.kind === "struct" ? t.derivation.layers[0]?.["keyframes"] : undefined;
+  return field?.kind === "ref" ? core.keyframesName(field.path.split(".").slice(2).join("-"), { prefix }) : undefined;
+};
+```
+
 ## Say what is wrong
 
 An adapter reports through `ctx`, the third argument of `print`. A theme with no tokens prints an empty file, which is probably a mistake, so the adapter says so:
@@ -293,6 +316,8 @@ export default plain;
 <a id="rule-contract-tiers"></a>
 This page built a token adapter, `cascade: "tokens"`. A target that takes rules too says `"layers"` (it has the CSS cascade and layers) or `"resolve"` (no cascade: the adapter prints each part's styles), and [reads the rules](contract.md#reading-the-model). The [conformance suite](test-it.md#get-the-conformance-suite) has a form for each of the three.
 
+[Print a component's rules](print-rules.md) takes the next step for a target that reads CSS.
+
 Start with the tokens. A `"layers"` or `"resolve"` adapter that prints only tokens already passes the token form, which makes a good first milestone. It says nothing about your rules until you run their form.
 
 ## Publish it
@@ -412,6 +437,7 @@ error[adapter.failed] adapters[1]: the instance plain failed: ctx.report was giv
 
 ## Next steps
 
+- [Print a component's rules](print-rules.md): Classes, states, modes and widths for a target that reads CSS.
 - [The contract](contract.md): Every key of the spec, the call and the model.
 - [Test it](test-it.md): Check that the adapter prints what the model holds.
 - [Configure adapters](../configure-adapters.md): Several instances, `theme` and `out`.
