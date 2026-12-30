@@ -300,8 +300,7 @@ export const TEXT = {
   "adapter.skip-unknown": ["`skip` names no token kind, condition kind or feature", "write a name the message lists", "adapters"],
   "adapter.skipped": ["an instance leaves out what its `skip` names", "nothing: it is a note of what was left", "adapters"],
   "adapter.unknown-capability": ["The adapter states a capability this version of the core does not know", "update `@refractkit/core`; an adapter's author removes it or fixes its spelling", "adapters"],
-  "adapter.unknown-member": ["The adapter met a part of the theme it does not know how to print", "update the adapter, or report it to its author", "adapters"],
-  "adapter.peers": ["Two adapters need versions of one package that no version meets", "update one of the adapters, or build them for separate projects", "adapters"],
+  "adapter.peer-clash": ["The adapters need one package, and no version of it suits them all", "update one of the adapters, or build them for separate projects", "adapters"],
   // ---- config
   "config.tokens-used-without-scan": ["an instance prints only the tokens something reads and the build had no scan of the content files", "give the instance `content`, or use `tokens: \"all\"`", "adapters"],
   "config.tokens-keep-unmatched": ["a `keep` entry of an instance matches no token", "write a token path that exists", "adapters"],

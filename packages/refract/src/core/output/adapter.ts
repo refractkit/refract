@@ -287,10 +287,10 @@ export interface Core {
   /** Whether two properties set a common longhand in some writing mode (`padding` and `paddingInline` do, `outline` and `outlineOffset` do not). @experimental */
   overlaps(a: string, b: string): boolean;
   /**
-   * For the default branch of a `switch` over a model union (`Expr`, `Owner.kind`, a condition): reports `adapter.unknown-member`, an error, for a member the adapter does not know. Core gives an adapter
-   * the model of its `api` level, so this is a guard and never the normal path.
+   * For the default branch of a `switch` over a model union (`Expr`, `Owner.kind`, a condition): `default: return core.unknown(node);`. It throws, so the instance fails and names the member. Core gives an
+   * adapter the model of its `api` level, so this is a guard, never the normal path.
    */
-  unknown(member: unknown, ctx: { report(m: ReportInput): void }, path?: string): void;
+  unknown(member: unknown): never;
   /** The other spelling of a longhand in a horizontal writing mode (`paddingInlineStart` → `paddingLeft` in `ltr`). @experimental */
   twinsOf(longhand: string, dir: "ltr" | "rtl"): readonly string[];
   /** What the queries do not model for a part (conditioned mixin entries), so a tool can say so. @experimental */
@@ -381,10 +381,10 @@ export interface AdapterSpec<O extends ObjNode | undefined = ObjNode | undefined
    */
   api?: number;
   /**
-   * The packages the printed files import, with their semver ranges (`{ "styled-components": "^6.1.0" }`), or a function of the instance's options that gives them. The build merges them over the
-   * instances into the manifest's `peers`.
+   * The packages the printed files import, with their semver ranges (`{ "styled-components": "^6.1.0" }`), or a function of the instance's options that gives them. The manifest's `peers` has, for
+   * each package, the versions every instance takes; an instance that leaves none fails (`adapter.peer-clash`). A range is written with `^`, `~`, `>=`, `>`, `<=`, `<`, `18.x` and `||`.
    */
-  peers?: Readonly<Record<string, string>> | ((options: Readonly<Record<string, unknown>>) => Readonly<Record<string, string>>);
+  peers?: Readonly<Record<string, string>> | ((options: OptionsOf<O>) => Readonly<Record<string, string>>);
 }
 
 /** A browser floor: the version of each engine's line (Edge follows Chrome; three desktop engines for now), the feature that set each line, and every feature found with its own lines (a tie shows here). @experimental */

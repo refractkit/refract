@@ -33,23 +33,17 @@ export interface Printed {
 export const classWriter = (printed: readonly Printed[]): Printed | undefined =>
   printed.find((p) => p.family !== undefined && p.markup?.classes !== undefined) ?? printed.find((p) => p.markup?.classes !== undefined) ?? printed.find((p) => p.markup !== undefined);
 
-/** The packages the instances' files import, their ranges joined (a space is "and", `||` multiplied out), sorted by name; and a pair of instances whose ranges start at different majors, which no version meets. */
-export function peersOf(printed: readonly Printed[]): { peers: Record<string, string>; clashes: { name: string; a: Printed; b: Printed }[] } {
+/** The packages the instances' files import, sorted by name, each with the versions every instance takes; and the first instance that leaves none, with the range of those before it. */
+export function peersOf(printed: readonly Printed[]): { peers: Record<string, string>; clash?: { name: string; by: Printed; range: string } } {
   const peers: Record<string, string> = {};
-  const clashes: { name: string; a: Printed; b: Printed }[] = [];
-  const major = (r: string): string | undefined => /^[\^~]?(\d+)(\.[\dx*.]+)?$/.exec(r)?.[1];
-  for (const name of [...new Set(printed.flatMap((p) => Object.keys(p.peers ?? {})))].sort()) {
-    let from: Printed | undefined;
-    for (const p of printed) {
-      const range = p.peers?.[name]?.trim();
+  for (const by of printed)
+    for (const [name, range] of Object.entries(by.peers ?? {})) {
       const had = peers[name];
-      if (range === undefined || range === had) continue;
-      if (had === undefined) [peers[name], from] = [range, p];
-      else if (major(had) !== undefined && major(range) !== undefined && major(had) !== major(range)) clashes.push({ name, a: from!, b: p });
-      else peers[name] = had.split("||").flatMap((x) => range.split("||").map((y) => (x.trim() === y.trim() ? x.trim() : `${x.trim()} ${y.trim()}`))).join(" || ");
+      const now = had === undefined ? range : overlap(had, range);
+      if (now === undefined) return { peers, clash: { name, by, range: had! } };
+      peers[name] = now;
     }
-  }
-  return { peers, clashes };
+  return { peers: Object.fromEntries(Object.entries(peers).sort(([a], [b]) => (a < b ? -1 : 1))) };
 }
 
 const unit = (px: number, u: string): string => (u === "px" ? `${px}px` : `${px / 16}${u}`);

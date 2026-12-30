@@ -91,6 +91,7 @@ import { brandChanges, withBrandMode } from "./brand-mode.js";
 import { islandScope } from "./island.js";
 import { unitlessVars, withUnits } from "./css-numbers.js";
 import { classWriter, manifestOf, peersOf } from "./manifest.js";
+import { spansOf } from "./peer-ranges.js";
 import { modulesOf } from "./manifest-modules.js";
 import { familyProperties, overridesOf } from "./overrides.js";
 import type { OverrideFamily, Varied } from "./overrides.js";
@@ -1279,7 +1280,9 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
           order.set(m, i);
           found.push(m);
         }
-        if (isDefined(supplied) && !wrong.some(isError))
+        const newer = isDefined(supplied) ? levelProblem(supplied) : undefined;
+        if (newer !== undefined) found.push(msg("adapter.failed", at, ...newer));
+        else if (isDefined(supplied) && !wrong.some(isError))
           try {
             printedBy[instance.name] = printedOf(supplied, instance, s.model!, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems)), unrunCtx(instance, theme, config, s.model!, s.brandModels.map((b) => b.name), firstOf(s, instance, theme, config)), false);
           } catch (e) {
@@ -1407,11 +1410,20 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       delete printedBy[instance.name];
     });
   }
-  for (const { name, a, b } of peersOf(config.adapters.flatMap((x) => (printedBy[x.name] === undefined ? [] : [printedBy[x.name]!]))).clashes) {
-    const i = config.adapters.indexOf(b.instance);
-    const m = msg("adapter.peers", formatPath(["adapters", i]), `the instance ${b.instance.name} needs ${name} ${b.peers![name]} and the instance ${a.instance.name} needs ${a.peers![name]}: no version is both`, "update one of the adapters, or build them for separate projects");
+  // the packages the files import (`peers`): an instance that leaves no version of one fails alone
+  for (;;) {
+    const listed = config.adapters.flatMap((x) => (printedBy[x.name] === undefined ? [] : [printedBy[x.name]!]));
+    const { clash } = peersOf(listed);
+    if (clash === undefined) break;
+    const { name, by: { instance, peers } } = clash;
+    const i = config.adapters.indexOf(instance);
+    const others = listed.filter((p) => p.instance !== instance && p.peers?.[name] !== undefined && config.adapters.indexOf(p.instance) < i);
+    const m = msg("adapter.peer-clash", formatPath(["adapters", i]), `the instance ${instance.name} needs ${name} ${peers![name]}, and no version of it is also in ${clash.range}, which ${others.map((p) => p.instance.name).join(" and ")} ${others.length > 1 ? "need" : "needs"}`, "update one of the adapters, or build them in separate projects", { sources: others.map((p) => ({ path: formatPath(["adapters", config.adapters.indexOf(p.instance)]) })) });
     order.set(m, i);
     found.push(m);
+    delete files[instance.name];
+    delete measured[instance.name];
+    delete printedBy[instance.name];
   }
   // the package writer's input: the module paths in the class side's folder, and every printed instance's export targets
   s.layout = {
@@ -1495,8 +1507,11 @@ const shapeProblem = (a: Adapter): string | undefined => {
   const c = a.capabilities as Adapter["capabilities"] | undefined;
   if (typeof a.print !== "function") return "it has no print";
   if (c === undefined || !Array.isArray(c.kinds) || !["tokens", "layers", "resolve"].includes(c.cascade)) return "its capabilities lack kinds or cascade";
+  if (!(Number.isInteger(a.api ?? 1) && (a.api ?? 1) > 0)) return "its api is not a whole number from 1";
   return undefined;
 };
+/** An adapter of a contract level this core does not know: the problem and the fix. */
+const levelProblem = (a: Adapter): [string, string] | undefined => ((a.api ?? 1) > API ? [`the adapter ${a.name} is written for level ${a.api} of the adapter contract, and this @refractkit/core gives level ${API}`, "update @refractkit/core"] : undefined);
 const REPORT_LEVELS = ["error", "warning", "note"];
 
 /** What is wrong with an adapter's `options`, if anything: it must be an object schema made with `@refractkit/core/options`. The adapter's author's mistake, not the user's. */
@@ -1557,7 +1572,8 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     const bad = shapeProblem(adapter);
     if (bad !== undefined) return fail(`the instance ${instance.name} holds an adapter that was not made by defineAdapter (${bad})`, 'make it with defineAdapter({ name, capabilities, print }) from "@refractkit/core/adapter"');
     const caps = adapter.capabilities;
-    if ((adapter.api ?? 1) > API) return fail(`the adapter ${adapter.name} is written for level ${adapter.api} of the adapter contract, and this @refractkit/core gives level ${API}`, "update @refractkit/core");
+    const newer = levelProblem(adapter);
+    if (newer !== undefined) return fail(...newer);
     for (const k of Object.keys(caps))
       if (k !== "kinds" && k !== "cascade" && !TIER_2.includes(k)) {
         const near = nearest(k, ["kinds", "cascade", ...TIER_2]);
@@ -1732,7 +1748,8 @@ function printedOf(adapter: Adapter, instance: ResolvedInstance, model: ThemeMod
   const markup = adapter.markup?.(model as never, core as never, ctx);
   if (markup !== undefined) checkMarkup(markup, model);
   const peers = typeof adapter.peers === "function" ? adapter.peers(instance.options) : adapter.peers;
-  if (peers !== undefined && !(isPlain(peers) && Object.values(peers).every((r) => typeof r === "string" && r !== ""))) throw new Error("peers is not an object of package name to semver range");
+  if (peers !== undefined && !isPlain(peers)) throw new Error("peers is not an object of package name to version range");
+  for (const [k, r] of Object.entries(peers ?? {})) if (typeof r !== "string" || !spansOf(r)?.length) throw new Error(`peers gives ${k} the range ${JSON.stringify(r)}: write one as ^18.2.0, ~1.4.0, ">=18 <20", 18.x or "^18.0.0 || ^19.0.0" (no prerelease, tag or workspace:)`);
   return { instance, adapter: adapter.name, exports: exported, targets, defaults: adapter.defaults ?? {}, ...(contract !== undefined && { contract }), ...(markup !== undefined && { markup }), ...(peers !== undefined && { peers }), ...(adapter.capabilities.family !== undefined && { family: adapter.capabilities.family }) };
 }
 /** The print context of an instance that does not print (`--only`), for `exports` alone: no report, no brand. */
