@@ -10,7 +10,7 @@ import { css } from "../src/index.ts";
 import { parseSheets, resolve } from "./cascade.ts";
 import type { El } from "./cascade.ts";
 import { loadModule } from "./load-module.ts";
-import { refsOf } from "./token-text.ts";
+import { refsOf } from "@theme-registry/theme-fixtures/token-text";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const load = async (...path: string[]): Promise<R> => (await import(pathToFileURL(golden(...path)).href)) as R;

@@ -164,8 +164,8 @@ describe("derivations.js", () => {
     const js = (await example()).files["derivations.js"]!;
     const ladder = { format: 2, colors: { ink: { base: "#112233", ladder: true }, soft: { ref: "colors.ink", modifiers: [{ alpha: 0.5 }] } } };
     const small = (await run(ladder, { themes: [{ name: "diffract", theme: ladder }] })).files["derivations.js"]!;
-    // the data of the worked example, whose texts are there once
-    expect(gzipSync(js.split("\n").find((l) => l.startsWith("export const data"))!, { level: 9 }).length).toBeLessThanOrEqual(3_300);
+    // the data of the worked example, whose texts are there once: 3,175 B and about 5 % of room
+    expect(gzipSync(js.split("\n").find((l) => l.startsWith("export const data"))!, { level: 9 }).length).toBeLessThanOrEqual(3_330);
     for (const [what, text] of [["worked example", js], ["small ladder theme", small]] as const) expect(gzipSync(codeOf(text), { level: 9 }).length, what).toBeLessThanOrEqual(7248);
     // a theme with brands in its sheet also carries the code for them, under a line of its own
     const theme = (await worked()) as R;

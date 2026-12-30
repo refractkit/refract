@@ -407,7 +407,33 @@ after an upgrade, after a change of the theme, and when the theme gets its first
 Spread it into an element's `style` and its subtree takes the colour, the shades following in hue and chroma; their lightness, which the build works out from the seed, moves with `css` only. A live seed with a value per breakpoint is not in `vars`, because an inline value would hold at every width: use `css` for it. A theme with no live seed has `vars: {}`.
 
 <a id="rule-derivations-exports"></a>
-`derivations.js` also exports `data` and `normalize(colour, seed?)`. `data` is a plain object with what `retheme` works from: the seeds it accepts (`seeds`), each token's variable and its text in each mode (`tokens`), and `prefix`, `names`, `layer`, `rootSize`, `modes`, `scopes`, `resolved`, `ladders` and `scales`. A theme with brands adds `brand` and `brands` (what each brand changes), and one with values per breakpoint adds `widths` (what is another value from each breakpoint on). A token's `text` is one string when every mode has the same, or has a level for each mode in its `dep`, in that order: `{ "": "var(--df-color-red-100)", dark: "var(--df-color-red-700)" }`, where `""` is the text of the mode's default value and of every value not named. A colour made from another has its value there too, so `resolved` says only how it is made. `normalize` maps an `{ l, c, h, alpha }` colour into sRGB the way the build does. Both are for a tool or a colour picker that must agree with the build, and are typed in `derivations.d.ts`.
+`derivations.js` also exports `data` and `normalize(colour, seed?)`. `data` is a plain object with what `retheme` works from: the seeds it accepts (`seeds`), each token's variable and its text in each mode (`tokens`), and `prefix`, `names`, `layer`, `rootSize`, `modes`, `scopes`, `resolved`, `ladders` and `scales`. A theme with brands adds `brand` and `brands` (what each brand changes), and one with values per breakpoint adds `widths` (what is another value from each breakpoint on). A token's `text` is one string when every mode has the same, or has a level for each mode in its `dep`, in that order: `{ "": "var(--df-color-red-100)", dark: "var(--df-color-red-700)" }`, where `""` is the text of the mode's default value and of every value not named. `variable` is there once the module has loaded, which fills it in from `names`. `resolved` says how a colour made from another is made, in cells by mode: a cell's colour is its `value`, else the token's text at the cell's modes. In a brand, a cell without a `value` follows from the brand's seeds. `normalize` maps an `{ l, c, h, alpha }` colour into sRGB the way the build does. Both are for a tool or a colour picker that must agree with the build, and are typed in `derivations.d.ts`.
+
+<a id="rule-derivations-read"></a>
+To read a text in some modes, the token of a variable, or the declaration the sheet prints in a mode's block:
+
+```ts
+import { data } from "@refract-theme/derivations";
+import type { Text } from "@refract-theme/derivations";
+
+type Modes = Record<string, string | boolean>;
+export const pathOf = new Map(Object.entries(data.tokens).map(([path, token]) => [token.variable, path]));
+
+export function textAt(path: string, at: Modes = {}): string {
+  const { dep, text } = data.tokens[path]!;
+  return dep.reduce<Text>((t, m) => (typeof t === "string" ? t : (t[String(at[m] ?? data.modes[m]!.default)] ?? t[""]!)), text) as string;
+}
+
+export function declaredAt(path: string, at: Modes): string {
+  const mode = data.tokens[path]!.dep.find((m) => !(m in at));
+  if (mode === undefined) return textAt(path, at);
+  const legs = data.modes[mode]!.toggles.map(([value, name]) => [name, declaredAt(path, { ...at, [mode]: value })] as const);
+  if (legs.every(([, text]) => text === legs[0]![1])) return legs[0]![1];
+  return legs.map(([name, text]) => `var(${name}, ${text})`).join(" ");
+}
+```
+
+`textAt(path)` is what `:root` declares; `declaredAt(path, { theme: "dark" })` is what the dark block does, with a toggle variable (`--acme-density-compact`) for each value of the other modes the token depends on.
 
 ## Find the files
 

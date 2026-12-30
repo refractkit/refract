@@ -447,7 +447,7 @@ Four ways to change a colour, from the cheapest:
 | Edit the theme and rebuild | build time | none | any | a rebuild; every shade and derived colour is recomputed |
 | `brands` | build time | none, one attribute (`data-acme-brand`) | the brands you list | one block per brand in `theme.css`; the build says "a brand change rebuilds the main sheet" |
 | `live: true` and a variable set in CSS | in the browser | none | any value, in plain CSS | the shades print as relative colour over the seed's variable; a build warning (`value.live-drift`) when a shade falls outside sRGB and the browser's clipped colour drifts from the build's by more than 2.0 ΔE |
-| `retheme` | in the browser | yes: your own module and `derivations.js` | any seed, known only at runtime | about 20 kB of `derivations.js` (about 8 kB gzip) and a script; the page paints unthemed until it runs |
+| `retheme` | in the browser | yes: your own module and `derivations.js` | any seed, known only at runtime | about 17 kB of `derivations.js` (about 7 kB gzip) and a script; the page paints unthemed until it runs |
 
 Pick `brands` when the colours are known when you build (a few brands, a section of a page). Pick `live` when a few
 colours change from CSS or an inline style and you want no script. Pick `retheme` when a colour arrives only at runtime

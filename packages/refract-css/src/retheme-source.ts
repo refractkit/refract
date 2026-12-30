@@ -233,8 +233,14 @@ function rethemeAt(data, touched, seeds, options, page) {
       //#brands widths
       if (!page && q && !T[q].seed && !T[q].scale && !T[q].kept) {
       //#end
-      //#brands
+      //#brands flat
         T[q] = data.tokens[q];
+      //#end
+      //#brands widths
+        // (the brand has no value of a width here, the theme may)
+        T[q] = { ...data.tokens[q], kept: undefined };
+      //#end
+      //#brands
         LADDERS[q] = data.ladders[q];
         delete R[q];
       }
@@ -295,10 +301,10 @@ function rethemeAt(data, touched, seeds, options, page) {
   // how a colour is made in a cell: as the entry says, or the cell's own way
   const ways = (r) => [r, ...r.cells.flatMap((c) => c.own || [])];
   // the token a variable is, by the text that opens a reference to it
-  const pathOf = {};
+  const pathOf = { __proto__: null };
   for (const p in T) pathOf["var(" + T[p].variable] = p;
   for (const p in T) {
-    for (const [v] of JSON.stringify(T[p].text).matchAll(/var\(--[\w-]+/g)) reads(pathOf[v], p);
+    for (const [v] of JSON.stringify(T[p].text).matchAll(/var\(--[\w-]+/g)) pathOf[v] && reads(pathOf[v], p);
     if (T[p].scale) reads(T[p].scale, p);
   }
   for (const p in R) {

@@ -31,13 +31,12 @@ The CSS-only variant differs from `full/` only in `manifest.json` (`peers: {}`, 
 and `package.json` (no scss/styled exports), and it drops `scss/` and `styled/`.
 
 `expected/*/derivations.json` is the golden for the `derivations.js` module the build prints (ADR 0008 decision 6): not
-code but `{ "data", "functions" }`. T4.S9 compares the module's data export to `data` per JSON path and the names of
-the functions it prints to `functions` as a set (`retheme`'s code is tested by behaviour). `data` lists every token
-with its variable, printed form, `dep` and the declarations (text or value, with the mode, scope or `@media` bind they
-are printed under), the seeds with their authored values, each resolved colour's ladder step, `alpha` or `contrast`
-parameters and cells, the ladders' `at` tables and the scales. `scratch/worked-example-0.2/check/derivations-data.mjs`
-(notes repo) writes it from the printed CSS and checks it against `colours.json`; `test/derivations.test.ts` checks it
-against `theme.css` and `scopes/blue.css`.
+code but `{ "data", "functions" }`. The css adapter's test compares the printed `data` with it as text, key order
+included, and the names of the functions it prints as a set (`retheme`'s code is tested by behaviour). `data` lists every
+token with its printed form, `dep` and its `text` (one, or a level per mode of `dep`), the seeds with their authored
+values, `names` (what the module makes each `variable` from), how each resolved colour is made, the ladders and the
+scales. `test/derivations.test.ts` here works out from it every declaration of `theme.css`'s token layer and checks there
+is no other. An island's values are not in it: they are in `scopes/blue.css`.
 
 `expected/css-components/` is the `files: "components"` build (ADR 0007 decision 1; T6.S6 compares against it): `theme.css`
 (tokens, reset, globals), `components/button.css` (every button part rule, each in its own layer block, after the same

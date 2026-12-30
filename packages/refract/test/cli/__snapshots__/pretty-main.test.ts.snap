@@ -63,7 +63,7 @@ exports[`build, check and the errors, on a terminal > check: the rows of what wa
 
   ✓ CSS          theme.css  1.6 kB · 0.4 kB gzip · 0.4 kB brotli · 4 rules
     Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
-  ✓ Derivations  derivations.js  14.2 kB · 6.5 kB gzip
+  ✓ Derivations  derivations.js  13.8 kB · 6.4 kB gzip
   ✓ Checked      11 files for refract/
     Scanned      0 .scss/.sass files
     Content      default, no variable read in 2 files, every token printed (walk)
@@ -85,13 +85,13 @@ exports[`build, check and the errors, on a terminal > two themes and two adapter
   ✓ CSS          theme.css  1.6 kB · 0.4 kB gzip · 0.4 kB brotli · 4 rules
     Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
   ✓ Types        theme.tokens.d.ts
-  ✓ Derivations  derivations.js  14.2 kB · 6.5 kB gzip
+  ✓ Derivations  derivations.js  13.8 kB · 6.4 kB gzip
 
   winter  winter.json → ./winter
   ✓ CSS          theme.css  1.6 kB · 0.4 kB gzip · 0.4 kB brotli · 4 rules
     Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
   ✓ Types        winter.tokens.d.ts
-  ✓ Derivations  derivations.js  14.2 kB · 6.5 kB gzip
+  ✓ Derivations  derivations.js  13.8 kB · 6.4 kB gzip
 
   ● 2 notes
     theme.json
@@ -117,7 +117,7 @@ exports[`the form is picked by the terminal > a TTY, NO_COLOR: the pretty form w
   ✓ CSS          theme.css  1.6 kB · 0.4 kB gzip · 0.4 kB brotli · 4 rules
     Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
   ✓ Types        theme.tokens.d.ts
-  ✓ Derivations  derivations.js  14.2 kB · 6.5 kB gzip
+  ✓ Derivations  derivations.js  13.8 kB · 6.4 kB gzip
 
   ● 1 note
     build.implied   theme.json:1:1

@@ -63,8 +63,9 @@ export async function compareRandom(seed: number): Promise<Compared> {
       if (main !== undefined && modes[main]!.length === 2 && chance(0.5)) pair = { mode: main, other: String(modes[main]![1]), value: make() };
       // the theme writes no value for the other side, and a brand writes the token: whose the new value is there is not said
       if (pair && brand === undefined && brands.some((b) => at(theme["brands"][b], path) !== undefined)) pair = undefined;
+      let made = childOf(raw, a, bps, pair);
+      if (made === undefined) [pair, made] = [undefined, childOf(raw, a, bps)];
       seeds = merge(seeds, nest(k, pair ? [a, pair.value] : a));
-      const made = childOf(raw, a, bps, pair);
       child = merge(child, nest(path, made));
     }
     const options = { ...(brand !== undefined && { brand }), ...(selector !== undefined && { selector }) };

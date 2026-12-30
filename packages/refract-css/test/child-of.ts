@@ -31,19 +31,21 @@ export function winnerAt(form: R, values: Record<string, unknown>, px: number, b
   return best;
 }
 
-/** The settings beside the value of the entry with the most modes that holds in a combination. */
-function settingsAt(form: R, combo: Record<string, string>): R {
+/** The settings beside the value of the entry with the most modes that holds in a combination, one with values for widths only counted (`wide`) or not. */
+function settingsAt(form: R, combo: Record<string, string>, wide: boolean): R {
   let best: { keys: number; settings: R } = { keys: 0, settings: {} };
   const read = (f: unknown, keys: number): void => {
-    if (keys > best.keys) best = { keys, settings: isForm(f) ? Object.fromEntries(["ladder", "scale"].flatMap((k) => (f[k] === undefined ? [] : [[k, f[k]]]))) : {} };
+    if (keys > best.keys && (wide || !isForm(f) || ["base", "ladder", "scale"].some((k) => k in f))) best = { keys, settings: isForm(f) ? Object.fromEntries(["ladder", "scale"].flatMap((k) => (f[k] === undefined ? [] : [[k, f[k]]]))) : {} };
     if (isForm(f)) for (const [m, table] of Object.entries((f["modes"] ?? {}) as R)) for (const [v, e] of Object.entries(table as R)) if (combo[m] === v) read(e, keys + 1);
   };
   read(form, 0);
   return best.settings;
 }
 export interface Pair { mode: string; other: string; value: unknown }
-/** The child's form of a token written as `raw`: `value` for each value without a width, with a pair the second one wherever the mode has its other value. `defaults`: each mode's default value. */
-export function childOf(raw: unknown, value: unknown, bps: Bps, pair?: Pair): R {
+/** The child's form of a token written as `raw`: `value` for each value without a width, with a pair the second one wherever the mode has its other value. Undefined for a pair no child says: an entry with values for widths only has the plain ladder at those and the one of the entry below it elsewhere, and with a value of its own it has one ladder. */
+export function childOf(raw: unknown, value: unknown, bps: Bps): R;
+export function childOf(raw: unknown, value: unknown, bps: Bps, pair?: Pair): R | undefined;
+export function childOf(raw: unknown, value: unknown, bps: Bps, pair?: Pair): R | undefined {
   const form: R = isForm(raw) ? raw : { base: raw };
   const inOther = (combo: Record<string, string>): boolean => pair !== undefined && combo[pair.mode] === pair.other;
   const walk = (f: R, combo: Record<string, string>): R => {
@@ -85,6 +87,8 @@ export function childOf(raw: unknown, value: unknown, bps: Bps, pair?: Pair): R 
     const path = pathOf(form, keys, combo);
     const own = path?.reduce<unknown>((f, m) => (f as R)["modes"][m][combo[m]!], form);
     if (own !== undefined && (!isForm(own) || "base" in own)) continue;
+    const settings = settingsAt(form, combo, true);
+    if (JSON.stringify(settings) !== JSON.stringify(settingsAt(form, combo, false))) return undefined;
     // (an entry holds for the values of the other modes the theme names none of: those it names have a combination of their own)
     const when = [["", 0] as [string, number], ...names].flatMap(([min, px], i) => {
       const won = winnerAt(form, combo, px, bps);
@@ -93,7 +97,7 @@ export function childOf(raw: unknown, value: unknown, bps: Bps, pair?: Pair): R 
     let at = out;
     for (const m of path ?? keys) at = ((at["modes"] ??= {})[m] ??= {})[combo[m]!] ??= {};
     // a new entry has the ladder or the scale of the one that held there
-    Object.assign(at, own === undefined && settingsAt(form, combo), { base: pair.value }, when.length > 0 && { when });
+    Object.assign(at, own === undefined && settings, { base: pair.value }, when.length > 0 && { when });
   }
   return out;
 }

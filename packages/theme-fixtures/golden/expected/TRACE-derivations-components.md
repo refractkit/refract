@@ -7,6 +7,9 @@ of `scratch/worked-example-0.2/check/colours.json`; `derivations.json` is writte
 alpha and contrast result against the printed CSS and `colours.json` and exits 1 on a mismatch. Run 62b covers
 `derivations.json`; run 62c adds the components split; run 62d the review fixes (Q512–Q515).
 
+The module's data has another shape since 2026-12-30, and `derivations.json` with it: a token has one `text` (a level per mode) for its `decls` and `refs`, `seed: true`, and no `variable` (`names` gives it); a cell has no
+`chain`, and no `value` where the text says it; a ladder has no `labels` and `at`; the island's values are gone. It is the build's data, checked against `theme.css` by `test/derivations.test.ts`; the rows and picks below on those keys describe the first shape.
+
 Legend: `A0006.3` = ADR 0006 (`notes/adr-0.2/`) decision 3; `C<n>` = a code in
 `docs/steps/40-m1-t0-s3-conventions.md`; `Q<n>` = a question on the questions page; `P<n>` and `F<n>` are below.
 

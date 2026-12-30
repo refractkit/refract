@@ -6,7 +6,7 @@ import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 import { loadModule } from "./load-module.ts";
-import { textsOf } from "./token-text.ts";
+import { textsOf } from "@theme-registry/theme-fixtures/token-text";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const worked = async (): Promise<R> => ((await import(pathToFileURL(golden("theme", "theme.ts")).href)) as R)["default"] as R;

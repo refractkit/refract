@@ -9,6 +9,7 @@
     "./compare": "./src/compare/index.ts",
     "./width-modes": "./src/width-modes.ts",
     "./random-theme": "./src/random-theme.ts",
+    "./token-text": "./src/token-text.ts",
     "./report-codes": "./src/report-codes.ts",
     "./golden/*": "./golden/*"
   },

@@ -144,7 +144,7 @@ pointer to the variable names, and the counts. This is the line form, what a pip
 The `floor` line is the lowest browser the printed CSS needs: the base (Chrome and Edge 111, Safari 15.4, Firefox 113), raised by what the theme uses, with the feature named after the browser it sets (`Safari 16.4 (range media)`). The table of features is in [CSS: Browser support](../adapters/css/start.md#browser-support).
 
 ```txt
-derivations: derivations.js, 20696 bytes (7596 gzip)
+derivations: derivations.js, 17345 bytes (7272 gzip)
 css: 2.9 kB, 0.7 kB gzip, 0.6 kB brotli, 7 rules
 floor (Refract's output): Chrome 111, Safari 15.4, Firefox 113
 token types: theme.tokens.d.ts
@@ -169,7 +169,7 @@ refract 0.2.0 build  theme.ts → ./refract  (no config file: defaults)
   ✓ CSS          theme.css  2.9 kB · 0.7 kB gzip · 0.6 kB brotli · 7 rules
     Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
   ✓ Types        theme.tokens.d.ts
-  ✓ Derivations  derivations.js  20.7 kB · 7.6 kB gzip
+  ✓ Derivations  derivations.js  17.3 kB · 7.3 kB gzip
 
   ● 2 notes
     build.implied   theme.ts
@@ -314,7 +314,7 @@ app.css:1:14: warning[check.unknown-variable] --acme-colour-brand: app.css reads
 ```
 
 ```txt
-derivations: derivations.js, 20696 bytes (7596 gzip)
+derivations: derivations.js, 17345 bytes (7272 gzip)
 css: 2.9 kB, 0.7 kB gzip, 0.6 kB brotli, 7 rules
 floor (Refract's output): Chrome 111, Safari 15.4, Firefox 113
 checked 13 files for refract/ (nothing written)
@@ -760,8 +760,8 @@ order, one shape for one theme or many, a theme that failed to build left out. E
     "summary": {
       "themes": [{
         "theme": "theme",
-        "derivations": { "file": "css/derivations.js", "raw": 20696, "gzip": 7596 },
-        "css": [{ "instance": "css", "rules": 7, "raw": 2943, "gzip": 743, "brotli": 624 }],
+        "derivations": { "file": "css/derivations.js", "raw": 17345, "gzip": 7272 },
+        "css": [{ "instance": "css", "rules": 7, "raw": 2942, "gzip": 739, "brotli": 621 }],
         "floor": { … },
         "modes": { … },
         "live": [], "brands": [], "scopes": []

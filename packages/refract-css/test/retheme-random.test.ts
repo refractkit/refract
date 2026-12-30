@@ -16,6 +16,8 @@ const breakpoints = { md: 768, lg: 1024 };
 /** `child`: what the child theme writes when it is not `seeds`; `brand`: the call is for a brand, and the seeds are written in it. */
 interface Form { theme: R; seeds: R; child?: R; brand?: string; classes?: string[] }
 const FORMS: Record<string, Form> = {
+  "a brand's colour in a colour made from it in one mode, with a value for a width there": { theme: { breakpoints, modes: { tone: ["calm", "quiet"] }, colors: { c0: { base: "oklch(70% 0.12 250)" }, c1: { base: ref("colors.c0"), modes: { theme: { dark: { modes: { tone: { quiet: { at: { lg: ref("colors.c0") } } } } } } } }, c2: { base: "oklch(70% 0.12 140)", modes: { tone: { calm: { base: ref("colors.c0", { alpha: 0.5 }), at: { md: ref("colors.c1", { alpha: 0.5 }) } } } } } }, brands: { acme: { colors: { c0: { base: "oklch(42% 0.02 300)" } } } } }, seeds: { colors: { c2: "oklch(52% 0.03 330)" } }, child: { colors: { c2: { base: "oklch(52% 0.03 330)", modes: { tone: { calm: { base: "oklch(52% 0.03 330)" } } } } } } },
+  "a brand's own value in a mode where the theme has one for a width, and a reference elsewhere": { theme: { breakpoints, modes: { density: ["roomy", "compact"] }, layout: { sizes: { box: 8, x: { base: 8, when: [{ if: { at: { max: "lg" } }, value: ref("layout.sizes.box") }], modes: { density: { roomy: { base: ref("layout.sizes.box") } } } } } }, brands: { acme: { layout: { sizes: { x: { modes: { density: { compact: 31 } } } } } } } }, seeds: { layout: { sizes: { x: 27 } } }, child: { layout: { sizes: { x: { base: 27, modes: { density: { roomy: 27, compact: 27 } } } } } }, brand: "acme" },
   "a brand points a colour with a dark value at another colour": {
     theme: { modes, colors: { ...paper, ink: { base: "oklch(48% 0.12 20)", modes: dark("oklch(84% 0.08 20)") } }, brands: { acme: { colors: { ink: ref("colors.night") } } } },
     seeds: { colors: { ink: [A, B] } },
@@ -138,7 +140,7 @@ describe("retheme gives what a child theme gives", () => {
 describe("random themes, moved by random seeds, have the values of the child theme", () => {
   const count = Number(process.env["RANDOM_THEMES"] ?? 20), first = Number(process.env["RANDOM_SEED"] ?? 1);
   // without a number of themes also those that found a fault the first ones do not have
-  const seeds = [...Array.from({ length: count }, (_, i) => first + i), ...(process.env["RANDOM_THEMES"] === undefined ? [53, 88, 106, 111, 122, 162] : [])];
+  const seeds = [...Array.from({ length: count }, (_, i) => first + i), ...(process.env["RANDOM_THEMES"] === undefined ? [53, 88, 106, 111, 122, 162, 520276, 810078, 810372, 810646, 811701] : [])];
   it(`${count} themes from seed ${first}`, { timeout: 600_000 }, async () => {
     let seen = 0, wrong = 0, refused = 0;
     const failed: string[] = [];

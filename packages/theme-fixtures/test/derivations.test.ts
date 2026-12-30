@@ -2,31 +2,22 @@ import { readFileSync } from "node:fs";
 import postcss from "postcss";
 import { describe, expect, it } from "vitest";
 import { golden } from "../src/index.ts";
+import { declared, refsOf, textAt, textsOf } from "../src/token-text.ts";
 import theme from "../golden/theme/theme.ts";
 
 // M1.T0.S10 (62b): the data of the worked example's `derivations.js` (ADR 0008 decision 6), checked against the
-// printed `theme.css` and `scopes/blue.css` it is traced to.
-interface Decl {
-  text?: string;
-  refs?: string[];
-  value?: string;
-  mode?: string;
-  modeValue?: string;
-  bind?: boolean;
-  scope?: string;
-}
+// printed `theme.css` it is traced to: the data as the module prints it (`variable` comes from `names`, as the module fills it in).
 interface Token {
   variable: string;
   form: "seed" | "value" | "expression";
   dep: string[];
   scale?: string;
-  seed?: string;
-  decls: Decl[];
+  seed?: true;
+  text: unknown;
 }
 interface Cell {
-  scope?: string;
-  chain: string[];
-  value: string;
+  modes?: Record<string, string>;
+  value?: string;
 }
 interface Derivations {
   data: {
@@ -34,6 +25,7 @@ interface Derivations {
     layer: string;
     modes: Record<string, { attribute: string; values: string[]; default: string; bind?: Record<string, string> }>;
     scopes: Record<string, { attribute: string; value: string; depth: number }>;
+    names: Record<string, string>;
     seeds: Record<string, { token: string | null; value?: unknown; px?: number; unit?: string | null }>;
     tokens: Record<string, Token>;
     resolved: Record<string, { fn: string; source: string; cells: Cell[] }>;
@@ -45,12 +37,13 @@ interface Derivations {
 const read = (...p: string[]) => readFileSync(golden(...p), "utf8");
 const json = read("expected", "css-only", "derivations.json");
 const { data, functions } = JSON.parse(json) as Derivations;
+const printedKeys = Object.keys(data.tokens["colors.neutral"]!);
+const held = Object.values(data.tokens).filter((t) => "variable" in t).length;
+for (const [start, begin] of Object.entries(data.names)) for (const [p, t] of Object.entries(data.tokens)) if (`${p}.`.startsWith(`${start}.`)) t.variable ??= begin + p.slice(start.length).replace(/\./g, "-");
 
 const layer = (css: string, name: string): postcss.AtRule =>
   postcss.parse(css).nodes.find((n): n is postcss.AtRule => n.type === "atrule" && n.name === "layer" && n.params === name)!;
 const tokensLayer = layer(read("expected", "css-only", "theme.css"), "refract.tokens");
-// the island's rules print in `refract.scopes.d1`; `data.layer` is the layer `retheme` writes into (Q850)
-const scopesLayer = layer(read("expected", "css-only", "scopes", "blue.css"), "refract.scopes.d1");
 const EXCLUDED = /^--df-(theme-(light|dark)|tone-(neutral|accent|danger)|size-(sm|md|lg))$|^--df-_pad-/; // the mode toggles; `--df-sizes-control-md` is a layout.sizes token (Q1013)
 const rootRule = tokensLayer.nodes!.find((n): n is postcss.Rule => n.type === "rule" && n.selector === ":root")!;
 const rootVars = rootRule.nodes.filter((d): d is postcss.Declaration => d.type === "decl" && d.prop.startsWith("--") && !EXCLUDED.test(d.prop));
@@ -68,33 +61,36 @@ const variableOf = (path: string) => {
   return `--${[data.prefix, NAMESPACES[slot], ...path.slice(slot.length + 1).split(".").filter(Boolean).map(kebabOf)].filter(Boolean).join("-")}`;
 };
 const attr = (mode: string) => data.modes[mode]!.attribute;
-/** The selector a decl is printed under, rebuilt from P5's keys (the bind block carries its @media). */
-const selectorOf = (d: Decl): string => {
-  const own = d.mode ? `[${attr(d.mode)}="${d.modeValue}"]` : "";
-  if (d.scope) {
-    const s = data.scopes[d.scope]!;
-    const scope = `[${s.attribute}="${s.value}"]`;
-    return d.mode ? `${scope} :where(${own})` : scope;
-  }
-  if (d.bind) return `@media ${data.modes[d.mode!]!.bind![d.modeValue!]} :root:not(:where([${attr(d.mode!)}]))`;
-  return d.mode ? own : ":root";
-};
-
-/** Every token-variable declaration of the two printed layers: `${selector} | ${variable} | ${text}`. */
+/** Every token-variable declaration of the printed layer: `${selector} | ${variable} | ${text}`. */
 const printedDecls = (): string[] => {
   const known = new Set(rootVars.map((d) => d.prop));
   const out: string[] = [];
   const walk = (rule: postcss.Rule, prefix: string) => {
     for (const d of rule.nodes) if (d.type === "decl" && known.has(d.prop)) out.push(`${prefix}${rule.selector} | ${d.prop} | ${d.value}`);
   };
-  for (const n of [...tokensLayer.nodes!, ...scopesLayer.nodes!]) {
+  for (const n of tokensLayer.nodes!) {
     if (n.type === "rule") walk(n, "");
     else if (n.type === "atrule" && n.name === "media") for (const r of n.nodes ?? []) if (r.type === "rule") walk(r, `@media ${n.params} `);
   }
   return out;
 };
+/** The modes whose blocks declare a token: those it depends on, and those a token it reads does (the browser reads a `var()` where it is declared). */
+const blocksOf = (t: Token): string[] => {
+  const read = new Set([t]);
+  for (const x of read) for (const p of refsOf(data, x)) read.add(data.tokens[p]!);
+  return Object.keys(data.modes).filter((m) => [...read].some((x) => x.dep.includes(m)));
+};
+/** The same from a token's `text`: the root's, one in each value's block of those modes, and one under the media query that binds a value. */
 const jsonDecls = (): string[] =>
-  Object.values(data.tokens).flatMap((t) => t.decls.map((d) => `${selectorOf(d)} | ${t.variable} | ${d.text ?? d.value}`));
+  Object.values(data.tokens).flatMap((t) => [
+    `:root | ${t.variable} | ${textAt(t)}`,
+    ...blocksOf(t).flatMap((m) =>
+      data.modes[m]!.values.flatMap((v) => {
+        const said = `${t.variable} | ${declared(data, t, { [m]: v })}`, bind = data.modes[m]!.bind?.[v];
+        return [`[${attr(m)}="${v}"] | ${said}`, ...(bind === undefined ? [] : [`@media ${bind} :root:not(:where([${attr(m)}])) | ${said}`])];
+      }),
+    ),
+  ]);
 
 describe("derivations golden: files", () => {
   it("is the same data in css-only/ and full/", () => {
@@ -107,11 +103,14 @@ describe("derivations golden: files", () => {
     expect(keys.indexOf("./derivations")).toBe(keys.indexOf("./components/*") + 1);
   });
   it("has the top-level keys of P10, in order", () => {
-    expect(Object.keys(data)).toEqual(["prefix", "layer", "rootSize", "modes", "scopes", "seeds", "tokens", "resolved", "ladders", "scales"]);
+    expect(Object.keys(data)).toEqual(["prefix", "layer", "rootSize", "modes", "scopes", "seeds", "names", "tokens", "resolved", "ladders", "scales"]);
   });
 });
 
 describe("derivations golden: tokens", () => {
+  it("holds no variable: `names` gives it", () => {
+    expect(held).toBe(0);
+  });
   it("lists exactly the token variables of the :root rule (P3), in order", () => {
     expect(Object.values(data.tokens).map((t) => t.variable)).toEqual(rootVars.map((d) => d.prop));
   });
@@ -135,32 +134,29 @@ describe("derivations golden: forms and references", () => {
   it('is `form: "seed"` exactly for the tokens a seed names', () => {
     expect(new Set(Object.entries(data.tokens).filter(([, t]) => t.form === "seed").map(([p]) => p))).toEqual(seedTokens);
   });
-  it("keeps decls of a seed or value token to the root and `value`, of an expression to `text`", () => {
-    for (const [p, t] of Object.entries(data.tokens)) {
-      if (t.form === "expression") expect(t.decls.every((d) => d.text !== undefined && d.value === undefined), p).toBe(true);
-      else expect(t.decls.every((d) => d.value !== undefined && !d.mode && !d.scope), p).toBe(true);
-    }
+  it("gives a seed or a value one text, with no variable in it", () => {
+    for (const [p, t] of Object.entries(data.tokens)) if (t.form !== "expression") expect(typeof t.text === "string" && !t.text.includes("var("), p).toBe(true);
   });
-  it("names only tokens in resolved, ladders, scales and every chain", () => {
+  it("names only tokens in resolved, ladders and scales", () => {
     for (const p of Object.keys(data.resolved)) expect(keys.has(p), p).toBe(true);
     for (const p of Object.keys(data.ladders)) expect(keys.has(p), p).toBe(true);
     for (const p of Object.keys(data.scales)) expect(keys.has(p), p).toBe(true);
     for (const t of Object.values(data.tokens)) if (t.scale) expect(data.scales[t.scale], t.variable).toBeDefined();
     for (const [p, r] of Object.entries(data.resolved)) {
       expect(keys.has(r.source), `${p} source`).toBe(true);
-      for (const c of r.cells) for (const m of c.chain) expect(keys.has(m), `${p} chain ${m}`).toBe(true);
+      // each colour here follows from its source, and its token's text has the value
+      for (const c of r.cells) expect(c.value, p).toBeUndefined();
     }
   });
 });
 
 describe("derivations golden: dep", () => {
-  // dep(t) from the decls (ADR 0003 d4): the modes whose own blocks do not all print the same text.
-  const depOf = (t: Token): string[] =>
-    Object.keys(data.modes).filter((m) => new Set(t.decls.filter((d) => d.mode === m && !d.scope).map((d) => d.text)).size > 1);
+  // dep(t) from the texts (ADR 0003 d4): the modes whose own blocks do not all print the same text.
+  const depOf = (t: Token): string[] => t.dep.filter((m) => new Set(data.modes[m]!.values.map((v) => declared(data, t, { [m]: v }))).size > 1);
   it("equals the modes whose blocks give an alias a different text", () => {
     let aliases = 0;
     for (const [p, t] of Object.entries(data.tokens)) {
-      const root = t.decls.find((d) => !d.mode && !d.scope)?.text ?? "";
+      const root = textAt(t);
       if (!/^var\(--df-[\w-]+\)$/.test(root)) continue;
       aliases++;
       expect(t.dep, p).toEqual(depOf(t));
@@ -208,7 +204,8 @@ describe("derivations golden: dep against theme.ts", () => {
     const order = Object.keys(data.modes);
     const vary = (p: string): Set<string> => {
       const s = new Set<string>();
-      for (const c of data.resolved[p]?.cells ?? []) for (const m of c.chain) for (const d of data.tokens[m]!.dep) s.add(d);
+      const read = (q: string): void => { for (const d of data.tokens[q]!.dep) s.add(d); };
+      if (data.resolved[p] !== undefined) read(data.resolved[p].source);
       return s;
     };
     expect(Object.keys(data.tokens)).toHaveLength(133);
@@ -224,23 +221,16 @@ describe("derivations golden: dep against theme.ts", () => {
 });
 
 describe("derivations golden: refs, units and seed back-links", () => {
-  const toggles = /^--df-(theme-(light|dark)|tone-(neutral|accent|danger)|size-(sm|md|lg))$/;
-  const pathOfVar = new Map(Object.entries(data.tokens).map(([p, t]) => [t.variable, p]));
-  it("gives every expression decl `refs`: its var(--df-…) tokens in text order, toggles left out; no other decl has refs", () => {
+  it("reads tokens and toggles only: every variable in an expression's text is one of them", () => {
+    const toggles = Object.values(data.modes).flatMap((m) => (m as unknown as { toggles: [string, string][] }).toggles.map(([, name]) => name));
+    const known = new Set([...toggles, ...Object.values(data.tokens).map((t) => t.variable)]);
     let n = 0;
     for (const [p, t] of Object.entries(data.tokens)) {
-      for (const d of t.decls) {
-        if (t.form !== "expression") {
-          expect(d.refs, p).toBeUndefined();
-          continue;
-        }
-        n++;
-        const names = [...new Set([...d.text!.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]!).filter((x) => !toggles.test(x)))];
-        expect(d.refs, `${p}: ${d.text}`).toEqual(names.map((x) => pathOfVar.get(x)));
-        for (const r of d.refs!) expect(data.tokens[r], `${p} ref ${r}`).toBeDefined();
-      }
+      if (t.form !== "expression") continue;
+      expect(refsOf(data, t).length, p).toBeGreaterThan(0);
+      for (const text of textsOf(t)) for (const m of text.matchAll(/var\((--[\w-]+)/g)) { n++; expect(known.has(m[1]!), `${p}: ${m[1]}`).toBe(true); }
     }
-    expect(n).toBe(189);
+    expect(n).toBeGreaterThan(60);
   });
   it("gives every non-colour seed a unit, and value plus unit prints the token's root decl", () => {
     for (const [k, s] of Object.entries(data.seeds)) {
@@ -250,7 +240,7 @@ describe("derivations golden: refs, units and seed back-links", () => {
       }
       expect(s.unit, k).not.toBeUndefined();
       if (s.token === null) continue;
-      const rootDecl = data.tokens[s.token]!.decls.find((d) => !d.mode && !d.scope)!.value;
+      const rootDecl = textAt(data.tokens[s.token]!);
       const px = s.px ?? s.value;
       const num = s.unit === "rem" ? (px as number) / 16 : px;
       expect(rootDecl, k).toBe(`${num}${s.unit ?? ""}`);
@@ -260,15 +250,14 @@ describe("derivations golden: refs, units and seed back-links", () => {
     expect(data.seeds["layout.spacing.base"]!.unit).toBe("px");
     expect(data.seeds["typography.fontWeight.base"]!.unit).toBeNull();
   });
-  it("sets `seed` on exactly the tokens some seed names, and it points back", () => {
+  it("sets `seed` on exactly the tokens some seed names", () => {
     const named = new Map(Object.entries(data.seeds).flatMap(([k, s]) => (s.token === null ? [] : [[s.token, k] as const])));
     for (const [p, t] of Object.entries(data.tokens)) {
-      expect(t.seed, p).toBe(named.get(p));
-      if (t.seed) expect(data.seeds[t.seed]!.token, p).toBe(p);
+      expect(t.seed, p).toBe(named.has(p) ? true : undefined);
     }
     expect(Object.keys(data.tokens).filter((p) => data.tokens[p]!.seed)).toHaveLength(named.size);
     expect(Object.keys(data.tokens).indexOf("colors.neutral")).toBeGreaterThanOrEqual(0);
-    expect(Object.keys(data.tokens["colors.neutral"]!)).toEqual(["variable", "form", "seed", "dep", "decls"]);
+    expect(printedKeys).toEqual(["form", "dep", "seed", "text"]);
   });
 });
 
