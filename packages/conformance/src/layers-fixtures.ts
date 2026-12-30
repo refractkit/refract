@@ -108,14 +108,15 @@ export const utilitiesTheme = {
       parts: {
         root: {
           element: "button",
-          css: { paddingLeft: "1px" },
-          states: { hover: { css: { paddingLeft: "2px" } }, pressed: { css: { paddingLeft: "3px" } }, disabled: { css: { paddingLeft: "4px" } } },
+          css: { paddingLeft: "1px", paddingRight: "1px" },
+          // the right side has no rule under the setting: a setting's class on it is read against the states alone
+          states: { hover: { css: { paddingLeft: "2px", paddingRight: "2px" } }, pressed: { css: { paddingLeft: "3px" } }, disabled: { css: { paddingLeft: "4px", paddingRight: "4px" } } },
           when: [{ if: { env: ["reduced-motion"] }, css: { paddingLeft: "5px" } }],
         },
       },
     },
   },
-  utilities: { spacing: { include: { properties: ["paddingLeft"] }, states: ["hover", "pressed", "disabled"], env: ["reduced-motion"] } },
+  utilities: { spacing: { include: { properties: ["paddingLeft", "paddingRight"] }, states: ["hover", "pressed", "disabled"], env: ["reduced-motion"] } },
 };
 
 export async function layersFixtures(): Promise<LayersFixture[]> {

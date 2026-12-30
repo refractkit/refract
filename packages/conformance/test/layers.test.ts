@@ -348,6 +348,7 @@ describe("utility classes on a part", () => {
   it("expects the class in its own band and lower, the part's value in a later band, and a setting's class above every band", async () => {
     const { seen } = await read();
     const of = (utility: string, states: string[] = [], env?: string): string | undefined => seen.find((x) => x.context["utility"] === utility && JSON.stringify(x.context["states"] ?? []) === JSON.stringify(states) && x.context["env"] === env)?.props["paddingLeft"];
+    const right = (utility: string, states: string[] = [], env?: string): string | undefined => seen.find((x) => x.context["utility"] === utility && JSON.stringify(x.context["states"] ?? []) === JSON.stringify(states) && x.context["env"] === env)?.props["paddingRight"];
     expect(of("df-pl-u")).toBe("10px");
     expect(of("df-pl-u", ["hover"])).toBe("2px");
     expect(of("df-pl-u", ["disabled"])).toBe("4px");
@@ -358,7 +359,59 @@ describe("utility classes on a part", () => {
     expect(of("df-pressed:pl-u", ["pressed", "disabled"])).toBe("4px");
     expect(of("df-disabled:pl-u", ["disabled"])).toBe("10px");
     expect(of("df-reduced-motion:pl-u", [], "reduced-motion")).toBe("10px");
-    expect(of("df-reduced-motion:pl-u", ["disabled"], "reduced-motion")).toBe("10px");
+    // the setting's class on a property no setting rule sets: it wins over the hover and disabled rules themselves
+    expect(right("df-reduced-motion:pr-u", ["hover"], "reduced-motion")).toBe("10px");
+    expect(right("df-reduced-motion:pr-u", ["disabled"], "reduced-motion")).toBe("10px");
+  });
+  const button = (part: Record<string, unknown>, utilities: unknown, spacing: Record<string, number> = { u: 10 }): Record<string, unknown> => ({ format: 2, layout: { spacing }, components: { b: { parts: { root: part } } }, utilities });
+  const left = { spacing: { include: { properties: ["paddingLeft"] }, states: ["hover"] } };
+  const run = async (theme: Record<string, unknown>, more: { runner?: LayersRunner; adapter?: typeof css; instance?: Record<string, unknown>; islands?: LayersFixture["islands"] } = {}) => {
+    const seen: Record<string, any>[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const r = await layersConformance({ adapter: more.adapter ?? css, ...(more.instance && { instance: more.instance }), fixtures: [{ name: "t", theme, ...(more.islands && { islands: more.islands }) }], run: async (page) => { seen.push(...page.probes.map((p) => ({ ...p.context, scope: p.scope }))); return (more.runner ?? agree)(page); } });
+    return { r, classes: seen.filter((x) => x["utility"] !== undefined) };
+  };
+  it("a wrong reading of a class says which rule wins, with the class's band and layer and the part's rule", async () => {
+    const wrong: LayersRunner = async (page) => (await agree(page)).map((o) => ({ ...o, got: "77px" }));
+    const { r } = await run(utilitiesTheme, { runner: wrong });
+    const lines = layerLines(r);
+    const of = (utility: string, states: string): string => lines.find((l) => l.includes(`${states}"utility":"${utility}"} paddingLeft`))!;
+    expect(of("df-pl-u", '{"states":["hover"],')).toBe('t b.root {"states":["hover"],"utility":"df-pl-u"} paddingLeft: the engine computes 77px, expected 2px (computes 2px): class df-pl-u (base band, refract.base.utilities) must lose to components.b.parts.root.states.hover (interactive band); see "Utility classes" in the README of @refractkit/conformance');
+    expect(of("df-hover:pl-u", '{"states":["hover"],')).toContain("class df-hover:pl-u (interactive band, refract.interactive.utilities) must beat components.b.parts.root.states.hover (interactive band)");
+    expect(of("df-reduced-motion:pl-u", "")).toContain("class df-reduced-motion:pl-u (a visitor's setting, above every band, refract.env.utilities) must beat ");
+    expect(lines.filter((l) => l.includes('"utility"') && l.includes("the model says"))).toEqual([]);
+  });
+  it("counts a part no class shares a property with", async () => {
+    const { r, classes } = await run(button({ css: { paddingLeft: "1px" } }, { spacing: { include: { properties: ["padding"] } } }));
+    expect(classes).toEqual([]);
+    expect(r.skipped).toContain("1 x a part no utility class shares a property with: no class is read on it");
+  });
+  it("takes a class whose value the part does not set for that property, else counts why none is read", async () => {
+    const part = { css: { paddingLeft: "1px" }, states: { hover: { css: { paddingLeft: "2px" } } } };
+    const other = await run(button(part, left, { a: 2, b: 12 }));
+    expect([...new Set(other.classes.map((x) => x["utility"]))].sort()).toEqual(["df-hover:pl-b", "df-pl-b"]);
+    const none = await run(button(part, left, { a: 2 }));
+    expect(none.classes).toEqual([]);
+    expect(none.r.skipped).toContain("2 x a utility class whose every candidate value the part also sets for that property: it would read the same in any layer");
+  });
+  it("says once why no class is read where utilities are off", async () => {
+    const two = [{ name: "t", theme: utilitiesTheme }, { name: "u", theme: utilitiesTheme }];
+    const skipped = await layersConformance({ adapter: css, instance: { skip: ["utilities"] }, fixtures: two, run: agree });
+    expect(skipped.skipped.filter((x) => /utility/.test(x))).toEqual(["utility classes are not read: the instance skips utilities"]);
+    const off = await run(utilitiesTheme, { adapter: { ...css, capabilities: { ...css.capabilities, utilities: false } } as typeof css });
+    expect(off.classes).toEqual([]);
+    expect(off.r.skipped).toContain("utility classes are not read: the adapter states capabilities.utilities: false");
+  });
+  it("reads the root's classes inside an island, and says that a class only the island's theme has is not read", async () => {
+    const theme = button({ css: { paddingLeft: "1px" } }, left, { u: 10 });
+    const inherited = await run(theme, { islands: [{ name: "x", theme: { format: 2, extends: theme, layout: { spacing: { u: 11 } } } }] });
+    expect(inherited.classes.some((x) => x["scope"] === "x")).toBe(true);
+    // the island's theme lists another token: its class is in no sheet of the page
+    const only = (token: string) => ({ spacing: { include: { properties: ["paddingLeft"], tokens: [`layout.spacing.${token}`] } } });
+    const parent = button({ css: { paddingLeft: "1px" } }, only("u"), { u: 10, w: 30 });
+    const own = await run(parent, { islands: [{ name: "x", theme: { format: 2, extends: parent, utilities: only("w") } }] });
+    expect(layerLines(own.r)).toEqual([]);
+    expect(own.r.skipped).toContain("a utility class only an island's theme has: not read (the island's file prints no utility classes)");
+    expect(own.classes.every((x) => x["utility"].endsWith("pl-u"))).toBe(true);
   });
   it("reads no utility class where the instance skips them", async () => {
     const { seen } = await read({ skip: ["utilities"] });

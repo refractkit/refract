@@ -118,8 +118,6 @@ For an adapter that prints CSS (`capabilities.cascade: "layers"`; any other valu
 
 What is read, per kind. The oracle is the model's query (`resolve()` of `@refractkit/core/query`), never your adapter's print. Every part is read inside its root and `requires` ancestors, and each island scope against the child as its own root.
 
-In a theme with utilities a part is also read with one utility class on it, one per condition made of states or a visitor's setting: the class wins over the part in its own band and lower (`refract.<band>.utilities`), loses to the part in a later band, and a class under `reduced-motion:`, `forced-colors:` or `more-contrast:` (`refract.env.utilities`) wins over all of them. An adapter with `capabilities.utilities: false`, or an instance that skips `utilities`, is not read with any.
-
 | Kind | What a probe is | Set through |
 | --- | --- | --- |
 | Defaults, axes, states | the defaults, each axis value, each state, an axis with a state, two states (and a native `disabled`) | the markup; hover, a pressed mouse and focus by the runner |
@@ -138,3 +136,13 @@ Pages render at 1280 px wide unless `viewportWidth` is set (`DEFAULT_WIDTH`, exp
 `run` is the browser half: it renders the page under `page.emulate`, reaches each probe's states (hover, a pressed mouse, focus) and evaluates `readProbeInPage` (exported; it holds what runs in the page), so it only drives a browser. `@refractkit/conformance/playwright` exports `layersRunner(engine)` for Chromium, Firefox and WebKit; `playwright-core` is an optional peer, used only by that subpath. A state a runner cannot reach fails the run.
 
 A fixture is `{ name, theme, islands?, parts?, known? }`. `known` lists divergences your record states, each `{ scope?, part, context, property, got, why }` with the observed value pinned: a failure that equals one is reported in `report.known`; one that stops happening, or computes another value, fails. The report is `{ failures, known, counts, skipped }`; `skipped` says what was not compared and why: a direction (`dir`) and the other `env` names (not emulated), a global element rule under a condition and a structural rule under `at` (only plain globals and parts are read), a `has` that a nested instance also matches, a `within` read with `has` (not modelled), properties the model does not set but the adapter prints (undeclared), values with no CSS spelling (named by property), inherited values are read.
+
+### Utility classes
+
+In a theme with `utilities` a part is also read with one utility class on it. A printer must put each class in its band's layer, `refract.<band>.utilities`, and a class under `reduced-motion:`, `forced-colors:` or `more-contrast:` in `refract.env.utilities`. So a class wins over the part's rules of its own band and lower, loses to the part's rules of a later band, and a setting's class wins over all of them. A failure names the class, its band and layer, and the rule of the part it must beat or lose to.
+
+- One class is read per condition made of states or a visitor's setting; where the part has rules under a setting, a second one on a property none of them sets. A class under another condition (a width, a container, a mode, `data-`) is counted as skipped.
+- The class is one whose property the part sets, with a value the part does not spell for it, so a wrong layer shows. A part with no such class is counted as skipped.
+- Inside an island the root's classes are read. A class only the island's theme has is not: an island's file prints no utility classes.
+- An adapter with `capabilities.utilities: false`, or an instance that skips `utilities`, is not read with any, and the report says so.
+- **The order among utility classes is not read.** Each probe has one class, so a printer that puts `lg:` before `md:`, or `px-` before `p-`, inside the right layer passes. To check it, print the classes in the order of the model's utility rules (`Rule.order` of the rules with `owner.kind: "utility"`, a later one wins), and compare the order of the classes in each of your layers with it.

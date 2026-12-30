@@ -167,6 +167,24 @@ const SETTINGS: Record<string, Emulate> = { "reduced-motion": { reducedMotion: "
 const BANDS = ["base", "interactive", "selected", "invalid-disabled"];
 /** Where a rule's layer stands: its band, and a visitor's setting above every band. */
 const rankOf = (r: { band: string }, condition: Rule["condition"]): number => (isA11yEnv(condition) ? BANDS.length : BANDS.indexOf(r.band));
+/** Whether two spellings are one computed value: a `rem` is 16px on these pages, and a colour may be written two ways. */
+function sameValue(a: string, b: string): boolean {
+  const px16 = (x: string): string => x.replace(/(-?\d*\.?\d+)rem\b/g, (_m, n: string) => `${Number(n) * 16}px`).replace(/^0px$/, "0");
+  if (px16(a) === px16(b)) return true;
+  try { return colourDiffers(new Color(a), b) === undefined; } catch { return false; }
+}
+/** Every literal an expression of a part or a utility can spell: a literal, or a token in each mode value and at each breakpoint. What cannot be spelled is left out. */
+function spellings(model: ThemeModel, core: Core, expr: Expr, property: string): string[] {
+  const of = (v: unknown): string[] => { const lit = v === undefined ? undefined : spellOf(core, v, property); return lit === undefined ? [] : [lit]; };
+  if (expr.kind === "literal") return of(expr.value);
+  if (expr.kind !== "ref") return [];
+  const modes: Record<string, string | boolean>[] = [{}, ...Object.entries(model.context.modes).flatMap(([m, info]): Record<string, string | boolean>[] => (info.kind === "values" ? [...info.values].map((v) => ({ [m]: String(v) })) : [{ [m]: true }]))];
+  const widths = [DEFAULT_WIDTH, 1, ...model.context.breakpoints.map((b) => b.px)];
+  return [...new Set(modes.flatMap((m) => widths.flatMap((width) => of(valueAt(model, expr.path, m, { width })))))];
+}
+/** A rule's band as a failure names it. */
+const bandName = (band: string, condition: Rule["condition"]): string => (isA11yEnv(condition) ? "a visitor's setting, above every band" : `${band} band`);
+
 /** The utility's states and setting, when its condition is only those; undefined for a condition the pages do not set up. */
 function utilityNeeds(condition: Rule["condition"]): { states: readonly string[]; setting?: string } | undefined {
   const { state, env, ...rest } = condition;
@@ -258,7 +276,7 @@ type Counts = (why: string, n?: number) => void;
 
 const keyOf = (e: Emulate | undefined): string => JSON.stringify(e ?? {});
 
-interface Ctx { fixture: LayersFixture; report: LayersReport; ids: { n: number }; groups: Map<string, Group>; skip: Counts }
+interface Ctx { fixture: LayersFixture; report: LayersReport; ids: { n: number }; groups: Map<string, Group>; skip: Counts; /** Per utility probe and property: which rule should win and why, for a failure's message. */ whys: Map<string, Record<string, string>> }
 const groupOf = (c: Ctx, e: Emulate | undefined): Group => {
   const k = keyOf(e);
   if (!c.groups.has(k)) c.groups.set(k, { emulate: e ?? {}, markup: [], probes: [] });
@@ -266,7 +284,7 @@ const groupOf = (c: Ctx, e: Emulate | undefined): Group => {
 };
 
 /** The probes of one built theme: markup and expected values, grouped by emulation. `scope` wraps every probe in an island's attributes; `truth` is the build the oracle reads (the island's own for an island). */
-function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | undefined, truth: Built, utilities: boolean): void {
+function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | undefined, truth: Built, utilities: boolean, rootClasses?: ReadonlySet<string>): void {
   const { model, core, prefix } = truth;
   const { fixture, report, skip } = c;
   const whenOf = new Map(core.values(model).map((e) => [e.path, e.when] as const));
@@ -403,14 +421,32 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
         else if (e === "forced-colors") add({ emulate: { forcedColors: "active" }, env: e });
         else skip(`env ${e}: not emulated`);
       }
-      // utility classes: of each condition, the first class whose properties the part sets (else there is nothing to compare it with)
-      const written = new Set(entries(model, qualified).flatMap((e) => Object.keys(e.style)));
-      const chosen = new Map<string, Rule>();
-      for (const r of utilities ? model.rules : []) {
-        if (r.owner.kind !== "utility" || r.declarations.length === 0 || !r.declarations.every((d) => written.has(d.property))) continue;
-        const key = JSON.stringify(r.condition);
-        if (!chosen.has(key)) chosen.set(key, r);
+      // utility classes: of each condition, the first class whose properties the part sets (else there is nothing to compare it with) and whose value no rule of the part spells (else the probe passes in any layer);
+      // where the part has rules under a visitor's setting, a second one with a property none of them sets, so a class under a setting is also read against the states alone
+      const classes = utilities ? model.rules.filter((r) => r.owner.kind === "utility" && r.declarations.length > 0 && (rootClasses === undefined || rootClasses.has(r.owner.name!))) : [];
+      const own_entries = classes.length === 0 ? [] : entries(model, qualified);
+      const written = new Map<string, string[]>();
+      const bySetting = new Set<string>();
+      for (const e of own_entries) {
+        const put = (property: string, x: Expr): void => {
+          written.set(property, [...(written.get(property) ?? []), ...spellings(model, core, x, property)]);
+          if (isA11yEnv(e.when)) bySetting.add(property);
+        };
+        for (const [property, x] of Object.entries(e.style)) put(property, x);
+        for (const d of e.declarations) if ("varying" in d) for (const vc of d.varying.cells) if ("value" in vc) put(d.property, vc.value as Expr);
       }
+      const shared = classes.filter((r) => r.declarations.every((d) => written.has(d.property)));
+      if (classes.length > 0 && shared.length === 0) skip("a part no utility class shares a property with: no class is read on it");
+      const chosen = new Map<string, Rule>(), alike = new Set<string>();
+      for (const r of shared) {
+        const key = JSON.stringify([r.condition, r.declarations.every((d) => bySetting.has(d.property))]);
+        if (chosen.has(key)) continue;
+        const differs = r.declarations.every((d) => spellings(model, core, d.value, d.property).every((v) => !written.get(d.property)!.some((w) => sameValue(v, w))));
+        if (differs) chosen.set(key, r);
+        else alike.add(key);
+      }
+      const unread = [...alike].filter((k) => !chosen.has(k)).length;
+      if (unread > 0) skip("a utility class whose every candidate value the part also sets for that property: it would read the same in any layer", unread);
       for (const u of chosen.values()) {
         const needs = utilityNeeds(u.condition);
         if (needs === undefined) { skip("a utility class under a condition other than states or a visitor's setting: not read"); continue; }
@@ -641,13 +677,18 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
         try { resolved = resolve(model, qualified, ctx); } catch (e) { report.failures.push({ fixture: fixture.name, ...(scope && { scope: scope.name }), part: qualified, context, probe: label, message: `the model query threw: ${(e as Error).message}` }); continue; }
         const eff = { ...Object.fromEntries(modes.map((m) => [m.name, modeValue(m.name, m.default)])), ...modesIn } as Record<string, string | boolean>;
         const props: Record<string, string> = {}, kinds: Record<string, string> = {};
+        const whys: Record<string, string> = {};
         // a utility class: only its properties; its value where its layer is not below the layer of the part's winner (an inherited value is below any class)
         if (cell.utility !== undefined) {
           const u = cell.utility, list = entries(model, qualified), rank = rankOf(u, u.condition);
           resolved = u.declarations.flatMap((d) => {
             const winner = resolved.find((r) => r.property === d.property);
             const entry = winner === undefined || winner.inherited ? undefined : list.find((e) => e.source === winner.source);
-            if (entry !== undefined && rankOf(entry, entry.when) > rank) return [winner!];
+            const loses = entry !== undefined && rankOf(entry, entry.when) > rank;
+            const against = entry === undefined ? "what the element has without a rule of the part" : `${entry.source} (${bandName(entry.band, entry.when)})`;
+            const layer = isA11yEnv(u.condition) ? "refract.env.utilities" : `refract.${u.band}.utilities`;
+            (whys[d.property] = `class ${u.owner.name} (${bandName(u.band, u.condition)}, ${layer}) must ${loses ? "lose to" : "beat"} ${against}; see "Utility classes" in the README of @refractkit/conformance`);
+            if (loses) return [winner!];
             const value = d.value.kind === "literal" ? d.value.value : d.value.kind === "ref" ? valueAt(model, d.value.path, eff, { width: ctx.width ?? DEFAULT_WIDTH }) : undefined;
             if (value === undefined) { skip(`a utility value that is neither a literal nor a token (${d.property})`); return []; }
             return [{ property: d.property, value, source: u.source }];
@@ -678,6 +719,7 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
         }
         if (Object.keys(props).length === 0) { skip("a context with no spellable winner"); continue; }
         const g = groupOf(c, cell.emulate);
+        if (cell.utility !== undefined) c.whys.set(id, whys);
         g.markup.push(html);
         g.probes.push({ id, label, part: qualified, ...(scope && { scope: scope.name }), context, props, kinds, ...(Object.keys(via).length > 0 && { via }), ...(interact.length > 0 && { interact }), ...(sized.length > 0 && { sized }) });
       }
@@ -747,8 +789,11 @@ export async function layersConformance({ adapter, instance = {}, fixtures, run,
       report.failures.push({ fixture: fx.name, part: "-", context: {}, probe: "-", message: `the build failed: ${main.errors.join("; ") || "the adapter printed nothing"}` });
       continue;
     }
-    const c: Ctx = { fixture: fx, report, ids: { n: 0 }, groups: new Map(), skip };
+    const c: Ctx = { fixture: fx, report, ids: { n: 0 }, groups: new Map(), skip, whys: new Map() };
     const utilities = adapter.capabilities.utilities !== false && !(instance["skip"] as readonly string[] | undefined)?.includes("utilities");
+    // said once per run, not per part: a report with no utility probe says why
+    if (!utilities && main.model.rules.some((r) => r.owner.kind === "utility")) report.counts[`skipped:utility classes are not read: ${adapter.capabilities.utilities === false ? "the adapter states capabilities.utilities: false" : "the instance skips utilities"}`] ??= 0;
+    const rootClasses = new Set(main.model.rules.flatMap((r) => (r.owner.kind === "utility" ? [r.owner.name!] : [])));
     probesOf(c, main, undefined, main, utilities);
     globalsOf(c, main);
     for (const isl of fx.islands ?? []) {
@@ -756,7 +801,9 @@ export async function layersConformance({ adapter, instance = {}, fixtures, run,
       if (attrs === undefined) { report.failures.push({ fixture: fx.name, part: "-", scope: isl.name, context: {}, probe: `island ${isl.name}`, message: "the manifest lists no such scope" }); continue; }
       const own = await buildOne(reports.adapter, instance, isl.theme, prefix);
       if (own.errors.length > 0 || own.model === undefined) { report.failures.push({ fixture: fx.name, part: "-", scope: isl.name, context: {}, probe: `island ${isl.name}`, message: `the child alone did not build: ${own.errors.join("; ")}` }); continue; }
-      probesOf(c, main, { name: isl.name, attrs: Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(" ") }, own, utilities);
+      probesOf(c, main, { name: isl.name, attrs: Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(" ") }, own, utilities, rootClasses);
+      // an island's file prints no class of its own: one only its theme has is in no sheet of this page
+      if (utilities && own.model.rules.some((r) => r.owner.kind === "utility" && !rootClasses.has(r.owner.name!))) report.counts["skipped:a utility class only an island's theme has: not read (the island's file prints no utility classes)"] ??= 0;
     }
     const before = report.failures.length;
     for (const whole of c.groups.values()) {
@@ -785,7 +832,9 @@ export async function layersConformance({ adapter, instance = {}, fixtures, run,
             if (colour) {
               try { why = colourDiffers(new Color(o.want), o.got); } catch { why = o.got === o.want ? undefined : `cannot read the colours ${o.got} and ${o.want}`; }
             } else if (o.got !== o.want) why = `differs`;
-            if (why !== undefined) fail(prop, o.got, `the engine computes ${o.got}, the model says ${p.props[prop]} (computes ${o.want})${colour ? ` (${why})` : ""}`);
+            const rule = c.whys.get(p.id)?.[prop];
+            const expected = rule === undefined ? `the model says ${p.props[prop]}` : `expected ${p.props[prop]}`;
+            if (why !== undefined) fail(prop, o.got, `the engine computes ${o.got}, ${expected} (computes ${o.want})${colour ? ` (${why})` : ""}${rule === undefined ? "" : `: ${rule}`}`);
           }
         }
       }

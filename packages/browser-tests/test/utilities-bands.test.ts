@@ -22,8 +22,8 @@ const theme = {
       parts: {
         root: {
           element: "button",
-          css: { paddingLeft: "1px", backgroundColor: { ref: "colors.paint" } },
-          states: { hover: { css: { paddingLeft: "2px" } }, active: { css: { paddingLeft: "7px" } }, pressed: { css: { paddingLeft: "3px" } }, invalid: { css: { paddingLeft: "6px" } }, disabled: { css: { paddingLeft: "4px" } } },
+          css: { paddingLeft: "1px", paddingRight: "1px", backgroundColor: { ref: "colors.paint" } },
+          states: { hover: { css: { paddingLeft: "2px", paddingRight: "2px" } }, active: { css: { paddingLeft: "7px" } }, pressed: { css: { paddingLeft: "3px" } }, invalid: { css: { paddingLeft: "6px" } }, disabled: { css: { paddingLeft: "4px", paddingRight: "4px" } } },
           when: [{ if: { env: ["reduced-motion"] }, css: { paddingLeft: "5px" } }],
         },
       },
@@ -31,8 +31,8 @@ const theme = {
   },
   utilities: {
     spacing: {
-      include: { properties: ["padding", "paddingInline", "paddingLeft"] },
-      states: ["hover", "active", "pressed", "invalid", "disabled", "data-state=open", "aria-busy", "group-hover", "group-data-state=open"],
+      include: { properties: ["padding", "paddingInline", "paddingLeft", "paddingRight"] },
+      states: ["hover", "active", "pressed", "invalid", "disabled", "data-state=open", "aria-busy", "group-hover", "group-data-state=open", "group-aria-busy", "focusVisible"],
       at: ["md", "lg"],
       containers: ["card/md", "card/lg", "side/md"],
       env: ["rtl", "ltr", "print", "reduced-motion", "forced-colors", "more-contrast"],
@@ -60,6 +60,8 @@ interface Situation {
   around?: readonly string[];
   /** Containers around the subject, each 700px wide, so every size holds. */
   containers?: readonly ("card" | "side")[];
+  /** Focused as from the keyboard. */
+  focus?: boolean;
   hover?: boolean;
   active?: boolean;
   width?: number;
@@ -70,7 +72,9 @@ interface Case {
   /** The utility classes, without the prefix. */
   classes: readonly string[];
   at?: Situation;
-  /** `paddingLeft` in px, or a reference colour by name (`REFS`): then the property read is `backgroundColor`. */
+  /** The property a number is read from; `paddingLeft` when unset. */
+  property?: "paddingRight";
+  /** `paddingLeft` (or `property`) in px, or a reference colour by name (`REFS`): then the property read is `backgroundColor`. */
   want: number | "ink" | "paint" | "paint-dark";
   /** The part without any class, in the same situation: the value the classes are up against. */
   part?: number | "ink" | "paint" | "paint-dark";
@@ -81,6 +85,7 @@ interface Case {
 const open = '"open"';
 const DARK = ['data-df-theme="dark"'];
 const c = (name: string, classes: string, want: Case["want"], at?: Situation, part?: Case["part"], off?: string): Case => ({ name, classes: classes.split(" "), want, ...(at && { at }), ...(part !== undefined && { part }), ...(off && { off: off.split(" ") }) });
+const right = (k: Case): Case => ({ ...k, property: "paddingRight" });
 const rm = { reducedMotion: "reduce" } as const, fc = { forcedColors: "active" } as const, mc = { contrast: "more" } as const;
 const disabled = "disabled", pressed = 'aria-pressed="true"', invalid = 'aria-invalid="true"', busy = 'aria-busy="true"', state = `data-state=${open}`;
 const size = (v: string): string => `data-df-size="${v}"`, compact = 'data-df-density="compact"';
@@ -103,8 +108,9 @@ export const CASES: readonly Case[] = [
   c("invalid-disabled: invalid: beats the part's invalid", "invalid:pl-u10", 10, { attrs: invalid }, 6),
   c("invalid-disabled: disabled: loses to the part's env rule", "disabled:pl-u10", 5, { attrs: disabled, media: rm }, 5),
   c("env: reduced-motion: beats the part's env rule", "reduced-motion:pl-u10", 10, { media: rm }, 5),
-  c("env: reduced-motion: beats the part's hover", "reduced-motion:pl-u10", 10, { media: rm, hover: true }, 5),
-  c("env: reduced-motion: beats the part's disabled", "reduced-motion:pl-u10", 10, { media: rm, attrs: disabled }, 5),
+  // the right side has no env rule, so the class is up against the state's rule itself
+  right(c("env: reduced-motion: beats the part's hover", "reduced-motion:pr-u10", 10, { media: rm, hover: true }, 2)),
+  right(c("env: reduced-motion: beats the part's disabled", "reduced-motion:pr-u10", 10, { media: rm, attrs: disabled }, 4)),
   // ---- utilities with each other: shorthand, prefix beside a plain class
   c("same condition: px after p", "p-u10 px-u11", 11, {}, 1),
   c("same condition: pl after p", "p-u11 pl-u10", 10, {}, 1),
@@ -152,6 +158,15 @@ export const CASES: readonly Case[] = [
   c("group-data- after data-", "data-state=open:pl-u11 group-data-state=open:pl-u10", 10, { around: [`data-df-group ${state}`], attrs: state }, 1),
   c("group-data- after aria-", "aria-busy:pl-u11 group-data-state=open:pl-u10", 10, { around: [`data-df-group ${state}`], attrs: busy }, 1),
   c("group-data- before hover:", "group-data-state=open:pl-u11 hover:pl-u10", 10, { around: [`data-df-group ${state}`], hover: true }, 2),
+  c("group-aria- after aria-", "aria-busy:pl-u11 group-aria-busy:pl-u10", 10, { around: [`data-df-group ${busy}`], attrs: busy }, 1),
+  c("group-aria- before a state", "group-aria-busy:pl-u11 hover:pl-u10", 10, { around: [`data-df-group ${busy}`], hover: true }, 2),
+  // ---- focus-visible among the states
+  c("focus-visible: beats the part's base rule", "focus-visible:pl-u10", 10, { focus: true }, 1),
+  c("state order: focus-visible: after hover:", "hover:pl-u11 focus-visible:pl-u10", 10, { focus: true, hover: true }, 2),
+  c("state order: active: after focus-visible:", "focus-visible:pl-u11 active:pl-u10", 10, { focus: true, active: true }, 7),
+  // ---- print against a direction and a container
+  c("ltr: after print:", "print:pl-u11 ltr:pl-u10", 10, { media: { media: "print" } }, 1),
+  c("container against print:", "print:pl-u11 @card/md:pl-u10", 10, { media: { media: "print" }, containers: ["card"] }, 1),
   // ---- a mode prefix on a part with a dark value
   c("light: the part's own colour, dark: does not hold", "dark:bg-ink", "paint", {}, "paint", "dark:bg-ink"),
   c("dark attribute: dark: beats the part's dark value", "dark:bg-ink", "ink", { around: DARK }, "paint-dark"),
@@ -162,13 +177,13 @@ export const CASES: readonly Case[] = [
 const PREFIX = "df-";
 const html = (value: string): string => value.replace(/&/g, "&amp;");
 function markup(s: Sheet, at: Situation, tag: string, classes: string): string {
-  const inner = `<${tag} class="${html(classes)}" ${at.attrs ?? ""} data-subject>x</${tag}>`;
+  const inner = `<${tag} class="${html(classes)}" ${at.attrs ?? ""}${at.focus && tag === "div" ? ' tabindex="0"' : ""} data-subject>x</${tag}>`;
   const held = (at.containers ?? []).reduceRight((body, n) => `<div class="${s.anchors[n]!}" style="width:700px">${body}</div>`, inner);
   return (at.around ?? []).reduceRight((body, attrs) => `<div ${attrs}>${body}</div>`, held);
 }
 
 /** Reads the subject of `body` under the situation's browser settings and pointer; `undefined` when the engine does not take an emulation. */
-async function read(page: Page, s: Sheet, at: Situation, body: string, property: "paddingLeft" | "backgroundColor"): Promise<string | undefined> {
+async function read(page: Page, s: Sheet, at: Situation, body: string, property: "paddingLeft" | "paddingRight" | "backgroundColor"): Promise<string | undefined> {
   const m = at.media ?? {};
   await page.mouse.up();
   await page.mouse.move(0, 0);
@@ -178,11 +193,21 @@ async function read(page: Page, s: Sheet, at: Situation, body: string, property:
   const asked = [...(m.media ? [m.media] : []), ...(m.reducedMotion ? ["(prefers-reduced-motion: reduce)"] : []), ...(m.forcedColors ? ["(forced-colors: active)"] : []), ...(m.contrast ? ["(prefers-contrast: more)"] : []), ...(m.colorScheme ? ["(prefers-color-scheme: dark)"] : [])];
   if (!(await page.evaluate((qs) => qs.every((q) => matchMedia(q).matches), asked))) return undefined;
   const subject = page.locator("[data-subject]");
+  // focus as from the keyboard, before the pointer; an engine where a press takes focus-visible away (WebKit) is focused again after it
+  const focus = async (): Promise<void> => {
+    if (!at.focus || (await subject.evaluate((el) => el.matches(":focus-visible")))) return;
+    await page.keyboard.press("Shift");
+    await subject.evaluate((el) => { (el as HTMLElement).blur(); (el as HTMLElement).focus({ focusVisible: true } as FocusOptions); });
+  };
+  await focus();
   if (at.hover || at.active) {
     await subject.hover();
     if (at.active) await page.mouse.down();
     expect(await subject.evaluate((el, q) => el.matches(q), at.active ? ":hover:active" : ":hover")).toBe(true);
   }
+  await focus();
+  if (at.focus) expect(await subject.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+  if (at.hover || at.active) expect(await subject.evaluate((el, q) => el.matches(q), at.active ? ":hover:active" : ":hover")).toBe(true);
   return subject.evaluate((el, p) => getComputedStyle(el)[p], property);
 }
 
@@ -198,7 +223,7 @@ async function run(engine: Engine, s: Sheet, sheet: string, cases: readonly Case
     const rows: Row[] = [], wrong: string[] = [];
     for (const k of cases) {
       const at = k.at ?? {};
-      const property = typeof k.want === "number" ? "paddingLeft" : "backgroundColor";
+      const property = typeof k.want === "number" ? (k.property ?? "paddingLeft") : "backgroundColor";
       const names = k.classes.map((x) => PREFIX + x);
       const got = new Set<string>();
       let skipped = false;
@@ -207,13 +232,13 @@ async function run(engine: Engine, s: Sheet, sheet: string, cases: readonly Case
         const is = await read(page, s, at, body, property);
         if (is === undefined) { skipped = true; return; }
         if (what === "case") got.add(is);
-        if (is !== want) wrong.push(`${k.name} [${what}]: ${property} is ${is}, expected ${want}\n  markup: ${body}\n  settings: ${JSON.stringify({ width: at.width, media: at.media, hover: at.hover, active: at.active })}`);
+        if (is !== want) wrong.push(`${k.name} [${what}]: ${property} is ${is}, expected ${want}\n  markup: ${body}\n  settings: ${JSON.stringify({ width: at.width, media: at.media, focus: at.focus, hover: at.hover, active: at.active })}`);
       };
       for (const order of [names, [...names].reverse()]) await check("case", "button", [s.partClass, ...order].join(" "), value(k.want));
       // each class alone on a plain element holds in this situation (a class that loses is not one that never applied)
       for (const [i, n] of names.entries()) {
         const own = /-u(\d+)$/.exec(n);
-        const nothing = property === "paddingLeft" ? "0px" : "rgba(0, 0, 0, 0)";
+        const nothing = property !== "backgroundColor" ? "0px" : "rgba(0, 0, 0, 0)";
         await check(`${n} alone`, "div", n, k.off?.includes(k.classes[i]!) ? nothing : own ? `${own[1]}px` : refs["ink"]!);
       }
       if (k.part !== undefined) await check("part alone", "button", s.partClass, value(k.part));
@@ -225,12 +250,15 @@ async function run(engine: Engine, s: Sheet, sheet: string, cases: readonly Case
 
 const results = new Map<Engine, Row[]>();
 // Firefox hangs on the machine this is worked on: `REFRACT_ENGINES=chromium,webkit` leaves it out there
-const engines = ENGINES.filter((e) => process.env["REFRACT_ENGINES"]?.split(",").includes(e) ?? true);
+const asked = process.env["REFRACT_ENGINES"]?.split(",");
+const unknown = asked?.filter((e) => !(ENGINES as readonly string[]).includes(e)) ?? [];
+if (unknown.length > 0 || asked?.length === 0) throw new Error(`REFRACT_ENGINES names ${unknown.join(", ")}: use ${ENGINES.join(", ")}`);
+const engines = ENGINES.filter((e) => asked?.includes(e) ?? true);
 
 afterAll(() => {
   if (!process.env["REFRACT_TABLE"]) return;
   const first = results.values().next().value ?? [];
-  console.log([`case | expected | ${ENGINES.join(" | ")}`, ...first.map((r, i) => `${r.name} | ${r.want} | ${ENGINES.map((e) => results.get(e)?.[i]?.got ?? "not run").join(" | ")}`)].join("\n"));
+  process.stdout.write([`case | expected | ${ENGINES.join(" | ")}`, ...first.map((r, i) => `${r.name} | ${r.want} | ${ENGINES.map((e) => results.get(e)?.[i]?.got ?? "not run").join(" | ")}`)].join("\n") + "\n");
 });
 
 describe("utilities and parts interleave by state band", () => {
@@ -246,6 +274,8 @@ describe("utilities and parts interleave by state band", () => {
       const { rows, wrong } = await run(engine, s, s.css, CASES);
       results.set(engine, rows);
       expect(wrong.join("\n")).toBe("");
+      // a setting the engine does not emulate leaves a case unread: none does today, so a new one is a failure and not a quiet gap
+      expect(rows.filter((x) => x.got === "not run").map((x) => x.name)).toEqual([]);
     });
 
     it("a utility moved to another layer is caught", async () => {
