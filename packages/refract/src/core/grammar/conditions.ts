@@ -951,6 +951,8 @@ const bindQuery = str({
   }),
 });
 
+/** A mode named `group`: its attribute would be the mark of a utility's `group-` prefix. The text the build gives for one a table implies, too. */
+export const GROUP_MODE = { problem: '"group" is reserved: data-<prefix>-group marks an element for the group- utility prefixes (group-hover:)', fix: "name the mode for what it is (cluster, team)" };
 const modeName = name({
   reserved: [
     {
@@ -963,6 +965,7 @@ const modeName = name({
         },
       },
     },
+    { names: ["group"], why: "the mark of a group", messages: { group: GROUP_MODE } },
   ],
 });
 const valueName = name({

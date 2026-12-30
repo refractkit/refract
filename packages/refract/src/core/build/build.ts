@@ -584,7 +584,7 @@ function brandFound(s: State, b: BrandRun, found: readonly Message[]): Message[]
 }
 
 const impliedStage: StageFn = (s) => {
-  const r = impliedRegistry(s.merged as RawThemeInput, { grammar: s.grammar });
+  const r = impliedRegistry(s.merged as RawThemeInput, { grammar: s.grammar, brands: s.brands.map((b) => b.name) });
   s.implied = r.implied;
   emit(s, r.messages);
   return "ran";
@@ -621,7 +621,7 @@ const contextStage: StageFn = (s) => {
   const names = s.brands.filter((b) => b.route === "mode").map((b) => b.name);
   if (names.length > 0 && !r.messages.some((m) => m.code === "name.reserved" && m.path === `modes.${BRAND_MODE}`)) s.context = withBrandMode(s.context, names, Object.fromEntries(Object.entries(selectorsOf(s)).filter(([n, sel]) => names.includes(n) && SELECTOR.test(sel))));
   for (const b of s.brands) {
-    const implied = impliedRegistry(b.theme as RawThemeInput, { grammar: s.grammar });
+    const implied = impliedRegistry(b.theme as RawThemeInput, { grammar: s.grammar, brands: s.brands.map((x) => x.name) });
     const c = buildContext(b.theme as RawThemeInput, implied.implied, settingsContext(s.grammars.subsystems, b.theme));
     b.implied = implied.implied;
     b.context = c.context;

@@ -26,6 +26,7 @@ import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
 import { buildContext, componentContainers, STANDARD_BREAKPOINTS } from "./context.js";
 import type { BuiltContext, ImpliedRegistry } from "./context.js";
+import { BRAND_MODE } from "./brand-name.js";
 import { splitPrefixes } from "../apply.js";
 import { referencesOf } from "./refs.js";
 import type { Reference } from "./refs.js";
@@ -37,6 +38,8 @@ type Seg = string | number;
 export interface RegistryOptions {
   /** The full raw-theme grammar (`RawTheme` or `RawThemeJson`): the uses are found in it. */
   grammar: AnyNode;
+  /** The theme's brands, those of the config included: a mode value that names one is told so. */
+  brands?: readonly string[];
 }
 export interface ImpliedResult {
   implied: ImpliedRegistry;
@@ -173,6 +176,8 @@ export function impliedRegistry(raw: Raw, options: RegistryOptions): ImpliedResu
     return `write a table on a token (modes: { ${n}: { ${value}: … } }), or list every value (modes: { ${n}: [${["normal", ...stringValues(n).filter((v) => v !== "default"), value].map((v) => JSON.stringify(v)).join(", ")}] })`;
   };
 
+  /** A brand changes tokens only: what a condition or a prefix on it asks for is a token of the brand. */
+  const brandFix = (b: string | undefined): string => `give the value a token and change it in the brand (brands: { ${b === undefined || b === "true" || b === "default" ? "<name>" : /^[A-Za-z_]\w*$/.test(b) ? b : JSON.stringify(b)}: { colors: { … } } })`;
   // every mode reference that does not declare: conditions, `sets`, utilities, and a brand's tables
   const holders = (v: string): string[] => allNames.filter((n) => finalValues(n)?.includes(v) || (n === v && finalValues(n)?.includes(true)));
   for (const r of checks) {
@@ -183,13 +188,18 @@ export function impliedRegistry(raw: Raw, options: RegistryOptions): ImpliedResu
       const v = r.part!;
       // a bare value is a value of one mode, or the name of an on/off mode (`dense:`, ADR 0003 decision 3, Q437); two modes need `name=value`
       const h = holders(v);
-      if (h.length === 0) {
+      if (h.length === 0 && options.brands?.includes(v)) messages.push(msg("build.mode-value-unknown", path, `${JSON.stringify(v)} is a brand, not a value of a mode`, brandFix(v)));
+      else if (h.length === 0) {
         const near = nearest(v, allNames.flatMap(stringValues));
         messages.push(msg("build.mode-value-unknown", path, `${JSON.stringify(v)} is not a value of any mode`, near ? `did you mean ${JSON.stringify(near)}? Or declare the value in a token's modes table, or list it in a modes entry` : "declare the value in a token's modes table, or list it in a modes entry"));
       } else if (h.length > 1) messages.push(msg("build.mode-value-unknown", path, `${JSON.stringify(v)} is a value of more than one mode (${h.join(", ")})`, `write which: ${h.map((n) => `"${n}=${v}"`).join(" or ")}`));
       continue;
     }
     const values = finalValues(r.target);
+    if (values === undefined && r.target === BRAND_MODE) {
+      messages.push(msg("build.mode-unknown", path, `${what} names "${BRAND_MODE}", the mode the build makes from the theme's brands: nothing in a theme reads it`, brandFix(r.part)));
+      continue;
+    }
     if (values === undefined) {
       const near = nearest(r.target, allNames);
       const key = r.part === undefined || r.part === "true" ? "true" : r.part;

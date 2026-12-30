@@ -261,7 +261,7 @@ The key is for markup that wants a class per token, such as `p-md` in a template
 What the key will hold:
 
 - Which families it lists: `spacing`, `sizing`, `layout`, `colors`, `typography`, `radii`, `borders`, `shadows`, `filters`, `opacity`, `motion` and `interaction`. A family is `true`, or an object that limits it: `include` (a list of token paths, or `{ properties, tokens }`) and `exclude` (a list of token paths). `include.tokens` and `exclude` narrow tokens, never keywords: `bg-current` prints with `tokens: ["brand"]`. A `tokens` map keyed by a domain (`sizes`) or a slot name (`fontSize`) lists tokens of that domain only. In a [child theme](child-themes.md) a family of `null` removes the parent's.
-- Prefixes on a class: `states` (a state such as `hover`, or a library's attribute written `data-open`, `data-state=open` or `aria-busy`, and `group-` before any of them), `at` for widths, `containers` for [container](containers.md) sizes written `"card/md"`, `env` for the visitor's setting (`reduced-motion`, `forced-colors`, `more-contrast`, `print`, `rtl` or `ltr`: [Values](../reference/values.md#values-utilities-spacing-env)), and `modes`, a list of mode values (`dark`, or `theme=dark` when the value is also a breakpoint's name). A mode value that no mode has is an error, even though the key is not built.
+- Prefixes on a class: `states` (a state such as `hover`, or a library's attribute written `data-open`, `data-state=open` or `aria-busy`, and `group-` before any of them, which reads an element you mark with the attribute `data-acme-group`, not with a class `group`), `at` for widths, `containers` for [container](containers.md) sizes written `"card/md"`, `env` for the visitor's setting (`reduced-motion`, `forced-colors`, `more-contrast`, `print`, `rtl` or `ltr`: [Values](../reference/values.md#values-utilities-spacing-env)), and `modes`, a list of mode values (`dark`, or `theme=dark` when the value is also a breakpoint's name). A mode value that no mode has is an error, even though the key is not built.
 - `keep`, to print a class an app builds at run time, and `utilities.mixins`, to print a mixin as one class (not made yet).
 - `utilities: true` is the starter set: the `spacing` family, and the background, text and border colours (`bg-`, `text-`, `border-`) with `hover` and `focusVisible`. The other colour shorts (`fill-`, `outline-`, `accent-` and more) come by listing the `colors` family.
 
@@ -278,15 +278,17 @@ These two prefixes read an element around the class, for markup you write by han
 | Prefix | The class holds |
 | --- | --- |
 | `dark:` | on or below an element with `data-acme-theme="dark"`, and on or below a part whose [`sets`](modes.md) fixes that value (a `sets` under a condition only while its condition holds) |
-| `dark:`, a mode bound to the visitor's setting | also under that setting's media query, while the root element has no `data-acme-theme`: an attribute on the root always wins over the setting |
+| `dark:`, a mode bound to the visitor's setting | also under that setting's media query, while the root element has no `data-acme-theme`. An attribute on the root switches this off; one lower down does not, so on a page that is dark by the setting `dark:` holds inside a `light` section too |
 | `size=md:`, a mode with no binding | under the attribute and `sets` only |
 | `group-hover:`, `group-busy:` | below an element you mark with `data-acme-group`, while that element is in the state. `group-hover:` prints in the hover media query, as `hover:` does |
 | `group-data-state=open:`, `group-aria-sort=ascending:` | below a marked element that has the attribute |
 
 - **Any element around the class counts, not the nearest.** Inside a `light` section of a `dark` page both `dark:` and `light:` hold, and so for two marked groups, one in the other.
+- **In `apply`, `dark:` follows the nearest mode.** There it is a [switched value](#write-a-word-for-dark), not a selector: in a `light` section of a `dark` page a button with `apply: "dark:bg-brand-500"` is light, and an element with the class `acme-dark:bg-brand-500` is still dark. For a look that follows the section, use `apply`, or a token that has both values.
 - **A mode's default value needs the attribute.** `light:` holds where `data-acme-theme="light"` is written, not on a page with no attribute. Write the plain class for the default and `dark:` for the change.
 - **A colour written as a pair needs no `dark:`.** With `surface: ["#ffffff", "#0b1020"]`, `bg-surface` is already light and dark. `dark:` is for a value the token does not change by itself, such as `dark:bg-brand-900`.
-- **A group's own element does not match**, only what is below it. The mark is an attribute with no value, `<a data-acme-group>`; it is not a component's part, so a part named `group` is something else.
+- **A group's own element does not match**, only what is below it. The mark is an attribute with no value, `<a data-acme-group>`; it is not a component's part, so a part named `group` is something else, and no mode can be named `group`.
+- **Not there:** named groups, a `peer-` prefix, a prefix for an on/off mode that is off, and a prefix for a [brand](brands.md) (change a token in the brand). Stacked prefixes such as `dark:hover:` come with the scan of your content, in a later 0.2 release.
 
 ### The catalogue is the contract
 

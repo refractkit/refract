@@ -31,19 +31,19 @@ describe("mode prefixes", () => {
   it("dark: the attribute, its self-match and the guarded media copy; size=md: (unbound) has no media copy", async () => {
     const m = await run({ utilities: { colors: { modes: ["dark", "light", "size=md", "dense"] } } });
     expect(of(m, "df-dark:bg-surface")).toEqual([
-      { selector: String.raw`:where([data-df-theme="dark"]) .df-dark\:bg-surface, .df-dark\:bg-surface:where([data-df-theme="dark"])`, wrappers: [] },
-      { selector: String.raw`:where(:root:not(:where([data-df-theme]))) .df-dark\:bg-surface, .df-dark\:bg-surface:where(:root:not(:where([data-df-theme])))`, wrappers: [DARK] },
+      { selector: String.raw`.df-dark\:bg-surface:where([data-df-theme="dark"], [data-df-theme="dark"] *)`, wrappers: [] },
+      { selector: String.raw`.df-dark\:bg-surface:where(:root:not(:where([data-df-theme])), :root:not(:where([data-df-theme])) *)`, wrappers: [DARK] },
     ]);
-    expect(of(m, "df-size=md:bg-ink")).toEqual([{ selector: String.raw`:where([data-df-size="md"]) .df-size\=md\:bg-ink, .df-size\=md\:bg-ink:where([data-df-size="md"])`, wrappers: [] }]);
+    expect(of(m, "df-size=md:bg-ink")).toEqual([{ selector: String.raw`.df-size\=md\:bg-ink:where([data-df-size="md"], [data-df-size="md"] *)`, wrappers: [] }]);
     // the default value has no query of its own: the attribute only
     expect(of(m, "df-light:bg-ink").map((p) => p.wrappers)).toEqual([[]]);
-    expect(of(m, "df-dense:bg-ink")).toEqual([{ selector: String.raw`:where([data-df-dense]:not(:where([data-df-dense="false"]))) .df-dense\:bg-ink, .df-dense\:bg-ink:where([data-df-dense]:not(:where([data-df-dense="false"])))`, wrappers: [] }]);
+    expect(of(m, "df-dense:bg-ink")).toEqual([{ selector: String.raw`.df-dense\:bg-ink:where([data-df-dense]:not(:where([data-df-dense="false"])), [data-df-dense]:not(:where([data-df-dense="false"])) *)`, wrappers: [] }]);
   });
 
   it("a bound mode of the theme's own, on/off included, reads its query; an empty prefix has no dash", async () => {
     const m = await run({ modes: { contrast: { values: [true], bind: { true: "(prefers-contrast: more)" } } }, utilities: { colors: { modes: ["contrast", "dark"] } } }, "");
     expect(of(m, "contrast:bg-ink", "").map((p) => p.wrappers)).toEqual([[], ["@media (prefers-contrast: more)"]]);
-    expect(of(m, "dark:bg-ink", "")[0]!.selector).toBe(String.raw`:where([data-theme="dark"]) .dark\:bg-ink, .dark\:bg-ink:where([data-theme="dark"])`);
+    expect(of(m, "dark:bg-ink", "")[0]!.selector).toBe(String.raw`.dark\:bg-ink:where([data-theme="dark"], [data-theme="dark"] *)`);
   });
 
   it("a part whose sets fixes the value is in the list, a conditioned sets under its condition; a part that sets another value is not", async () => {
@@ -56,9 +56,24 @@ describe("mode prefixes", () => {
       },
     });
     const [attribute, media] = of(m, "df-dark:bg-ink");
-    const x = String.raw`.df-dark\:bg-ink`;
-    expect(selectorItems(attribute!.selector)).toEqual([`:where([data-df-theme="dark"]) ${x}`, `${x}:where([data-df-theme="dark"])`, `:where(.df-hero) ${x}`, `${x}:where(.df-hero)`, `:where(.df-card:where([data-df-card-look="night"])) ${x}`, `${x}:where(.df-card:where([data-df-card-look="night"]))`]);
+    const night = '.df-card:where([data-df-card-look="night"])';
+    expect(attribute!.selector).toBe(String.raw`.df-dark\:bg-ink:where([data-df-theme="dark"], [data-df-theme="dark"] *, .df-hero, .df-hero *, ${night}, ${night} *)`);
     expect(media!.selector).not.toContain("hero");
+  });
+});
+
+describe("a brand", () => {
+  it("is no prefix: its value, bare or named, is an error that says what to do, a brand with a selector and an island included", async () => {
+    const theme = (modes: string[]) => ({ colors: { ink: "#111111" }, brands: { acme: { colors: { ink: "#222222" } }, isle: { colors: { ink: "#333333" }, route: "island" } }, utilities: { colors: { modes } } });
+    const errors = async (modes: string[]) =>
+      (await build(theme(modes) as never, { prefix: "df", adapters: [] } as never, { brandSelectors: { acme: ".acme" } })).messages.filter((m) => m.level === "error").map((m) => [m.code, m.path, m.problem, m.fix]);
+    const at = "utilities.colors.modes[0]";
+    const fix = (b: string) => `give the value a token and change it in the brand (brands: { ${b}: { colors: { … } } })`;
+    expect(await errors(["acme"])).toEqual([["build.mode-value-unknown", at, '"acme" is a brand, not a value of a mode', fix("acme")]]);
+    expect(await errors(["isle"])).toEqual([["build.mode-value-unknown", at, '"isle" is a brand, not a value of a mode', fix("isle")]]);
+    const named = 'a condition names "brand", the mode the build makes from the theme\'s brands: nothing in a theme reads it';
+    expect(await errors(["brand=acme"])).toEqual([["build.mode-unknown", at, named, fix("acme")]]);
+    expect(await errors(["brand=default"])).toEqual([["build.mode-unknown", at, named, fix("<name>")]]);
   });
 });
 
@@ -99,11 +114,11 @@ describe("every condition kind", () => {
     expect(got("reduced-motion:bg-ink")).toEqual([[".df-reduced-motion:bg-ink", "@media (prefers-reduced-motion: reduce)"]]);
   });
 
-  it("several kinds on one class: a mode alone keeps its two items, beside a group or another mode it sits on the class, so the elements nest in any order; hover media outermost", async () => {
+  it("several kinds on one class: each mode is its own :where() on the class, so the elements nest in any order; hover media outermost", async () => {
     const m = await run(ALL);
     expect(under(m, { mode: { theme: "dark" }, state: { all: ["hover"] }, at: { min: "md" } })).toEqual([
-      { selector: ':where([data-df-theme="dark"]) .df-bg-ink:where(:hover), .df-bg-ink:where([data-df-theme="dark"]):where(:hover)', wrappers: [HOVER, "@media (width >= 768px)"] },
-      { selector: ":where(:root:not(:where([data-df-theme]))) .df-bg-ink:where(:hover), .df-bg-ink:where(:root:not(:where([data-df-theme]))):where(:hover)", wrappers: [HOVER, DARK, "@media (width >= 768px)"] },
+      { selector: '.df-bg-ink:where([data-df-theme="dark"], [data-df-theme="dark"] *):where(:hover)', wrappers: [HOVER, "@media (width >= 768px)"] },
+      { selector: ".df-bg-ink:where(:root:not(:where([data-df-theme])), :root:not(:where([data-df-theme])) *):where(:hover)", wrappers: [HOVER, DARK, "@media (width >= 768px)"] },
     ]);
     expect(under(m, { mode: { size: "md" }, within: { part: "group", state: { all: ["hover"] } } })).toEqual([{ selector: ':where([data-df-group]:hover) .df-bg-ink:where([data-df-size="md"], [data-df-size="md"] *)', wrappers: [HOVER] }]);
     expect(under(m, { mode: { size: "md", theme: "light" } })).toEqual([{ selector: '.df-bg-ink:where([data-df-size="md"], [data-df-size="md"] *):where([data-df-theme="light"], [data-df-theme="light"] *)', wrappers: [] }]);
@@ -118,5 +133,18 @@ describe("every condition kind", () => {
     for (const r of m.rules.filter((x) => x.owner.kind === "utility"))
       for (const p of print(m, r)) for (const i of selectorItems(p.selector)) { items++; expect(specificityOf(i), i).toEqual([0, 1, 0]); }
     expect(items).toBeGreaterThan(200);
+    // the stacked forms, a mode with several carriers among them
+    const stacked: Condition[] = [
+      { mode: { theme: "dark" }, state: { all: ["hover"] }, at: { min: "md" } },
+      { mode: { theme: "dark", size: "md", dense: true } },
+      { mode: { theme: "dark" }, within: { part: "group", state: { all: ["hover"] } } },
+      { mode: { size: "md" }, within: { part: "group", state: { all: ["loading"] }, data: { state: "open" } }, state: { all: ["loading"] }, data: { pinned: "" } },
+      { within: { part: "group", state: { all: ["hover", "disabled"] }, aria: { sort: "ascending" } }, env: [{ dir: "rtl" }] },
+    ];
+    for (const c of stacked) {
+      const list = under(m, c).flatMap((p) => selectorItems(p.selector));
+      expect(list.length).toBeGreaterThan(0);
+      for (const i of list) expect(specificityOf(i), i).toEqual([0, 1, 0]);
+    }
   });
 });

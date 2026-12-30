@@ -94,7 +94,7 @@ export interface Subject {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly axis?: Readonly<Record<string, string>>;
 }
-/** The `within.part` of a utility's `group-` prefix (`group-hover:`): the ancestor is an element marked `data-<prefix>-group`, not a component part. */
+/** The `within.part` of a utility's `group-` prefix (`group-hover:`): the ancestor is an element marked `data-<prefix>-group`, not a component part. No mode is named `group`, so the attribute is the mark's alone. @experimental */
 export const GROUP_PART = "group";
 /** An ancestor part's state; in a utility rule (`owner.kind` `utility`) the state of an ancestor marked `data-<prefix>-group`. */
 export interface Within extends Subject {

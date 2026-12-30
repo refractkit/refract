@@ -402,6 +402,20 @@ describe("4b. mode and group- prefixes", () => {
     expect(r.model!.rules.find((x) => x.part === "icon" && x.condition.within)!.condition.within!.part).toBe("card.group");
   });
 
+  it("a mode named group is refused, with utilities or without: its attribute is the group's mark", async () => {
+    const at = async (raw: R) => (await build(raw, NONE)).messages.filter((m) => m.level === "error").map((m) => [m.code, m.path, m.problem, m.fix]);
+    const want = [["name.reserved", "modes.group", '"group" is reserved: data-<prefix>-group marks an element for the group- utility prefixes (group-hover:)', "name the mode for what it is (cluster, team)"]];
+    expect(await at({ colors: COLORS, modes: { group: ["a", "b"] } })).toEqual(want);
+    expect(await at({ colors: COLORS, modes: { group: [true] } })).toEqual(want);
+    expect(await at(T({ colors: { states: ["group-hover"] } }, { modes: { group: ["a", "b"] } }))).toEqual(want);
+    // implied by a token's table alone, named and on/off
+    expect(await at({ colors: { ink: { base: "#111111", modes: { group: { a: "#222222" } } } } })).toEqual(want);
+    expect(await at({ colors: { ink: { base: "#111111", modes: { group: { true: "#222222" } } } } })).toEqual(want);
+    // the printed form is compared
+    expect((await at({ colors: COLORS, modes: { Group: ["a", "b"] } })).map((x) => x.slice(0, 2))).toEqual([["name.reserved", "modes.Group"]]);
+    expect(await at({ colors: COLORS, modes: { groups: ["a", "b"] } })).toEqual([]);
+  });
+
   it("the raw theme's within still refuses data", async () => {
     const r = await build({ components: { card: { parts: { root: {}, icon: { when: [{ if: { within: { part: "group", data: "open" } }, css: { opacity: 1 } }] } } } } }, NONE);
     expect(errors(r).length).toBeGreaterThan(0);

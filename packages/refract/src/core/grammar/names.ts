@@ -104,7 +104,7 @@ export const RESERVED = {
   /** A component or part whose styled-components export is an export of the module itself (`GlobalStyle`, `globalStyles`, `theme`, ...). */
   scExport: { names: SC_EXPORT_NAMES, why: SC_EXPORT_WHY },
   /** A mode name. */
-  mode: { names: ["brand", "theme"], why: "the generated brand mode; `theme` only for the theme mode (the one that declares `scheme`)", conditional: "`theme` is reserved only for a mode that is not the theme mode" },
+  mode: { names: ["brand", "group", "theme"], why: "the generated brand mode; the attribute that marks a group (`data-<prefix>-group`); `theme` only for the theme mode (the one that declares `scheme`)", conditional: "`theme` is reserved only for a mode that is not the theme mode" },
   /** An axis-value or state map key. */
   axisValueKey: { names: ["$default", "$part", "$responsive"], why: "the axis long form's settings" },
   /** A step name. */

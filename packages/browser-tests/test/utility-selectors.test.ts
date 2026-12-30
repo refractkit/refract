@@ -26,6 +26,8 @@ const page = async (): Promise<string> => {
     <div data-df-theme="light">${u("own", "dark", 'data-df-theme="dark"')}</div>
     <div class="df-hero">${u("in-hero", "dark")}</div><p class="df-hero df-dark:bg-ink" id="is-hero">x</p>
     <div id="group" data-df-group class="df-group-hover:bg-ink" style="padding:20px"><b id="title">t</b>${u("in-group", "group-hover")}${u("group-open", "group-data-state=open")}</div>
+    <section data-df-theme="light">${u("island-dark", "dark")}${u("island-light", "light")}</section>
+    <div id="outer" data-df-group style="padding:20px"><b id="outer-title">t</b><div id="inner" data-df-group style="padding:20px"><b id="inner-title">t</b>${u("nested", "group-hover")}</div></div>
     <div id="away" style="height:40px">${u("no-group", "group-hover")}</div>`;
   if (rules.length < 6) throw new Error(`the sheet holds ${rules.length} utility rules`);
   return pageOf(s.css, body, `<style>${rules.join("\n")}</style>`);
@@ -45,7 +47,10 @@ describe.each(ENGINES)("mode and group- prefixes, %s", (engine) => {
     await withPage(engine, await page(), async (p) => {
       const on = async (id: string): Promise<boolean> => (await computed(p, `#${id}`, "order")) === "1";
       expect([await on("os-dark"), await on("os-light")]).toEqual([true, false]);
+      // a light section lower down does not switch the media copy off: both hold in it
+      expect([await on("island-dark"), await on("island-light")]).toEqual([true, true]);
       await setAttr(p, "html", "data-df-theme", "light");
+      expect([await on("island-dark"), await on("island-light")]).toEqual([false, true]);
       expect([await on("os-dark"), await on("os-light")]).toEqual([false, true]);
       await setAttr(p, "html", "data-df-theme", "dark");
       expect([await on("os-dark"), await on("os-light")]).toEqual([true, false]);
@@ -59,6 +64,12 @@ describe.each(ENGINES)("mode and group- prefixes, %s", (engine) => {
       expect(await on("#in-group")).toBe(false);
       await p.locator("#title").hover();
       expect([await on("#in-group"), await on("#group"), await on("#no-group")]).toEqual([true, false, false]);
+      expect(await on("#nested")).toBe(false);
+      // a group inside a group: the outer one alone is enough
+      await p.locator("#outer-title").hover();
+      expect([await on("#nested"), await on("#in-group")]).toEqual([true, false]);
+      await p.locator("#inner-title").hover();
+      expect(await on("#nested")).toBe(true);
       expect(await on("#group-open")).toBe(false);
       await setAttr(p, "#group", "data-state", "open");
       expect(await on("#group-open")).toBe(true);

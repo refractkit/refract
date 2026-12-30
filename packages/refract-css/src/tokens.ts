@@ -168,7 +168,7 @@ export interface Block {
   /** The brand selectors printed: each brand's own rule repeating its block's declarations, with the rule's bytes. */
   selectors: { brand: string; selector: string; bytes: number }[];
   /** The `sets` rules printed: per mode value, the selectors of the parts that fix it, in the order the rule lists them. */
-  sets: { mode: string; value: string | boolean; selectors: string[] }[];
+  sets: { mode: string; value: string | boolean; selectors: readonly string[] }[];
   /** The tokens each mode's blocks leave out because a change of that mode cannot reach them (`pruneInsensitive`): an island's file says them again where its changes reach. */
   pruned: ReadonlyMap<string, ReadonlySet<string>>;
   /** Tokens left out, each with why. */
@@ -531,7 +531,7 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
       }
     };
     const declsOf = (mode: ModeRef, value: Mode): string[] => here.flatMap(([path, p]) => ((tokenOf.get(path)!.vary ?? []).includes(mode.name) ? decl(path, p, mode, value) : []));
-    const items: { sel: string | string[]; decls: string[]; bind?: string }[] = [];
+    const items: { sel: string | readonly string[]; decls: string[]; bind?: string }[] = [];
     const base = here.flatMap(([path, p]) => decl(path, p, undefined, undefined));
     if (base.length > 0) items.push({ sel: ":root", decls: base });
     for (const mode of ordered)

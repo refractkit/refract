@@ -5,7 +5,7 @@
 // kinds are filled by later steps.
 import { kebab } from "../names/index.js";
 import { clashText, formatPath } from "../schema/index.js";
-import { BIND_FEATURE_TEXT, CORE_BANDS, CORE_STATES, ENV, parseBind, STATE_ARIA } from "../grammar/conditions.js";
+import { BIND_FEATURE_TEXT, CORE_BANDS, CORE_STATES, ENV, GROUP_MODE, parseBind, STATE_ARIA } from "../grammar/conditions.js";
 import { PSEUDOS } from "../grammar/component.js";
 import { parseLength, px, sameWidthText } from "../grammar/context.js";
 import { isPlain } from "../schema/builder.js";
@@ -13,7 +13,7 @@ import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
 import type { RawThemeInput } from "../types/index.js";
-import { BANDS } from "./types.js";
+import { BANDS, GROUP_PART } from "./types.js";
 import { BRAND_MODE } from "./brand-name.js";
 import type { Band, BindInfo, Breakpoint, Container, Context, ModeInfo, StateInfo, StateMember } from "./types.js";
 
@@ -181,6 +181,9 @@ function buildModes(written: Raw["modes"], implied: ImpliedRegistry["modes"], me
   const isOnOff = (n: string) => valuesOf[n]!.some((v) => v === true);
   // `brand` is the mode the build generates from the theme's brands (ADR 0003 decision 7): a theme may not declare or imply one
   if (modeNames.includes(BRAND_MODE)) messages.push(msg("name.reserved", `modes.${BRAND_MODE}`, `"${BRAND_MODE}" is the generated brand mode's name: the build makes it from the theme's brands`, `rename this mode (tenant, partner), or write the values as brands: { <name>: { … } }`));
+
+  // a mode implied by a table alone: the grammar checks the written entries
+  for (const n of modeNames) if (kebab(n) === GROUP_PART) messages.push(msg("name.reserved", `modes.${n}`, GROUP_MODE.problem, GROUP_MODE.fix));
 
   // the mode that writes `scheme` is the theme mode, one only; else the mode named `theme`
   const explicit = modeNames.filter((n) => w[n]?.scheme !== undefined && !isOnOff(n));

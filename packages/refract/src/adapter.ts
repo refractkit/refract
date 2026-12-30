@@ -31,5 +31,7 @@ export { layerNames } from "./core/names/layers.js";
 /** A range bound (a breakpoint name or a px width) in px, and a range as its px interval: how an adapter reads an `at` range. @experimental */
 export { boundPx } from "./core/model/bound-px.js";
 export { rangePx } from "./core/model/range-px.js";
+/** The `within.part` of a utility rule's `group-` prefix: an ancestor marked `data-<prefix>-group`, never a component's part. @experimental */
+export { GROUP_PART } from "./core/model/types.js";
 /** Whether a condition is the env layer's (`refract.env.*`): an accessibility setting; `print` and `dir` stay in their band. @experimental */
 export { isA11yEnv } from "./core/model/a11y-env.js";

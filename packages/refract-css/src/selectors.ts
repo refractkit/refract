@@ -381,22 +381,21 @@ export function modeSelector(core: Pick<Core, "modeAttributeName" | "kebab">, pr
 export function bindingSelector(core: Pick<Core, "modeAttributeName">, prefix: string, mode: string): string {
   return assertTokenSelector(`:root:not(:where([${core.modeAttributeName(mode, { prefix })}]))`);
 }
-/** The part rules of a model that hold `sets`, found once: a mode-prefixed utility family asks for each of its thousands of classes. */
-const SETTERS = new WeakMap<readonly Rule[], readonly Rule[]>();
-function settersOf(model: ThemeModel): readonly Rule[] {
-  const known = SETTERS.get(model.rules);
-  if (known !== undefined) return known;
-  const list = model.rules.filter((r) => r.owner.kind === "part" && r.sets !== undefined);
-  SETTERS.set(model.rules, list);
-  return list;
-}
+/** `setsSelectors` per model (its rules) and question: a mode-prefixed utility family asks it for each of its thousands of classes. */
+const SETS = new WeakMap<readonly Rule[], Map<string, readonly string[]>>();
 /**
  * The selectors of the parts whose `sets` fixes `mode` to `value`, in rule order; `conditioned` picks the rules with a condition (printed after the unconditioned ones). A `within` read prints a list: it is split at its top-level commas and each item must be one selector at (0,1,0) (a comma inside `:where()` is fine).
  */
-export function setsSelectors(model: ThemeModel, prefix: string, mode: string, value: Mode, conditioned: boolean): string[] {
+export function setsSelectors(model: ThemeModel, prefix: string, mode: string, value: Mode, conditioned: boolean): readonly string[] {
+  const known = SETS.get(model.rules) ?? new Map<string, readonly string[]>();
+  SETS.set(model.rules, known);
+  const key = JSON.stringify([prefix, mode, String(value), conditioned]);
+  const hit = known.get(key);
+  if (hit !== undefined) return hit;
   const items = new Set<string>();
-  for (const r of settersOf(model)) {
-    const fixed = r.sets![mode];
+  for (const r of model.rules) {
+    if (r.owner.kind !== "part" || r.sets === undefined) continue;
+    const fixed = r.sets[mode];
     if (fixed === undefined || String(fixed) !== String(value) || (Object.keys(r.condition).length > 0) !== conditioned) continue;
     const printed = printPartRule(r, model.context, prefix);
     // core refuses every condition on a `sets` that would print no selector or at-rules (state, mode, at, env, aria, data, has)
@@ -408,19 +407,20 @@ export function setsSelectors(model: ThemeModel, prefix: string, mode: string, v
         items.add(item);
       }
   }
-  return [...items];
+  const list = [...items];
+  known.set(key, list);
+  return list;
 }
 
 /**
  * The selectors of a utility rule (owner kind `utility`): its class (`owner.selector`), its own states, `data`, `aria` and direction in one `:where()` as a part's, its at-rules in `wrappers`, every item at (0,1,0).
- * - a mode (`dark:`): below or on an element that carries the attribute's value, or a part whose `sets` fixes it: `:where([data-<prefix>-theme="dark"]) .x, .x:where([data-<prefix>-theme="dark"])`, two items for each.
+ * - a mode (`dark:`): on or below an element that carries the attribute's value, or a part whose `sets` fixes it: `.x:where([data-<prefix>-theme="dark"], [data-<prefix>-theme="dark"] *)`, every carrier in the one `:where()`.
  *   A bound value is a second entry in its media query, on a root with no attribute of the mode. Every element that carries the value counts, not the nearest;
  * - a group (`group-hover:`): `:where([data-<prefix>-group]:hover) .x`, below the marked element, never on it.
- * A mode beside another mode or a group is `:where(<m>, <m> *)` on the class, so the elements may nest in any order.
+ * Each mode is a `:where()` of its own on the class, so two modes, or a mode and a group, may nest in any order.
  */
 export function printUtilityRule(rule: Rule, model: ThemeModel, prefix: string): PrintedSelector[] {
   const x = rule.owner.selector ?? bad(`selector on the utility rule ${rule.source}`);
-  const on = (base: string): PrintedSelector[] => printOn(rule, base, model.context, "", prefix);
   const names = { modeAttributeName, kebab };
   // one way per mode and source of its value (the attribute, the media query), multiplied
   let ways: { modes: string[][]; media: string[] }[] = [{ modes: [], media: [] }];
@@ -432,17 +432,12 @@ export function printUtilityRule(rule: Rule, model: ThemeModel, prefix: string):
       ...(bound === undefined ? [] : [{ modes: [...w.modes, [bindingSelector(names, prefix, mode)]], media: [...w.media, `@media (${bound.feature}: ${bound.value})`] }]),
     ]);
   }
-  return ways.flatMap(({ modes, media }) => {
-    const alone = modes.length === 1 && rule.condition.within === undefined;
-    // each base prints the same halves in the same order
-    const printed = alone
-      ? modes[0]!.flatMap((m) => [on(x).map((p) => ({ ...p, selector: `:where(${m}) ${p.selector}` })), on(`${x}:where(${m})`)])
-      : [on(x + modes.map((ms) => `:where(${ms.flatMap((m) => [m, `${m} *`]).join(", ")})`).join(""))];
-    return printed[0]!.map((p, i) => ({
-      selector: printed.map((list) => list[i]!.selector).join(", "),
+  return ways.flatMap(({ modes, media }) =>
+    printOn(rule, x + modes.map((ms) => `:where(${ms.flatMap((m) => [m, `${m} *`]).join(", ")})`).join(""), model.context, "", prefix).map((p) => ({
+      ...p,
       wrappers: p.wrappers[0] === HOVER_MEDIA ? [HOVER_MEDIA, ...media, ...p.wrappers.slice(1)] : [...media, ...p.wrappers],
-    }));
-  });
+    })),
+  );
 }
 
 /** The anchor a structure owner's rules print on, from the owner's path (`layout.structures.columns.row`, `.stacks.bar`, `.container`): a local copy of core's rule (`core/names/structure.ts`; the adapter entry does not export it). A test holds it equal to the manifest's. */
