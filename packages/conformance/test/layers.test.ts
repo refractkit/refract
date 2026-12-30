@@ -5,7 +5,7 @@ import { json } from "@refractkit/json";
 import { build } from "@refractkit/core/build";
 import { DEFAULT_WIDTH, layerLines, layersConformance } from "../src/index.ts";
 import type { LayersFixture, LayersObservation, LayersRunner } from "../src/index.ts";
-import { conditionsTheme } from "../src/layers-fixtures.ts";
+import { conditionsTheme, utilitiesTheme } from "../src/layers-fixtures.ts";
 
 const theme = {
   format: 2,
@@ -335,5 +335,33 @@ describe("a shorthand a longhand overrides", () => {
     expect(layerLines(r)).toEqual([]);
     expect(seen).toContain("{}:true");
     expect(seen.filter((x) => x.includes("boxed"))).toEqual([expect.stringMatching(/:false$/)]);
+  });
+});
+
+describe("utility classes on a part", () => {
+  const read = async (instance?: Record<string, unknown>) => {
+    const seen: { context: Record<string, any>; props: Record<string, string> }[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const r = await layersConformance({ adapter: css, ...(instance && { instance }), fixtures: [{ name: "u", theme: utilitiesTheme }], run: async (page) => { seen.push(...page.probes.map((p) => ({ context: p.context, props: { ...p.props } }))); return agree(page); } });
+    expect(layerLines(r)).toEqual([]);
+    return { r, seen };
+  };
+  it("expects the class in its own band and lower, the part's value in a later band, and a setting's class above every band", async () => {
+    const { seen } = await read();
+    const of = (utility: string, states: string[] = [], env?: string): string | undefined => seen.find((x) => x.context["utility"] === utility && JSON.stringify(x.context["states"] ?? []) === JSON.stringify(states) && x.context["env"] === env)?.props["paddingLeft"];
+    expect(of("df-pl-u")).toBe("10px");
+    expect(of("df-pl-u", ["hover"])).toBe("2px");
+    expect(of("df-pl-u", ["disabled"])).toBe("4px");
+    expect(of("df-pl-u", [], "reduced-motion")).toBe("5px");
+    expect(of("df-hover:pl-u", ["hover"])).toBe("10px");
+    expect(of("df-hover:pl-u", ["hover", "pressed"])).toBe("3px");
+    expect(of("df-pressed:pl-u", ["pressed"])).toBe("10px");
+    expect(of("df-pressed:pl-u", ["pressed", "disabled"])).toBe("4px");
+    expect(of("df-disabled:pl-u", ["disabled"])).toBe("10px");
+    expect(of("df-reduced-motion:pl-u", [], "reduced-motion")).toBe("10px");
+    expect(of("df-reduced-motion:pl-u", ["disabled"], "reduced-motion")).toBe("10px");
+  });
+  it("reads no utility class where the instance skips them", async () => {
+    const { seen } = await read({ skip: ["utilities"] });
+    expect(seen.some((x) => x.context["utility"] !== undefined)).toBe(false);
   });
 });

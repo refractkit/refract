@@ -225,7 +225,7 @@ describe("2b. ties of the other shorthands, and the merge of the conditions", ()
 
   const WIDE: R = { breakpoints: { sm: 480, md: 768, lg: 1024 }, containers: { card: { sizes: { md: 440 } } }, modes: { size: ["sm2", "md2"] }, layout: { spacing: SPACING }, colors: COLORS };
   const spacing = { at: ["lg", "md"], containers: ["card/md"], modes: ["md2"], env: ["rtl", "print"] };
-  const colors = { at: ["md"], env: ["rtl", "print"] };
+  const colors = { at: ["md"], env: ["rtl", "print", "more-contrast", "forced-colors", "reduced-motion"] };
   it("rtl: beats md: and lg: for p- and px-, print: beats a width, rtl: beats print:; containers and modes stay later tiers, as for parts", async () => {
     const r = await build({ ...WIDE, utilities: { spacing, colors } }, NONE);
     expect(errors(r)).toEqual([]);
@@ -241,6 +241,9 @@ describe("2b. ties of the other shorthands, and the merge of the conditions", ()
     for (let i = 1; i < chain.length; i++) expect(u(`${chain[i - 1]}:px-lg`).order).toBeLessThan(u(`${chain[i]}:p-xs`).order);
     expect(u("print:bg-ink").order).toBeGreaterThan(u("md:bg-ink").order);
     expect(u("rtl:bg-ink").order).toBeGreaterThan(u("print:bg-ink").order);
+    // the visitor's settings in their own order, not by name
+    expect(u("forced-colors:bg-ink").order).toBeGreaterThan(u("reduced-motion:bg-ink").order);
+    expect(u("more-contrast:bg-ink").order).toBeGreaterThan(u("forced-colors:bg-ink").order);
   });
 
   it("two ranges neither of which holds the other (two containers) go by their order in the theme, then by size", async () => {
@@ -254,7 +257,7 @@ describe("2b. ties of the other shorthands, and the merge of the conditions", ()
   it("the order does not depend on the order of the families or of a family's lists", async () => {
     const names = async (utilities: R) => utilityRules((await build({ ...WIDE, utilities }, NONE)).model).map((x) => x.owner.name);
     const forward = await names({ spacing, colors });
-    expect(await names({ colors: { env: ["print", "rtl"], at: ["md"] }, spacing: { env: ["print", "rtl"], modes: ["md2"], containers: ["card/md"], at: ["md", "lg"] } })).toEqual(forward);
+    expect(await names({ colors: { env: ["reduced-motion", "forced-colors", "more-contrast", "print", "rtl"], at: ["md"] }, spacing: { env: ["print", "rtl"], modes: ["md2"], containers: ["card/md"], at: ["md", "lg"] } })).toEqual(forward);
   });
 
   it("the merge takes the buckets in the order given, one whose refinement waits after it, and never drops a class", () => {

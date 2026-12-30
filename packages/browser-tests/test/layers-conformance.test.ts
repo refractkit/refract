@@ -54,7 +54,12 @@ const sub = (from: string | RegExp, to: string) => (_p: string, t: string): stri
 describe("the layers form catches a wrong adapter (chromium; engine-independent mutations of the printed CSS)", () => {
   const golden = async () => (await layersFixtures()).filter((f) => f.name === "golden");
   const moded = async () => (await layersFixtures()).filter((f) => f.name === "moded-parts");
+  const utilities = async () => (await layersFixtures()).filter((f) => f.name === "utilities");
   const MUTATIONS: [string, () => Promise<Awaited<ReturnType<typeof golden>>>, (p: string, t: string) => string][] = [
+    ["the base utilities below the parts (refract.reset)", utilities, sub("@layer refract.base.utilities {", "@layer refract.reset {")],
+    ["the base utilities above every band (refract.env.utilities)", utilities, sub("@layer refract.base.utilities {", "@layer refract.env.utilities {")],
+    ["the hover utilities below their own band (refract.base.utilities)", utilities, sub("@layer refract.interactive.utilities {", "@layer refract.base.utilities {")],
+    ["the setting's utilities below the parts' env rules (refract.base.utilities)", utilities, sub("@layer refract.env.utilities {", "@layer refract.base.utilities {")],
     ["a layer order: base.parts after interactive.parts", golden, (_p, t) => t.replace("refract.base.parts,", "XX,").replace("refract.interactive.parts,", "refract.base.parts,").replace("XX,", "refract.interactive.parts,")],
     ["a layer order: interactive.parts after selected.parts", golden, (_p, t) => t.replace("refract.interactive.parts,", "XX,").replace("refract.selected.parts,", "refract.interactive.parts,").replace("XX,", "refract.selected.parts,")],
     ["the hover rule reads another variable", golden, sub("background: var(--df-color-tone-fill-hover);", "background: var(--df-color-tone-fill-pressed);")],

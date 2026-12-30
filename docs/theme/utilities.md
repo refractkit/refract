@@ -289,7 +289,7 @@ What the key holds:
 
 ### Where a class sits in the cascade
 
-A class sits with the state of its prefix: `bg-ink` with the base rules, `hover:bg-ink` with the hover rules, after the parts of the same state. So a class beats the part in its own state and loses to the part's later states: `bg-ink` on a button replaces its background and keeps its hover, and `hover:bg-ink` replaces its hover. A width, a container, `print` or a direction keeps the class with the base rules (`md:p-md`); a state comes later, so `hover:` beats `md:`, where Tailwind has `md:` beat `hover:`. The visitor's settings (`reduced-motion:`, `forced-colors:`, `more-contrast:`) come after every state.
+A class sits with the state of its prefix: `bg-ink` with the base rules, `hover:bg-ink` with the hover rules, after the parts of the same state. So a class beats the part in its own [band of states](states.md) and loses to the part in a later band: `bg-ink` on a button replaces its background and keeps its hover, and `hover:bg-ink` replaces its hover. A width, a container, `print` or a direction keeps the class with the base rules (`md:p-md`); a state comes later, so `hover:` beats `md:`, where Tailwind has `md:` beat `hover:`. The visitor's settings (`reduced-motion:`, `forced-colors:`, `more-contrast:`) come after every state.
 
 **A `hover:` class also holds on a disabled element.** In `apply`, `hover:` on a part that styles `disabled` skips a disabled button; the class `hover:bg-ink` does not. A disabled button keeps its disabled look only for the properties its disabled rule sets, since that rule is later: where it sets no background, `hover:bg-ink` still changes it on hover. The way out is a `disabled:` class on the same property, such as `disabled:bg-surface`, which comes after `hover:`.
 
@@ -303,9 +303,9 @@ Under different conditions, the condition decides, whatever the properties: all 
 4. modes (in the order the theme declares them and their values);
 5. `data-` attributes, then `aria-` attributes;
 6. states, in the [order of states](states.md);
-7. the visitor's settings: `reduced-motion:`, `forced-colors:`, `more-contrast:`.
+7. the visitor's settings: `reduced-motion:`, then `forced-colors:`, then `more-contrast:`.
 
-A `group-` class sits with the state or attribute it reads, after the classes that read the same one on the element itself.
+A `group-` class with a state sits just after the classes with that state on the element itself: `group-hover:` beats `hover:` and loses to `active:`. A `group-data-` or `group-aria-` class comes after everything up to line 5 and before the states, so `group-data-state=open:` beats `aria-busy:` and loses to `hover:`.
 
 ### What a mode or group prefix matches
 

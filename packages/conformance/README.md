@@ -114,9 +114,11 @@ it.each(["chromium", "firefox", "webkit"] as const)("computed styles match the m
 }, 120_000);
 ```
 
-For an adapter that prints CSS (`capabilities.cascade: "layers"`; any other value is an error). `layersConformance({ adapter, run, fixtures? })` builds each fixture with your adapter, makes pages from the manifest's class and attribute names and asks `run` for the computed style of every probe. The fixtures default to the suite's own (`layersFixtures()`: the golden with its island, a moded part rule, a conditioned `sets` part as a brand mode and as an island, and one theme with breakpoints, containers, `has` and forced colors). 
+For an adapter that prints CSS (`capabilities.cascade: "layers"`; any other value is an error). `layersConformance({ adapter, run, fixtures? })` builds each fixture with your adapter, makes pages from the manifest's class and attribute names and asks `run` for the computed style of every probe. The fixtures default to the suite's own (`layersFixtures()`: the golden with its island, a moded part rule, a conditioned `sets` part as a brand mode and as an island, one theme with breakpoints, containers, `has` and forced colors, and one with a utility class for every band). 
 
 What is read, per kind. The oracle is the model's query (`resolve()` of `@refractkit/core/query`), never your adapter's print. Every part is read inside its root and `requires` ancestors, and each island scope against the child as its own root.
+
+In a theme with utilities a part is also read with one utility class on it, one per condition made of states or a visitor's setting: the class wins over the part in its own band and lower (`refract.<band>.utilities`), loses to the part in a later band, and a class under `reduced-motion:`, `forced-colors:` or `more-contrast:` (`refract.env.utilities`) wins over all of them. An adapter with `capabilities.utilities: false`, or an instance that skips `utilities`, is not read with any.
 
 | Kind | What a probe is | Set through |
 | --- | --- | --- |

@@ -99,11 +99,31 @@ export const conditionsTheme = {
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** The suite's own fixtures: the golden (with its island), the moded part rule, the conditioned `sets` as a brand mode and as an island. The island's `sets` is the parent's inside it (a known gap: an island prints no component rules). */
+/** A part with a value in every band and under a visitor's setting, and a utility class for each: the class wins in its own band and loses to the part's later ones. */
+export const utilitiesTheme = {
+  format: 2,
+  layout: { spacing: { u: 10 } },
+  components: {
+    b: {
+      parts: {
+        root: {
+          element: "button",
+          css: { paddingLeft: "1px" },
+          states: { hover: { css: { paddingLeft: "2px" } }, pressed: { css: { paddingLeft: "3px" } }, disabled: { css: { paddingLeft: "4px" } } },
+          when: [{ if: { env: ["reduced-motion"] }, css: { paddingLeft: "5px" } }],
+        },
+      },
+    },
+  },
+  utilities: { spacing: { include: { properties: ["paddingLeft"] }, states: ["hover", "pressed", "disabled"], env: ["reduced-motion"] } },
+};
+
 export async function layersFixtures(): Promise<LayersFixture[]> {
   return [
     { name: "golden", theme: goldenTheme as R, islands: [{ name: "blue", theme: goldenBlue as R }] },
     { name: "moded-parts", theme: modedPartsTheme },
     { name: "conditions", theme: conditionsTheme },
+    { name: "utilities", theme: utilitiesTheme },
     { name: "sets-brand-mode", theme: withBrands },
     { name: "sets-brand-island", theme: parent, islands: [{ name: "x", theme: delta }], known: [
       // the conditioned `sets` of the part is the parent's inside the island (it holds the parent's loud value, 16px, where the island says 20px); step 153 pins the missing copy, a tracked fix step follows

@@ -4,11 +4,13 @@
 // The oracle is the model query (`resolve()` of `@refractkit/core/query`), never the adapter's own print: a wrong adapter cannot agree with itself.
 // The browser is not here: the caller passes `run`, a function from a page to computed styles (`LayersRunner`), which only drives a browser (`./in-page.ts` holds what is evaluated in the page). `./playwright` has one for Chromium, Firefox and WebKit.
 // The markup comes from the build's manifest (class names, attribute names), as an app would write it.
-import { defineAdapter } from "@refractkit/core/adapter";
+// A theme with utilities is also read with one utility class on the part, one per condition that is a state or a visitor's setting: it wins over the part's rules of its own band and lower, and loses to the later ones (`refract.<band>.utilities`,
+// and `refract.env.utilities` above every band), alone and beside each of the part's states and settings. The class is the model's name for it.
+import { defineAdapter, isA11yEnv } from "@refractkit/core/adapter";
 import { watchReports } from "./codes.js";
-import type { Core, Expr, ThemeModel } from "@refractkit/core/adapter";
+import type { Core, Expr, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
-import { resolve, uncovered, valueAt } from "@refractkit/core/query";
+import { entries, resolve, uncovered, valueAt } from "@refractkit/core/query";
 import type { PartContext } from "@refractkit/core/query";
 import Color from "colorjs.io";
 import { colourDiffers } from "./compare.js";
@@ -160,6 +162,19 @@ const SHORTHANDS: Record<string, { name: string; kind: string }[]> = {
 const FORCED_COLOURS = /^color$|Color$|^(boxShadow|textShadow|fill|stroke)$/;
 const px = (n: number): string => `${Math.round(n * 1e4) / 1e4}px`;
 
+/** The visitor's settings a utility class can be under, each with what the page emulates for it. */
+const SETTINGS: Record<string, Emulate> = { "reduced-motion": { reducedMotion: "reduce" }, "forced-colors": { forcedColors: "active" }, "more-contrast": { contrast: "more" } };
+const BANDS = ["base", "interactive", "selected", "invalid-disabled"];
+/** Where a rule's layer stands: its band, and a visitor's setting above every band. */
+const rankOf = (r: { band: string }, condition: Rule["condition"]): number => (isA11yEnv(condition) ? BANDS.length : BANDS.indexOf(r.band));
+/** The utility's states and setting, when its condition is only those; undefined for a condition the pages do not set up. */
+function utilityNeeds(condition: Rule["condition"]): { states: readonly string[]; setting?: string } | undefined {
+  const { state, env, ...rest } = condition;
+  if (Object.keys(rest).length > 0 || (state !== undefined && (state.any !== undefined || state.not !== undefined))) return undefined;
+  if (env !== undefined && (env.length !== 1 || typeof env[0] !== "string" || SETTINGS[env[0]] === undefined)) return undefined;
+  return { states: state?.all ?? [], ...(env !== undefined && { setting: env[0] as string }) };
+}
+
 /** A model value as CSS text; a structured value (a shadow) is spelled by `spellShadow`. A time is held in ms: a number on a duration or a delay is milliseconds. */
 function spellOf(core: Core, v: unknown, property: string): string | undefined {
   const x = v as { kind: string; value?: unknown; unit?: string; text?: string };
@@ -234,6 +249,8 @@ interface Cell {
   env?: string;
   /** An OS-bound mode with no attribute: the model takes the bound value. */
   os?: { mode: string; value: string };
+  /** A utility class on the part; only its properties are compared. */
+  utility?: Rule;
 }
 /** `markup[i]` is the markup of `probes[i]` (empty for the body probe, whose `data-lc` goes on the body element). */
 interface Group { emulate: Emulate; markup: string[]; probes: LayersProbe[] }
@@ -249,7 +266,7 @@ const groupOf = (c: Ctx, e: Emulate | undefined): Group => {
 };
 
 /** The probes of one built theme: markup and expected values, grouped by emulation. `scope` wraps every probe in an island's attributes; `truth` is the build the oracle reads (the island's own for an island). */
-function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | undefined, truth: Built): void {
+function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | undefined, truth: Built, utilities: boolean): void {
   const { model, core, prefix } = truth;
   const { fixture, report, skip } = c;
   const whenOf = new Map(core.values(model).map((e) => [e.path, e.when] as const));
@@ -386,6 +403,25 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
         else if (e === "forced-colors") add({ emulate: { forcedColors: "active" }, env: e });
         else skip(`env ${e}: not emulated`);
       }
+      // utility classes: of each condition, the first class whose properties the part sets (else there is nothing to compare it with)
+      const written = new Set(entries(model, qualified).flatMap((e) => Object.keys(e.style)));
+      const chosen = new Map<string, Rule>();
+      for (const r of utilities ? model.rules : []) {
+        if (r.owner.kind !== "utility" || r.declarations.length === 0 || !r.declarations.every((d) => written.has(d.property))) continue;
+        const key = JSON.stringify(r.condition);
+        if (!chosen.has(key)) chosen.set(key, r);
+      }
+      for (const u of chosen.values()) {
+        const needs = utilityNeeds(u.condition);
+        if (needs === undefined) { skip("a utility class under a condition other than states or a visitor's setting: not read"); continue; }
+        const states = needs.states.map((s) => S(s));
+        const settings = [needs.setting, ...envs.filter((e) => SETTINGS[e] !== undefined && e !== needs.setting)].filter((e): e is string => e !== undefined);
+        const under = (list: readonly string[]): Partial<Cell> => (list.length === 0 ? {} : { emulate: Object.assign({}, ...list.map((e) => SETTINGS[e])) as Emulate, env: list.join("+") });
+        const own0 = needs.setting === undefined ? [] : [needs.setting];
+        add({ utility: u, states, ...under(own0) });
+        for (const s of own) if (!needs.states.includes(s)) add({ utility: u, states: [...states, S(s)], ...under(own0) });
+        for (const e of settings) if (e !== needs.setting) add({ utility: u, states, ...under([...own0, e]) });
+      }
       // the rules of this part that read the viewport, a container or a descendant. An edge is read where the rest of the rule holds (its modes, states, axes, env and its other dimensions), so a wrong edge shows on one side of it;
       // a rule whose other conditions cannot be set up says so in a skip row
       const mine = model.rules.filter((r) => r.owner.kind === "part" && r.owner.path === `components.${cname}` && (r.part ?? "root") === pname);
@@ -485,6 +521,7 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
           if (st.length > 1) k.push(`states ${st.join("+")}`);
           if (x.emulate) k.push(`emulate ${JSON.stringify(x.emulate)}`);
           if (x.env) k.push(`env ${x.env}`);
+          if (x.utility) k.push(`utility ${x.utility.owner.name}`);
           if (x.emulate?.viewportWidth !== undefined) k.push(`width ${x.emulate.viewportWidth}`);
           for (const [n, w] of Object.entries(x.containers ?? {})) k.push(`container ${n}=${w}`);
           if (x.has) k.push(`has ${JSON.stringify(x.has)}`);
@@ -508,6 +545,7 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
           ...(cell.env !== undefined && { env: cell.env }),
           ...(cell.containers !== undefined && { containers: cell.containers }),
           ...(cell.has !== undefined && { has: cell.has }),
+          ...(cell.utility !== undefined && { utility: cell.utility.owner.name }),
         };
         const label = `${scope ? `[${scope.name}] ` : ""}${qualified} ${JSON.stringify(context)}`;
         // the elements: the root, its ancestors, the part; a state or an axis goes on the element it names
@@ -572,7 +610,8 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
             else unknown = true;
           }
           if (styleOf[partName] !== undefined) attrs.push(`style="${styleOf[partName]}"`);
-          return `<${p.element ?? "div"} class="${p.className}" ${attrs.join(" ")}${cell.states.some((s) => s.on === partName && INTERACT[s.name] === "focus") ? ' tabindex="0"' : ""} data-lc="${elementId(partName)}">`;
+          const classes = partName === pname && cell.utility !== undefined ? `${p.className} ${cell.utility.owner.name}` : p.className;
+          return `<${p.element ?? "div"} class="${classes}" ${attrs.join(" ")}${cell.states.some((s) => s.on === partName && INTERACT[s.name] === "focus") ? ' tabindex="0"' : ""} data-lc="${elementId(partName)}">`;
         });
         if (unknown) { skip(`a state with no way to force it (${[...cell.states.map((s) => s.name), ...(theHas?.states ?? [])].join(", ")})`); continue; }
         const close = [...chain].reverse().map((partName) => `</${comp.parts[partName]!.element ?? "div"}>`);
@@ -586,7 +625,7 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
           ...(Object.keys(axesOn(cell.axes, pname)).length > 0 && { axes: axesOn(cell.axes, pname) }),
           // a pressed element is a hovered one: the pointer that presses it is over it, so the engine holds `hover` with `active` and the oracle reads both
           ...(cell.states.some((s) => s.on === pname) && { states: [...new Set([...cell.states.filter((s) => s.on === pname).map((s) => s.name), ...(cell.states.some((s) => s.on === pname && s.name === "active") && vocab.has("hover") ? ["hover"] : [])])] }),
-          ...(cell.env !== undefined && { env: [cell.env] }),
+          ...(cell.env !== undefined && { env: cell.env.split("+") }),
           width: cell.emulate?.viewportWidth ?? DEFAULT_WIDTH,
           ...(Object.keys(sizeOf).length > 0 && { containers: sizeOf }),
           ...(theHas !== undefined && { has: [{ part: theHas.part, ...(theHas.axes && { axes: theHas.axes }), ...(theHas.states && { states: theHas.states }), ...(theHas.aria && { aria: theHas.aria }) }] }),
@@ -598,10 +637,22 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
             })),
           }),
         };
-        let resolved;
+        let resolved: ReturnType<typeof resolve>;
         try { resolved = resolve(model, qualified, ctx); } catch (e) { report.failures.push({ fixture: fixture.name, ...(scope && { scope: scope.name }), part: qualified, context, probe: label, message: `the model query threw: ${(e as Error).message}` }); continue; }
         const eff = { ...Object.fromEntries(modes.map((m) => [m.name, modeValue(m.name, m.default)])), ...modesIn } as Record<string, string | boolean>;
         const props: Record<string, string> = {}, kinds: Record<string, string> = {};
+        // a utility class: only its properties; its value where its layer is not below the layer of the part's winner (an inherited value is below any class)
+        if (cell.utility !== undefined) {
+          const u = cell.utility, list = entries(model, qualified), rank = rankOf(u, u.condition);
+          resolved = u.declarations.flatMap((d) => {
+            const winner = resolved.find((r) => r.property === d.property);
+            const entry = winner === undefined || winner.inherited ? undefined : list.find((e) => e.source === winner.source);
+            if (entry !== undefined && rankOf(entry, entry.when) > rank) return [winner!];
+            const value = d.value.kind === "literal" ? d.value.value : d.value.kind === "ref" ? valueAt(model, d.value.path, eff, { width: ctx.width ?? DEFAULT_WIDTH }) : undefined;
+            if (value === undefined) { skip(`a utility value that is neither a literal nor a token (${d.property})`); return []; }
+            return [{ property: d.property, value, source: u.source }];
+          });
+        }
         for (const r of resolved) {
           let lit = spellOf(core, r.value, r.property);
           const v = r.value as { kind: string; expr?: { kind: string; valueKind?: string; layers?: Record<string, Field>[] } };
@@ -697,14 +748,15 @@ export async function layersConformance({ adapter, instance = {}, fixtures, run,
       continue;
     }
     const c: Ctx = { fixture: fx, report, ids: { n: 0 }, groups: new Map(), skip };
-    probesOf(c, main, undefined, main);
+    const utilities = adapter.capabilities.utilities !== false && !(instance["skip"] as readonly string[] | undefined)?.includes("utilities");
+    probesOf(c, main, undefined, main, utilities);
     globalsOf(c, main);
     for (const isl of fx.islands ?? []) {
       const attrs = main.manifest.scopes?.[isl.name]?.attributes;
       if (attrs === undefined) { report.failures.push({ fixture: fx.name, part: "-", scope: isl.name, context: {}, probe: `island ${isl.name}`, message: "the manifest lists no such scope" }); continue; }
       const own = await buildOne(reports.adapter, instance, isl.theme, prefix);
       if (own.errors.length > 0 || own.model === undefined) { report.failures.push({ fixture: fx.name, part: "-", scope: isl.name, context: {}, probe: `island ${isl.name}`, message: `the child alone did not build: ${own.errors.join("; ")}` }); continue; }
-      probesOf(c, main, { name: isl.name, attrs: Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(" ") }, own);
+      probesOf(c, main, { name: isl.name, attrs: Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(" ") }, own, utilities);
     }
     const before = report.failures.length;
     for (const whole of c.groups.values()) {

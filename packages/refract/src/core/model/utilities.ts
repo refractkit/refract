@@ -8,7 +8,7 @@ import type { UtilityNameEntry } from "../names/utility.js";
 import { conditionPrefix, prefixNamespace } from "../names/prefixes.js";
 import type { UtilityConditions } from "../names/prefixes.js";
 import { boundPx } from "./bound-px.js";
-import { canonicalize, conditionKey } from "./condition.js";
+import { canonicalize, conditionKey, ENV_NAMES } from "./condition.js";
 import { descendants, isLeaf } from "./longhands.js";
 import { containerEdges, keyTuple, orderContextOf, refine } from "./order.js";
 import type { OrderContext } from "./order.js";
@@ -131,7 +131,7 @@ export function mergeBuckets<T extends Ranked>(buckets: readonly Bucket<T>[]): T
 
 /**
  * Where a condition stands among the others of its tier when no refinement orders them: by the kind of its prefix, in this order (a later one wins): width, container, mode, `data`, `aria`,
- * state, `print`, direction, accessibility env; then the theme's own order (breakpoints by width, containers then their sizes, modes then their values, states in state order). A `group-`
+ * state, `print`, direction, accessibility env; then the theme's own order (breakpoints by width, containers then their sizes, modes then their values, states in state order, the settings as `ENV_NAMES` lists them). A `group-`
  * condition ranks by what it reads on the group. A utility has one prefix, so one kind; the key text settles what is left.
  */
 function conditionRank(c: Condition, o: OrderContext, states: readonly string[]): readonly number[] {
@@ -151,7 +151,7 @@ function conditionRank(c: Condition, o: OrderContext, states: readonly string[])
   if (read.aria) return [4];
   if (read.state) return [5, states.findIndex((x) => kebab(x) === kebab(read.state!.all![0]!))];
   const env = read.env?.[0];
-  return [env === "print" ? 6 : typeof env === "object" ? 7 : 8];
+  return env === "print" ? [6] : typeof env === "object" ? [7] : [8, ENV_NAMES.indexOf(env as (typeof ENV_NAMES)[number])];
 }
 const cmpRank = (a: readonly number[], b: readonly number[]): number => {
   for (let i = 0; i < a.length && i < b.length; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
