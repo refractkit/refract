@@ -68,10 +68,12 @@ describe("2. the gamut map equals 0.1's", () => {
     expect(fx.map.length).toBeGreaterThanOrEqual(200);
     expect(fx.map.filter((m) => mappedChroma(m.L / 100, m.C, m.h) !== m.C).length).toBeGreaterThan(100);
   });
-  it("every mapped colour's sRGB channels (0–255, unrounded) are 0.1's exactly", () => {
+  it("every mapped colour's sRGB channels (0–255, unrounded) are 0.1's", () => {
     for (const m of fx.map) {
       const got = toRgb255({ l: m.L / 100, c: m.C, h: m.h, alpha: 1 });
-      expect(got, `L${m.L} C${m.C} h${m.h}`).toEqual(m.rgb);
+      // the last digit of cos, sin and cbrt differs between systems (Linux, macOS)
+      expect(got.length).toBe(m.rgb.length);
+      got.forEach((v, i) => expect(v, `L${m.L} C${m.C} h${m.h} channel ${i}`).toBeCloseTo(m.rgb[i]!, 9));
     }
   });
   it("sRGB → OKLCH is 0.1's (lightness 0–1 here, 0–100 there)", () => {

@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { MARKS } from "../src/core/grammar/marks";
 import { CODES } from "../src/core/messages/codes";
@@ -650,7 +651,7 @@ describe("review fixes: tests the review asked for", () => {
 // is skipped where it does not exist). Each child export (an object with `extends`) is merged over its parent with `resolveExtends`
 // and re-validated with the full grammar; one merged fact per file. None of the examples shows a merge error on purpose: the limits
 // of a scoped child are M1.T4's; the messages of the child and brand rules (step 93) are listed per file, and asserted in model-child-rules.test.ts.
-const EXAMPLES = "/Users/petyosv/Projects/Lab/refract/notes/scratch/subsystem-examples";
+const EXAMPLES = process.env["REFRACT_EXAMPLES_DIR"] ?? fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url));
 const FILES = [
   ...readdirOf("child-themes").filter((f) => /^\d\d-/.test(f)).map((f) => `child-themes/${f}`),
   "brands/09-a-child-theme-over-brands.ts",

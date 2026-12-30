@@ -3,6 +3,7 @@
 // The reference examples that state a layer count, a length or a step count are asserted (`source.includes(says)`); every promised error is run by mutation.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { varName } from "./var-name";
 import { build } from "../src/build";
@@ -25,7 +26,7 @@ vi.mock("@refractkit/core", async () => await import("../src/index"));
 type KeyframesBlock = PrintedBlock["block"];
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const NONE = { adapters: [] } as unknown as RefractConfig;
-const EXAMPLES = "/Users/petyosv/Projects/Lab/refract/notes/scratch/subsystem-examples";
+const EXAMPLES = process.env["REFRACT_EXAMPLES_DIR"] ?? fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url));
 const kindsOf = (key: string): Record<string, KindSpec> => SUBSYSTEMS.find((s) => s.key === key)!.kinds as Record<string, KindSpec>;
 const shadowKind = kindsOf("effects")["shadow"]!;
 const keyframesKind = kindsOf("animation")["keyframes"]!;
@@ -332,7 +333,7 @@ function blockOf(raw: R, name: string, prefix?: string): KeyframesBlock {
 }
 const load = async (file: string): Promise<R> => structuredClone((await import(/* @vite-ignore */ path.join(EXAMPLES, file))).default) as R;
 
-describe.skipIf(!existsSync(EXAMPLES) && !process.env["CI"])("the reference examples: each printed value they state, each promised error", () => {
+describe.skipIf(!existsSync(EXAMPLES))("the reference examples: each printed value they state, each promised error", () => {
   for (const [file, rows] of Object.entries(SAYS))
     for (const [says, , assert] of rows)
       it(`${file}: ${says}`, async () => {

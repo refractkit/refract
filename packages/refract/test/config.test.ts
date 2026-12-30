@@ -623,8 +623,8 @@ describe("8. the examples (build-config, child-themes, brands)", () => {
   const corpus = candidates.find((c) => c !== undefined && existsSync(join(c, "build-config")));
   const load = async (rel: string): Promise<Record<string, unknown>> => (await import(/* @vite-ignore */ pathToFileURL(join(corpus!, rel)).href)) as Record<string, unknown>;
   const source = (rel: string): string => readFileSync(join(corpus!, rel), "utf8");
-  // Where the corpus is required (CI, or its folder named), a missing corpus fails; elsewhere the suite is skipped.
-  const required = Boolean(process.env["CI"] ?? process.env["REFRACT_EXAMPLES_DIR"]);
+  // Where REFRACT_EXAMPLES_DIR names the corpus, a missing one fails; elsewhere (GitHub too) the suite is skipped.
+  const required = Boolean(process.env["REFRACT_EXAMPLES_DIR"]);
   if (!corpus && required) it("the examples corpus is found", () => expect.fail("the examples corpus is missing: set REFRACT_EXAMPLES_DIR"));
   const suite = corpus ? describe : describe.skip;
   const says = (rel: string, text: string) => expect(source(rel).includes(text), `${rel} says ${text}`).toBe(true);

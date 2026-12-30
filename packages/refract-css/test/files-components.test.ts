@@ -1,7 +1,7 @@
 // M1.T6.S6 (step 166): `files: "components"` (ADR 0007 decision 1, ADR 0010 decision 1): `components/<name>.css` per component, each file opening with the layer statement; `theme.css` keeps tokens, reset, globals.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
 import { defineAdapter } from "@refractkit/core/adapter";
@@ -132,7 +132,7 @@ describe("names, empty components, anchors", () => {
 });
 
 // M2: every example and golden, forced colors on and off: the files together hold the single file's rules (exploded per selector), and the order per (layer, subject, property) inside a file matches
-const dir = "/Users/petyosv/Projects/Lab/refract/notes/scratch/subsystem-examples";
+const dir = process.env["REFRACT_EXAMPLES_DIR"] ?? fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url));
 const examples = (() => {
   try {
     return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !["check", "node_modules"].includes(d.name)).flatMap((d) => readdirSync(join(dir, d.name)).filter((f) => /^\d\d.*\.ts$/.test(f)).map((f) => join(dir, d.name, f)));

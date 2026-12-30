@@ -1,7 +1,7 @@
 // Step 167 (M1.T6.S7): the rules half of the JSON adapter, against step 159 §1 and §6: `rules` per D1-D6, the `registry` (D21), the published JSON Schema, the worked example's golden and the examples corpus.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
 import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
@@ -11,7 +11,7 @@ import { json } from "../src/index.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const schema = JSON.parse(readFileSync("schema/theme.schema.json", "utf8")) as R; // vitest runs in the package root
-const EXAMPLES = "/Users/petyosv/Projects/Lab/refract/notes/scratch/subsystem-examples";
+const EXAMPLES = process.env["REFRACT_EXAMPLES_DIR"] ?? fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url));
 // The corpus themes that print no theme.json, by name and the first error: examples that fail in any build (the `integer` and `textTransform` kinds are listed since Q1118, so those examples print).
 const SKIPPED: string[] = [
   "brands/08-brands-at-runtime.ts:seeds: build.token-base-missing",
@@ -143,7 +143,7 @@ describe("rules (D1-D6)", () => {
     expect(keys).toEqual(expect.arrayContaining(["base", "hover", "kind=soft:hover", "focus-visible", "within(root/hover)", "reduced-motion", "disabled"]));
   });
 
-  it("D2: a mixin's declarations are folded into the part, each keeping its own source; `use` is provenance", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("D2: a mixin's declarations are folded into the part, each keeping its own source; `use` is provenance", async () => {
     const { doc, errors } = await run(await example("components/08-use-mixins"));
     expect(errors).toEqual([]);
     const sources = decls(doc!).map((d) => d["source"] as string);
@@ -153,14 +153,14 @@ describe("rules (D1-D6)", () => {
     expect(Object.values<R>(doc!["rules"]).filter((o) => o["kind"] === "mixin").length).toBeGreaterThan(0); // mixins are still their own owners
   });
 
-  it("D2: component-level mixins (10) keep provenance too", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("D2: component-level mixins (10) keep provenance too", async () => {
     const { doc, errors } = await run(await example("components/10-component-mixins"));
     expect(errors).toEqual([]);
     expect(allEntries(doc!).some((e) => e["use"] !== undefined)).toBe(true);
     expect(validate(schema, doc!)).toEqual([]);
   });
 
-  it("D4: a declaration value is token notation: { ref }, { local }, { css } for opaque CSS text, a bare keyword", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("D4: a declaration value is token notation: { ref }, { local }, { css } for opaque CSS text, a bare keyword", async () => {
     const { doc, errors } = await run(await example("components/09-vars-and-sets"));
     expect(errors).toEqual([]);
     const values = decls(doc!).map((d) => d["value"]);
@@ -175,7 +175,7 @@ describe("rules (D1-D6)", () => {
     expect(decls(css.doc!).find((d) => d["property"] === "display")!["value"]).toBe("block");
   });
 
-  it("D6: `tier` is dropped; band, order, read, negatesDisabled stay", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("D6: `tier` is dropped; band, order, read, negatesDisabled stay", async () => {
     const { doc } = await run(await example("components/15-relations"));
     expect(allEntries(doc!).every((e) => !("tier" in e))).toBe(true);
     expect(allEntries(doc!).some((e) => e["read"] !== undefined)).toBe(true);
@@ -185,7 +185,7 @@ describe("rules (D1-D6)", () => {
     expect(JSON.stringify(allEntries(states.doc!).map((e) => e["condition"]))).not.toContain('"not"');
   });
 
-  it("no class string, selector or attribute anywhere in `rules`: only the fixed keys, and no string that spells one", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("no class string, selector or attribute anywhere in `rules`: only the fixed keys, and no string that spells one", async () => {
     const entryKeys = new Set(["key", "condition", "band", "order", "use", "sets", "negatesDisabled", "read", "declarations", "source"]);
     for (const theme of [await worked(), await example("components/17-instance-parts"), await example("components/16-pseudo-elements")]) {
       const { doc } = await run(theme);
@@ -203,7 +203,7 @@ describe("rules (D1-D6)", () => {
 });
 
 describe("owners", () => {
-  it("instance parts: printed under parts.<part> and listed in the owner's `instances`; the owner's kind is component", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("instance parts: printed under parts.<part> and listed in the owner's `instances`; the owner's kind is component", async () => {
     const { doc, errors } = await run(await example("components/17-instance-parts"));
     expect(errors).toEqual([]);
     const rail = doc!["rules"]["components.rail"];
@@ -213,14 +213,14 @@ describe("owners", () => {
     expect(doc!["rules"]["components.button"].instances).toBeUndefined();
   });
 
-  it("pseudo-element rules carry the pseudo in the condition and key", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("pseudo-element rules carry the pseudo in the condition and key", async () => {
     const { doc } = await run(await example("components/16-pseudo-elements"));
     const pseudo = allEntries(doc!).filter((e) => e["condition"]["pseudo"] !== undefined);
     expect(pseudo.length).toBeGreaterThan(0);
     expect(pseudo.every((e) => (e["key"] as string).includes("::"))).toBe(true);
   });
 
-  it("global owners: a global element's `name` (its axes' attribute)", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("global owners: a global element's `name` (its axes' attribute)", async () => {
     for (const f of ["globals/06-elements-use-mixins", "globals/08-axes"]) {
       const { doc, errors } = await run(await example(f));
       expect(errors, f).toEqual([]);
@@ -231,7 +231,7 @@ describe("owners", () => {
     expect(Object.values<R>(doc!["rules"]).some((o) => o["kind"] === "global" && typeof o["name"] === "string")).toBe(true);
   });
 
-  it("structural owners, with `responsive` where a span or an offset selects by its own attribute", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("structural owners, with `responsive` where a span or an offset selects by its own attribute", async () => {
     for (const f of ["layout/11-columns", "layout/12-stacks-and-grids"]) {
       const { doc, errors } = await run(await example(f));
       expect(errors, f).toEqual([]);
@@ -245,7 +245,7 @@ describe("owners", () => {
 describe("mode-varying declarations (D5)", () => {
   const varyingOf = (doc: R): R[] => decls(doc).filter((d) => "modes" in d);
 
-  it("the full product of the modes, first mode slowest, each cell self-describing", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("the full product of the modes, first mode slowest, each cell self-describing", async () => {
     const { doc, errors } = await run(await example("components/13-modes-and-env"));
     expect(errors).toEqual([]);
     const v = varyingOf(doc!);
@@ -258,7 +258,7 @@ describe("mode-varying declarations (D5)", () => {
     }
   });
 
-  it("a combination the part does not write prints { modes, set: false }; the top level equals the cell at every mode's default", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("a combination the part does not write prints { modes, set: false }; the top level equals the cell at every mode's default", async () => {
     const { doc } = await run(await example("components/13-modes-and-env"));
     const unset = varyingOf(doc!).filter((d) => (d["values"] as R[]).some((c) => c["set"] === false));
     expect(unset.length).toBeGreaterThan(0);
@@ -270,7 +270,7 @@ describe("mode-varying declarations (D5)", () => {
     }
   });
 
-  it("modes/09-sets and the extras golden's padding-block under mode.density=compact", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("modes/09-sets and the extras golden's padding-block under mode.density=compact", async () => {
     const sets = await run(await example("modes/09-sets"));
     expect(sets.errors).toEqual([]);
     expect(validate(schema, sets.doc!)).toEqual([]);
@@ -284,7 +284,7 @@ describe("mode-varying declarations (D5)", () => {
     expect(d["values"].find((c: R) => c["modes"]["density"] === "compact")["value"]).toBeDefined();
   });
 
-  it("a varying declaration prints at its place among the declarations", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("a varying declaration prints at its place among the declarations", async () => {
     const theme = await example("components/13-modes-and-env");
     const { doc } = await run(theme);
     const { model, core } = await modelOf(theme);
@@ -312,7 +312,7 @@ describe("registry (D21)", () => {
     expect(validate(schema, doc!)).toEqual([]);
   });
 
-  it("a state's added members, `guard` and `native` are printed as the model holds them", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("a state's added members, `guard` and `native` are printed as the model holds them", async () => {
     const { doc, errors } = await run(await example("states/01-core-states"));
     expect(errors).toEqual([]);
     expect(doc!["registry"]["states"].every((s: R) => typeof s["band"] === "string")).toBe(true);
@@ -447,7 +447,7 @@ describe("what the published schema refuses (the reviewer's mutations)", () => {
 });
 
 describe("the lows", () => {
-  it("structural rules print camelCase properties like every owner", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("structural rules print camelCase properties like every owner", async () => {
     const { doc } = await run(await example("layout/11-columns"));
     const props = Object.values<R>(doc!["rules"]).filter((o) => o["kind"] === "structural").flatMap((o) => (o["rules"] as R[]).flatMap((e) => (e["declarations"] as R[]).map((d) => d["property"] as string)));
     expect(props.length).toBeGreaterThan(0);
@@ -455,14 +455,14 @@ describe("the lows", () => {
     expect(props).toContain("gridTemplateColumns");
   });
 
-  it("axis values print as strings in the registry, as they do in conditions", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("axis values print as strings in the registry, as they do in conditions", async () => {
     const { doc } = await run(await example("components/04-an-axis"));
     for (const axes of Object.values<R>(doc!["registry"]["axes"])) for (const a of Object.values<R>(axes)) { expect((a["values"] as unknown[]).every((v) => typeof v === "string")).toBe(true); if (a["default"] !== undefined) expect(typeof a["default"]).toBe("string"); }
     const onOff = await run(await example("components/17-instance-parts"));
     expect(onOff.doc!["registry"]["axes"]["components.rail"]["collapsed"]["values"]).toEqual(["true"]);
   });
 
-  it("`instances` lists every instance part, with or without rules", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("`instances` lists every instance part, with or without rules", async () => {
     const { doc } = await run(await example("components/17-instance-parts"));
     const { model } = await modelOf(await example("components/17-instance-parts"));
     for (const [k, child] of Object.entries(model.context.instances ?? {})) {
@@ -532,7 +532,7 @@ describe("the corpus: every example and golden theme", () => {
         checked++;
       }
     }
-    expect(skipped.sort()).toEqual(SKIPPED);
+    expect(skipped.sort()).toEqual(existsSync(EXAMPLES) ? SKIPPED : []);
     expect(checked).toBeGreaterThan(sources.length / 2);
   });
 }, 60_000); // the whole corpus is built: 3 s alone, past the default 5 s on a busy machine

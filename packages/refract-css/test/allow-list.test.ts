@@ -188,7 +188,7 @@ describe("the goldens print only what Baseline 2024 holds", () => {
 });
 
 const EXAMPLES = [process.env["REFRACT_EXAMPLES_DIR"], join(__dirname, "../../../../../notes/scratch/subsystem-examples")].find((c) => c !== undefined && existsSync(join(c, "components")));
-const REQUIRED = Boolean(process.env["CI"] ?? process.env["REFRACT_EXAMPLES_DIR"]);
+const REQUIRED = Boolean(process.env["REFRACT_EXAMPLES_DIR"]);
 
 describe("the examples corpus prints only what Baseline 2024 holds", () => {
   if (EXAMPLES === undefined && REQUIRED) it("the examples corpus is found", () => expect.fail("the examples corpus is missing: set REFRACT_EXAMPLES_DIR"));

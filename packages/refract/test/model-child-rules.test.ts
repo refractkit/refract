@@ -2,6 +2,7 @@
 // a re-seed warn, a scale merges into the parent's full form, container sizes belong to a white-label child, brands merge like a child.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { CODES } from "../src/core/messages/codes";
 import type { Message } from "../src/core/messages/index";
@@ -477,7 +478,7 @@ describe("93b: inherited brands, and an island resets the brand (ADR 0003 decisi
 
 // ---- the reference examples
 
-const EXAMPLES = "/Users/petyosv/Projects/Lab/refract/notes/scratch/subsystem-examples";
+const EXAMPLES = process.env["REFRACT_EXAMPLES_DIR"] ?? fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url));
 type Msg = { code: string; level: string; path: string; problem: string; fix?: string; sources?: { path: string }[] };
 /** What an example says about itself: every text here must be in the file's own comments (`source.includes`). */
 interface Says {

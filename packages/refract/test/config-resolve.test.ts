@@ -571,7 +571,7 @@ describe("the examples (build-config, child-themes, brands)", () => {
   const corpus = candidates.find((c) => c !== undefined && existsSync(join(c, "build-config")));
   const load = async (rel: string): Promise<Record<string, any>> => (await import(/* @vite-ignore */ pathToFileURL(join(corpus!, rel)).href)) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   const source = (rel: string): string => readFileSync(join(corpus!, rel), "utf8");
-  const required = Boolean(process.env["CI"] ?? process.env["REFRACT_EXAMPLES_DIR"]);
+  const required = Boolean(process.env["REFRACT_EXAMPLES_DIR"]);
   if (!corpus && required) it("the examples corpus is found", () => expect.fail("the examples corpus is missing: set REFRACT_EXAMPLES_DIR"));
   const suite = corpus ? describe : describe.skip;
   const says = (rel: string, text: string) => expect(source(rel).includes(text), `${rel} says ${text}`).toBe(true);

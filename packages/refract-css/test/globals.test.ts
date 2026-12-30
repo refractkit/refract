@@ -181,7 +181,7 @@ describe("an element works as a part does (Q894)", () => {
 
 describe("the globals examples (acceptance 4)", () => {
   const dir = [process.env["REFRACT_EXAMPLES_DIR"], join(process.cwd(), "../../../../notes/scratch/subsystem-examples")].find((c) => c !== undefined && existsSync(join(c, "globals")));
-  const required = Boolean(process.env["CI"] ?? process.env["REFRACT_EXAMPLES_DIR"]);
+  const required = Boolean(process.env["REFRACT_EXAMPLES_DIR"]);
   if (!dir && required) it("the examples corpus is found", () => expect.fail("the examples corpus is missing: set REFRACT_EXAMPLES_DIR"));
   const suite = dir ? describe : describe.skip;
   const files = dir ? readdirSync(join(dir, "globals")).filter((f) => /^\d\d-.*\.ts$/.test(f)).sort() : [];

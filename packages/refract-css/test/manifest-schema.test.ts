@@ -149,7 +149,7 @@ describe("the whole golden manifest.json equal (parsed: the golden is hand-compa
 });
 
 const EXAMPLES = [process.env["REFRACT_EXAMPLES_DIR"], join(__dirname, "../../../../../notes/scratch/subsystem-examples")].find((c) => c !== undefined && existsSync(join(c, "components")));
-const REQUIRED = Boolean(process.env["CI"] ?? process.env["REFRACT_EXAMPLES_DIR"]);
+const REQUIRED = Boolean(process.env["REFRACT_EXAMPLES_DIR"]);
 
 describe("diagnostics.json", () => {
   it("is written beside manifest.json: version 1, rules by owner path and part, what has no rule", async () => {

@@ -48,7 +48,7 @@ const app = (f: Fixture = {}): string => {
   made.push(dir);
   const core = join(dir, "node_modules", "@refractkit", "core");
   mkdirSync(core, { recursive: true });
-  writeFileSync(join(core, "package.json"), JSON.stringify({ name: "@refractkit/core", version: f.version ?? "0.2.2", exports: { "./node": { require: "./node.cjs" }, "./package.json": "./package.json" } }));
+  writeFileSync(join(core, "package.json"), JSON.stringify({ name: "@refractkit/core", version: f.version ?? CORE_RANGE.replace(/^\^/, ""), exports: { "./node": { require: "./node.cjs" }, "./package.json": "./package.json" } }));
   writeFileSync(
     join(core, "node.cjs"),
     `const fs = require("node:fs");
