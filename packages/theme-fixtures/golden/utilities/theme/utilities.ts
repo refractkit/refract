@@ -12,14 +12,14 @@ export default {
   effects: { opacity: { faint: 0.4 } },
 
   utilities: {
-    // state, data, aria, group, mode: theme is bound to the visitor's scheme (a media copy), size is not
+    // states of two bands, data, aria, group, mode: theme is bound to the visitor's scheme (a media copy), size is not
     colors: {
       include: { properties: ["backgroundColor"], tokens: ["colors.ink"] },
-      states: ["hover", "data-state=open", "aria-busy", "group-hover"],
+      states: ["hover", "disabled", "data-state=open", "aria-busy", "group-hover"],
       modes: ["dark", "size=md"],
     },
-    // breakpoints, a container, a direction
-    spacing: { include: { properties: ["padding", "paddingInline"] }, at: ["md", "lg"], containers: ["card/md"], env: ["rtl"] },
+    // breakpoints, a container, a direction; marginTop brings the negative classes
+    spacing: { include: { properties: ["padding", "paddingInline", "marginTop"] }, at: ["md", "lg"], containers: ["card/md"], env: ["rtl"] },
     typography: { include: { properties: ["fontSize"], tokens: ["typography.fontSize.lg"] }, env: ["print"] },
     radii: { include: { properties: ["borderRadius"] } },
     layout: { include: { properties: ["display"] } },

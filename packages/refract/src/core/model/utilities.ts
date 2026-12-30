@@ -2,13 +2,16 @@
 // `Rule` owned by `{ kind: "utility" }`, its condition in the fields a part's rule of that condition gets, placed and ranked by the comparator parts use. A mode
 // prefix is the plain `mode` condition (a printer reads `bind` from the context), a `group-` prefix a `within` of the reserved part `group` (M2.5.T1.S4). Prefixes are not stacked here (a stacked class needs the content scan or `keep`, M2.5.T4).
 import type { CatalogueData } from "../catalogue-data.js";
+import { kebab } from "../names/kebab.js";
 import { STARTER_SETTINGS, utilityClass } from "../names/utility.js";
 import type { UtilityNameEntry } from "../names/utility.js";
 import { conditionPrefix, prefixNamespace } from "../names/prefixes.js";
 import type { UtilityConditions } from "../names/prefixes.js";
+import { boundPx } from "./bound-px.js";
 import { canonicalize, conditionKey } from "./condition.js";
 import { descendants, isLeaf } from "./longhands.js";
-import { keyTuple, orderContextOf, refine } from "./order.js";
+import { containerEdges, keyTuple, orderContextOf, refine } from "./order.js";
+import type { OrderContext } from "./order.js";
 import { placeOf } from "./places.js";
 import { cssExpr } from "./tokens.js";
 import { BANDS, GROUP_PART } from "./types.js";
@@ -104,38 +107,61 @@ export interface Ranked {
   readonly breadth: number;
   readonly name: string;
 }
-/** The classes of one condition; `before`: the buckets of its tier whose classes all come first (a refinement: `md` before `lg`). */
+/** The classes of one condition; `before`: the buckets of its tier that must come first (a refinement: `md` before `lg`). */
 export interface Bucket<T extends Ranked> {
   readonly list: T[];
   before?: readonly Bucket<T>[];
 }
 /**
- * One tier in order: the smallest class (shorthand before longhand, then by name) of the buckets whose `before` have none left, again and again. Each bucket is sorted once and only the
- * buckets' first classes are compared, so the work is the sort and one comparison per class and open bucket.
+ * One tier in order. The classes of a condition stay together: the conditions are taken in the order given (`conditionRank`), one that has a `before` still waiting after it,
+ * and inside one condition the shorthand comes before the longhand, then by name.
  */
 export function mergeBuckets<T extends Ranked>(buckets: readonly Bucket<T>[]): T[] {
   const tie = (a: T, b: T): number => b.breadth - a.breadth || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-  const at = new Map(buckets.map((b) => [b, 0]));
-  for (const b of buckets) b.list.sort(tie);
-  const more = (b: Bucket<T>): boolean => at.get(b)! < b.list.length;
-  const isOpen = (b: Bucket<T>): boolean => more(b) && !b.before?.some(more);
+  const left = [...buckets];
   const out: T[] = [];
-  for (let open = buckets.filter(isOpen); open.length > 0; ) {
-    const head = (b: Bucket<T>): T => b.list[at.get(b)!]!;
-    const next = open.reduce((a, b) => (tie(head(b), head(a)) < 0 ? b : a));
-    out.push(head(next));
-    at.set(next, at.get(next)! + 1);
-    if (!more(next)) open = buckets.filter(isOpen);
+  while (left.length > 0) {
+    const i = left.findIndex((b) => !b.before?.some((x) => left.includes(x)));
+    // each refinement orders one coordinate with the rest equal, so no cycle can form; a class is never dropped silently
+    if (i < 0) throw new Error("internal: the refinements of the utilities form a cycle");
+    for (const u of left.splice(i, 1)[0]!.list.sort(tie)) out.push(u);
   }
-  // each refinement orders one coordinate with the rest equal, so no cycle can form; a class is never dropped silently
-  if (buckets.some(more)) throw new Error("internal: the refinements of the utilities form a cycle");
   return out;
 }
 
 /**
+ * Where a condition stands among the others of its tier when no refinement orders them: by the kind of its prefix, in this order (a later one wins): width, container, mode, `data`, `aria`,
+ * state, `print`, direction, accessibility env; then the theme's own order (breakpoints by width, containers then their sizes, modes then their values, states in state order). A `group-`
+ * condition ranks by what it reads on the group. A utility has one prefix, so one kind; the key text settles what is left.
+ */
+function conditionRank(c: Condition, o: OrderContext, states: readonly string[]): readonly number[] {
+  const read: Condition = c.within ? { ...(c.within.data && { data: c.within.data }), ...(c.within.aria && { aria: c.within.aria }), ...(c.within.state && { state: c.within.state }) } : c;
+  const { context } = o;
+  if (read.at) return [0, boundPx(read.at.min!, context) ?? 0];
+  if (read.container) {
+    const [name, range] = Object.entries(read.container)[0]!;
+    return [1, o.containerRank(name), containerEdges(context, name).find((x) => x[0] === range.min)?.[1] ?? 0];
+  }
+  if (read.mode) {
+    const [name, value] = Object.entries(read.mode)[0]!;
+    const info = context.modes[name]!;
+    return [2, info.order, info.kind === "values" ? info.values.indexOf(String(value)) : 0];
+  }
+  if (read.data) return [3];
+  if (read.aria) return [4];
+  if (read.state) return [5, states.findIndex((x) => kebab(x) === kebab(read.state!.all![0]!))];
+  const env = read.env?.[0];
+  return [env === "print" ? 6 : typeof env === "object" ? 7 : 8];
+}
+const cmpRank = (a: readonly number[], b: readonly number[]): number => {
+  for (let i = 0; i < a.length && i < b.length; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
+  return a.length - b.length;
+};
+
+/**
  * The utility rules of a theme's `utilities` (`true` or family → `true` | settings): `names` is `utilityNames`' list (the value names each family prints); every name becomes one rule
- * plain and one per prefix its family lists. Ordered as `Owner.kind: "utility"` says: the parts' key tuple (a tier per tuple), its in-tier refinements, then
- * shorthand before longhand, then the name.
+ * plain and one per prefix its family lists. Ordered as `Owner.kind: "utility"` says: the parts' key tuple (a tier per tuple); inside a tier one condition after the other (its
+ * refinements, then `conditionRank`); inside one condition shorthand before longhand, then the name.
  */
 export function utilityRules(utilities: unknown, names: readonly UtilityNameEntry[], catalogue: CatalogueData, context: Context, prefix: string): Rule[] {
   const ns = prefixNamespace(context);
@@ -145,7 +171,7 @@ export function utilityRules(utilities: unknown, names: readonly UtilityNameEntr
       ? catalogue.starter.map((f) => [f, (STARTER_SETTINGS[f] ?? {}) as Dict, "utilities"])
       : Object.entries((utilities ?? {}) as Dict).flatMap(([f, v]) => (!catalogue.families.includes(f) || v === null || (v !== true && typeof v !== "object") ? [] : [[f, v === true ? {} : (v as Dict), `utilities.${f}`]]));
   interface U extends Ranked { rule: Omit<Rule, "order" | "tier"> }
-  interface B extends Bucket<U> { condition: Condition; tuple: readonly number[] }
+  interface B extends Bucket<U> { id: string; condition: Condition; tuple: readonly number[]; rank: readonly number[] }
   const buckets = new Map<string, B>();
   for (const [family, f, at] of families) {
     for (const p of prefixesOf(f, context, at)) {
@@ -155,7 +181,7 @@ export function utilityRules(utilities: unknown, names: readonly UtilityNameEntr
       const id = conditionKey(p.condition);
       const place = placeOf(p.condition, context);
       let bucket = buckets.get(id);
-      if (bucket === undefined) buckets.set(id, (bucket = { condition: p.condition, tuple: keyTuple({ condition: p.condition, place }), list: [] }));
+      if (bucket === undefined) buckets.set(id, (bucket = { id, condition: p.condition, tuple: keyTuple({ condition: p.condition, place }), rank: conditionRank(p.condition, o, ns.states!), list: [] }));
       for (const e of names) {
         if (e.family !== family) continue;
         const c = utilityClass(e.value, pre, { prefix });
@@ -173,8 +199,8 @@ export function utilityRules(utilities: unknown, names: readonly UtilityNameEntr
   const cmp = (a: B, b: B): number => a.tuple.reduce((d, x, i) => d || x - b.tuple[i]!, 0);
   const sorted = [...buckets.values()].sort(cmp);
   while (sorted.length > 0) {
-    // the conditions of one key tuple: one tier; the refinements order two of them (`lg` after `md`)
-    const same = sorted.splice(0, sorted.filter((b) => cmp(b, sorted[0]!) === 0).length);
+    // the conditions of one key tuple: one tier, taken by rank and key text; a refinement that says otherwise wins (`lg` after `md`)
+    const same = sorted.splice(0, sorted.filter((b) => cmp(b, sorted[0]!) === 0).length).sort((a, b) => cmpRank(a.rank, b.rank) || (a.id < b.id ? -1 : 1));
     for (const b of same) b.before = same.filter((x) => x !== b && refine(b.condition, x.condition, "utilities", o).result > 0);
     for (const u of mergeBuckets<U>(same)) rules.push({ ...u.rule, order: rules.length, tier });
     tier++;

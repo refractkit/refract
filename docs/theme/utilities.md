@@ -276,7 +276,7 @@ export default {
 
 In your markup: `class="acme-p-md acme-hover:bg-ink"`.
 
-Every class the key lists is printed, used in your markup or not (scanning your content to print only what it uses comes in a later 0.2 release), so list only the families and prefixes you write. The classes are always in `theme.css`, with [`files: "components"`](../reference/values.md#values-adapters-files) too, because they belong to no component. An instance with `skip: ["utilities"]` prints none, with a note. `keep` and `utilities.mixins` are not built yet: each warns with `build.not-yet`. The key is checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, two classes with one name are `name.clash`, a bare mode value that is also another name of the prefixes is `name.clash`, a breakpoint, container size or mode name that reads as a prefix is `name.reserved`, and a `data-` or `aria-` prefix that a state holds, or `aria-x` beside `aria-x=true`, is `condition.one-spelling`.
+Every class the key lists is printed, used in your markup or not (scanning your content to print only what it uses comes in a later 0.2 release), so list only the families and prefixes you write. For scale: the starter theme with `utilities: true` prints 873 classes, and its minified `theme.css` grows from 10.5 kB (1.7 kB gzipped) to 70.2 kB (7.5 kB gzipped). The classes are always in `theme.css`, with [`files: "components"`](../reference/values.md#values-adapters-files) too, because they belong to no component. An instance with `skip: ["utilities"]` prints none, with a note. `keep` and `utilities.mixins` are not built yet: each warns with `build.not-yet`. The key is checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, two classes with one name are `name.clash`, a bare mode value that is also another name of the prefixes is `name.clash`, a breakpoint, container size or mode name that reads as a prefix is `name.reserved`, and a `data-` or `aria-` prefix that a state holds, or `aria-x` beside `aria-x=true`, is `condition.one-spelling`.
 
 The [JSON adapter](../adapters/json.md) lists the classes too. An adapter of your own reads them from the model ([the contract](../adapters/custom/contract.md)): each has `owner.kind` `"utility"`, the class in `owner.name` and as a selector in `owner.selector`. An adapter whose capabilities say `utilities: false` gets none of them, with a warning.
 
@@ -289,9 +289,23 @@ What the key holds:
 
 ### Where a class sits in the cascade
 
-A class sits with the state of its prefix: `bg-ink` with the base rules, `hover:bg-ink` with the hover rules, after the parts of the same state. So a class beats the part in its own state and loses to the part's later states: `bg-ink` on a button replaces its background and keeps its hover, and `hover:bg-ink` replaces its hover and keeps its disabled look. A width, a container, `print` or a direction keeps the class with the base rules (`md:p-md`); a state comes later, so `hover:` beats `md:`, where Tailwind has `md:` beat `hover:`. The visitor's settings (`reduced-motion:`, `forced-colors:`, `more-contrast:`) come after every state.
+A class sits with the state of its prefix: `bg-ink` with the base rules, `hover:bg-ink` with the hover rules, after the parts of the same state. So a class beats the part in its own state and loses to the part's later states: `bg-ink` on a button replaces its background and keeps its hover, and `hover:bg-ink` replaces its hover. A width, a container, `print` or a direction keeps the class with the base rules (`md:p-md`); a state comes later, so `hover:` beats `md:`, where Tailwind has `md:` beat `hover:`. The visitor's settings (`reduced-motion:`, `forced-colors:`, `more-contrast:`) come after every state.
 
-Two classes that tie (one state, and neither range inside the other) go shorthand first, then by name: in `class="p-md px-lg"`, `px-lg` keeps its inline padding whatever order you write them in, as in Tailwind. A narrower range comes later: `md:p-sm lg:p-lg` gives `p-lg` from `lg` up.
+**A `hover:` class also holds on a disabled element.** In `apply`, `hover:` on a part that styles `disabled` skips a disabled button; the class `hover:bg-ink` does not. A disabled button keeps its disabled look only for the properties its disabled rule sets, since that rule is later: where it sets no background, `hover:bg-ink` still changes it on hover. The way out is a `disabled:` class on the same property, such as `disabled:bg-surface`, which comes after `hover:`.
+
+Two classes under the same condition (or none) go shorthand first, then by name: in `class="p-md px-lg"`, `px-lg` keeps its inline padding whatever order you write them in, as in Tailwind.
+
+Under different conditions, the condition decides, whatever the properties: all classes of one condition come before all classes of the next, so `rtl:p-md` beats `lg:p-lg` and `rtl:px-md` beats `lg:px-lg` alike. A later line of this list wins; the order you write the classes, the families and their lists in changes nothing:
+
+1. no prefix;
+2. breakpoints (a wider one later: `md:p-sm lg:p-lg` gives `p-lg` from `lg` up), then `print:`, then `rtl:` and `ltr:`;
+3. containers (a wider size later; of two containers, the one declared later);
+4. modes (in the order the theme declares them and their values);
+5. `data-` attributes, then `aria-` attributes;
+6. states, in the [order of states](states.md);
+7. the visitor's settings: `reduced-motion:`, `forced-colors:`, `more-contrast:`.
+
+A `group-` class sits with the state or attribute it reads, after the classes that read the same one on the element itself.
 
 ### What a mode or group prefix matches
 

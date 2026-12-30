@@ -453,6 +453,116 @@
           "source": "utilities.spacing"
         },
         {
+          "name": "df--mt-lg",
+          "selector": ".df--mt-lg",
+          "key": "base",
+          "condition": {},
+          "band": "base",
+          "order": 7,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "fn": "join",
+                "args": [
+                  {
+                    "css": "calc(-1 * "
+                  },
+                  {
+                    "ref": "layout.spacing.lg"
+                  },
+                  {
+                    "css": ")"
+                  }
+                ]
+              },
+              "source": "utilities.spacing"
+            }
+          ],
+          "source": "utilities.spacing"
+        },
+        {
+          "name": "df--mt-md",
+          "selector": ".df--mt-md",
+          "key": "base",
+          "condition": {},
+          "band": "base",
+          "order": 8,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "fn": "join",
+                "args": [
+                  {
+                    "css": "calc(-1 * "
+                  },
+                  {
+                    "ref": "layout.spacing.md"
+                  },
+                  {
+                    "css": ")"
+                  }
+                ]
+              },
+              "source": "utilities.spacing"
+            }
+          ],
+          "source": "utilities.spacing"
+        },
+        {
+          "name": "df-mt-auto",
+          "selector": ".df-mt-auto",
+          "key": "base",
+          "condition": {},
+          "band": "base",
+          "order": 22,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": "auto",
+              "source": "utilities.spacing"
+            }
+          ],
+          "source": "utilities.spacing"
+        },
+        {
+          "name": "df-mt-lg",
+          "selector": ".df-mt-lg",
+          "key": "base",
+          "condition": {},
+          "band": "base",
+          "order": 23,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "ref": "layout.spacing.lg"
+              },
+              "source": "utilities.spacing"
+            }
+          ],
+          "source": "utilities.spacing"
+        },
+        {
+          "name": "df-mt-md",
+          "selector": ".df-mt-md",
+          "key": "base",
+          "condition": {},
+          "band": "base",
+          "order": 24,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "ref": "layout.spacing.md"
+              },
+              "source": "utilities.spacing"
+            }
+          ],
+          "source": "utilities.spacing"
+        },
+        {
           "name": "df-md:p-lg",
           "selector": ".df-md\\:p-lg",
           "key": "md",
@@ -462,7 +572,7 @@
             }
           },
           "band": "base",
-          "order": 22,
+          "order": 27,
           "declarations": [
             {
               "property": "padding",
@@ -484,7 +594,7 @@
             }
           },
           "band": "base",
-          "order": 23,
+          "order": 28,
           "declarations": [
             {
               "property": "padding",
@@ -495,6 +605,398 @@
             }
           ],
           "source": "utilities.spacing.at[0]"
+        },
+        {
+          "name": "df-md:px-lg",
+          "selector": ".df-md\\:px-lg",
+          "key": "md",
+          "condition": {
+            "at": {
+              "min": "md"
+            }
+          },
+          "band": "base",
+          "order": 29,
+          "declarations": [
+            {
+              "property": "paddingInline",
+              "value": {
+                "ref": "layout.spacing.lg"
+              },
+              "source": "utilities.spacing.at[0]"
+            }
+          ],
+          "source": "utilities.spacing.at[0]"
+        },
+        {
+          "name": "df-md:px-md",
+          "selector": ".df-md\\:px-md",
+          "key": "md",
+          "condition": {
+            "at": {
+              "min": "md"
+            }
+          },
+          "band": "base",
+          "order": 30,
+          "declarations": [
+            {
+              "property": "paddingInline",
+              "value": {
+                "ref": "layout.spacing.md"
+              },
+              "source": "utilities.spacing.at[0]"
+            }
+          ],
+          "source": "utilities.spacing.at[0]"
+        },
+        {
+          "name": "df-md:-mt-lg",
+          "selector": ".df-md\\:-mt-lg",
+          "key": "md",
+          "condition": {
+            "at": {
+              "min": "md"
+            }
+          },
+          "band": "base",
+          "order": 31,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "fn": "join",
+                "args": [
+                  {
+                    "css": "calc(-1 * "
+                  },
+                  {
+                    "ref": "layout.spacing.lg"
+                  },
+                  {
+                    "css": ")"
+                  }
+                ]
+              },
+              "source": "utilities.spacing.at[0]"
+            }
+          ],
+          "source": "utilities.spacing.at[0]"
+        },
+        {
+          "name": "df-md:-mt-md",
+          "selector": ".df-md\\:-mt-md",
+          "key": "md",
+          "condition": {
+            "at": {
+              "min": "md"
+            }
+          },
+          "band": "base",
+          "order": 32,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "fn": "join",
+                "args": [
+                  {
+                    "css": "calc(-1 * "
+                  },
+                  {
+                    "ref": "layout.spacing.md"
+                  },
+                  {
+                    "css": ")"
+                  }
+                ]
+              },
+              "source": "utilities.spacing.at[0]"
+            }
+          ],
+          "source": "utilities.spacing.at[0]"
+        },
+        {
+          "name": "df-md:mt-auto",
+          "selector": ".df-md\\:mt-auto",
+          "key": "md",
+          "condition": {
+            "at": {
+              "min": "md"
+            }
+          },
+          "band": "base",
+          "order": 33,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": "auto",
+              "source": "utilities.spacing.at[0]"
+            }
+          ],
+          "source": "utilities.spacing.at[0]"
+        },
+        {
+          "name": "df-md:mt-lg",
+          "selector": ".df-md\\:mt-lg",
+          "key": "md",
+          "condition": {
+            "at": {
+              "min": "md"
+            }
+          },
+          "band": "base",
+          "order": 34,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "ref": "layout.spacing.lg"
+              },
+              "source": "utilities.spacing.at[0]"
+            }
+          ],
+          "source": "utilities.spacing.at[0]"
+        },
+        {
+          "name": "df-md:mt-md",
+          "selector": ".df-md\\:mt-md",
+          "key": "md",
+          "condition": {
+            "at": {
+              "min": "md"
+            }
+          },
+          "band": "base",
+          "order": 35,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "ref": "layout.spacing.md"
+              },
+              "source": "utilities.spacing.at[0]"
+            }
+          ],
+          "source": "utilities.spacing.at[0]"
+        },
+        {
+          "name": "df-lg:p-lg",
+          "selector": ".df-lg\\:p-lg",
+          "key": "lg",
+          "condition": {
+            "at": {
+              "min": "lg"
+            }
+          },
+          "band": "base",
+          "order": 36,
+          "declarations": [
+            {
+              "property": "padding",
+              "value": {
+                "ref": "layout.spacing.lg"
+              },
+              "source": "utilities.spacing.at[1]"
+            }
+          ],
+          "source": "utilities.spacing.at[1]"
+        },
+        {
+          "name": "df-lg:p-md",
+          "selector": ".df-lg\\:p-md",
+          "key": "lg",
+          "condition": {
+            "at": {
+              "min": "lg"
+            }
+          },
+          "band": "base",
+          "order": 37,
+          "declarations": [
+            {
+              "property": "padding",
+              "value": {
+                "ref": "layout.spacing.md"
+              },
+              "source": "utilities.spacing.at[1]"
+            }
+          ],
+          "source": "utilities.spacing.at[1]"
+        },
+        {
+          "name": "df-lg:px-lg",
+          "selector": ".df-lg\\:px-lg",
+          "key": "lg",
+          "condition": {
+            "at": {
+              "min": "lg"
+            }
+          },
+          "band": "base",
+          "order": 38,
+          "declarations": [
+            {
+              "property": "paddingInline",
+              "value": {
+                "ref": "layout.spacing.lg"
+              },
+              "source": "utilities.spacing.at[1]"
+            }
+          ],
+          "source": "utilities.spacing.at[1]"
+        },
+        {
+          "name": "df-lg:px-md",
+          "selector": ".df-lg\\:px-md",
+          "key": "lg",
+          "condition": {
+            "at": {
+              "min": "lg"
+            }
+          },
+          "band": "base",
+          "order": 39,
+          "declarations": [
+            {
+              "property": "paddingInline",
+              "value": {
+                "ref": "layout.spacing.md"
+              },
+              "source": "utilities.spacing.at[1]"
+            }
+          ],
+          "source": "utilities.spacing.at[1]"
+        },
+        {
+          "name": "df-lg:-mt-lg",
+          "selector": ".df-lg\\:-mt-lg",
+          "key": "lg",
+          "condition": {
+            "at": {
+              "min": "lg"
+            }
+          },
+          "band": "base",
+          "order": 40,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "fn": "join",
+                "args": [
+                  {
+                    "css": "calc(-1 * "
+                  },
+                  {
+                    "ref": "layout.spacing.lg"
+                  },
+                  {
+                    "css": ")"
+                  }
+                ]
+              },
+              "source": "utilities.spacing.at[1]"
+            }
+          ],
+          "source": "utilities.spacing.at[1]"
+        },
+        {
+          "name": "df-lg:-mt-md",
+          "selector": ".df-lg\\:-mt-md",
+          "key": "lg",
+          "condition": {
+            "at": {
+              "min": "lg"
+            }
+          },
+          "band": "base",
+          "order": 41,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "fn": "join",
+                "args": [
+                  {
+                    "css": "calc(-1 * "
+                  },
+                  {
+                    "ref": "layout.spacing.md"
+                  },
+                  {
+                    "css": ")"
+                  }
+                ]
+              },
+              "source": "utilities.spacing.at[1]"
+            }
+          ],
+          "source": "utilities.spacing.at[1]"
+        },
+        {
+          "name": "df-lg:mt-auto",
+          "selector": ".df-lg\\:mt-auto",
+          "key": "lg",
+          "condition": {
+            "at": {
+              "min": "lg"
+            }
+          },
+          "band": "base",
+          "order": 42,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": "auto",
+              "source": "utilities.spacing.at[1]"
+            }
+          ],
+          "source": "utilities.spacing.at[1]"
+        },
+        {
+          "name": "df-lg:mt-lg",
+          "selector": ".df-lg\\:mt-lg",
+          "key": "lg",
+          "condition": {
+            "at": {
+              "min": "lg"
+            }
+          },
+          "band": "base",
+          "order": 43,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "ref": "layout.spacing.lg"
+              },
+              "source": "utilities.spacing.at[1]"
+            }
+          ],
+          "source": "utilities.spacing.at[1]"
+        },
+        {
+          "name": "df-lg:mt-md",
+          "selector": ".df-lg\\:mt-md",
+          "key": "lg",
+          "condition": {
+            "at": {
+              "min": "lg"
+            }
+          },
+          "band": "base",
+          "order": 44,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "ref": "layout.spacing.md"
+              },
+              "source": "utilities.spacing.at[1]"
+            }
+          ],
+          "source": "utilities.spacing.at[1]"
         },
         {
           "name": "df-rtl:p-lg",
@@ -508,7 +1010,7 @@
             ]
           },
           "band": "base",
-          "order": 24,
+          "order": 46,
           "declarations": [
             {
               "property": "padding",
@@ -532,7 +1034,7 @@
             ]
           },
           "band": "base",
-          "order": 25,
+          "order": 47,
           "declarations": [
             {
               "property": "padding",
@@ -543,138 +1045,6 @@
             }
           ],
           "source": "utilities.spacing.env[0]"
-        },
-        {
-          "name": "df-md:px-lg",
-          "selector": ".df-md\\:px-lg",
-          "key": "md",
-          "condition": {
-            "at": {
-              "min": "md"
-            }
-          },
-          "band": "base",
-          "order": 26,
-          "declarations": [
-            {
-              "property": "paddingInline",
-              "value": {
-                "ref": "layout.spacing.lg"
-              },
-              "source": "utilities.spacing.at[0]"
-            }
-          ],
-          "source": "utilities.spacing.at[0]"
-        },
-        {
-          "name": "df-md:px-md",
-          "selector": ".df-md\\:px-md",
-          "key": "md",
-          "condition": {
-            "at": {
-              "min": "md"
-            }
-          },
-          "band": "base",
-          "order": 27,
-          "declarations": [
-            {
-              "property": "paddingInline",
-              "value": {
-                "ref": "layout.spacing.md"
-              },
-              "source": "utilities.spacing.at[0]"
-            }
-          ],
-          "source": "utilities.spacing.at[0]"
-        },
-        {
-          "name": "df-lg:p-lg",
-          "selector": ".df-lg\\:p-lg",
-          "key": "lg",
-          "condition": {
-            "at": {
-              "min": "lg"
-            }
-          },
-          "band": "base",
-          "order": 28,
-          "declarations": [
-            {
-              "property": "padding",
-              "value": {
-                "ref": "layout.spacing.lg"
-              },
-              "source": "utilities.spacing.at[1]"
-            }
-          ],
-          "source": "utilities.spacing.at[1]"
-        },
-        {
-          "name": "df-lg:p-md",
-          "selector": ".df-lg\\:p-md",
-          "key": "lg",
-          "condition": {
-            "at": {
-              "min": "lg"
-            }
-          },
-          "band": "base",
-          "order": 29,
-          "declarations": [
-            {
-              "property": "padding",
-              "value": {
-                "ref": "layout.spacing.md"
-              },
-              "source": "utilities.spacing.at[1]"
-            }
-          ],
-          "source": "utilities.spacing.at[1]"
-        },
-        {
-          "name": "df-lg:px-lg",
-          "selector": ".df-lg\\:px-lg",
-          "key": "lg",
-          "condition": {
-            "at": {
-              "min": "lg"
-            }
-          },
-          "band": "base",
-          "order": 30,
-          "declarations": [
-            {
-              "property": "paddingInline",
-              "value": {
-                "ref": "layout.spacing.lg"
-              },
-              "source": "utilities.spacing.at[1]"
-            }
-          ],
-          "source": "utilities.spacing.at[1]"
-        },
-        {
-          "name": "df-lg:px-md",
-          "selector": ".df-lg\\:px-md",
-          "key": "lg",
-          "condition": {
-            "at": {
-              "min": "lg"
-            }
-          },
-          "band": "base",
-          "order": 31,
-          "declarations": [
-            {
-              "property": "paddingInline",
-              "value": {
-                "ref": "layout.spacing.md"
-              },
-              "source": "utilities.spacing.at[1]"
-            }
-          ],
-          "source": "utilities.spacing.at[1]"
         },
         {
           "name": "df-rtl:px-lg",
@@ -688,7 +1058,7 @@
             ]
           },
           "band": "base",
-          "order": 32,
+          "order": 48,
           "declarations": [
             {
               "property": "paddingInline",
@@ -712,10 +1082,150 @@
             ]
           },
           "band": "base",
-          "order": 33,
+          "order": 49,
           "declarations": [
             {
               "property": "paddingInline",
+              "value": {
+                "ref": "layout.spacing.md"
+              },
+              "source": "utilities.spacing.env[0]"
+            }
+          ],
+          "source": "utilities.spacing.env[0]"
+        },
+        {
+          "name": "df-rtl:-mt-lg",
+          "selector": ".df-rtl\\:-mt-lg",
+          "key": "rtl",
+          "condition": {
+            "env": [
+              {
+                "dir": "rtl"
+              }
+            ]
+          },
+          "band": "base",
+          "order": 50,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "fn": "join",
+                "args": [
+                  {
+                    "css": "calc(-1 * "
+                  },
+                  {
+                    "ref": "layout.spacing.lg"
+                  },
+                  {
+                    "css": ")"
+                  }
+                ]
+              },
+              "source": "utilities.spacing.env[0]"
+            }
+          ],
+          "source": "utilities.spacing.env[0]"
+        },
+        {
+          "name": "df-rtl:-mt-md",
+          "selector": ".df-rtl\\:-mt-md",
+          "key": "rtl",
+          "condition": {
+            "env": [
+              {
+                "dir": "rtl"
+              }
+            ]
+          },
+          "band": "base",
+          "order": 51,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "fn": "join",
+                "args": [
+                  {
+                    "css": "calc(-1 * "
+                  },
+                  {
+                    "ref": "layout.spacing.md"
+                  },
+                  {
+                    "css": ")"
+                  }
+                ]
+              },
+              "source": "utilities.spacing.env[0]"
+            }
+          ],
+          "source": "utilities.spacing.env[0]"
+        },
+        {
+          "name": "df-rtl:mt-auto",
+          "selector": ".df-rtl\\:mt-auto",
+          "key": "rtl",
+          "condition": {
+            "env": [
+              {
+                "dir": "rtl"
+              }
+            ]
+          },
+          "band": "base",
+          "order": 52,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": "auto",
+              "source": "utilities.spacing.env[0]"
+            }
+          ],
+          "source": "utilities.spacing.env[0]"
+        },
+        {
+          "name": "df-rtl:mt-lg",
+          "selector": ".df-rtl\\:mt-lg",
+          "key": "rtl",
+          "condition": {
+            "env": [
+              {
+                "dir": "rtl"
+              }
+            ]
+          },
+          "band": "base",
+          "order": 53,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "ref": "layout.spacing.lg"
+              },
+              "source": "utilities.spacing.env[0]"
+            }
+          ],
+          "source": "utilities.spacing.env[0]"
+        },
+        {
+          "name": "df-rtl:mt-md",
+          "selector": ".df-rtl\\:mt-md",
+          "key": "rtl",
+          "condition": {
+            "env": [
+              {
+                "dir": "rtl"
+              }
+            ]
+          },
+          "band": "base",
+          "order": 54,
+          "declarations": [
+            {
+              "property": "marginTop",
               "value": {
                 "ref": "layout.spacing.md"
               },
@@ -736,7 +1246,7 @@
             }
           },
           "band": "base",
-          "order": 35,
+          "order": 55,
           "declarations": [
             {
               "property": "padding",
@@ -760,7 +1270,7 @@
             }
           },
           "band": "base",
-          "order": 36,
+          "order": 56,
           "declarations": [
             {
               "property": "padding",
@@ -784,7 +1294,7 @@
             }
           },
           "band": "base",
-          "order": 37,
+          "order": 57,
           "declarations": [
             {
               "property": "paddingInline",
@@ -808,10 +1318,150 @@
             }
           },
           "band": "base",
-          "order": 38,
+          "order": 58,
           "declarations": [
             {
               "property": "paddingInline",
+              "value": {
+                "ref": "layout.spacing.md"
+              },
+              "source": "utilities.spacing.containers[0]"
+            }
+          ],
+          "source": "utilities.spacing.containers[0]"
+        },
+        {
+          "name": "df-@card/md:-mt-lg",
+          "selector": ".df-\\@card\\/md\\:-mt-lg",
+          "key": "@card/md",
+          "condition": {
+            "container": {
+              "card": {
+                "min": "md"
+              }
+            }
+          },
+          "band": "base",
+          "order": 59,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "fn": "join",
+                "args": [
+                  {
+                    "css": "calc(-1 * "
+                  },
+                  {
+                    "ref": "layout.spacing.lg"
+                  },
+                  {
+                    "css": ")"
+                  }
+                ]
+              },
+              "source": "utilities.spacing.containers[0]"
+            }
+          ],
+          "source": "utilities.spacing.containers[0]"
+        },
+        {
+          "name": "df-@card/md:-mt-md",
+          "selector": ".df-\\@card\\/md\\:-mt-md",
+          "key": "@card/md",
+          "condition": {
+            "container": {
+              "card": {
+                "min": "md"
+              }
+            }
+          },
+          "band": "base",
+          "order": 60,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "fn": "join",
+                "args": [
+                  {
+                    "css": "calc(-1 * "
+                  },
+                  {
+                    "ref": "layout.spacing.md"
+                  },
+                  {
+                    "css": ")"
+                  }
+                ]
+              },
+              "source": "utilities.spacing.containers[0]"
+            }
+          ],
+          "source": "utilities.spacing.containers[0]"
+        },
+        {
+          "name": "df-@card/md:mt-auto",
+          "selector": ".df-\\@card\\/md\\:mt-auto",
+          "key": "@card/md",
+          "condition": {
+            "container": {
+              "card": {
+                "min": "md"
+              }
+            }
+          },
+          "band": "base",
+          "order": 61,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": "auto",
+              "source": "utilities.spacing.containers[0]"
+            }
+          ],
+          "source": "utilities.spacing.containers[0]"
+        },
+        {
+          "name": "df-@card/md:mt-lg",
+          "selector": ".df-\\@card\\/md\\:mt-lg",
+          "key": "@card/md",
+          "condition": {
+            "container": {
+              "card": {
+                "min": "md"
+              }
+            }
+          },
+          "band": "base",
+          "order": 62,
+          "declarations": [
+            {
+              "property": "marginTop",
+              "value": {
+                "ref": "layout.spacing.lg"
+              },
+              "source": "utilities.spacing.containers[0]"
+            }
+          ],
+          "source": "utilities.spacing.containers[0]"
+        },
+        {
+          "name": "df-@card/md:mt-md",
+          "selector": ".df-\\@card\\/md\\:mt-md",
+          "key": "@card/md",
+          "condition": {
+            "container": {
+              "card": {
+                "min": "md"
+              }
+            }
+          },
+          "band": "base",
+          "order": 63,
+          "declarations": [
+            {
+              "property": "marginTop",
               "value": {
                 "ref": "layout.spacing.md"
               },
@@ -889,7 +1539,7 @@
           "key": "base",
           "condition": {},
           "band": "base",
-          "order": 7,
+          "order": 9,
           "declarations": [
             {
               "property": "backgroundColor",
@@ -905,7 +1555,7 @@
           "key": "base",
           "condition": {},
           "band": "base",
-          "order": 8,
+          "order": 10,
           "declarations": [
             {
               "property": "backgroundColor",
@@ -921,7 +1571,7 @@
           "key": "base",
           "condition": {},
           "band": "base",
-          "order": 9,
+          "order": 11,
           "declarations": [
             {
               "property": "backgroundColor",
@@ -939,7 +1589,7 @@
           "key": "base",
           "condition": {},
           "band": "base",
-          "order": 10,
+          "order": 12,
           "declarations": [
             {
               "property": "backgroundColor",
@@ -948,88 +1598,6 @@
             }
           ],
           "source": "utilities.colors"
-        },
-        {
-          "name": "df-dark:bg-current",
-          "selector": ".df-dark\\:bg-current",
-          "key": "mode.theme=dark",
-          "condition": {
-            "mode": {
-              "theme": "dark"
-            }
-          },
-          "band": "base",
-          "order": 39,
-          "declarations": [
-            {
-              "property": "backgroundColor",
-              "value": "currentColor",
-              "source": "utilities.colors.modes[0]"
-            }
-          ],
-          "source": "utilities.colors.modes[0]"
-        },
-        {
-          "name": "df-dark:bg-inherit",
-          "selector": ".df-dark\\:bg-inherit",
-          "key": "mode.theme=dark",
-          "condition": {
-            "mode": {
-              "theme": "dark"
-            }
-          },
-          "band": "base",
-          "order": 40,
-          "declarations": [
-            {
-              "property": "backgroundColor",
-              "value": "inherit",
-              "source": "utilities.colors.modes[0]"
-            }
-          ],
-          "source": "utilities.colors.modes[0]"
-        },
-        {
-          "name": "df-dark:bg-ink",
-          "selector": ".df-dark\\:bg-ink",
-          "key": "mode.theme=dark",
-          "condition": {
-            "mode": {
-              "theme": "dark"
-            }
-          },
-          "band": "base",
-          "order": 41,
-          "declarations": [
-            {
-              "property": "backgroundColor",
-              "value": {
-                "ref": "colors.ink"
-              },
-              "source": "utilities.colors.modes[0]"
-            }
-          ],
-          "source": "utilities.colors.modes[0]"
-        },
-        {
-          "name": "df-dark:bg-transparent",
-          "selector": ".df-dark\\:bg-transparent",
-          "key": "mode.theme=dark",
-          "condition": {
-            "mode": {
-              "theme": "dark"
-            }
-          },
-          "band": "base",
-          "order": 42,
-          "declarations": [
-            {
-              "property": "backgroundColor",
-              "value": "transparent",
-              "source": "utilities.colors.modes[0]"
-            }
-          ],
-          "source": "utilities.colors.modes[0]"
         },
         {
           "name": "df-size=md:bg-current",
@@ -1041,7 +1609,7 @@
             }
           },
           "band": "base",
-          "order": 43,
+          "order": 64,
           "declarations": [
             {
               "property": "backgroundColor",
@@ -1061,7 +1629,7 @@
             }
           },
           "band": "base",
-          "order": 44,
+          "order": 65,
           "declarations": [
             {
               "property": "backgroundColor",
@@ -1081,7 +1649,7 @@
             }
           },
           "band": "base",
-          "order": 45,
+          "order": 66,
           "declarations": [
             {
               "property": "backgroundColor",
@@ -1103,7 +1671,7 @@
             }
           },
           "band": "base",
-          "order": 46,
+          "order": 67,
           "declarations": [
             {
               "property": "backgroundColor",
@@ -1114,86 +1682,86 @@
           "source": "utilities.colors.modes[1]"
         },
         {
-          "name": "df-aria-busy:bg-current",
-          "selector": ".df-aria-busy\\:bg-current",
-          "key": "aria-busy",
+          "name": "df-dark:bg-current",
+          "selector": ".df-dark\\:bg-current",
+          "key": "mode.theme=dark",
           "condition": {
-            "aria": {
-              "busy": "true"
+            "mode": {
+              "theme": "dark"
             }
           },
           "band": "base",
-          "order": 47,
+          "order": 68,
           "declarations": [
             {
               "property": "backgroundColor",
               "value": "currentColor",
-              "source": "utilities.colors.states[2]"
+              "source": "utilities.colors.modes[0]"
             }
           ],
-          "source": "utilities.colors.states[2]"
+          "source": "utilities.colors.modes[0]"
         },
         {
-          "name": "df-aria-busy:bg-inherit",
-          "selector": ".df-aria-busy\\:bg-inherit",
-          "key": "aria-busy",
+          "name": "df-dark:bg-inherit",
+          "selector": ".df-dark\\:bg-inherit",
+          "key": "mode.theme=dark",
           "condition": {
-            "aria": {
-              "busy": "true"
+            "mode": {
+              "theme": "dark"
             }
           },
           "band": "base",
-          "order": 48,
+          "order": 69,
           "declarations": [
             {
               "property": "backgroundColor",
               "value": "inherit",
-              "source": "utilities.colors.states[2]"
+              "source": "utilities.colors.modes[0]"
             }
           ],
-          "source": "utilities.colors.states[2]"
+          "source": "utilities.colors.modes[0]"
         },
         {
-          "name": "df-aria-busy:bg-ink",
-          "selector": ".df-aria-busy\\:bg-ink",
-          "key": "aria-busy",
+          "name": "df-dark:bg-ink",
+          "selector": ".df-dark\\:bg-ink",
+          "key": "mode.theme=dark",
           "condition": {
-            "aria": {
-              "busy": "true"
+            "mode": {
+              "theme": "dark"
             }
           },
           "band": "base",
-          "order": 49,
+          "order": 70,
           "declarations": [
             {
               "property": "backgroundColor",
               "value": {
                 "ref": "colors.ink"
               },
-              "source": "utilities.colors.states[2]"
+              "source": "utilities.colors.modes[0]"
             }
           ],
-          "source": "utilities.colors.states[2]"
+          "source": "utilities.colors.modes[0]"
         },
         {
-          "name": "df-aria-busy:bg-transparent",
-          "selector": ".df-aria-busy\\:bg-transparent",
-          "key": "aria-busy",
+          "name": "df-dark:bg-transparent",
+          "selector": ".df-dark\\:bg-transparent",
+          "key": "mode.theme=dark",
           "condition": {
-            "aria": {
-              "busy": "true"
+            "mode": {
+              "theme": "dark"
             }
           },
           "band": "base",
-          "order": 50,
+          "order": 71,
           "declarations": [
             {
               "property": "backgroundColor",
               "value": "transparent",
-              "source": "utilities.colors.states[2]"
+              "source": "utilities.colors.modes[0]"
             }
           ],
-          "source": "utilities.colors.states[2]"
+          "source": "utilities.colors.modes[0]"
         },
         {
           "name": "df-data-state=open:bg-current",
@@ -1205,15 +1773,15 @@
             }
           },
           "band": "base",
-          "order": 51,
+          "order": 72,
           "declarations": [
             {
               "property": "backgroundColor",
               "value": "currentColor",
-              "source": "utilities.colors.states[1]"
+              "source": "utilities.colors.states[2]"
             }
           ],
-          "source": "utilities.colors.states[1]"
+          "source": "utilities.colors.states[2]"
         },
         {
           "name": "df-data-state=open:bg-inherit",
@@ -1225,15 +1793,15 @@
             }
           },
           "band": "base",
-          "order": 52,
+          "order": 73,
           "declarations": [
             {
               "property": "backgroundColor",
               "value": "inherit",
-              "source": "utilities.colors.states[1]"
+              "source": "utilities.colors.states[2]"
             }
           ],
-          "source": "utilities.colors.states[1]"
+          "source": "utilities.colors.states[2]"
         },
         {
           "name": "df-data-state=open:bg-ink",
@@ -1245,17 +1813,17 @@
             }
           },
           "band": "base",
-          "order": 53,
+          "order": 74,
           "declarations": [
             {
               "property": "backgroundColor",
               "value": {
                 "ref": "colors.ink"
               },
-              "source": "utilities.colors.states[1]"
+              "source": "utilities.colors.states[2]"
             }
           ],
-          "source": "utilities.colors.states[1]"
+          "source": "utilities.colors.states[2]"
         },
         {
           "name": "df-data-state=open:bg-transparent",
@@ -1267,15 +1835,97 @@
             }
           },
           "band": "base",
-          "order": 54,
+          "order": 75,
           "declarations": [
             {
               "property": "backgroundColor",
               "value": "transparent",
-              "source": "utilities.colors.states[1]"
+              "source": "utilities.colors.states[2]"
             }
           ],
-          "source": "utilities.colors.states[1]"
+          "source": "utilities.colors.states[2]"
+        },
+        {
+          "name": "df-aria-busy:bg-current",
+          "selector": ".df-aria-busy\\:bg-current",
+          "key": "aria-busy",
+          "condition": {
+            "aria": {
+              "busy": "true"
+            }
+          },
+          "band": "base",
+          "order": 76,
+          "declarations": [
+            {
+              "property": "backgroundColor",
+              "value": "currentColor",
+              "source": "utilities.colors.states[3]"
+            }
+          ],
+          "source": "utilities.colors.states[3]"
+        },
+        {
+          "name": "df-aria-busy:bg-inherit",
+          "selector": ".df-aria-busy\\:bg-inherit",
+          "key": "aria-busy",
+          "condition": {
+            "aria": {
+              "busy": "true"
+            }
+          },
+          "band": "base",
+          "order": 77,
+          "declarations": [
+            {
+              "property": "backgroundColor",
+              "value": "inherit",
+              "source": "utilities.colors.states[3]"
+            }
+          ],
+          "source": "utilities.colors.states[3]"
+        },
+        {
+          "name": "df-aria-busy:bg-ink",
+          "selector": ".df-aria-busy\\:bg-ink",
+          "key": "aria-busy",
+          "condition": {
+            "aria": {
+              "busy": "true"
+            }
+          },
+          "band": "base",
+          "order": 78,
+          "declarations": [
+            {
+              "property": "backgroundColor",
+              "value": {
+                "ref": "colors.ink"
+              },
+              "source": "utilities.colors.states[3]"
+            }
+          ],
+          "source": "utilities.colors.states[3]"
+        },
+        {
+          "name": "df-aria-busy:bg-transparent",
+          "selector": ".df-aria-busy\\:bg-transparent",
+          "key": "aria-busy",
+          "condition": {
+            "aria": {
+              "busy": "true"
+            }
+          },
+          "band": "base",
+          "order": 79,
+          "declarations": [
+            {
+              "property": "backgroundColor",
+              "value": "transparent",
+              "source": "utilities.colors.states[3]"
+            }
+          ],
+          "source": "utilities.colors.states[3]"
         },
         {
           "name": "df-hover:bg-current",
@@ -1289,7 +1939,7 @@
             }
           },
           "band": "interactive",
-          "order": 55,
+          "order": 80,
           "declarations": [
             {
               "property": "backgroundColor",
@@ -1311,7 +1961,7 @@
             }
           },
           "band": "interactive",
-          "order": 56,
+          "order": 81,
           "declarations": [
             {
               "property": "backgroundColor",
@@ -1333,7 +1983,7 @@
             }
           },
           "band": "interactive",
-          "order": 57,
+          "order": 82,
           "declarations": [
             {
               "property": "backgroundColor",
@@ -1357,7 +2007,7 @@
             }
           },
           "band": "interactive",
-          "order": 58,
+          "order": 83,
           "declarations": [
             {
               "property": "backgroundColor",
@@ -1382,15 +2032,15 @@
             }
           },
           "band": "interactive",
-          "order": 59,
+          "order": 84,
           "declarations": [
             {
               "property": "backgroundColor",
               "value": "currentColor",
-              "source": "utilities.colors.states[3]"
+              "source": "utilities.colors.states[4]"
             }
           ],
-          "source": "utilities.colors.states[3]"
+          "source": "utilities.colors.states[4]"
         },
         {
           "name": "df-group-hover:bg-inherit",
@@ -1407,15 +2057,15 @@
             }
           },
           "band": "interactive",
-          "order": 60,
+          "order": 85,
           "declarations": [
             {
               "property": "backgroundColor",
               "value": "inherit",
-              "source": "utilities.colors.states[3]"
+              "source": "utilities.colors.states[4]"
             }
           ],
-          "source": "utilities.colors.states[3]"
+          "source": "utilities.colors.states[4]"
         },
         {
           "name": "df-group-hover:bg-ink",
@@ -1432,17 +2082,17 @@
             }
           },
           "band": "interactive",
-          "order": 61,
+          "order": 86,
           "declarations": [
             {
               "property": "backgroundColor",
               "value": {
                 "ref": "colors.ink"
               },
-              "source": "utilities.colors.states[3]"
+              "source": "utilities.colors.states[4]"
             }
           ],
-          "source": "utilities.colors.states[3]"
+          "source": "utilities.colors.states[4]"
         },
         {
           "name": "df-group-hover:bg-transparent",
@@ -1459,15 +2109,105 @@
             }
           },
           "band": "interactive",
-          "order": 62,
+          "order": 87,
           "declarations": [
             {
               "property": "backgroundColor",
               "value": "transparent",
-              "source": "utilities.colors.states[3]"
+              "source": "utilities.colors.states[4]"
             }
           ],
-          "source": "utilities.colors.states[3]"
+          "source": "utilities.colors.states[4]"
+        },
+        {
+          "name": "df-disabled:bg-current",
+          "selector": ".df-disabled\\:bg-current",
+          "key": "disabled",
+          "condition": {
+            "state": {
+              "all": [
+                "disabled"
+              ]
+            }
+          },
+          "band": "invalid-disabled",
+          "order": 88,
+          "declarations": [
+            {
+              "property": "backgroundColor",
+              "value": "currentColor",
+              "source": "utilities.colors.states[1]"
+            }
+          ],
+          "source": "utilities.colors.states[1]"
+        },
+        {
+          "name": "df-disabled:bg-inherit",
+          "selector": ".df-disabled\\:bg-inherit",
+          "key": "disabled",
+          "condition": {
+            "state": {
+              "all": [
+                "disabled"
+              ]
+            }
+          },
+          "band": "invalid-disabled",
+          "order": 89,
+          "declarations": [
+            {
+              "property": "backgroundColor",
+              "value": "inherit",
+              "source": "utilities.colors.states[1]"
+            }
+          ],
+          "source": "utilities.colors.states[1]"
+        },
+        {
+          "name": "df-disabled:bg-ink",
+          "selector": ".df-disabled\\:bg-ink",
+          "key": "disabled",
+          "condition": {
+            "state": {
+              "all": [
+                "disabled"
+              ]
+            }
+          },
+          "band": "invalid-disabled",
+          "order": 90,
+          "declarations": [
+            {
+              "property": "backgroundColor",
+              "value": {
+                "ref": "colors.ink"
+              },
+              "source": "utilities.colors.states[1]"
+            }
+          ],
+          "source": "utilities.colors.states[1]"
+        },
+        {
+          "name": "df-disabled:bg-transparent",
+          "selector": ".df-disabled\\:bg-transparent",
+          "key": "disabled",
+          "condition": {
+            "state": {
+              "all": [
+                "disabled"
+              ]
+            }
+          },
+          "band": "invalid-disabled",
+          "order": 91,
+          "declarations": [
+            {
+              "property": "backgroundColor",
+              "value": "transparent",
+              "source": "utilities.colors.states[1]"
+            }
+          ],
+          "source": "utilities.colors.states[1]"
         }
       ]
     },
@@ -1480,7 +2220,7 @@
           "key": "base",
           "condition": {},
           "band": "base",
-          "order": 11,
+          "order": 13,
           "declarations": [
             {
               "property": "display",
@@ -1496,7 +2236,7 @@
           "key": "base",
           "condition": {},
           "band": "base",
-          "order": 12,
+          "order": 14,
           "declarations": [
             {
               "property": "display",
@@ -1512,7 +2252,7 @@
           "key": "base",
           "condition": {},
           "band": "base",
-          "order": 13,
+          "order": 15,
           "declarations": [
             {
               "property": "display",
@@ -1528,7 +2268,7 @@
           "key": "base",
           "condition": {},
           "band": "base",
-          "order": 14,
+          "order": 16,
           "declarations": [
             {
               "property": "display",
@@ -1544,7 +2284,7 @@
           "key": "base",
           "condition": {},
           "band": "base",
-          "order": 15,
+          "order": 17,
           "declarations": [
             {
               "property": "display",
@@ -1560,7 +2300,7 @@
           "key": "base",
           "condition": {},
           "band": "base",
-          "order": 16,
+          "order": 18,
           "declarations": [
             {
               "property": "display",
@@ -1576,7 +2316,7 @@
           "key": "base",
           "condition": {},
           "band": "base",
-          "order": 17,
+          "order": 19,
           "declarations": [
             {
               "property": "display",
@@ -1592,7 +2332,7 @@
           "key": "base",
           "condition": {},
           "band": "base",
-          "order": 18,
+          "order": 20,
           "declarations": [
             {
               "property": "display",
@@ -1608,7 +2348,7 @@
           "key": "base",
           "condition": {},
           "band": "base",
-          "order": 19,
+          "order": 21,
           "declarations": [
             {
               "property": "display",
@@ -1629,7 +2369,7 @@
           "key": "base",
           "condition": {},
           "band": "base",
-          "order": 20,
+          "order": 25,
           "declarations": [
             {
               "property": "opacity",
@@ -1651,7 +2391,7 @@
             ]
           },
           "band": "base",
-          "order": 63,
+          "order": 92,
           "declarations": [
             {
               "property": "opacity",
@@ -1674,7 +2414,7 @@
           "key": "base",
           "condition": {},
           "band": "base",
-          "order": 21,
+          "order": 26,
           "declarations": [
             {
               "property": "fontSize",
@@ -1696,7 +2436,7 @@
             ]
           },
           "band": "base",
-          "order": 34,
+          "order": 45,
           "declarations": [
             {
               "property": "fontSize",

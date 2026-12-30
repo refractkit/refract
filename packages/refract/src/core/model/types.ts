@@ -376,8 +376,9 @@ export interface Owner {
    * negative or a CSS function as a `join`). Its layer is `refract.<band>.utilities`, or `refract.env.utilities` when the condition's `env` holds an accessibility environment
    * (`reduced-motion`, `forced-colors`, `more-contrast`; `isA11yEnv(condition)` says it, `band` does not): so a utility beats the part in its own band and loses to the part's later bands. `order` and `tier` rank every utility rule
    * against every other (any two may meet on one element), never against a part: rules sort by the key tuple parts sort by (each distinct tuple a tier), then its in-tier
-   * refinements (the narrower range last), and rules still tied sort shorthand before longhand (the more longhands a utility's properties cover, the earlier: `p-md` before `px-lg`
-   * before `pl-sm`), then by `name`; later wins. An adapter whose `capabilities.utilities` is `false`, or an instance that skips `utilities`, gets no utility rules.
+   * refinements (the narrower range last). Inside a tier the classes of one condition stay together: the conditions go in the refinements' order and, where those say nothing, by the
+   * kind of prefix (breakpoints before `print` before a direction; `data` before `aria`), then the theme's own order (breakpoints, containers, modes), then the condition's key text. Inside one condition shorthand goes before longhand (the more longhands a utility's properties cover, the earlier: `p-md` before `px-lg` before `pl-sm`),
+   * then by `name`; later wins. An adapter whose `capabilities.utilities` is `false`, or an instance that skips `utilities`, gets no utility rules.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   readonly kind: "part" | "mixin" | "global" | "structural" | "utility";

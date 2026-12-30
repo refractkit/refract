@@ -92,6 +92,14 @@
     padding-inline: var(--df-spacing-md);
   }
 
+  .df--mt-lg {
+    margin-top: calc(-1 * var(--df-spacing-lg));
+  }
+
+  .df--mt-md {
+    margin-top: calc(-1 * var(--df-spacing-md));
+  }
+
   .df-bg-current {
     background-color: currentColor;
   }
@@ -144,6 +152,18 @@
     display: inline-grid;
   }
 
+  .df-mt-auto {
+    margin-top: auto;
+  }
+
+  .df-mt-lg {
+    margin-top: var(--df-spacing-lg);
+  }
+
+  .df-mt-md {
+    margin-top: var(--df-spacing-md);
+  }
+
   .df-opacity-faint {
     opacity: var(--df-opacity-faint);
   }
@@ -160,23 +180,33 @@
     .df-md\:p-md {
       padding: var(--df-spacing-md);
     }
-  }
 
-  .df-rtl\:p-lg:where(:dir(rtl)) {
-    padding: var(--df-spacing-lg);
-  }
-
-  .df-rtl\:p-md:where(:dir(rtl)) {
-    padding: var(--df-spacing-md);
-  }
-
-  @media (width >= 768px) {
     .df-md\:px-lg {
       padding-inline: var(--df-spacing-lg);
     }
 
     .df-md\:px-md {
       padding-inline: var(--df-spacing-md);
+    }
+
+    .df-md\:-mt-lg {
+      margin-top: calc(-1 * var(--df-spacing-lg));
+    }
+
+    .df-md\:-mt-md {
+      margin-top: calc(-1 * var(--df-spacing-md));
+    }
+
+    .df-md\:mt-auto {
+      margin-top: auto;
+    }
+
+    .df-md\:mt-lg {
+      margin-top: var(--df-spacing-lg);
+    }
+
+    .df-md\:mt-md {
+      margin-top: var(--df-spacing-md);
     }
   }
 
@@ -196,6 +226,40 @@
     .df-lg\:px-md {
       padding-inline: var(--df-spacing-md);
     }
+
+    .df-lg\:-mt-lg {
+      margin-top: calc(-1 * var(--df-spacing-lg));
+    }
+
+    .df-lg\:-mt-md {
+      margin-top: calc(-1 * var(--df-spacing-md));
+    }
+
+    .df-lg\:mt-auto {
+      margin-top: auto;
+    }
+
+    .df-lg\:mt-lg {
+      margin-top: var(--df-spacing-lg);
+    }
+
+    .df-lg\:mt-md {
+      margin-top: var(--df-spacing-md);
+    }
+  }
+
+  @media print {
+    .df-print\:text-lg {
+      font-size: var(--df-text-lg);
+    }
+  }
+
+  .df-rtl\:p-lg:where(:dir(rtl)) {
+    padding: var(--df-spacing-lg);
+  }
+
+  .df-rtl\:p-md:where(:dir(rtl)) {
+    padding: var(--df-spacing-md);
   }
 
   .df-rtl\:px-lg:where(:dir(rtl)) {
@@ -206,10 +270,24 @@
     padding-inline: var(--df-spacing-md);
   }
 
-  @media print {
-    .df-print\:text-lg {
-      font-size: var(--df-text-lg);
-    }
+  .df-rtl\:-mt-lg:where(:dir(rtl)) {
+    margin-top: calc(-1 * var(--df-spacing-lg));
+  }
+
+  .df-rtl\:-mt-md:where(:dir(rtl)) {
+    margin-top: calc(-1 * var(--df-spacing-md));
+  }
+
+  .df-rtl\:mt-auto:where(:dir(rtl)) {
+    margin-top: auto;
+  }
+
+  .df-rtl\:mt-lg:where(:dir(rtl)) {
+    margin-top: var(--df-spacing-lg);
+  }
+
+  .df-rtl\:mt-md:where(:dir(rtl)) {
+    margin-top: var(--df-spacing-md);
   }
 
   @container df-card (width >= 440px) {
@@ -228,45 +306,25 @@
     .df-\@card\/md\:px-md {
       padding-inline: var(--df-spacing-md);
     }
-  }
 
-  .df-dark\:bg-current:where([data-df-theme="dark"], [data-df-theme="dark"] *) {
-    background-color: currentColor;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .df-dark\:bg-current:where(:root:not(:where([data-df-theme])), :root:not(:where([data-df-theme])) *) {
-      background-color: currentColor;
+    .df-\@card\/md\:-mt-lg {
+      margin-top: calc(-1 * var(--df-spacing-lg));
     }
-  }
 
-  .df-dark\:bg-inherit:where([data-df-theme="dark"], [data-df-theme="dark"] *) {
-    background-color: inherit;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .df-dark\:bg-inherit:where(:root:not(:where([data-df-theme])), :root:not(:where([data-df-theme])) *) {
-      background-color: inherit;
+    .df-\@card\/md\:-mt-md {
+      margin-top: calc(-1 * var(--df-spacing-md));
     }
-  }
 
-  .df-dark\:bg-ink:where([data-df-theme="dark"], [data-df-theme="dark"] *) {
-    background-color: var(--df-color-ink);
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .df-dark\:bg-ink:where(:root:not(:where([data-df-theme])), :root:not(:where([data-df-theme])) *) {
-      background-color: var(--df-color-ink);
+    .df-\@card\/md\:mt-auto {
+      margin-top: auto;
     }
-  }
 
-  .df-dark\:bg-transparent:where([data-df-theme="dark"], [data-df-theme="dark"] *) {
-    background-color: transparent;
-  }
+    .df-\@card\/md\:mt-lg {
+      margin-top: var(--df-spacing-lg);
+    }
 
-  @media (prefers-color-scheme: dark) {
-    .df-dark\:bg-transparent:where(:root:not(:where([data-df-theme])), :root:not(:where([data-df-theme])) *) {
-      background-color: transparent;
+    .df-\@card\/md\:mt-md {
+      margin-top: var(--df-spacing-md);
     }
   }
 
@@ -286,20 +344,38 @@
     background-color: transparent;
   }
 
-  .df-aria-busy\:bg-current:where([aria-busy="true"]) {
+  .df-dark\:bg-current:where([data-df-theme="dark"], [data-df-theme="dark"] *) {
     background-color: currentColor;
   }
 
-  .df-aria-busy\:bg-inherit:where([aria-busy="true"]) {
+  .df-dark\:bg-inherit:where([data-df-theme="dark"], [data-df-theme="dark"] *) {
     background-color: inherit;
   }
 
-  .df-aria-busy\:bg-ink:where([aria-busy="true"]) {
+  .df-dark\:bg-ink:where([data-df-theme="dark"], [data-df-theme="dark"] *) {
     background-color: var(--df-color-ink);
   }
 
-  .df-aria-busy\:bg-transparent:where([aria-busy="true"]) {
+  .df-dark\:bg-transparent:where([data-df-theme="dark"], [data-df-theme="dark"] *) {
     background-color: transparent;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .df-dark\:bg-current:where(:root:not(:where([data-df-theme])), :root:not(:where([data-df-theme])) *) {
+      background-color: currentColor;
+    }
+
+    .df-dark\:bg-inherit:where(:root:not(:where([data-df-theme])), :root:not(:where([data-df-theme])) *) {
+      background-color: inherit;
+    }
+
+    .df-dark\:bg-ink:where(:root:not(:where([data-df-theme])), :root:not(:where([data-df-theme])) *) {
+      background-color: var(--df-color-ink);
+    }
+
+    .df-dark\:bg-transparent:where(:root:not(:where([data-df-theme])), :root:not(:where([data-df-theme])) *) {
+      background-color: transparent;
+    }
   }
 
   .df-data-state\=open\:bg-current:where([data-state="open"]) {
@@ -317,6 +393,22 @@
   .df-data-state\=open\:bg-transparent:where([data-state="open"]) {
     background-color: transparent;
   }
+
+  .df-aria-busy\:bg-current:where([aria-busy="true"]) {
+    background-color: currentColor;
+  }
+
+  .df-aria-busy\:bg-inherit:where([aria-busy="true"]) {
+    background-color: inherit;
+  }
+
+  .df-aria-busy\:bg-ink:where([aria-busy="true"]) {
+    background-color: var(--df-color-ink);
+  }
+
+  .df-aria-busy\:bg-transparent:where([aria-busy="true"]) {
+    background-color: transparent;
+  }
 }
 
 @layer refract.interactive.utilities {
@@ -324,48 +416,52 @@
     .df-hover\:bg-current:where(:hover) {
       background-color: currentColor;
     }
-  }
 
-  @media (hover: hover) {
     .df-hover\:bg-inherit:where(:hover) {
       background-color: inherit;
     }
-  }
 
-  @media (hover: hover) {
     .df-hover\:bg-ink:where(:hover) {
       background-color: var(--df-color-ink);
     }
-  }
 
-  @media (hover: hover) {
     .df-hover\:bg-transparent:where(:hover) {
       background-color: transparent;
     }
-  }
 
-  @media (hover: hover) {
     :where([data-df-group]:hover) .df-group-hover\:bg-current {
       background-color: currentColor;
     }
-  }
 
-  @media (hover: hover) {
     :where([data-df-group]:hover) .df-group-hover\:bg-inherit {
       background-color: inherit;
     }
-  }
 
-  @media (hover: hover) {
     :where([data-df-group]:hover) .df-group-hover\:bg-ink {
       background-color: var(--df-color-ink);
     }
-  }
 
-  @media (hover: hover) {
     :where([data-df-group]:hover) .df-group-hover\:bg-transparent {
       background-color: transparent;
     }
+  }
+}
+
+@layer refract.invalid-disabled.utilities {
+  .df-disabled\:bg-current:where(:disabled, [disabled], [aria-disabled="true"]) {
+    background-color: currentColor;
+  }
+
+  .df-disabled\:bg-inherit:where(:disabled, [disabled], [aria-disabled="true"]) {
+    background-color: inherit;
+  }
+
+  .df-disabled\:bg-ink:where(:disabled, [disabled], [aria-disabled="true"]) {
+    background-color: var(--df-color-ink);
+  }
+
+  .df-disabled\:bg-transparent:where(:disabled, [disabled], [aria-disabled="true"]) {
+    background-color: transparent;
   }
 }
 

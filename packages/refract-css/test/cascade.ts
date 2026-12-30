@@ -127,8 +127,10 @@ const no: Hit = { ok: false, spec: [0, 0, 0] };
 const add = (a: Spec, b: Spec): Spec => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const cmp = (a: Spec, b: Spec): number => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 
-/** One compound selector against one element: `:root`, `.class`, `[a]`, `[a="v"]`, `:where(...)`, `:not(...)`, `*`. */
-function compound(sel: string, el: El, isRoot: boolean): Hit {
+/** One compound selector against the last element of a chain: `:root`, `.class`, `[a]`, `[a="v"]`, `:where(...)`, `:not(...)` (their arguments may use the descendant combinator), `*`. */
+function compound(sel: string, chain: El[]): Hit {
+  const el = chain[chain.length - 1]!;
+  const isRoot = chain.length === 1;
   let spec: Spec = [0, 0, 0];
   let i = 0;
   const inner = (from: number): [string, number] => {
@@ -156,11 +158,11 @@ function compound(sel: string, el: El, isRoot: boolean): Hit {
       i += m[0].length;
     } else if (rest.startsWith(":where(")) {
       const [body, next] = inner(i + 7);
-      if (!compoundList(body, el, isRoot).ok) return no;
+      if (!compoundList(body, chain).ok) return no;
       i = next;
     } else if (rest.startsWith(":not(")) {
       const [body, next] = inner(i + 5);
-      const h = compoundList(body, el, isRoot);
+      const h = compoundList(body, chain);
       if (h.ok) return no;
       spec = add(spec, notSpec(body));
       i = next;
@@ -172,10 +174,10 @@ function compound(sel: string, el: El, isRoot: boolean): Hit {
   }
   return { ok: true, spec };
 }
-const compoundList = (body: string, el: El, isRoot: boolean): Hit => {
+const compoundList = (body: string, chain: El[]): Hit => {
   let best: Hit = no;
   for (const part of splitTop(body, ",")) {
-    const h = compound(part, el, isRoot);
+    const h = complex(part, chain);
     if (h.ok && (!best.ok || cmp(h.spec, best.spec) > 0)) best = h;
   }
   return best;
@@ -196,7 +198,7 @@ function complex(sel: string, chain: El[]): Hit {
   if (/[>+~]/.test(sel.replace(/\[[^\]]*\]|\([^)]*\)/g, ""))) throw new Error(`cascade: the combinator in "${sel}" is not one this resolver knows`);
   const parts = splitTop(sel, /\s/);
   const at = (pi: number, ei: number): Hit => {
-    const h = compound(parts[pi]!, chain[ei]!, ei === 0);
+    const h = compound(parts[pi]!, chain.slice(0, ei + 1));
     if (!h.ok) return no;
     if (pi === 0) return h;
     let best: Hit = no;

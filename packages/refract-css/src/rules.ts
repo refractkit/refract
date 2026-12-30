@@ -27,6 +27,10 @@ interface Piece {
   source: string;
   /** The component a part rule belongs to (every part rule has one): rules merge into one at-rule block only within a component. */
   owner?: string;
+  /** A utility class: its neighbours share the hover media block too. */
+  utility?: true;
+  /** The condition of a utility class under a mode: its neighbours of the same condition print their attribute copies together, then their media copies. */
+  mode?: string;
   /** The component whose file holds it under `files: "components"`; absent: `theme.css`. */
   component?: string;
 }
@@ -45,23 +49,44 @@ function blocksOf(wrappers: readonly string[], rules: readonly GroupRule[], dept
 }
 
 /** A rule's groups: the selectors that share their at-rules (and their one-line form) are one list; a different wrapper is a group of its own (the hover half). */
-function pieceGroups(p: Piece): (GroupRule & { wrappers: readonly string[]; owner?: string })[] {
-  const groups = new Map<string, GroupRule & { wrappers: readonly string[]; owner?: string }>();
+type Group = GroupRule & { wrappers: readonly string[]; owner?: string; utility?: true };
+
+function pieceGroups(p: Piece): Group[] {
+  const groups = new Map<string, Group>();
   for (const s of p.selectors) {
     const key = `${s.oneLine === true ? "1" : "0"}${s.wrappers.join("\0")}`;
-    const g = groups.get(key) ?? { wrappers: s.wrappers, items: [], oneLine: s.oneLine === true, lines: p.lines, ...(p.owner !== undefined && { owner: p.owner }) };
+    const g = groups.get(key) ?? { wrappers: s.wrappers, items: [], oneLine: s.oneLine === true, lines: p.lines, ...(p.owner !== undefined && { owner: p.owner }), ...(p.utility && { utility: true as const }) };
     for (const i of selectorItems(s.selector)) if (!g.items.includes(i)) (g.items as string[]).push(i);
     groups.set(key, g);
   }
   return [...groups.values()];
 }
 
-/** The text of a layer's pieces. Consecutive rules of one component that sit under the same wrapper chain print in one block of it (the hand-traced goldens' `reduced-motion`, an axis's width rules; two components' rules never share a block, the strategy's order across parts is 's); under `@media (hover: hover)` each rule keeps its own block (as every hand-traced golden has it). */
+/**
+ * The groups of a layer in print order: the pieces' own, except that neighbouring utility classes of one mode condition print every attribute copy and then every media copy, so the media
+ * copies share one block. No winner changes: the copies of two such classes differ only in the class, so wherever the earlier one's media copy matches, the later one's does too and still comes after it.
+ */
+function orderedGroups(list: readonly Piece[]): Group[] {
+  const out: Group[] = [];
+  for (let i = 0; i < list.length; ) {
+    const mode = list[i]!.mode;
+    let j = i + 1;
+    while (mode !== undefined && list[j]?.mode === mode) j++;
+    const run = list.slice(i, j).flatMap(pieceGroups);
+    const first = [...new Set(run.map((g) => g.wrappers.join("\0")))];
+    if (mode !== undefined) run.sort((a, b) => first.indexOf(a.wrappers.join("\0")) - first.indexOf(b.wrappers.join("\0")));
+    for (const g of run) out.push(g);
+    i = j;
+  }
+  return out;
+}
+
+/** The text of a layer's pieces. Consecutive rules of one component that sit under the same wrapper chain print in one block of it (the hand-traced goldens' `reduced-motion`, an axis's width rules; two components' rules never share a block, the strategy's order across parts is 's); under `@media (hover: hover)` each part rule keeps its own block (as every hand-traced golden has it), utility classes share it. */
 function layerBlocks(list: readonly Piece[], depth: number, out: Emit): string[] {
   const runs: { wrappers: readonly string[]; owner: string | undefined; rules: GroupRule[] }[] = [];
-  for (const g of list.flatMap(pieceGroups)) {
+  for (const g of orderedGroups(list)) {
     const last = runs[runs.length - 1];
-    if (last !== undefined && g.owner !== undefined && last.owner === g.owner && g.wrappers.length > 0 && !g.wrappers.includes("@media (hover: hover)") && last.wrappers.join("\0") === g.wrappers.join("\0")) last.rules.push(g);
+    if (last !== undefined && g.owner !== undefined && last.owner === g.owner && g.wrappers.length > 0 && (g.utility === true || !g.wrappers.includes("@media (hover: hover)")) && last.wrappers.join("\0") === g.wrappers.join("\0")) last.rules.push(g);
     else runs.push({ wrappers: g.wrappers, owner: g.owner, rules: [g] });
   }
   return runs.flatMap((r) => blocksOf(r.wrappers, r.rules, depth, out));
@@ -174,7 +199,7 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
     const lines = lineText(() => partDeclarations(rule, model, core, n), rule, skipped);
     if (lines === undefined || lines.length === 0) continue;
     // one owner for all of them: neighbours under one at-rule share its block, as a component's rules do
-    pieces.push({ layer: layerOf(rule, model), selectors: printed, lines, source: rule.source, owner: "utilities" });
+    pieces.push({ layer: layerOf(rule, model), selectors: printed, lines, source: rule.source, owner: "utilities", utility: true, ...(rule.condition.mode !== undefined && { mode: JSON.stringify(rule.condition.mode) }) });
   }
   for (const { rule, why } of skipped)
     ctx.report({ code: "css.not-yet", path: rule.source, problem: `the css adapter does not print the rule ${rule.source}: ${why}`, fix: "it is printed when the state or value reaches what the adapter can write; remove the rule to silence this" });

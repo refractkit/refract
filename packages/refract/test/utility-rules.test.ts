@@ -215,53 +215,69 @@ describe("2b. ties of the other shorthands, and the merge of the conditions", ()
     }
   });
 
-  it("conditions no refinement orders interleave: a shorthand under one comes before a longhand under another", async () => {
+  it("the classes of one condition stay together: shorthand before longhand inside it, conditions never interleave", async () => {
     const r = await build({ layout: { spacing: SPACING }, utilities: { spacing: { states: ["data-b", "data-a"] } } }, NONE);
     const u = byName(r.model);
     expect(u("data-b:p-md").tier).toBe(u("data-a:pl-sm").tier);
-    expect(u("data-b:p-md").order).toBeLessThan(u("data-a:px-sm").order);
-    expect(u("data-a:p-md").order).toBeLessThan(u("data-b:p-lg").order);
+    expect(u("data-a:pl-sm").order).toBeLessThan(u("data-b:p-md").order); // by key text: data-a, then data-b
+    expect(u("data-a:p-md").order).toBeLessThan(u("data-a:px-sm").order);
   });
 
-  interface Item { breadth: number; name: string; id: number }
-  /** The order as first written (step 113): scan the sorted list for the first class whose condition waits for none; quadratic. */
-  const slow = (lists: Item[][], waits: number[][]): Item[] => {
-    const queue = lists.flat().sort((a, b) => b.breadth - a.breadth || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    const left = lists.map((l) => l.length);
-    const out: Item[] = [];
-    while (queue.length > 0) {
-      const u = queue.splice(queue.findIndex((x) => waits[x.id]!.every((k) => left[k] === 0)), 1)[0]!;
-      left[u.id]!--;
-      out.push(u);
+  const WIDE: R = { breakpoints: { sm: 480, md: 768, lg: 1024 }, containers: { card: { sizes: { md: 440 } } }, modes: { size: ["sm2", "md2"] }, layout: { spacing: SPACING }, colors: COLORS };
+  const spacing = { at: ["lg", "md"], containers: ["card/md"], modes: ["md2"], env: ["rtl", "print"] };
+  const colors = { at: ["md"], env: ["rtl", "print"] };
+  it("rtl: beats md: and lg: for p- and px-, print: beats a width, rtl: beats print:; containers and modes stay later tiers, as for parts", async () => {
+    const r = await build({ ...WIDE, utilities: { spacing, colors } }, NONE);
+    expect(errors(r)).toEqual([]);
+    const u = byName(r.model);
+    const chain = ["md", "lg", "print", "rtl", "@card/md", "md2"];
+    for (const short of ["p", "px"]) {
+      const orders = chain.map((c) => u(`${c}:${short}-md`).order);
+      expect(orders, short).toEqual([...orders].sort((a, b) => a - b));
     }
-    return out;
-  };
-  /** A synthetic family under 8 conditions: a chain of five (breakpoints, whose names sort against their order) and three nothing orders. */
-  const family = (per: number): { lists: Item[][]; waits: number[][] } => ({
-    lists: ["2xl", "xl", "lg", "md", "a", "b", "c", "d"].map((k, id) => Array.from({ length: per }, (_, i) => ({ breadth: [1, 2, 4][(i * 7 + id) % 3]!, name: `${k}:p-${(i * 7919) % per}`, id }))),
-    waits: [[], [0], [0, 1], [0, 1, 2], [0, 1, 2, 3], [], [], []],
+    expect(new Set(chain.slice(0, 4).map((c) => u(`${c}:p-md`).tier)).size).toBe(1);
+    expect(u("@card/md:p-md").tier).toBeGreaterThan(u("rtl:p-md").tier);
+    // every class of one condition before any of the next, whatever the breadth
+    for (let i = 1; i < chain.length; i++) expect(u(`${chain[i - 1]}:px-lg`).order).toBeLessThan(u(`${chain[i]}:p-xs`).order);
+    expect(u("print:bg-ink").order).toBeGreaterThan(u("md:bg-ink").order);
+    expect(u("rtl:bg-ink").order).toBeGreaterThan(u("print:bg-ink").order);
   });
-  const merged = (lists: Item[][], waits: number[][]): Item[] => {
-    const buckets: Bucket<Item>[] = lists.map((list) => ({ list: [...list] }));
-    buckets.forEach((b, i) => (b.before = waits[i]!.map((k) => buckets[k]!)));
-    return mergeBuckets(buckets);
-  };
-  it("the merge gives the order the scan gave", () => {
-    const { lists, waits } = family(60);
-    expect(merged(lists, waits)).toEqual(slow(lists, waits));
-    expect(() => merged([lists[0]!, lists[1]!], [[1], [0]])).toThrow(/cycle/); // never a class left out
-    // an empty condition blocks nothing
-    expect(merged([[], lists[1]!], [[], [0]])).toEqual(slow([[], lists[1]!], [[], [0]]));
+
+  it("two ranges neither of which holds the other (two containers) go by their order in the theme, then by size", async () => {
+    const r = await build({ containers: { zed: { sizes: { b: 300, a: 600 } }, abc: { sizes: { b: 200 } } }, layout: { spacing: SPACING }, utilities: { spacing: { containers: ["abc/b", "zed/a", "zed/b"] } } }, NONE);
+    expect(errors(r)).toEqual([]);
+    const u = byName(r.model);
+    const orders = ["@zed/b", "@zed/a", "@abc/b"].map((c) => u(`${c}:p-md`).order);
+    expect(orders).toEqual([...orders].sort((a, b) => a - b));
   });
+
+  it("the order does not depend on the order of the families or of a family's lists", async () => {
+    const names = async (utilities: R) => utilityRules((await build({ ...WIDE, utilities }, NONE)).model).map((x) => x.owner.name);
+    const forward = await names({ spacing, colors });
+    expect(await names({ colors: { env: ["print", "rtl"], at: ["md"] }, spacing: { env: ["print", "rtl"], modes: ["md2"], containers: ["card/md"], at: ["md", "lg"] } })).toEqual(forward);
+  });
+
+  it("the merge takes the buckets in the order given, one whose refinement waits after it, and never drops a class", () => {
+    const bucket = (id: string, n: number): Bucket<{ breadth: number; name: string }> => ({ list: Array.from({ length: n }, (_, i) => ({ breadth: i % 2, name: `${id}${n - i}` })) });
+    const [a, b, c] = [bucket("a", 2), bucket("b", 2), bucket("c", 1)];
+    a.before = [b]; // b must come first, though a was given first
+    expect(mergeBuckets([a, b, c]).map((x) => x.name)).toEqual(["b1", "b2", "a1", "a2", "c1"]);
+    b.before = [a];
+    expect(() => mergeBuckets([a, b])).toThrow(/cycle/);
+  });
+
   it("the work grows with n log n, not n squared: reads of the classes, counted", () => {
-    const { lists, waits } = family(2500);
-    const n = lists.flat().length;
+    // eight conditions of 2500 classes, five of them a chain
     let reads = 0;
-    const counted = lists.map((l) => l.map((x) => new Proxy(x, { get: (t, k) => (reads++, Reflect.get(t, k) as unknown) })));
-    expect(merged(counted, waits)).toHaveLength(n);
-    // a comparison reads at most 6 fields; the sort makes under log2(n) of them per class, the merge one per open condition
-    expect(reads).toBeLessThan(6 * n * (Math.log2(n) + lists.length));
-    expect(6 * n * (Math.log2(n) + lists.length)).toBeLessThan((n * n) / 50); // the bound is far below a quadratic scan
+    const buckets: Bucket<{ breadth: number; name: string }>[] = Array.from({ length: 8 }, (_, id) => ({
+      list: Array.from({ length: 2500 }, (_, i) => new Proxy({ breadth: [1, 2, 4][(i * 7 + id) % 3]!, name: `${id}:p-${(i * 7919) % 2500}` }, { get: (t, k) => (reads++, Reflect.get(t, k) as unknown) })),
+    }));
+    buckets.forEach((b, i) => (b.before = i < 5 ? buckets.slice(0, i) : []));
+    const n = 8 * 2500;
+    expect(mergeBuckets(buckets)).toHaveLength(n);
+    // a comparison reads at most 6 fields; the sorts make under log2(n) of them per class
+    expect(reads).toBeLessThan(6 * n * Math.log2(n));
+    expect(6 * n * Math.log2(n)).toBeLessThan((n * n) / 50); // the bound is far below a quadratic scan
   });
 });
 
