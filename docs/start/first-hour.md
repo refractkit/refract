@@ -485,13 +485,12 @@ or derived colours move.
 
 **Goal:** start from a system that is already built, and move it by its seeds.
 
-`npx @refractkit/core init --starter` is the other way to start: instead of the values-only theme it writes a theme
-that extends the starter, a system you move by its seeds, and five components to edit. This section is what it writes
-and how to work with it.
+`npx @refractkit/core init --starter` writes a theme that extends the starter, a system you
+move by its seeds, and five components to edit.
 
 ### What `init --starter` writes
 
-`init --starter --theme-format js` writes `theme.js` the same way; `--theme-format json` writes `theme.json` with `"extends": "@refractkit/starter"`. Formats and adapters: `npx @refractkit/core init --help`.
+With `--theme-format json`, `theme.json` says `"extends": "@refractkit/starter"`.
 
 <a id="rule-starter-files"></a>
 `theme.ts` extends the starter and sets one seed, the brand colour:
@@ -519,8 +518,8 @@ export default {
 
 The starter fills the six foundations: colours from the brand seed (a shade ladder, a neutral tint, a danger red, and roles
 such as `text`, `surface`, `accent` and `danger`, each with a dark value), type and spacing steps, radii, shadows, the
-`theme` and `density` modes and the page's `globals`. It holds no component. `npx refract check --list` prints its
-seeds and modes.
+`theme` and `density` modes, the page's `globals` and [utility classes](#this-one-button-wider). It holds no component.
+`npx refract check --list` prints its seeds and modes.
 
 `format: 2` says the file is a 0.2 theme, not a 0.1 one; `refract check --fix` adds it where it is missing.
 
@@ -572,10 +571,9 @@ It is the button of [getting started](getting-started.md#2-add-a-button), over t
 - **`element`** says which tag the part renders, for an adapter that renders elements (styled-components); the CSS
   output ignores it.
 
-The markup is the same as before: `<button class="acme-button" data-acme-button-kind="soft">`.
-
 <a id="rule-starter-forced-colors"></a>
-`init --starter` writes the same small config as `init`. The five templates carry their own forced-colors rules (Windows high-contrast mode), so `forcedColors: true` adds nothing to them as shipped: the same build prints the same CSS with and without it. Set it so the components you add get the same treatment, because the option prints a forced-colors fix derived from each part's rules:
+The five templates carry their own forced-colors rules (Windows high-contrast mode). For the components you add, set
+`forcedColors: true`: it derives a fix from each part's rules.
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -585,7 +583,29 @@ export default {
 } satisfies RefractConfig;
 ```
 
-On a theme with no such rules of its own the option raises the Safari floor to 16.4. The starter with its five templates already needs Chrome 119 and Safari 16.5, from the field's `:user-invalid` state; the build's `Browsers` line says so ([Browser support](../adapters/css/start.md#browser-support)).
+On a theme with no such rules of its own it raises the Safari floor to 16.4; the starter with its templates already needs
+16.5 ([Browser support](../adapters/css/start.md#browser-support)).
+
+### This one button wider
+
+<a id="rule-starter-wider"></a>
+The starter has utility classes: spacing (`acme-px-lg`, `acme-mt-sm`) and background, text and border colours, the
+colours also under `hover:` and `focus-visible:`. For one button, write the class (`class="acme-button acme-px-lg"`) or
+give the helper an override:
+
+<!-- docs-check: skip the button is in an include file -->
+```tsx
+import button from "@refract-theme/components/button";
+
+export const Save = () => <button {...button({ kind: "soft" }, { paddingInline: "lg" })}>Save</button>;
+```
+
+```txt
+{"className":"acme-button acme-px-lg","data-acme-button-kind":"soft"}
+```
+
+It wins over the padding of the button. Once your app loads `theme.css`, only the classes your files use are in it;
+`utilities: null` leaves them out ([Utilities](../theme/utilities.md)).
 
 ### Change a seed
 
@@ -616,8 +636,6 @@ anywhere else: under `components` in `theme.ts`, or in a file of your own. A com
 ```txt
 src/components/button.theme.ts: error[config.include-duplicate] components.button: the component components.button is written in theme.ts and in src/components/button.theme.ts; keep it in one file: remove it from src/components/button.theme.ts or from theme.ts
 ```
-
-The `theme.ts` one is the one the build keeps, so the fix is to delete the file, or its twin.
 
 <a id="rule-starter-add"></a>
 A component of your own can be a new file beside the five, with the same shape as the button file (a file of the
@@ -680,6 +698,7 @@ The names you can write in `apply` and `ref()` over the starter (`refract check 
 | Borders | radii `sm` `md` `lg` `full`; width, `width.focus`, `style`, `offset`; the mixins `hairline` and `focus-ring` |
 | Effects | shadows `sm` and `md` (a darker one in dark), `opacity.disabled` |
 | Modes | `theme` (`light` and `dark`) and `density` (`comfortable` and `compact`) |
+| Utility classes | spacing, and `bg-`, `text-` and `border-` colours ([the `utilities` key](../theme/utilities.md#the-utilities-key)) |
 
 <a id="rule-starter-templates"></a>
 `@refractkit/starter/templates` exports the five files' names (`templates`) and the folder that holds them (`templatesDir`), which is how `init --starter` copies them. The other four, over the same tokens and with the markup they expect (`<prefix>` is yours: `acme` here):

@@ -42,9 +42,26 @@ describe("the starter theme", () => {
     expect(JSON.parse(doc).tokens["colors.brand"]).toBeTruthy();
   });
 
-  it("holds foundations only: no components, no utilities", () => {
+  it("holds foundations and their utility classes, no components", () => {
     expect(starter).not.toHaveProperty("components");
-    expect(starter).not.toHaveProperty("utilities");
+    expect(starter.utilities).toBe(true);
+  });
+
+  it("a child leaves the classes out with `utilities: null`, and names the families it wants in an object that replaces `true`", async () => {
+    const classes = async (utilities: unknown) => {
+      const { r } = await run({ format: 2, extends: starter, utilities });
+      expect(bad(r)).toEqual([]);
+      return new Set((r.model?.rules ?? []).flatMap((x) => (x.owner.kind === "utility" ? [x.owner.name!] : [])));
+    };
+    const all = await classes(undefined);
+    expect(all.size).toBe(873);
+    expect(await classes(null)).toEqual(new Set());
+    // the starter set written out, as the docs give it, with one family more
+    const set = { spacing: true, colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] } };
+    expect(await classes(set)).toEqual(all);
+    const more = await classes({ ...set, radii: true });
+    expect(more.size).toBeGreaterThan(all.size);
+    expect(more.has("st-rounded-md")).toBe(true);
   });
 
   it("turns the reduced-motion floor on", async () => {

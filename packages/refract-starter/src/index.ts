@@ -1,4 +1,4 @@
-// The starter theme (ADR 0006 decision 4; M1.T8.D1, Q1050-Q1055): library-neutral foundations, no components.
+// The starter theme (ADR 0006 decision 4; M1.T8.D1, Q1050-Q1055): library-neutral foundations and their utility classes, no components.
 // A theme uses it with `extends: starter` and moves the look by its seeds: `colors.brand` re-derives the accent, the neutral tint and every role.
 import { adjust, alpha, contrast, ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
@@ -122,6 +122,9 @@ export const starter = {
   },
 
   breakpoints: true,
+
+  // the starter set of utility classes (spacing, and background, text and border colours with hover and focus-visible). An app prints only the ones its files use.
+  utilities: true,
 } satisfies RawThemeInput;
 
 export default starter;

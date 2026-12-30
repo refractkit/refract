@@ -277,7 +277,7 @@ export default {
 
 In your markup: `class="acme-p-md acme-hover:bg-ink"`.
 
-The `refract` build of an app prints only the classes your project uses ([below](#only-what-you-use-is-printed)); a published theme prints every class the key lists, so there list only the families and prefixes its users write. For scale: the starter theme with `utilities: true` has 873 classes, and with all of them its minified `theme.css` grows from 10.5 kB (1.7 kB gzipped) to 70.2 kB (7.5 kB gzipped). After a build, the summary says what they cost and which family to cut first, as in `css utilities: 873 classes, 73.1 kB, 5.8 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)` for the starter theme, and [`diagnostics.json`](../adapters/every-build.md#rule-file-diagnostics) has the figures per family. The classes are always in `theme.css`, with [`files: "components"`](../reference/values.md#values-adapters-files) too, because they belong to no component. An instance with `skip: ["utilities"]` prints none, with a note. The key is checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, two classes with one name are `name.clash`, a bare mode value that is also another name of the prefixes is `name.clash`, a breakpoint, container size or mode name that reads as a prefix is `name.reserved`, and a `data-` or `aria-` prefix that a state holds, or `aria-x` beside `aria-x=true`, is `condition.one-spelling`.
+The `refract` build of an app prints only the classes your project uses ([below](#only-what-you-use-is-printed)); a published theme prints every class the key lists, so there list only the families and prefixes its users write. For scale: the [starter theme](../start/first-hour.md#5-with-the-starter) sets `utilities: true`, 873 classes, and with all of them its minified `theme.css` grows from 10.5 kB (1.7 kB gzipped) to 70.2 kB (7.5 kB gzipped). After a build, the summary says what they cost and which family to cut first, as in `css utilities: 873 classes, 73.1 kB, 5.8 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)` for the starter theme, and [`diagnostics.json`](../adapters/every-build.md#rule-file-diagnostics) has the figures per family. The classes are always in `theme.css`, with [`files: "components"`](../reference/values.md#values-adapters-files) too, because they belong to no component. An instance with `skip: ["utilities"]` prints none, with a note. The key is checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, two classes with one name are `name.clash`, a bare mode value that is also another name of the prefixes is `name.clash`, a breakpoint, container size or mode name that reads as a prefix is `name.reserved`, and a `data-` or `aria-` prefix that a state holds, or `aria-x` beside `aria-x=true`, is `condition.one-spelling`.
 
 The [JSON adapter](../adapters/json.md) lists the classes too. An adapter of your own reads them from the model ([the contract](../adapters/custom/contract.md)): each has `owner.kind` `"utility"`, the class in `owner.name` and as a selector in `owner.selector`. An adapter whose capabilities say `utilities: false` gets none of them, with a warning.
 
@@ -287,6 +287,22 @@ What the key holds:
 - Prefixes on a class: `states` (a state such as `hover`, or a library's attribute written `data-open`, `data-state=open` or `aria-busy`, and `group-` before any of them, which reads an element you mark with the attribute `data-acme-group`, not with a class `group`), `at` for widths, `containers` for [container](containers.md) sizes written `"card/md"`, `env` for the visitor's setting (`reduced-motion`, `forced-colors`, `more-contrast`, `print`, `rtl` or `ltr`: [Values](../reference/values.md#values-utilities-spacing-env)), and `modes`, a list of mode values (`dark`, or `theme=dark` when the value is also a breakpoint's name). A mode value that no mode has is an error.
 - `keep`, a list of classes to print though no file has them ([below](#only-what-you-use-is-printed)), and `mixins`, a list of mixins to [print as one class each](#a-mixin-as-a-class).
 - `utilities: true` is the starter set: the `spacing` family, and the background, text and border colours (`bg-`, `text-`, `border-`) with `hover` and `focusVisible`. The other colour shorts (`fill-`, `outline-`, `accent-` and more) come by listing the `colors` family.
+- Over a theme with `utilities: true`, such as the starter, `utilities: null` removes the classes. An object **replaces** `true`, also one that holds only `keep` or `mixins`, so name the starter set in it beside what you add, as below.
+
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
+import starter from "@refractkit/starter";
+
+export default {
+  format: 2,
+  extends: starter,
+  utilities: {
+    spacing: true,
+    colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] },
+    radii: true, // added
+  },
+} satisfies RawThemeInput;
+```
 
 ### Only what you use is printed
 
@@ -364,7 +380,7 @@ export default {
 
 In your markup: `class="acme-colors-control"`.
 
-A theme with `utilities: true` needs the object form first, because `true` holds no list. Name the starter families in it, `utilities: { spacing: true, colors: true, …, mixins: [...] }`, as [the `utilities` key](#the-utilities-key) lists them.
+A theme with `utilities: true`, or one that extends such a theme, needs the object form, because `true` holds no list: write the starter set beside `mixins`, as [the `utilities` key](#the-utilities-key) shows.
 
 - **The name** is the mixin's path without `mixins`: `typography.mixins.text.label` is `typography-text-label`, and `components.mixins.control-box` is `components-control-box`.
 - **A group lists every mixin below it:** `typography.mixins.text`, not a whole `typography.mixins`. A path that names no mixin is an error with the nearest name.

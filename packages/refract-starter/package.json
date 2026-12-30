@@ -1,7 +1,7 @@
 {
   "name": "@refractkit/starter",
   "version": "0.2.0",
-  "description": "The starter theme for @refractkit/core (0.2): library-neutral foundations (colours, type, spacing, radii, shadows, modes, globals), no components. A theme extends it with `extends: starter`.",
+  "description": "The starter theme for @refractkit/core (0.2): library-neutral foundations (colours, type, spacing, radii, shadows, modes, globals) and their utility classes, no components. A theme extends it with `extends: starter`.",
   "keywords": [
     "refract",
     "design-tokens",
