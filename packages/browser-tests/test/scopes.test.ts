@@ -1,6 +1,6 @@
 // M1.T4.S11 part 2, items 1 and 2 (ADR 0003 decision 9 and open point 10; P1 step 11 fixture 4): a runtime scope on the real `retheme.apply`. The worked example with two brand-mode brands (`a` changes violet, `b` changes red), and a scope S (`[data-s]`) that
-// `retheme.apply` gives two seeds (blue; no brand changes it). Sections: S alone, a mode inside S, S and a mode on one element, S inside a toned card, S inside a brand, a brand inside S (the known limit), under a light and a dark OS.
-// The oracle is the model: S's value is the model of S as its own root theme (`extends` the parent with the seeds), the brand's the parent's model under the brand in force. Per section: how many colour tokens equal S's, how many the brand's, how many neither.
+// `retheme.apply` gives two seeds (blue; no brand changes it). Sections: S alone, a mode inside S, S and a mode on one element, S inside a toned card, S inside a brand, a brand inside S, under a light and a dark OS.
+// The oracle is the model: S's value is the model of S as its own root theme (`extends` the parent with the seeds), a brand's inside S the model of that brand written over S (a seed the brand sets keeps its value, every other one moves). Per section: how many colour tokens equal S's, how many the brand's, how many neither.
 import { pathToFileURL } from "node:url";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,7 +17,7 @@ import { sheetsOf } from "../src/retheme.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const worked = async (): Promise<R> => ((await import(pathToFileURL(golden("theme", "theme.ts")).href)) as R)["default"] as R;
-// S moves violet and blue, as fixture 4's did: violet is also a seed brand `a` changes (a contested seed), blue is read by the brand's `colors.focus` table. `retheme` computes every token at the default brand (Q857, reading A), so the brand-mode brand does not stop it.
+// S moves violet and blue, as fixture 4's did: violet is also a seed brand `a` changes (a contested seed), blue is read by the brand's `colors.focus` table. A brand keeps the seeds it writes itself and follows S in every other one.
 const SEEDS = { colors: { violet: { base: "oklch(56% 0.16 200)" }, blue: { base: "oklch(60% 0.15 100)" } } };
 // brand a also puts a table on `colors.focus` that reads blue steps (fixture 4's `colors.focus.ring`: blue.400, dark blue.300): a token S's blue moves and a brand re-declares
 const BRANDS = { a: { colors: { violet: { base: "oklch(58% 0.19 150)" }, focus: { base: { ref: "colors.blue.400" }, modes: { theme: { dark: { ref: "colors.blue.300" } } } } } }, b: { colors: { red: { base: "oklch(55% 0.2 340)" } } } };
@@ -45,7 +45,7 @@ const SECS: Sec[] = [
   { name: "dark > S", chain: [L(DARK), S], must: true },
   { name: "a > S", chain: [L(A), S], must: true },
   { name: "a > S > dark", chain: [L(A), S, L(DARK)], must: true },
-  // the brand inside S: the known limit (counts are recorded, not asserted to be 0)
+  // a brand inside S: every token equals a build of the brand over S's seeds
   { name: "S > a", chain: [S, L(A)], must: false },
   { name: "S > a > dark", chain: [S, L(A), L(DARK)], must: false },
   { name: "S > b > danger", chain: [S, L(B), L({ tone: "danger" })], must: false },
@@ -64,37 +64,31 @@ export interface Count {
   equalS: number;
   equalBrand: number;
   neither: string[];
-  /** The `neither` tokens whose value is the brand's table read over S's moved seeds (the model of S built on top of the brand's own seeds and tables). */
-  explained: string[];
   /** Tokens S and the brand give the same value, which tell nothing. */
   same: number;
   /** For `no S`: tokens that differ from the parent. */
   wrongForPlain: number;
-  /** For a brand inside S: the tokens read, those both S moved and the brand re-declares (contested), and those that are not what reading A says. */
+  /** For a brand inside S: the tokens read, and those that are not what a build of the brand over S's seeds gives. */
   inside: number;
-  contested: number;
   wrongInside: string[];
 }
 
 const near = (x: string, y: string): boolean => deltaE(parseComputed(x), parseComputed(y)) < 0.5;
 const OSES: Os[] = [{ scheme: "light", contrast: "no-preference" }, { scheme: "dark", contrast: "no-preference" }];
 
-async function setup(): Promise<{ dir: string; parent: Sheet; scoped: Sheet; over: Record<string, Sheet>; overSeeds: Record<string, Sheet>; probes: ReturnType<typeof colourProbes> }> {
+async function setup(): Promise<{ dir: string; parent: Sheet; scoped: Sheet; inBrand: Record<string, Sheet>; probes: ReturnType<typeof colourProbes> }> {
   const base = await worked();
   const withBrands = { ...base, brands: BRANDS };
   const files = await sheetsOf(withBrands);
   const parent = await built(withBrands, "df");
   const scoped = await built({ format: 2, extends: base, ...SEEDS }, "df");
-  // S read on top of a brand's own tables (the brand's table over S's moved seeds): the one value a brand's block can show that is neither S's nor the brand's
-  const over: Record<string, Sheet> = {};
-  for (const [b, brand] of Object.entries(BRANDS)) over[b] = await built({ format: 2, extends: base, colors: { ...(brand as R).colors, ...SEEDS.colors } }, "df");
-  // and S's own mode tables (default brand) read over the brand's re-declared seeds: S's mode block inside the brand is pinned to the default brand, so it reads the brand's variables
-  const overSeeds: Record<string, Sheet> = {};
-  for (const [b, brand] of Object.entries(BRANDS)) overSeeds[b] = await built({ format: 2, extends: base, colors: { ...SEEDS.colors, ...Object.fromEntries(Object.entries((brand as R).colors).filter(([, v]) => (v as R).modes === undefined)) } }, "df");
+  // a brand of a theme whose own seeds are S's
+  const inBrand: Record<string, Sheet> = {};
+  for (const [b, brand] of Object.entries(BRANDS)) inBrand[b] = await built({ format: 2, extends: { format: 2, extends: base, ...SEEDS }, ...brand }, "df");
   const dir = mkdtempSync(join(tmpdir(), "refract-scopes-"));
   writeFileSync(join(dir, "theme.css"), files.css);
   writeFileSync(join(dir, "derivations.js"), files.module);
-  return { dir, parent, scoped, over, overSeeds, probes: colourProbes(parent) };
+  return { dir, parent, scoped, inBrand, probes: colourProbes(parent) };
 }
 const attrName = (s: Sheet, m: string): string => s.core.modeAttributeName(m, { prefix: "df" });
 function html(parent: Sheet, secs: Sec[]): string {
@@ -103,7 +97,7 @@ function html(parent: Sheet, secs: Sec[]): string {
 }
 
 async function count(engine: (typeof ENGINES)[number]): Promise<Count[]> {
-  const { dir, parent, scoped, over, overSeeds, probes } = await setup();
+  const { dir, parent, scoped, inBrand, probes } = await setup();
   writeFileSync(join(dir, "index.html"), html(parent, SECS));
   const out: Count[] = [];
   for (const os of OSES) {
@@ -127,7 +121,7 @@ async function count(engine: (typeof ENGINES)[number]): Promise<Count[]> {
       const chain = sec.chain.map((l) => l.attrs);
       const combo = inForce(parent, os, {}, chain);
       const sCombo = { ...combo, brand: "default" };
-      const c: Count = { name: sec.name, os: os.scheme, tokens: probes.length, equalS: 0, equalBrand: 0, neither: [], explained: [], same: 0, wrongForPlain: 0, inside: 0, contested: 0, wrongInside: [] };
+      const c: Count = { name: sec.name, os: os.scheme, tokens: probes.length, equalS: 0, equalBrand: 0, neither: [], same: 0, wrongForPlain: 0, inside: 0, wrongInside: [] };
       probes.forEach((p, i) => {
         const engineValue = got[si]![i]!;
         const brandText = parent.core.spell(parent.core.entryAt(parent.model, p.path, combo)!.value!, "oklch");
@@ -137,22 +131,13 @@ async function count(engine: (typeof ENGINES)[number]): Promise<Count[]> {
           if (!near(engineValue, brandText)) c.wrongForPlain++;
           return;
         }
-        // a brand inside S (reading A of the records): a brand's block re-declares every token that varies by brand (any brand changes it), each at that brand's value on the element inside S, so those tokens show the brand's value and the rest S's;
-        // the one other value is a brand table that reads a variable S moved (the table over S's seeds)
-        const brandIn = sec.chain.findIndex((l) => l.attrs["brand"] !== undefined) > sec.chain.findIndex((l) => l.s);
-        if (brandIn && sec.chain.some((l) => l.s)) {
-          const at = (br: string): string => parent.core.spell(parent.core.entryAt(parent.model, p.path, { ...combo, brand: br })!.value!, "oklch");
-          const varies = Object.keys(BRANDS).some((br) => !near(at(br), at("default")));
+        // a brand inside S: a seed the brand writes keeps the brand's value, every other token follows S
+        const inside = sec.chain.slice(sec.chain.findIndex((l) => l.s)).map((l) => l.attrs["brand"]).find((x) => x != null);
+        if (inside != null) {
           c.inside++;
-          if (varies && !near(sText, at("default"))) c.contested++;
-          const brandName = sec.chain.map((l) => l.attrs["brand"]).find((x) => x !== undefined) as string;
-          const tableOverS = over[brandName]!.core.spell(over[brandName]!.core.entryAt(over[brandName]!.model, p.path, { ...sCombo, brand: "default" })!.value!, "oklch");
-          const seedsOverS = overSeeds[brandName]!.core.spell(overSeeds[brandName]!.core.entryAt(overSeeds[brandName]!.model, p.path, { ...sCombo, brand: "default" })!.value!, "oklch");
-          if (varies && !near(engineValue, brandText) && ((near(engineValue, tableOverS) && !near(tableOverS, brandText)) || (near(engineValue, seedsOverS) && !near(seedsOverS, brandText)))) c.explained.push(p.path);
-          else {
-            const want = varies ? brandText : sText;
-            if (!near(engineValue, want)) c.wrongInside.push(`${p.path}: ${engineValue} vs ${want}`);
-          }
+          const sheet = inBrand[inside]!;
+          const want = sheet.core.spell(sheet.core.entryAt(sheet.model, p.path, sCombo)!.value!, "oklch");
+          if (!near(engineValue, want)) c.wrongInside.push(`${p.path}: ${engineValue} vs ${want}`);
         }
         const isS = near(engineValue, sText), isB = near(engineValue, brandText);
         if (near(sText, brandText)) c.same++;
@@ -170,7 +155,7 @@ async function count(engine: (typeof ENGINES)[number]): Promise<Count[]> {
 }
 
 describe.each(ENGINES)("a runtime scope on the real retheme.apply, %s", (engine) => {
-  it("the sections that must show S show S in every token (0 wrong), light and dark OS; outside S nothing moves; the brand-inside-S counts are the known limit", async () => {
+  it("the sections that must show S show S in every token (0 wrong), light and dark OS; outside S nothing moves; a brand inside S shows a build of the brand over S", async () => {
     const counts = await count(engine);
     const bad: string[] = [];
     for (const c of counts) {
@@ -180,15 +165,11 @@ describe.each(ENGINES)("a runtime scope on the real retheme.apply, %s", (engine)
     }
     expect(bad).toEqual([]);
     expect(counts.length).toBe(SECS.length * 2);
-    // a brand inside S, reading A: the brand's block wins the tokens it re-declares, S shows in the rest; every token matches, and the contested tokens (S moved it and the brand re-declares it) are counted, identical in the three engines
-    const limit = counts.filter((c) => /^S > [ab]/.test(c.name));
-    expect(limit.flatMap((c) => c.wrongInside.map((w) => `${c.name} (${c.os}): ${w}`))).toEqual([]);
-    expect(limit.every((c) => c.inside === c.tokens)).toBe(true);
-    // the records' limit, as the sheet prints it: the brand's table over S's moved blue (`colors.focus`, brand a only), and S's violet lost to the brand block that re-declares it (the contested tokens)
-    expect(limit.map((c) => [c.name, c.os, c.explained])).toEqual(["light", "dark"].flatMap((os) => [["S > a", os, ["colors.focus"]], ["S > a > dark", os, ["colors.focus"]], ["S > b > danger", os, []], ["S > a > lg", os, ["colors.focus"]]]));
-    expect(limit.map((c) => [c.name, c.os, c.contested])).toEqual(["light", "dark"].flatMap((os) => ["S > a", "S > a > dark", "S > b > danger", "S > a > lg"].map((n) => [n, os, CONTESTED[n]!])));
+    const inside = counts.filter((c) => /^S > [ab]/.test(c.name));
+    expect(inside.length).toBe(8);
+    expect(inside.every((c) => c.inside === c.tokens)).toBe(true);
+    expect(inside.flatMap((c) => c.wrongInside.map((w) => `${c.name} (${c.os}): ${w}`))).toEqual([]);
     // a brand outside S (`a > S`), reading A: S's base is the root theme at the default brand, so S shows in every token, the brand's `colors.focus` table included (the outer brand is replaced inside S)
     for (const c of counts.filter((x) => x.name.startsWith("a > S"))) expect([c.name, c.os, c.neither], "a > S").toEqual([c.name, c.os, []]);
   });
 });
-const CONTESTED: Record<string, number> = { "S > a": 28, "S > a > dark": 28, "S > b > danger": 20, "S > a > lg": 28 }; // tokens S moved (violet tree, what reads it) that a brand block re-declares at its own value
