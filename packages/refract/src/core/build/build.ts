@@ -31,7 +31,7 @@ import type { RefractConfig } from "../config/types.js";
 import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
-import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, NOT_YET_UTILITY, whenOf } from "../messages/not-yet.js";
+import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, NOT_YET_MIXIN_CLASSES, whenOf } from "../messages/not-yet.js";
 import type { NotYet } from "../messages/not-yet.js";
 import { buildContext } from "../model/context.js";
 import { checkMemberSpelling } from "../model/state-spelling.js";
@@ -69,7 +69,9 @@ import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { catalogueData } from "../catalogue-data.js";
 import { tokenValues } from "../names/css-text.js";
 import { utilityNames } from "../names/utility.js";
-import { printableNames, utilityRules } from "../model/utilities.js";
+import { printableNames, stackReader, utilityRules } from "../model/utilities.js";
+import { keepOf, usedClasses } from "./utilities.js";
+import type { ScanText, ThemeUtilities } from "./utilities.js";
 import { checkUtilityPrefixes } from "../names/prefixes.js";
 import { applyIndex, kindReads } from "../apply.js";
 import type { ApplyEnv } from "../apply.js";
@@ -81,7 +83,7 @@ import { externalPaths, liveNotLiteral, liveTables, reportLive } from "./live.js
 import { reportModes, withPadding } from "./padding.js";
 import { withFaces } from "./fonts.js";
 import { floorProblem, mergeFloors } from "./floor.js";
-import type { BrandReport, BuildSummary, TrimReport } from "./padding.js";
+import type { BrandReport, BuildSummary, ClassReport, TrimReport } from "./padding.js";
 import { keptBy, usedTokens } from "../model/used.js";
 import { brandChanges, withBrandMode } from "./brand-mode.js";
 import { islandScope } from "./island.js";
@@ -179,7 +181,15 @@ export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "prof
    * is the Node side's. With it, a CSS instance whose `tokens` is `"used"` prints only the tokens something reads; without it (or with `files: 0`) every token prints.
    * @internal the CLI fills it
    */
-  scan?: { files: number; vars: readonly string[] };
+  scan?: {
+    files: number;
+    vars: readonly string[];
+    /**
+     * What the files hold beside the variable names, for finding the utility classes they use: called at most once per theme, and only for a theme with `utilities`. With it such an instance prints only the
+     * classes the files use, and `files: 0` (no variable name found) still trims when a class of the theme is written in them. Without it every class prints.
+     */
+    text?: () => ScanText;
+  };
   /**
    * The codes the installed importers declare (their package.json's `refract.importers[].codes`), by code with the declaring package: the config's `messages` may set them. The adapters' own `codes` are read from the adapters.
    * `false`: no adapter is loaded (the CLI's model-only run), so the `messages` codes core does not own are not checked.
@@ -224,6 +234,8 @@ export interface Grammars {
 interface State {
   /** What a part helper's overrides read, per utility family; empty without `utilities`. */
   overrides?: Record<string, OverrideFamily>;
+  /** The theme's utility classes, for printing only some of them; absent without `utilities`. */
+  utilities?: ThemeUtilities;
   /** The paths `apply` wrote, for pointing a later message back at the utility. */
   applyOrigins?: Expanded["origins"];
   /** The build summary, computed once by the values stage (F7). */
@@ -268,6 +280,8 @@ interface State {
   model?: ThemeModel;
   /** Each brand's own model (its full token set, no rules), registered with the values stage: what a token adapter prints for a brand. */
   brandModels: { name: string; model: ThemeModel }[];
+  /** The model's rules, with the utility classes under several prefixes that the scanned files write: what a CSS instance takes its classes from. Set by the adapters stage. */
+  scanned?: readonly Rule[];
   outputs: Record<string, Files>;
   /** The files core writes itself, beside the instances' folders (`manifest.json`). */
   files?: Files;
@@ -329,7 +343,8 @@ const configStage: StageFn = (s) => {
     ...(s.options.brands !== undefined && { brands: s.options.brands }),
     ...(s.options.defaultTheme !== undefined && { defaultTheme: s.options.defaultTheme }),
     // a build with no scan (a build in memory, or the CLI read no file of the content) has nothing to trim by
-    ...((s.options.scan === undefined || s.options.scan.files === 0) && { noScan: true }),
+    // (one that found no variable name may still find a class of a theme with `utilities`: the adapters stage says so)
+    ...((s.options.scan === undefined || (s.options.scan.files === 0 && s.options.scan.text === undefined)) && { noScan: true }),
   };
   // No adapter (none written, or `adapters: []`) is "the model and the messages only" (ADR 0001 decision 12): the default css instance is the CLI's, not `build`'s.
   // An adapter object an instance carries as its `use` is given the name the config holds, and kept in `s.inline`.
@@ -1003,7 +1018,7 @@ const rulesStage: StageFn = (s) => {
     for (const c of overrides.clashes) found.push(msg("name.clash", u === true ? "utilities" : `utilities.${c.family}`, c.problem, "rename the token, or leave it out of its family with exclude"));
     // the condition prefixes share one namespace (ADR 0007 decision 4, ADR 0012 decision 2)
     for (const p of checkUtilityPrefixes(u, s.context!)) found.push(msg(p.code, p.path, p.problem, p.fix));
-    for (const k of ["mixins", "keep"] as const) if (isPlain(u) && u[k] !== undefined) found.push(notYetKey(NOT_YET_UTILITY[k], `utilities.${k}`));
+    if (isPlain(u) && u["mixins"] !== undefined) found.push(notYetKey(NOT_YET_MIXIN_CLASSES, "utilities.mixins"));
   }
   // one warning per preset: its states and members are not in the context's vocabulary yet, so a rule that reads one is not printed (Q949)
   if (isPlain(t["presets"]))
@@ -1104,7 +1119,21 @@ const rulesStage: StageFn = (s) => {
     }
   }
   // the utilities (ADR 0007 decision 6): one rule per class, after every other rule, ranked among themselves (M2.5.T1.S3)
-  const utility = named === undefined ? [] : utilityRules(u, named.names, catalogue, s.context!, s.config?.prefix ?? "");
+  let utility: Rule[] = [];
+  if (named !== undefined) {
+    const { names } = named;
+    const context = s.context;
+    const prefix = s.config?.prefix ?? "";
+    const lead = prefix === "" ? "" : `${prefix}-`;
+    const rules: ThemeUtilities["rules"] = (stacks) => utilityRules(u, names, catalogue, context, prefix, stacks);
+    const read = stackReader(u, names, catalogue, context);
+    utility = rules([]);
+    const list = isPlain(u) && Array.isArray(u["keep"]) ? (u["keep"] as string[]) : [];
+    const kept = list.length === 0 ? undefined : keepOf(list, new Set(utility.map((r) => r.owner.name!.slice(lead.length))), lead, read);
+    emit(s, (kept?.unknown ?? []).map((x) => msg("value.utility-keep-unknown", `utilities.keep[${x.index}]`, x.problem, x.fix)));
+    if (kept !== undefined && kept.keep.stacks.length > 0) utility = rules(kept.keep.stacks);
+    s.utilities = { lead, overrides: s.overrides ?? {}, read, rules, ...(kept !== undefined && { keep: kept.keep }) };
+  }
   s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules, ...globalVaried.rules, ...utility] };
   return "stub";
 };
@@ -1159,15 +1188,39 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   const floors: Record<string, AdapterFloor> = {};
   const printedBy: Record<string, Printed> = {};
   const order = new Map<Message, number>(); // a message about a token the instance can't print sorts with its instance, not at the top
+  // the utility classes an instance prints (ADR 0007 decision 8): worked out once, when an instance asks
+  const made = new Set((s.model?.rules ?? []).flatMap((r) => (r.owner.kind === "utility" ? [r.owner.name!] : [])));
+  let usedOnce: ReturnType<typeof usedClasses> | undefined;
+  const used = (): typeof usedOnce => (s.utilities === undefined || s.options.scan?.text === undefined ? undefined : (usedOnce ??= usedClasses(s.utilities, made, s.options.scan.text())));
+  const classReports: ClassReport[] = [];
+  /** The rules a CSS instance prints when it leaves out utility classes or adds the stacks the files write; undefined: the model's. `tokens`: as the config writes it. */
+  const classesOf = (instance: ResolvedInstance, tokens: unknown): { rules: readonly Rule[]; by: ClassReport["by"] } | undefined => {
+    const keep = s.utilities?.keep;
+    if (s.utilities === undefined || tokens === "all" || skipOf(instance.options).has("utilities")) return undefined;
+    const found = used();
+    let names: Set<string>;
+    // no scan: `keep` is the list of what prints, except in a published theme, where others write the markup
+    if (found === undefined) {
+      if (keep === undefined || config.themes.some((t) => instance.themes.includes(t.name) && (t.package !== undefined || t.linked))) return undefined;
+      names = new Set(keep.names);
+    } else {
+      // a scan that found no name of the theme is no scan, as for the tokens
+      if (instance.tokens !== "used" || (s.options.scan!.files === 0 && !found.written && keep === undefined)) return undefined;
+      names = new Set([...found.names, ...(keep?.names ?? [])]);
+    }
+    const stacks = found?.stacks ?? [];
+    s.scanned ??= stacks.length === 0 ? s.model!.rules : [...s.model!.rules.filter((r) => r.owner.kind !== "utility"), ...frozenCopy(s.utilities.rules([...(keep?.stacks ?? []), ...stacks]))];
+    return { rules: Object.freeze(s.scanned.filter((r) => r.owner.kind !== "utility" || names.has(r.owner.name!))), by: found === undefined ? "keep" : "scan" };
+  };
   // `tokens: "used"` (ADR 0007 decision 8): the tokens something reads, worked out once for every instance that asks, and only when the CLI scanned at least one file
   const reports: TrimReport[] = [];
   // the tokens every css instance trimmed (null: one printed them all): the manifest marks them
   let left: ReadonlySet<string> | null | undefined;
-  const trimmed = (keep: ReadonlySet<string>, out: ReadonlySet<string>): ReadonlySet<string> | undefined => {
+  const trimmed = (keep: ReadonlySet<string>, out: ReadonlySet<string>, rules: readonly Rule[]): ReadonlySet<string> | undefined => {
     const scan = s.options.scan;
-    if (scan === undefined || scan.files === 0 || s.model === undefined) return undefined;
+    if (scan === undefined || (scan.files === 0 && used()?.written !== true) || s.model === undefined) return undefined;
     // a token only a utility reads is kept when the instance prints that class (`out`: what it leaves out)
-    const model = { ...s.model, rules: s.model.rules.filter((r) => r.owner.kind !== "utility" || !ruleSkipped(r, out)) };
+    const model = { ...s.model, rules: rules.filter((r) => r.owner.kind !== "utility" || !ruleSkipped(r, out)) };
     return usedTokens(model, scan.vars, { prefix: config.prefix, namespaces: namespaceTable(s.grammars.subsystems), named: namedKind([...s.grammars.subsystems, CORE_SUBSYSTEM]), brands: s.brandModels.map((b) => b.model), keep });
   };
   await Promise.all(
@@ -1208,14 +1261,24 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       if (!isDefined(adapter)) return void found.push(msg("adapter.failed", at, `the instance ${instance.name} is not made by defineAdapter`, 'wrap the adapter in defineAdapter({ name, capabilities, print }) from "@refractkit/core/adapter"'));
       // only the CSS adapter honours the set so far; M2.2: scss joins when it prints
       let trim: ReadonlySet<string> | undefined;
+      const tokens = ((s.written?.adapters ?? [])[i] as { tokens?: unknown } | undefined)?.tokens;
+      const classes = use === "css" && adapter.name === "css" ? classesOf(instance, tokens) : undefined;
       if (instance.tokens === "used" && use === "css" && adapter.name === "css") {
         const keep = keptBy(instance.keep ?? [], s.model!.tokens.map((t) => t.path));
         keep.unmatched.forEach((e) => found.push(msg("config.tokens-keep-unmatched", formatPath(["adapters", i, "tokens", "keep"]), `the keep entry ${JSON.stringify(e)} of the instance ${instance.name} matches no token`, "fix the path or the glob, or remove it")));
-        trim = trimmed(keep.kept, skipOf(instance.options));
+        trim = trimmed(keep.kept, skipOf(instance.options), classes?.rules ?? s.model!.rules);
         if (trim === undefined && s.options.scan === undefined)
           found.push(msg("config.tokens-used-without-scan", formatPath(["adapters", i, "tokens"]), `the instance ${instance.name} prints only the tokens something reads, and this build was given no scan of the content files: every token is printed`, "build with the CLI (it scans content), or pass options.scan, or set tokens: \"all\""));
+        // the CLI's scan read no variable name and no class: the config stage says this when it knows
+        else if (trim === undefined && tokens !== undefined)
+          found.push(msg("config.tokens-used-without-scan", formatPath(["adapters", i, "tokens"]), `tokens: ${tokens === "used" ? '"used"' : "{ keep }"} is set on ${instance.name} and there is no scan of the content to read (no file was read): every token is printed`, "write content: the files that read the variables (the default is the whole project), or remove tokens"));
       }
-      const result = await runInstance(s, adapter, instance, theme, config, at, trim);
+      const result = await runInstance(s, adapter, instance, theme, config, at, trim, classes?.rules);
+      if (classes !== undefined && result.files !== undefined) {
+        const kept = classes.rules.filter((r) => r.owner.kind === "utility").length;
+        const total = s.scanned!.filter((r) => r.owner.kind === "utility").length;
+        classReports[i] = { instance: instance.name, kept, total, by: classes.by };
+      }
       if (trim !== undefined && result.files !== undefined) {
         const left = s.model!.tokens.filter((t) => !trim.has(t.path)).map((t) => t.path);
         reports[i] = { instance: instance.name, kept: s.model!.tokens.length - left.length, total: s.model!.tokens.length, tokens: left };
@@ -1230,6 +1293,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
     }),
   );
   if (reports.length > 0 && s.summary !== undefined) s.summary = { ...s.summary, trimmed: reports.filter((r) => r !== undefined) };
+  if (classReports.length > 0 && s.summary !== undefined) s.summary = { ...s.summary, classes: classReports.filter((r) => r !== undefined) };
   // the runtime the helper modules share: printed once, by the class side's writer, into its folder (ADR 0005 decision 4, Q261). Added before the shared-output check below, so a clash with another instance's file is caught there;
   // an adapter that prints its own `_runtime.js` clashes with it and fails alone. It is listed in no `outputs` (the golden manifest has none). A build with no class side (json, styled-components only) prints none (Q980).
   const classSide = classWriter(config.adapters.flatMap((x) => (printedBy[x.name] === undefined || files[x.name] === undefined ? [] : [printedBy[x.name]!])));
@@ -1317,7 +1381,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       }
     }
     // the size report (ADR 0007 decision 9): the printed CSS by file, layer and component, the tokens layer, goal 6's facts (rules and raw bytes only: deterministic); the compressed sizes of each main sheet go to `summary.css` for the CLI line
-    const sized = sizeReport(s.outputs, s.model, s.summary, { ...(s.options.gzipSize !== undefined && { gzip: s.options.gzipSize }), ...(s.options.brotliSize !== undefined && { brotli: s.options.brotliSize }) });
+    const sized = sizeReport(s.outputs, s.scanned === undefined ? s.model : { ...s.model, rules: s.scanned }, s.summary, { ...(s.options.gzipSize !== undefined && { gzip: s.options.gzipSize }), ...(s.options.brotliSize !== undefined && { brotli: s.options.brotliSize }) });
     const size = sized?.report;
     if (sized !== undefined && s.summary !== undefined) s.summary = { ...s.summary, css: sized.css };
     const budget = config.budget?.css;
@@ -1422,7 +1486,7 @@ const topKey = (path: string, own: Dict): string | undefined => {
  * reported with its path; a brand reports only what the theme did not), then `print` once per layer (the theme, then each brand with `ctx.brand`). An error from the checks, from `ctx.report` or from a throw
  * leaves the instance with no files (C4); a warning does not. A file's path is the adapter's own: core adds no folder for a brand, and a path printed twice across the calls fails the instance.
  */
-async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, at: string, trim?: ReadonlySet<string>): Promise<{ messages: Message[]; files?: Files; measured?: { path: string; contents: string | Uint8Array }; printed?: Printed; floor?: AdapterFloor }> {
+async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, at: string, trim?: ReadonlySet<string>, shown?: readonly Rule[]): Promise<{ messages: Message[]; files?: Files; measured?: { path: string; contents: string | Uint8Array }; printed?: Printed; floor?: AdapterFloor }> {
   const messages: Message[] = [];
   const failed = (): boolean => messages.some(isError);
   const fail = (problem: string, fix: string): { messages: Message[] } => (messages.push(msg("adapter.failed", at, problem, fix)), { messages });
@@ -1451,10 +1515,10 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     const dropped = skip.has("utilities") ? 0 : s.model!.rules.filter((r) => r.owner.kind === "utility").length;
     if (out0 !== skip && dropped > 0) messages.push(msg("build.not-yet", at, `utilities are built but ${adapter.name} doesn't print them yet: the instance ${instance.name} leaves out the theme's ${dropped} utility rule${dropped === 1 ? "" : "s"}`, 'list "utilities" in the instance\'s skip to accept it, or remove utilities until then'));
     const viewOf = (m: ThemeModel): ThemeModel => {
-      if (trim === undefined && !m.rules.some((r) => ruleSkipped(r, out0))) return m;
+      if (trim === undefined && shown === undefined && !m.rules.some((r) => ruleSkipped(r, out0))) return m;
       const cached = views.get(m.rules);
       if (cached !== undefined && cached.tokens === m.tokens) return cached;
-      const view = Object.freeze({ ...m, rules: Object.freeze(m.rules.filter((r) => !ruleSkipped(r, out0))), ...(trim !== undefined && { context: Object.freeze({ ...m.context, tokens: trim }) }) }) as ThemeModel;
+      const view = Object.freeze({ ...m, rules: Object.freeze((shown ?? m.rules).filter((r) => !ruleSkipped(r, out0))), ...(trim !== undefined && { context: Object.freeze({ ...m.context, tokens: trim }) }) }) as ThemeModel;
       registerValues(view, readerOf(m), valuesOf(m));
       views.set(m.rules, view);
       return view;

@@ -1,6 +1,7 @@
 // Utilities as rules (ADR 0007 decisions 1, 4, 6; ADR 0002 decision 13; ADR 0004 decision 7; M2.5.T1.S3): each class a family prints, plain and under each prefix it lists, becomes one
 // `Rule` owned by `{ kind: "utility" }`, its condition in the fields a part's rule of that condition gets, placed and ranked by the comparator parts use. A mode
-// prefix is the plain `mode` condition (a printer reads `bind` from the context), a `group-` prefix a `within` of the reserved part `group` (M2.5.T1.S4). Prefixes are not stacked here (a stacked class needs the content scan or `keep`, M2.5.T4).
+// prefix is the plain `mode` condition (a printer reads `bind` from the context), a `group-` prefix a `within` of the reserved part `group` (M2.5.T1.S4). A class with several prefixes (`md:hover:p-lg`) is no product of
+// the lists: `stackReader` reads one from its name, which `keep` or a scanned file gives (M2.5.T4.S1).
 import type { CatalogueData } from "../catalogue-data.js";
 import { kebab } from "../names/kebab.js";
 import { STARTER_SETTINGS, utilityClass } from "../names/utility.js";
@@ -140,7 +141,7 @@ export function mergeBuckets<T extends Ranked>(buckets: readonly Bucket<T>[]): T
 /**
  * Where a condition stands among the others of its tier when no refinement orders them: by the kind of its prefix, in this order (a later one wins): width, container, mode, `data`, `aria`,
  * state, `print`, direction, accessibility env; then the theme's own order (breakpoints by width, containers then their sizes, modes then their values, states in state order, the settings as `ENV_NAMES` lists them). A `group-`
- * condition ranks by what it reads on the group. A utility has one prefix, so one kind; the key text settles what is left.
+ * condition ranks by what it reads on the group. This ranks one prefix; the key text settles what is left.
  */
 function conditionRank(c: Condition, o: OrderContext, states: readonly string[]): readonly number[] {
   const read: Condition = c.within ? { ...(c.within.data && { data: c.within.data }), ...(c.within.aria && { aria: c.within.aria }), ...(c.within.state && { state: c.within.state }) } : c;
@@ -197,38 +198,85 @@ export function printableNames(sets: readonly (readonly [brand: string, tokens: 
   return { keep, left };
 }
 
+/** A class with several prefixes, read from its name (`md:hover:p-lg`): the parts it is made of and their conditions as one. */
+export interface Stack {
+  readonly family: string;
+  readonly entry: UtilityNameEntry;
+  /** The prefixes, each as the family lists it. */
+  readonly parts: readonly Prefix[];
+  readonly condition: Condition;
+  /** The prefixes in the one order a class has them (`md:hover`). */
+  readonly prefix: string;
+}
+/** Two conditions as one, key by key (lists joined); undefined when they set one key to two values (`md:lg:`, two values of one mode). */
+function joinKeys<T extends object>(a: T, b: T): T | undefined {
+  const out = { ...a } as Dict;
+  for (const [k, v] of Object.entries(b as Dict)) {
+    const was = out[k];
+    const both = was === undefined || was === v ? v : Array.isArray(was) ? [...(was as unknown[]), ...(v as unknown[])] : typeof was === "object" && was !== null ? joinKeys(was, v as object) : undefined;
+    if (both === undefined) return undefined;
+    out[k] = both;
+  }
+  return out as T;
+}
+/**
+ * Reads a class with two or more prefixes from its bare name (`md:hover:p-lg`, no theme prefix): every prefix is one its family lists, each once, and they hold together. The prefixes may be in any order here:
+ * the name is a class only when its order is `prefix`'s. Undefined: no class of the theme.
+ */
+export function stackReader(utilities: unknown, names: readonly UtilityNameEntry[], catalogue: CatalogueData, context: Context): (name: string) => Stack | undefined {
+  const ns = prefixNamespace(context);
+  const families = new Map(familiesOf(utilities, catalogue).map(([family, f, at]) => [family, new Map(prefixesOf(f, context, at).flatMap((p) => { const pre = conditionPrefix(p.pre, ns); return typeof pre === "string" && pre !== "" ? [[pre, p] as const] : []; }))]));
+  const byValue = new Map(names.map((e) => [e.value, e]));
+  return (name) => {
+    const pieces = name.split(":");
+    const entry = byValue.get(pieces.pop()!);
+    if (entry === undefined || pieces.length < 2 || new Set(pieces).size < pieces.length) return undefined;
+    const parts = pieces.map((x) => families.get(entry.family)!.get(x));
+    if (!parts.every((p) => p !== undefined)) return undefined;
+    const pre = parts.reduce<UtilityConditions | undefined>((a, p) => a && joinKeys(a, p.pre), {});
+    const condition = parts.reduce<Condition | undefined>((a, p) => a && joinKeys(a, p.condition), {});
+    const prefix = pre && conditionPrefix(pre, ns);
+    return condition === undefined || typeof prefix !== "string" ? undefined : { family: entry.family, entry, parts, condition: canonicalize(condition), prefix };
+  };
+}
+
 /**
  * The utility rules of a theme's `utilities` (`true` or family → `true` | settings): `names` is `utilityNames`' list (the value names each family prints); every name becomes one rule
- * plain and one per prefix its family lists. Ordered as `Owner.kind: "utility"` says: the parts' key tuple (a tier per tuple); inside a tier one condition after the other (its
+ * plain and one per prefix its family lists, and each of `stacks` one more. Ordered as `Owner.kind: "utility"` says: the parts' key tuple (a tier per tuple); inside a tier one condition after the other (its
  * refinements, then `conditionRank`); inside one condition shorthand before longhand, then the name.
  */
-export function utilityRules(utilities: unknown, names: readonly UtilityNameEntry[], catalogue: CatalogueData, context: Context, prefix: string): Rule[] {
+export function utilityRules(utilities: unknown, names: readonly UtilityNameEntry[], catalogue: CatalogueData, context: Context, prefix: string, stacks: readonly Stack[] = []): Rule[] {
   const ns = prefixNamespace(context);
   const o = orderContextOf(context);
   interface U extends Ranked { rule: Omit<Rule, "order" | "tier"> }
   interface B extends Bucket<U> { id: string; condition: Condition; tuple: readonly number[]; rank: readonly number[] }
   const buckets = new Map<string, B>();
+  const bucketOf = (condition: Condition, parts: readonly Condition[]): B => {
+    const id = conditionKey(condition);
+    let bucket = buckets.get(id);
+    // a stack ranks by its last-placed prefix, then by the one before it
+    if (bucket === undefined) buckets.set(id, (bucket = { id, condition, tuple: keyTuple({ condition, place: placeOf(condition, context) }), rank: parts.map((c) => conditionRank(c, o, ns.states!)).sort((a, b) => cmpRank(b, a)).flat(), list: [] }));
+    return bucket;
+  };
+  const add = (bucket: B, family: string, e: UtilityNameEntry, pre: string, source: string): void => {
+    const c = utilityClass(e.value, pre, { prefix });
+    const { properties, declarations } = declarationsOf(e, catalogue, source);
+    bucket.list.push({
+      rule: { owner: { kind: "utility", path: `utilities.${family}`, name: c.name, selector: c.selector! }, condition: bucket.condition, band: BANDS[bucket.tuple[1]!]!, declarations, source },
+      breadth: breadth(properties) + (declarations.length > properties.length ? 100 : 0), // a class with implied declarations before those that set them: `border-dashed` beats the `solid` of `border-thin`
+      name: c.name,
+    });
+  };
   for (const [family, f, at] of familiesOf(utilities, catalogue)) {
     for (const p of prefixesOf(f, context, at)) {
       const pre = conditionPrefix(p.pre, ns);
       // a prefix with no name (an unknown state, a member written as an attribute) is the reference pass's or the prefix check's error: nothing to build
       if (typeof pre !== "string") continue;
-      const id = conditionKey(p.condition);
-      const place = placeOf(p.condition, context);
-      let bucket = buckets.get(id);
-      if (bucket === undefined) buckets.set(id, (bucket = { id, condition: p.condition, tuple: keyTuple({ condition: p.condition, place }), rank: conditionRank(p.condition, o, ns.states!), list: [] }));
-      for (const e of names) {
-        if (e.family !== family) continue;
-        const c = utilityClass(e.value, pre, { prefix });
-        const { properties, declarations } = declarationsOf(e, catalogue, p.source);
-        bucket.list.push({
-          rule: { owner: { kind: "utility", path: `utilities.${family}`, name: c.name, selector: c.selector! }, condition: p.condition, band: BANDS[place.band]!, declarations, source: p.source },
-          breadth: breadth(properties) + (declarations.length > properties.length ? 100 : 0), // a class with implied declarations before those that set them: `border-dashed` beats the `solid` of `border-thin`
-          name: c.name,
-        });
-      }
+      const bucket = bucketOf(p.condition, [p.condition]);
+      for (const e of names) if (e.family === family) add(bucket, family, e, pre, p.source);
     }
   }
+  for (const x of stacks) add(bucketOf(x.condition, x.parts.map((p) => p.condition)), x.family, x.entry, x.prefix, x.parts[0]!.source);
   const rules: Rule[] = [];
   let tier = 0;
   const cmp = (a: B, b: B): number => a.tuple.reduce((d, x, i) => d || x - b.tuple[i]!, 0);

@@ -66,7 +66,7 @@ import { nameConfigFile } from "./config.js";
 import type { InitHooks } from "./init.js";
 import { countMessages, kB, NOTE_CAP, detectStyle, plural, renderMessages, renderReport, renderWatchEvent, renderWatching, renderWatchStart } from "./pretty.js";
 import type { Chunk, Report, Style, WatchEvent } from "./pretty.js";
-import { groupsOf, trimText, utilitiesText } from "./report.js";
+import { classText, groupsOf, trimText, utilitiesText } from "./report.js";
 import type { ThemeFacts } from "./report.js";
 import { runWatch } from "./watch.js";
 import type { Sources, WatchDeps } from "./watch.js";
@@ -290,9 +290,9 @@ function cssLines(summary: BuildSummary, prefix = ""): string[] {
   return (summary.css ?? []).flatMap((c) => [`${prefix}${cssLine(c)}`, ...(c.utilities === undefined ? [] : [`${prefix}${c.instance} utilities: ${utilitiesText(c.utilities)}`])]);
 }
 
-/** The text form of the trimmed tokens: `tokens: 11 of 17 printed (6 unread; content scan: git, 83 files; …)`, one line per instance that left some out (the instance is named when it is not `css`). */
+/** The text form of the utility classes and the tokens left out: `tokens: 11 of 17 printed (6 unread; content scan: git, 83 files; …)`, one line per instance that left some out (the instance is named when it is not `css`). */
 function trimLines(summary: BuildSummary, prefix = "", scanNote = ""): string[] {
-  return (summary.trimmed ?? []).filter((t) => t.tokens.length > 0).map((t) => `${prefix}${trimText(t, scanNote)}`);
+  return [...(summary.classes ?? []).filter((c) => c.kept < c.total).map((c) => `${prefix}${classText(c)}`), ...(summary.trimmed ?? []).filter((t) => t.tokens.length > 0).map((t) => `${prefix}${trimText(t, scanNote)}`)];
 }
 
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */

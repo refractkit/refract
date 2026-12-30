@@ -169,6 +169,18 @@ describe("@refractkit/vite e2e", () => {
     expect(plugin.activeWatches()).toEqual([dir]);
   });
 
+  it("prints only the utility classes the app writes, and a new one after the save", async () => {
+    const dir = app(JSON.stringify({ ...(JSON.parse(THEME(4)) as object), layout: { spacing: { sm: 8, lg: 24 } }, utilities: { spacing: true } }));
+    writeFileSync(join(dir, "main.js"), `import "./refract/theme.css";\ndocument.body.className = "scratch-p-lg";\n`);
+    const { server } = await serve(dir);
+    servers.push(server);
+    const css = (): string => readFileSync(join(dir, "refract", "theme.css"), "utf8");
+    expect(css()).toContain(".scratch-p-lg");
+    expect(css()).not.toContain(".scratch-m-sm");
+    writeFileSync(join(dir, "main.js"), `import "./refract/theme.css";\ndocument.body.className = "scratch-p-lg scratch-m-sm";\n`);
+    await waitFor(() => css().includes(".scratch-m-sm"));
+  });
+
   it("vite build passes on a valid theme and fails on an invalid one with the messages", async () => {
     const ok = app(THEME(4));
     await build({ root: ok, configFile: join(ok, "vite.config.mjs"), logLevel: "silent" });

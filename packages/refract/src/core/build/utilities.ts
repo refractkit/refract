@@ -1,0 +1,72 @@
+// Which utility classes print (ADR 0007 decision 8, ADR 0002 decision 13; M2.5.T4.S1): the classes `utilities.keep` names, and with a scan those the scanned files use: written as a class, or reached by a part's
+// override. The model holds every class the lists make and the stacks `keep` names; a stack only a file writes joins the CSS alone, so the manifest, the types and the JSON never follow what an app wrote so far.
+import { nearest } from "../schema/nearest.js";
+import type { Stack } from "../model/utilities.js";
+import type { Rule } from "../model/types.js";
+import { overriddenClasses } from "./overrides.js";
+import type { OverrideFamily } from "./overrides.js";
+
+/** What the scanned files hold, for finding the utility classes they use: the CLI's scan makes it, and only for a theme with `utilities`. */
+export interface ScanText {
+  /** Every text in the files that starts as a class of the prefix does (`acme-p-lg`, `acme-hover:p-lg`). */
+  classes: ReadonlySet<string>;
+  /** Whether a class name is written in the files, or can't be searched for. */
+  has(className: string): boolean;
+  /** Whether a text stands in the files as a word of its own (`padding`, `lg`, `layout.spacing.md`), or can't be searched for. */
+  word(text: string): boolean;
+}
+/** The theme's utilities as the adapters stage needs them. */
+export interface ThemeUtilities {
+  /** What a class starts with: the prefix and its dash, or nothing. */
+  readonly lead: string;
+  readonly overrides: Readonly<Record<string, OverrideFamily>>;
+  readonly read: (name: string) => Stack | undefined;
+  /** The utility rules with these stacks among them. */
+  readonly rules: (stacks: readonly Stack[]) => Rule[];
+  /** The classes `keep` names, as printed, and the stacks among them; absent without `keep`. */
+  readonly keep?: { readonly names: ReadonlySet<string>; readonly stacks: readonly Stack[] };
+}
+const stackName = (lead: string, s: Stack): string => `${lead}${s.prefix}:${s.entry.value}`;
+
+/** `utilities.keep` read against the classes the theme makes (`made`: bare names, with one prefix or none), and what is wrong with the others. */
+export function keepOf(keep: readonly string[], made: ReadonlySet<string>, lead: string, read: ThemeUtilities["read"]): { keep: NonNullable<ThemeUtilities["keep"]>; unknown: { index: number; problem: string; fix: string }[] } {
+  const names = new Set<string>();
+  const stacks: Stack[] = [];
+  const unknown: { index: number; problem: string; fix: string }[] = [];
+  const known = (name: string): string | undefined => {
+    const s = read(name);
+    return made.has(name) ? name : s && stackName("", s);
+  };
+  keep.forEach((name, index) => {
+    if (known(name) === name) {
+      if (names.has(lead + name)) return;
+      names.add(lead + name);
+      if (!made.has(name)) stacks.push(read(name)!);
+      return;
+    }
+    // the prefixes in another order, the theme prefix written too, or a typo: in the whole name, or after its prefixes
+    const bare = lead !== "" && name.startsWith(lead) ? name.slice(lead.length) : name;
+    const colon = bare.lastIndexOf(":") + 1;
+    const value = nearest(bare.slice(colon), [...made].filter((x) => !x.includes(":")));
+    const near = known(bare) ?? nearest(bare, [...made]) ?? (value && known(bare.slice(0, colon) + value));
+    unknown.push({ index, problem: `${JSON.stringify(name)} is no class this theme makes`, fix: near === undefined ? "write a class of a listed family, under prefixes that family lists, or remove it" : `write ${JSON.stringify(near)}, or remove it` });
+  });
+  return { keep: { names, stacks }, unknown };
+}
+
+/** The classes of the theme that the scanned files use (as printed), the stacks among them that are not in the model, and whether any is written as a class (an override's words alone are no sign that a file uses the theme). */
+export function usedClasses(u: ThemeUtilities, made: ReadonlySet<string>, text: ScanText): { names: Set<string>; stacks: Stack[]; written: boolean } {
+  const names = new Set([...made].filter((name) => text.has(name)));
+  const stacks: Stack[] = [];
+  let written = [...names].some((name) => text.classes.has(name));
+  for (const name of text.classes) {
+    if (made.has(name) || !name.startsWith(u.lead) || !name.includes(":")) continue;
+    const s = u.read(name.slice(u.lead.length));
+    if (s === undefined || stackName(u.lead, s) !== name) continue;
+    stacks.push(s);
+    names.add(name);
+    written = true;
+  }
+  for (const bare of overriddenClasses(u.overrides, (x) => text.word(x))) names.add(u.lead + bare);
+  return { names, stacks, written };
+}

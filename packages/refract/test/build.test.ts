@@ -634,7 +634,7 @@ describe("the examples (build-config, child-themes, brands, states)", () => {
       says: ["brands.tight: layout.gutters writes a base the parent hides at md: write the entry in the brand too, or move the steps the token reads"],
       cases: [["default", [COUNT, "warning[merge.hidden-base] brands.tight.layout.gutters"]], ["wide", [COUNT, "warning[merge.hidden-base] brands.tight.layout.gutters"]]],
     },
-    "build-config/05-utilities-and-content.ts": { says: ["`content` is a config key"], cases: [["default", [COUNT, "warning[build.not-yet] utilities.keep"]]] }, // utilities build since M2.5.T1.S3; keep waits for the content scan
+    "build-config/05-utilities-and-content.ts": { says: ["`content` is a config key"], cases: [["default", [COUNT]]] }, // utilities build since M2.5.T1.S3, keep since M2.5.T4.S1
     "states/05-data-aria-and-class-forms.ts": { says: ["stale"], cases: [["default", [COUNT]]] }, // `stale: 0.6` is a token, not a misspelt `scale`
     "states/11-beast-mode.ts": { says: ["stale"], cases: [["default", [COUNT]]] }, // the group- prefixes build since M2.5.T1.S4
     "states/09-utilities-and-globals.ts": { says: ["utilities"], cases: [["default", [COUNT]]] },

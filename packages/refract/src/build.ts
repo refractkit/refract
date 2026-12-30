@@ -9,7 +9,8 @@ export const build = createBuild(SUBSYSTEMS);
 /** Merges include files (`include` of a `themes` entry) into a theme: components and domain mixins only; a name written twice is an error naming both files. */
 export const mergeIncludes = createMergeIncludes(SUBSYSTEMS.map((s) => s.key));
 export type { BuildAdapter, BuildLayout, BuildOptions, BuildResult, Files, StageTrace } from "./core/build/build.js";
-export type { BuildSummary, ModeReport, ScopeReport, TrimReport } from "./core/build/padding.js";
+export type { ScanText } from "./core/build/utilities.js";
+export type { BuildSummary, ClassReport, ModeReport, ScopeReport, TrimReport } from "./core/build/padding.js";
 export type { CssSummary } from "./core/build/size.js";
 export type { LiveTree } from "./core/build/live.js";
 export type { Message } from "./core/messages/index.js";

@@ -1,0 +1,269 @@
+// Which utility classes print (ADR 0007 decision 8, ADR 0002 decision 13): core with a scan given, and the CLI's own `build` and `watch` on files on disk.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { afterAll, describe, expect, it } from "vitest";
+import { build } from "../src/build";
+import type { ScanText } from "../src/build";
+import { scanAll, scanText, textOf } from "../src/cli/scan";
+import type { ScanCache } from "../src/cli/scan";
+import { build as buildFiles, watch } from "../src/node";
+import type { Report } from "../src/node";
+
+type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const PKG = fileURLToPath(new URL("..", import.meta.url));
+const { css } = (await import(pathToFileURL(join(PKG, "..", "refract-css", "dist", "index.esm.js")).href)) as { css: unknown };
+const THEME = {
+  format: 2,
+  breakpoints: { md: 768, lg: 1024 },
+  modes: { theme: ["light", "dark"] },
+  colors: { ink: "#0e1117", brand: "#6d28d9", rare: "#ff0000" },
+  layout: { spacing: { sm: 8, md: 16, lg: 24 } },
+  components: { button: { element: "button", css: { color: { ref: "colors.ink" } } } },
+  utilities: { spacing: { at: ["md", "lg"] }, colors: { states: ["hover", "disabled", "group-hover"], at: ["md"], modes: ["dark"] } },
+};
+const themed = (utilities: R): R => ({ ...THEME, utilities: { ...THEME.utilities, ...utilities } });
+/** The classes a sheet has, unescaped and without the prefix, in its order. */
+const classesIn = (sheet: string): string[] => [...new Set([...sheet.matchAll(/\.x-((?:[\w-]|\\.)+)/g)].map((m) => m[1]!.replace(/\\(.)/g, "$1")).filter((c) => c !== "button"))];
+const textFrom = (text: string, lead = "x-"): ScanText => {
+  const t = textOf(text, lead);
+  return { classes: new Set(t.classes), has: (n) => t.classes.includes(n), word: (w) => t.words.includes(w) };
+};
+const run = async (text: string | undefined, o: { theme?: R; config?: R; files?: number; vars?: string[] } = {}) => {
+  const scan = text === undefined ? {} : { scan: { files: o.files ?? 1, vars: o.vars ?? [], text: () => textFrom(text) } };
+  const r = await build((o.theme ?? THEME) as never, { prefix: "x", adapters: ["css"], ...o.config } as never, { adapters: { css }, packageJson: { name: "app" }, ...scan } as never);
+  expect(r.messages.filter((m) => m.level === "error").map((m) => `${m.path}: ${m.problem}`)).toEqual([]);
+  const sheet = r.outputs["css"]!["theme.css"] as string;
+  return { r, sheet, classes: classesIn(sheet) };
+};
+const ALL = (await run(undefined)).classes;
+
+describe("the text of a file", () => {
+  it("a class is bounded by what is no name character, and may be followed by a colon or a dot", () => {
+    const classes = (t: string): string[] => textOf(t, "x-").classes;
+    expect(classes(`class="x-p-lg-y my-x-p-lg x-p-lgg"`)).not.toContain("x-p-lg");
+    for (const t of [`class="a x-p-lg b"`, `'x-p-lg'`, "`x-p-lg ${y}`", "@apply x-p-lg;", "use `x-p-lg`.", "x-p-lg, and", "class=x-p-lg>", "é x-p-lg—", ".x-p-lg:hover{}", "a.x-p-lg.b{}", '"\\nx-p-lg"', "&quot;x-p-lg&quot;", "[x-p-lg]"]) expect(classes(t), t).toContain("x-p-lg");
+    for (const t of [`"x-md:hover:bg-ink"`, ".x-md\\:hover\\:bg-ink{}", "x-md:hover:bg-ink:active"]) expect(classes(t), t).toContain("x-md:hover:bg-ink");
+    expect(classes(`"x-@card/md:p-lg x-data-state=open:p-lg"`)).toEqual(expect.arrayContaining(["x-@card/md:p-lg", "x-data-state=open:p-lg"]));
+  });
+  it("a word is an identifier, a string's content or a number, minified code included", () => {
+    const words = (t: string): string[] => textOf(t, "x-").words;
+    expect(words(`b(p,{padding:"lg",gap:4,rowGap:.5,color:{hover:"accent-hover"}})`)).toEqual(expect.arrayContaining(["padding", "lg", "gap", "4", "rowGap", "0.5", "color", "hover", "accent-hover"]));
+    expect(words(`{ margin: "layout.spacing.md", "@card/md": "-md", "data-state=open": 1 }`)).toEqual(expect.arrayContaining(["layout.spacing.md", "card/md", "-md", "data-state=open"]));
+    expect(words("kind-lg paddings")).not.toEqual(expect.arrayContaining(["lg"]));
+    expect(words("kind-lg paddings")).not.toContain("padding");
+  });
+});
+
+describe("core with a scan given", () => {
+  it("1. prints every class with no scan, a scan with no text, tokens: all, package, link and content: []", async () => {
+    expect(ALL.length).toBeGreaterThan(100);
+    const text = "x-p-lg";
+    for (const config of [{ adapters: [{ use: "css", tokens: "all" }] }, { package: "@acme/theme" }, { link: true }, { content: [] }]) expect((await run(text, { config })).classes, JSON.stringify(config)).toEqual(ALL);
+    const r = await build(THEME as never, { prefix: "x", adapters: ["css"] } as never, { adapters: { css }, packageJson: { name: "app" }, scan: { files: 1, vars: [] } } as never);
+    expect(classesIn(r.outputs["css"]!["theme.css"] as string)).toEqual(ALL);
+  });
+  it("1b. a scan that finds neither a variable nor a class of the theme prints everything, an override alone included", async () => {
+    const none = await run(`button({}, { padding: "lg" })`, { files: 0 });
+    expect(none.classes).toEqual(ALL);
+    expect(none.r.summary!.trimmed).toBeUndefined();
+    const one = await run(`"x-p-lg"`, { files: 0 });
+    expect(one.classes).toEqual(["p-lg"]);
+    expect(one.r.summary!.trimmed).toHaveLength(1);
+  });
+  it("2, 6. a written class prints, in the place it has among all, and the tokens of the others go", async () => {
+    const { classes, sheet, r } = await run(`<p class="x-hover:bg-brand x-px-lg x-bg-ink x-p-sm x-p-lgg">`);
+    expect(classes).toEqual(ALL.filter((c) => ["hover:bg-brand", "px-lg", "bg-ink", "p-sm"].includes(c)));
+    expect(sheet).not.toContain("--x-color-rare");
+    expect(sheet).toContain("--x-color-brand:");
+    expect(r.summary!.trimmed![0]!.tokens).toContain("colors.rare");
+  });
+  it("3. an override prints by its property, value and condition, in any file and by any name of the property", async () => {
+    const { classes } = await run(`const d = { paddingInline: size }; <Card size="lg"/>; button({}, { color: { hover: "brand" } })`);
+    expect(classes).toEqual(expect.arrayContaining(["px-lg", "text-brand", "hover:text-brand"]));
+    expect(classes).not.toContain("p-lg");
+    expect(classes).not.toContain("disabled:text-brand");
+    expect(classes).not.toContain("bg-brand");
+  });
+  it("3b. every class an override may name is found from that override alone", async () => {
+    const one = await run(`button({}, { padding: { md: "-md", base: "lg" }, backgroundColor: { "group-hover": "ink", dark: "rare" } })`);
+    expect(one.classes).toEqual(expect.arrayContaining(["p-lg", "md:p-lg", "group-hover:bg-ink", "dark:bg-rare"]));
+    // every word written: every class of the theme, so none is out of an override's reach
+    const every: ScanText = { classes: new Set(), has: () => false, word: () => true };
+    const r = await build(THEME as never, { prefix: "x", adapters: ["css"] } as never, { adapters: { css }, packageJson: { name: "app" }, scan: { files: 1, vars: [], text: () => every } } as never);
+    expect(classesIn(r.outputs["css"]!["theme.css"] as string)).toEqual(ALL);
+  });
+  it("4. a stack prints where it is written in the one order, from prefixes its family lists", async () => {
+    const { classes, sheet, r } = await run(`"x-md:hover:bg-brand x-hover:md:bg-ink x-md:lg:p-lg x-md:hover:p-lg x-dark:hover:bg-ink x-md:group-hover:text-ink x-md:md:bg-ink x-md:hover:bg-nope x-p-sm"`);
+    expect(new Set(classes)).toEqual(new Set(["md:hover:bg-brand", "p-sm", "dark:hover:bg-ink", "md:group-hover:text-ink"]));
+    expect(sheet).toMatch(/\.x-md\\:hover\\:bg-brand:where\(:hover\)/);
+    // the model, and what reads it, does not follow the app
+    expect(r.model!.rules.some((x) => x.owner.name === "x-md:hover:bg-brand")).toBe(false);
+    expect((await run(undefined)).classes.some((c) => c.split(":").length > 2)).toBe(false);
+  });
+  it("5. keep: with a scan it adds, without one it is the list, and in a published theme or with tokens: all it adds its stacks", async () => {
+    const theme = themed({ keep: ["p-lg", "md:hover:bg-brand"] });
+    expect(new Set((await run(`"x-p-sm"`, { theme })).classes)).toEqual(new Set(["p-lg", "md:hover:bg-brand", "p-sm"]));
+    expect(new Set((await run(undefined, { theme })).classes)).toEqual(new Set(["p-lg", "md:hover:bg-brand"]));
+    for (const config of [{ package: "@acme/theme" }, { adapters: [{ use: "css", tokens: "all" }] }]) expect(new Set((await run(undefined, { theme, config })).classes)).toEqual(new Set([...ALL, "md:hover:bg-brand"]));
+  });
+  it("5b. a keep name that is no class is a warning with the nearest name", async () => {
+    const { r } = await run(undefined, { theme: themed({ keep: ["p-lgg", "x-p-lg", "hover:md:bg-ink", "md:hover:bg-brnd", "p-lg", "zzzzzz"] }) });
+    const got = r.messages.filter((m) => m.code === "value.utility-keep-unknown");
+    expect(got.map((m) => [m.level, m.path, /^write "([^"]+)"/.exec(m.fix ?? "")?.[1]])).toEqual([
+      ["warning", "utilities.keep[0]", "p-lg"],
+      ["warning", "utilities.keep[1]", "p-lg"],
+      ["warning", "utilities.keep[2]", "md:hover:bg-ink"],
+      ["warning", "utilities.keep[3]", "md:hover:bg-brand"],
+      ["warning", "utilities.keep[5]", undefined],
+    ]);
+    expect(r.messages.some((m) => m.path.startsWith("utilities.keep") && m.code === "build.not-yet")).toBe(false);
+  });
+  it("6b. brands and child themes the same", async () => {
+    const brands = { ...THEME, brands: { sea: { colors: { brand: "#0ea5e9", rare: "#00ff00" } } } };
+    const b = await run(`"x-bg-brand"`, { theme: brands });
+    expect(b.classes).toEqual(["bg-brand"]);
+    const sheets = Object.entries(b.r.outputs["css"]!).flatMap(([f, x]) => (f.endsWith(".css") ? [x as string] : [])).join("\n");
+    expect(sheets.match(/--x-color-brand:/g)!.length).toBeGreaterThan(1);
+    expect(sheets).not.toContain("--x-color-rare");
+    const child = await run(`"x-m-xl x-p-lg"`, { theme: { format: 2, extends: THEME, layout: { spacing: { xl: 32 } } } });
+    expect(new Set(child.classes)).toEqual(new Set(["m-xl", "p-lg"]));
+  });
+  it("9. the summary has how many of how many", async () => {
+    expect((await run(`"x-p-lg x-md:hover:bg-brand"`)).r.summary!.classes).toEqual([{ instance: "css", kept: 2, total: ALL.length + 1, by: "scan" }]);
+    expect((await run(undefined, { theme: themed({ keep: ["p-lg"] }) })).r.summary!.classes).toEqual([{ instance: "css", kept: 1, total: ALL.length, by: "keep" }]);
+    expect((await run(undefined)).r.summary!.classes).toBeUndefined();
+  });
+});
+
+// ---- files on disk
+
+const made: string[] = [];
+afterAll(() => {
+  for (const d of made) rmSync(d, { recursive: true, force: true });
+});
+const put = (dir: string, file: string, text: string): void => (mkdirSync(dirname(join(dir, file)), { recursive: true }), writeFileSync(join(dir, file), text));
+const project = (files: Record<string, string>, theme: R = THEME): string => {
+  const dir = mkdtempSync(join(tmpdir(), "refract-utility-scan-"));
+  made.push(dir);
+  put(dir, "package.json", JSON.stringify({ name: "x", private: true, type: "module" }));
+  put(dir, "theme.json", JSON.stringify(theme));
+  for (const [f, t] of Object.entries(files)) put(dir, f, t);
+  mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+  symlinkSync(PKG, join(dir, "node_modules", "@refractkit", "core"), "dir");
+  symlinkSync(join(PKG, "..", "refract-css"), join(dir, "node_modules", "@refractkit", "css"), "dir");
+  return dir;
+};
+const out = (dir: string, file = "theme.css"): string => readFileSync(join(dir, "refract", file), "utf8");
+
+describe("the CLI on files on disk", () => {
+  it("2, 3, 4, 5, 9. classes, overrides across files, stacks and keep; the summary counts them", async () => {
+    const dir = project(
+      {
+        "src/App.tsx": `export const A = () => <p className="x-p-sm x-md:hover:bg-ink">a</p>;`,
+        "src/Box.tsx": `export const Box = ({ gap }) => button({}, { marginInline: gap });`,
+        "src/Use.vue": `<Box gap="lg" />`,
+        "src/a.css": `.a { @apply x-text-ink; }`,
+        "README.md": "Use `x-mb-md`.",
+        "refract.config.json": JSON.stringify({ themes: ["./theme.json"], adapters: ["css"], prefix: "x" }),
+      },
+      themed({ keep: ["pt-lg"] }),
+    );
+    const r = await buildFiles({ cwd: dir });
+    expect(r.ok).toBe(true);
+    const classes = classesIn(out(dir));
+    expect(classes).toEqual(expect.arrayContaining(["p-sm", "md:hover:bg-ink", "mx-lg", "text-ink", "mb-md", "pt-lg"]));
+    expect(classes.length).toBeLessThan(30);
+    expect(out(dir)).not.toContain("--x-color-rare");
+    const summary = JSON.stringify(r.result);
+    expect(summary).toContain(`"classes":[{"instance":"css","kept":${classes.length},"total":${ALL.length + 1},"by":"scan"}]`);
+  });
+  it("1. an app that names nothing of the theme, content: [] and a published theme print every class", async () => {
+    const files = { "src/App.tsx": `export const A = () => <p>a</p>;` };
+    const plain = project(files);
+    await buildFiles({ cwd: plain });
+    expect(classesIn(out(plain))).toEqual(ALL);
+    for (const more of [{ content: [] }, { package: "@acme/theme" }]) {
+      const dir = project({ "src/App.tsx": `"x-p-sm"`, "refract.config.json": JSON.stringify({ themes: ["./theme.json"], adapters: ["css"], prefix: "x", ...more }) });
+      const r = await buildFiles({ cwd: dir });
+      expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+      const file = join(dir, r.result!.files.map((f) => f.path).find((f) => f.endsWith("theme.css"))!);
+      expect(classesIn(readFileSync(file, "utf8")), JSON.stringify(more)).toEqual(ALL);
+    }
+  });
+  it("2b. the theme's own include files: a class in one counts, its properties and values are no override", async () => {
+    const dir = project({ "src/App.tsx": `"x-p-sm"`, "src/tag.theme.json": JSON.stringify({ components: { tag: { css: { margin: { ref: "layout.spacing.lg" }, color: { ref: "colors.brand" } } } } }), "refract.config.json": JSON.stringify({ themes: [{ theme: "./theme.json", include: ["./src/tag.theme.json"] }], adapters: ["css"], prefix: "x" }) });
+    expect((await buildFiles({ cwd: dir })).ok).toBe(true);
+    expect(classesIn(out(dir)).filter((c) => c !== "tag")).toEqual(["p-sm"]);
+  });
+  it("7. the manifest, the helpers' types and the utilities modules are the same whatever the app writes", async () => {
+    const a = project({ "src/App.tsx": `"x-p-sm"` });
+    const b = project({ "src/App.tsx": `"x-p-lg x-md:hover:bg-ink x-text-rare"` });
+    await buildFiles({ cwd: a });
+    await buildFiles({ cwd: b });
+    const names = (JSON.parse(out(a, "manifest.json")) as R);
+    const other = (JSON.parse(out(b, "manifest.json")) as R);
+    expect(names["utilities"]).toEqual(other["utilities"]);
+    let compared = 0;
+    for (const f of Object.keys(names["files"] ?? {}).concat("components/button.js", "components/button.d.ts", "utilities/spacing.js", "utilities/colors.js", "utilities/colors.d.ts")) {
+      if (!/\.(js|d\.ts)$/.test(f) || /derivations/.test(f) || !existsSync(join(a, "refract", f))) continue;
+      expect(out(a, f), f).toBe(out(b, f));
+      compared++;
+    }
+    expect(compared).toBeGreaterThan(1);
+  });
+  it("8. watch: a class and then an override typed in a file print after the save; a save with nothing new writes no file", async () => {
+    const dir = project({ "src/App.tsx": `"x-p-sm"` });
+    const seen: Report[] = [];
+    let wake = (): void => undefined;
+    const next = async (n: number): Promise<Report> => {
+      const until = setTimeout(() => wake(), 30000);
+      while (seen.length < n) {
+        await new Promise<void>((done) => (wake = done));
+        if (seen.length < n && !until.hasRef()) break;
+      }
+      clearTimeout(until);
+      return seen[n - 1]!;
+    };
+    const w = watch({ cwd: dir, onResult: (r) => (seen.push(r), wake()) });
+    try {
+      expect((await next(1)).ok).toBe(true);
+      expect(classesIn(out(dir))).toEqual(["p-sm"]);
+      put(dir, "src/App.tsx", `"x-p-sm x-md:hover:bg-ink"`);
+      await next(2);
+      expect(classesIn(out(dir))).toEqual(["p-sm", "md:hover:bg-ink"]);
+      put(dir, "src/New.tsx", `button({}, { marginInline: "lg" })`);
+      await next(3);
+      expect(classesIn(out(dir))).toContain("mx-lg");
+      const before = statSync(join(dir, "refract", "theme.css")).mtimeMs;
+      // (a run that only the scan asked for and that changes nothing is silent, so the theme file is saved too)
+      put(dir, "src/New.tsx", `button({}, { marginInline: "lg" }); // again`);
+      put(dir, "theme.json", `${JSON.stringify(THEME)}\n`);
+      const same = await next(4);
+      expect(same.result?.files ?? []).toEqual([]);
+      expect(statSync(join(dir, "refract", "theme.css")).mtimeMs).toBe(before);
+    } finally {
+      await w.close();
+    }
+  }, 60000);
+  it("8b. the cache reads only a changed file again, for the names and for the text", () => {
+    const dir = project({ "src/a.tsx": `"x-p-sm"`, "src/b.tsx": `"x-p-lg"` });
+    const cache: ScanCache = new Map();
+    const go = (): ScanText => scanText(dir, scanAll(dir, ["**/*"], "x", [], cache, []).read, "x", new Set(), cache);
+    expect(go().has("x-p-sm")).toBe(true);
+    const kept = new Map([...cache].map(([k, v]) => [k, v.text]));
+    put(dir, "src/b.tsx", `"x-p-md, and more"`);
+    const text = go();
+    expect([text.has("x-p-sm"), text.has("x-p-md"), text.has("x-p-lg")]).toEqual([true, true, false]);
+    const again = [...cache].filter(([k, v]) => v.text !== kept.get(k)).map(([k]) => k.split("/").pop());
+    expect(again).toEqual(["b.tsx"]);
+  });
+  it("a theme without utilities asks for no text: the files are read once, for the variable names", async () => {
+    const { utilities: _, ...plain } = THEME;
+    let asked = 0;
+    const r = await build(plain as never, { prefix: "x", adapters: ["css"] } as never, { adapters: { css }, packageJson: { name: "app" }, scan: { files: 1, vars: [], text: () => (asked++, textFrom("x-p-lg")) } } as never);
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    expect(asked).toBe(0);
+  });
+});

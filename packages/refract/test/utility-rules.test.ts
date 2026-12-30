@@ -285,7 +285,7 @@ describe("2b. ties of the other shorthands, and the merge of the conditions", ()
 });
 
 describe("3. what is built and what is not yet", () => {
-  it("utilities gives no build.not-yet, mode and group- prefixes included; keep and mixins warn at their keys", async () => {
+  it("utilities gives no build.not-yet, mode and group- prefixes and keep included; mixins warns at its key", async () => {
     const r = await build(
       {
         breakpoints: { md: 768 },
@@ -297,7 +297,7 @@ describe("3. what is built and what is not yet", () => {
       NONE,
     );
     expect(errors(r)).toEqual([]);
-    expect(notYet(r)).toEqual(["utilities.mixins", "utilities.keep"]); // document order
+    expect(notYet(r)).toEqual(["utilities.mixins"]);
     const u = byName(r.model);
     expect(u("hover:bg-ink").band).toBe("interactive");
     expect(u("md:p-md").condition).toEqual({ at: { min: "md" } });
@@ -461,7 +461,7 @@ describe("5. the utilities steps of the examples", () => {
     "09-containers.ts:default": { has: { "@card/md:p-md": ["base", { container: { card: { min: "md" } } }] }, not: ["@card/sm:p-md"] },
     "10-modes.ts:default": { has: { "bg-ink": ["base", {}], "p-md": ["base", {}], "dark:bg-surface": ["base", { mode: { theme: "dark" } }], "dark:text-ink": ["base", { mode: { theme: "dark" } }], "sm:p-lg": ["base", { mode: { size: "sm" } }], "size=md:p-xs": ["base", { mode: { size: "md" } }], "size=md:px-lg": ["base", { mode: { size: "md" } }] }, not: ["light:bg-ink", "lg:p-md"] },
     "11-include-and-exclude.ts:default": { has: { "bg-brand-600": ["base", {}], "p-sm": ["base", {}], "text-sm": ["base", {}], "rounded-md": ["base", {}] }, not: ["bg-muted", "border-ink", "p-xs", "m-md", "text-lg", "rounded-lg"] },
-    "12-stacked-prefixes-and-keep.ts:default": { has: { "md:bg-brand-600": ["base", { at: { min: "md" } }], "hover:bg-brand-600": ["interactive", { state: { all: ["hover"] } }], "p-lg": ["base", {}] }, not: ["md:hover:bg-brand-600"], notYet: ["utilities.keep"] },
+    "12-stacked-prefixes-and-keep.ts:default": { has: { "md:bg-brand-600": ["base", { at: { min: "md" } }], "hover:bg-brand-600": ["interactive", { state: { all: ["hover"] } }], "p-lg": ["base", {}], "md:hover:bg-brand-600": ["interactive", { state: { all: ["hover"] }, at: { min: "md" } }] } },
     "13-mixins-as-classes.ts:default": { notYet: ["utilities.mixins"] },
     "14-brands-and-child-themes.ts:default": { has: { "focus-visible:bg-ink": ["interactive", { state: { all: ["focusVisible"] } }], "rounded-md": ["base", {}] }, not: ["md:p-md", "text-md"] },
     "14-brands-and-child-themes.ts:child": { has: { "md:p-md": ["base", { at: { min: "md" } }], "text-md": ["base", {}], "hover:bg-ink": ["interactive", { state: { all: ["hover"] } }] }, not: ["rounded-md", "focus-visible:bg-ink"] },

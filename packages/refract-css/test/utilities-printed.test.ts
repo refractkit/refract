@@ -161,9 +161,10 @@ describe("utilities and the instance's options", () => {
     expect(sheet).toBe((await run(PLAIN)).sheet);
   });
 
-  it("mixins and keep still warn", async () => {
+  it("mixins still warns; an empty keep is no keep: every class prints", async () => {
     const { r } = await run({ ...PLAIN, utilities: { spacing: true, mixins: [], keep: [] } });
-    expect(r.messages.filter((m) => m.code === "build.not-yet").map((m) => m.path)).toEqual(["utilities.mixins", "utilities.keep"]);
+    expect(r.messages.filter((m) => m.code === "build.not-yet").map((m) => m.path)).toEqual(["utilities.mixins"]);
+    expect(r.summary!.classes).toBeUndefined();
   });
 
   it("tokens: used keeps a token only a printed utility reads, and leaves out one only an unprinted utility reads", async () => {
@@ -183,7 +184,8 @@ describe("the utilities examples", () => {
   it.each(readdirSync(dir).filter((f) => f.endsWith(".ts")))("%s prints every class it lists, with nothing left out", async (name) => {
     const mod = (await import(new URL(name, dir).href)) as Record<string, R>;
     for (const theme of Object.values(mod)) {
-      const { r, sheet } = await run(theme);
+      // `tokens: "all"`: without a scan `keep` would be the list of what prints
+      const { r, sheet } = await run(theme, [{ use: "css", tokens: "all" }]);
       expect(r.messages.filter((m) => m.code.startsWith("css.") && m.level !== "note")).toEqual([]);
       const classes = new Set(r.model!.rules.filter((x) => x.owner.kind === "utility").map((x) => x.owner.name!.slice(3)));
       expect(new Set(printed(sheet).map((x) => x.name)).size).toBe(classes.size);

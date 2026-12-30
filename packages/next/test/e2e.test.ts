@@ -237,7 +237,7 @@ describe("@refractkit/next e2e: next build", () => {
     expect(existsSync(join(bad, ".next", "BUILD_ID"))).toBe(false);
   });
 
-  it("the Turbopack build too", async () => {
+  it("the Turbopack build too, with only the utility classes the app writes", async () => {
     const bad = app(INVALID);
     const failed = next(bad, ["build", "--turbopack"]);
     try {
@@ -246,13 +246,19 @@ describe("@refractkit/next e2e: next build", () => {
       await stop(failed);
     }
     expect(failed.output()).toMatch(/\[refract\] the theme is invalid[\s\S]*shape\.json-syntax/);
-    const ok = app(THEME(4));
+    const ok = app(JSON.stringify({ ...(JSON.parse(THEME(4)) as object), layout: { spacing: { sm: 8, lg: 24 } }, utilities: { spacing: true } }));
+    // `.e2e/` is git-ignored, so the scan of the whole project would skip the app: `content` names its files
+    writeFileSync(join(ok, "refract.config.json"), JSON.stringify({ themes: ["./theme.json"], adapters: ["css"], content: ["./app/**/*.js"] }));
+    writeFileSync(join(ok, "app", "page.js"), `export default function Page() {\n  return <p className="scratch-p-lg">scratch</p>;\n}\n`);
     const good = next(ok, ["build", "--turbopack"]);
     try {
       expect(await good.exited, good.output()).toBe(0);
     } finally {
       await stop(good);
     }
+    // only the utility classes the app writes
+    expect(css(ok)).toContain(".scratch-p-lg");
+    expect(css(ok)).not.toContain(".scratch-m-sm");
   });
 });
 

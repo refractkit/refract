@@ -42,6 +42,21 @@ const joined = (f: OverrideFamily, property: string, value: string): string => {
   return own(`${property} ${value}`) ?? sign + [f.properties[property], own(name!) ?? name!.replace(/\./g, "-")].filter(Boolean).join("-");
 };
 
+/**
+ * The classes (bare: `p-lg`, `hover:p-lg`) an override may name when only some words are written: its property, its value and, for a class under a condition, that condition, each as an override writes it (`word`).
+ */
+export function overriddenClasses(families: Readonly<Record<string, OverrideFamily>>, word: (text: string) => boolean): Set<string> {
+  const out = new Set<string>();
+  for (const f of Object.values(families))
+    for (const set of f.values) {
+      const properties = set.properties.filter(word);
+      if (properties.length === 0) continue;
+      const prefixes = set.conditions.filter(word).map((c) => `${f.exceptions[`${c}:`] ?? c}:`);
+      for (const value of set.values.filter(word)) for (const p of properties) for (const pre of ["", ...prefixes]) out.add(pre + joined(f, p, value));
+    }
+  return out;
+}
+
 /** What a property's classes start with, and the domain whose tokens are written by their path inside it. A property with two shorts of its own (`filter`: `blur`, `drop-shadow`) has no such domain: its tokens take their full path. */
 function headOf(entry: CatalogueDataEntry): { head: string; domain?: string } {
   const own = entry.shorts.filter((s) => s.properties.length < 2);

@@ -177,6 +177,7 @@ export const TEXT = {
   "value.far-seed": ["a seed for a mode or brand is far from the lightness of the step it replaces", "write `ladder: { anchor: … }` for the step the seed should be", "ladder"],
   "value.shadow-pair": ["a shadow written as two layers that differ only in colour (a list draws both)", "write a colour pair or a `theme` table", "shadowdark"],
   "value.unprintable": ["a property reads a shadow or gradient in a place it cannot be printed (a shadow with a spread in a `filter`)", "read a shadow without that field, or write the declaration by hand", "effects"],
+  "value.utility-keep-unknown": ["a name in `utilities.keep` is no class the theme can make: a typo, a family or a prefix the list does not have, or prefixes in another order", "write the class the message suggests, or remove the name", "utilities"],
   "value.utility-unprintable": ["a utility family has a token whose property cannot print it (a list of shadows under `filter`), so that class is not made", "change the token so that property prints it (a shadow of one layer with no spread or inset), or name the properties you want in the family's `include.properties`", "utilities"],
   "value.animation-default-missing": ["an animation names no `duration` and `animation.duration` has no `base`", "write a `duration` on the animation or a `base` on the group", "keyframes"],
   "value.contrast-near-tie": ["two candidates of `contrast` read almost equally well", "nothing, or choose the pick yourself", "contrast"],

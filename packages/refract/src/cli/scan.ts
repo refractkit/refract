@@ -1,5 +1,5 @@
 // The content scan (ADR 0007 decision 8, Q1008, Q1032): the files read for the custom properties they name. It is the Node side's job: core's `build` runs in a browser and never reads a disk, so the CLI hands it
-// `BuildOptions.scan`. A name is found wherever it is written (`var(--x-a)`, `getPropertyValue("--x-a")`, `bg-(--x-a)`), not only inside `var(`. M2.5: a utility class found in these files joins the scan here.
+// `BuildOptions.scan`. A name is found wherever it is written (`var(--x-a)`, `getPropertyValue("--x-a")`, `bg-(--x-a)`), not only inside `var(`. For a theme with `utilities` the build also asks what else the files hold (`scanText`): the utility classes, and the words an override is written with.
 //
 // The files (ADR 0006 decision 2, Q1083, Q1087, Q1088; Tailwind v4's rules): the PROJECT (`scanAll`) is every text file under the folder the build runs against, and a written `content` ADDS to it:
 //  - the lister: in a git work tree `git ls-files -co --exclude-standard -z` run in that folder decides (tracked and untracked, never ignored, paths relative to the folder; a tracked `.storybook/` is read, `.git`
@@ -13,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { closeSync, globSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
 import { matchesGlob, relative, resolve } from "node:path";
+import type { ScanText } from "../build.js";
 
 export interface Scan {
   /** How many files were read. */
@@ -72,7 +73,7 @@ export const stampOf = (abs: string): string | undefined => {
 };
 
 /** What a watch run remembers of a file, by path and prefix: it is read again only when its size or modified time changed, and never for a file that triggered the run. */
-export type ScanCache = Map<string, { stamp: string; hash: string; names: string[]; partial: string[]; fonts?: string[] }>;
+export type ScanCache = Map<string, { stamp: string; hash: string; names: string[]; partial: string[]; fonts?: string[]; text?: FileText }>;
 const MAX_BYTES = 1024 * 1024;
 const HEAD = 8192;
 /** An import of a `fonts.css`: `import "…/fonts.css"`, `@import url(…/fonts.css)`, `<link href="…/fonts.css">`; the capture is the path as written. */
@@ -153,6 +154,83 @@ function readFiles(dir: string, list: readonly Listed[], prefix: string, unmatch
   // what is no longer listed is forgotten
   if (cache !== undefined) for (const k of cache.keys()) if (k.startsWith(`${prefix}\0`) && !touched.has(k)) cache.delete(k);
   return { files: read, vars: [...vars].sort(), where, partial, unmatched, read: done, fontsImports };
+}
+
+// ---- the utility classes
+
+interface FileText {
+  words: string[];
+  classes: string[];
+}
+/** The longest class or word looked for: a longer one counts as found. */
+const LONGEST = 256;
+/** What ends a run in any language's text: space, quotes, brackets and the operators no class or token path holds. Fast, and right for ASCII; a run with any other character is cut again by `TEXT_RUN`. */
+const RUN = /[^\s\0"'`,;(){}[\]<>&|\\!?+*^~$#%]+/g;
+/** A run of name characters and what joins them in a class or a token path (`md:p-lg`, `@card/md`, `data-state=open`, `layout.spacing.md`). */
+const TEXT_RUN = /[\p{L}\p{N}_\-.:/=@]+/gu;
+const SEARCHABLE = /^[\p{L}\p{N}_\-.:/=@]+$/u;
+const JOIN = /[.:/=@]/;
+const trimJoins = (s: string): string => s.replace(/^[.:/=@]+/, "").replace(/(?<![.:/=@])[.:/=@]+$/, "");
+
+/**
+ * The words and the classes in a file's text. A word is a run of letters, digits, `-` and `_` with none beside it (`lg` in `sizes.lg`, not in `kind-lg`); a run joined by `.`, `:`, `/`, `=` or `@` is a word too,
+ * whole and from each `:` and `=` on (`layout.spacing.md`). A class starts at `lead` with no name character before it and ends where no name character follows, so of `acme-p-lg:hover` both `acme-p-lg` and the
+ * whole are kept, and of `acme-p-lg-x` only the whole.
+ */
+export function textOf(text: string, lead: string): FileText {
+  const words = new Set<string>();
+  const classes = new Set<string>();
+  const add = (run: string): void => {
+    if (!JOIN.test(run)) {
+      words.add(run);
+      if (run.startsWith(lead)) classes.add(run);
+      return;
+    }
+    for (const piece of run.split(JOIN)) if (piece !== "") words.add(piece);
+    for (let i = 0, n = 0; n >= 0; i += n + 1) {
+      if (run.length - i <= LONGEST) words.add(trimJoins(run.slice(i)).replace(/^/, /^\.\d/.test(run.slice(i)) ? "0." : "")); // `gap: .5` is the token `0.5`
+      n = run.slice(i).search(/[:=]/);
+    }
+    if (!run.includes(lead)) return;
+    for (let i = 0; i < run.length; i++) {
+      if ((i > 0 && !JOIN.test(run[i - 1]!)) || !run.startsWith(lead, i)) continue;
+      const end = Math.min(run.length, i + LONGEST);
+      for (let j = i + 1; j <= end; j++) if (j === run.length || JOIN.test(run[j]!)) classes.add(run.slice(i, j));
+    }
+  };
+  const collect = (t: string): void => {
+    // eslint-disable-next-line no-control-regex
+    for (const run of t.match(RUN) ?? []) for (const part of /^[\x00-\x7f]*$/.test(run) ? [run] : (run.match(TEXT_RUN) ?? [])) add(part);
+  };
+  collect(text);
+  // an escape in a string or a selector: `"\nacme-p-lg"`, `.acme-md\:p-lg`
+  if (text.includes("\\")) collect(text.replace(/\\+[nrtfv]/g, " ").replace(/\\+/g, ""));
+  return { words: [...words], classes: [...classes] };
+}
+
+/** What the files of a scan hold beside the variable names (`ScanText`): read a second time, only when a theme has utilities. In a watch run a file the scan did not read again is not read here either.
+ * `partials`: the theme's own include files among them: their properties and values are theme data, no overrides, so only a class written in one counts. */
+export function scanText(dir: string, read: Scan["read"], prefix: string, partials: ReadonlySet<string>, cache?: ScanCache): ScanText {
+  const words = new Set<string>();
+  const classes = new Set<string>();
+  const lead = prefix === "" ? "" : `${prefix}-`;
+  for (const { file } of read) {
+    const abs = resolve(dir, file);
+    const entry = cache?.get(`${prefix}\0${abs}`);
+    let found = entry?.text;
+    if (found === undefined) {
+      try {
+        found = textOf(readFileSync(abs, "utf8"), lead);
+      } catch {
+        continue; // it went away since the scan
+      }
+      if (entry !== undefined) entry.text = found;
+    }
+    if (!partials.has(file)) for (const w of found.words) words.add(w);
+    for (const c of found.classes) classes.add(c);
+  }
+  const holds = (set: ReadonlySet<string>, s: string): boolean => s.length > LONGEST || !SEARCHABLE.test(s) || set.has(s);
+  return { classes, has: (name) => holds(classes, name), word: (text) => holds(words, trimJoins(text)) };
 }
 
 /** The files the written globs name (relative to `dir`, `..` allowed), and the globs that matched none; `!` entries are returned as matchers. */

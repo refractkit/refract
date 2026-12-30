@@ -1,7 +1,7 @@
 // report: what a build or check run tells the pretty printer (`pretty.ts`): the rows per theme from the summaries the line form prints too (`index.ts`). No new facts: a row is
 // a line of the line form with a label in front. The labels are the instance's (`CSS`, `JSON`) or the file's own name (`Derivations`), never one without a source.
 import { basename } from "node:path";
-import type { BuildSummary, CssSummary, TrimReport } from "../build.js";
+import type { BuildSummary, ClassReport, CssSummary, TrimReport } from "../build.js";
 import type { ResolvedConfig, ResolvedTheme } from "../config.js";
 import { kB, plural } from "./pretty.js";
 import type { Group, Row } from "./pretty.js";
@@ -59,6 +59,8 @@ export function themeRows(rc: ResolvedConfig, f: ThemeFacts): Row[] {
       floored = true;
     }
     const cut = s?.trimmed?.find((x) => x.instance === a.name && x.tokens.length > 0);
+    const some = s?.classes?.find((x) => x.instance === a.name && x.kept < x.total);
+    if (some !== undefined) rows.push({ label: "Classes", text: classText(some).replace(/^.*?utility classes: /, ""), dim: true });
     if (cut !== undefined) rows.push({ label: "Tokens", text: trimText(cut).replace(/^(?:\S+ )?tokens: /, ""), dim: true });
   }
   if (f.types.length > 0) rows.push({ mark: "ok", label: "Types", text: f.types.join(", ") });
@@ -85,6 +87,10 @@ export function groupsOf(rc: ResolvedConfig, facts: ThemeFacts[], arrow: string)
   const groups = facts.map((f) => ({ ...(multiTheme && { title: f.theme.name, where: whereOf(f.theme, arrow) }), rows: themeRows(rc, f) }));
   return { headline: multiTheme ? `${facts.length} themes` : facts[0] === undefined ? "" : whereOf(facts[0].theme, arrow), groups, multiTheme };
 }
+
+/** The one line for an instance that left utility classes out: `utility classes: 12 of 873 printed (861 in no scanned file; tokens: "all" prints them, utilities.keep names some)`. */
+export const classText = (c: ClassReport): string =>
+  `${c.instance === "css" ? "" : `${c.instance} `}utility classes: ${c.kept} of ${c.total} printed (${c.by === "scan" ? `${c.total - c.kept} in no scanned file; tokens: "all" prints them, utilities.keep names some` : `the ones utilities.keep names, as this build scans no files; tokens: "all" prints them all`})`;
 
 /** The one line for an instance that left tokens out: `tokens: 2 of 5 printed (3 unread; content scan: walk, 3 files; tokens: "all" keeps them, tokens: { keep } keeps some; refract check --list=trimmed names them)`. The instance is named when it is not `css`; `scan` is where the scan read from, when the caller has it. */
 export const trimText = (t: TrimReport, scan = ""): string =>
