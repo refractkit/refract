@@ -59,9 +59,7 @@ In your markup: `class="acme-p-md acme-hover:bg-ink"`. The starter theme already
 
 A family is a group of classes. It is `true`, or an object that limits it. The families, what each holds and how many classes it prints are in [Utility names](../reference/utility-names.md#families).
 
-`utilities: true` is the starter set: the `spacing` family, and the background, text and border colours (`bg-`, `text-`, `border-`) with `hover` and `focusVisible`. The other colour shorts (`fill-`, `outline-`, `accent-` and more) come by listing the `colors` family.
-
-The key is checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, two classes with one name are `name.clash`, a bare mode value that is also another name of the prefixes is `name.clash`, a breakpoint, container size or mode name that reads as a prefix is `name.reserved`, and a `data-` or `aria-` prefix that a state holds, or `aria-x` beside `aria-x=true`, is `condition.one-spelling`.
+`utilities: true` is the starter set: the `spacing` family, and the background, text and border colours (`bg-`, `text-`, `border-`) with `hover` and `focusVisible`. The other colour shorts (`fill-`, `outline-`, `accent-` and more) come with `colors: true` in a theme of your own. Over the starter, an object such as `colors: { states: ["hover"] }` keeps the starter's `properties`: write `colors: true` (the whole family, with no prefixes), or name the shorts in `include.properties`, which replaces the list, so name `bg`, `text` and `border` too.
 
 ### Limit a family, and add prefixes
 
@@ -70,12 +68,12 @@ The key is checked, so a mistake in it can fail the build: a mode value that no 
 | `include` | a list of token paths, or `{ properties, tokens }` |
 | `exclude` | a list of token paths |
 | `states` | prefixes for a state such as `hover`, or a library's attribute written `data-open`, `data-state=open` or `aria-busy`; `group-` before any of them reads an element you mark with the attribute `data-acme-group` (not with a class `group`) |
-| `at` | prefixes for widths |
+| `at` | a list of breakpoint names (`["md"]`); the class holds from that width up. A class has no `max-`, `only-` or `-to-` prefix |
 | `containers` | prefixes for [container](containers.md) sizes, written `"card/md"` |
 | `env` | prefixes for the visitor's setting: `reduced-motion`, `forced-colors`, `more-contrast`, `print`, `rtl` or `ltr` ([Values](../reference/values.md#values-utilities-spacing-env)) |
 | `modes` | a list of mode values (`dark`, or `theme=dark` when the value is also a breakpoint's name) |
 
-`include.properties` takes CSS properties in camelCase, or a short with no dash: `borderBottomColor` for `border-b-…`, `columnGap` for `gap-x-…`, `bg` or `backgroundColor`. A name there that is neither prints nothing and is a warning (`value.utility-keep-unknown`) that names the nearest ones. `include.tokens` and `exclude` narrow tokens, never keywords: `bg-current` prints with `tokens: ["brand"]`. A `tokens` map keyed by a domain (`sizes`) or a slot name (`fontSize`) lists tokens of that domain only.
+`include.properties` takes CSS properties in camelCase, or a short with no dash: `columnGap` for `gap-x-…` (in `spacing`), `bg` or `backgroundColor` (in `colors`). A name there that is neither prints nothing and is a warning (`value.utility-keep-unknown`) that names the nearest ones. `include.tokens` and `exclude` narrow tokens, never keywords: `bg-current` prints with `tokens: ["brand"]`. A `tokens` map keyed by a domain (`sizes`) or a slot name (`fontSize`) lists tokens of that domain only.
 
 Two more keys of `utilities` are not families: `keep`, a list of classes to print though no file has them ([below](#a-class-is-missing)), and `mixins`, a list of mixins to [print as one class each](#a-mixin-as-a-class).
 
@@ -124,7 +122,7 @@ A class is the theme prefix, then the word: `acme-p-md`, `acme-bg-ink`, `acme--m
 
 ### Under a state, a width or a mode
 
-A prefix with a colon comes after the theme prefix: `acme-md:hover:bg-ink`. The family must list each prefix, and the order is fixed: `md:hover:`, not `hover:md:` ([How the prefixes are named](../reference/utility-names.md#how-the-prefixes-are-named)).
+A prefix with a colon comes after the theme prefix: `acme-md:hover:bg-ink`. The family must list each prefix (`utilities: { colors: { at: ["md"], states: ["hover"] } }`), and the order is fixed: `md:hover:`, not `hover:md:` ([How the prefixes are named](../reference/utility-names.md#how-the-prefixes-are-named)).
 
 ### What a mode or group prefix matches
 
@@ -138,12 +136,10 @@ These prefixes read an element around the class, for markup you write by hand. `
 | `group-hover:`, `group-busy:` | below an element you mark with `data-acme-group`, while that element is in the state. `group-hover:` prints in the hover media query, as `hover:` does |
 | `group-data-state=open:`, `group-aria-sort=ascending:` | below a marked element that has the attribute |
 
-- **Any element around the class counts, not the nearest.** Inside a `light` section of a `dark` page both `dark:` and `light:` hold, and so for two marked groups, one in the other.
-- **In `apply`, `dark:` follows the nearest mode.** There it is a [switched value](utilities.md#write-a-word-for-dark), not a selector: in a `light` section of a `dark` page a button with `apply: "dark:bg-brand-500"` is light, and an element with the class `acme-dark:bg-brand-500` is still dark. For a look that follows the section, use `apply`, or a token that has both values.
 - **A mode's default value needs the attribute.** `light:` holds where `data-acme-theme="light"` is written, not on a page with no attribute. Write the plain class for the default and `dark:` for the change.
 - **A colour written as a pair needs no `dark:`.** With `surface: ["#ffffff", "#0b1020"]`, `bg-surface` is already light and dark. `dark:` is for a value the token does not change by itself, such as `dark:bg-brand-900`.
-- **A group's own element does not match**, only what is below it. The mark is an attribute with no value, `<a data-acme-group>`; it is not a component's part, so a part named `group` is something else, and no mode can be named `group`.
-- **Not there:** named groups, a `peer-` prefix, a prefix for an on/off mode that is off, and a prefix for a [brand](brands.md) (change a token in the brand). Several prefixes on one class, such as `dark:hover:`, print where [a file or `keep` has them](#what-is-printed).
+
+Which element counts, the difference from `dark:` in `apply`, and what these prefixes don't cover are in [Utility names](../reference/utility-names.md#what-a-mode-or-group-prefix-matches).
 
 ### Which class wins
 
@@ -188,7 +184,7 @@ export const Save = () => (
 {"className":"acme-button acme-p-lg acme-text-ink acme-hover:text-brand-600","data-acme-button-kind":"soft"}
 ```
 
-Each property adds its class after the part's own, in the order you write them; which one wins is decided by [the cascade](#which-class-wins), not by that order. The editor offers the values. A value the theme has no class for is a type error, and so is a property of a family that `utilities` does not list. In development the helper also warns, with the right spelling or the values, and names the family to list. A value that can be no class name (an empty string, one with a space, a boolean, an array) writes nothing.
+Each property adds its class after the part's own, in the order you write them; which one wins is decided by [the cascade](#which-class-wins), not by that order. The editor offers the values. A value the theme has no class for is a type error, and so is a property of a family that `utilities` does not list. In development the helper also warns, with the right spelling or the values, and names the family to list. A token written with a dot, such as `"brand.600"` for `"brand-600"`, is a type error too; at run time the helper warns and still writes the class. A value that can be no class name (an empty string, one with a space, a boolean, an array) writes nothing.
 
 ### Spell a value and a condition
 
@@ -202,7 +198,7 @@ Each property adds its class after the part's own, in the order you write them; 
 | `width: { base: "full", "@card/md": "layout.spacing.md" }` | `w-full @card/md:w-layout-spacing-md` |
 
 - **`base` is no condition.** A mode value, a breakpoint or a state that is itself named `base` says what it is: `"size=base"`, `"at=base"`, `"state=base"`.
-- **A full path, with its dots,** is for a token outside the domain that the property reads first (`width` reads `layout.sizes`), and for that domain's own root token (`borderRadius: "borders.radius"` is `rounded`; the base spacing has no class, so no override). A token inside the domain has the one spelling above: `"brand.600"` is refused, and the message says `"brand-600"`.
+- **A full path, with its dots,** is for a token outside the domain that the property reads first (`width` reads `layout.sizes`), and for that domain's own root token (`borderRadius: "borders.radius"` is `rounded`; the base spacing has no class, so no override). A token inside the domain has the one spelling above: `"brand.600"` is a type error, and at run time the helper warns (`write "brand-600"`) and still writes the class.
 - **A keyword that is a whole class** drops the start that the property's keywords share: `alignItems: "center"` is `items-center`, `display: "hidden"` is `hidden`.
 - **`filter` takes a full path** (`"effects.blur.md"`, `"effects.shadow.md"`), because `blur-` and `drop-shadow-` both set it.
 - **One property each:** a class that sets two (`size-md`, `rounded-t-md`) has no override. Write both properties: `{ width: "md", height: "md" }`.
@@ -211,53 +207,15 @@ Each property adds its class after the part's own, in the order you write them; 
 ### What an override needs
 
 - **The classes must be printed.** The types follow the theme's `utilities`; a CSS instance with `skip: ["utilities"]` prints no rule for them.
-- **What it costs:** in an app, nothing until the build finds the words of an override in your files, such as `padding` and `lg`. Then the component modules import the code for overrides and the table of that family: about 0.5 kB gzipped once, and a little more for each other family you override. It finds them as it finds [a class](#what-is-printed), so ordinary code such as `<Stack gap="md">` can load it too; `refract check --list=utilities` says which families are loaded, and one place that caused each. For an override it can't see, the helper says so in development: name its class in `keep`, or its file in `content`.
+- **What it costs:** in an app, nothing until the build finds the words of an override in your files, such as `padding` and `lg`. Then the component modules import the code for overrides and the table of that family. It finds them as it finds [a class](#what-is-printed), so ordinary code such as `<Stack gap="md">` can load it too; `refract check --list=utilities` says which families are loaded, and one place that caused each. For an override it can't see, the helper says so in development: name its class in `keep`, or its file in `content`.
+- **How big it is:** a theme you publish, and a build that prints every class, carries the code for every family the theme lists: about 0.5 kB gzipped with `utilities: true`, and about 1.3 kB with all families.
 - **`createHelpers`** reads the families from the manifest, which has all of them, so it adds the class where a component module adds none.
-- **A theme you publish,** and a build that prints every class, carries every family the theme lists: about 0.5 kB with `utilities: true`, and about 1.3 kB with all of them.
 
-### What an override replaces
+### What an override replaces, and your own defaults
 
-`color: "ink"` is one value for the whole part, so it also takes the place of the values that the part has under other conditions. In development the helper says so, once for each part, property and set of values it replaces. The button above changes its colour by `kind`, so `button({}, { color: "ink" })` logs:
+<a id="what-an-override-replaces"></a><a id="a-component-with-its-own-defaults"></a>
 
-```txt
-[refract] button.root: color "ink" now shows for every kind; to use it again, add a value to kind in the theme
-```
-
-`button({ kind: "soft" }, { color: "ink" })` names the kind, so it is meant and logs nothing. Another condition is named with what keeps it:
-
-```txt
-[refract] button.root: backgroundColor "surface" also replaces the part's own at data-state=open; to keep it, write backgroundColor: { "base": "surface", "data-state=open": ... }
-```
-
-| The part sets the property | An override with no condition |
-| --- | --- |
-| under `hover`, `active`, `pressed`, `disabled` and the other later [states](states.md) | keeps it, with no message |
-| under a `data-` or `aria-` attribute, or a state such as `first` or `required` | replaces it |
-| from a breakpoint or a container size, in a mode, in print or one direction | replaces it |
-| by an axis | replaces it for every value of the axis |
-| from a variable (`vars`) that any state, width or axis sets, `hover` included | replaces it: the variable is no longer read |
-
-An override under a condition replaces the part's values while its condition holds, and logs nothing. A part that has one value for the property loses nothing, so padding, size, radius and type are quiet in most parts. The message is about the part you call: for an [instance part](components.md#make-a-part-out-of-another-component) it does not look at the component that the part sits on. Helpers from `createHelpers` do not give it, since the manifest does not hold what a part loses.
-
-### A component with its own defaults
-
-Give your defaults first and the caller's overrides after them. Only the part's own props go into the helper; an `onClick` or a `ref` goes on the element:
-
-```tsx
-import button, { type ButtonOverrides, type ButtonRootProps } from "@refract-theme/components/button";
-
-const defaults = { padding: "lg" } satisfies ButtonOverrides;
-
-export const SaveButton = ({ overrides, onClick, ...props }: ButtonRootProps & { overrides?: ButtonOverrides; onClick?: () => void }) => (
-  <button onClick={onClick} {...button(props, { ...defaults, ...overrides })}>Save</button>
-);
-```
-
-- **A caller's property replaces your default whole.** `{ padding: { md: "md" } }` has no `base`, so `lg` is gone at every width. To keep it, the caller writes `{ padding: { base: "lg", md: "md" } }`.
-- **A shorthand and a longhand are both written, and the longhand wins its sides,** whoever wrote it. A caller's `paddingInline` beats your `padding`; your `paddingInline` also beats a caller's `padding`. So give a default as the shorthand.
-- **`padding: undefined` drops the default too.** To keep it, write `{ ...overrides, padding: overrides?.padding ?? defaults.padding }`.
-- **Your default can log [the message above](#what-an-override-replaces).** On a button that sets padding by `size`, `{ padding: "lg" }` does. Where you mean it, name the axis in the call: `button({ size: "md", ...props }, …)`.
-- **A class by hand does what the override does,** with no message: `className="acme-p-lg"` shows the same as `{ padding: "lg" }`. Don't use both for one property: the later name in the sheet wins, so `acme-p-md` beats `{ padding: "lg" }`, and `acme-p-lg` loses to `{ padding: "md" }`. A caller changes a default through `overrides`.
+An override is one value for the whole part, so it can also replace the values that the part has under other conditions, and the helper says so in development. [CSS: Helpers](../adapters/css/helpers.md#override-a-parts-properties) lists what is replaced, and shows how a component of yours gives its own defaults and lets the caller change them.
 
 <!-- level: advanced personas=5,6 -->
 ## A mixin as a class
@@ -313,7 +271,6 @@ In your markup: `class="acme-colors-control"`.
 
 - **The name** is the mixin's path without `mixins`: `typography.mixins.text.label` is `typography-text-label`, and `components.mixins.control-box` is `components-control-box`.
 - **A group lists every mixin below it:** `typography.mixins.text`, not a whole `typography.mixins`. A path that names no mixin is an error with the nearest name.
-- **In a child theme,** `utilities: { mixins: [...] }` is enough: it adds to what the parent has, also to the starter's `utilities: true`. `mixins: null` in the child removes them all. A mixin the child removes from the theme leaves the list, with the note `merge.removed-condition`. A theme that says `true` itself needs the object form, because `true` holds no list: write the families beside `mixins`, with `spacing: true` and `colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] }` for the starter set.
 - **Two classes with one name** are the error `name.clash`, for example a mixin `colors.mixins.control` and a component `colors` with a part `control`.
 
 ### What a mixin class does
@@ -347,16 +304,17 @@ The classes are always in `theme.css`, with [`files: "components"`](../reference
 
 Try these in order:
 
-1. Write the name out whole. `"acme-p-" + size` is not found; `size === "lg" ? "acme-p-lg" : "acme-p-sm"` is.
-2. Name it in `keep`, without the prefix: `utilities: { spacing: true, keep: ["p-lg"] }`. This is for a name from a database or a CMS, and for one built from parts. An override whose property or value is built from parts (`` [`padding${side}`] ``) needs it too: `keep: ["pt-lg", "pb-lg"]`. So does one whose value comes from an API, and one written in a file that your theme imports.
-3. Add the file to [`content`](build-config.md) in `refract.config.ts`: `content: ["../ui/src", "node_modules/@acme/ui/dist"]`. The build does not read a sibling package, `node_modules`, a file git ignores or one over 1 MB by itself.
-4. Print them all: set [`tokens: "all"`](../reference/values.md#values-adapters-tokens) on the CSS adapter, or `content: []`.
+1. Read the build's warnings: `value.utility-class-unknown` names the family or the prefix to list, or the right order.
+2. Write the name out whole. `"acme-p-" + size` is not found; `size === "lg" ? "acme-p-lg" : "acme-p-sm"` is.
+3. Name it in `keep`, without the prefix: `utilities: { spacing: true, keep: ["p-lg"] }`. This is for a name from a database or a CMS, and for one built from parts. An override whose property or value is built from parts (`` [`padding${side}`] ``) needs it too: `keep: ["pt-lg", "pb-lg"]`. So does one whose value comes from an API, and one written in a file that your theme imports.
+4. Add the file to [`content`](build-config.md) in `refract.config.ts`: `content: ["../ui/src", "node_modules/@acme/ui/dist"]`. The build does not read a sibling package, `node_modules`, a file git ignores or one over 1 MB by itself.
+5. Print them all: set [`tokens: "all"`](../reference/values.md#values-adapters-tokens) on the CSS adapter, or `content: []`.
 
 `keep` only adds classes. A name in it that is no class is the warning `value.utility-keep-unknown`.
 
 ### Warnings about a class
 
-The build warns about a class that starts as a utility of the theme does and is none (`value.utility-class-unknown`): a typo, `acme-hover:md:p-lg` in the wrong order, `acme-p` with no size, or `"acme-p-" + size`, once a file.
+The build warns about a class that starts as a utility of the theme does and is none (`value.utility-class-unknown`): a typo, `acme-hover:md:p-lg` in the wrong order, `acme-p` with no size, or `"acme-p-" + size`, once a file. A name joined in code is warned about only when your files have none of the whole names (`acme-p-md`, `acme-p-lg`): with one of them written, the others are missing with no message.
 
 - **A family the theme does not list,** such as `acme-w-full` with the starter, gets one warning for the family, with the line to add: `utilities: { sizing: true }`.
 - **Where it looks:** only where a class stands, that is a `class` or `className`, a call such as `cn()` or `classList.add()`, and `@apply`.
@@ -390,6 +348,8 @@ export default {
 theme.ts: error[build.mode-value-unknown] utilities.colors.modes[0]: "dark" is not a value of any mode; declare the value in a token's modes table, or list it in a modes entry
 ```
 
+Three more mistakes of prefixes stop the build: a bare mode value that is also another name of the prefixes (`hover`) is `name.clash`; a breakpoint, container size or mode name that reads as a prefix (`max-x`) is `name.reserved`; and a `data-` or `aria-` prefix that a state holds, or `aria-busy=true` beside `aria-busy`, is `condition.one-spelling`.
+
 ### Two classes with one name
 
 `text` is the short of both the colour and the font size, so a colour `sm` and a font size `sm` would both print `text-sm`. A component's class can clash too: a component `text-muted` in a theme with the colour `muted`, or a component `p` with a part `md`. Rename it, or leave the token out: `utilities: { colors: { exclude: ["muted"] } }`.
@@ -415,4 +375,5 @@ theme.ts: error[name.clash] utilities.typography: the utility class "acme-text-s
 
 ### Reference
 
+- [CSS: Helpers](../adapters/css/helpers.md#override-a-parts-properties): What an override replaces, and defaults of your own.
 - [Utility names](../reference/utility-names.md): Families, the catalogue, names, prefixes and the cascade order.

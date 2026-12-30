@@ -435,6 +435,71 @@ export function declaredAt(path: string, at: Modes): string {
 
 `textAt(path)` is what `:root` declares; `declaredAt(path, { theme: "dark" })` is what the dark block does, with a toggle variable (`--acme-density-compact`) for each value of the other modes the token depends on.
 
+## Override a part's properties
+
+The second argument of a helper takes [utility classes](../../theme/utility-classes.md#override-one-part-from-markup), written as CSS properties, also under a condition (the `states` of a family take a [state](../../reference/values.md#values-states-as)). The two sections below use this theme:
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { ink: "#0e1117", surface: "#ffffff", brand: { ladder: "#6d28d9" } },
+  layout: { spacing: { md: 16, lg: 24 } },
+  utilities: { spacing: { at: ["md"] }, colors: { states: ["hover"] } },
+  components: {
+    button: {
+      css: { padding: ref("layout.spacing.md") },
+      axes: { kind: { solid: { css: { color: ref("colors.surface") } }, soft: { css: { color: ref("colors.brand") } } } },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+### What an override replaces
+
+`color: "ink"` is one value for the whole part, so it also takes the place of the values that the part has under other conditions. In development the helper says so, once for each part, property and set of values it replaces. The button above changes its colour by `kind`, so `button({}, { color: "ink" })` logs:
+
+```txt
+[refract] button.root: color "ink" now shows for every kind; to use it again, add a value to kind in the theme
+```
+
+`button({ kind: "soft" }, { color: "ink" })` names the kind, so it is meant and logs nothing. Another condition is named with what keeps it:
+
+```txt
+[refract] button.root: backgroundColor "surface" also replaces the part's own at data-state=open; to keep it, write backgroundColor: { "base": "surface", "data-state=open": ... }
+```
+
+| The part sets the property | An override with no condition |
+| --- | --- |
+| under `hover`, `active`, `pressed`, `disabled` and the other later [states](../../theme/states.md) | keeps it, with no message |
+| under a `data-` or `aria-` attribute, or a state such as `first` or `required` | replaces it |
+| from a breakpoint or a container size, in a mode, in print or one direction | replaces it |
+| by an axis | replaces it for every value of the axis |
+| from a variable (`vars`) that any state, width or axis sets, `hover` included | replaces it: the variable is no longer read |
+
+An override under a condition replaces the part's values while its condition holds, and logs nothing. A part that has one value for the property loses nothing, so padding, size, radius and type are quiet in most parts. The message is about the part you call: for an [instance part](../../theme/components.md#make-a-part-out-of-another-component) it does not look at the component that the part sits on. Helpers from `createHelpers` do not give it, since the manifest does not hold what a part loses.
+
+### A component with its own defaults
+
+Give your defaults first and the caller's overrides after them. Only the part's own props go into the helper; an `onClick` or a `ref` goes on the element:
+
+```tsx
+import button, { type ButtonOverrides, type ButtonRootProps } from "@refract-theme/components/button";
+
+const defaults = { padding: "lg" } satisfies ButtonOverrides;
+
+export const SaveButton = ({ overrides, onClick, ...props }: ButtonRootProps & { overrides?: ButtonOverrides; onClick?: () => void }) => (
+  <button onClick={onClick} {...button(props, { ...defaults, ...overrides })}>Save</button>
+);
+```
+
+- **A caller's property replaces your default whole.** `{ padding: { md: "md" } }` has no `base`, so `lg` is gone at every width. To keep it, the caller writes `{ padding: { base: "lg", md: "md" } }`.
+- **A shorthand and a longhand are both written, and the longhand wins its sides,** whoever wrote it. A caller's `paddingInline` beats your `padding`; your `paddingInline` also beats a caller's `padding`. So give a default as the shorthand.
+- **`padding: undefined` drops the default too.** To keep it, write `{ ...overrides, padding: overrides?.padding ?? defaults.padding }`.
+- **Your default can log [the message above](#what-an-override-replaces).** On a button that sets padding by `size`, `{ padding: "lg" }` does. Where you mean it, name the axis in the call: `button({ size: "md", ...props }, …)`.
+- **A class by hand does what the override does,** with no message: `className="acme-p-lg"` shows the same as `{ padding: "lg" }`. Don't use both for one property: the later name in the sheet wins, so `acme-p-md` beats `{ padding: "lg" }`, and `acme-p-lg` loses to `{ padding: "md" }`. A caller changes a default through `overrides`.
+
 ## Find the files
 
 <a id="rule-file-index"></a>

@@ -251,8 +251,8 @@ A class under a condition starts with its prefixes, each followed by `:` (`md:ho
 
 | Kind | Prefixes |
 |---|---|
-| width | `md` (from `md` up), `max-md` (below `md`), `only-md` (from `md` to the next breakpoint), `md-to-lg` |
-| container | `@card/md`, `@card/max-md`, `@card/only-md`, `@card/sm-to-md` |
+| width | `md` (from `md` up) |
+| container | `@card/md` |
 | `data` attribute | `data-state=open`; a name alone means the attribute is present: `data-loading` |
 | `aria` attribute | `aria-sort=ascending`; a name alone means `="true"`: `aria-busy`. A form a state holds is written by the state's name: `pressed`, not `aria-pressed` |
 | mode | `dark`, `compact`: the value alone. `size=sm` (the mode, `=`, the value) is needed when the value is also a breakpoint, a container size, a core state, an env value, `print`, `rtl`, `ltr` or another mode's value. Written where the bare value would clash with nothing, `size=sm` is accepted and prints the bare class (`sm:`): one condition has one name. An on/off mode prints its name (`dense:`), or `dense=on:` when that name clashes |
@@ -261,9 +261,11 @@ A class under a condition starts with its prefixes, each followed by `:` (`md:ho
 | print and direction | `print`, `rtl`, `ltr`, with `print` first: `print:rtl` |
 | env | `reduced-motion`, `forced-colors`, `more-contrast` |
 
+A class has no `max-`, `only-` or `-to-` prefix. Words in `apply` have two more forms: `max-md:` holds below `md`, and `md:max-lg:` in a band ([Utility words](../theme/utilities.md#write-a-word-under-another-condition)).
+
 So a class with every kind is `md:@card/md:data-side=top:aria-sort=ascending:dark:group-focus:hover:disabled:print:rtl:reduced-motion:p-md`. In markup you write the name as it is (`class="md:p-md"`); the stylesheet escapes it in its selector (`.md\:p-md`), as `CSS.escape` does.
 
-Breakpoint, container, alias, state, env and mode-value names share these prefixes, so one name can't mean two things. A mode value that is also another name is written `name=value` (the class prints `tone-kind=sm:` for a mode `toneKind`, and the entry you write is `toneKind=sm`). A `data-` or `aria-` prefix that a state holds is written by the state's name: with `open` holding `data-state="open"`, write `open`, not `data-state=open`; `aria-busy` and `aria-busy=true` are one condition, write `aria-busy`. A value can't hold a colon. A breakpoint, container size, mode name or mode value can't start with `max-`, `only-`, `group-`, `data-` or `aria-`, or hold `-to-` (`max-md` the breakpoint would print like `max-md` the range), and the build says which condition it would be taken for. The Tailwind spellings `motion-reduce` and `contrast-more` are `reduced-motion` and `more-contrast` here.
+Breakpoint, container, alias, state, env and mode-value names share these prefixes, so one name can't mean two things. A camelCase mode name is kebab case in the class (`tone-kind=sm:`), and camelCase in the entry you write (`toneKind=sm`). `aria-busy` and `aria-busy=true` are one condition: write `aria-busy`. A value can't hold a colon. A breakpoint, container size, mode name or mode value can't start with `max-`, `only-`, `group-`, `data-` or `aria-`, or hold `-to-` (`max-md` the breakpoint would print like `max-md` the range), and the build says which condition it would be taken for. The Tailwind spellings `motion-reduce` and `contrast-more` are `reduced-motion` and `more-contrast` here.
 
 Here `sm` is a value of the mode `size` and one of the standard breakpoints, so `sm:` would read two ways:
 
@@ -277,6 +279,15 @@ export default {
 ```txt
 theme.ts: error[name.clash] utilities.colors.modes[0]: the mode value "sm" of size is also the breakpoint "sm", and they share one namespace; write "size=sm"
 ```
+
+## What a mode or group prefix matches
+
+The [table of the prefixes](../theme/utility-classes.md#what-a-mode-or-group-prefix-matches) says where each holds. `acme` is the theme prefix.
+
+- **Any element around the class counts, not the nearest.** Inside a `light` section of a `dark` page both `dark:` and `light:` hold, and so for two marked groups, one in the other.
+- **In `apply`, `dark:` follows the nearest mode.** There it is a [switched value](../theme/utilities.md#write-a-word-for-dark), not a selector: in a `light` section of a `dark` page a button with `apply: "dark:bg-brand-500"` is light, and an element with the class `acme-dark:bg-brand-500` is still dark. For a look that follows the section, use `apply`, or a token that has both values.
+- **A group's own element does not match**, only what is below it. The mark is an attribute with no value, `<a data-acme-group>`; it is not a component's part, so a part named `group` is something else, and no mode can be named `group`.
+- **Not there:** named groups, a `peer-` prefix, a prefix for an on/off mode that is off, and a prefix for a [brand](../theme/brands.md) (change a token in the brand). Several prefixes on one class, such as `dark:hover:`, print where [a file or `keep` has them](../theme/utility-classes.md#what-is-printed).
 
 ## Where a class sits in the cascade
 
@@ -327,22 +338,7 @@ export default {
 
 ## The catalogue is the contract
 
-Every class name comes from one table, the catalogue: for each CSS property its short name (`p`, `bg`, `rounded`), its keywords (`flex`, `w-full`), the token domains it reads in order (the first is the one whose tokens need no path) and its family. The package publishes it as data, [`@refractkit/core/catalogue.json`](https://unpkg.com/@refractkit/core/schema/catalogue.v1.json) (put `@<version>` after `core` in the link for the version you installed; `import catalogue from "@refractkit/core/catalogue.json" with { type: "json" }`, typed by `CatalogueData` of `@refractkit/core/query`, with no cast). With it and your theme, any tool derives the same utility names the build does. The exceptions: the build makes no class for the base token of the `spacing` family (no bare `p` or `gap`), for [a token the property can't print](#a-token-a-property-cant-print), or for a live scale's own `ratio` and `px`.
-
-The file stays `catalogue.v1.json` while its JSON shape holds; it becomes `v2` only when the shape changes. An optional key added to the file is not a shape change: `starter` (the families `utilities: true` prints) and a short's `root` (the property that owns a shared short's bare name) were added in 0.2, `since` in 0.2.3. A change that renames a utility (a short added to a property that had none, so `scroll-margin-md` becomes `scroll-m-md`) is a listed change: the changeset names it as a rename, and the old class is what `migrate` and `check` are to report.
-
-### Read the file
-
-- Each key of `properties` is a CSS property in camelCase. An entry has its own `keywords`, `domains` and `family`, which serve `css` values and overrides; each of its `shorts` has its own copies, and those drive the names (`filter` has `family: null` and no domains at the entry, and `blur` and `drop-shadow` each their own). `kind` is the model's token kind of the value (`color`, `length`, `time`), or `null` when only keywords fit.
-- When `shorts` is empty a keyword is a whole class name (`flex-col`), and a token's utility uses the CSS name; otherwise a keyword is the word after the short (`w` and `full` give `w-full`). A short that sets several properties (`size`, `rounded-t`) sits under one property only, so to list every short, flatten every entry's `shorts`.
-- To derive a name: `paddingInline` has the short `px` and the domain `layout.spacing`, so the token `layout.spacing.md` is the class `px-md` (the short, a dash, the token's path inside the first domain). `margin` has `negative: true`, so the same token also gives `-m-md`. `outlineWidth` has `bare: "px"`, so `outline-2` is `2px`; `bare` is `"px"`, `"percent"` (`opacity-50` is `0.5`) or `"number"` (`font-600`), and an optional `bareRange` (`min`, `max`, `int`) bounds it. A bare `0` needs no flag: it is read wherever `kind` is `length`.
-- When two things make one name, `since` says which has it: the release a property's names came with (`"0.2.3"`), or a short's own; without it, 0.2.0. The earlier release wins. Of two of one later release, the short's owner (`root`) wins, then a keyword over a token. Two of 0.2.0 are an error.
-
-Filter functions with no token kind (`brightness`, `contrast`, `grayscale`, `saturate`) and `truncate` have no row; `filters` lists `blur`, `backdrop-blur` and `drop-shadow` only. Short names follow Tailwind v4's, logical ones included (`mbs`, `inset-bs`, `rounded-ss`, `max-inline`). Two differ: `start` and `end` keep their names where Tailwind now writes `inset-s` and `inset-e`, and `inlineSize` and `blockSize` have no short, because `inline` and `block` are classes of `display`.
-
-### Read the classes from a model
-
-An adapter of your own reads the classes from the model ([the contract](../adapters/custom/contract.md)): each has `owner.kind` `"utility"`, the class in `owner.name` and as a selector in `owner.selector`. An adapter whose capabilities say `utilities: false` gets none of them, with a warning.
+Every class name comes from one table, the catalogue, and the package publishes it as data. [The adapter contract](../adapters/custom/contract.md#the-utility-catalogue) says how to read the file, and the utility rules of a model.
 
 ## Next steps
 

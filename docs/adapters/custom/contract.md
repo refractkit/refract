@@ -300,6 +300,23 @@ The naming helpers ([the table above](#rule-core-members)) are on `core`, and a
 printer asks them for a name instead of building one. Two tokens that spell to one name in the adapter's format are a
 clash the adapter reports.
 
+## The utility catalogue
+
+Every class name comes from one table, the catalogue: for each CSS property its short name (`p`, `bg`, `rounded`), its keywords (`flex`, `w-full`), the token domains it reads in order (the first is the one whose tokens need no path) and its family. The package publishes it as data, [`@refractkit/core/catalogue.json`](https://unpkg.com/@refractkit/core/schema/catalogue.v1.json) (put `@<version>` after `core` in the link for the version you installed; `import catalogue from "@refractkit/core/catalogue.json" with { type: "json" }`, typed by `CatalogueData` of `@refractkit/core/query`, with no cast). With it and your theme, any tool derives the same utility names the build does. The exceptions: the build makes no class for the base token of the `spacing` family (no bare `p` or `gap`), for [a token the property can't print](../../reference/utility-names.md#a-token-a-property-cant-print), or for a live scale's own `ratio` and `px`.
+
+The file stays `catalogue.v1.json` while its JSON shape holds; it becomes `v2` only when the shape changes. An optional key added to the file is not a shape change: `starter` (the families `utilities: true` prints) and a short's `root` (the property that owns a shared short's bare name) were added in 0.2, `since` in 0.2.3. A change that renames a utility (a short added to a property that had none, so `scroll-margin-md` becomes `scroll-m-md`) is a listed change: the changeset names it as a rename, and the old class is what `migrate` and `check` are to report.
+
+An adapter of your own reads the classes from the model ([Reading the model](#reading-the-model)): each has `owner.kind` `"utility"`, the class in `owner.name` and as a selector in `owner.selector`. An adapter whose capabilities say `utilities: false` gets none of them, with a warning.
+
+### Read the file
+
+- Each key of `properties` is a CSS property in camelCase. An entry has its own `keywords`, `domains` and `family`, which serve `css` values and overrides; each of its `shorts` has its own copies, and those drive the names (`filter` has `family: null` and no domains at the entry, and `blur` and `drop-shadow` each their own). `kind` is the model's token kind of the value (`color`, `length`, `time`), or `null` when only keywords fit.
+- When `shorts` is empty a keyword is a whole class name (`flex-col`), and a token's utility uses the CSS name; otherwise a keyword is the word after the short (`w` and `full` give `w-full`). A short that sets several properties (`size`, `rounded-t`) sits under one property only, so to list every short, flatten every entry's `shorts`.
+- To derive a name: `paddingInline` has the short `px` and the domain `layout.spacing`, so the token `layout.spacing.md` is the class `px-md` (the short, a dash, the token's path inside the first domain). `margin` has `negative: true`, so the same token also gives `-m-md`. `outlineWidth` has `bare: "px"`, so `outline-2` is `2px`; `bare` is `"px"`, `"percent"` (`opacity-50` is `0.5`) or `"number"` (`font-600`), and an optional `bareRange` (`min`, `max`, `int`) bounds it. A bare `0` needs no flag: it is read wherever `kind` is `length`.
+- When two things make one name, `since` says which has it: the release a property's names came with (`"0.2.3"`), or a short's own; without it, 0.2.0. The earlier release wins. Of two of one later release, the short's owner (`root`) wins, then a keyword over a token. Two of 0.2.0 are an error.
+
+Filter functions with no token kind (`brightness`, `contrast`, `grayscale`, `saturate`) and `truncate` have no row; `filters` lists `blur`, `backdrop-blur` and `drop-shadow` only. Short names follow Tailwind v4's, logical ones included (`mbs`, `inset-bs`, `rounded-ss`, `max-inline`). Two differ: `start` and `end` keep their names where Tailwind now writes `inset-s` and `inset-e`, and `inlineSize` and `blockSize` have no short, because `inline` and `block` are classes of `display`.
+
 ## Common mistakes
 
 ### A token adapter that sets rules

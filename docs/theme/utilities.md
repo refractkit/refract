@@ -31,6 +31,24 @@ export default {
 <button class="acme-button">Save</button>
 ```
 
+```css output
+.acme-button {
+  padding-inline: var(--acme-spacing-md);
+  padding-block: var(--acme-spacing-sm);
+  border-radius: var(--acme-radius-md);
+  background-color: var(--acme-color-brand-600);
+  color: var(--acme-color-surface);
+}
+```
+
+```css output
+@media (hover: hover) {
+  .acme-button:where(:hover) {
+    background-color: var(--acme-color-brand-700);
+  }
+}
+```
+
 Put each example in your `theme.ts`; the CSS under it is what the build prints. The words do not reach your markup: they are theme data, printed as the part's rule.
 
 > **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it. Your app's CSS can set any `--acme-…` variable to change a value.
@@ -47,7 +65,7 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `border-2`, `opacity-50` | [a bare number](#write-a-bare-number) | Team |
 | `apply` beside `css`, in an axis | [words next to the rest of a part](#words-beside-css-and-in-a-choice) | Advanced |
 | a word that means two things | [which one it is](#a-word-that-means-two-things) | Advanced |
-| `class="acme-p-md"` in markup | [classes, on their own page](#classes-in-your-markup) | Advanced |
+| `class="acme-p-md"` in markup | [classes, on their own page](#classes-in-your-markup) | Start |
 
 <!-- level: start personas=1 -->
 ## Utility words on a part
@@ -262,12 +280,14 @@ export default {
 
 With a radius `s` and a base radius in one theme, `rounded-s` could be the radius `s` on every corner, or the base radius on the start side. The token keeps the word. The build warns (`value.two-meanings`) and gives a full-path word for the other one, here `rounded-s-borders-radius`. So a token `s` that you add later does not change a part unseen. The [table of such names](../reference/utility-names.md#names-a-theme-already-uses) lists the other cases.
 
-<!-- level: advanced personas=5,6 -->
+<!-- level: start personas=1 -->
 ## Classes in your markup
 
 <a id="the-utilities-key"></a><a id="only-what-you-use-is-printed"></a><a id="override-one-part-from-markup"></a><a id="what-an-override-replaces"></a><a id="a-component-with-its-own-defaults"></a><a id="a-mixin-as-a-class"></a><a id="what-a-mode-or-group-prefix-matches"></a><a id="where-a-class-sits-in-the-cascade"></a><a id="a-token-a-property-cant-print"></a><a id="the-catalogue-is-the-contract"></a><a id="how-a-class-is-named"></a><a id="how-the-prefixes-are-named"></a><a id="a-mode-value-that-no-mode-has"></a><a id="two-classes-with-one-name"></a>
 
 The `utilities` key of a theme prints these words as classes, such as `acme-p-md`, for your own markup. [Utility classes](utility-classes.md) covers [the key](utility-classes.md#switch-the-families-on), [writing a class](utility-classes.md#write-a-class), [overrides of a component's part](utility-classes.md#override-one-part-from-markup), [a mixin as a class](utility-classes.md#a-mixin-as-a-class), [what is printed](utility-classes.md#what-is-printed) and [what it costs](utility-classes.md#what-it-costs). How class names and prefixes are made is in [Utility names](../reference/utility-names.md).
+
+Moved from this page: [what an override replaces and a component's own defaults](../adapters/css/helpers.md#override-a-parts-properties), [what a mode or group prefix matches](utility-classes.md#what-a-mode-or-group-prefix-matches), [the cascade](../reference/utility-names.md#where-a-class-sits-in-the-cascade), [tokens a property can't print](../reference/utility-names.md#a-token-a-property-cant-print), [class and prefix names](../reference/utility-names.md#how-a-class-is-named) and [the catalogue](../adapters/custom/contract.md#the-utility-catalogue).
 
 ## Common mistakes
 
