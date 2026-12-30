@@ -1,6 +1,6 @@
 // M1.T8.S4b (step 194b): `refract init` detects the project, prints its change list, installs through a hook (never for real), writes theme.ts (or the starter's files) and runs the first build.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { dirname, join } from "node:path";
@@ -75,7 +75,7 @@ const dry = async (cwd: string, hooks: Parameters<typeof run>[2] = {}, ...more: 
 };
 /** Every file under a folder, with its size: a listing to compare before and after. */
 const listing = (dir: string, base = dir): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? listing(join(dir, e.name), base) : [`${join(dir, e.name).slice(base.length)}:${statSync(join(dir, e.name)).size}`]));
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? listing(join(dir, e.name), base) : [`${join(dir, e.name).slice(base.length)}:${lstatSync(join(dir, e.name)).size}`]));
 
 describe("1. detection", () => {
   it("Next app router (src/app/), Next pages, Vite, plain, a headless library", async () => {
