@@ -33,7 +33,7 @@ export interface BuildSummary {
   css?: CssSummary[];
   /** Per CSS instance whose `tokens` is `"used"`: the tokens it left out. Absent when every instance printed every token. */
   trimmed?: TrimReport[];
-  /** Per CSS instance that prints only some of the theme's utility classes: how many. Absent when every instance printed every class, or the theme has no `utilities`. */
+  /** Per CSS instance whose utility classes the scan of the project's files chose: how many it printed. Absent with no scan, or when the theme has no `utilities`. */
   classes?: ClassReport[];
   /** The browser floor of what the CSS-family instances printed: per browser the lowest version, and in `by` the feature that set each line (`"base"` when none went beyond the base). Absent when no instance states one (JSON, DTCG). */
   floor?: AdapterFloor;
@@ -47,12 +47,12 @@ export interface TrimReport {
   tokens: string[];
 }
 
-/** One instance's utility classes: `kept` of `total` printed. `by`: the scan of the project's files and `utilities.keep` chose them (`"scan"`), or `utilities.keep` alone in a build with no scan (`"keep"`). */
+/** One instance's utility classes: `kept` of `total` printed. `noneIn`: the scan read this many files and none uses the theme (no class, variable or import of it), so every class printed. */
 export interface ClassReport {
   instance: string;
   kept: number;
   total: number;
-  by: "scan" | "keep";
+  noneIn?: number;
 }
 
 /** One island's report (its file's data: `ThemeModel.scope` holds the rest). */

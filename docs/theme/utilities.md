@@ -290,15 +290,22 @@ What the key holds:
 
 ### Only what you use is printed
 
-The build of an app reads your project's files (the ones [`content`](build-config.md) says) and prints the classes it finds:
+The build of an app reads your project's files and prints the utility classes it finds. It finds:
 
-- **A class written out**, with the theme's prefix, anywhere in a file: a `class`, a string, `@apply`, Markdown. `acme-p-lg` is not found in `acme-p-lg-x`.
-- **An override.** `button({}, { padding: "lg", color: { hover: "ink" } })` prints `acme-p-lg` and `acme-hover:text-ink`. The build looks for the words, in any file: the property, the value and the condition. So it also prints some classes you don't use.
-- **Several prefixes**, such as `acme-md:hover:bg-ink`, when the family lists each one. Only one order is a class: `md:hover:`, not `hover:md:`.
+- **A class**, written whole with the theme's prefix: `acme-p-lg`. It counts in any file and any text, such as a `class`, a string or `@apply`.
+- **An override** in a component call: `button({}, { padding: "lg" })` prints `acme-p-lg`. The build looks for the words `padding` and `lg`, and they may be in two files. So it also prints some classes you don't use.
+- **Several prefixes** on one class: `acme-md:hover:bg-ink`. The family must list each prefix, and the order is fixed: `md:hover:`, not `hover:md:`.
 
-A name built from parts is not found: write `size === "lg" ? "acme-p-lg" : "acme-p-sm"`, not `"acme-p-" + size`. For a class that comes from a database or a CMS, name it in the key's `keep`, without the theme's prefix: `keep: ["p-lg", "md:p-lg"]`. A name in `keep` that is no class is the warning `value.utility-keep-unknown`. Packages in `node_modules` are read only when `content` lists them.
+The build line counts them: `utility classes: 16 of 873 printed`. Until a file has a class, a variable or an import of the theme, every class prints. A theme you publish (`package` or `link`) always prints them all, and so do the manifest and the types.
 
-The summary says what was left out: `utility classes: 16 of 873 printed`. Every class prints when no file has a variable or a class of the theme yet, in a theme you publish (`package` or `link`), and with [`tokens: "all"`](../reference/values.md#values-adapters-tokens) on the CSS adapter or `content: []`, the two ways to ask for all of them. With no scan, a `keep` list is all that prints, unless the theme is published or `tokens` is `"all"`. The manifest and the types always list every class.
+**A class is missing?** Try these in order:
+
+1. Write the name out whole. `"acme-p-" + size` is not found; `size === "lg" ? "acme-p-lg" : "acme-p-sm"` is.
+2. Name it in `keep`, without the prefix: `utilities: { spacing: true, keep: ["p-lg"] }`. This is for a name from a database or a CMS, and for one built from parts. An override whose property or value is built from parts (`` [`padding${side}`] ``) needs it too: `keep: ["pt-lg", "pb-lg"]`. So does one written in a file that your theme imports.
+3. Add the file to [`content`](build-config.md) in `refract.config.ts`: `content: ["../ui/src", "node_modules/@acme/ui/dist"]`. The build does not read a sibling package, `node_modules`, a file git ignores or one over 1 MB by itself.
+4. Print them all: set [`tokens: "all"`](../reference/values.md#values-adapters-tokens) on the CSS adapter, or `content: []`.
+
+`keep` only adds classes, and a [child theme](child-themes.md)'s list adds to its parent's. A name in it that is no class is the warning `value.utility-keep-unknown`.
 
 ### Override one part from markup
 

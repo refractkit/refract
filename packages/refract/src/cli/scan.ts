@@ -11,7 +11,7 @@
 // `scanContent` is the written globs alone (no project). A watch run passes a cache so a rebuild reads only the files that changed.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { closeSync, globSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
+import { closeSync, existsSync, globSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
 import { matchesGlob, relative, resolve } from "node:path";
 import type { ScanText } from "../build.js";
 
@@ -78,11 +78,11 @@ const MAX_BYTES = 1024 * 1024;
 const HEAD = 8192;
 /** An import of a `fonts.css`: `import "…/fonts.css"`, `@import url(…/fonts.css)`, `<link href="…/fonts.css">`; the capture is the path as written. */
 const FONTS_IMPORT = /(?:@import|\bimport\b|\bhref\s*=|\brequire\()[^\n;]*?["'`(]((?:[^"'`()\s]*\/)?fonts\.css)(?![\w.-])/g;
-/** The `fonts.css` paths a file imports, as written: not in a comment, and not in a Markdown file (a README line shows how to import, it does not import). */
+/** A file's text without its comments, or nothing for a Markdown file (a README line shows how to import, it does not import). */
+const liveText = (file: string, text: string): string => (/\.md$/i.test(file) ? "" : text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/<!--[\s\S]*?-->/g, "").replace(/^[ \t]*\/\/.*$/gm, ""));
+/** The `fonts.css` paths a file imports, as written. */
 export function fontsSpecs(file: string, text: string): string[] {
-  if (/\.md$/i.test(file)) return [];
-  const live = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/<!--[\s\S]*?-->/g, "").replace(/^[ \t]*\/\/.*$/gm, "");
-  return [...live.matchAll(FONTS_IMPORT)].map((m) => m[1]!);
+  return [...liveText(file, text).matchAll(FONTS_IMPORT)].map((m) => m[1]!);
 }
 
 interface Listed {
@@ -161,7 +161,14 @@ function readFiles(dir: string, list: readonly Listed[], prefix: string, unmatch
 interface FileText {
   words: string[];
   classes: string[];
+  /** What the file imports, as written. */
+  imports: string[];
 }
+/** A file whose words are no override: styles, prose and pictures. A page is one too, unless it has a script. The classes in it count all the same. */
+const NO_OVERRIDES = /\.(?:css|scss|sass|less|styl|md|txt|svg)$/i;
+const noOverrides = (file: string, text: string): boolean => NO_OVERRIDES.test(file) || (/\.html$/i.test(file) && !/<script/i.test(text));
+/** An import of any kind (`import`, `export … from`, `require(`, `@import`, `@use`, `<link href`, `<script src`); the capture is the path as written. */
+const IMPORT = /(?:@(?:import|use|forward)\b|\bimport\b|\bfrom\b|\bhref\s*=|\bsrc\s*=|\brequire\s*\()[^\n;"'`]*["'`(]([^"'`()\s]+)/g;
 /** The longest class or word looked for: a longer one counts as found. */
 const LONGEST = 256;
 /** What ends a run in any language's text: space, quotes, brackets and the operators no class or token path holds. Fast, and right for ASCII; a run with any other character is cut again by `TEXT_RUN`. */
@@ -177,7 +184,7 @@ const trimJoins = (s: string): string => s.replace(/^[.:/=@]+/, "").replace(/(?<
  * whole and from each `:` and `=` on (`layout.spacing.md`). A class starts at `lead` with no name character before it and ends where no name character follows, so of `acme-p-lg:hover` both `acme-p-lg` and the
  * whole are kept, and of `acme-p-lg-x` only the whole.
  */
-export function textOf(text: string, lead: string): FileText {
+export function textOf(file: string, text: string, lead: string): FileText {
   const words = new Set<string>();
   const classes = new Set<string>();
   const add = (run: string): void => {
@@ -188,7 +195,11 @@ export function textOf(text: string, lead: string): FileText {
     }
     for (const piece of run.split(JOIN)) if (piece !== "") words.add(piece);
     for (let i = 0, n = 0; n >= 0; i += n + 1) {
-      if (run.length - i <= LONGEST) words.add(trimJoins(run.slice(i)).replace(/^/, /^\.\d/.test(run.slice(i)) ? "0." : "")); // `gap: .5` is the token `0.5`
+      if (run.length - i <= LONGEST) {
+        const word = `${/^\.\d/.test(run.slice(i)) ? "0." : ""}${trimJoins(run.slice(i))}`; // `gap: .5` is the token `0.5`
+        words.add(word);
+        if (word.includes(".")) words.add(word.replace(/\./g, "-")); // a component's helper reads `brand.500` as `brand-500`
+      }
       n = run.slice(i).search(/[:=]/);
     }
     if (!run.includes(lead)) return;
@@ -205,32 +216,45 @@ export function textOf(text: string, lead: string): FileText {
   collect(text);
   // an escape in a string or a selector: `"\nacme-p-lg"`, `.acme-md\:p-lg`
   if (text.includes("\\")) collect(text.replace(/\\+[nrtfv]/g, " ").replace(/\\+/g, ""));
-  return { words: [...words], classes: [...classes] };
+  return { words: noOverrides(file, text) ? [] : [...words], classes: [...classes], imports: [...new Set([...liveText(file, text).matchAll(IMPORT)].map((m) => m[1]!))] };
 }
 
-/** What the files of a scan hold beside the variable names (`ScanText`): read a second time, only when a theme has utilities. In a watch run a file the scan did not read again is not read here either.
- * `partials`: the theme's own include files among them: their properties and values are theme data, no overrides, so only a class written in one counts. */
-export function scanText(dir: string, read: Scan["read"], prefix: string, partials: ReadonlySet<string>, cache?: ScanCache): ScanText {
+/**
+ * What the files of a scan hold beside the variable names (`ScanText`): read a second time, only when a theme has utilities. In a watch run a file the scan did not read again is not read here either.
+ * `own`: the theme's files (it, what it extends, its include files), scanned or not: their properties and values are theme data, no overrides, so only a class written in one counts.
+ * `isOutput`: whether a path a file imports is in the theme's output.
+ */
+export function scanText(dir: string, read: Scan["read"], prefix: string, o: { own?: readonly string[]; isOutput?: (spec: string, file: string) => boolean; cache?: ScanCache | undefined } = {}): ScanText {
   const words = new Set<string>();
   const classes = new Set<string>();
+  const themeClasses = new Set<string>();
+  let imports = false;
   const lead = prefix === "" ? "" : `${prefix}-`;
+  const textIn = (abs: string): FileText | undefined => {
+    const entry = o.cache?.get(`${prefix}\0${abs}`);
+    if (entry?.text !== undefined) return entry.text;
+    try {
+      const text = textOf(abs, readFileSync(abs, "utf8"), lead);
+      if (entry !== undefined) entry.text = text;
+      return text;
+    } catch {
+      return undefined; // it went away since the scan
+    }
+  };
+  const real = (abs: string): string => (existsSync(abs) ? realpathSync(abs) : abs);
+  const own = new Set((o.own ?? []).map((f) => real(resolve(dir, f))));
+  for (const abs of own) for (const c of textIn(abs)?.classes ?? []) themeClasses.add(c);
   for (const { file } of read) {
     const abs = resolve(dir, file);
-    const entry = cache?.get(`${prefix}\0${abs}`);
-    let found = entry?.text;
-    if (found === undefined) {
-      try {
-        found = textOf(readFileSync(abs, "utf8"), lead);
-      } catch {
-        continue; // it went away since the scan
-      }
-      if (entry !== undefined) entry.text = found;
-    }
-    if (!partials.has(file)) for (const w of found.words) words.add(w);
+    if (own.size > 0 && own.has(real(abs))) continue;
+    const found = textIn(abs);
+    if (found === undefined) continue;
+    for (const w of found.words) words.add(w);
     for (const c of found.classes) classes.add(c);
+    imports ||= o.isOutput !== undefined && found.imports.some((spec) => o.isOutput!(spec, file));
   }
-  const holds = (set: ReadonlySet<string>, s: string): boolean => s.length > LONGEST || !SEARCHABLE.test(s) || set.has(s);
-  return { classes, has: (name) => holds(classes, name), word: (text) => holds(words, trimJoins(text)) };
+  const holds = (s: string, ...sets: ReadonlySet<string>[]): boolean => s.length > LONGEST || !SEARCHABLE.test(s) || sets.some((x) => x.has(s));
+  return { files: read.length, classes, themeClasses, imports, has: (name) => holds(name, classes, themeClasses), word: (text) => holds(trimJoins(text), words) };
 }
 
 /** The files the written globs name (relative to `dir`, `..` allowed), and the globs that matched none; `!` entries are returned as matchers. */

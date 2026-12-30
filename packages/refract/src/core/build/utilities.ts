@@ -1,4 +1,4 @@
-// Which utility classes print (ADR 0007 decision 8, ADR 0002 decision 13; M2.5.T4.S1): the classes `utilities.keep` names, and with a scan those the scanned files use: written as a class, or reached by a part's
+// Which utility classes print (ADR 0007 decision 8, ADR 0002 decision 13; M2.5.T4.S1): with a scan, those the scanned files use and those `utilities.keep` names; without one, all of them. A used class is one written as a class, or reached by a part's
 // override. The model holds every class the lists make and the stacks `keep` names; a stack only a file writes joins the CSS alone, so the manifest, the types and the JSON never follow what an app wrote so far.
 import { nearest } from "../schema/nearest.js";
 import type { Stack } from "../model/utilities.js";
@@ -8,11 +8,17 @@ import type { OverrideFamily } from "./overrides.js";
 
 /** What the scanned files hold, for finding the utility classes they use: the CLI's scan makes it, and only for a theme with `utilities`. */
 export interface ScanText {
-  /** Every text in the files that starts as a class of the prefix does (`acme-p-lg`, `acme-hover:p-lg`). */
+  /** How many files were read. */
+  files: number;
+  /** Every text in the project's files that starts as a class of the prefix does (`acme-p-lg`, `acme-hover:p-lg`). */
   classes: ReadonlySet<string>;
+  /** The same in the theme's own files: a class there prints, but does not say that the project uses the theme. */
+  themeClasses?: ReadonlySet<string>;
+  /** Whether a file imports the theme's output. */
+  imports?: boolean;
   /** Whether a class name is written in the files, or can't be searched for. */
   has(className: string): boolean;
-  /** Whether a text stands in the files as a word of its own (`padding`, `lg`, `layout.spacing.md`), or can't be searched for. */
+  /** Whether a text stands as a word of its own (`padding`, `lg`, `layout.spacing.md`) in a file that may write an override, or can't be searched for. */
   word(text: string): boolean;
 }
 /** The theme's utilities as the adapters stage needs them. */
@@ -54,19 +60,19 @@ export function keepOf(keep: readonly string[], made: ReadonlySet<string>, lead:
   return { keep: { names, stacks }, unknown };
 }
 
-/** The classes of the theme that the scanned files use (as printed), the stacks among them that are not in the model, and whether any is written as a class (an override's words alone are no sign that a file uses the theme). */
-export function usedClasses(u: ThemeUtilities, made: ReadonlySet<string>, text: ScanText): { names: Set<string>; stacks: Stack[]; written: boolean } {
+/** The classes of the theme that the scanned files use (as printed), the stacks among them that are not in the model, and whether a file uses the theme: it writes a class, or imports the output (an override's words alone are no sign). */
+export function usedClasses(u: ThemeUtilities, made: ReadonlySet<string>, text: ScanText): { names: Set<string>; stacks: Stack[]; found: boolean } {
   const names = new Set([...made].filter((name) => text.has(name)));
   const stacks: Stack[] = [];
-  let written = [...names].some((name) => text.classes.has(name));
-  for (const name of text.classes) {
+  let found = text.imports === true || [...names].some((name) => text.classes.has(name));
+  for (const name of new Set([...text.classes, ...(text.themeClasses ?? [])])) {
     if (made.has(name) || !name.startsWith(u.lead) || !name.includes(":")) continue;
     const s = u.read(name.slice(u.lead.length));
     if (s === undefined || stackName(u.lead, s) !== name) continue;
     stacks.push(s);
     names.add(name);
-    written = true;
+    found ||= text.classes.has(name);
   }
   for (const bare of overriddenClasses(u.overrides, (x) => text.word(x))) names.add(u.lead + bare);
-  return { names, stacks, written };
+  return { names, stacks, found };
 }

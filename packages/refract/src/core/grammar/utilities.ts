@@ -114,13 +114,16 @@ const mixinPath = reads("mixin", str({
 }));
 const className = str({ what: "a class name", pattern: /^\S+$/, patternMsg: (v) => ({ problem: `${JSON.stringify(v)} is not a class name`, fix: 'write one class, no spaces ("p-4")' }) });
 
+/** `keep` only adds, so a child theme's list joins its parent's. */
+const keepList = arr(className, { typeHint: listHint, union: true });
+
 const EMPTY_UTILITIES: IssueText = { problem: "an empty utilities block", fix: "write utilities: true (the starter set), the families you want, or remove it", code: "shape.empty" };
 
 /** `utilities: true | { <family>?: true | null | Family, mixins?, keep? }`. A `tokens` map is keyed by a slot name (`fontSize`) or a domain name: which exist is the model's. */
 export const utilities = (): AnyNode => {
   const full = def("Utilities", () => {
     const fam = choice([[{ type: "boolean" }, lit(true, { msg: () => ({ problem: "a family of false is not a form", fix: "write true, the family's settings, null to remove it, or remove the key" }) })], [{ type: "null" }, nil()], [{ type: "object" }, family()]], { expect: "true, null or a family's settings" });
-    const props: Record<string, Prop> = { ...Object.fromEntries(FAMILIES.map((f) => [f, opt(fam)])), mixins: opt(list(mixinPath)), keep: opt(list(className)) };
+    const props: Record<string, Prop> = { ...Object.fromEntries(FAMILIES.map((f) => [f, opt(fam)])), mixins: opt(list(mixinPath)), keep: opt(keepList) };
     return choice(
       [
         [{ type: "boolean" }, lit(true, { msg: () => ({ problem: "utilities: false is not a form", fix: "remove it, or write true" }) })],
@@ -134,7 +137,7 @@ export const utilities = (): AnyNode => {
               deny: { content: { problem: "content (globs) is the build config's", fix: "write it in refract.config: utilities.content" } },
               retired: { families: { problem: "0.1's families is include", fix: "write include inside the family (colors: { include: [...] })" } },
               minProps: { n: 1, msg: EMPTY_UTILITIES, inPartial: false },
-              partialProps: { mixins: opt(choice([[{ type: "null" }, nil()], [{ else: true }, list(mixinPath)]])), keep: opt(choice([[{ type: "null" }, nil()], [{ else: true }, list(className)]])) },
+              partialProps: { mixins: opt(choice([[{ type: "null" }, nil()], [{ else: true }, list(mixinPath)]])), keep: opt(choice([[{ type: "null" }, nil()], [{ else: true }, keepList]])) },
               unknownMsg: (k) => {
                 const near = nearest(k, FAMILIES);
                 return { problem: `${JSON.stringify(k)} is not a utility family`, fix: `${near ? `did you mean "${near}"? ` : ""}families: ${FAMILIES.join(", ")}` };

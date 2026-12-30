@@ -1193,24 +1193,18 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   let usedOnce: ReturnType<typeof usedClasses> | undefined;
   const used = (): typeof usedOnce => (s.utilities === undefined || s.options.scan?.text === undefined ? undefined : (usedOnce ??= usedClasses(s.utilities, made, s.options.scan.text())));
   const classReports: ClassReport[] = [];
-  /** The rules a CSS instance prints when it leaves out utility classes or adds the stacks the files write; undefined: the model's. `tokens`: as the config writes it. */
-  const classesOf = (instance: ResolvedInstance, tokens: unknown): { rules: readonly Rule[]; by: ClassReport["by"] } | undefined => {
-    const keep = s.utilities?.keep;
-    if (s.utilities === undefined || tokens === "all" || skipOf(instance.options).has("utilities")) return undefined;
+  /** The rules a CSS instance prints when the scan chooses its utility classes, `noneIn` when it found nothing of the theme (all of them print); undefined: the model's rules. */
+  const classesOf = (instance: ResolvedInstance): { rules: readonly Rule[]; noneIn?: number } | undefined => {
+    if (s.utilities === undefined || instance.tokens !== "used" || skipOf(instance.options).has("utilities")) return undefined;
     const found = used();
-    let names: Set<string>;
-    // no scan: `keep` is the list of what prints, except in a published theme, where others write the markup
-    if (found === undefined) {
-      if (keep === undefined || config.themes.some((t) => instance.themes.includes(t.name) && (t.package !== undefined || t.linked))) return undefined;
-      names = new Set(keep.names);
-    } else {
-      // a scan that found no name of the theme is no scan, as for the tokens
-      if (instance.tokens !== "used" || (s.options.scan!.files === 0 && !found.written && keep === undefined)) return undefined;
-      names = new Set([...found.names, ...(keep?.names ?? [])]);
-    }
-    const stacks = found?.stacks ?? [];
+    if (found === undefined) return undefined;
+    // a scan that found no name of the theme is no scan, as for the tokens
+    if (s.options.scan!.files === 0 && !found.found) return { rules: s.model!.rules, noneIn: s.options.scan!.text!().files };
+    const keep = s.utilities.keep;
+    const names = new Set([...found.names, ...(keep?.names ?? [])]);
+    const { stacks } = found;
     s.scanned ??= stacks.length === 0 ? s.model!.rules : [...s.model!.rules.filter((r) => r.owner.kind !== "utility"), ...frozenCopy(s.utilities.rules([...(keep?.stacks ?? []), ...stacks]))];
-    return { rules: Object.freeze(s.scanned.filter((r) => r.owner.kind !== "utility" || names.has(r.owner.name!))), by: found === undefined ? "keep" : "scan" };
+    return { rules: Object.freeze(s.scanned.filter((r) => r.owner.kind !== "utility" || names.has(r.owner.name!))) };
   };
   // `tokens: "used"` (ADR 0007 decision 8): the tokens something reads, worked out once for every instance that asks, and only when the CLI scanned at least one file
   const reports: TrimReport[] = [];
@@ -1218,7 +1212,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   let left: ReadonlySet<string> | null | undefined;
   const trimmed = (keep: ReadonlySet<string>, out: ReadonlySet<string>, rules: readonly Rule[]): ReadonlySet<string> | undefined => {
     const scan = s.options.scan;
-    if (scan === undefined || (scan.files === 0 && used()?.written !== true) || s.model === undefined) return undefined;
+    if (scan === undefined || (scan.files === 0 && used()?.found !== true) || s.model === undefined) return undefined;
     // a token only a utility reads is kept when the instance prints that class (`out`: what it leaves out)
     const model = { ...s.model, rules: rules.filter((r) => r.owner.kind !== "utility" || !ruleSkipped(r, out)) };
     return usedTokens(model, scan.vars, { prefix: config.prefix, namespaces: namespaceTable(s.grammars.subsystems), named: namedKind([...s.grammars.subsystems, CORE_SUBSYSTEM]), brands: s.brandModels.map((b) => b.model), keep });
@@ -1262,7 +1256,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       // only the CSS adapter honours the set so far; M2.2: scss joins when it prints
       let trim: ReadonlySet<string> | undefined;
       const tokens = ((s.written?.adapters ?? [])[i] as { tokens?: unknown } | undefined)?.tokens;
-      const classes = use === "css" && adapter.name === "css" ? classesOf(instance, tokens) : undefined;
+      const classes = use === "css" && adapter.name === "css" ? classesOf(instance) : undefined;
       if (instance.tokens === "used" && use === "css" && adapter.name === "css") {
         const keep = keptBy(instance.keep ?? [], s.model!.tokens.map((t) => t.path));
         keep.unmatched.forEach((e) => found.push(msg("config.tokens-keep-unmatched", formatPath(["adapters", i, "tokens", "keep"]), `the keep entry ${JSON.stringify(e)} of the instance ${instance.name} matches no token`, "fix the path or the glob, or remove it")));
@@ -1273,11 +1267,11 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
         else if (trim === undefined && tokens !== undefined)
           found.push(msg("config.tokens-used-without-scan", formatPath(["adapters", i, "tokens"]), `tokens: ${tokens === "used" ? '"used"' : "{ keep }"} is set on ${instance.name} and there is no scan of the content to read (no file was read): every token is printed`, "write content: the files that read the variables (the default is the whole project), or remove tokens"));
       }
-      const result = await runInstance(s, adapter, instance, theme, config, at, trim, classes?.rules);
+      const result = await runInstance(s, adapter, instance, theme, config, at, trim, classes?.noneIn === undefined ? classes?.rules : undefined);
       if (classes !== undefined && result.files !== undefined) {
         const kept = classes.rules.filter((r) => r.owner.kind === "utility").length;
-        const total = s.scanned!.filter((r) => r.owner.kind === "utility").length;
-        classReports[i] = { instance: instance.name, kept, total, by: classes.by };
+        const total = (s.scanned ?? s.model!.rules).filter((r) => r.owner.kind === "utility").length;
+        classReports[i] = { instance: instance.name, kept, total, ...(classes.noneIn !== undefined && { noneIn: classes.noneIn }) };
       }
       if (trim !== undefined && result.files !== undefined) {
         const left = s.model!.tokens.filter((t) => !trim.has(t.path)).map((t) => t.path);

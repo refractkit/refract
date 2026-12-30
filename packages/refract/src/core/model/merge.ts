@@ -5,7 +5,7 @@
 //
 // The merge is guided by the full grammar it is given (`RawTheme`, or `RawThemeJson`), so what a value is, what a map is, what a seed is
 // and what a list with identity is come from the same nodes the checker uses: a node the grammar marks atomic is replaced whole, a list
-// whose items are partial (`partialItems`: `when` entries, state members) is merged by identity, any other list is replaced, a token
+// whose items are partial (`partialItems`: `when` entries, state members) is merged by identity, a `union` list (`utilities.keep`) joins the parent's, any other list is replaced, a token
 // node's `seed` key says where a bare colour re-seeds. Core takes the grammar as an argument because it never imports a subsystem.
 //
 // The child and brand rules (M1.T2.S11) live here too: `$replace` replaces a node whole, an unscoped child's additions are listed (the
@@ -762,6 +762,7 @@ function mergeNodeIn(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx)
     case "obj":
       return isPlain(p) && isPlain(c) ? mergeObj(n, p, c, path, ctx) : copyNew(c, path, ctx);
     case "arr":
+      if (n.opts.union && Array.isArray(p) && Array.isArray(c)) return [...new Set([...p, ...c])];
       return n.opts.partialItems && Array.isArray(p) && Array.isArray(c) ? mergeList(n, p, c, path, ctx) : copyNew(c, path, ctx);
     default:
       return clone(c);

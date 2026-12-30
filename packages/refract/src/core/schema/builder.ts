@@ -334,6 +334,8 @@ export function nil(): NilNode {
 export interface ArrOptions {
   /** When true, `partial()` maps the item to its partial (a list whose items are child-theme objects). Default false. */
   partialItems?: boolean;
+  /** A child theme's list joins its parent's, each item once (any other list replaces it). Read by the merge alone. */
+  union?: true;
   /** Fewer items than `n` is one issue at the list's path with `msg` (`join: []`). JSON Schema `minItems`. */
   minItems?: { n: number; msg: IssueText | ((length: number) => IssueText); /** `false`: a child theme's `partial()` drops the rule (an empty list replaces the parent's whole). */ inPartial?: false };
   /** More items than `n` is one issue at the list's path with `msg` (a light/dark pair has two). JSON Schema `maxItems`. */

@@ -41,6 +41,19 @@ export function ownFontsImport(t: { out?: string; packageDir?: string; alias?: s
     return names.some((n) => s === `${n}/fonts.css`) || folders.some((f) => s === `${f}/fonts.css` || s.endsWith(`/${f}/fonts.css`));
   };
 }
+/** Whether an import in a file of the project is of the theme's output: `@refract-theme/…`, an alias or a package name of the config, or a path into an output folder (`isOutput(spec, file)`, `file` relative to `cwd`). */
+export function outputImport(cwd: string, rc: ResolvedConfig): (spec: string, file: string) => boolean {
+  const folders = outputFolders(cwd, rc).map((f) => f.replace(/^(?:\.\/)+/, "").replace(/\/+$/, "")).filter((f) => f !== "" && f !== ".");
+  const names = ["@refract-theme", ...rc.themes.flatMap((t) => [t.alias, t.package])].filter((x): x is string => x !== undefined && x !== "");
+  const inside = (p: string, f: string): boolean => p === f || p.startsWith(`${f}/`);
+  return (spec, file) => {
+    const s = spec.replace(/\\/g, "/");
+    if (names.some((n) => inside(s, n))) return true;
+    const at = /^\.\.?(?:\/|$)/.test(s) ? relative(cwd, resolve(cwd, dirname(file), s)).split(sep).join("/") : undefined;
+    // a path from the project's root, or behind an alias of the bundler's own (`~/refract/…`, `@/refract/…`)
+    return folders.some((f) => (at !== undefined ? inside(at, f) : inside(s, f) && s !== f) || (at === undefined && `${s}/`.includes(`/${f}/`)));
+  };
+}
 export const outputFolders = (cwd: string, rc: ResolvedConfig): string[] => rc.themes.flatMap((x) => [x.out, x.packageDir]).filter((f): f is string => f !== undefined).map((f) => (isAbsolute(f) ? relative(cwd, f) : f).split(sep).join("/"));
 
 /** What a watch run read of each scanned file (by size and modified time), so a rebuild reads only the files that changed. */
@@ -247,6 +260,17 @@ export async function neverPartials(cwd: string, rc: ResolvedConfig): Promise<Ne
     await loader.close();
   }
   return { files: [...found] };
+}
+/** These theme files and, for a `.json` one, the files its `extends` chain names: the loader of `neverPartials` imports modules, so it follows no chain out of a `.json`. */
+function withJsonParents(files: readonly string[]): string[] {
+  const all = new Set(files);
+  for (const f of all) {
+    if (!f.endsWith(".json") || !existsSync(f)) continue;
+    const raw = parseJson(readFileSync(f, "utf8"), f).data;
+    const parent = isRecord(raw) && typeof raw["extends"] === "string" ? resolve(dirname(f), raw["extends"]) : undefined;
+    if (parent !== undefined && isFileAt(parent)) all.add(parent);
+  }
+  return [...all];
 }
 /** Reads one file as a theme file: a `.json` with positions, a `.ts` or `.js` as a module. `kind` names it in the message of a file that is missing. */
 export async function readFile(cwd: string, path: string, kind = "theme", sources?: Sources): Promise<ThemeSource> {
@@ -469,7 +493,8 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     const cache = sources !== undefined ? scanCache : undefined;
     if (cache !== undefined) for (const t of o.trigger ?? []) for (const k of [...cache.keys()]) if (k.endsWith(`\0${resolve(cwd, t)}`)) cache.delete(k);
     // the theme's own sources and the config are no consumers: a variable named in a comment there would keep a token (Q1008)
-    const sourceFiles = [...(await neverPartials(cwd, rc)).files, ...CONFIG_FILES.map((f) => join(cwd, f)), ...(loaded.file !== undefined ? [loaded.file] : [])];
+    const themeFiles = (await neverPartials(cwd, rc)).files;
+    const sourceFiles = [...themeFiles, ...CONFIG_FILES.map((f) => join(cwd, f)), ...(loaded.file !== undefined ? [loaded.file] : [])];
     scan = scanAll(cwd, rc.content, rc.prefix, outFolders, cache, sourceFiles);
     for (const f of scan.read) sources?.scanned(resolve(cwd, f.file), f.hash, f.stamp);
     const lister = scan.lister ?? "walk";
@@ -481,7 +506,13 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     const read = scan.files;
     const list = scan.read;
     let once: ScanText | undefined;
-    if (read > 0) text = () => (once ??= scanText(cwd, list, rc.prefix, new Set(rc.themes.flatMap((t, i) => expandIncludes(cwd, t.include, outFolders, i, { quiet: true, leave: sourceFiles }).files)), cache));
+    if (read > 0)
+      text = () =>
+        (once ??= scanText(cwd, list, rc.prefix, {
+          own: [...withJsonParents(themeFiles), ...rc.themes.flatMap((t, i) => expandIncludes(cwd, t.include, outFolders, i, { quiet: true, leave: sourceFiles }).files)],
+          isOutput: outputImport(cwd, rc),
+          cache,
+        }));
     if (scan.vars.length === 0) scan = { ...scan, files: 0 };
     scanNote = `content scan: ${lister}, ${plural(scan.files, "file")}`;
     const written = rc.contentDefault ? "" : ` + ${plural(rc.content.length, "glob")}`;

@@ -52,7 +52,8 @@ export function overriddenClasses(families: Readonly<Record<string, OverrideFami
       const properties = set.properties.filter(word);
       if (properties.length === 0) continue;
       const prefixes = set.conditions.filter(word).map((c) => `${f.exceptions[`${c}:`] ?? c}:`);
-      for (const value of set.values.filter(word)) for (const p of properties) for (const pre of ["", ...prefixes]) out.add(pre + joined(f, p, value));
+      // a value written alone may be negated in code (`-gutter`)
+      for (const value of set.values.filter((v) => word(v) || (v.startsWith("-") && word(v.slice(1))))) for (const p of properties) for (const pre of ["", ...prefixes]) out.add(pre + joined(f, p, value));
     }
   return out;
 }

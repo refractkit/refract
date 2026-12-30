@@ -292,7 +292,7 @@ function cssLines(summary: BuildSummary, prefix = ""): string[] {
 
 /** The text form of the utility classes and the tokens left out: `tokens: 11 of 17 printed (6 unread; content scan: git, 83 files; …)`, one line per instance that left some out (the instance is named when it is not `css`). */
 function trimLines(summary: BuildSummary, prefix = "", scanNote = ""): string[] {
-  return [...(summary.classes ?? []).filter((c) => c.kept < c.total).map((c) => `${prefix}${classText(c)}`), ...(summary.trimmed ?? []).filter((t) => t.tokens.length > 0).map((t) => `${prefix}${trimText(t, scanNote)}`)];
+  return [...(summary.classes ?? []).filter((c) => c.kept < c.total || c.noneIn !== undefined).map((c) => `${prefix}${classText(c)}`), ...(summary.trimmed ?? []).filter((t) => t.tokens.length > 0).map((t) => `${prefix}${trimText(t, scanNote)}`)];
 }
 
 /** Prints the end of a run: the envelope under --json, else the messages (stderr, always) then the summary and the counts line (stdout). Returns the exit code. */
@@ -380,8 +380,8 @@ function watchPretty(r: Run, s: Style, w: WatchRun, code: number, shown: Message
   return code;
 }
 
-/** A trimmed-tokens line without the scan's file count (it moves with the output folder): what a watch compares to say it again only when the tokens change. */
-const same = (trim: string): string => trim.replace(/content scan: [^;]*; /g, "");
+/** A line of the classes or the tokens left out without the scan's file count (it moves with the output folder): what a watch compares to say it again only when the tokens change. */
+const same = (trim: string): string => trim.replace(/content scan: [^;]*; | in \d+ files?\)$/gm, "");
 const fileCount = (n: number): string => `${n} file${n === 1 ? "" : "s"}`;
 /** The text of a watch run: one `[refract]` line with the trigger, the files written per output and the time; then, for a theme with errors, its count and the messages. */
 function watchLines(r: Run, w: WatchRun, code: number, messages: Message[]): number {
