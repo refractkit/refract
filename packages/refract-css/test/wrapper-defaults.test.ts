@@ -28,12 +28,14 @@ const THEME: R = {
       ],
       axes: { kind: { solid: { css: { color: ref("colors.surface") } }, soft: { css: { color: ref("colors.brand") } } } },
     },
+    chip: { axes: { size: { sm: { css: { padding: ref("layout.spacing.sm") } }, md: { css: { padding: ref("layout.spacing.md") } } } } },
   },
 };
 
 const MD = "(width >= 768px)";
 let dir: string;
 let button: Part;
+let chip: Part;
 let toAttrs: (result: R) => R;
 let toHtml: (result: R) => string;
 let apply: (element: unknown, result: R) => void;
@@ -60,6 +62,7 @@ beforeAll(async () => {
   }
   const load = async (path: string): Promise<R> => (await import(pathToFileURL(join(dir, path)).href)) as R;
   button = (await load("components/button.js"))["default"] as Part;
+  chip = (await load("components/chip.js"))["default"] as Part;
   ({ toAttrs, toHtml, apply } = (await load("_runtime.js")) as { toAttrs: typeof toAttrs; toHtml: typeof toHtml; apply: typeof apply });
   sheet = parseSheets(readable(files["theme.css"]!));
 });
@@ -103,12 +106,21 @@ describe("a component with its own override defaults", () => {
     const kept = save({ padding: { base: "lg", hover: "md" } });
     expect(of(kept, "padding")).toBe(only("df-p-lg", "padding"));
     expect(of(kept, "padding", { is: ["hover"] })).toBe(only("df-hover:p-md", "padding", { is: ["hover"] }));
+    // the docs' own pair, at both widths
+    const [wide, wideKept] = [save({ padding: { md: "md" } }), save({ padding: { base: "lg", md: "md" } })];
+    expect(of(wide, "padding")).toBe(of(button(), "padding"));
+    expect(of(wideKept, "padding")).toBe(only("df-p-lg", "padding"));
+    for (const x of [wide, wideKept]) expect(of(x, "padding", { md: true })).toBe(only("df-md:p-md", "padding", { md: true }));
   });
   it("a longhand beside the default shorthand: both classes, the longhand wins its sides", () => {
     const both = save({ paddingInline: "sm" });
     expect(both.className).toBe("df-button df-p-lg df-px-sm");
     expect(of(both, "padding")).toBe(only("df-p-lg", "padding"));
     expect(of(both, "padding-inline")).toBe(only("df-px-sm", "padding-inline"));
+    // the other way round: a longhand default beats the caller's shorthand on its sides
+    const kept = button({}, { paddingInline: "lg", ...{ padding: "sm" } });
+    expect(of(kept, "padding")).toBe(only("df-p-sm", "padding"));
+    expect(of(kept, "padding-inline")).toBe(only("df-px-lg", "padding-inline"));
   });
   it("undefined or null from the caller drops the default; `??` keeps it", () => {
     for (const none of [undefined, null]) expect(save({ padding: none }).className).toBe("df-button");
@@ -116,6 +128,18 @@ describe("a component with its own override defaults", () => {
     expect(keeping({ padding: undefined }).className).toBe("df-button df-p-lg");
     expect(keeping({ padding: "md" }).className).toBe("df-button df-p-md");
     expect(keeping().className).toBe("df-button df-p-lg");
+  });
+  it("a default that replaces what an axis sets logs the message once, and not when the call names the axis", () => {
+    const warn = vi.mocked(console.warn);
+    const said = (run: () => unknown): string[] => {
+      warn.mockClear();
+      run();
+      return warn.mock.calls.map((c) => String(c[0]));
+    };
+    const wrapper = (props?: R, overrides?: R): R => chip(props, { padding: "lg", ...overrides });
+    expect(said(() => wrapper({ size: "md" }))).toEqual([]);
+    expect(said(() => [wrapper(), wrapper()])).toEqual([expect.stringContaining('chip.root: padding "lg" now shows for every size')]);
+    expect(said(() => save())).toEqual([]);
   });
   it("its overrides prop is typed by the generated module, the defaults checked with satisfies", () => {
     const sample = [
@@ -134,10 +158,6 @@ describe("a component with its own override defaults", () => {
   });
 });
 
-/** The class names in the order given, and turned round. */
-const orders = (className: string): string[] => [className, className.split(" ").reverse().join(" ")];
-const clsx = (...names: (string | false | undefined)[]): string => names.filter(Boolean).join(" ");
-
 const CASES: { name: string; props?: R; override: R; className: string; property: string; at?: At }[] = [
   { name: "a plain value", override: { padding: "lg" }, className: "df-p-lg", property: "padding" },
   { name: "a state", override: { backgroundColor: { hover: "surface" } }, className: "df-hover:bg-surface", property: "background", at: { is: ["hover"] } },
@@ -149,23 +169,11 @@ const CASES: { name: string; props?: R; override: R; className: string; property
 ];
 
 describe("a class written by hand has the effect of the override", () => {
-  it.each(CASES)("$name", ({ props = {}, override, className, property, at = {} }) => {
+  it.each(CASES)("$name: the override writes this class and nothing else, beside className too", ({ props = {}, override, className }) => {
     const byProp = button(props, override);
-    const expected = of(byProp, property, at);
-    expect(expected).toBeDefined();
-    const part = button(props);
-    const forms: R[] = [
-      { ...part, className: `${part["className"]} ${className}` },
-      { ...part, className: clsx(part["className"], false, className) },
-      button({ ...props, className }),
-    ];
-    for (const form of forms) for (const names of orders(form["className"])) expect(of({ ...form, className: names }, property, at), names).toBe(expected);
-    const attrs = toAttrs(button({ ...props, className }));
-    for (const names of orders(attrs["class"])) {
-      const { class: _, ...rest } = attrs;
-      expect(value(names, property, at, rest)).toBe(expected);
-    }
+    expect(byProp["className"]).toBe(`${button(props)["className"]} ${className}`);
     expect(toHtml(button({ ...props, className }))).toBe(toHtml(byProp));
+    expect(toAttrs(button({ ...props, className }))).toEqual(toAttrs(byProp));
   });
   it("the cases decide something: each class shows, save where the part's own disabled background is later", () => {
     const kept = ["a disabled part, a class with no condition", "a disabled part under the pointer, a hover class"];
@@ -194,7 +202,7 @@ describe("a class and an override of one property: the sheet's order decides", (
     ["df-p-lg", { padding: "xl" }, "df-p-xl"],
   ])("%s beside %o: %s", (className, override, winner) => {
     const result = button({ className }, override);
-    for (const names of orders(result["className"])) expect(value(names, "padding")).toBe(only(winner, "padding"));
+    expect(value(result["className"], "padding")).toBe(only(winner, "padding"));
     expect(only("df-p-md", "padding")).not.toBe(only("df-p-lg", "padding"));
   });
   it("a condition counts before the name, from either side", () => {

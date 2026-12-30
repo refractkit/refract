@@ -368,23 +368,23 @@ An override under a condition replaces the part's values while its condition hol
 
 #### A component with its own defaults
 
-Give your defaults first and the caller's overrides after them:
+Give your defaults first and the caller's overrides after them. Only the part's own props go into the helper; an `onClick` or a `ref` goes on the element:
 
 ```tsx
 import button, { type ButtonOverrides, type ButtonRootProps } from "@refract-theme/components/button";
 
 const defaults = { padding: "lg" } satisfies ButtonOverrides;
 
-export const SaveButton = ({ overrides, ...props }: ButtonRootProps & { overrides?: ButtonOverrides }) => (
-  <button {...button(props, { ...defaults, ...overrides })}>Save</button>
+export const SaveButton = ({ overrides, onClick, ...props }: ButtonRootProps & { overrides?: ButtonOverrides; onClick?: () => void }) => (
+  <button onClick={onClick} {...button(props, { ...defaults, ...overrides })}>Save</button>
 );
 ```
 
 - **A caller's property replaces your default whole.** `{ padding: { md: "md" } }` has no `base`, so `lg` is gone at every width. To keep it, the caller writes `{ padding: { base: "lg", md: "md" } }`.
-- **A longhand adds to it.** With a caller's `paddingInline`, both classes are written, and `paddingInline` sets the inline sides.
-- **`padding: undefined` drops the default too.** To keep it, write `{ ...overrides, padding: overrides?.padding ?? "lg" }`.
-- **A class by hand does what the override does.** `className="acme-p-lg"` shows the same as `{ padding: "lg" }`, with no message. The helper `apply(element, …)` takes an old override off the element, but not a class from `className`.
-- **With both for one property, the sheet's order decides, not the string's:** `className="acme-p-md"` beats `{ padding: "lg" }`, by [the rules below](#where-a-class-sits-in-the-cascade).
+- **A shorthand and a longhand are both written, and the longhand wins its sides,** whoever wrote it. A caller's `paddingInline` beats your `padding`; your `paddingInline` also beats a caller's `padding`. So give a default as the shorthand.
+- **`padding: undefined` drops the default too.** To keep it, write `{ ...overrides, padding: overrides?.padding ?? defaults.padding }`.
+- **Your default can log [the message above](#what-an-override-replaces).** On a button that sets padding by `size`, `{ padding: "lg" }` does. Where you mean it, name the axis in the call: `button({ size: "md", ...props }, …)`.
+- **A class by hand does what the override does,** with no message: `className="acme-p-lg"` shows the same as `{ padding: "lg" }`. Don't use both for one property: the later name in the sheet wins, so `acme-p-md` beats `{ padding: "lg" }`, and `acme-p-lg` loses to `{ padding: "md" }`. A caller changes a default through `overrides`.
 
 ### Where a class sits in the cascade
 
