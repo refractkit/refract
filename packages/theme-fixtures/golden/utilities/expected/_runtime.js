@@ -63,29 +63,38 @@ export const selector = (helper, props) => {
   return result.map((tail) => `.${part.className}${tail}`).join(", ");
 };
 
-/** The utility classes of a part's overrides, in the order written: a value or `{ base, hover, md, ... }`, joined to a class name from its family's table. */
+const own = (map, key) => (Object.hasOwn(map, key) ? map[key] : undefined);
+/** The utility classes of a part's overrides, in the order written: a value, or `{ base, hover, md, ... }`. */
 const overrideClasses = (label, utilities, overrides) => {
   const out = [];
   for (const [property, given] of Object.entries(overrides ?? {})) {
     if (property === "instance" || given == null) continue;
     const family = utilities.find((u) => Object.hasOwn(u.properties, property));
     if (!family) {
-      try { if (process.env.NODE_ENV !== "production") warn(`${label}: no class sets "${property}"; list its family in the theme's utilities`); } catch {}
+      try {
+        if (process.env.NODE_ENV !== "production") {
+          const families = {"colors":"accentColor backgroundColor borderColor caretColor color fill outlineColor stroke textDecorationColor","layout":"alignItems alignSelf aspectRatio bottom display flex flexDirection flexGrow flexShrink flexWrap inset insetBlock insetInline insetInlineEnd insetInlineStart justifyContent left objectFit overflow overflowX overflowY position right top visibility zIndex","motion":"animation transition transitionDelay transitionDuration transitionTimingFunction","filters":"backdropFilter filter","borders":"borderBlockWidth borderBottomWidth borderInlineWidth borderLeftWidth borderRightWidth borderStyle borderTopWidth borderWidth outlineOffset outlineStyle outlineWidth","radii":"borderBottomLeftRadius borderBottomRightRadius borderRadius borderTopLeftRadius borderTopRightRadius","shadows":"boxShadow filter textShadow","spacing":"columnGap gap margin marginBlock marginBottom marginInline marginInlineEnd marginInlineStart marginLeft marginRight marginTop padding paddingBlock paddingBottom paddingInline paddingInlineEnd paddingInlineStart paddingLeft paddingRight paddingTop rowGap","interaction":"cursor pointerEvents userSelect","typography":"fontFamily fontSize fontStyle fontWeight letterSpacing lineHeight textAlign textDecorationLine textTransform whiteSpace","sizing":"height maxHeight maxWidth minHeight minWidth width","opacity":"opacity"};
+          const found = Object.keys(families).filter((name) => families[name].split(" ").includes(property));
+          warn(`${label}: no class sets "${property}"; ${found.length ? `list "${found.join('" or "')}" in the theme's utilities, with this property` : "no utility family has it"}`);
+        }
+      } catch {}
       continue;
     }
-    const { prefix, properties, conditions, exceptions } = family;
-    for (const [when, value] of Object.entries(typeof given === "object" ? given : { base: given })) {
+    const { prefix, properties, exceptions } = family;
+    for (const [when, value] of Object.entries(typeof given === "object" && !Array.isArray(given) ? given : { base: given })) {
       if (value == null) continue;
       try {
         if (process.env.NODE_ENV !== "production") {
           const sets = family.values.filter((set) => set.properties.includes(property));
-          const held = sets.filter((set) => set.values.includes(String(value)));
-          if (!held.length) warn(`${label}: "${value}" is not a value of ${property} (${sets.flatMap((set) => set.values).join(", ")})`);
-          else if (when !== "base" && !held.some((set) => set.conditions.includes(when))) warn(`${label}: "${when}" is not a condition of ${property} (${["base", ...held.flatMap((set) => set.conditions)].join(", ")})`);
+          const held = sets.filter((set) => typeof value !== "object" && set.values.includes(String(value)));
+          const [got, known] = held.length ? [when, ["base", ...held.flatMap((set) => set.conditions)]] : [value, sets.flatMap((set) => set.values)];
+          const near = String(got).replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`).replaceAll(".", "-");
+          if (!known.includes(String(got)) || typeof got === "object") warn(`${label}: ${property} takes no ${JSON.stringify(got)}; write ${known.includes(near) ? `"${near}"` : `one of ${known.join(", ")}`}`);
         }
       } catch {}
+      if (!/^(string|number)$/.test(typeof value) || !/^\S+$/.test(value) || /\s/.test(when)) continue; // no class name
       const [, sign, name] = /(-?)(.*)/.exec(value);
-      out.push(prefix + (when === "base" ? "" : `${conditions[when] ?? when}:`) + (exceptions[`${property} ${value}`] ?? sign + [properties[property], exceptions[name] ?? name].filter(Boolean).join("-")));
+      out.push(prefix + (when === "base" ? "" : `${own(exceptions, `${when}:`) ?? when}:`) + (own(exceptions, `${property} ${value}`) ?? sign + [properties[property], own(exceptions, name) ?? name.replaceAll(".", "-")].filter(Boolean).join("-")));
     }
   }
   return out;
@@ -116,7 +125,7 @@ export const makePart = ({ component, part, anchor, className, axes, modes, attr
     if (instance) out.className += ` ${typeof instance === "string" ? instance : instance.className}`;
     const classes = overrideClasses(`${component}.${part}`, utilities, overrides);
     for (const name of classes) out.className += ` ${name}`;
-    Object.defineProperty(out, OVERRIDES, { value: classes });
+    Object.defineProperty(out, OVERRIDES, { value: [anchor, classes] });
     Object.defineProperty(out, ATTRIBUTES, { value: attributes });
     return out;
   };
@@ -148,12 +157,18 @@ const escape = (text) => String(text).replace(/&/g, "&amp;").replace(/"/g, "&quo
 export const toHtml = (result) => Object.entries(toAttrs(result)).map(([name, value]) => (value === "" ? name : `${name}="${escape(value)}"`)).join(" ");
 
 const applied = /*#__PURE__*/ new WeakMap();
-/** Add the classes, set the attributes, remove the part's attributes that are off and the override classes an earlier call added; other classes stay. */
+/** Add the classes, set the attributes, remove the part's attributes that are off and the override classes an earlier call of the same part added; other classes stay. */
 export const apply = (element, result) => {
   const { class: classes, ...attributes } = toAttrs(result);
   if (result[OVERRIDES]) {
-    for (const name of applied.get(element) ?? []) element.classList.remove(name);
-    applied.set(element, result[OVERRIDES]);
+    const [part, names] = result[OVERRIDES];
+    const parts = applied.get(element) ?? new Map(); // part -> the override classes that apply added
+    applied.set(element, parts);
+    const before = parts.get(part) ?? [];
+    parts.delete(part);
+    const others = [...parts.values()].flat();
+    for (const name of before) if (!others.includes(name)) element.classList.remove(name);
+    parts.set(part, names.filter((name) => others.includes(name) || !element.classList.contains(name)));
   }
   for (const name of (classes ?? "").split(/\s+/).filter(Boolean)) element.classList.add(name);
   for (const name of result[ATTRIBUTES] ?? []) if (!(name in attributes)) element.removeAttribute(name);

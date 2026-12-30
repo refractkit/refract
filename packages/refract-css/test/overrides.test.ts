@@ -10,7 +10,7 @@ import { golden, validateSchema as validate } from "@theme-registry/theme-fixtur
 import { css } from "../src/index.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-type Family = { properties: Record<string, string>; conditions: Record<string, string>; exceptions: Record<string, string>; values: { properties: string[]; values: string[]; conditions: string[] }[] };
+type Family = { properties: Record<string, string>; exceptions: Record<string, string>; values: { properties: string[]; values: string[]; conditions: string[] }[] };
 
 const dirs: string[] = [];
 const warnings: string[] = [];
@@ -40,6 +40,13 @@ const made = async (theme: R, config: R = {}) => {
   const classes = r.model!.rules.filter((x) => x.owner.kind === "utility").map((x) => x.owner.name!);
   return { r, files, dir, rt, button, manifest, data: rt["createHelpers"](manifest).components.button as R, classes };
 };
+/** Every class the sheet has a rule for, read from its text. */
+const inSheet = (files: Record<string, string>): Set<string> => new Set([...files["theme.css"]!.matchAll(/\.((?:\\.|[\w-])+)/g)].map((m) => m[1]!.replace(/\\(.)/g, "$1")));
+/** An element that `apply` can write on, holding the class `mine`. */
+const element = (...held: string[]) => {
+  const classes = new Set(["mine", ...held]);
+  return { classes, classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c), contains: (c: string) => classes.has(c) }, setAttribute: () => undefined, removeAttribute: () => undefined };
+};
 /** Every override the manifest lists, as `[overrides, property]`. */
 const every = (manifest: R): R[] =>
   Object.values(manifest["utilities"] as Record<string, Family>).flatMap((f) => f.values.flatMap((s) => s.properties.flatMap((p) => s.values.flatMap((v) => [{ [p]: v }, ...s.conditions.map((c) => ({ [p]: { [c]: v } }))]))));
@@ -54,17 +61,17 @@ const worked = async (): Promise<R> => ((await import(pathToFileURL(golden("util
 
 describe("an override is a utility class after the part's own", () => {
   it("the classes in the order written, a rule for each, from the module and from the manifest alike", async () => {
-    const { button, data, classes } = await made(THEME);
+    const { button, data, files } = await made(THEME);
     const overrides = { padding: "lg", color: { base: "ink", hover: "brand-600" } };
     for (const b of [button, data]) {
       expect(b({ kind: "soft" }, overrides)).toEqual({ className: "df-button df-p-lg df-text-ink df-hover:text-brand-600", "data-df-button-kind": "soft" });
       expect(b.root({ className: "wide" }, overrides).className).toBe("df-button wide df-p-lg df-text-ink df-hover:text-brand-600");
     }
-    for (const c of ["df-p-lg", "df-text-ink", "df-hover:text-brand-600"]) expect(classes).toContain(c);
+    for (const c of ["df-p-lg", "df-text-ink", "df-hover:text-brand-600"]) expect(inSheet(files)).toContain(c);
   });
-  it("keywords, negatives, full paths, numbers, a state by its name, any other prefix as the class has it, null and undefined left out", async () => {
+  it("keywords, negatives, full paths, numbers, a condition as the class has it, null and undefined left out", async () => {
     const { button } = await made(THEME);
-    expect(classOf(button, { width: "full", marginTop: "-md", height: { base: "lg", md: "layout.spacing.md" }, color: { focusVisible: "ink" } })).toBe("df-w-full df--mt-md df-h-lg df-md:h-layout-spacing-md df-focus-visible:text-ink");
+    expect(classOf(button, { width: "full", marginTop: "-md", height: { base: "lg", md: "layout.spacing.md" }, color: { "focus-visible": "ink" } })).toBe("df-w-full df--mt-md df-h-lg df-md:h-layout-spacing-md df-focus-visible:text-ink");
     expect(classOf(button, { padding: undefined, gap: null, color: { base: undefined, hover: "ink" } })).toBe("df-hover:text-ink");
     const steps = await made({ layout: { spacing: { 2: 8, 4: 16 } }, utilities: { spacing: true } });
     expect(classOf(steps.button, { padding: 2, margin: -4 })).toBe("df-p-2 df--m-4");
@@ -80,7 +87,11 @@ describe("an override is a utility class after the part's own", () => {
     const { manifest, button, classes, files } = await made({ effects, utilities: { shadows: { states: ["hover"] }, filters: { states: ["active"] } } });
     expect(classOf(button, { filter: { hover: "effects.shadow.md", active: "effects.blur.md" }, backdropFilter: "md" })).toBe("df-hover:drop-shadow-md df-active:blur-md df-backdrop-blur-md");
     expect(new Set(every(manifest).map((o) => classOf(button, o)))).toEqual(new Set(classes));
-    expect(files["utilities/shadows.d.ts"]).toMatch(/filter\?: Override<\w+, ShadowsCondition> \| Override<\w+, ShadowsCondition2> \| undefined;/);
+    expect(files["utilities/shadows.d.ts"]).toMatch(/filter\?: Override<ShadowsValue\d?, ShadowsCondition> \| Override<ShadowsValue\d?, ShadowsCondition2> \| undefined;/);
+    // the same family files whatever order the theme lists them in
+    const turned = await made({ effects, utilities: { filters: { states: ["active"] }, shadows: { states: ["hover"] } } });
+    for (const f of Object.keys(files).filter((x) => /\.(?:js|d\.ts)$/.test(x))) expect(turned.files[f], f).toBe(files[f]);
+    expect(turned.manifest["utilities"]).toEqual(manifest["utilities"]);
     const bare = await made(THEME, { prefix: "" });
     for (const b of [bare.button, bare.data]) expect(b({}, { padding: "lg", color: { hover: "ink" } }).className).toBe("button p-lg hover:text-ink");
   });
@@ -89,49 +100,116 @@ describe("an override is a utility class after the part's own", () => {
     expect(classOf(button, { padding: { base: "md", "size=base": "md", wide: "md" } })).toBe("df-p-md df-base:p-md df-wide:p-md");
     expect(new Set(every(manifest).map((o) => classOf(button, o)))).toEqual(new Set(classes));
   });
+  it("so are a breakpoint and a state called base, with at and state", async () => {
+    const at = await made({ breakpoints: { base: 480, md: 768 }, layout: { spacing: { md: 16 } }, utilities: { spacing: { at: ["base", "md"] } } });
+    const state = await made({ states: { base: { members: [{ data: "base" }] } }, layout: { spacing: { md: 16 } }, utilities: { spacing: { states: ["base"] } } });
+    expect(classOf(at.button, { padding: { base: "md", "at=base": "md", md: "md" } })).toBe("df-p-md df-base:p-md df-md:p-md");
+    expect(classOf(state.button, { padding: { "state=base": "md" } })).toBe("df-base:p-md");
+    for (const { button, data, manifest, classes } of [at, state]) for (const b of [button, data]) expect(new Set(every(manifest).map((o) => classOf(b, o)))).toEqual(new Set(classes));
+  });
   it("toAttrs, toHtml and apply take them; a later apply takes away the override classes of the one before, and no other class", async () => {
     const { button, rt } = await made(THEME);
     const lg = button({}, { padding: "lg", color: { hover: "ink" } });
     expect(rt["toAttrs"](lg)).toEqual({ class: "df-button df-p-lg df-hover:text-ink" });
     expect(rt["toHtml"](lg)).toBe('class="df-button df-p-lg df-hover:text-ink"');
-    const classes = new Set(["mine"]);
-    const element = { classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c) }, setAttribute: () => undefined, removeAttribute: () => undefined };
-    rt["apply"](element, lg);
+    const el = element();
+    const { classes } = el;
+    rt["apply"](el, lg);
     expect([...classes]).toEqual(["mine", "df-button", "df-p-lg", "df-hover:text-ink"]);
-    rt["apply"](element, { "data-df-theme": "dark" }); // a scope says nothing about overrides
+    rt["apply"](el, { "data-df-theme": "dark" }); // a scope says nothing about overrides
     expect(classes.has("df-p-lg")).toBe(true);
-    rt["apply"](element, button({}, { padding: "md" }));
+    rt["apply"](el, button({}, { padding: "md" }));
     expect([...classes]).toEqual(["mine", "df-button", "df-p-md"]);
-    rt["apply"](element, button());
+    rt["apply"](el, button());
     expect([...classes]).toEqual(["mine", "df-button"]);
   });
-  it("warns in development on an unlisted property, a value and a condition, the same from both routes; quiet in production, with the same classes", async () => {
+  it("apply keeps the overrides of two parts on one element apart, and leaves a class the element had", async () => {
+    const { button, rt, dir } = await made({ ...THEME, components: { button: { css: { padding: 8 } }, card: { css: { padding: 8 } } } });
+    const card = ((await import(pathToFileURL(join(dir, "components", "card.js")).href)) as R)["default"];
+    const el = element("df-gap-md");
+    const has = (): string[] => [...el.classes].filter((c) => !/^(?:mine|df-button|df-card)$/.test(c)).sort();
+    const apply = (x: unknown): void => rt["apply"](el, x);
+    apply(button({}, { padding: "lg", gap: "md" }));
+    apply(card({}, { color: "ink", padding: "lg" }));
+    expect(has()).toEqual(["df-gap-md", "df-p-lg", "df-text-ink"]);
+    apply(button({}, { padding: "md" })); // the card still asks for p-lg
+    expect(has()).toEqual(["df-gap-md", "df-p-lg", "df-p-md", "df-text-ink"]);
+    apply(card());
+    expect(has()).toEqual(["df-gap-md", "df-p-md"]);
+    apply(button({}, { padding: "md" }));
+    apply(button());
+    expect(has()).toEqual(["df-gap-md"]);
+  });
+  it("warns in development with the right spelling or the values, the same from both routes; the class is written all the same", async () => {
     const { button, data } = await made(THEME);
     spy();
-    const calls = [{ borderRadius: "md" }, { padding: "huge" }, { padding: { hover: "lg" } }, { instance: "x" }];
+    const calls: [R, string, string][] = [
+      [{ borderRadius: "md" }, "", 'no class sets "borderRadius"; list "radii" in the theme\'s utilities, with this property'],
+      [{ filter: "md" }, "", 'no class sets "filter"; list "filters" or "shadows" in the theme\'s utilities, with this property'],
+      [{ shade: "md" }, "", 'no class sets "shade"; no utility family has it'],
+      [{ padding: "huge" }, " df-p-huge", 'padding takes no "huge"; write one of md, lg'],
+      [{ color: "brand.600" }, " df-text-brand-600", 'color takes no "brand.600"; write "brand-600"'],
+      [{ color: { focusVisible: "ink" } }, " df-focusVisible:text-ink", 'color takes no "focusVisible"; write "focus-visible"'],
+      [{ padding: { hover: "lg" } }, " df-hover:p-lg", 'padding takes no "hover"; write one of base'],
+      [{ padding: "constructor" }, " df-p-constructor", 'padding takes no "constructor"; write one of md, lg'],
+      [{ padding: { constructor: "lg" } }, " df-constructor:p-lg", 'padding takes no "constructor"; write one of base'],
+    ];
+    for (const b of [button, data])
+      for (const [o, classes, warning] of calls) {
+        expect(b({}, o).className).toBe(`df-button${classes}`);
+        expect(warnings.splice(0)).toEqual([`[refract] button.root: ${warning}`]);
+      }
+    expect(button({}, { instance: "x" }).className).toBe("df-button x");
+    expect(warnings).toEqual([]);
+  });
+  it("what is no class name writes nothing, with a warning: an empty string, whitespace, an array, a boolean, an object", async () => {
+    const { button, data } = await made(THEME);
+    spy();
     for (const b of [button, data]) {
-      expect(calls.map((o) => b({}, o).className)).toEqual(["df-button", "df-button df-p-huge", "df-button df-hover:p-lg", "df-button x"]);
-      expect(warnings.splice(0)).toEqual([
-        '[refract] button.root: no class sets "borderRadius"; list its family in the theme\'s utilities',
-        '[refract] button.root: "huge" is not a value of padding (md, lg)',
-        '[refract] button.root: "hover" is not a condition of padding (base)',
-      ]);
+      for (const [value, said] of [["", '""'], ["lg md", '"lg md"'], [["md"], '["md"]'], [["md", "lg"], '["md","lg"]'], [true, "true"], [false, "false"], [{ base: { x: 1 } }, '{"x":1}']] as const) {
+        expect(b({}, { padding: value }).className, said).toBe("df-button");
+        expect(warnings.splice(0)).toEqual([`[refract] button.root: padding takes no ${said}; write ${said === '["md"]' ? '"md"' : "one of md, lg"}`]);
+      }
+      expect(b({}, { padding: { "hover x": "lg" } }).className).toBe("df-button");
+      expect(warnings.splice(0)).toHaveLength(1);
     }
+  });
+  it("in production the family modules hold no values, and the classes are the same, with no warning", async () => {
     vi.stubEnv("NODE_ENV", "production");
-    expect(button({}, calls[1]!).className).toBe("df-button df-p-huge");
+    const { button, dir, manifest } = await made(await worked()); // new files, so the modules are evaluated in production
+    spy();
+    for (const f of Object.keys(manifest["utilities"])) expect(((await import(pathToFileURL(join(dir, "utilities", `${f}.js`)).href)) as R)["default"].values, f).toBeUndefined();
+    const all = every(manifest).map((o) => classOf(button, o));
+    expect(button({}, { padding: "huge", zIndex: 1, marginTop: ["md"] }).className).toBe("df-button df-p-huge");
+    expect(warnings).toEqual([]);
+    vi.stubEnv("NODE_ENV", "development");
+    const dev = await made(await worked());
+    expect(all).toEqual(every(dev.manifest).map((o) => classOf(dev.button, o)));
+  });
+  it("createHelpers of a theme with no utilities says, in development, that it reads none", async () => {
+    const none = await made({ colors: { ink: "#000000" } });
+    const { manifest } = await made(THEME);
+    spy();
+    expect(none.rt["createHelpers"](manifest).components.button({}, { padding: "lg" }).className).toBe("df-button");
+    expect(warnings.splice(0)).toEqual(["[refract] createHelpers: this theme's helpers take no overrides, and the manifest lists utilities; import createHelpers from a theme that lists utilities"]);
+    none.rt["createHelpers"](none.manifest);
+    vi.stubEnv("NODE_ENV", "production");
+    none.rt["createHelpers"](manifest);
     expect(warnings).toEqual([]);
   });
 });
 
 describe("every class is one override, and every override a class", () => {
   it("the utilities golden: all of them, a group- prefix, modes, containers and directions included", async () => {
-    const { button, data, manifest, classes } = await made(await worked());
+    const { button, data, manifest, classes, files } = await made(await worked());
     spy();
     const all = every(manifest).map((o) => classOf(button, o));
     expect(all).toEqual(every(manifest).map((o) => classOf(data, o)));
     expect(warnings).toEqual([]);
     expect(new Set(all).size).toBe(all.length);
     expect(all.sort()).toEqual([...classes].sort());
+    const sheet = inSheet(files);
+    expect(all.filter((c) => !sheet.has(c))).toEqual([]);
     for (const c of ["df-group-hover:bg-ink", "df-size=md:bg-ink", "df-@card/md:p-md", "df-rtl:-mt-lg"]) expect(all).toContain(c);
   });
   it("the runtime, the family modules and their types are the golden's", async () => {
@@ -151,6 +229,10 @@ describe("every class is one override, and every override a class", () => {
       ["name.clash", "utilities.borders", 'the override borderStyle: "dashed" would be both df-border-dashed and df-border-style-dashed'],
       ["name.clash", "utilities.borders", 'the override outlineStyle: "dashed" would be both df-outline-dashed and df-outline-style-dashed'],
     ]);
+    // one class for both: the names' own clash, said once
+    const one = (await run({ layout: { sizes: { screen: "50vh" } }, utilities: { sizing: true } })).messages.filter((m) => m.level === "error");
+    expect(one.length).toBeGreaterThan(0);
+    for (const m of one) expect(m.problem).not.toContain("the override");
     const { button } = await made(theme("dashed"));
     expect(classOf(button, { borderStyle: "dashed", outlineStyle: "none" })).toBe("df-border-style-dashed df-outline-none");
   });
@@ -163,6 +245,7 @@ describe("a theme without utilities", () => {
     expect(Object.keys(files).filter((f) => f.startsWith("utilities/"))).toEqual([]);
     expect(manifest["utilities"]).toEqual({});
     for (const f of ["components/button.js", "components/button.d.ts", "_runtime.d.ts"]) expect(files[f]).not.toMatch(/Utilities|utilities:/);
+    expect(files["components/button.d.ts"]).toContain("/** Beside `instance`, the CSS properties of the families that the theme's `utilities` key lists. */");
   });
 });
 
@@ -175,10 +258,12 @@ describe("the types", () => {
   it("what the theme lists passes; an unlisted family, an unknown token and an unlisted condition say what is wrong", async () => {
     const { dir } = await made({ ...THEME, layout: { ...THEME["layout"], spacing: { md: 16, lg: 24, 2: 8 } } });
     const head = 'import button from "./components/button.js";\n';
-    expect(problems(dir, `${head}button({ kind: "soft" }, { padding: "lg", gap: 2, margin: { base: "-md" }, width: "full", height: { md: "layout.spacing.lg" }, color: { base: "ink", hover: "brand-600", focusVisible: undefined } });\nbutton.root(null, {});`)).toEqual([]);
+    expect(problems(dir, `${head}button({ kind: "soft" }, { padding: "lg", gap: 2, margin: { base: "-md" }, width: "full", height: { md: "layout.spacing.lg" }, color: { base: "ink", hover: "brand-600", "focus-visible": undefined } });\nbutton.root(null, {});`)).toEqual([]);
     expect(problems(dir, `${head}button({}, { borderRadius: "md" });`)).toEqual(["Object literal may only specify known properties, and 'borderRadius' does not exist in type 'ButtonOverrides'."]);
     expect(problems(dir, `${head}button({}, { padding: "huge" });`)).toEqual([`Type '"huge"' is not assignable to type 'Override<SpacingValue, never> | undefined'.`]);
     expect(problems(dir, `${head}button({}, { color: "brand-60" });`)).toEqual([`Type '"brand-60"' is not assignable to type 'Override<ColorsValue, ColorsCondition> | undefined'. Did you mean '"brand-600"'?`]);
+    expect(problems(dir, `${head}button({}, { color: "brand.600" });`)[0]).toContain(`Did you mean '"brand-600"'?`);
+    expect(problems(dir, `${head}button({}, { color: { focusVisible: "ink" } });`)[0]).toContain("Did you mean to write 'focus-visible'?");
     expect(problems(dir, `${head}button({}, { color: { active: "ink" } });`)).toEqual([expect.stringMatching(/^Object literal may only specify known properties, and 'active' does not exist in type '\{ readonly base\?: ColorsValue \| undefined; readonly hover\?/)]);
   });
   it("the values are offered: completion in an override lists the tokens, in a map the conditions", async () => {
@@ -195,6 +280,6 @@ describe("the types", () => {
       return (ts.createLanguageService(host).getCompletionsAtPosition(file, text.indexOf("\n") + 1 + code.indexOf("|"), {})?.entries ?? []).map((e) => e.name);
     };
     expect(offered('button({}, { padding: "|" });')).toEqual(["md", "lg"]);
-    expect(offered("button({}, { color: { | } });")).toEqual(["base", "focusVisible", "hover"]);
+    expect(offered("button({}, { color: { | } });")).toEqual(['"focus-visible"', "base", "hover"]);
   });
 });

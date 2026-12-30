@@ -1,10 +1,8 @@
 import type { Override } from "../_runtime.js";
 
 export type OpacityCondition = "reduced-motion";
-/** What `opacity` takes. */
 export type OpacityValue = "faint";
 
-/** The opacity utilities as a part helper's overrides. */
 export interface OpacityOverrides {
   opacity?: Override<OpacityValue, OpacityCondition> | undefined;
 }

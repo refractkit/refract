@@ -145,8 +145,9 @@ In development an unknown part or value warns and in production it is ignored. E
 
 <a id="rule-apply"></a>
 `apply(element, result)` adds the classes and sets or removes the listed attributes on an element, leaving its other
-classes alone. A second call with other overrides also removes the override classes that the call before added, so `{ padding: "lg" }` then
-`{ padding: "sm" }` leaves one of them. It knows only what `apply` added on this page: a class from server markup, or one from `className`, stays.
+classes alone. A second call of the same part with other overrides also removes the override classes that its call before added, so `{ padding: "lg" }` then
+`{ padding: "sm" }` leaves one of them. The overrides of another part on that element stay, and so does a class the element had before `apply` (from server markup, say).
+Pass the helper's result itself: a copy (`{ ...result }`) no longer says which of its classes are overrides, so none is removed.
 
 ```ts
 import button from "@refract-theme/components/button";
@@ -171,7 +172,7 @@ class="acme-button" data-acme-button-kind="soft"
 bundle and micro-frontends. It returns `{ components, scope, portalHost, portalProps, lookup, selector, toAttrs, toHtml,
 apply }`; each component is callable as its root and carries its parts and the `$` data. The parts and props are not
 typed, because the data is read at run time. Overrides work as in the modules when the theme that `createHelpers` is imported from lists
-`utilities` too; without them its runtime has no code for them.
+`utilities` too; without them its runtime has no code for them, and it warns in development when the manifest lists some.
 
 ```ts
 import { createHelpers } from "@refract-theme";

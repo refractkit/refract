@@ -140,6 +140,7 @@ export const createHelpers = (manifest) => {
     try { if (process.env.NODE_ENV !== "production") got = `, got ${manifest === null ? "null" : typeof manifest === "object" ? `manifest: ${manifest.manifest}` : typeof manifest}`; } catch {}
     throw new TypeError(`createHelpers needs the data of manifest.json (manifest: 1)${got}`);
   }
+  try { if (process.env.NODE_ENV !== "production") { if (Object.keys(manifest.utilities ?? {}).length) warn("createHelpers: this theme's helpers take no overrides, and the manifest lists utilities; import createHelpers from a theme that lists utilities"); } } catch {}
   const registry = {};
   for (const [name, mode] of Object.entries(manifest.modes ?? {})) registry[camel(name)] = { attribute: mode.attribute, values: mode.values, default: mode.default };
   const scopes = {};

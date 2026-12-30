@@ -1,4 +1,4 @@
-// what each property takes, and under which conditions: the overrides' warnings read it, so filled in development only
+// what each property takes: the overrides' warnings read it, so filled in development only
 const values = /*#__PURE__*/ (() => {
   try {
     if (process.env.NODE_ENV !== "production") return [
@@ -11,7 +11,6 @@ const values = /*#__PURE__*/ (() => {
 export default {
   prefix: "df-",
   properties: { marginTop: "mt", padding: "p", paddingInline: "px" },
-  conditions: {},
   exceptions: {},
   values,
 };

@@ -321,23 +321,24 @@ export const Save = () => (
 {"className":"acme-button acme-p-lg acme-text-ink acme-hover:text-brand-600","data-acme-button-kind":"soft"}
 ```
 
-Each property adds its class after the part's own, in the order you write them; which one wins is [the cascade's](#where-a-class-sits-in-the-cascade) to decide, not the order. The editor offers the values, and one the theme has no class for is a type error, as is a property of a family that `utilities` does not list. In development the helper also warns.
+Each property adds its class after the part's own, in the order you write them; which one wins is [the cascade's](#where-a-class-sits-in-the-cascade) to decide, not the order. The editor offers the values, and one the theme has no class for is a type error, as is a property of a family that `utilities` does not list. In development the helper also warns, with the right spelling or the values, and names the family to list. A value that can be no class name (an empty string, one with a space, a boolean, an array) writes nothing.
 
-A value is what the class has after its property:
+One rule spells values and conditions: **write what stands in the class**, the condition before its colon and the value after the property.
 
-| You write | The class | What it is |
-| --- | --- | --- |
-| `padding: "lg"`, `color: "brand-600"` | `p-lg`, `text-brand-600` | a token of the domain the property reads first, its path joined by `-` |
-| `width: "full"`, `alignItems: "center"`, `display: "hidden"` | `w-full`, `items-center`, `hidden` | a keyword, without the start that the property's keywords share |
-| `marginTop: "-md"` | `-mt-md` | a negative, where the property takes one |
-| `width: "layout.spacing.md"`, `padding: "layout.spacing"` | `w-layout-spacing-md`, `p` | any other token, or the domain's own root token, by its full path |
-| `padding: { base: "md", md: "lg" }` | `p-md md:p-lg` | a map of conditions: `base` for none, and each prefix the family lists |
+| You write | The class |
+| --- | --- |
+| `padding: "lg"` | `p-lg` |
+| `marginTop: "-md"` | `-mt-md` |
+| `color: { base: "ink", "focus-visible": "brand-600" }` | `text-ink focus-visible:text-brand-600` |
+| `width: { base: "full", "@card/md": "layout.spacing.md" }` | `w-full @card/md:w-layout-spacing-md` |
 
-- **Conditions:** a state is written as in the theme (`focusVisible`), every other prefix as in the class, without its colon (`md`, `dark`, `group-hover`, `"@card/md"`). A mode value named `base` is written with its mode: `"size=base"`.
+- **`base` is no condition.** A mode value, a breakpoint or a state that is itself named `base` says what it is: `"size=base"`, `"at=base"`, `"state=base"`.
+- **A full path, with its dots,** is for a token outside the domain that the property reads first (`width` reads `layout.sizes`), and for that domain's own root token (`padding: "layout.spacing"` is `p`). A token inside the domain has the one spelling above: `"brand.600"` is refused, and the message says `"brand-600"`.
+- **A keyword that is a whole class** drops the start that the property's keywords share: `alignItems: "center"` is `items-center`, `display: "hidden"` is `hidden`.
 - **`filter` takes a full path** (`"effects.blur.md"`, `"effects.shadow.md"`), because `blur-` and `drop-shadow-` both set it.
 - **One property each:** a class that sets two (`size-md`, `rounded-t-md`) has no override. Write both properties: `{ width: "md", height: "md" }`.
 - **One value, one class:** a token named like a keyword of its property with another value (`borders.style.dashed` that is `solid`) is the error `name.clash`.
-- **What it costs:** a bundle gets the join and a small table per listed family, once for all components. For the starter theme that is about 0.5 kB gzipped with `utilities: true`, and about 1.3 kB with every family. A theme without `utilities` gets none of it.
+- **What it costs:** every component module imports the table of each family the theme lists, whether you override or not, and a bundle holds each table once. For the starter theme that is about 0.5 kB gzipped with `utilities: true`, and about 1.3 kB with every family, so list only the families you use. A theme without `utilities` gets none of it.
 - **The classes must be printed.** The types follow the theme's `utilities`; a CSS instance with `skip: ["utilities"]` prints no rule for them.
 - **styled-components:** the generated components will take no such argument; pass the classes, or extend the component.
 

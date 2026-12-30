@@ -145,9 +145,9 @@ stylesheet your page loads when it uses it.
 
 <a id="rule-manifest-utilities"></a>
 `utilities.<family>`: what names the [utility classes](../theme/utilities.md#override-one-part-from-markup) of a family, for `createHelpers` and your own tools; `{}` when the theme lists none.
-`values` says which `values` and `conditions` each group of `properties` takes. The class of one is `<prefix>-`, the condition's entry in `conditions` and a `:` when it has one, then the property's entry in
-`properties`, `-` and the value (`padding` and `lg` under `md` are `acme-md:p-lg`; an empty entry leaves out its `-` too, and a negative's `-` comes first: `acme--m-lg`).
-`exceptions` holds what that rule gets wrong: a value to what stands for it (`"layout.spacing.md": "layout-spacing-md"`), or `"<property> <value>"` to the whole class.
+`values` says which `values` and `conditions` each group of `properties` takes. The class of one is `<prefix>-`, the condition and a `:` when it has one, then the property's entry in
+`properties`, `-` and the value with its dots as `-` (`padding` and `lg` under `md` are `acme-md:p-lg`; an empty entry leaves out its `-` too, and a negative's `-` comes first: `acme--m-lg`).
+`exceptions` holds what that rule gets wrong: a value to what stands for it (`"layout.spacing": ""`), `"<property> <value>"` to the whole class, or `"<condition>:"` to its prefix (`"size=base:": "base"`).
 Classes that set two properties (`size-md`, `rounded-t-md`) are not listed.
 
 <a id="rule-manifest-structures"></a>

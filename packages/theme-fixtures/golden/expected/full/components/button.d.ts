@@ -9,8 +9,8 @@ export interface ButtonRootProps extends PartProps {
 }
 /** A class an instance part returned for this child (none exists in this theme; the type is the contract). */
 export type ButtonInstanceClass = string & { readonly __instanceOf: "button" };
+/** Beside `instance`, the CSS properties of the families that the theme's `utilities` key lists. */
 export interface ButtonOverrides {
-  // The utility families the theme lists would be keys here (none in this theme), so only `instance` exists.
   instance?: ButtonInstanceClass | undefined;
 }
 

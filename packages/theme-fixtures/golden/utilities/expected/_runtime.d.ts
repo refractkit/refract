@@ -1,10 +1,10 @@
 // The types the component modules share, printed once beside `_runtime.js`.
-import type { ColorsOverrides } from "./utilities/colors.js";
 import type { SpacingOverrides } from "./utilities/spacing.js";
-import type { TypographyOverrides } from "./utilities/typography.js";
+import type { ColorsOverrides } from "./utilities/colors.js";
 import type { RadiiOverrides } from "./utilities/radii.js";
-import type { LayoutOverrides } from "./utilities/layout.js";
+import type { TypographyOverrides } from "./utilities/typography.js";
 import type { OpacityOverrides } from "./utilities/opacity.js";
+import type { LayoutOverrides } from "./utilities/layout.js";
 export type SizeMode = "sm" | "md";
 export type ThemeMode = "light" | "dark";
 
@@ -23,7 +23,7 @@ export type Responsive<Value, Breakpoint extends string> = Value | { readonly [A
 /** An override: a value, or a map of conditions with `base` for none (`{ base: "ink", hover: "brand" }`). */
 export type Override<Value, Condition extends string> = Value | { readonly [When in "base" | Condition]?: Value | undefined };
 /** Every property a part's overrides take: the utility families the theme lists. */
-export interface Utilities extends ColorsOverrides, SpacingOverrides, TypographyOverrides, RadiiOverrides, LayoutOverrides, OpacityOverrides {}
+export interface Utilities extends SpacingOverrides, ColorsOverrides, RadiiOverrides, TypographyOverrides, OpacityOverrides, LayoutOverrides {}
 export type PartResult = { className: string } & { readonly [attribute: `data-${string}`]: string };
 export interface PartHelper<Props, Overrides> {
   (props?: Props | null, overrides?: Overrides): PartResult;
@@ -50,7 +50,7 @@ export interface Trigger {
 export interface Host extends Trigger {
   closest(selector: string): Host | null;
   getAttribute(name: string): string | null;
-  readonly classList: { add(...names: string[]): void; remove(...names: string[]): void };
+  readonly classList: { add(...names: string[]): void };
   setAttribute(name: string, value: string): void;
   removeAttribute(name: string): void;
 }

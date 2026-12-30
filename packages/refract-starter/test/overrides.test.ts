@@ -32,12 +32,13 @@ describe("the starter's utility classes as overrides", () => {
     const rules = r.model!.rules.filter((x) => x.owner.kind === "utility");
     expect(rules, label).toHaveLength(count);
     expect(warn).not.toHaveBeenCalled();
-    const classes = new Set(rules.map((x) => x.owner.name!));
+    // each has a rule in the sheet's text
+    const sheet = (r.outputs["css"] as Record<string, string>)["theme.css"]!;
+    const classes = new Set([...sheet.matchAll(/\.((?:\\.|[\w-])+)/g)].map((m) => m[1]!.replace(/\\(.)/g, "$1")));
     expect([...reached].filter((c) => !classes.has(c))).toEqual([]);
     // not reached: `size-` (width and height) and the corner pairs, one property each in an override
     const left = rules.filter((x) => !reached.has(x.owner.name!));
     expect([...new Set(left.map((x) => /^df-(size|rounded-[tblr])(?:-|$)/.exec(x.owner.name!)?.[1]))].sort()).toEqual(utilities === true ? [] : ["rounded-b", "rounded-l", "rounded-r", "rounded-t", "size"]);
     for (const x of left) expect(x.declarations).toHaveLength(2);
-    if (left.length) process.stdout.write(`${label}: ${reached.size} reached, ${left.length} not\n`);
   });
 });

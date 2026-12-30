@@ -112,7 +112,7 @@ function moduleOf(name: string, c: Component, registry: Record<string, Mode>, va
     }
     body.push("}");
   }
-  body.push(some ? `/** A class an instance part returned for this child (${targets.join(", ")}). */` : "/** A class an instance part returned for this child (none exists in this theme; the type is the contract). */", `export type ${InstanceClass} = string & { readonly __instanceOf: ${q(name)} };`, ...(families.length > 0 ? [`export interface ${C}Overrides extends Utilities {`] : [`export interface ${C}Overrides {`, "  // The utility families the theme lists would be keys here (none in this theme), so only `instance` exists."]), `  instance?: ${InstanceClass}${some ? ` | { readonly className: ${InstanceClass} }` : ""} | undefined;`, "}", "");
+  body.push(some ? `/** A class an instance part returned for this child (${targets.join(", ")}). */` : "/** A class an instance part returned for this child (none exists in this theme; the type is the contract). */", `export type ${InstanceClass} = string & { readonly __instanceOf: ${q(name)} };`, "/** Beside `instance`, the CSS properties of the families that the theme's `utilities` key lists. */", `export interface ${C}Overrides${families.length > 0 ? " extends Utilities" : ""} {`, `  instance?: ${InstanceClass}${some ? ` | { readonly className: ${InstanceClass} }` : ""} | undefined;`, "}", "");
   const helper = (p: (typeof parts)[number]): string => (instances[`${name}.${p.name}`] === undefined ? `PartHelper<${props(p)}, ${C}Overrides>` : `InstanceHelper<${up(camel(p.part.instance!))}InstanceClass>`);
   body.push(`declare const ${variable(camel(name))}: {`);
   if (root !== undefined) body.push(`  (props?: ${props(root)} | null, overrides?: ${C}Overrides): PartResult;`);
@@ -134,9 +134,8 @@ const familyVar = (f: string): string => `_${camel(f)}`;
 function familyOf(name: string, f: OverrideFamily, prefix: string): { js: string; types: string } {
   const F = up(camel(name));
   const record = (o: Readonly<Record<string, string>>): string => inline(Object.entries(o).map(([k, v]) => `${key(k)}: ${q(v)}`));
-  const differ = Object.fromEntries(Object.entries(f.conditions).filter(([k, v]) => k !== v));
   const js = [
-    "// what each property takes, and under which conditions: the overrides' warnings read it, so filled in development only",
+    "// what each property takes: the overrides' warnings read it, so filled in development only",
     "const values = /*#__PURE__*/ (() => {",
     "  try {",
     '    if (process.env.NODE_ENV !== "production") return [',
@@ -148,36 +147,23 @@ function familyOf(name: string, f: OverrideFamily, prefix: string): { js: string
     "export default {",
     `  prefix: ${q(prefix)},`,
     `  properties: ${record(f.properties)},`,
-    `  conditions: ${record(differ)},`,
     `  exceptions: ${record(f.exceptions)},`,
     "  values,",
     "};",
     "",
   ];
-  // a value type is named after the family when most of its properties take it, else after its shortest property
-  const size = Math.max(...f.values.map((s) => s.properties.length));
-  const main = size > 1 ? f.values.find((s) => s.properties.length === size) : undefined;
-  const taken = new Set<string>();
-  const free = (base: string): string => {
-    let n = base;
-    for (let i = 2; taken.has(n); i++) n = `${base}${i}`;
-    taken.add(n);
-    return n;
-  };
-  const alias = new Map(f.values.map((s) => [s, free(`${s === main ? F : up(s.properties.reduce((a, b) => (b.length < a.length ? b : a)))}Value`)]));
+  const nth = (what: string, i: number): string => `${F}${what}${i > 0 ? i + 1 : ""}`;
   // no `union`: a numeric name stays a string, since it is a key here
-  const among = (xs: readonly string[]): string => xs.map((x) => q(x)).join(" | ") || "never";
-  const conditions = new Map<string, string>();
-  for (const s of f.values) if (!conditions.has(among(s.conditions))) conditions.set(among(s.conditions), free(`${F}Condition`));
+  const among = (s: OverrideFamily["values"][number]): string => s.conditions.map((x) => q(x)).join(" | ") || "never";
+  const conditions = [...new Set(f.values.map(among))];
   const types = [
     'import type { Override } from "../_runtime.js";',
     "",
-    ...[...conditions].map(([c, n]) => `export type ${n} = ${c};`),
-    ...f.values.flatMap((s) => [`/** What ${s.properties.map((p) => `\`${p}\``).join(", ")} take${s.properties.length > 1 ? "" : "s"}. */`, `export type ${alias.get(s)} = ${union(s.values)};`]),
+    ...conditions.map((c, i) => `export type ${nth("Condition", i)} = ${c};`),
+    ...f.values.map((s, i) => `export type ${nth("Value", i)} = ${union(s.values)};`),
     "",
-    `/** The ${name} utilities as a part helper's overrides. */`,
     `export interface ${F}Overrides {`,
-    ...Object.keys(f.properties).map((p) => `  ${key(p)}?: ${f.values.filter((s) => s.properties.includes(p)).map((s) => `Override<${alias.get(s)}, ${conditions.get(among(s.conditions))}>`).join(" | ")} | undefined;`),
+    ...Object.keys(f.properties).map((p) => `  ${key(p)}?: ${f.values.flatMap((s, i) => (s.properties.includes(p) ? [`Override<${nth("Value", i)}, ${nth("Condition", conditions.indexOf(among(s)))}>`] : [])).join(" | ")} | undefined;`),
     "}",
     "/** The table the component modules read to name a class. */",
     `declare const ${familyVar(name)}: object;`,
@@ -241,7 +227,7 @@ function runtimeTypes(registry: Record<string, Mode>, families: readonly string[
     "export interface Host extends Trigger {",
     "  closest(selector: string): Host | null;",
     "  getAttribute(name: string): string | null;",
-    `  readonly classList: { add(...names: string[]): void${some ? "; remove(...names: string[]): void" : ""} };`,
+    "  readonly classList: { add(...names: string[]): void };",
     "  setAttribute(name: string, value: string): void;",
     "  removeAttribute(name: string): void;",
     "}",

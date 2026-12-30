@@ -17,9 +17,7 @@ export interface OverrideSet {
 export interface OverrideFamily {
   /** Property → what its class names start with (`p`; `""` for a keyword that is the whole class). */
   readonly properties: Record<string, string>;
-  /** Condition as an override writes it → its prefix (`focusVisible` → `focus-visible`). */
-  readonly conditions: Record<string, string>;
-  /** What the join gets wrong: a value → what stands for it in the class, or `<property> <value>` → the class. */
+  /** What the join gets wrong: a value → what stands for it in the class, `<property> <value>` → the class, or `<condition>:` → its prefix. */
   readonly exceptions: Record<string, string>;
   readonly values: OverrideSet[];
 }
@@ -31,7 +29,8 @@ export interface OverrideClash {
 /** The class of a property's value, as `_runtime.js` joins it. */
 const joined = (f: OverrideFamily, property: string, value: string): string => {
   const [, sign, name] = /^(-?)(.*)$/.exec(value)!;
-  return f.exceptions[`${property} ${value}`] ?? sign + [f.properties[property], f.exceptions[name!] ?? name].filter(Boolean).join("-");
+  const own = (key: string): string | undefined => (Object.prototype.hasOwnProperty.call(f.exceptions, key) ? f.exceptions[key] : undefined);
+  return own(`${property} ${value}`) ?? sign + [f.properties[property], own(name!) ?? name!.replace(/\./g, "-")].filter(Boolean).join("-");
 };
 
 /** What a property's classes start with, and the domain whose tokens are written by their path inside it. A property with two shorts of its own (`filter`: `blur`, `drop-shadow`) has no such domain: its tokens take their full path. */
@@ -51,14 +50,17 @@ export function overridesOf(utilities: unknown, names: readonly UtilityNameEntry
   const clashes: OverrideClash[] = [];
   const home: Record<string, string> = {};
   const ns = prefixNamespace(context);
-  for (const [family, settings, at] of familiesOf(utilities, catalogue)) {
-    const conditions: Record<string, string> = {};
+  // in the catalogue's order, so where a property of two families sits never follows how the theme lists them
+  for (const [family, settings, at] of familiesOf(utilities, catalogue).sort((a, b) => catalogue.families.indexOf(a[0]) - catalogue.families.indexOf(b[0]))) {
+    /** As the class has it before the colon. `base` means none in an override, so a condition of that name says what it is (`size=base`, `at=base`, `state=base`). */
+    const conditions: string[] = [];
+    const based: string[] = [];
     for (const { pre } of prefixesOf(settings, context, at)) {
       const prefix = conditionPrefix(pre, ns);
       if (typeof prefix !== "string" || prefix === "") continue;
-      // a state by its name in the theme, any other prefix as the class has it; `base` is no condition here, so a mode value of that name is written `size=base` (a breakpoint or a state of that name has no override)
-      const key = prefix === "base" ? Object.keys(pre.mode ?? {}).map((m) => `${kebab(m)}=base`)[0] : ((pre.state && ns.states!.find((s) => kebab(s) === prefix)) ?? prefix);
-      if (key !== undefined) conditions[key] = prefix;
+      const spelled = prefix === "base" ? `${pre.mode ? kebab(Object.keys(pre.mode)[0]!) : pre.at ? "at" : "state"}=base` : prefix;
+      if (spelled !== prefix) based.push(spelled);
+      conditions.push(spelled);
     }
     const byProperty = new Map<string, Map<string, UtilityNameEntry>>();
     for (const e of names) {
@@ -69,31 +71,40 @@ export function overridesOf(utilities: unknown, names: readonly UtilityNameEntry
       if (domain !== undefined && e.token?.startsWith(`${domain}.`)) written = e.token.slice(domain.length + 1).split(".").map(kebab).join("-");
       if (e.negative) written = `-${written}`;
       // a property two families have (`filter`) sits in the first one's table
-      const f = (families[(home[e.property] ??= family)] ??= { properties: {}, conditions: {}, exceptions: {}, values: [] });
+      const f = (families[(home[e.property] ??= family)] ??= { properties: {}, exceptions: {}, values: [] });
       f.properties[e.property] ??= head;
-      Object.assign(f.conditions, conditions);
+      for (const c of based) f.exceptions[`${c}:`] = "base";
       let values = byProperty.get(e.property);
       if (values === undefined) byProperty.set(e.property, (values = new Map()));
       const was = values.get(written);
       if (was !== undefined) {
         // a keyword and a token of one property, two classes (`border-dashed`, `border-style-dashed`): one value when they print the same, the token's
         const [word, token] = was.keyword !== undefined ? [was, e] : [e, was];
-        if (token.token === undefined || word.keyword === undefined || tokens.get(token.token) !== entry.keywords[word.keyword]) clashes.push({ family, problem: `the override ${e.property}: ${JSON.stringify(written)} would be both ${was.name} and ${e.name}` });
+        // one class for both is the names' own clash
+        if (was.name !== e.name && (token.token === undefined || word.keyword === undefined || tokens.get(token.token) !== entry.keywords[word.keyword])) clashes.push({ family, problem: `the override ${e.property}: ${JSON.stringify(written)} would be both ${was.name} and ${e.name}` });
         if (e === word) continue;
       }
       values.set(written, e);
       const name = written.replace(/^-/, "");
       const value = e.value.slice(e.negative ? 1 : 0);
-      if (name.includes(".") && (value === head || value.startsWith(`${head}-`))) f.exceptions[name] ??= value.slice(head.length + 1);
+      if (name.includes(".") && (value === head || value.startsWith(`${head}-`)) && joined(f, e.property, name) !== value) f.exceptions[name] ??= value.slice(head.length + 1);
       if (joined(f, e.property, written) !== e.value) f.exceptions[`${e.property} ${written}`] = e.value;
     }
     for (const [property, map] of byProperty) {
       const sets = families[home[property]!]!.values;
-      const set: OverrideSet = { properties: [property], values: [...map.keys()], conditions: Object.keys(conditions) };
+      const set: OverrideSet = { properties: [property], values: [...map.keys()], conditions };
       const same = sets.find((s) => s.values.join() === set.values.join() && s.conditions.join() === set.conditions.join());
       if (same === undefined) sets.push(set);
       else same.properties.push(property);
     }
   }
   return { families, clashes };
+}
+
+/** Each family's properties an override may set: the ones with a class that sets nothing else. */
+export function familyProperties(catalogue: CatalogueData): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [property, e] of Object.entries(catalogue.properties))
+    for (const { family } of e.shorts.length > 0 ? e.shorts.filter((s) => s.properties.length < 2) : [e]) if (family !== null) (out[family] ??= []).push(property);
+  return out;
 }

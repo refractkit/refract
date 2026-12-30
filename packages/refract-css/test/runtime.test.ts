@@ -74,7 +74,7 @@ describe("the dev guard (H1, Q1035)", () => {
     expect(text).not.toMatch(/\bDEV\b/); // no flag a minifier cannot fold
     const calls = text.split("\n").filter((line) => /(?<![.\w])warn\(/.test(line) && !line.startsWith("const warn ="));
     expect(calls.length).toBeGreaterThan(7);
-    for (const line of calls) expect(line, line.trim()).toMatch(/try \{ if \(process\.env\.NODE_ENV !== "production"\) (return )?warn\(/); // each call sits in its own guard
+    for (const line of calls) expect(line, line.trim()).toMatch(/try \{ if \(process\.env\.NODE_ENV !== "production"\) (?:\{ if \(.+?\) )?(return )?warn\(/); // each call sits in its own guard
     spy();
     const manifest = gold("expected", "css-only", "manifest.json");
     const dev = await importText(text);

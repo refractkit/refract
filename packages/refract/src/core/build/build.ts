@@ -88,7 +88,7 @@ import { islandScope } from "./island.js";
 import { unitlessVars, withUnits } from "./css-numbers.js";
 import { classWriter, manifestOf } from "./manifest.js";
 import { modulesOf } from "./manifest-modules.js";
-import { overridesOf } from "./overrides.js";
+import { familyProperties, overridesOf } from "./overrides.js";
 import type { OverrideFamily } from "./overrides.js";
 import { runtimeSource } from "./runtime.js";
 import { diagnosticsOf } from "./diagnostics.js";
@@ -1262,7 +1262,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       modulePaths.push(path);
     }
   };
-  if (classSide !== undefined) shared("_runtime.js", runtimeSource(Object.keys(s.overrides ?? {}).length > 0));
+  if (classSide !== undefined) shared("_runtime.js", runtimeSource(Object.keys(s.overrides ?? {}).length > 0 ? familyProperties(catalogueData(s.grammars.subsystems)) : undefined));
   // two instances never write one file (ADR 0010 decision 11, Q936): checked over the whole list as written, in written order. The later of two that meet fails alone; an instance that failed
   // owns nothing, and an instance is checked whole before it owns any of its files. A path that is another's folder meets it too (a file cannot also be a folder).
   const taken: { key: string; target: string; i: number }[] = [];
