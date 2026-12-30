@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { build } from "../src/build";
@@ -155,6 +156,53 @@ describe("core with a scan given", () => {
   });
 });
 
+describe("the override code of the helpers follows the scan", () => {
+  const { utilities: _none, ...PLAIN } = THEME;
+  type Out = { button: string; runtime: string; css: Record<string, string> };
+  const helpers = async (text: string | undefined, o: Parameters<typeof run>[1] = {}): Promise<Out> => {
+    const css = (await run(text, o)).r.outputs["css"] as Record<string, string>;
+    return { button: css["components/button.js"]!, runtime: css["_runtime.js"]!, css };
+  };
+  const families = (x: Out): string[] => [...x.button.matchAll(/^import _\w+ from "\.\.\/utilities\/(\w+)\.js";$/gm)].map((m) => m[1]!);
+  it("no override: the component module is the one of a theme without utilities", async () => {
+    const none = await helpers(`"x-button x-p-lg"`);
+    const plain = await helpers(undefined, { theme: PLAIN });
+    expect(none.button).toBe(plain.button);
+    expect(none.runtime).not.toContain("overrideClasses");
+    // the same with states and axes, which the module lists for development
+    const button = { button: { element: "button", css: { padding: { ref: "layout.spacing.sm" }, color: { ref: "colors.ink" } }, axes: { size: { a: {}, b: { css: { padding: 4 } } } }, states: { hover: { css: { color: "red" } } } } };
+    expect((await helpers(`"x-button"`, { theme: { ...THEME, components: button } })).button).toBe((await helpers(undefined, { theme: { ...PLAIN, components: button } })).button);
+  });
+  it("the families an override of which is found, by the rule that prints their classes, or of which keep names a class", async () => {
+    const theme = (keep: string[]): R => themed({ keep });
+    for (const [text, o, want] of [
+      [`"x-button"; button({}, { padding: "lg" })`, {}, ["spacing"]],
+      [`"x-button"; button({}, { color: { hover: "ink" } })`, {}, ["colors"]],
+      [`"x-button"; button({}, { color: "ink", gap: "sm" })`, {}, ["spacing", "colors"]],
+      [`"x-button"; const padding = 4;`, {}, []],
+      [`"x-button x-p-lg x-hover:bg-ink"`, {}, []],
+      [`"x-button"`, { theme: theme(["p-lg"]) }, ["spacing"]],
+      [`"x-button"`, { theme: theme(["md:hover:bg-ink"]) }, ["colors"]],
+      // where every class prints, every family
+      [undefined, {}, ["spacing", "colors"]],
+      ["nothing", { files: 0 }, ["spacing", "colors"]],
+      [`"x-button"`, { config: { content: [] } }, ["spacing", "colors"]],
+      [`"x-button"`, { config: { package: "@acme/theme" } }, ["spacing", "colors"]],
+      [`"x-button"`, { config: { adapters: [{ use: "css", tokens: "all" }] } }, ["spacing", "colors"]],
+    ] as [string | undefined, R, string[]][]) expect(families(await helpers(text, o)).sort(), `${text} ${JSON.stringify(o)}`).toEqual([...want].sort());
+  });
+  it("the types, the files and the manifest are the same whatever is found", async () => {
+    const texts = [`"x-button"`, `"x-button"; button({}, { padding: "lg" })`, undefined];
+    const all = await Promise.all(texts.map((t) => run(t)));
+    const types = (r: (typeof all)[number]): [string, unknown][] => Object.entries(r.r.outputs["css"]!).filter(([f]) => f.endsWith(".d.ts") || f.startsWith("utilities/"));
+    for (const x of all) {
+      expect(types(x)).toEqual(types(all[2]!));
+      expect(Object.keys(x.r.outputs["css"]!)).toEqual(Object.keys(all[2]!.r.outputs["css"]!));
+      expect(JSON.parse(x.r.files["manifest.json"] as string)["utilities"]).toEqual(JSON.parse(all[2]!.r.files["manifest.json"] as string)["utilities"]);
+    }
+  });
+});
+
 // ---- files on disk
 
 const made: string[] = [];
@@ -176,6 +224,21 @@ const project = (files: Record<string, string>, theme: R = THEME): string => {
 const out = (dir: string, file = "theme.css"): string => readFileSync(join(dir, "refract", file), "utf8");
 
 describe("the CLI on files on disk", () => {
+  it("the build line counts the classes only where some print, or all do for want of a sign of the theme", async () => {
+    const line = (files: Record<string, string>): string => {
+      const dir = project(files);
+      return execFileSync("node", [join(PKG, "dist", "cli", "bin.cjs"), "build"], { cwd: dir, encoding: "utf8" });
+    };
+    expect(line({ "src/A.tsx": `"x-button"` })).not.toContain("utility classes:");
+    expect(line({ "src/A.tsx": `"x-p-lg"` })).toContain(`utility classes: 1 of ${ALL.length} printed`);
+    expect(line({ "src/A.tsx": `a` })).toContain(`utility classes: all ${ALL.length} printed`);
+  });
+  it("the same files give the same modules, listed in any order", () => {
+    const texts = [`"x-button"`, `const padding = size;`, `color: "ink"`, `<A size="lg" />`].map((t) => textOf("a.tsx", t, "x-"));
+    const scan = (list: typeof texts): ScanText => ({ files: 4, classes: new Set(list.flatMap((t) => t.classes)), has: (n) => list.some((t) => t.classes.includes(n)), word: (w) => list.some((t) => t.words.includes(w)) });
+    const make = async (list: typeof texts) => (await build(THEME as never, { prefix: "x", adapters: ["css"] } as never, { adapters: { css }, packageJson: { name: "app" }, scan: { files: 1, vars: [], text: () => scan(list) } } as never)).outputs["css"];
+    return Promise.all([make(texts), make([...texts].reverse())]).then(([a, b]) => expect(a).toEqual(b));
+  });
   it("2, 3, 4, 5, 9. classes, overrides across files, stacks and keep; the summary counts them", async () => {
     const dir = project(
       {
@@ -326,6 +389,7 @@ describe("the CLI on files on disk", () => {
     const b = project({ "src/App.tsx": `"x-p-lg x-md:hover:bg-ink x-text-rare"` });
     await buildFiles({ cwd: a });
     await buildFiles({ cwd: b });
+    expect(readFileSync(join(a, "refract", "components/button.js"), "utf8")).not.toContain("utilities");
     const names = (JSON.parse(out(a, "manifest.json")) as R);
     const other = (JSON.parse(out(b, "manifest.json")) as R);
     expect(names["utilities"]).toEqual(other["utilities"]);
@@ -358,8 +422,15 @@ describe("the CLI on files on disk", () => {
       await next(2);
       expect(classesIn(out(dir))).toEqual(["p-sm", "md:hover:bg-ink"]);
       put(dir, "src/New.tsx", `button({}, { marginInline: "lg" })`);
-      await next(3);
+      expect(out(dir, "components/button.js")).not.toContain("utilities");
+      expect(out(dir, "_runtime.js")).not.toContain("overrideClasses");
+      const first = await next(3);
       expect(classesIn(out(dir))).toContain("mx-lg");
+      // the first override brings its code, in the same run
+      expect(out(dir, "components/button.js")).toContain('import _spacing from "../utilities/spacing.js";');
+      expect(out(dir, "components/button.js")).not.toContain("_colors");
+      expect(out(dir, "_runtime.js")).toContain("overrideClasses");
+      expect(first.result!.files.map((f) => f.path).join()).toMatch(/_runtime\.js.*components\/button\.js|components\/button\.js.*_runtime\.js/);
       const before = statSync(join(dir, "refract", "theme.css")).mtimeMs;
       // (a run that only the scan asked for and that changes nothing is silent, so the theme file is saved too)
       put(dir, "src/New.tsx", `button({}, { marginInline: "lg" }); // again`);

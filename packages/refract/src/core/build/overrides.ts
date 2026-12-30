@@ -43,18 +43,17 @@ const joined = (f: OverrideFamily, property: string, value: string): string => {
 };
 
 /**
- * The classes (bare: `p-lg`, `hover:p-lg`) an override may name when only some words are written: its property, its value and, for a class under a condition, that condition, each as an override writes it (`word`).
+ * The classes of a family (bare: `p-lg`, `hover:p-lg`) an override may name when only some words are written: its property, its value and, for a class under a condition, that condition, each as an override writes it (`word`).
  */
-export function overriddenClasses(families: Readonly<Record<string, OverrideFamily>>, word: (text: string) => boolean): Set<string> {
+export function overriddenClasses(f: OverrideFamily, word: (text: string) => boolean): Set<string> {
   const out = new Set<string>();
-  for (const f of Object.values(families))
-    for (const set of f.values) {
-      const properties = set.properties.filter(word);
-      if (properties.length === 0) continue;
-      const prefixes = set.conditions.filter(word).map((c) => `${f.exceptions[`${c}:`] ?? c}:`);
-      // a value written alone may be negated in code (`-gutter`)
-      for (const value of set.values.filter((v) => word(v) || (v.startsWith("-") && word(v.slice(1))))) for (const p of properties) for (const pre of ["", ...prefixes]) out.add(pre + joined(f, p, value));
-    }
+  for (const set of f.values) {
+    const properties = set.properties.filter(word);
+    if (properties.length === 0) continue;
+    const prefixes = set.conditions.filter(word).map((c) => `${f.exceptions[`${c}:`] ?? c}:`);
+    // a value written alone may be negated in code (`-gutter`)
+    for (const value of set.values.filter((v) => word(v) || (v.startsWith("-") && word(v.slice(1))))) for (const p of properties) for (const pre of ["", ...prefixes]) out.add(pre + joined(f, p, value));
+  }
   return out;
 }
 

@@ -316,7 +316,7 @@ describe("where the list is", () => {
     const theme = button({ css: bg("brand"), axes: { kind: { solid: {}, soft: { css: bg("soft") } } }, when: [{ if: { state: "hover" }, css: bg("deep") }, { if: { at: "md" }, css: bg("ink") }] });
     const m = await made(theme);
     expect(m.helpers[0].root.varies).toEqual({ background: { on: ["hover", "kind"], to: { backgroundColor: ["backgroundColor"] }, loses: [{ condition: "md" }, { axis: "kind" }] } });
-    expect(m.files["_runtime.d.ts"]).toContain("readonly varies: Readonly<Record<string, Varies>>;");
+    expect(m.files["_runtime.d.ts"]).toContain("readonly varies: Readonly<Record<string, Varies | readonly string[]>>;");
     const { utilities: _u, ...bare } = theme;
     void _u;
     const none = await made(bare);

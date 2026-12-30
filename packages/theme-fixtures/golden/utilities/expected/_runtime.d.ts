@@ -33,7 +33,7 @@ export interface PartHelper<Props, Overrides> {
   readonly className: string;
   readonly attributes: readonly string[];
   /** What the part varies by state or axis (the override warning's input): filled in development, empty in a production bundle. */
-  readonly varies: Readonly<Record<string, Varies>>;
+  readonly varies: Readonly<Record<string, Varies | readonly string[]>>;
 }
 /** An instance part: no props; its class is typed for the child it sits on. */
 export type InstanceHelper<Class> = { (props?: PartProps | null): PartResult & { readonly className: Class } } & PartHelper<PartProps, never>;

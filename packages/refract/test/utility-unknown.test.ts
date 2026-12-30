@@ -312,6 +312,66 @@ describe("what is not reported", () => {
   });
 });
 
+describe("a class of a family the theme does not list", () => {
+  const SIZED = { layout: { ...THEME.layout, sizes: { lg: 640 } }, borders: { radius: { md: 8 } } };
+  const app = `<p className="x-w-lg x-rounded-md x-hover:h-lg" />`;
+  it("one message a family, whatever the number of its classes and files, with the line to add; followed, each is a class", async () => {
+    const theme = themed(THEME.utilities, SIZED);
+    const got = await reported({ "src/A.tsx": `<p className="x-w-lg x-rounded-md" />`, "src/B.tsx": `\n<p className="x-h-lg x-w-lg x-w-full" />` }, { theme });
+    expect(got.map((m) => [m.file, m.line, m.problem, m.fix])).toEqual([
+      ["src/A.tsx", 1, `the theme's utilities don't list the family radii, so this class does nothing: "x-rounded-md" (src/A.tsx:1)`, "add radii: true to utilities"],
+      ["src/A.tsx", 1, `the theme's utilities don't list the family sizing, so these classes do nothing: "x-w-lg" (src/A.tsx:1), "x-h-lg" (src/B.tsx:2), "x-w-full" (src/B.tsx:2)`, "add sizing: true to utilities"],
+    ]);
+    expect(got[1]!.names).toContainEqual({ name: "x-h-lg", line: 2, fix: "add sizing: true to utilities", file: "src/B.tsx" });
+    const many = Array.from({ length: 12 }, (_, i) => `x-w-s${String.fromCharCode(97 + i)}`);
+    const sizes = Object.fromEntries(many.map((n, i) => [n.slice(4), 100 + i]));
+    expect((await reported({ "src/A.tsx": `<p className="${many.join(" ")}" />` }, { theme: themed(THEME.utilities, { layout: { ...THEME.layout, sizes } }) }))[0]!.problem).toMatch(/"x-w-sj" \(src\/A\.tsx:1\) and 2 more$/);
+  });
+  it.each([
+    ["true", true, `write utilities: { spacing: true, colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] }, radii: true, sizing: { states: ["hover"] } } in place of utilities: true`],
+    ["lists of its own", { spacing: true }, undefined],
+    ["none", undefined, `write utilities: { radii: true, sizing: { states: ["hover"] } }`],
+  ])("utilities: %s", async (_, utilities, fix) => {
+    const theme = themed(utilities, SIZED);
+    if (utilities === undefined) delete (theme as R)["utilities"];
+    const got = await reported({ "src/A.tsx": app }, { theme });
+    expect(got.map((m) => m.fix)).toEqual(fix === undefined ? ["add radii: true to utilities", `add sizing: { states: ["hover"] } to utilities`] : [fix, fix]);
+    const value = fix === undefined ? { spacing: true, radii: true, sizing: { states: ["hover"] } } : (new Function(`return ${/utilities: (\{.*\})(?: in place|$)/.exec(fix)![1]!}`)() as R);
+    const after = await run({ "src/A.tsx": app }, { theme: themed(value, SIZED) });
+    expect(after.r.messages.filter((m) => m.level !== "note")).toEqual([]);
+    const sheet = readFileSync(join(after.dir, "refract", "theme.css"), "utf8");
+    for (const c of [".x-w-lg", ".x-rounded-md", ".x-hover\\:h-lg"]) expect(sheet).toContain(c);
+  });
+  it("in a child theme, what adds to the parent's; followed, the parent's classes stay", async () => {
+    for (const [own, fix, next] of [
+      [undefined, "write utilities: { sizing: true }", { sizing: true }],
+      [{ keep: ["p-sm"] }, "add sizing: true to utilities", { keep: ["p-sm"], sizing: true }],
+      [true, "write utilities: { sizing: true } in place of utilities: true", { sizing: true }],
+    ] as const) {
+      const files = { "src/A.tsx": `<p className="x-w-lg x-p-sm x-hover:bg-ink" />`, "parent.json": JSON.stringify(themed(true, SIZED)) };
+      const child = (utilities: unknown): R => ({ format: 2, extends: "./parent.json", ...(utilities !== undefined && { utilities }) });
+      expect((await reported(files, { theme: child(own) })).map((m) => m.fix)).toEqual([fix]);
+      const after = await run(files, { theme: child(next) });
+      expect(after.r.messages.filter((m) => m.level !== "note")).toEqual([]);
+      const sheet = readFileSync(join(after.dir, "refract", "theme.css"), "utf8");
+      for (const c of [".x-w-lg", ".x-p-sm", ".x-hover\\:bg-ink"]) expect(sheet).toContain(c);
+    }
+  });
+  it("quiet: a component's or a part's class, a class the app defines, no prefix, a name outside a class position, and prefixes that never stand together", async () => {
+    const theme = themed(THEME.utilities, { ...SIZED, components: { flex: { css: { color: "red" } }, w: { parts: { root: { css: { color: "red" } }, full: { css: { color: "red" } } } } } });
+    expect(await reported({ "src/A.tsx": `<p className="x-flex x-w-full x-w-lg x-md:lg:h-lg" />; const a = "x-h-lg";`, "src/a.css": ".x-w-lg { color: red }" }, { theme })).toEqual([]);
+    for (const t of [themed(THEME.utilities, SIZED), themed(undefined, SIZED)]) expect(await reported({ "src/A.tsx": `import "@refract-theme/theme.css"; <p className="w-lg flex rounded-md md:w-full" />` }, { prefix: "", theme: t })).toEqual([]);
+  });
+  it("in a theme with no utilities a single word is as likely the app's own class, so only a longer name or one with a prefix is said", async () => {
+    const { utilities: _, ...none } = themed(undefined, SIZED);
+    expect(await fixes(`<p className="x-flex x-hidden x-page x-text-editor x-p-smm" />`, { theme: none })).toEqual([]);
+    expect(await fixes(`<p className="x-flex x-items-center" />`, { theme: none })).toEqual(["x-items-center = write utilities: { layout: true }"]);
+    expect(await fixes(`<p className="x-md:flex" />`, { theme: none })).toEqual([`x-md:flex = write utilities: { layout: { at: ["md"] } }`]);
+    // a theme that lists some says the single word too
+    expect(await fixes(`<p className="x-flex" />`)).toEqual(["x-flex = add layout: true to utilities"]);
+  });
+});
+
 describe("the message", () => {
   it("one a file for every file, names in line order, the first line listed, all of them in the data", async () => {
     const same = `<p className="x-p-smm" />`;
@@ -376,14 +436,18 @@ describe("with no prefix", () => {
     expect(await beside("")).toEqual([]);
   });
   // under a prefix of the theme's own, a name of theirs is a name of this theme's: what is said is that no token has a step or a number, or what to add to have a class of a token the theme has
-  it("under a prefix of its own, only the numbers no token has and two classes the starter set leaves out", async () => {
+  it("under a prefix of its own, the numbers no token has, two classes under a prefix and the families the starter set leaves out", async () => {
     const got = await beside("tw");
     const none = " = no token or keyword has that name: write a class of the theme (refract check --list=utilities lists them)";
     const numbers = got.filter((x) => x.endsWith(none)).map((x) => x.slice(0, -none.length));
     expect(numbers.filter((n) => !/-(?:\d+(?:\.\d+)?|\d*x*[sl]|md)$/.test(n))).toEqual([]);
     expect(numbers).toContain("tw-gap-4");
     const dark = `write utilities: { colors: { modes: ["dark"] } } in place of utilities: true`;
-    expect(got.filter((x) => !x.endsWith(none))).toEqual(["bg-black", "text-white"].map((c) => `tw-dark:${c} = ${dark}`));
+    const families = got.filter((x) => !x.endsWith(none) && !x.startsWith("tw-dark:"));
+    expect(got.filter((x) => x.startsWith("tw-dark:"))).toEqual(["bg-black", "text-white"].map((c) => `tw-dark:${c} = ${dark}`));
+    // one value that lists all of them, in every message
+    expect([...new Set(families.map((x) => x.slice(x.indexOf(" = ") + 3)))]).toEqual([`write utilities: { borders: { states: ["focus"] }, interaction: true, layout: { at: ["md"] }, motion: true, radii: true, shadows: true, sizing: true, typography: { at: ["md", "sm"], states: ["hover"] } } in place of utilities: true`]);
+    for (const name of ["tw-w-full", "tw-flex", "tw-rounded-lg", "tw-md:text-lg"]) expect(families.some((x) => x.startsWith(`${name} = `)), name).toBe(true);
   });
 });
 

@@ -249,9 +249,9 @@ export interface Written {
 /**
  * What the files of a scan hold beside the variable names (`ScanText`): read a second time, only when a theme has utilities. In a watch run a file the scan did not read again is not read here either.
  * `own`: the theme's files (it, what it extends, its include files), scanned or not: their properties and values are theme data, no overrides, so only a class written in one counts.
- * `isOutput`: whether a path a file imports is in the theme's output.
+ * `isOutput`: whether a path a file imports is in the theme's output. `prefixed`: only the names that start with the prefix are asked for, so a file without one is left out.
  */
-export function scanText(dir: string, read: Scan["read"], prefix: string, o: { own?: readonly string[]; isOutput?: (spec: string, file: string) => boolean; cache?: ScanCache | undefined } = {}): ScanText & { written: Written } {
+export function scanText(dir: string, read: Scan["read"], prefix: string, o: { own?: readonly string[]; isOutput?: (spec: string, file: string) => boolean; cache?: ScanCache | undefined; prefixed?: boolean } = {}): ScanText & { written: Written } {
   const words = new Set<string>();
   const classes = new Set<string>();
   const themeClasses = new Set<string>();
@@ -264,7 +264,9 @@ export function scanText(dir: string, read: Scan["read"], prefix: string, o: { o
     const entry = o.cache?.get(`${prefix}\0${abs}`);
     if (entry?.text !== undefined) return entry.text;
     try {
-      const text = textOf(abs, readFileSync(abs, "utf8"), lead);
+      const source = readFileSync(abs, "utf8");
+      if (o.prefixed === true && !source.includes(lead)) return undefined;
+      const text = textOf(abs, source, lead);
       if (entry !== undefined) entry.text = text;
       return text;
     } catch {

@@ -1,5 +1,5 @@
 // The names in an app's files that start as a utility of the theme does and are none (ADR 0007 decision 8). A false report is worse than a missed one, so only what has a fix that works is said:
-// prefixes in the wrong order, a prefix or a token a family leaves out, a typo of a class, a step or a number that no token has, and a name built from parts. Judged once, against the classes of every theme of the run.
+// prefixes in the wrong order, a class of a family the theme doesn't list, a prefix or a token a family leaves out, a typo of a class, a step or a number that no token has, and a name built from parts. Judged once, against the classes of every theme of the run.
 import type { UtilityFacts } from "../build.js";
 
 /** How many names one message lists. */
@@ -15,10 +15,15 @@ export interface UnknownFile {
   line: number;
   problem: string;
   fix: string;
-  names: { name: string; line: number; fix: string }[];
+  names: { name: string; line: number; fix: string; file?: string }[];
+}
+/** What to do about a name; `family`: the one its theme doesn't list. */
+interface Said {
+  fix: string;
+  family?: string;
 }
 
-/** What to say of each file that writes such a name, the names in the order of their lines. */
+/** What to say of each file that writes such a name, the names in the order of their lines; then of each family that no theme lists, once for all files. */
 export function unknownFiles({ themes, written, own }: UnknownInput): UnknownFile[] {
   const { lead } = themes[0]!.facts;
   if (lead === "" && !themes.some((t) => t.facts.used)) return [];
@@ -28,9 +33,9 @@ export function unknownFiles({ themes, written, own }: UnknownInput): UnknownFil
   const check = judge(themes, new Set(written.uses.map((u) => u.name)), written.defined, together);
   const roots = [...written.roots];
   /** What to say of a name, worked out once. */
-  const said = new Map<string, string | null>();
+  const said = new Map<string, Said | null>();
 
-  const say = (name: string, built: boolean): string | undefined => {
+  const say = (name: string, built: boolean): Said | undefined => {
     const key = built ? `${name} +` : name;
     let fix = said.get(key);
     if (fix === undefined) said.set(key, (fix = check(name.slice(lead.length), built) ?? null));
@@ -46,6 +51,7 @@ export function unknownFiles({ themes, written, own }: UnknownInput): UnknownFil
     list.push(name);
   }
   const files = new Map<string, UnknownFile["names"]>();
+  const families = new Map<string, UnknownFile["names"]>();
   // the file is read once more, whatever the number of its names
   const read = [...suspects].map(([file, list]) => [file, list, written.places(file)] as const);
   for (const [, list, places] of read) for (const name of list) if (places.get(name)?.some((p) => p.built !== true)) together.add(name.slice(lead.length));
@@ -53,23 +59,33 @@ export function unknownFiles({ themes, written, own }: UnknownInput): UnknownFil
   for (const [file, list, places] of read) {
     for (const name of list) {
       for (const place of places.get(name) ?? []) {
-        const fix = say(name, place.built === true);
-        if (fix === undefined) continue;
-        let names = files.get(file);
-        if (names === undefined) files.set(file, (names = []));
-        names.push({ name, line: place.line, fix });
+        const x = say(name, place.built === true);
+        if (x === undefined) continue;
+        const [group, key] = x.family === undefined ? [files, file] : [families, x.family];
+        let names = group.get(key);
+        if (names === undefined) group.set(key, (names = []));
+        // of a family, a name's first place is enough
+        if (x.family === undefined || !names.some((n) => n.name === name)) names.push({ name, line: place.line, fix: x.fix, ...(x.family !== undefined && { file }) });
         break;
       }
     }
   }
-  return [...files].map(([file, names]) => {
+  const list = (names: UnknownFile["names"]): string => {
+    const rest = names.length - LISTED;
+    return `${names.slice(0, LISTED).map((x) => `${q(x.name)} (${x.file === undefined ? "line " : `${x.file}:`}${x.line})`).join(", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
+  };
+  const inFiles = [...files].map(([file, names]) => {
     names.sort((a, b) => a.line - b.line || (a.name < b.name ? -1 : 1));
     const shown = names.slice(0, LISTED);
-    const rest = names.length - shown.length;
-    const problem = `no utility class of this theme: ${shown.map((x) => `${q(x.name)} (line ${x.line})`).join(", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
+    const problem = `no utility class of this theme: ${list(names)}`;
     const fixes = [...new Set(shown.map((x) => x.fix))].map((fix) => `${shown.filter((x) => x.fix === fix).map((x) => x.name).join(", ")}: ${fix}`);
     return { file, line: names[0]!.line, problem, fix: names.length === 1 ? names[0]!.fix : fixes.join("; "), names };
   });
+  const ofFamilies = [...families].sort(([a], [b]) => (a < b ? -1 : 1)).map(([family, names]) => {
+    const [{ file, line, fix }] = names as [UnknownFile["names"][number]];
+    return { file: file!, line, problem: `the theme's utilities don't list the family ${family}, so ${names.length === 1 ? "this class does" : "these classes do"} nothing: ${list(names)}`, fix, names };
+  });
+  return [...inFiles, ...ofFamilies];
 }
 
 /** Where a file writes a name as a class: its line, and whether it is the start of a name built from parts (`"x-p-" + size`). */
@@ -247,6 +263,8 @@ const over = (parent: unknown, want: Dict): Dict => {
 interface Need {
   theme: number;
   family: string;
+  /** The theme doesn't list the family. */
+  absent?: true;
   lists: { path: readonly string[]; word: string; out?: true }[];
 }
 /** `"a"`, `"a" or "b"`, `"a", "b" or "c"`. */
@@ -254,7 +272,7 @@ const either = (words: readonly string[]): string => (words.length === 1 ? words
 
 /** The judgment of a name (bare, without the theme prefix) that a file writes as a class: what to do about it, or nothing. */
 // `together`: the names the files write as classes, once they are known: what several of them need of one family is one fix
-export function judge(themes: readonly { name: string; facts: UtilityFacts }[], written: ReadonlySet<string>, defined: ReadonlySet<string>, together: ReadonlySet<string>): (name: string, built: boolean) => string | undefined {
+export function judge(themes: readonly { name: string; facts: UtilityFacts }[], written: ReadonlySet<string>, defined: ReadonlySet<string>, together: ReadonlySet<string>): (name: string, built: boolean) => Said | undefined {
   const lead = themes[0]!.facts.lead;
   const bare = new Set(themes.flatMap((t) => [...t.facts.made].map((x) => x.slice(lead.length))));
   const kept = themes.flatMap((t) => [...(t.facts.keep?.names ?? [])]);
@@ -327,31 +345,43 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     }
     return undefined;
   };
-  /** What a class of a family the theme doesn't list needs: the family. Said of the families no `utilities: true` and no list of 0.2.2 ever printed. */
-  const absent = (value: string, pres: readonly string[]): Need | undefined => {
+  /** The words a family's lists miss for these prefixes; undefined: they can't stand in one class, or one is no prefix. */
+  const wordsFor = (pres: readonly string[], has: (p: string) => boolean): Need["lists"] | undefined => {
     if (!pres.every((p) => single(p) !== undefined)) return undefined;
+    const kinds = pres.map(kind).filter((k) => k !== undefined);
+    // two prefixes of one kind never stack
+    if (new Set(pres).size < pres.length || new Set(kinds).size < kinds.length) return undefined;
+    return pres.filter((p) => !has(p)).map((p) => {
+      const [key, word] = single(p)!;
+      return { path: [key], word: key === "modes" && p.endsWith("=on") ? p.slice(0, -3) : key === "modes" ? p : word };
+    });
+  };
+  /** The families a theme lists. */
+  const listsOf = (theme: number): Dict => {
+    const { settings, starter } = themes[theme]!.facts;
+    return (settings === true ? starter : settings) as Dict;
+  };
+  /**
+   * What a class of a family the theme doesn't list needs: the family, with its prefixes. In a theme with no utility class at all a single word (`acme-flex`, `acme-hidden`) is as likely a class of the app's own,
+   * so there only a name of two words or more, or one with a prefix, is said (`acme-w-lg`, `acme-items-center`).
+   */
+  const absent = (value: string, pres: readonly string[]): Need | undefined => {
+    const lists = wordsFor(pres, () => false);
+    if (lists === undefined) return undefined;
     for (const [theme, t] of themes.entries()) {
       const family = every(theme).get(value)?.family;
-      if ((family === "scroll" || family === "borderColors") && (t.facts.settings === true || (t.facts.settings as Dict)[family] === undefined)) return { theme, family, lists: [] };
+      if (family === undefined || (listsOf(theme)[family] ?? undefined) !== undefined || (t.facts.made.size === 0 && pres.length === 0 && !value.includes("-"))) continue;
+      return { theme, family, absent: true, lists };
     }
     return undefined;
   };
   /** What a class needs whose family doesn't list its prefixes. */
   const unlisted = (value: string, pres: readonly string[]): Need | undefined => {
     const made = byValue.get(value);
-    if (made === undefined || pres.length === 0 || !pres.every((p) => single(p) !== undefined)) return undefined;
-    const kinds = pres.map(kind).filter((k) => k !== undefined);
-    const missing = pres.filter((p) => !listed.get(made.entry.family)!.has(p));
-    // two prefixes of one kind never stack, and with all of them listed there is nothing to add
-    if (new Set(pres).size < pres.length || new Set(kinds).size < kinds.length || missing.length === 0) return undefined;
-    return {
-      theme: made.theme,
-      family: made.entry.family,
-      lists: missing.map((p) => {
-        const [key, word] = single(p)!;
-        return { path: [key], word: key === "modes" && p.endsWith("=on") ? p.slice(0, -3) : key === "modes" ? p : word };
-      }),
-    };
+    if (made === undefined) return undefined;
+    const lists = wordsFor(pres, (p) => listed.get(made.entry.family)!.has(p));
+    // with all of them listed there is nothing to add
+    return lists === undefined || lists.length === 0 ? undefined : { theme: made.theme, family: made.entry.family, lists };
   };
   const needOf = (name: string): Need | undefined => {
     const pres = name.split(":");
@@ -359,18 +389,17 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     if (stackOf(name) !== undefined || bare.has(name)) return undefined;
     return bare.has(value) ? unlisted(value, pres) : any(value) ? (leftOut(value, pres) ?? absent(value, pres)) : undefined;
   };
-  /** The one fix for what every written name needs of the family: words for the theme's own lists; where a list is the parent's or none is written, the whole value, since a child's list replaces its parent's. */
-  const fixOf = (need: Need): string => {
-    const { theme, family: f } = need;
-    const { starter, own, parent, settings } = themes[theme]!.facts;
-    const lists = [...[...together].flatMap((x) => needOf(x) ?? []), need]
-      .filter((n) => n.theme === theme && n.family === f)
+  /** What every written name needs, worked out once they are known. */
+  let needs: Need[] | undefined;
+  /** A family's settings with what `need` and the other written names add to its lists. */
+  const wanted = (need: Need): { want: Dict; lists: Need["lists"] } => {
+    if (together.size > 0) needs ??= [...together].flatMap((x) => needOf(x) ?? []);
+    const { theme, family } = need;
+    const lists = [...(needs ?? []), need]
+      .filter((n) => n.theme === theme && n.family === family)
       .flatMap((n) => n.lists)
       .filter((x, i, all) => all.findIndex((y) => y.word === x.word && y.path.join() === x.path.join()) === i);
-    const child = own !== undefined;
-    const mine = child ? own : settings;
-    const families = (settings === true ? starter : settings) as Dict;
-    const want: Dict = structuredClone(familyOf(families[f]));
+    const want: Dict = structuredClone(familyOf(listsOf(theme)[family]));
     for (const { path, word, out } of lists) {
       let at = want;
       for (const k of path.slice(0, -1)) at = (at[k] ??= {}) as Dict;
@@ -379,19 +408,35 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
       at[k] = out ? list.filter((x) => x !== word) : [...list, word];
       if ((at[k] as string[]).length === 0) delete at[k];
     }
+    return { want, lists };
+  };
+  /** The one fix for what every written name needs of the family: words for the theme's own lists; where a list is the parent's or none is written, the whole value, since a child's list replaces its parent's. */
+  const fixOf = (need: Need): string => {
+    const { theme, family: f } = need;
+    const { starter, own, parent, settings } = themes[theme]!.facts;
+    const { want, lists } = wanted(need);
+    const child = own !== undefined;
+    const mine = child ? own : settings;
     const at = `utilities.${f}`;
     const end = where(theme);
     const theirs = (parent === true ? starter : (parent ?? {})) as Dict;
     // what the child's `true` turned off, and the parent has as wanted
     const back = (key: string): string => `remove ${key}: true, so the parent theme's holds${end}`;
+    const valueOf = (n: Need): unknown => {
+      const w = wanted(n);
+      return w.lists.length === 0 ? true : w.want;
+    };
+    // every family the names need and no list has: one value for `utilities` is right for all their messages
+    const more = need.absent ? Object.fromEntries([...(needs ?? []), need].filter((n) => n.absent && n.theme === theme).sort((a, b) => (a.family < b.family ? -1 : 1)).map((n) => [n.family, valueOf(n)])) : { [f]: want };
     if (mine === true) {
-      const all = { ...families, [f]: lists.length === 0 ? true : want };
+      const all = { ...listsOf(theme), ...more };
       const value = child ? over(Object.fromEntries(Object.entries(theirs).map(([k, v]) => [k, isDict(v) ? familyOf(v) : v])), all) : all;
       return Object.keys(value).length === 0 ? back("utilities") : `write utilities: ${source(value)} in place of utilities: true${end}`;
     }
+    const some = isDict(mine) && Object.keys(mine).length > 0;
+    if (need.absent) return `${some ? `add ${f}: ${source(more[f])} to utilities` : `write utilities: ${source(more)}`}${end}`;
     const writes = isDict(mine) ? mine[f] : undefined;
     const has = (path: readonly string[]): boolean => path.reduce<unknown>((o, k) => (isDict(o) ? o[k] : undefined), familyOf(writes)) !== undefined;
-    if (lists.length === 0) return `${isDict(mine) && Object.keys(mine).length > 0 ? `add ${f}: true to utilities` : `write utilities: { ${f}: true }`}${end}`;
     if (writes !== true && (!child || lists.every((x) => has(x.path)))) {
       const listAt = (path: readonly string[]): string => `${at}.${path[1] === "tokens" && isDict(writes) && Array.isArray(writes["include"]) ? "include" : path.join(".")}`;
       return `${lists.map((x) => (x.out ? `remove ${q(x.word)} from ${listAt(x.path)}` : `add ${q(x.word)} to ${listAt(x.path)}`)).join(" and ")}${end}`;
@@ -399,7 +444,7 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     const whole = source(child ? over(familyOf(theirs[f]), want) : want);
     if (writes === true && whole === "{}") return back(at);
     if (writes === true) return `write ${at} as ${whole} in place of true${end}`;
-    return isDict(mine) && Object.keys(mine).length > 0 ? `write ${at} as ${whole}${end}` : `write utilities: { ${f}: ${whole} }${end}`;
+    return some ? `write ${at} as ${whole}${end}` : `write utilities: { ${f}: ${whole} }${end}`;
   };
   /** What a name of any property starts with, in the themes or not: a name that starts as one is no typo of another property's. */
   let shorts: string[] | undefined;
@@ -410,7 +455,7 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
   /** `x` is a typo of a class `v`: not of one that is a property's bare short (`gap-x`), nor of another property's. */
   // nor the writing of a BEM modifier (`text--lg`); a negative is a typo only under a head a negative has
   const typo = (x: string, v: string): boolean => !heads.has(`${v}-`) && !/.(?:--|__)/.test(x) && (x.startsWith("-") ? startOf(x) : (startOf(x) ?? startOf(v))) === startOf(v);
-  return (name, built) => {
+  const fixFor = (name: string, built: boolean): string | Need | undefined => {
     const pres = name.split(":");
     const value = pres.pop()!;
     const head = [...heads].find((h) => value.startsWith(h));
@@ -449,10 +494,7 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     if (bare.has(lower)) return write(lower);
     if (stack !== undefined) return write(stack);
     // a class of the theme under prefixes its family leaves out, or one its lists leave out; any other utility the catalogue knows is no typo
-    if (bare.has(value) ? known && pres.length > 0 : any(value)) {
-      const need = needOf(name);
-      return need && fixOf(need);
-    }
+    if (bare.has(value) ? known && pres.length > 0 : any(value)) return needOf(name);
     // a spacing class with no step
     const steps = known ? classes.filter(({ x, v }) => x.startsWith(`${name}-`) && byValue.get(v)?.entry.family === "spacing" && byValue.get(v)!.entry.token !== undefined && headOf(byValue.get(v)!.entry) === `${value}-`).map((c) => c.x).sort(bySize) : [];
     if (steps.length > 0) {
@@ -470,5 +512,10 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
       if (STEP.test(rest) || NUMBER.test(rest)) return `no ${head === undefined ? "listed mixin" : "token or keyword"} has that name: write a class of the theme (refract check --list=utilities lists them)`;
     }
     return undefined;
+  };
+  return (name, built) => {
+    const x = fixFor(name, built);
+    if (x === undefined) return undefined;
+    return typeof x === "string" ? { fix: x } : { fix: fixOf(x), ...(x.absent && { family: `${x.family}${where(x.theme)}` }) };
   };
 }

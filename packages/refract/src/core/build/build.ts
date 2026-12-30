@@ -73,7 +73,7 @@ import { kebab } from "../names/kebab.js";
 import { prefixesOf, printableNames, stackReader, utilityRules } from "../model/utilities.js";
 import { landed, mixinRules } from "../model/mixin-classes.js";
 import { keepOf, usedClasses } from "./utilities.js";
-import type { ScanText, ThemeUtilities } from "./utilities.js";
+import type { ScanText, ThemeUtilities, UtilityFacts } from "./utilities.js";
 import { checkUtilityPrefixes, conditionPrefix, PREFIX_ENV, prefixNamespace } from "../names/prefixes.js";
 import { applyIndex, kindReads } from "../apply.js";
 import type { ApplyEnv } from "../apply.js";
@@ -191,6 +191,8 @@ export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "prof
      * classes the files use, and `files: 0` (no variable name found) still trims when a class of the theme is written in them. Without it every class prints.
      */
     text?: () => ScanText;
+    /** Told what the theme makes and could list, so the names in the files that are no class of it can be reported; absent: none are. */
+    report?: (facts: UtilityFacts) => void;
   };
   /**
    * The codes the installed importers declare (their package.json's `refract.importers[].codes`), by code with the declaring package: the config's `messages` may set them. The adapters' own `codes` are read from the adapters.
@@ -240,6 +242,8 @@ interface State {
   mixinPaths?: readonly string[] | undefined;
   /** The theme's utility classes, for printing only some of them; absent without `utilities`. */
   utilities?: ThemeUtilities;
+  /** What a theme without `utilities` could list, for the report of names that are no class; absent with no prefix, where a class is any word. */
+  couldList?: Omit<UtilityFacts, "made" | "used">;
   /** The paths `apply` wrote, for pointing a later message back at the utility. */
   applyOrigins?: Expanded["origins"];
   /** The build summary, computed once by the values stage (F7). */
@@ -1007,14 +1011,16 @@ const rulesStage: StageFn = (s) => {
   const u = t["utilities"];
   const catalogue = catalogueData(s.grammars.subsystems);
   let named: ReturnType<typeof utilityNames> | undefined;
+  // a property that can't print its token (a list of shadows under filter) has no class for it
+  const printableOf = (): ReturnType<typeof printableNames> => printableNames([["", s.tokens ?? []], ...s.brands.map((b) => [b.name, b.tokens ?? []] as const)], catalogueOf(s.grammars.subsystems).readBy);
+  /** The names the lists `x` make: a brand changes values and may add a font family (nothing else), so its tokens are read too. */
+  const namesOf = (x: unknown, keep: ReturnType<typeof printableNames>["keep"], values = tokenValues(s.tokens ?? [])): ReturnType<typeof utilityNames> => utilityNames(x, catalogue, [...new Set([...(s.tokens ?? []), ...s.brands.flatMap((b) => b.tokens ?? [])].map((t) => t.path))], { prefix: s.config?.prefix ?? "", values, keep, taken: new Map(classesOf(t)) });
   if (u === true || (isPlain(u) && Object.keys(u).length > 0)) {
-    // a property that can't print its token (a list of shadows under filter) has no class for it
-    const printable = printableNames([["", s.tokens ?? []], ...s.brands.map((b) => [b.name, b.tokens ?? []] as const)], catalogueOf(s.grammars.subsystems).readBy);
+    const printable = printableOf();
     // two classes with one name are an error naming both (ADR 0007 decision 4, Q420), whichever adapters run: nothing is renamed
-    // a brand changes values and may add a font family (nothing else), so its tokens are read too
     const values = tokenValues(s.tokens ?? []);
     const at = (family: string): string => (u === true ? "utilities" : `utilities.${family}`);
-    named = utilityNames(u, catalogue, [...new Set([...(s.tokens ?? []), ...s.brands.flatMap((x) => x.tokens ?? [])].map((x) => x.path))], { prefix: s.config?.prefix ?? "", values, keep: printable.keep, taken: new Map(classesOf(t)) });
+    named = namesOf(u, printable.keep, values);
     for (const [family, problem] of printable.left()) found.push(msg("value.utility-unprintable", at(family), problem, `change the token so that property prints it, or name the properties you want in utilities.${family}.include.properties`));
     for (const c of named.clashes) found.push(msg("name.clash", at(c.second.family), c.problem, c.fix));
     for (const c of named.notMade) found.push(msg("name.class-not-made", at(c.family), c.problem, c.fix));
@@ -1136,18 +1142,10 @@ const rulesStage: StageFn = (s) => {
   }
   // the utilities (ADR 0007 decision 6): one rule per class, after every other rule, ranked among themselves (M2.5.T1.S3)
   let utility: Rule[] = [];
-  if (named !== undefined) {
-    const { names } = named;
-    const context = s.context;
-    const prefix = s.config?.prefix ?? "";
+  const prefix = s.config?.prefix ?? "";
+  if (named !== undefined || (s.options.scan?.report !== undefined && prefix !== "")) {
+    const context = s.context!;
     const lead = prefix === "" ? "" : `${prefix}-`;
-    const rules: ThemeUtilities["rules"] = (stacks) => utilityRules(u, names, catalogue, context, prefix, stacks, mixins?.layers);
-    const read = stackReader(u, names, catalogue, context);
-    utility = rules([]);
-    const list = isPlain(u) && Array.isArray(u["keep"]) ? (u["keep"] as string[]) : [];
-    const kept = list.length === 0 ? undefined : keepOf(list, new Set(utility.map((r) => r.owner.name!.slice(lead.length))), lead, read, (s.mixinPaths ?? []).map((x) => classPath(x.replace(".mixins.", "."))));
-    emit(s, (kept?.unknown ?? []).map((x) => msg("value.utility-keep-unknown", `utilities.keep[${x.index}]`, x.problem, x.fix)));
-    if (kept !== undefined && kept.keep.stacks.length > 0) utility = rules(kept.keep.stacks);
     const ns = prefixNamespace(context);
     // every single prefix the theme's families could list, spelled as a class writes it (for the report of names that are no class)
     const prefixes = (): [string, string, string][] => {
@@ -1164,8 +1162,19 @@ const rulesStage: StageFn = (s) => {
         return key !== undefined && typeof pre === "string" ? [[pre, key, every[key]![Number(i)]!]] : [];
       });
     };
-    const all = (): ReturnType<typeof utilityNames>["names"] => utilityNames(Object.fromEntries(catalogue.families.map((x) => [x, true])), catalogue, s.tokens!.map((t) => t.path), { prefix }).names;
-    s.utilities = { lead, overrides: s.overrides ?? {}, read, rules, names, all, settings: u, starter: STARTER_SET, ...(hasExtends(s.input) && { own: s.input["utilities"] ?? {}, parent: s.stages![s.stages!.length - 2]?.["utilities"] }), prefixes, members: ns.members ?? {}, ...(kept !== undefined && { keep: kept.keep }) };
+    const could = { lead, all: () => namesOf(Object.fromEntries(catalogue.families.map((x) => [x, true])), printableOf().keep).names, settings: u, starter: STARTER_SET, ...(hasExtends(s.input) && { own: s.input["utilities"] ?? {}, parent: s.stages![s.stages!.length - 2]?.["utilities"] }), prefixes, members: ns.members ?? {} };
+    if (named === undefined) s.couldList = { ...could, settings: {}, names: [], read: () => undefined };
+    else {
+      const { names } = named;
+      const rules: ThemeUtilities["rules"] = (stacks) => utilityRules(u, names, catalogue, context, prefix, stacks, mixins?.layers);
+      const read = stackReader(u, names, catalogue, context);
+      utility = rules([]);
+      const list = isPlain(u) && Array.isArray(u["keep"]) ? (u["keep"] as string[]) : [];
+      const kept = list.length === 0 ? undefined : keepOf(list, new Set(utility.map((r) => r.owner.name!.slice(lead.length))), lead, read, (s.mixinPaths ?? []).map((x) => classPath(x.replace(".mixins.", "."))));
+      emit(s, (kept?.unknown ?? []).map((x) => msg("value.utility-keep-unknown", `utilities.keep[${x.index}]`, x.problem, x.fix)));
+      if (kept !== undefined && kept.keep.stacks.length > 0) utility = rules(kept.keep.stacks);
+      s.utilities = { ...could, overrides: s.overrides ?? {}, read, rules, names, ...(kept !== undefined && { keep: kept.keep }) };
+    }
   }
   s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules, ...globalVaried.rules, ...utility] };
   return "stub";
@@ -1325,7 +1334,8 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   );
   if (reports.length > 0 && s.summary !== undefined) s.summary = { ...s.summary, trimmed: reports.filter((r) => r !== undefined) };
   if (classReports.length > 0 && s.summary !== undefined) s.summary = { ...s.summary, classes: classReports.filter((r) => r !== undefined) };
-  if (s.utilities !== undefined) s.options.scan?.text?.().report?.({ ...s.utilities, made, used: used()?.found === true });
+  const facts = s.utilities ?? s.couldList;
+  if (facts !== undefined) s.options.scan?.report?.({ ...facts, made, used: used()?.found === true });
   // the runtime the helper modules share: printed once, by the class side's writer, into its folder (ADR 0005 decision 4, Q261). Added before the shared-output check below, so a clash with another instance's file is caught there;
   // an adapter that prints its own `_runtime.js` clashes with it and fails alone. It is listed in no `outputs` (the golden manifest has none). A build with no class side (json, styled-components only) prints none (Q980).
   const classSide = classWriter(config.adapters.flatMap((x) => (printedBy[x.name] === undefined || files[x.name] === undefined ? [] : [printedBy[x.name]!])));
@@ -1346,7 +1356,11 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       modulePaths.push(path);
     }
   };
-  if (classSide !== undefined) shared("_runtime.js", runtimeSource(Object.keys(s.overrides ?? {}).length > 0 ? familyProperties(catalogueData(s.grammars.subsystems)) : undefined));
+  // the override code goes with the classes: where the scan chose them, the helpers carry a family only when an override of it was found
+  const overrides = Object.entries(s.overrides ?? {});
+  const chosen = classSide && classReports[config.adapters.indexOf(classSide.instance)];
+  const carried = overrides.map(([f]) => f).filter((f) => !chosen || chosen.noneIn !== undefined || used()!.families.has(f));
+  if (classSide !== undefined) shared("_runtime.js", runtimeSource(overrides.length > 0 ? familyProperties(catalogueData(s.grammars.subsystems)) : undefined, overrides.flatMap(([f, x]) => (carried.includes(f) ? [] : [x])), carried.length === 0));
   // two instances never write one file (ADR 0010 decision 11, Q936): checked over the whole list as written, in written order. The later of two that meet fails alone; an instance that failed
   // owns nothing, and an instance is checked whole before it owns any of its files. A path that is another's folder meets it too (a file cannot also be a folder).
   const taken: { key: string; target: string; i: number }[] = [];
@@ -1405,7 +1419,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
     let manifest = make();
     // the index and component modules, beside `_runtime.js` in the class side's folder (ADR 0005 decision 4, plan M1.T6.S12). An instance that prints one of those names itself fails alone, and then the manifest is made again, so it lists no instance that is not printed
     if (classSide !== undefined && files[classSide.instance.name] !== undefined) {
-      const modules = modulesOf(manifest, varies);
+      const modules = modulesOf(manifest, varies, carried);
       for (const path of Object.keys(modules)) if (files[classSide.instance.name] !== undefined) shared(path, modules[path]!);
       if (files[classSide.instance.name] === undefined) {
         delete s.outputs[classSide.instance.name];

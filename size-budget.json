@@ -48,5 +48,38 @@
     },
     "maxGzip": 1126,
     "measuredGzip": 1094
+  },
+  "  with the starter's utilities, no override": {
+    "golden": {
+      "utilities": true,
+      "text": "\"df-button df-p-md\""
+    },
+    "bundle": {
+      "refract/components/button.js": [
+        "default"
+      ],
+      "refract/index.js": [
+        "scope"
+      ]
+    },
+    "sameAs": "generated helper JS (golden: button + scope)",
+    "maxGzip": 1126,
+    "measuredGzip": 1094
+  },
+  "  with the starter's utilities, one override": {
+    "golden": {
+      "utilities": true,
+      "text": "\"df-button\"; button({}, { marginTop: \"md\" });"
+    },
+    "bundle": {
+      "refract/components/button.js": [
+        "default"
+      ],
+      "refract/index.js": [
+        "scope"
+      ]
+    },
+    "maxGzip": 1636,
+    "measuredGzip": 1604
   }
 }

@@ -1,9 +1,51 @@
 // `_runtime.js`, the runtime the helper modules share (ADR 0005 decisions 4 and 5): printed once per build into the class side writer's folder (Q261). A template string, so the build needs no file read; without utilities it is the golden `_runtime.js`
 // byte for byte (a test asserts it), `createHelpers(manifestData)` included; a theme that lists `utilities` gets the parts that read a helper's overrides too (`utilities`, M2.5.T3.S1). It imports nothing and computes no style. Each dev warning sits behind its own `process.env.NODE_ENV` check inside a `try`, so a bundler that defines
 // it as "production" drops the warning and its text (the helper JS budget, M1.T6.S25, Q1007); with no `process` (a script tag) the helpers stay quiet (Q1035).
-/** The part of the runtime that reads overrides. `families`: what each utility family sets, for the warning that names an unlisted one. */
-const overridesSource = (families: Readonly<Record<string, readonly string[]>>): string => `
-const own = (map, key) => (Object.hasOwn(map, key) ? map[key] : undefined);
+import type { OverrideFamily } from "./overrides.js";
+
+type Setters = Readonly<Record<string, readonly string[]>>;
+/** The warning for a property no listed family sets. `families`: what each utility family sets. */
+const unlisted = (families: Setters): string => `          const families = ${JSON.stringify(Object.fromEntries(Object.entries(families).map(([f, ps]) => [f, ps.join(" ")])))};
+          const found = Object.keys(families).filter((name) => families[name].split(" ").includes(property));
+          warn(\`\${who[0]}.\${who[1]}: no class sets "\${property}"; \${found.length ? \`list "\${found.join('" or "')}" in the theme's utilities, with this property\` : "no utility family has it"}\`);`;
+/** What `family` takes for the property, and the warning for what it doesn't. */
+const CHECK = `          const sets = family.values.filter((set) => set.properties.includes(property));
+          const held = sets.filter((set) => typeof value !== "object" && set.values.includes(String(value)));
+          const [got, known] = held.length ? [when, ["base", ...held.flatMap((set) => set.conditions)]] : [value, sets.flatMap((set) => set.values)];
+          const near = String(got).replace(/[A-Z]/g, (c) => \`-\${c.toLowerCase()}\`).replaceAll(".", "-");`;
+const UNKNOWN = `          if (!known.includes(String(got)) || typeof got === "object") warn(\`\${who[0]}.\${who[1]}: \${property} takes no \${JSON.stringify(got)}; write \${known.includes(near) ? \`"\${near}"\` : \`one of \${known.join(", ")}\`}\`);`;
+/** One entry of `overrides` as its conditions and values. */
+const VALUES = 'const [when, value] of Object.entries(typeof given === "object" && !Array.isArray(given) ? given : { base: given })';
+/** A class after the theme's prefix, joined from its family's table. */
+const NAME = `(when === "base" ? "" : \`\${own(exceptions, \`\${when}:\`) ?? when}:\`) + (own(exceptions, \`\${property} \${value}\`) ?? sign + [properties[property], own(exceptions, name) ?? name.replaceAll(".", "-")].filter(Boolean).join("-"))`;
+const OWN = "const own = (map, key) => (Object.hasOwn(map, key) ? map[key] : undefined);";
+/** The warning for an override this build has no code for: a declaration called from an expression, and first in the file, because a minifier then leaves the production code byte for byte that of a theme without utilities (a test compares the two). `left`: the listed families the scan found no override of; only a development build reads their tables here. */
+const leftSource = (families: Setters, left: readonly OverrideFamily[]): string =>
+  left.length === 0
+    ? ""
+    : `
+/** Development only: why an override adds no class in this build. */
+function noCode(who, property, given) {
+  ${OWN}
+  const family = ${JSON.stringify(left)}.find((u) => Object.hasOwn(u.properties, property));
+  if (!family) {
+${unlisted(families)}
+    return;
+  }
+  const { properties, exceptions } = family;
+  for (${VALUES}) {
+    if (value == null) continue;
+${CHECK}
+${UNKNOWN}
+    else {
+      const [, sign, name] = /(-?)(.*)/.exec(value);
+      warn(\`\${who[0]}.\${who[1]}: this build has no code for the override \${property}: \${JSON.stringify(value)}, since the scan found none of its family. If that stays after the next build, add "\${${NAME}}" to utilities.keep in the theme\`);
+    }
+  }
+}`;
+/** The part of the runtime that reads overrides. `families`: what each utility family sets, for the warning that names an unlisted one; `some`: this build leaves a listed one out. */
+const overridesSource = (families: Setters, some: boolean): string => `
+${OWN}
 /** The utility classes of a part's overrides (\`who\`: the component, the part and the props, for a warning), in the order written: a value, or \`{ base, hover, md, ... }\`. */
 const overrideClasses = (who, utilities, overrides) => {
   const out = [];
@@ -13,29 +55,24 @@ const overrideClasses = (who, utilities, overrides) => {
     if (!family) {
       try {
         if (process.env.NODE_ENV !== "production") {
-          const families = ${JSON.stringify(Object.fromEntries(Object.entries(families).map(([f, ps]) => [f, ps.join(" ")])))};
-          const found = Object.keys(families).filter((name) => families[name].split(" ").includes(property));
-          warn(\`\${who[0]}.\${who[1]}: no class sets "\${property}"; \${found.length ? \`list "\${found.join('" or "')}" in the theme's utilities, with this property\` : "no utility family has it"}\`);
+${some ? "          noCode(who, property, given);" : unlisted(families)}
         }
       } catch {}
       continue;
     }
     const { prefix, properties, exceptions } = family;
-    for (const [when, value] of Object.entries(typeof given === "object" && !Array.isArray(given) ? given : { base: given })) {
+    for (${VALUES}) {
       if (value == null) continue;
       try {
         if (process.env.NODE_ENV !== "production") {
-          const sets = family.values.filter((set) => set.properties.includes(property));
-          const held = sets.filter((set) => typeof value !== "object" && set.values.includes(String(value)));
-          const [got, known] = held.length ? [when, ["base", ...held.flatMap((set) => set.conditions)]] : [value, sets.flatMap((set) => set.values)];
-          const near = String(got).replace(/[A-Z]/g, (c) => \`-\${c.toLowerCase()}\`).replaceAll(".", "-");
+${CHECK}
           if (when === "base" && typeof value !== "object") warnLost(who, utilities, overrides, property);
-          if (!known.includes(String(got)) || typeof got === "object") warn(\`\${who[0]}.\${who[1]}: \${property} takes no \${JSON.stringify(got)}; write \${known.includes(near) ? \`"\${near}"\` : \`one of \${known.join(", ")}\`}\`);
+${UNKNOWN}
         }
       } catch {}
       if (!/^(string|number)$/.test(typeof value) || !/^\\S+$/.test(value) || /\\s/.test(when)) continue; // no class name
       const [, sign, name] = /(-?)(.*)/.exec(value);
-      out.push(prefix + (when === "base" ? "" : \`\${own(exceptions, \`\${when}:\`) ?? when}:\`) + (own(exceptions, \`\${property} \${value}\`) ?? sign + [properties[property], own(exceptions, name) ?? name.replaceAll(".", "-")].filter(Boolean).join("-")));
+      out.push(prefix + ${NAME});
     }
   }
   return out;
@@ -73,10 +110,13 @@ const warnLost = ([component, part, props], utilities, overrides, property) => {
   warn(\`\${component}.\${part}: \${property} \${JSON.stringify(given(property).base)} \${text.join("; ")}\`);
 };
 `;
-/** `_runtime.js`; `families` (what each utility family sets): given when the theme lists utilities, so a part helper takes overrides. */
-export const runtimeSource = (families?: Readonly<Record<string, readonly string[]>>): string => {
-  const on = (text: string): string => (families ? text : "");
-  return `// The runtime the helper modules share. It computes no style and imports no package. Each dev warning sits behind its own process.env.NODE_ENV check, so a bundler that defines it as "production" drops the warning and its text; with no process (a script tag) the helpers stay quiet unless the page sets globalThis.process = { env: { NODE_ENV: "development" } } first.
+/**
+ * `_runtime.js`. `families` (what each utility family sets): given when the theme lists utilities. `left`: the listed families whose code this build leaves out, with `none` all of them: a part helper then reads no
+ * override, and in development says so.
+ */
+export const runtimeSource = (families?: Setters, left: readonly OverrideFamily[] = [], none = false): string => {
+  const on = (text: string): string => (families && !none ? text : "");
+  return `// The runtime the helper modules share. It computes no style and imports no package. Each dev warning sits behind its own process.env.NODE_ENV check, so a bundler that defines it as "production" drops the warning and its text; with no process (a script tag) the helpers stay quiet unless the page sets globalThis.process = { env: { NODE_ENV: "development" } } first.${families ? leftSource(families, left) : ""}
 const ATTRIBUTES = Symbol.for("refract.attributes");
 const AXES = Symbol.for("refract.axes");${on(`
 const OVERRIDES = Symbol.for("refract.overrides");`)}
@@ -140,7 +180,7 @@ export const selector = (helper, props) => {
   }
   return result.map((tail) => \`.\${part.className}\${tail}\`).join(", ");
 };
-${families ? overridesSource(families) : ""}
+${families && !none ? overridesSource(families, left.length > 0) : ""}
 /** One part's helper: \`(props?, overrides?) => { className, ...attributes }\`. A \`className\` prop is added after the part's class; a responsive axis takes a value or \`{ base, md, ... }\`. */
 export const makePart = ({ component, part, anchor, className, axes, modes, attributes${on(", utilities = []")} }) => {
   const helper = (props, overrides) => {
@@ -166,7 +206,8 @@ export const makePart = ({ component, part, anchor, className, axes, modes, attr
     if (instance) out.className += \` \${typeof instance === "string" ? instance : instance.className}\`;${on(`
     const classes = overrideClasses([component, part, props], utilities, overrides);
     for (const name of classes) out.className += \` \${name}\`;
-    Object.defineProperty(out, OVERRIDES, { value: [anchor, classes] });`)}
+    Object.defineProperty(out, OVERRIDES, { value: [anchor, classes] });`)}${families && none ? `
+    try { process.env.NODE_ENV !== "production" && Object.entries(overrides ?? {}).forEach(([property, given]) => property === "instance" || given == null || noCode([component, part], property, given)); } catch {}` : ""}
     Object.defineProperty(out, ATTRIBUTES, { value: attributes });
     return out;
   };

@@ -59,7 +59,7 @@ export function themeRows(rc: ResolvedConfig, f: ThemeFacts): Row[] {
       floored = true;
     }
     const cut = s?.trimmed?.find((x) => x.instance === a.name && x.tokens.length > 0);
-    const some = s?.classes?.find((x) => x.instance === a.name && (x.kept < x.total || x.noneIn !== undefined));
+    const some = s?.classes?.find((x) => x.instance === a.name && countsClasses(x));
     if (some !== undefined) rows.push({ label: "Classes", text: classText(some).replace(/^.*?utility classes: /, ""), dim: true });
     if (cut !== undefined) rows.push({ label: "Tokens", text: trimText(cut).replace(/^(?:\S+ )?tokens: /, ""), dim: true });
   }
@@ -87,6 +87,9 @@ export function groupsOf(rc: ResolvedConfig, facts: ThemeFacts[], arrow: string)
   const groups = facts.map((f) => ({ ...(multiTheme && { title: f.theme.name, where: whereOf(f.theme, arrow) }), rows: themeRows(rc, f) }));
   return { headline: multiTheme ? `${facts.length} themes` : facts[0] === undefined ? "" : whereOf(facts[0].theme, arrow), groups, multiTheme };
 }
+
+/** Whether an instance's classes have a line: some print and others don't, or all print and the line says why. Who uses none is told nothing. */
+export const countsClasses = (c: ClassReport): boolean => (c.kept > 0 && c.kept < c.total) || c.noneIn !== undefined;
 
 /** The one line of an instance's utility classes: `utility classes: 12 of 843 printed (831 in no scanned file; tokens: "all" prints them, utilities.keep names some)`, or that all printed because no file uses the theme. */
 export const classText = (c: ClassReport): string =>

@@ -9,9 +9,14 @@
 // An entry with `bundle` measures generated output the way an app ships it (the helper JS budget, M1.T6.S25, Q1007): rollup bundles the named exports of
 // those files, `process.env.NODE_ENV` defined as "production" (what vite and webpack do), minified by terser. Its `maxGzip` is set by hand; `--record` keeps it.
 //
+// With `golden` beside it the files are not read from the repo: the golden theme is built here, by the built packages, with these `utilities` and a project that holds `text`, and `bundle` names files of that
+// output. `sameAs` names an entry whose bytes it must equal.
+//
 // What is measured is what a browser loads: the rollup bundle is minified (terser) and gzipped (level 9). Each entry records the gzip size measured on the base branch
 // (`measuredGzip`); the gate prints this build's delta against it, so a step's cost is visible before the budget is.
-import { readFileSync, readdirSync, existsSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
 import { gzipSync } from "node:zlib";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, resolve } from "node:path";
@@ -58,12 +63,29 @@ const collectClosure = (entryAbs) => {
   return [...seen];
 };
 
-/** A production bundle of `bundle` (`{ "<file>": ["<export>", …] }`), the bytes an app ships for those imports. */
-const bundleOf = async (spec) => {
+/** The output of the golden theme with these utilities, for an app whose one file holds `text`: built with the command line, so the scan is the real one. The folder is temporary. */
+const goldenOutput = ({ utilities, text }) => {
+  const dir = mkdtempSync(join(tmpdir(), "refract-size-"));
+  const packages = join(root, "packages");
+  mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
+  for (const [name, folder] of [["core", "refract"], ["css", "refract-css"]]) symlinkSync(join(packages, folder), join(dir, "node_modules", "@refractkit", name), "dir");
+  // the theme and the brand that extends it, as the golden config lists them, in a folder the scan does not read
+  cpSync(join(packages, "theme-fixtures/golden"), join(dir, ".golden"), { recursive: true, filter: (f) => !f.endsWith("expected") });
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "size", private: true, type: "module" }));
+  const file = join(dir, ".golden/theme/theme.ts");
+  writeFileSync(file, `${readFileSync(file, "utf8").replace("export default ", "const theme = ")}\nexport default { ...theme, utilities: ${JSON.stringify(utilities)} };\n`);
+  writeFileSync(join(dir, "app.js"), text);
+  writeFileSync(join(dir, "refract.config.json"), JSON.stringify({ prefix: "df", themes: [{ name: "diffract", theme: "./.golden/theme/theme.ts" }, { name: "blue", theme: "./.golden/theme/brand-blue.ts", route: "island" }], adapters: ["css"] }));
+  execFileSync(process.execPath, [join(packages, "refract/dist/cli/bin.cjs"), "build"], { cwd: dir, stdio: "pipe" });
+  return dir;
+};
+
+/** A production bundle of `bundle` (`{ "<file>": ["<export>", …] }`, the files under `base`), the bytes an app ships for those imports. */
+const bundleOf = async (spec, base = root) => {
   const require = createRequire(join(root, "packages/refract/package.json"));
   const { rollup } = await import(pathToFileURL(require.resolve("rollup")).href);
   const terser = (await import(pathToFileURL(require.resolve("@rollup/plugin-terser")).href)).default;
-  const source = Object.entries(spec).map(([file, names]) => `export { ${names.join(", ")} } from ${JSON.stringify(join(root, file))};`).join("\n");
+  const source = Object.entries(spec).map(([file, names]) => `export { ${names.join(", ")} } from ${JSON.stringify(join(base, file))};`).join("\n");
   const bundle = await rollup({
     input: "\0entry",
     plugins: [
@@ -78,12 +100,20 @@ const bundleOf = async (spec) => {
 
 let failures = 0;
 const rows = [];
+const bundles = new Map();
 for (const [label, entry] of Object.entries(budgets)) {
   if (entry.bundle) {
-    const buf = await bundleOf(entry.bundle);
+    const dir = entry.golden === undefined ? root : goldenOutput(entry.golden);
+    const buf = await bundleOf(entry.bundle, dir);
+    if (dir !== root) rmSync(dir, { recursive: true, force: true });
+    bundles.set(label, buf);
     const gzip = gzipSync(buf, { level: 9 }).length;
     const over = !reportOnly && gzip > entry.maxGzip;
     if (over) failures++;
+    if (entry.sameAs !== undefined && !buf.equals(bundles.get(entry.sameAs))) {
+      console.log(`  ✗ ${label}: its bytes differ from ${entry.sameAs}`);
+      failures++;
+    }
     rows.push({ label, raw: buf.length, gzip, max: entry.maxGzip, over, base: entry.measuredGzip, fixed: true });
     continue;
   }

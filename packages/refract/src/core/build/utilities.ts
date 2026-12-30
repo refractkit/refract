@@ -22,8 +22,6 @@ export interface ScanText {
   has(className: string): boolean;
   /** Whether a text stands as a word of its own (`padding`, `lg`, `layout.spacing.md`) in a file that may write an override, or can't be searched for. */
   word(text: string): boolean;
-  /** Told what a theme with `utilities` makes, so the names in the files that are no class of it can be reported; absent: none are. */
-  report?(facts: UtilityFacts): void;
 }
 /** What the report of names that are no class needs of one built theme. */
 export interface UtilityFacts extends Pick<ThemeUtilities, "lead" | "names" | "all" | "read" | "keep" | "settings" | "starter" | "own" | "parent" | "prefixes" | "members"> {
@@ -89,8 +87,8 @@ export function keepOf(keep: readonly string[], made: ReadonlySet<string>, lead:
   return { keep: { names, stacks }, unknown };
 }
 
-/** The classes of the theme that the scanned files use (as printed), the stacks among them that are not in the model, and whether a file uses the theme: it writes a class (one of a utility, or of a component or a part: `parts`), or imports the output (an override's words alone are no sign). */
-export function usedClasses(u: ThemeUtilities, made: ReadonlySet<string>, text: ScanText, parts: readonly (readonly [string, string])[]): { names: Set<string>; stacks: Stack[]; found: boolean } {
+/** The classes of the theme that the scanned files use (as printed), the stacks among them that are not in the model, and whether a file uses the theme: it writes a class (one of a utility, or of a component or a part: `parts`), or imports the output (an override's words alone are no sign). `families`: those an override in the files, or `keep`, names a class of: the helpers carry their code. */
+export function usedClasses(u: ThemeUtilities, made: ReadonlySet<string>, text: ScanText, parts: readonly (readonly [string, string])[]): { names: Set<string>; stacks: Stack[]; families: Set<string>; found: boolean } {
   const names = new Set([...made].filter((name) => text.has(name)));
   const stacks: Stack[] = [];
   let found = text.imports === true || [...names].some((name) => text.classes.has(name)) || (u.lead !== "" && parts.some(([name]) => text.classes.has(u.lead + name))); // with no prefix `button` is any word
@@ -102,6 +100,13 @@ export function usedClasses(u: ThemeUtilities, made: ReadonlySet<string>, text: 
     names.add(name);
     found ||= text.classes.has(name);
   }
-  for (const bare of overriddenClasses(u.overrides, (x) => text.word(x))) names.add(u.lead + bare);
-  return { names, stacks, found };
+  const families = new Set<string>();
+  // the properties of the classes `keep` names
+  const kept = new Set([...(u.keep?.names ?? [])].flatMap((name) => u.names.find((e) => e.value === name.slice(u.lead.length).split(":").pop())?.property ?? []));
+  for (const [family, f] of Object.entries(u.overrides)) {
+    const classes = overriddenClasses(f, (x) => text.word(x));
+    for (const bare of classes) names.add(u.lead + bare);
+    if (classes.size > 0 || Object.keys(f.properties).some((p) => kept.has(p))) families.add(family);
+  }
+  return { names, stacks, families, found };
 }

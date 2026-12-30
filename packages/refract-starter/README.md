@@ -24,7 +24,7 @@ export default {
 
 ## Utility classes
 
-The starter sets `utilities: true`: classes for spacing (`p-md`, `mt-sm`, `gap-lg`) and for background, text and border colours, with `hover:` and `focus-visible:`. The first build prints all 893 (about 6 kB gzipped). Once a file loads `theme.css` or has a class of the theme, only the classes your files use stay. A theme you publish as a package prints them all. A component helper imports the small tables of its families (0.9 kB gzipped).
+The starter sets `utilities: true`: classes for spacing (`p-md`, `mt-sm`, `gap-lg`) and for background, text and border colours, with `hover:` and `focus-visible:`. An app's CSS holds only the classes its files use. Until a file loads `theme.css` or has a class of the theme, and in a theme you publish as a package, all 893 print (about 6 kB gzipped). A component helper takes them as overrides (`button({}, { paddingInline: "lg" })`), and loads the code for that (0.5 kB gzipped) only when a file writes one.
 
 A component or a part whose class is also a utility class, such as `text-muted`, is an error: rename it, or leave the token out with `utilities: { colors: { exclude: ["muted"] } }`.
 

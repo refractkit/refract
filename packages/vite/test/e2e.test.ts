@@ -181,6 +181,23 @@ describe("@refractkit/vite e2e", () => {
     await waitFor(() => css().includes(".scratch-m-sm"));
   });
 
+  it("the first override in the app rebuilds the helper with the code of its family, and the browser gets the new one", async () => {
+    const theme = { ...(JSON.parse(THEME(4)) as object), layout: { spacing: { sm: 8, lg: 24 } }, utilities: { spacing: true }, components: { button: { parts: { root: { css: { display: "flex" } } } } } };
+    const dir = app(JSON.stringify(theme));
+    const main = (call: string): string => `import "./refract/theme.css";\nimport button from "./refract/components/button.js";\ndocument.body.className = ${call}.className;\n`;
+    writeFileSync(join(dir, "main.js"), main("button({})"));
+    const { server } = await serve(dir);
+    servers.push(server);
+    const helper = async (): Promise<string> => (await server.transformRequest("/refract/components/button.js"))?.code ?? "";
+    expect(await helper()).not.toContain("utilities/spacing");
+    writeFileSync(join(dir, "main.js"), main(`button({}, { padding: "lg" })`));
+    await waitFor(() => readFileSync(join(dir, "refract", "components", "button.js"), "utf8").includes("utilities/spacing"));
+    expect(readFileSync(join(dir, "refract", "theme.css"), "utf8")).toContain(".scratch-p-lg");
+    // Vite's own file watcher is off in this test: what it does on the change is done by hand
+    server.moduleGraph.invalidateAll();
+    expect(await helper()).toContain("utilities/spacing");
+  });
+
   it("vite build passes on a valid theme and fails on an invalid one with the messages", async () => {
     const ok = app(THEME(4));
     await build({ root: ok, configFile: join(ok, "vite.config.mjs"), logLevel: "silent" });
