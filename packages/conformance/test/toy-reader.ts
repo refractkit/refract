@@ -20,15 +20,13 @@ export const readToy = (files: Readonly<Record<string, string | Uint8Array>>, en
       if (!t) return undefined;
       const holds = (c: R | undefined): boolean => Object.entries(c ?? {}).every(([k, v]) => (combo[k] ?? env.modes[k]?.default) === v);
       const hit = (t.modes as R[] | undefined)?.find((m) => holds(m.combo));
-      // env.when: the `when` entry printed for exactly this width (min and max as core gave them) whose modes hold, the one naming more modes first; one with modes beats a mode value, which beats one with none
+      // env.when: of the `when` entries that hold at this width and in these modes, the one naming the most modes, then the last; it beats the mode's value
       const asked = env.when;
+      const at = asked?.min ?? 0;
       const wide = asked === undefined ? undefined : ((t.when ?? []) as R[])
-        .filter((w) => w.condition.min === asked.min && w.condition.max === asked.max && holds(w.combo))
-        .sort((a, b) => Object.keys(b.combo ?? {}).length - Object.keys(a.combo ?? {}).length)[0];
-      // the toy lists every combination, the defaults' too: a mode value is one only off the defaults
-      const moded = hit !== undefined && Object.entries(hit.combo as R).some(([k, v]) => v !== env.modes[k]?.default);
-      const won = wide !== undefined && (Object.keys(wide.combo ?? {}).length > 0 || !moded) ? wide.value : hit ? hit.value : t.value;
-      return fromToy(env.kinds[p]!, won);
+        .filter((w) => (w.condition.min ?? 0) <= at && at < (w.condition.max ?? Infinity) && holds(w.combo))
+        .reduce<R | undefined>((a, b) => (a !== undefined && Object.keys(a.combo ?? {}).length > Object.keys(b.combo ?? {}).length ? a : b), undefined);
+      return fromToy(env.kinds[p]!, (wide ?? hit ?? t).value);
     },
   };
 };

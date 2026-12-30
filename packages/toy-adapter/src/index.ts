@@ -12,7 +12,7 @@ const plain = (core: Core, v: EntryValue | undefined): unknown => {
   if (v.kind === "length") return `${v.value}${v.unit}`;
   if (v.kind === "time") return `${v.value}${v.unit}`;
   if (v.kind === "shadow") return v.value.map((layer) => Object.fromEntries(Object.entries(layer).map(([k, x]) => [k, plain(core, x)])));
-  return (v as { value: unknown }).value;
+  return v.kind === "css" ? v.text : v.value;
 };
 
 /** A derivation as data: the function and its arguments, as a tree, and the paths it reads (found with `core.walk`). */

@@ -242,7 +242,7 @@ already reported it; [print its name all the same](write-an-adapter.md#rule-cont
 
 `modes` and `when` give the token's value anywhere:
 
-1. Take the `when` entries that hold: the width is inside `condition`, and the modes in `combo` (if any) are the current ones.
+1. Take the `when` entries that hold: the width is inside `condition` (`min` included, `max` not), and the modes in `combo` (if any) are the current ones.
 2. The one with the most modes in its `combo` wins; between two with as many, the last.
 3. When none holds, take the entry of `modes` for the current modes; a token without one has its `value` everywhere.
 

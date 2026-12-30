@@ -91,6 +91,8 @@ describe("core.values(): one entry per token, in path order", () => {
       expect(() => read(m, "colors.ink", { contrast: "true" })).toThrow('the mode "contrast" has no value "true"');
       expect(read(m, "colors.ink", { theme: "dark", contrast: false })).toBeDefined();
     }
+    core.entryAt(m, "colors.ink", { contrast: true });
+    expect(() => core.entryAt(m, "colors.ink", { contrast: "true" })).toThrow('has no value "true"'); // also after the on value was read
     expect(missed.map((e) => (e as { fix?: string }).fix).slice(0, 2)).toEqual(['use one of: "light", "dark"', 'use one of: "theme", "contrast"']);
   });
   it("`EntryValue` is closed: every value of a token, and every field in it, is one of its kinds and has that kind's form", async () => {

@@ -110,9 +110,10 @@ const read: Read = (files, env) => {
     value(p, combo) {
       const t = tokens.get(p);
       if (!t) return undefined;
-      // env.when: the suite asks exactly a width your file printed (min and max as core gave them); take the line for it whose modes hold, the one naming more modes first
-      const w = env.when;
-      const atWidth = w && t.when.filter((e) => e.min === w.min && e.max === w.max && holds(e, combo)).sort((a, b) => Object.keys(b.combo).length - Object.keys(a.combo).length)[0];
+      // env.when: the suite asks at a width; of the lines that hold there, the one naming the most modes wins, then the last
+      const w = env.when?.min ?? 0;
+      const atWidth = env.when && t.when.filter((e) => (e.min ?? 0) <= w && w < (e.max ?? Infinity) && holds(e, combo))
+        .reduce<Entry | undefined>((a, b) => (a && Object.keys(a.combo).length > Object.keys(b.combo).length ? a : b), undefined);
       const hit = atWidth ?? t.modes.find((m) => holds(m, combo));
       const text = hit ? hit.value : t.value;
       return text === "" ? undefined : scalar(env.kinds[p]!, text);   // nothing printed: undefined, not a throw
@@ -178,7 +179,7 @@ Put these two in the object `read` returns, beside `value`. Such names can also 
 ### See what it checks
 
 - Every token the model holds is in your files, with the right value at the defaults and in every combination of modes, and no file holds a token the model does not have (a ghost).
-- Every value that changes at a breakpoint (`at`, `when` on a token) is asked once for each entry: the suite builds a reader with `env.when` set to exactly the condition `core.values()` gave you (`{ kind: "at", min?, max? }`, the bounds in px, `max` exclusive), under the modes the entry names, and compares what it answers, the entry for this range, with the model. Matching `min` and `max` against what you printed is enough. A wrong value fails with the token, the range and the modes: `[when] responsive layout.spacing.gap (adapter): at width >= sm (640px) at the defaults: 20px vs 24px`. When the answer is the value with no width, the line ends `your files give the value with no width here: the adapter did not print this entry, or the reader does not read env.when`.
+- Every value that changes at a breakpoint (`at`, `when` on a token) is asked once for each entry: the suite builds a reader with `env.when` set to exactly the condition `core.values()` gave you (`{ kind: "at", min?, max? }`, the bounds in px, `max` exclusive), under the modes the entry names and every other combination of the token's modes, and compares what it answers with the model. Answer with the value your files give at `min`, by [the rule for `modes` and `when`](contract.md#rule-model-values). A wrong value fails with the token, the range and the modes: `[when] responsive layout.spacing.gap (adapter): at width >= sm (640px) at the defaults: 20px vs 24px`. When the answer is the value with no width, the line ends `your files give the value with no width here: the adapter did not print this entry, or the reader does not read env.when`.
 - Every token is also asked at the other ranges between the fixture's breakpoints, at the defaults, and the answer must be the base or the model's value at that width (`core.valueAt(model, path, {}, { width })`); a value that is neither, an override the model does not have, fails. A token that reads a responsive token has entries for its widths too (`via`): print them like its own.
 - Printed names are unique, and two builds print equal bytes.
 - An adapter that lists only some `kinds` passes: core refuses the tokens outside them, and the suite builds with `skip` set to those kinds and lists each as skipped. The adapter above lists four, so the shadows, times and easings are skipped, not failed.

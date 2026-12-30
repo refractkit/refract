@@ -14,8 +14,8 @@ export type { SurfaceSubjects } from "./core/build/surface.js";
 export type { CodeDeclarations } from "./core/messages/declared.js";
 export type { Level } from "./core/messages/message.js";
 export type {
-  Adapter, AdapterFloor, AdapterSpec, AtCondition, Capabilities, Cascade, ColourForm, ColourTyped, ColourValue, ConditionDescriptor, ContainerCondition, Core, EasingValue, EntryValue, File, FirstPartyKind, LengthValue,
-  Message, ModeValue, NumberValue, OptionsOf, PrintContext, ReportInput, ShadowValue, StringValue, TimeValue, ValueEntry, Visitor, WhenValue,
+  Adapter, AdapterFloor, AdapterSpec, AtCondition, BooleanValue, Capabilities, Cascade, ColourForm, ColourTyped, ColourValue, ConditionDescriptor, ContainerCondition, Core, CssValue, EasingValue, EntryValue, File, FirstPartyKind, LengthValue, ListValue,
+  Message, ModeValue, NumberValue, OptionsOf, PrintContext, ReportInput, ShadowValue, StringValue, StructuredValue, TimeValue, ValueEntry, Visitor, WhenValue,
 } from "./core/output/index.js";
 // The model and everything reachable from it, read-only (Q752, Q756, Q762): the source interfaces themselves are `readonly`.
 export type {

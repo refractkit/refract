@@ -203,18 +203,19 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
       for (const w of e.when) {
         const combo = w.combo ?? {};
         const where = `${conditionText(w.condition, w.condition.kind === "at" ? bpNames : {})}${Object.keys(combo).length === 0 ? " at the defaults" : ` at ${JSON.stringify(combo)}`}`;
-        if (w.value === undefined) { skipped.push(`${fx.name} ${e.path}: a value that can't be known ${where}, not checked there`); continue; }
+        // what the token has there: another entry, or a mode's value, can win over this one
+        const want = w.condition.kind === "at" ? core.valueAt(model, e.path, combo, { width: w.condition.min ?? 0 }) : w.value;
+        if (want === undefined) { skipped.push(`${fx.name} ${e.path}: a value that can't be known ${where}, not checked there`); continue; }
         const got = readerAt(w.condition).value(e.path, combo);
         counts["when"]!++;
         if (got === undefined) { fail({ check: "when", fixture: fx.name, path: e.path, message: `no value ${where}` }); continue; }
-        const d = differs(core, w.value, e.kind, got);
+        const d = differs(core, want, e.kind, got);
         if (!d.comparable) { counts["presenceOnly"]!++; continue; }
         counts[`kind:${e.kind}`] = (counts[`kind:${e.kind}`] ?? 0) + 1;
         if (d.why === undefined) continue;
         fail({ check: "when", fixture: fx.name, path: e.path, message: `${where}: ${d.why}${unread(w.condition, got, combo)}` });
       }
-      // the same ranges under every combination of the token's modes: a mode's value and a width entry can both hold, and the model says which wins (`core.valueAt`). A reader that looks a range up by its bounds
-      // sees only this range's entries, so what those say (or the mode's value, when none holds) is taken too
+      // the same ranges under every combination of the token's modes: a mode's value and a width entry can both hold, and the model says which wins (`core.valueAt`)
       const spans = [...new Map(e.when.flatMap((w) => (w.condition.kind === "at" ? [[`${w.condition.min}|${w.condition.max}`, w.condition] as const] : []))).values()];
       for (const span of spans)
         for (const m of e.modes) {
@@ -224,11 +225,9 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
           counts["widths"]!++;
           const where = `${conditionText(span, bpNames)} at ${JSON.stringify(m.combo)}`;
           if (got === undefined) { fail({ check: "when", fixture: fx.name, path: e.path, message: `no value ${where}` }); continue; }
-          const size = (c: Combo = {}): number => (Object.entries(c).every(([k, v]) => m.combo[k] === v) ? Object.keys(c).length : -1);
-          const same = e.when.filter((w) => w.condition.min === span.min && w.condition.max === span.max && size(w.combo) >= 0).reduce<typeof e.when[number] | undefined>((x, w) => (x !== undefined && size(x.combo) > size(w.combo) ? x : w), undefined);
-          const against = [want, ...(same === undefined ? [m.value] : [same.value]).flatMap((v) => (v === undefined ? [] : [v]))].map((v) => differs(core, v, e.kind, got));
-          if (against.some((d) => !d.comparable || d.why === undefined)) continue;
-          fail({ check: "when", fixture: fx.name, path: e.path, message: `${where}: ${against[0]!.why} (of the \`when\` entries that hold, the one with the most modes wins, then the last; any of them beats the entry in \`modes\`)${unread(span, got, m.combo)}` });
+          const d = differs(core, want, e.kind, got);
+          if (!d.comparable || d.why === undefined) continue;
+          fail({ check: "when", fixture: fx.name, path: e.path, message: `${where}: ${d.why} (of the \`when\` entries that hold, the one with the most modes wins, then the last; any of them beats the entry in \`modes\`)${unread(span, got, m.combo)}` });
         }
       // the other ranges, at the defaults: the value is the model's at that width (`core.valueAt` with `width`: its entries' winner order, what it reads read there) or the base (a flat reader that reads only the
       // widths it was given); an override the model does not have (a ghost) is neither

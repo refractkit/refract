@@ -190,6 +190,14 @@ describe("the suite finds what it should (each against a deliberately wrong adap
     const l = await only(wrap((d) => { for (const p of ["colors.text", "colors.line", "effects.shadow.focus"]) at(d, p, (t) => { delete t["modes"]; }); }));
     for (const p of ["colors.text", "colors.line", "effects.shadow.focus"]) expect(l).toContain(`[modes] through ${p} (adapter): at {"theme":"dark"}`);
   }, 60_000);
+  it("a mode's value that beats a width entry, left out: the file gives the width's value in dark mode", async () => {
+    const fixture = { name: "beaten", theme: { format: 2, breakpoints: { sm: 400, md: 700, lg: 1000 }, colors: { y: { base: "#111111", at: { sm: "#222222" }, modes: { theme: { dark: { base: "#eeeeee", at: { md: "#dddddd" } } } } }, z: { base: "#111111", at: { sm: "#222222" }, modes: { theme: { light: "#121212", dark: "#eeeeee" } } } } } };
+    const only = async (a: AdapterUnderTest) => lines(await runTokenConformance({ adapter: a, read: readToy, fixtures: [fixture as never] })).join("\n");
+    expect(await only(toy as AdapterUnderTest)).toBe("");
+    const l = await only(wrap((d) => { for (const p of ["colors.y", "colors.z"]) at(d, p, (t) => { t["when"] = t["when"].filter((w: Doc) => w["via"] === undefined && !(w["combo"] && ["#eeeeee", "#121212"].includes(w["value"]))); }); }));
+    expect(l).toContain('[when] beaten colors.y (adapter): at width >= sm (400px)');
+    expect(l).toContain("[when] beaten colors.z");
+  }, 60_000);
   it("a fractional number rounded, a ratio and a stroke style changed, an easing changed", async () => {
     const l = await run(wrap((d) => { at(d, "effects.opacity", (t) => { t["value"] = 0.33; }); at(d, "layout.aspectRatio.wide", (t) => { t["value"] = 1.6; }); at(d, "borders.style", (t) => { t["value"] = "solid"; }); at(d, "animation.easing.sharp", (t) => { t["value"] = "cubic-bezier(0.4, 0, 0.6, 0.9)"; }); }));
     expect(l).toContain("[default] every-kind effects.opacity");
@@ -286,7 +294,7 @@ describe("the suite finds what it should (each against a deliberately wrong adap
     for (const [a, read, extra] of [[css, readCssVariables as Read, {}], [json, readJson as Read, { instance: { modes: true } }], [toy, readToy as Read, {}]] as const) {
       const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: blind(read), fixtures: [responsiveTheme], ...extra });
       const when = r.failures.filter((f) => f.check === "when");
-      expect(when.length, a.name).toBe(24); // the 17 entries whose value is another than with no width, and 7 more combinations of modes at those widths
+      expect(when.length, a.name).toBe(25); // the 17 entries whose value is another than with no width, and 8 more combinations of modes at those widths
       expect(new Set(when.map((f) => f.path)), a.name).toEqual(new Set(["colors.ink", "layout.spacing.gap", "layout.spacing.range", "layout.spacing.only", "layout.spacing.dense", "layout.spacing.follow", "layout.spacing.echo", "layout.spacing.mg", "layout.spacing.mf", "typography.fontSize.body"]));
       expect(when.every((f) => /^at .*width.* at (the defaults|\{.*\}): .*\(your files give the value with no width here: the adapter did not print this entry, or the reader does not read env\.when\)$/.test(f.message)), a.name).toBe(true);
       expect(r.failures.filter((f) => f.check !== "when"), a.name).toEqual([]);

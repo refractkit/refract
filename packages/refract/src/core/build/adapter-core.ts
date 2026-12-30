@@ -345,6 +345,7 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
     parts: (model) => parts(own(model)),
     entryAt: (model, path, modes = {}) => {
       const m = own(model);
+      known(m, modes);
       const t = m.tokens.find((x) => x.path === path);
       if (t === undefined || skip.has(t.kind)) return undefined;
       const key = `${path}|${Object.entries(modes).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${String(v)}`).join(",")}`;
@@ -352,7 +353,6 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
       ENTRIES.set(m, memo);
       const hit = memo.get(key);
       if (hit !== undefined) return hit;
-      known(m, modes);
       const { override } = pickOverride(t, (k) => modes[k] ?? defaultOf(m.context, k));
       const entry = entryWith(t, shaped(t, readerOf(m)(path, modes), css, m.context.rootSize), [], [], override);
       memo.set(key, entry);
