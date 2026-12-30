@@ -203,7 +203,7 @@ async function compare(theme: R, brands: Record<string, R> = {}, islands: R[] = 
             const have = resolve(page.sheet, tree, { media: c.media, width });
             for (const [p, t] of Object.entries(data["tokens"] as R)) {
               out.seen++;
-              const modes = { ...c.values, ...(Object.keys(brands).length > 0 && { brand: brand ?? "default" }) };
+              const modes = { ...c.values, ...(page.model.context.modes["brand"] !== undefined && { brand: brand ?? "default" }) };
               const said = page.core.valueAt(page.model, p, modes, { width }) as R | undefined;
               if (wants === undefined) {
                 const [h, m] = [pxOf(have.get(t.variable)), said?.["kind"] === "number" ? +Number(said["value"]).toFixed(3) : pxOf(textOf(page.core, said))];

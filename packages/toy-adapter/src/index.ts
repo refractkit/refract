@@ -9,9 +9,9 @@ import type { Core, EntryValue, Expr, ValueEntry } from "@refractkit/core/adapte
 const plain = (core: Core, v: EntryValue | undefined): unknown => {
   if (v === undefined) return null;
   if (v.kind === "color") return core.spell(v, "hex");
-  if (v.kind === "length") return `${v.value}${(v as { unit: string }).unit}`;
-  if (v.kind === "time") return `${v.value}${(v as { unit: string }).unit}`;
-  if (v.kind === "shadow") return (v.value as readonly Record<string, EntryValue>[]).map((layer) => Object.fromEntries(Object.entries(layer).map(([k, x]) => [k, plain(core, x)])));
+  if (v.kind === "length") return `${v.value}${v.unit}`;
+  if (v.kind === "time") return `${v.value}${v.unit}`;
+  if (v.kind === "shadow") return v.value.map((layer) => Object.fromEntries(Object.entries(layer).map(([k, x]) => [k, plain(core, x)])));
   return (v as { value: unknown }).value;
 };
 

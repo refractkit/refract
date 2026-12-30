@@ -294,7 +294,7 @@ describe("4. core names no interchange format and no domain for these kinds", ()
       const own = /kinds-structured\.ts$|build\/kind-check\.ts$/.test(f);
       readFileSync(f, "utf8").split("\n").forEach((line, i) => {
         const text = own ? line : code(line);
-        if (/\b(offsetX|offsetY|keyframes|strokeStyle|fontStack\w*|shadow|spread)\b/.test(text) && !/shadow (roots|DOM)|"shadow"|shadow: |\.shadow|ShadowOption|:host/.test(text) && !/CSS_LIST|^\s*margin: " "/.test(text)) hits.push(`${path.relative(SRC, f)}:${i + 1}: ${line.trim()}`);
+        if (/\b(offsetX|offsetY|keyframes|strokeStyle|fontStack\w*|shadow|spread)\b/.test(text) && !/shadow (roots|DOM)|"shadow"|shadow: |\.shadow|ShadowOption|:host/.test(text) && !/CSS_LIST|^\s*margin: " "|^\s*kind: "transition" \| /.test(text)) hits.push(`${path.relative(SRC, f)}:${i + 1}: ${line.trim()}`);
       });
     }
     expect(hits).toEqual([]);

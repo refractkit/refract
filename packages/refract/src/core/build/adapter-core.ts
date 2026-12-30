@@ -51,7 +51,7 @@ function shaped(t: Token, c: Computed | undefined, css: boolean, rootSize: numbe
   if (v.kind === "length" && t.unit === "rem" && v.unit === "px" && (v as { from?: string }).from !== "literal") return { kind: "length", value: round4((v.value as number) / rootSize), unit: "rem" };
   if (v.kind === "number" && t.kind === "time") return { kind: "time", value: v.value as number, unit: "ms" } as EntryValue;
   if (t.kind === "easing" && (v.kind === "css" || v.kind === "string") && EASING.test(String(v.text ?? v.value).trim())) return { kind: "easing", value: String(v.text ?? v.value).trim() } as EntryValue;
-  return !css && hasCss(c) ? undefined : c;
+  return !css && hasCss(c) ? undefined : (c as EntryValue);
 }
 
 const valuesOfMode = (context: Context, m: string): readonly (string | boolean)[] => {
@@ -212,14 +212,14 @@ function entryOf(model: ThemeModel, t: Token, css: boolean, byPath: ReadonlyMap<
     slots.forEach((i, k) => (when[i] = sorted[k]!));
     // Of the entries that hold, the one with more modes wins: an entry said for fewer (the others have the same value there) loses to a wider one said for all of them, and an own entry that a mode's value beats still clips what
     // that value reads. Where the entries read by that rule give another value than the token has, each combination says its value at each width where one starts or ends instead.
-    const keys = (c: Combo = {}, combo: Combo): number => (Object.entries(c).every(([k, v]) => combo[k] === v) ? Object.keys(c).length : -1);
+    const holds = (c: Combo = {}, combo: Combo): number => (Object.entries(c).every(([k, v]) => combo[k] === v) ? Object.keys(c).length : -1);
     const edges = [...new Set(ranges.flatMap((r) => [r.lo, r.hi]))].filter((x) => x < Infinity).sort((x, y) => x - y);
     const fulls = fullsOf({});
     const lost = (combo: Combo, px: number): boolean => {
       const { override } = pickOverride(t, (k) => combo[k]);
-      let most = keys(override?.condition.mode as Combo, combo);
+      let most = holds(override?.condition.mode as Combo, combo);
       let best: Parameters<typeof text>[0] = says(read(t.path, combo), override);
-      for (const w of sorted) if ((w.condition.min ?? 0) <= px && px < (w.condition.max ?? Infinity) && keys(w.combo, combo) >= most) [best, most] = [w, keys(w.combo, combo)];
+      for (const w of sorted) if ((w.condition.min ?? 0) <= px && px < (w.condition.max ?? Infinity) && holds(w.combo, combo) >= most) [best, most] = [w, holds(w.combo, combo)];
       return text(best) !== text(there(combo, px).says);
     };
     if (edges.some((px) => fulls.some((c) => lost(c, px)))) {
@@ -232,8 +232,25 @@ function entryOf(model: ThemeModel, t: Token, css: boolean, byPath: ReadonlyMap<
       );
       when.splice(0, when.length, ...when.filter((w) => w.condition.kind !== "at"), ...at);
     }
+    // How a reader takes a value from `modes` and `when`: any entry that holds beats the mode's value, the one with more modes first, then the later. A mode's value that beats a width entry would be lost that way: it is said
+    // at the width too, `via` the token itself (an output whose cascade ranks modes over widths leaves these out).
+    const base = when.filter((w) => w.condition.kind === "at");
+    const extra = edges.flatMap((px, i) =>
+      fulls.flatMap((combo): WhenValue[] => {
+        let most = -1;
+        let best: WhenValue | undefined;
+        for (const w of base) if ((w.condition.min ?? 0) <= px && px < (w.condition.max ?? Infinity) && holds(w.combo, combo) >= Math.max(most, 0)) [best, most] = [w, holds(w.combo, combo)];
+        const { says } = there(combo, px);
+        return best === undefined || text(best) === text(says) ? [] : [{ condition: window(px, edges[i + 1] ?? Infinity), combo, ...says, via: t.path }];
+      }),
+    );
+    if (extra.length > 0) {
+      const all = [...base, ...extra].sort((x, y) => (x.condition.min ?? 0) - (y.condition.min ?? 0) || (y.condition.max ?? Infinity) - (x.condition.max ?? Infinity));
+      when.splice(0, when.length, ...when.filter((w) => w.condition.kind !== "at"), ...all);
+    }
   }
-  return entryWith(t, shaped(t, t.computed, css, root), modes, when);
+  // what holds at the defaults, as `entryAt`: the value, and the expression it comes from
+  return entryWith(t, shaped(t, t.computed, css, root), modes, when, pickOverride(t, (k) => defaultOf(model.context, k)).override);
 }
 /** A token's entry with its value, or the value of an entry of its own under modes (`o`). */
 function entryWith(t: Token, value: EntryValue | undefined, modes: readonly ModeValue[], when: readonly WhenValue[], o?: Override): ValueEntry {
@@ -273,6 +290,17 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
     if (!isColourValue(c)) throw new Error("spell: a colour with a numeric value is needed (a keyword colour such as currentColor has none: core reported it)");
     return form === "hex" ? formatHex(c) : form === "rgb" ? formatRgb(c) : formatOklch(c);
   };
+  /** Throws on a mode the model does not have, or a value the mode does not have (`""` is none of its values: what the token says without the mode; a brand's own model has no brand mode, but its tokens still list it: it changes nothing there); noted, so the build fails an instance whose adapter caught it. */
+  const known = ({ context, tokens }: ThemeModel, modes: Combo): void => {
+    for (const [m, v] of Object.entries(modes)) {
+      const values = Object.keys(context.modes).includes(m) ? valuesOfMode(context, m) : undefined;
+      if (values === undefined ? tokens.some((t) => t.vary?.includes(m)) : v === "" || values.includes(v)) continue;
+      const list = (x: readonly unknown[]): string => x.map((y) => JSON.stringify(y)).join(", ") || "none";
+      const error = Object.assign(new Error(values === undefined ? `the theme has no mode ${JSON.stringify(m)}` : `the mode ${JSON.stringify(m)} has no value ${JSON.stringify(v)}`), { fix: `use one of: ${list(values ?? Object.keys(context.modes))}` });
+      missed?.push(error);
+      throw error;
+    }
+  };
   /** The model the build made, or a throw. */
   const own = (model: ThemeModel): ThemeModel => (readerOf(model), model);
   return {
@@ -283,6 +311,7 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
     valueAt: (model, path, modes = {}, o) => {
       const m = own(model);
       const t = m.tokens.find((x) => x.path === path);
+      known(m, modes);
       return t === undefined ? undefined : shaped(t, readerOf(m)(path, modes, o?.width), css, m.context.rootSize);
     },
     varyingAt,
@@ -321,8 +350,9 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
       const key = `${path}|${Object.entries(modes).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${String(v)}`).join(",")}`;
       const memo = ENTRIES.get(m) ?? new Map<string, ValueEntry>();
       ENTRIES.set(m, memo);
-      const known = memo.get(key);
-      if (known !== undefined) return known;
+      const hit = memo.get(key);
+      if (hit !== undefined) return hit;
+      known(m, modes);
       const { override } = pickOverride(t, (k) => modes[k] ?? defaultOf(m.context, k));
       const entry = entryWith(t, shaped(t, readerOf(m)(path, modes), css, m.context.rootSize), [], [], override);
       memo.set(key, entry);

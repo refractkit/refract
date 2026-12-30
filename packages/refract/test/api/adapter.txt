@@ -176,6 +176,7 @@ stable CoreDeriveFn["multiply"] | "multiply"
 stable CoreDeriveFn["pow"] | "pow"
 stable CoreDeriveFn["round"] | "round"
 stable CoreDeriveFn["shift"] | "shift"
+stable CssValue | type CssValue = Extract<TypedValue, { kind: "css"; }>;
 stable Declaration | interface Declaration
 stable Declaration.property | readonly property: string;
 stable Declaration.source | readonly source: Source;
@@ -240,7 +241,7 @@ stable DeriveFn | type DeriveFn = (string & {}) | CoreDeriveFn;
 stable EasingValue | interface EasingValue
 stable EasingValue.kind | kind: "easing";
 stable EasingValue.value | value: string;
-stable EntryValue | type EntryValue = ColourTyped | EasingValue | TimeValue | TypedValue;
+stable EntryValue | type EntryValue = ColourTyped | CssValue | EasingValue | LengthValue | ListValue | NumberValue | ShadowValue | StringValue | StructuredValue | TimeValue;
 stable Env | type Env = string | { dir: "ltr" | "rtl"; };
 stable Expr | type Expr = (open union)
 stable Expr["derive"] | { readonly kind: "derive"; readonly fn: DeriveFn; readonly args: readonly Expr[]; readonly params?: Readonly<Record<string, boolean | number | string>>; }
@@ -310,6 +311,9 @@ stable Infer | type Infer<N> = N extends { readonly __type?: infer T; } ? T : ne
 stable LengthUnit | type LengthUnit = "%" | "cap" | "ch" | "cm" | "cqb" | "cqh" | "cqi" | "cqmax" | "cqmin" | "cqw" | "dvh" | "dvw" | "em" | "ex" | "ic" | "in" | "lh" | "lvh" | "lvw" | "mm" | "pc" | "pt" | "px" | "rem" | "rlh" | "svh" | "svw" | "vb" | "vh" | "vi" | "vmax" | "vmin" | "vw";
 stable LengthValue | type LengthValue = Extract<TypedValue, { kind: "length"; }>;
 stable Level | type Level = "error" | "note" | "warning";
+stable ListValue | interface ListValue
+stable ListValue.kind | kind: "list";
+stable ListValue.value | value: readonly EntryValue[];
 stable LitNode | interface LitNode<V extends boolean | number | string = boolean | number | string> extends NodeBase<V>
 experimental LitNode.tag | readonly tag: "lit";
 experimental LitNode.value | readonly value: V;
@@ -495,6 +499,9 @@ stable StrNode | interface StrNode extends NodeBase<string>
 experimental StrNode.opts | readonly opts: StrOptions;
 experimental StrNode.tag | readonly tag: "str";
 stable StringValue | type StringValue = Extract<TypedValue, { kind: "string"; }>;
+stable StructuredValue | interface StructuredValue
+stable StructuredValue.kind | kind: "animation" | "gradient" | "gradient.stop" | "keyframes" | "keyframes.stop" | "transition";
+stable StructuredValue.value | value: readonly Readonly<Record<string, EntryValue>>[];
 stable Subject | interface Subject
 stable Subject.aria | readonly aria?: Readonly<Record<string, string>>;
 stable Subject.axis | readonly axis?: Readonly<Record<string, string>>;

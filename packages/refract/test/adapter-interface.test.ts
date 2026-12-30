@@ -5,7 +5,7 @@ import * as entry from "../src/adapter";
 import { defineAdapter, FIRST_PARTY_KINDS } from "../src/adapter";
 import { BASE_KINDS } from "../src/core/kinds";
 import { SUBSYSTEMS } from "../src/subsystems";
-import type { ColourValue, Core, ValueEntry } from "../src/adapter";
+import type { Core, ValueEntry } from "../src/adapter";
 import { build } from "../src/build";
 import { NAMESPACES } from "./var-name";
 import { createCore } from "../src/core/build/adapter-core";
@@ -41,9 +41,57 @@ describe("core.values(): one entry per token, in path order", () => {
     expect(e["layout.gutters"]!.modes.map((x) => x.combo)).toEqual([{ tone: "calm" }, { tone: "loud" }]);
     expect(e["layout.gutters"]!.modes.map((x) => x.value)).toEqual([{ kind: "length", value: 16, unit: "px" }, { kind: "length", value: 20, unit: "px" }]);
   });
-  it("a width entry is a `when` with a neutral window", async () => {
+  it("a width entry is a `when` with a neutral window; a mode's value that beats it is said at the width too", async () => {
     const e = byPath(createCore(), await model());
-    expect(e["layout.gutters"]!.when).toEqual([{ condition: { kind: "at", min: 900, unit: "px" }, value: { kind: "length", value: 24, unit: "px" } }]);
+    expect(e["layout.gutters"]!.when).toEqual([
+      { condition: { kind: "at", min: 900, unit: "px" }, value: { kind: "length", value: 24, unit: "px" } },
+      { condition: { kind: "at", min: 900, unit: "px" }, combo: { tone: "loud" }, value: { kind: "length", value: 20, unit: "px" }, via: "layout.gutters" },
+    ]);
+  });
+  it("`modes` and `when` read by the documented rule give the token's value under every combination, at every width", async () => {
+    const theme = {
+      format: 2, breakpoints: { sm: 400, md: 700, lg: 1000 }, modes: { theme: ["light", "dark"], density: ["cozy", "compact"] },
+      colors: {
+        ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } }, at: { md: "#222222" } },
+        both: { base: "#101010", at: { sm: "#202020", lg: "#303030" }, modes: { theme: { dark: { base: "#404040", at: { md: "#505050" } } }, density: { compact: { base: "#606060", modes: { theme: { dark: "#616161" } } } } } },
+        first: { base: "#707070", modes: { theme: { light: "#808080" } }, at: { md: "#909090" } },
+        link: { ref: "colors.both" }, far: { base: { ref: "colors.link" }, at: { lg: { ref: "colors.ink" } } },
+      },
+    };
+    const m = (await build(theme as never, { adapters: [] } as never)).model as never;
+    const core = createCore();
+    let asked = 0;
+    for (const e of core.values(m))
+      for (const t of ["light", "dark"]) for (const density of ["cozy", "compact"]) for (const width of [0, 399, 400, 700, 999, 1000, 2000]) {
+        const all: Record<string, string> = { theme: t, density };
+        const size = (c: object = {}): number => (Object.entries(c).every(([k, v]) => all[k] === v) ? Object.keys(c).length : -1);
+        let value = e.modes.find((x) => size(x.combo) >= 0)?.value ?? e.value;
+        let most = 0;
+        for (const w of e.when) if (size(w.combo) >= most && (w.condition.min ?? 0) <= width && width < (w.condition.max ?? Infinity)) [value, most] = [w.value, size(w.combo)];
+        expect(value, `${e.path} ${JSON.stringify(all)} ${width}`).toEqual(core.valueAt(m, e.path, all, { width }));
+        asked++;
+      }
+    expect(asked).toBeGreaterThan(130);
+  });
+  it("an entry's alias and derivation are what holds at the defaults, as its value; `entryAt` gives another mode's", async () => {
+    const colors = { a: "#111111", b: "#222222", c: "#333333", t: { base: { ref: "colors.a" }, modes: { theme: { light: { ref: "colors.b" }, dark: { ref: "colors.c" } } } } };
+    const m = (await build({ format: 2, modes: { theme: ["light", "dark"] }, colors } as never, { adapters: [] } as never)).model as never;
+    const core = createCore();
+    const t = core.values(m).find((e) => e.path === "colors.t")!;
+    expect([t.alias, core.entryAt(m, "colors.t")!.alias, core.entryAt(m, "colors.t", { theme: "dark" })!.alias, core.entryAt(m, "colors.t", { theme: "" })!.alias]).toEqual(["colors.b", "colors.b", "colors.c", "colors.a"]);
+    expect(t.value).toEqual(core.valueAt(m, "colors.b"));
+  });
+  it("a mode the theme does not have, or a value the mode does not have, throws and is noted", async () => {
+    const m = (await build({ format: 2, modes: { theme: ["light", "dark"], contrast: [true] }, colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" }, contrast: { true: { base: "#000000", modes: { theme: { dark: "#ffffff" } } } } } } } } as never, { adapters: [] } as never)).model as never;
+    const missed: Error[] = [];
+    const core = createCore(new Set(), "tokens", {}, missed);
+    for (const read of [core.valueAt, core.entryAt]) {
+      expect(() => read(m, "colors.ink", { theme: "nope" })).toThrow('the mode "theme" has no value "nope"');
+      expect(() => read(m, "colors.ink", { contrst: true })).toThrow('the theme has no mode "contrst"');
+      expect(() => read(m, "colors.ink", { contrast: "true" })).toThrow('the mode "contrast" has no value "true"');
+      expect(read(m, "colors.ink", { theme: "dark", contrast: false })).toBeDefined();
+    }
+    expect(missed.map((e) => (e as { fix?: string }).fix).slice(0, 2)).toEqual(['use one of: "light", "dark"', 'use one of: "theme", "contrast"']);
   });
   it("a width entry that is a reference carries its expression and form, as an entry does (step 265)", async () => {
     const m = (await build({ format: 2, breakpoints: { md: 900 }, layout: { spacing: { base: 4, scale: { sm: 2, xl: 8 }, inset: { base: { ref: "layout.spacing.sm" }, at: { md: { ref: "layout.spacing.xl" } } } } } } as never, { adapters: [] } as never)).model!;
@@ -96,9 +144,9 @@ describe("helpers come from the build that made the model", () => {
     const core = createCore();
     const v = core.valueAt(m, "colors.plain")!;
     expect(core.spell(v, "hex")).toBe("#336699");
-    expect(core.spell((v as { value: ColourValue }).value, "rgb")).toBe("rgb(51 102 153)");
+    expect(core.spell(v.kind === "color" ? v.value : (undefined as never), "rgb")).toBe("rgb(51 102 153)");
     expect(core.spell(v, "oklch")).toMatch(/^oklch\(/);
-    expect(() => core.spell({ kind: "color", value: "currentColor" }, "hex")).toThrow(/numeric value/);
+    expect(() => core.spell({ kind: "color", value: "currentColor" } as never, "hex")).toThrow(/numeric value/);
   });
   it("walk visits parents first, arguments and fallbacks included, and a visitor may skip a node's children", async () => {
     const e = byPath(createCore(), await model())["colors.soft"]!.derivation!;

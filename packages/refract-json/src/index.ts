@@ -277,9 +277,10 @@ export const json = defineAdapter({
       const responsive = (model_t?.overrides ?? []).filter((o) => Object.keys(o.condition).some((k) => k !== "mode"));
       // the widths of a token it reads that it has no entry of its own for (`via`): its value there, the condition naming the breakpoints (a bound no breakpoint has as its width)
       const bound = (px: number): string => model.context.breakpoints.find((b) => b.px === px)?.name ?? `${px}px`;
+      // (an entry `via` the token itself repeats a mode's value at a width: `modes` has it, and the entry there wins)
       // a width entry of its own that reads a token with modes comes with one entry per combination when they differ (`combo` beyond what the model's entry names): those are not the model's own entries
       const ownKeys = new Set(responsive.filter((o) => o.condition.at !== undefined).map((o) => `${modeKey(o.condition.mode)}|${spanOf(model, o.condition.at as never).join("-")}`));
-      const read = t.when.filter((w) => w.condition.kind === "at" && (w.via !== undefined || (w.combo !== undefined && !ownKeys.has(`${modeKey(w.combo)}|${[w.condition.min ?? 0, w.condition.max ?? Infinity].join("-")}`)))).map((w) => ({
+      const read = t.when.filter((w) => w.condition.kind === "at" && w.via !== t.path && (w.via !== undefined || (w.combo !== undefined && !ownKeys.has(`${modeKey(w.combo)}|${[w.condition.min ?? 0, w.condition.max ?? Infinity].join("-")}`)))).map((w) => ({
         condition: { ...(w.combo !== undefined && { mode: w.combo }), at: { ...(w.condition.min !== undefined && { min: bound(w.condition.min) }), ...(w.condition.max !== undefined && { max: bound(w.condition.max) }) } },
         ...(w.value === undefined ? { unknown: (w.derivation && unknowable(core, w.derivation, tokenOf)?.kind) ?? "keyword" } : { value: plain(core, slotValue(model_t, w.value, ctx.rootSize), undefined, t.kind) }),
       }));

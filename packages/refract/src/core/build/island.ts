@@ -130,7 +130,7 @@ export function islandScope(core: Core, input: IslandInput): ScopeInfo {
       const combo: Combo = { ...c, [mode]: value, [BRAND_MODE]: input.resets?.value ?? "default" };
       return edges.some((px) => {
         const wide = theirs(p, combo, px);
-        return wide !== undefined && own(t, combo, px) === undefined && printedKey(wide) !== printedKey(core.entryAt(island.model, t.path, combo));
+        return wide !== undefined && own(t, combo, px) === undefined && printedKey(wide) !== printedKey(core.entryAt(island.model, t.path, Object.fromEntries(Object.entries(combo).filter(([m]) => island.model.context.modes[m] !== undefined))));
       });
     });
   const registry = Object.entries(island.model.context.modes).sort((a, b) => a[1].order - b[1].order).map(([n]) => n);

@@ -213,11 +213,22 @@ read it. A helper called with a model it did not build throws.
 <a id="rule-model-values"></a>
 A token adapter starts from `core.values(model)`: one entry per token, with its `path`, its `value` at the defaults as a
 typed value (a colour as numbers that `core.spell(value, "hex")` writes, a length with its unit, a time in ms), its
-values per combination of the modes it changes in, through what it reads too (`modes`), its responsive values (`when`: each at its width, what it reads read there, and the widths of a responsive token it reads, marked `via`; ordered wide to narrow, the last that holds wins, and among those that hold the one with more modes in its `combo`), the path it aliases when it
+values per combination of the modes it changes in, through what it reads too (`modes`), its responsive values (`when`), the path it aliases when it
 is a plain reference, its derivation as data when it is not a literal, and `print`: `"resolved"` or `"expression"`, the
-form the model fixes. An adapter follows `print` and never decides it. `core.valueAt` and `core.entryAt` read one token
-in any combination of modes. A value core cannot know (over `{ external }` or `{ var }`) has no `value`, and core has
+form the model fixes. An adapter follows `print` and never decides it. The alias, the derivation and `print` are those that hold at
+the default modes, as `value`. `core.valueAt` and `core.entryAt` read one token in any combination of modes; a mode or a value the theme
+doesn't have throws. Checking a value's `kind` gives its exact type. A value core cannot know (over `{ external }` or `{ var }`) has no `value`, and core has
 already reported it.
+
+`modes` and `when` give the token's value anywhere:
+
+1. Take the `when` entries that hold: the width is inside `condition`, and the modes in `combo` (if any) are the current ones.
+2. The one with the most modes in its `combo` wins; between two with as many, the last.
+3. When none holds, take the entry of `modes` for the current modes; a token without one has its `value` everywhere.
+
+An entry marked `via` is not one the token itself writes: it is the width of a token it reads or, with the token's own path, a mode's
+value that beats one of its width entries. An adapter that prints references as references (`var()`) can leave these out; one that prints
+values needs them.
 
 <a id="rule-model-types"></a>
 The model's own types are exported from `./adapter`, read-only: tokens, modes, the registry (breakpoints, containers,

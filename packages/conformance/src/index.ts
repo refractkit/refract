@@ -197,6 +197,9 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
         check("modes", want, m.combo);
       }
       // responsive values: each `when` entry under its own modes (the others at their defaults), read at its width; the value is the model's (`core.values()`), never the adapter's
+      // the same answer as with no width: most likely a reader that does not read `env.when`
+      const unread = (c: ConditionDescriptor, got: ReadValue, combo: Combo): string =>
+        !readerAt(c).problems?.().length && sameRead(got, reader.value(e.path, combo)) ? " (your files give the value with no width here: the adapter did not print this entry, or the reader does not read env.when)" : "";
       for (const w of e.when) {
         const combo = w.combo ?? {};
         const where = `${conditionText(w.condition, w.condition.kind === "at" ? bpNames : {})}${Object.keys(combo).length === 0 ? " at the defaults" : ` at ${JSON.stringify(combo)}`}`;
@@ -208,11 +211,25 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
         if (!d.comparable) { counts["presenceOnly"]!++; continue; }
         counts[`kind:${e.kind}`] = (counts[`kind:${e.kind}`] ?? 0) + 1;
         if (d.why === undefined) continue;
-        // the same answer as with no width: most likely a reader that does not read `env.when`
-        const blind = sameRead(got, reader.value(e.path, combo));
-        const unread = readerAt(w.condition).problems?.().length ? "" : blind ? " (your files give the value with no width here: the adapter did not print this entry, or the reader does not read env.when)" : "";
-        fail({ check: "when", fixture: fx.name, path: e.path, message: `${where}: ${d.why}${unread}` });
+        fail({ check: "when", fixture: fx.name, path: e.path, message: `${where}: ${d.why}${unread(w.condition, got, combo)}` });
       }
+      // the same ranges under every combination of the token's modes: a mode's value and a width entry can both hold, and the model says which wins (`core.valueAt`). A reader that looks a range up by its bounds
+      // sees only this range's entries, so what those say (or the mode's value, when none holds) is taken too
+      const spans = [...new Map(e.when.flatMap((w) => (w.condition.kind === "at" ? [[`${w.condition.min}|${w.condition.max}`, w.condition] as const] : []))).values()];
+      for (const span of spans)
+        for (const m of e.modes) {
+          const want = core.valueAt(model, e.path, m.combo, { width: span.min ?? 0 });
+          if (want === undefined) continue; // listed as skipped above
+          const got = readerAt(span).value(e.path, m.combo);
+          counts["widths"]!++;
+          const where = `${conditionText(span, bpNames)} at ${JSON.stringify(m.combo)}`;
+          if (got === undefined) { fail({ check: "when", fixture: fx.name, path: e.path, message: `no value ${where}` }); continue; }
+          const size = (c: Combo = {}): number => (Object.entries(c).every(([k, v]) => m.combo[k] === v) ? Object.keys(c).length : -1);
+          const same = e.when.filter((w) => w.condition.min === span.min && w.condition.max === span.max && size(w.combo) >= 0).reduce<typeof e.when[number] | undefined>((x, w) => (x !== undefined && size(x.combo) > size(w.combo) ? x : w), undefined);
+          const against = [want, ...(same === undefined ? [m.value] : [same.value]).flatMap((v) => (v === undefined ? [] : [v]))].map((v) => differs(core, v, e.kind, got));
+          if (against.some((d) => !d.comparable || d.why === undefined)) continue;
+          fail({ check: "when", fixture: fx.name, path: e.path, message: `${where}: ${against[0]!.why} (of the \`when\` entries that hold, the one with the most modes wins, then the last; any of them beats the entry in \`modes\`)${unread(span, got, m.combo)}` });
+        }
       // the other ranges, at the defaults: the value is the model's at that width (`core.valueAt` with `width`: its entries' winner order, what it reads read there) or the base (a flat reader that reads only the
       // widths it was given); an override the model does not have (a ghost) is neither
       for (const range of ranges) {
@@ -309,7 +326,7 @@ export interface ExpectedToken {
   kind: string;
   /** At the defaults of every mode; absent for a value no adapter can know (an external value, a variable: your files print the name with no value). */
   value?: EntryValue;
-  /** One per combination of the modes the value depends on (`combo` names only those modes, the others at their defaults). */
+  /** One per combination of the modes the value changes in (`combo` names only those modes, the others at their defaults). */
   modes: readonly { combo: Combo; value?: EntryValue }[];
   /** Each responsive value: a width (`condition`, px, `max` exclusive), under the modes it names, read through `env.when`. */
   when: readonly { condition: ConditionDescriptor; combo?: Combo; value?: EntryValue }[];

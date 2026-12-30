@@ -24,10 +24,22 @@ export interface ColourTyped {
 export type LengthValue = Extract<TypedValue, { kind: "length" }>;
 export type NumberValue = Extract<TypedValue, { kind: "number" }>;
 export type StringValue = Extract<TypedValue, { kind: "string" }>;
-/** A shadow: its layers, each field a value (`offsetX`, `offsetY`, `blur`, `spread` numbers, `color`, `inset`). Other structured kinds (transition, gradient, ...) hold their fields the same way. */
+/** CSS text the build does not parse (`clamp(...)`, `min(...)`): only an adapter whose `cascade` is not `"tokens"` is given one. */
+export type CssValue = Extract<TypedValue, { kind: "css" }>;
+/** A shadow: its layers, each field a value (`offsetX`, `offsetY`, `blur`, `spread` numbers, `color`, `inset`). */
 export interface ShadowValue {
   kind: "shadow";
   value: readonly Readonly<Record<string, EntryValue>>[];
+}
+/** The other structured kinds: layers whose fields are values, as a shadow's. `gradient.stop` and `keyframes.stop` occur only as a field of a gradient (`stops`) and of keyframes (`declarations`). */
+export interface StructuredValue {
+  kind: "transition" | "gradient" | "animation" | "keyframes" | "gradient.stop" | "keyframes.stop";
+  value: readonly Readonly<Record<string, EntryValue>>[];
+}
+/** Several values in a field (a transition's `property`, a gradient's `position`). */
+export interface ListValue {
+  kind: "list";
+  value: readonly EntryValue[];
 }
 /** A time in ms. */
 export interface TimeValue {
@@ -43,8 +55,9 @@ export interface EasingValue {
 /**
  * What a token's value is, with numbers and their units: a colour is its numeric value (`ColourValue`), a length is in its slot's unit (`rem` where the slot says so), a time is ms, a structured kind holds
  * its fields as values. A `css` literal reaches an adapter only when its `cascade` is not `"tokens"` (a CSS-family adapter prints it as written); a token adapter is told it is unknowable and gets no value.
+ * The union is closed: checking `kind` gives the exact type.
  */
-export type EntryValue = TypedValue | ColourTyped | TimeValue | EasingValue;
+export type EntryValue = ColourTyped | LengthValue | NumberValue | StringValue | TimeValue | EasingValue | ShadowValue | StructuredValue | ListValue | CssValue;
 
 // ---- conditions (neutral descriptors: no CSS text)
 
@@ -80,7 +93,7 @@ export interface WhenValue {
   fields?: Readonly<Record<string, "resolved" | "expression">>;
   /**
    * Present when the entry is not one of the token's own but the width of a token it reads (`via`, the path of the token that has the `at` entry): the token's value at that width. An output that prints
-   * the token as a live reference (CSS `var()`) needs no rule for it (CSS skips it when it prints an expression); an output that prints values does.
+   * the token as a live reference (CSS `var()`) needs no rule for it (CSS skips it when it prints an expression); an output that prints values does. The token's own path: a mode's value that beats a width entry said for fewer modes, for a reader of the list; a cascade that ranks modes over widths needs no rule.
    */
   via?: string;
 }
@@ -93,9 +106,12 @@ export interface ValueEntry {
   value?: EntryValue;
   /** One per combination of the modes the value changes in, through what it reads too (the token's `vary`), never the full product; `combo` names only those modes. An adapter that prints a reference as a reference (`var()`) reads the shorter `Token.dep`: the modes the printed text changes in. */
   modes: readonly ModeValue[];
-  /** Its width (and container) entries, each with its value at its width (what it reads, read there); plus the widths of the tokens it reads that it has no entry of its own for (`via`, clipped to where its own entries do not hold). The `at` entries are ordered wide to narrow (lower min first, then higher max): the last one that holds wins, as CSS's sorted media blocks; among entries that hold, the one with more mode keys in `combo` wins. An entry whose value depends on modes carries its full combination. */
+  /**
+   * Its width (and container) entries, each with its value at its width (what it reads, read there). `modes` and `when` together give the token's value anywhere: of the `when` entries that hold (the width, and the modes in `combo`), the one with the most modes wins,
+   * then the last; when none holds, the entry in `modes`, then `value`. The `at` entries are ordered wide to narrow (lower min first, then higher max). An entry with `via` is not one the token writes: the width of a token it reads, or (`via` its own path) a mode's value that beats a width entry.
+   */
   when: readonly WhenValue[];
-  /** The referenced path when the token is a plain reference: the adapter prints alias or resolved by its format. */
+  /** The referenced path when what holds at the defaults is a plain reference (as `value`; `core.entryAt` for another mode): the adapter prints alias or resolved by its format. */
   alias?: string;
   /** The expression, when the value is not a literal (a reference, a derivation, a structured value over references): for outputs that print it as data (`core.walk` it) or as an expression (CSS). */
   derivation?: Expr;
@@ -229,9 +245,9 @@ export type Visitor = (node: Expr) => boolean | void;
 /** What core gives an adapter (tier 1). Helpers come through here only: the build passes the copy of core that built the model. */
 export interface Core {
   values(model: ThemeModel): ValueEntry[];
-  /** A token's value in any mode combination (the others at their defaults); with `width` (px), at that viewport width (its `at` entries, min inclusive and max exclusive, and what it reads there). Throws on a model the build did not make. */
+  /** A token's value in any mode combination (the others at their defaults; a mode or a value the theme does not have throws; `""` is none of a mode's values, the token's own base); with `width` (px), at that viewport width (its `at` entries, min inclusive and max exclusive, and what it reads there). Throws on a model the build did not make. */
   valueAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>, options?: { width?: number }): EntryValue | undefined;
-  /** A token's entry under any combination of modes (the others at their defaults): the value there, and the form, derivation and fields of the entry that applies (the most mode keys among those whose modes hold). Throws on a model the build did not make. */
+  /** A token's entry under any combination of modes (as in `valueAt`; its `modes` and `when` are empty): the value there, and the form, derivation and fields of the entry that applies (the most mode keys among those whose modes hold). Throws on a model the build did not make. */
   entryAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>): ValueEntry | undefined;
   /** The leaf of a part rule's `Varying` under a full mode combination: a value, the variable it falls back to, or unlisted. */
   varyingAt(v: Varying, combo: Readonly<Record<string, string | boolean>>): VaryingLeaf;

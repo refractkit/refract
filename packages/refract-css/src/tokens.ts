@@ -279,7 +279,8 @@ function windowsOf(e: ValueEntry, model: ThemeModel, n: Names, name: string, rea
   const all = e.when.flatMap((w) => {
     const c = w.condition;
     const range = c.kind === "at" ? mediaOf(model, c.min, c.max) : undefined;
-    if (c.kind !== "at" || range === undefined) return [];
+    // `via` its own path: a mode's value that beats a width entry, which the order of the blocks here gives with no rule
+    if (c.kind !== "at" || range === undefined || w.via === e.path) return [];
     const text = declarationValue(whenEntry(e, w), n);
     const note = readable && EXPRESSION.test(text) ? readableNote(resolvedText(whenEntry(e, { ...w, derivation: undefined, print: "resolved" }), n) ?? text, text) : "";
     return [{ lo: c.min ?? 0, hi: c.max ?? Infinity, media: range, ...(w.combo && { combo: w.combo }), value: text, decl: `${name}: ${text};${note}`, repeats: w.via !== undefined && (w.print ?? "resolved") === "expression" }];
