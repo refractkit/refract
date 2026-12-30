@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Writes docs/reference/messages.md from the library's message registry (packages/refract/src/core/messages/codes.ts) and the text table of scripts/messages-text.mjs.
+// Writes docs/reference/messages.md from the library's message registry (packages/refract/src/core/messages/codes.ts), the codes the CSS, DTCG and DTCG import packages declare
+// (the built adapters and the importer's package.json, so `pnpm -r build` comes first) and the text table of scripts/messages-text.mjs.
 //   node scripts/messages-docs.mjs            writes the page
 //   node scripts/messages-docs.mjs --check    exits 1 when the page is not what the registry and the table give (docs-check runs this)
-// It fails (exit 1, nothing written) when a registry code has no row, a row names no code, a row has no text or no page, or a page or anchor is not in docs/.
+// It fails (exit 1, nothing written) when a registry code has no row, a row names no code, a declared code has no row, a row is declared by no package, a row has no text or no page, or a page or anchor is not in docs/.
 import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -51,10 +52,50 @@ async function loadCodes() {
   }
 }
 
-/** The page text, or { problems }. */
-export async function buildPage(root = REPO) {
+/** The codes a package declares, `{ codes }`, or `{ problem }`: an importer's from its package.json, an adapter's from its build. */
+async function loadDeclared(path, name) {
+  const file = resolve(REPO, path);
+  const unread = (why) => ({ problem: `the codes ${name} declares cannot be read from ${path}: ${why}` });
+  if (!existsSync(file)) return unread(path.endsWith("package.json") ? "there is no such file" : "it is not built; run `pnpm -r build`");
+  try {
+    if (path.endsWith("package.json")) {
+      const importers = JSON.parse(readFileSync(file, "utf8")).refract?.importers;
+      return Array.isArray(importers) ? { codes: Object.assign({}, ...importers.map((i) => i.codes)) } : unread("it has no refract.importers");
+    }
+    const m = await import(pathToFileURL(file).href);
+    const adapter = m.default ?? Object.values(m).find((x) => x?.capabilities);
+    return adapter ? { codes: adapter.codes ?? {} } : unread("it exports no adapter");
+  } catch (e) {
+    return unread(String(e?.message ?? e).split("\n")[0]);
+  }
+}
+
+/** What is wrong with one declared code, or undefined. */
+function declarationProblem(c, d, prefix, name, CODES) {
+  const it = `the code ${c}, declared by ${name},`;
+  if (!c.startsWith(`${prefix}.`)) return `${it} does not start with "${prefix}."`;
+  if (!["error", "warning", "note"].includes(d?.level)) return `${it} has the level ${JSON.stringify(d?.level)}, which is not error, warning or note`;
+  if (CODES[c]) return `${it} is in the core's registry too: one of them must go`;
+  if (d.doc !== undefined && d.doc !== `#${c}`) return `${it} links to ${JSON.stringify(d.doc)}, and its row is at "#${c}"`;
+  return undefined;
+}
+
+/** The published packages with an adapter or an importer that neither PACKAGE_AREAS nor NO_CODES names. */
+function unlisted(listed) {
+  return readdirSync(join(REPO, "packages")).filter((d) => {
+    const pkg = join(REPO, "packages", d, "package.json");
+    if (!existsSync(pkg)) return false;
+    const j = JSON.parse(readFileSync(pkg, "utf8"));
+    const index = join(REPO, "packages", d, "src/index.ts");
+    return j.private !== true && !listed.has(j.name) && (j.refract?.importers !== undefined || (existsSync(index) && /\bdefineAdapter\(/.test(readFileSync(index, "utf8"))));
+  });
+}
+
+/** The page text, or { problems }. `packageText` and `declaredFrom` (prefix to path) replace the table's own, for the tests. */
+export async function buildPage(root = REPO, { packageText, declaredFrom = {} } = {}) {
   const CODES = await loadCodes();
-  const { TEXT, PAGES, PACKAGE_AREAS, PACKAGE_TEXT, CORE_EXTRA, CORE_ALSO_LEVELS, NOT_CODES, TEMPLATES } = await import(pathToFileURL(join(REPO, "scripts/messages-text.mjs")).href);
+  const { TEXT, PAGES, PACKAGE_AREAS, NO_CODES, PACKAGE_TEXT: TABLE_TEXT, CORE_EXTRA, CORE_ALSO_LEVELS, NOT_CODES, TEMPLATES } = await import(pathToFileURL(join(REPO, "scripts/messages-text.mjs")).href);
+  const PACKAGE_TEXT = packageText ?? TABLE_TEXT;
   const problems = [];
   const cache = new Map();
   const anchors = (file) => {
@@ -118,13 +159,14 @@ export async function buildPage(root = REPO) {
   const coreFound = new Set();
   for (const [, t] of coreTexts) for (const m of t.matchAll(new RegExp(`["'\\x60]((?:${AREA_RE})\\.[a-z0-9]+(?:-[a-z0-9]+)*)["'\\x60]`, "g"))) { coreFound.add(m[1]); if (!known(m[1])) stray.add(m[1]); }
   for (const c of [...stray].sort()) problems.push(`the core prints ${c}, which is neither in the registry nor in CORE_EXTRA of scripts/messages-text.mjs (add a row; a code outside the registry is a library fault)`);
-  const checkRow = (c, t, texts, extra) => {
+  // `t` is [level, when, fix, page]; `declared` says the level is the package's declaration
+  const checkRow = (c, t, texts, extra, declared) => {
     const [level, when, fix, key] = t;
     if (!level || !when || !fix) problems.push(`the row of ${c} has no text`);
     const want = new Set(level.split(" or "));
     for (const w of want) if (!["error", "warning", "note"].includes(w)) problems.push(`the row of ${c} has the level "${w}"`);
     const read = levelsIn(texts, c);
-    if (read.size > 0 && !same(read, want)) problems.push(`the row of ${c} says ${[...want].join(" or ")}, and the source says ${[...read].join(" or ")}`);
+    if (read.size > 0 && !same(read, want)) problems.push(`${declared ? `the declaration of ${c}` : `the row of ${c}`} says ${[...want].join(" or ")}, and the source says ${[...read].join(" or ")}`);
     const target = PAGES[key];
     if (!target) { problems.push(`the row of ${c} names the page key "${key}", which is not in PAGES`); return undefined; }
     const [file, hash] = target.split("#");
@@ -139,14 +181,44 @@ export async function buildPage(root = REPO) {
     const found = new Set();
     for (const [, t] of texts) for (const m of t.matchAll(new RegExp(`["'\\x60](${prefix}\\.[a-z0-9]+(?:-[a-z0-9]+)*)["'\\x60]`, "g"))) found.add(m[1]);
     for (const c of area.internal ?? []) found.delete(c);
-    const templated = (c) => Object.keys(TEMPLATES).some((p) => c.startsWith(p));
-    for (const c of [...found].sort()) if (!PACKAGE_TEXT[c] && !CORE_EXTRA[c] && !CODES[c]) problems.push(`the code ${c} of ${area.package} has no row in scripts/messages-text.mjs`);
-    for (const c of Object.keys(PACKAGE_TEXT)) if (c.startsWith(prefix + ".") && !found.has(c) && !templated(c)) problems.push(`scripts/messages-text.mjs has a row for ${c}, which ${area.dir} does not emit`);
-    for (const c of [...new Set([...Object.keys(PACKAGE_TEXT).filter((x) => x.startsWith(prefix + ".")), ...Object.keys(CORE_EXTRA).filter((x) => x.startsWith(prefix + "."))])].sort()) {
-      const r = checkRow(c, PACKAGE_TEXT[c] ?? CORE_EXTRA[c], [...texts, ...(CORE_EXTRA[c] ? coreTexts : [])], Boolean(CORE_EXTRA[c]));
+    let declared;
+    if (area.declared) {
+      const r = await loadDeclared(declaredFrom[prefix] ?? area.declared, area.package);
+      if (r.problem) { problems.push(r.problem); continue; }
+      declared = r.codes;
+      const bad = Object.entries(declared).map(([c, d]) => declarationProblem(c, d, prefix, area.package, CODES)).filter(Boolean);
+      if (bad.length > 0) { problems.push(...bad); continue; }
+    }
+    const rowCodes = Object.keys(PACKAGE_TEXT).filter((x) => x.startsWith(prefix + "."));
+    const extraCodes = Object.keys(CORE_EXTRA).filter((x) => x.startsWith(prefix + "."));
+    if (declared) {
+      for (const c of Object.keys(declared).sort()) if (!PACKAGE_TEXT[c] && !CORE_EXTRA[c]) problems.push(`the code ${c}, declared by ${area.package}, has no row in scripts/messages-text.mjs`);
+      for (const c of rowCodes) if (!declared[c]) problems.push(`scripts/messages-text.mjs has a row for ${c}, which ${area.package} does not declare`);
+      // (an adapter's declaration is in its sources, so this says something of an importer only)
+      for (const c of Object.keys(declared).sort()) if (!found.has(c)) problems.push(`${area.package} declares ${c}, which its sources never report`);
+      for (const c of [...found].sort()) if (!declared[c] && !CORE_EXTRA[c] && !CODES[c]) problems.push(`${area.package} emits ${c}, which it does not declare`);
+    } else {
+      const templated = (c) => Object.keys(TEMPLATES).some((p) => c.startsWith(p));
+      for (const c of [...found].sort()) if (!PACKAGE_TEXT[c] && !CORE_EXTRA[c] && !CODES[c]) problems.push(`the code ${c} of ${area.package} has no row in scripts/messages-text.mjs`);
+      for (const c of rowCodes) if (!found.has(c) && !templated(c)) problems.push(`scripts/messages-text.mjs has a row for ${c}, which ${area.dir} does not emit`);
+    }
+    const fields = declared ? 3 : 4;
+    for (const c of rowCodes) if (PACKAGE_TEXT[c].length !== fields) problems.push(`the row of ${c} has ${PACKAGE_TEXT[c].length} fields, not ${fields} (${declared ? "when, fix, page: the level is the package's declaration" : "level, when, fix, page"})`);
+    for (const c of [...new Set([...rowCodes, ...extraCodes])].sort()) {
+      const own = PACKAGE_TEXT[c];
+      if (own && declared && !declared[c]) continue;
+      const t = own ? (declared ? [declared[c].level, ...own] : own) : CORE_EXTRA[c];
+      const r = checkRow(c, t, [...texts, ...(CORE_EXTRA[c] ? coreTexts : [])], Boolean(CORE_EXTRA[c]), Boolean(own && declared));
       if (r) (pkgRows[prefix] ??= []).push(r);
     }
   }
+  // the packages the page says declare none
+  for (const [name, path] of Object.entries(NO_CODES)) {
+    const r = await loadDeclared(declaredFrom[name] ?? path, name);
+    if (r.problem) problems.push(r.problem);
+    else for (const c of Object.keys(r.codes)) problems.push(`the code ${c}, declared by ${name}, has no area in PACKAGE_AREAS of scripts/messages-text.mjs`);
+  }
+  for (const d of unlisted(new Set([...Object.values(PACKAGE_AREAS).map((a) => a.package), ...Object.keys(NO_CODES)]))) problems.push(`packages/${d} has an adapter or an importer: name it in PACKAGE_AREAS of scripts/messages-text.mjs, or in NO_CODES when it declares no code`);
   // a package that builds codes from a template: each row has a call, each call has a row
   for (const [prefix, tp] of Object.entries(TEMPLATES)) {
     const src = readFileSync(join(REPO, tp.file), "utf8");
@@ -181,7 +253,7 @@ export async function buildPage(root = REPO) {
   out.push("A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `dtcg` and `import` declare theirs; `migrate` does not.", "");
   out.push("```ts theme fails", "export default {", '  colour: { brand: "#6d28d9" },', "};", "```", "");
   out.push("```txt", 'theme.ts: error[shape.unknown-key] colour: unknown key in the top level; did you mean "colors"?', "```", "");
-  out.push("Generated from the library's code registry and the tools' sources. A `+fix` mark means the command can write the fix itself.", "");
+  out.push("Generated from the library's code registry, the packages' declarations and the tools' sources. A `+fix` mark means the command can write the fix itself.", "");
   out.push("## Find it by task", "", "| You want to | Go to |", "| --- | --- |");
   out.push("| Find the code of a message you saw | [The areas](#the-areas) and the code in brackets |");
   out.push("| Change how serious a code is | [Key](#key), then [Config](config.md#change-a-messages-level) |");
@@ -192,7 +264,7 @@ export async function buildPage(root = REPO) {
   out.push("| Area | What it covers | Codes |", "| --- | --- | --- |");
   for (const area of Object.keys(AREA_TEXT)) if (rows[area]) out.push(`| [${area}](#${area}-${slug(AREA_TEXT[area])}) | ${AREA_TEXT[area]} | ${rows[area].length} |`);
   for (const [prefix, area] of Object.entries(PACKAGE_AREAS)) if (pkgRows[prefix]) out.push(`| [${prefix}](#${prefix}-${slug(area.title)}) | ${area.title} (\`${area.package}\`) | ${pkgRows[prefix].length} |`);
-  out.push("");
+  out.push("", ...Object.keys(NO_CODES).map((name) => `\`${name}\` declares no code, so it has no area here.`), "");
   for (const area of Object.keys(AREA_TEXT)) {
     if (!rows[area]) continue;
     out.push(`## ${area}: ${AREA_TEXT[area]}`, "", "| Code | Level | When it appears | The fix | Learn it |", "| --- | --- | --- | --- | --- |");
@@ -218,7 +290,7 @@ export async function syncMessages(root, { write }) {
   const now = existsSync(file) ? readFileSync(file, "utf8") : "";
   if (now !== r.page) {
     if (write) writeFileSync(file, r.page);
-    else problems.push({ file: `docs/${MESSAGES_PAGE}`, line: 1, message: "the page is not what the registry and scripts/messages-text.mjs say: run pnpm docs:messages" });
+    else problems.push({ file: `docs/${MESSAGES_PAGE}`, line: 1, message: "the page is not what the registry, the packages' declarations and scripts/messages-text.mjs say: run pnpm docs:messages" });
   }
   return problems;
 }

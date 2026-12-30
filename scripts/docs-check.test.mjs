@@ -911,4 +911,99 @@ describe("messages page (scripts/messages-docs.mjs)", () => {
     assert.equal(x.status, 1);
     assert.match(x.stdout, /does not exist/);
   });
+
+  const generator = () => import(pathToFileURL(join(REPO, "scripts", "messages-docs.mjs")).href);
+  const table = () => import(pathToFileURL(join(REPO, "scripts", "messages-text.mjs")).href);
+  const committed = () => readFileSync(join(REPO, "docs", "reference", "messages.md"), "utf8");
+  /** The codes the three packages declare, read here on its own: the built adapters and the importer's package.json. */
+  const declarations = async () => {
+    const built = async (name) => (await import(pathToFileURL(join(REPO, "packages", name, "dist", "index.esm.js")).href)).default.codes;
+    const importer = JSON.parse(readFileSync(join(REPO, "packages", "refract-dtcg-import", "package.json"), "utf8"));
+    return { css: await built("refract-css"), dtcg: await built("refract-dtcg"), import: Object.assign({}, ...importer.refract.importers.map((i) => i.codes)) };
+  };
+
+  it("every area heading and every code has its anchor", async () => {
+    const page = committed();
+    const slugs = new Set([...page.matchAll(/^#{1,6} (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/`/g, "").replace(/[^a-z0-9 _-]/g, "").trim().replace(/ /g, "-")));
+    for (const h of ["messages", "find-it-by-task", "key", "the-areas", "next-steps", "shape-the-form-of-a-key-or-a-value", "ref-references-between-tokens", "name-names", "condition-conditions", "cascade-which-rule-wins", "value-values-and-functions", "merge-child-themes", "build-the-build-of-a-whole-theme", "adapter-adapters", "config-the-config-file-and-the-theme-list", "project-the-committed-output", "check-the-check-command", "cli-the-command-line", "css-the-css-adapter", "dtcg-the-dtcg-export", "import-the-dtcg-import", "migrate-refract-migrate"])
+      assert.ok(slugs.has(h), `no heading for #${h}`);
+    const { TEXT, PACKAGE_TEXT } = await table();
+    const declared = await declarations();
+    for (const c of [...Object.keys(TEXT), ...Object.keys(PACKAGE_TEXT), ...Object.values(declared).flatMap((d) => Object.keys(d))]) assert.ok(page.includes(`<a id="${c}"></a>`), `no anchor for ${c}`);
+    assert.match(page, /`@refractkit\/json` declares no code/);
+  });
+
+  it("a declared code with no text row fails, naming the code and the package", async () => {
+    const { buildPage } = await generator();
+    const { PACKAGE_TEXT } = await table();
+    for (const [c, name] of [["css.no-form", "@refractkit/css"], ["dtcg.left-out", "@refractkit/dtcg"], ["import.summary", "@refractkit/dtcg-import"]]) {
+      const { [c]: _, ...rest } = PACKAGE_TEXT;
+      const r = await buildPage(REPO, { packageText: rest });
+      assert.deepEqual(r.problems, [`the code ${c}, declared by ${name}, has no row in scripts/messages-text.mjs`]);
+    }
+  });
+
+  it("a row for a code no package declares fails, naming it", async () => {
+    const { buildPage } = await generator();
+    const { PACKAGE_TEXT } = await table();
+    for (const [c, name] of [["css.made-up", "@refractkit/css"], ["dtcg.made-up", "@refractkit/dtcg"], ["import.made-up", "@refractkit/dtcg-import"]]) {
+      const r = await buildPage(REPO, { packageText: { ...PACKAGE_TEXT, [c]: ["when", "fix", "cssopts"] } });
+      assert.deepEqual(r.problems, [`scripts/messages-text.mjs has a row for ${c}, which ${name} does not declare`]);
+    }
+  });
+
+  it("every level on the page for the three packages is the declared one", async () => {
+    const page = committed();
+    for (const [prefix, codes] of Object.entries(await declarations())) {
+      assert.ok(Object.keys(codes).length > 0, `${prefix} declares no code`);
+      for (const [c, { level }] of Object.entries(codes)) assert.equal(page.match(new RegExp(`<a id="${c.replace(/\./g, "\\.")}"></a>\\\x60[^\\\x60]+\\\x60 \\| ([^|]+?) \\|`))?.[1], level, c);
+    }
+  });
+
+  it("a bad declaration is a problem line that names the code and the package", async () => {
+    const { buildPage } = await generator();
+    const real = JSON.parse(readFileSync(join(REPO, "packages", "refract-dtcg-import", "package.json"), "utf8"));
+    const dir = mkdtempSync(join(tmpdir(), "refract-messages-"));
+    const problemsOf = async (change) => {
+      const pkg = structuredClone(real);
+      change(pkg.refract.importers[0].codes, pkg);
+      const file = join(dir, "package.json");
+      writeFileSync(file, JSON.stringify(pkg));
+      return (await buildPage(REPO, { declaredFrom: { import: file } })).problems;
+    };
+    try {
+      const by = "declared by @refractkit/dtcg-import,";
+      for (const [change, want] of [
+        [(c) => delete c["import.summary"].level, `the code import.summary, ${by} has the level undefined, which is not error, warning or note`],
+        [(c) => (c["import.failed"] = { level: "note" }), `the code import.failed, ${by} is in the core's registry too: one of them must go`],
+        [(c) => (c["css.no-form"] = { level: "note" }), `the code css.no-form, ${by} does not start with "import."`],
+        [(c) => (c["import.summary"].doc = "#import.nope"), `the code import.summary, ${by} links to "#import.nope", and its row is at "#import.summary"`],
+      ])
+        assert.deepEqual(await problemsOf(change), [want]);
+      assert.ok((await problemsOf((c) => (c["import.ghost"] = { level: "note" }))).includes("@refractkit/dtcg-import declares import.ghost, which its sources never report"));
+      assert.match((await problemsOf((_c, pkg) => delete pkg.refract))[0], /cannot be read from .*: it has no refract\.importers$/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("a row with a level in an area that declares its levels fails", async () => {
+    const { buildPage } = await generator();
+    const { PACKAGE_TEXT } = await table();
+    const r = await buildPage(REPO, { packageText: { ...PACKAGE_TEXT, "css.no-form": ["warning", ...PACKAGE_TEXT["css.no-form"]] } });
+    assert.match(r.problems[0], /^the row of css\.no-form has 4 fields, not 3/);
+  });
+
+  it("the line that @refractkit/json declares no code fails once it declares one", async () => {
+    const { buildPage } = await generator();
+    const r = await buildPage(REPO, { declaredFrom: { "@refractkit/json": "packages/refract-css/dist/index.esm.js" } });
+    assert.ok(r.problems.includes("the code css.no-form, declared by @refractkit/json, has no area in PACKAGE_AREAS of scripts/messages-text.mjs"));
+  });
+
+  it("a package that is not built is a problem line that says to build, not a stack trace", async () => {
+    const { buildPage } = await generator();
+    const r = await buildPage(REPO, { declaredFrom: { css: "packages/refract-css/no-dist/index.esm.js" } });
+    assert.equal(r.problems.length, 1, r.problems.join("\n"));
+    assert.match(r.problems[0], /@refractkit\/css declares cannot be read .*run `pnpm -r build`/);
+  });
 });

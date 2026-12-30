@@ -18,7 +18,7 @@ export default {
 theme.ts: error[shape.unknown-key] colour: unknown key in the top level; did you mean "colors"?
 ```
 
-Generated from the library's code registry and the tools' sources. A `+fix` mark means the command can write the fix itself.
+Generated from the library's code registry, the packages' declarations and the tools' sources. A `+fix` mark means the command can write the fix itself.
 
 ## Find it by task
 
@@ -59,6 +59,8 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 9 |
 | [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 50 |
 | [migrate](#migrate-refract-migrate) | refract migrate (`@refractkit/migrate`) | 21 |
+
+`@refractkit/json` declares no code, so it has no area here.
 
 ## shape: The form of a key or a value
 
