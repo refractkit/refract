@@ -6,17 +6,18 @@ export interface El {
   classes?: string[];
 }
 export interface Env {
-  /** The media conditions that are true, as written in the sheet: `(prefers-color-scheme: dark)`. */
+  /** The conditions that are true, as written in the sheet: `(prefers-color-scheme: dark)`. */
   media: string[];
   /** The viewport's width in px; without it no width condition is true. */
   width?: number;
 }
 /** Whether a media condition holds: a width range (`(width >= 768px)`, `(768px <= width < 64rem)`), or one of the conditions named as true. */
 const holds = (cond: string, env: Env): boolean => {
+  if (env.media.includes(cond)) return true; // named as true, a width or a container one too
   const range = /^\((?:([\d.]+)(px|r?em) <= )?width(?: (>=|<) ([\d.]+)(px|r?em))?\)$/.exec(cond);
   if (range === null) {
-    if (/width/.test(cond)) throw new Error(`cascade: the media condition "${cond}" is not one this resolver knows`);
-    return env.media.includes(cond);
+    if (env.width !== undefined && /width/.test(cond)) throw new Error(`cascade: the media condition "${cond}" is not one this resolver knows`);
+    return false;
   }
   const px = (n: string, unit: string): number => +n * (unit === "px" ? 1 : 16);
   const [, lo, loUnit, op, n, unit] = range;
