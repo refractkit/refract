@@ -29,3 +29,15 @@ export const child = {
     colors: { states: ["hover"] },
   },
 } satisfies RawThemePartialInput;
+
+const quick = {
+  colors: { ink: "#0e1117", surface: "#ffffff" },
+  layout: { spacing: { md: 16, lg: 24 } },
+  borders: { radius: { md: 8 } },
+  utilities: true,
+} satisfies RawThemeInput;
+
+export const overTrue = {
+  extends: quick,
+  utilities: { radii: true, colors: { states: ["hover", "focusVisible", "active"] }, keep: ["p-lg"] },
+} satisfies RawThemePartialInput;
