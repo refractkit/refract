@@ -138,6 +138,55 @@
             }
           },
           "description": "For a component variable: where it is set under a state."
+        },
+        "overridden": {
+          "type": "object",
+          "properties": {
+            "by": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The override properties that set it, or a part of it (`padding`, `paddingInline`)."
+            },
+            "loses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "condition": {
+                    "type": "string",
+                    "description": "The condition whose value is lost, written as an override writes it where one can."
+                  },
+                  "axis": {
+                    "type": "string",
+                    "description": "The axis whose values are lost, as the helper's prop."
+                  },
+                  "under": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The override conditions that replace it; `base` for none."
+                  },
+                  "variable": {
+                    "type": "string",
+                    "description": "The variable the part reads, which the condition or the axis sets."
+                  }
+                },
+                "required": [
+                  "under"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "by",
+            "loses"
+          ],
+          "additionalProperties": false,
+          "description": "What an override of the property loses beside the plain value; only in a theme that lists `utilities`."
         }
       },
       "required": [

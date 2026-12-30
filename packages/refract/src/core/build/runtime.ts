@@ -29,6 +29,7 @@ const overrideClasses = (label, utilities, overrides) => {
           const held = sets.filter((set) => typeof value !== "object" && set.values.includes(String(value)));
           const [got, known] = held.length ? [when, ["base", ...held.flatMap((set) => set.conditions)]] : [value, sets.flatMap((set) => set.values)];
           const near = String(got).replace(/[A-Z]/g, (c) => \`-\${c.toLowerCase()}\`).replaceAll(".", "-");
+          warnLost(label, utilities, sets, property, given);
           if (!known.includes(String(got)) || typeof got === "object") warn(\`\${label}: \${property} takes no \${JSON.stringify(got)}; write \${known.includes(near) ? \`"\${near}"\` : \`one of \${known.join(", ")}\`}\`);
         }
       } catch {}
@@ -39,7 +40,39 @@ const overrideClasses = (label, utilities, overrides) => {
   }
   return out;
 };
+/** Development only: a theme (its first utility family's values) -> component -> what its parts vary (the modules' \`varies\`, the manifest's \`overridden\`). */
+const themes = /*#__PURE__*/ new WeakMap();
+export const varied = (theme, component, varies) => {
+  themes.set(theme, { ...themes.get(theme), [component]: { varies, said: new Set() } });
+  return varies;
+};
+/** What the part's own rules lose to an override that has a class: said once per part and property. */
+const warnLost = (label, utilities, sets, property, given) => {
+  const [name, part] = label.split(".");
+  const { varies = {}, said } = themes.get(utilities[0].values)?.[name] ?? {};
+  const own = Object.keys(varies).find((key) => camel(key) === part);
+  const written = Object.entries(typeof given === "object" ? given : { base: given }).filter(([when, value]) => typeof value !== "object" && sets.some((set) => set.values.includes(String(value)) && ["base", ...set.conditions].includes(when)));
+  const has = (when) => written.some(([w]) => w === when);
+  const lost = Object.values(varies[own] ?? {}).flatMap((on) => (on.at(-1).by?.includes(property) ? on.at(-1).loses : [])).filter((x) => !has(x.condition) && x.under.some(has));
+  if (!lost.length || said.has(part + property)) return;
+  said.add(part + property);
+  const names = [...new Set(lost.flatMap((x) => x.condition ?? []))];
+  const can = names.filter((when) => sets.some((set) => set.conditions.includes(when)));
+  const cannot = names.filter((when) => !can.includes(when)).join(", ");
+  const axes = [...new Set(lost.flatMap((x) => x.axis ?? []))].join(" and ");
+  const from = (when) => lost.find((x) => x.condition === when && x.variable)?.variable;
+  warn(
+    [
+      \`\${label}: this \${property} replaces the part's own\${names.length ? \` for \${names.map((when) => when + (from(when) ? \` (set through \${from(when)})\` : "")).join(", ")} too\` : ""}\`,
+      can.length && \`write \${property}: { \${[...written.map((x) => x.map((y) => JSON.stringify(y)).join(": ")), ...can.map((when) => \`\${JSON.stringify(when)}: ...\`)].join(", ")} }\`,
+      cannot && \`the theme has no \${property} class for \${cannot}: list it in utilities, or change \${name} in the theme\`,
+      axes && \`\${name} changes \${property} by \${axes}; to \${/color|fill|stroke/i.test(property) ? "recolour" : "change"} it, use \${axes} or add a value\`,
+    ].filter(Boolean).join("; "),
+  );
+};
 `;
+const GOT = `\`, got \${manifest === null ? "null" : typeof manifest === "object" ? \`manifest: \${manifest.manifest}\` : typeof manifest}\``;
+const THROW = `throw new TypeError(\`createHelpers needs the data of manifest.json (manifest: 1)\${got}\`);`;
 /** `_runtime.js`; `families` (what each utility family sets): given when the theme lists utilities, so a part helper takes overrides. */
 export const runtimeSource = (families?: Readonly<Record<string, readonly string[]>>): string => {
   const on = (text: string): string => (families ? text : "");
@@ -195,11 +228,19 @@ const open = (target, label, fallback) => new Proxy(target, {
 
 /** The same helpers from data, camelCase as the modules have them. */
 export const createHelpers = (manifest) => {
-  if (manifest === null || typeof manifest !== "object" || manifest.manifest !== 1) {
+${families ? `  const bad = manifest === null || typeof manifest !== "object" || manifest.manifest !== 1;
+  let got = ""; // thrown in every build (a script tag too); what was given only in development
+  try {
+    if (process.env.NODE_ENV !== "production") {
+      if (bad) got = ${GOT};
+      else for (const [name, entry] of Object.entries(manifest.components ?? {})) varied(Object.values(manifest.utilities)[0].values, camel(name), Object.fromEntries(Object.entries(entry.parts ?? {}).map(([part, def]) => [part, Object.fromEntries(Object.entries(def.styles?.properties ?? {}).flatMap(([property, x]) => (x.overridden ? [[property, [x.overridden]]] : [])))])));
+    }
+  } catch {}
+  if (bad) ${THROW}` : `  if (manifest === null || typeof manifest !== "object" || manifest.manifest !== 1) {
     let got = ""; // thrown in every build (a script tag too); what was given only in development
-    try { if (process.env.NODE_ENV !== "production") got = \`, got \${manifest === null ? "null" : typeof manifest === "object" ? \`manifest: \${manifest.manifest}\` : typeof manifest}\`; } catch {}
-    throw new TypeError(\`createHelpers needs the data of manifest.json (manifest: 1)\${got}\`);
-  }
+    try { if (process.env.NODE_ENV !== "production") got = ${GOT}; } catch {}
+    ${THROW}
+  }`}
 ${families ? "" : `  try { if (process.env.NODE_ENV !== "production") { if (Object.keys(manifest.utilities ?? {}).length) warn("createHelpers: this theme's helpers take no overrides, and the manifest lists utilities; import createHelpers from a theme that lists utilities"); } } catch {}
 `}  const registry = {};
   for (const [name, mode] of Object.entries(manifest.modes ?? {})) registry[camel(name)] = { attribute: mode.attribute, values: mode.values, default: mode.default };

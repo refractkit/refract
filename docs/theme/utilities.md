@@ -342,6 +342,26 @@ One rule spells values and conditions: **write what stands in the class**, the c
 - **The classes must be printed.** The types follow the theme's `utilities`; a CSS instance with `skip: ["utilities"]` prints no rule for them.
 - **styled-components:** the generated components will take no such argument; pass the classes, or extend the component.
 
+#### What an override replaces
+
+`color: "ink"` is one value for the whole part, so it also takes the place of the values that the part has under other conditions. In development the helper says so, once per part and property. The button above changes its colour by `kind`, so `button({}, { color: "ink" })` logs:
+
+```txt
+[refract] button.root: this color replaces the part's own; button changes color by kind; to recolour it, use kind or add a value
+```
+
+It names what the class beats where both hold, and what to write instead:
+
+| The part sets the property | An override with no condition |
+| --- | --- |
+| under `hover`, `active`, `pressed`, `disabled` and the other later [states](states.md) | keeps it, with no message |
+| under a `data-` or `aria-` attribute, or a state such as `first` or `required` | replaces it |
+| from a breakpoint or a container size, in a mode, in print or one direction | replaces it |
+| by an axis | replaces it for every value of the axis |
+| from a variable (`vars`) that any state, width or axis sets, `hover` included | replaces it: the variable is no longer read |
+
+An override under a condition replaces values the same way while its condition holds, and one under a state also those of the states in the same [band](states.md): `{ hover: "ink" }` replaces the part's `active` colour while the pointer is over it. To keep a value, state its condition too: `{ base: "ink", hover: "brand-600" }`. A part that has one value for the property loses nothing, so padding, size, radius and type are quiet in most parts. The list is in the [manifest](../adapters/every-build.md#rule-manifest-styles) too, as `overridden`.
+
 ### Where a class sits in the cascade
 
 A class sits with the state of its prefix: `bg-ink` with the base rules, `hover:bg-ink` with the hover rules, after the parts of the same state. So a class beats the part in its own [band of states](states.md) and loses to the part in a later band: `bg-ink` on a button replaces its background and keeps its hover, and `hover:bg-ink` replaces its hover. A width, a container, `print` or a direction keeps the class with the base rules (`md:p-md`); a state comes later, so `hover:` beats `md:`, where Tailwind has `md:` beat `hover:`. The visitor's settings (`reduced-motion:`, `forced-colors:`, `more-contrast:`) come after every state.

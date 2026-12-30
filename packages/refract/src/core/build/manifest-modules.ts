@@ -2,6 +2,7 @@
 // while it listed each part's properties (what the part varies by state or axis, the override warning's input, ADR 0007 decision 7). They import the shared runtime (`_runtime.js`): the data is literal, the code is `makePart`, so a bundle
 // ships only the components it imports. The text equals the golden `button.js|d.ts`; `createHelpers` (the runtime) builds the same shape from the manifest at run time and a test calls both.
 import { camel, kebab } from "../names/index.js";
+import type { Varied } from "./manifest-components.js";
 import type { OverrideFamily } from "./overrides.js";
 
 type Dict = Record<string, unknown>;
@@ -63,7 +64,7 @@ function tree<Row extends { path: string[] }>(rows: readonly Row[], depth: numbe
 }
 
 /** The two files of one component. `varies`: its parts' varied properties (theme part name to property to the states and axes). `targets`: the components that have an instance part sitting on it, as `component.part`. */
-function moduleOf(name: string, c: Component, registry: Record<string, Mode>, varies: Record<string, Record<string, string[]>>, targets: readonly string[], instances: Record<string, string>, families: readonly string[]): { js: string; types: string } {
+function moduleOf(name: string, c: Component, registry: Record<string, Mode>, varies: Record<string, Record<string, Varied>>, targets: readonly string[], instances: Record<string, string>, families: readonly string[]): { js: string; types: string } {
   const C = up(camel(name));
   const axes = Object.entries(c.axes).map(([a, x]) => [camel(a), a, x] as const);
   const modes = Object.keys(c.modes).filter((m) => registry[m] !== undefined).map((m) => [camel(m), registry[m]!] as const);
@@ -72,15 +73,15 @@ function moduleOf(name: string, c: Component, registry: Record<string, Mode>, va
 
   // the JS: literal data over the runtime's `component` (the helper JS budget, M1.T6.S25)
   const varied = parts.filter((p) => Object.keys(varies[p.name] ?? {}).length > 0);
-  const js = [`import { component } from "../_runtime.js";`, ...families.map((f) => `import ${familyVar(f)} from "../utilities/${kebab(f)}.js";`), ""];
+  const js = [`import { component${families.length > 0 && varied.length > 0 ? ", varied" : ""} } from "../_runtime.js";`, ...families.map((f) => `import ${familyVar(f)} from "../utilities/${kebab(f)}.js";`), ""];
   if (varied.length > 0)
     js.push(
       "// what each part varies by state or axis, axes by their theme name: the override warning's input, so filled in development only",
       "const varies = /*#__PURE__*/ (() => {",
       "  try {",
-      '    if (process.env.NODE_ENV !== "production") return {',
+      '    if (process.env.NODE_ENV !== "production") return ' + (families.length > 0 ? `varied(${familyVar(families[0]!)}.values, ${q(camel(name))}, {` : "{"),
       ...varied.map((p) => `      ${key(p.name)}: ${inline(Object.entries(varies[p.name]!).map(([prop, on]) => `${key(prop)}: ${list(on)}`))},`),
-      "    };",
+      families.length > 0 ? "    });" : "    };",
       "  } catch {}",
       "  return {};",
       "})();",
@@ -207,8 +208,8 @@ function runtimeTypes(registry: Record<string, Mode>, families: readonly string[
     "  readonly anchor: string;",
     "  readonly className: string;",
     "  readonly attributes: readonly string[];",
-    "  /** What the part varies by state or axis (the override warning's input): filled in development, empty in a production bundle. */",
-    "  readonly varies: Readonly<Record<string, readonly string[]>>;",
+    `  /** What the part varies by state or axis${some ? ", then what an override of the property loses" : ""} (the override warning's input): filled in development, empty in a production bundle. */`,
+    `  readonly varies: Readonly<Record<string, readonly ${some ? "(string | object)" : "string"}[]>>;`,
     "}",
     "/** An instance part: no props; its class is typed for the child it sits on. */",
     "export type InstanceHelper<Class> = { (props?: PartProps | null): PartResult & { readonly className: Class } } & PartHelper<PartProps, never>;",
@@ -411,7 +412,7 @@ function structureOf(domain: string, settings: Record<string, unknown>): { js: s
 }
 
 /** The files of every component: `components/<kebab>.js` and `.d.ts`, keyed by that path. `manifest`: the manifest data; `varies`: `component.part` to the part's varied properties (core gathers it with the manifest). */
-export function modulesOf(manifest: Dict, varies: ReadonlyMap<string, Record<string, string[]>>): Record<string, string> {
+export function modulesOf(manifest: Dict, varies: ReadonlyMap<string, Record<string, Varied>>): Record<string, string> {
   const components = manifest["components"] as Record<string, Component>;
   const registry = (manifest["modes"] ?? {}) as Record<string, Mode>;
   const instances: Record<string, string> = {};
@@ -428,7 +429,7 @@ export function modulesOf(manifest: Dict, varies: ReadonlyMap<string, Record<str
   const { prefix } = manifest["theme"] as { prefix: string };
   const out: Record<string, string> = { "_runtime.d.ts": runtimeTypes(registry, families), "index.js": index.js, "index.d.ts": index.types };
   for (const [name, c] of Object.entries(components)) {
-    const own: Record<string, Record<string, string[]>> = {};
+    const own: Record<string, Record<string, Varied>> = {};
     for (const p of Object.keys(c.parts)) own[p] = varies.get(`${name}.${p}`) ?? {};
     const { js, types } = moduleOf(name, c, registry, own, targets[name] ?? [], instances, families);
     out[`components/${kebab(name)}.js`] = js;
