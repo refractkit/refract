@@ -110,7 +110,7 @@ export const css = defineAdapter({
     "css.no-form": { level: "warning", doc: "#css.no-form" },
     "css.not-yet": { level: "warning", doc: "#css.not-yet" },
   },
-  capabilities: { kinds: KINDS, cascade: "layers", utilities: true },
+  capabilities: { kinds: KINDS, cascade: "layers", utilities: true, family: "css" },
   print: (model, core, ctx) => finish(printFiles(model, core, ctx), ctx),
   // the manifest's class side (ADR 0005 decision 1): each part's class string, and the file of each island that prints one (`print` prints none for an island that changes nothing)
   markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter((x) => x.changed.length > 0).map((x) => [x.name, `./scopes/${kebab(x.name)}.css`])) }),

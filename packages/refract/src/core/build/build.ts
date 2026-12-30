@@ -1281,7 +1281,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
         }
         if (isDefined(supplied) && !wrong.some(isError))
           try {
-            printedBy[instance.name] = printedOf(supplied, instance, s.model!, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems)), unrunCtx(instance, theme, config, s.model!, s.brandModels.map((b) => b.name)), false);
+            printedBy[instance.name] = printedOf(supplied, instance, s.model!, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems)), unrunCtx(instance, theme, config, s.model!, s.brandModels.map((b) => b.name), firstOf(s, instance, theme, config)), false);
           } catch (e) {
             found.push(msg("adapter.failed", at, `the instance ${instance.name} failed: ${e instanceof Error ? e.message : String(e)}`, "check the adapter's exports hook, or report it to the adapter's author"));
           }
@@ -1531,6 +1531,13 @@ const topKey = (path: string, own: Dict): string | undefined => {
   }
 };
 
+/** `ctx.first`: the first instance of its adapter, or, for an adapter of a family, the first of the family that builds this theme (an instance `--only` leaves out counts). The folder keeps `instance.first`. */
+function firstOf(s: State, instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig): boolean {
+  const family = (x: ResolvedInstance): string | undefined => (suppliedBy(s, x.use) as Adapter | undefined)?.capabilities?.family;
+  const mine = family(instance);
+  return mine === undefined ? instance.first : config.adapters.find((x) => x.themes.includes(theme.name) && family(x) === mine) === instance;
+}
+
 /**
  * One adapter instance, end to end: its options against its schema, the capability and unknowable-value checks over the theme and every brand (a gap fails the instance alone, every one
  * reported with its path; a brand reports only what the theme did not), then `print` once per layer (the theme, then each brand with `ctx.brand`). An error from the checks, from `ctx.report` or from a throw
@@ -1622,7 +1629,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         prefix: config.prefix,
         root: config.root,
         name: instance.name,
-        first: instance.first,
+        first: firstOf(s, instance, theme, config),
         ...(frozenRaw !== undefined && { raw: frozenRaw }),
         ...(Object.keys(frozenLayers).length > 0 && { layers: frozenLayers }),
         rootSize: l.model.context.rootSize,
@@ -1712,10 +1719,10 @@ function printedOf(adapter: Adapter, instance: ResolvedInstance, model: ThemeMod
   const contract = withContract && adapter.contract !== undefined ? adapter.contract(model as never, core as never) : undefined;
   const markup = adapter.markup?.(model as never, core as never, ctx);
   if (markup !== undefined) checkMarkup(markup, model);
-  return { instance, adapter: adapter.name, exports: exported, targets, defaults: adapter.defaults ?? {}, ...(contract !== undefined && { contract }), ...(markup !== undefined && { markup }) };
+  return { instance, adapter: adapter.name, exports: exported, targets, defaults: adapter.defaults ?? {}, ...(contract !== undefined && { contract }), ...(markup !== undefined && { markup }), ...(adapter.capabilities.family !== undefined && { family: adapter.capabilities.family }) };
 }
 /** The print context of an instance that does not print (`--only`), for `exports` alone: no report, no brand. */
-const unrunCtx = (instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, model: ThemeModel, brands: readonly string[]): PrintContext => ({
+const unrunCtx = (instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, model: ThemeModel, brands: readonly string[], first: boolean): PrintContext => ({
   out: folder(theme.out ?? config.out, instance.subpath),
   options: instance.options,
   minify: instance.minify,
@@ -1723,7 +1730,7 @@ const unrunCtx = (instance: ResolvedInstance, theme: ResolvedTheme, config: Reso
   prefix: config.prefix,
   root: config.root,
   name: instance.name,
-  first: instance.first,
+  first,
   rootSize: model.context.rootSize,
   theme: theme.name,
   ...(brands.length > 0 && { brands }),

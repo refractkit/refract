@@ -105,9 +105,22 @@ how the target cascades:
 
 <a id="rule-spec-tier2"></a>
 With `cascade: "layers"` or `"resolve"` an adapter also states what it prints beyond tokens: `rules`, `conditions` (the
-condition kinds it prints), `pseudoElements`, `utilities`, `instanceParts` and `strategies`. A `"tokens"` adapter that
+condition kinds it prints), `pseudoElements`, `utilities`, `instanceParts`, `strategies` and `family`. A `"tokens"` adapter that
 sets any of them is refused by `defineAdapter`, because a token adapter prints no rules. With `utilities: false` core
 leaves the utility rules out of the model and gives one `build.not-yet` warning per instance.
+
+<a id="rule-spec-family"></a>
+`family: "css"` marks an adapter that styles elements through the theme's class names: CSS, Sass, styled-components, Less.
+It is the only family. When several members build one theme, the files they would all print alike are printed once:
+
+- `derivations.js` and `derivations.d.ts` (what `retheme` loads): the member prints them itself, when `ctx.first` is
+  `true`. That is the first member in the config, also when the build leaves it out (`--only`) or it fails; a build where
+  it fails has an error and no `derivations.js`. Your own files, such as the stylesheet, don't depend on `ctx.first`.
+- the component helpers (`components/*.js`), `index.js` and `_runtime.js`, and the class names in the manifest: core
+  writes them, from the first member whose `markup` gives `classes`. A member without class names gets none.
+
+Without a `family`, `ctx.first` is `true` on the first instance of your adapter. A core older than the one that added
+`family` refuses the adapter, so state yours as the lowest version of its peer range on `@refractkit/core`.
 
 <a id="rule-spec-capability-check"></a>
 Capabilities are checked per adapter instance, before `print` runs. An instance that cannot print something in the
@@ -132,7 +145,7 @@ finished model, `core` is the set of helpers, and `ctx` is:
 | `theme` | the name of the `themes` entry |
 | `brand` | the brand's name on a brand's call (only with `brands: "island"`); absent on the theme's, and always absent when brands are modes |
 | `brands` | on the theme's call, the names of the brands that have a call of their own, for a file that spans them |
-| `first` | `true` on the first instance of this adapter in the config, `false` on a later one |
+| `first` | `true` on the first instance of this adapter in the config, `false` on a later one; with a [`family`](#rule-spec-family), `true` on the first instance of the family that builds this theme |
 | `root` | the config's `root`, the selector of the theme root (`:root` by default) |
 | `minify`, `banner` | the instance's `minify` and `banner` |
 | `raw` | the raw theme as authored, merged with `extends` and before `apply` expands, frozen; for an adapter that carries the raw theme's own entries, as the DTCG profile does |

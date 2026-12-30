@@ -135,6 +135,12 @@ export interface Capabilities {
   utilities?: boolean;
   instanceParts?: boolean;
   strategies?: readonly string[];
+  /**
+   * The family of outputs that share files: `"css"` for an adapter that prints the class side (CSS, Sass, styled-components). `ctx.first` is `true` on the first
+   * instance of the family that builds a theme, and on it alone: it prints the files the members would all print alike. The helpers and the manifest's class strings come from the first member whose `markup` gives `classes`.
+   * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
+   */
+  family?: "css";
 }
 
 export interface File {
@@ -204,7 +210,8 @@ export interface PrintContext<Opts = Readonly<Record<string, unknown>>> {
    */
   brands?: readonly string[];
   /**
-   * `true` on the first instance of this adapter in the config, `false` on a later one: a file the instances would all write alike (the css derivations module) is written by the first only.
+   * `true` on the first instance of this adapter in the config, `false` on a later one; for an adapter with a `capabilities.family`, on the first instance of the family that builds this theme. A file the
+   * instances would all write alike (the derivations module) is written by the first only.
    * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
    */
   first?: boolean;
@@ -388,7 +395,7 @@ export const ADAPTER: unique symbol = Symbol.for("@refractkit/core/adapter");
 const CASCADES = ["tokens", "layers", "resolve"];
 /** Core's message areas (`AREAS` in messages/codes.ts; a test keeps the two equal) as one string, so this entry does not carry the registry. */
 export const CORE_AREAS = " shape ref name condition cascade value merge build adapter config project check lint cli import ";
-const TIER_2 = ["rules", "conditions", "pseudoElements", "utilities", "instanceParts", "strategies"];
+const TIER_2 = ["rules", "conditions", "pseudoElements", "utilities", "instanceParts", "strategies", "family"];
 const bad = (what: string, fix: string): never => {
   throw new Error(`defineAdapter: ${what}; ${fix}`);
 };
@@ -407,6 +414,7 @@ export function defineAdapter<O extends ObjNode | undefined = undefined>(spec: A
   const unknown = extra.find((k) => !TIER_2.includes(k));
   if (unknown !== undefined) bad(`${spec.name}'s capabilities.${unknown} is not a capability`, `the keys are kinds, cascade and, with cascade "layers" or "resolve", ${TIER_2.join(", ")}`);
   if (c.cascade === "tokens" && extra.length > 0) bad(`${spec.name} is a token adapter (cascade "tokens") and sets capabilities.${extra[0]}`, "remove it: a token adapter prints no rules");
+  if (c.family !== undefined && c.family !== "css") bad(`${spec.name}'s family is ${JSON.stringify(c.family)}`, 'the one family is "css"');
   // a declared code is `<name>.<code>` in the adapter's own area, never a core area, with a level (the config check and `ctx.report` read it) and, when it has a `doc`, a non-empty one
   for (const [k, d] of Object.entries(spec.codes ?? {}))
     if (CORE_AREAS.includes(` ${spec.name} `) || /^([a-z][a-z0-9-]*)\.[a-z][a-z0-9-]* (note|warning|error)$/.exec(`${k} ${d?.level}`)?.[1] !== spec.name || typeof (d.doc ?? k) !== "string" || d.doc === "")

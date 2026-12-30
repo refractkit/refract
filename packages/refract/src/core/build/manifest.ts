@@ -23,11 +23,13 @@ export interface Printed {
   contract?: unknown;
   /** The class side this instance prints (its adapter's `markup` hook), subpaths as `exports` spells them (`./scopes/blue.css`), the instance's folder not yet in front. */
   markup?: { classes?: Readonly<Record<string, string>>; scopes?: Readonly<Record<string, string>> };
+  /** The adapter's `capabilities.family`. */
+  family?: string;
 }
 
-/** The class side's one writer: the instance that uses the css adapter when it prints the parts' class strings, else the first instance, in config order, that does (a CSS-family adapter), else the first with a `markup` hook. */
+/** The class side's one writer: the first instance of the CSS family, in config order, that prints the parts' class strings, else the first of any adapter that does, else the first with a `markup` hook. */
 export const classWriter = (printed: readonly Printed[]): Printed | undefined =>
-  printed.find((p) => p.instance.use === "css" && p.markup?.classes !== undefined) ?? printed.find((p) => p.markup?.classes !== undefined) ?? printed.find((p) => p.markup !== undefined);
+  printed.find((p) => p.family !== undefined && p.markup?.classes !== undefined) ?? printed.find((p) => p.markup?.classes !== undefined) ?? printed.find((p) => p.markup !== undefined);
 
 const unit = (px: number, u: string): string => (u === "px" ? `${px}px` : `${px / 16}${u}`);
 const query = (b: { feature: string; value: string }): string => `(${b.feature}: ${b.value})`;
