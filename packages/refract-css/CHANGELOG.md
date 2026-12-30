@@ -1,5 +1,105 @@
 # @refractkit/css
 
+## 0.2.2
+
+### Patch Changes
+
+- 871b410: - The CSS adapter prints `utilities`: each class in its state's `utilities` layer (`refract.env.utilities` for `reduced-motion:`, `forced-colors:` and `more-contrast:`), shorthand before longhand, always in `theme.css`, `files: "components"` too. List `"utilities"` in the instance's `skip` to leave them out.
+  - Under `tokens: "used"`, a token only a utility reads is kept when the instance prints that class, and left out when it skips the utilities.
+- d13d0b2: - Mode prefixes (`utilities: { colors: { modes: ["dark", "size=md"] } }`) and `group-` prefixes (`states: ["group-hover", "group-data-state=open"]`) build: each class is a rule of the model, and the families that list one no longer warn `build.not-yet`.
+  - A mode prefix's rule has the plain `mode` condition; a printer reads the mode's `bind` from the context. A `group-` prefix's rule has a `within` whose `part` is `"group"`, the element marked `data-<prefix>-group` and never a component's part; only there a `within` has `data`. A group's condition text is its prefix (`group-hover`); a mode's stays `mode.theme=dark`, as on a part. `GROUP_PART` on `@refractkit/core/adapter` is the reserved part name.
+  - `selector(rule, model, core, options)` of `@refractkit/css` prints a utility rule: its class under any condition. `dark:` holds on and below the attribute and the parts whose `sets` fixes the value, and for a bound mode under its media query while the root has no attribute; `group-hover:` holds below the marked element. Every item has the specificity of the plain class.
+  - A mode may not be named `group` (`name.reserved`): its attribute, `data-<prefix>-group`, marks a group. This holds with no `utilities` key too, so rename such a mode.
+  - A brand written as a mode value (`acme`, `brand=acme`) is an error that says it is a brand and to change a token in it; it told you to declare the mode before.
+  - `theme.json`'s schema takes `data` in a `within`.
+- 25c09ca: - The CSS and DTCG adapters and the DTCG importer declare the message codes they report, so the config's `messages` can switch their warnings and notes off or raise them; a misspelled code gets the nearest one. Until now a line for one was `config.message-package`.
+  - The CSS and DTCG adapters leave the level of a message to the declaration, which needs the core of this release: update them together.
+  - Each code has one level. An edit the importer could not apply is `import.edit-unapplied` (it was `import.edited` at the level warning), and a kept edit that replaced what the raw theme had is `import.pin-replaced` (it was `import.pinned` at the level warning).
+  - `refract import` shows a pin that the config raises to an error; it used to exit 1 with no error line. `import.missing-file` is one of core's codes, so the config can name it with any importer.
+- d55de89: - `utilities.mixins` builds: `mixins: ["colors.mixins.control"]` prints the mixin as the class `acme-colors-control`, with its states, widths, conditions, pseudo-elements, variables and the mixins it uses. A path of a group (`typography.mixins.text`) lists every mixin below it. The key no longer warns `build.not-yet`.
+  - A mixin's class comes before the property classes of the same state, so `acme-colors-control acme-bg-ink` shows the `ink` background. Of two mixin classes the later one wins, in a fixed order: `colors`, `typography`, `layout`, `borders`, `effects`, `animation`, then `components`, and inside each the order the theme writes. The order of the theme's keys changes nothing.
+  - A child theme's list adds to its parent's, so `utilities: { mixins: [...] }` is enough over a parent with `utilities: true`; `mixins: null` removes them all.
+  - `manifest.json` names them: `utilities.mixins` has the paths, in the order they win, and is absent when there are none. Skip it when you loop over the families.
+  - Mixin classes count and trim as the other utility classes do: an app prints those it uses, `keep` takes their names, and the build summary, `diagnostics.json`, `refract check --list=utilities` have them under `mixins`; `theme.json` has them under `rules["utilities.mixins"]`.
+  - A mixin whose class has the name of another class is the error `name.clash`. A mixin that reads an axis or a part of the component that uses it is an error in `utilities.mixins`: a class belongs to no component.
+  - The unknown-class warning finds a typo of a mixin's class, and a prefix on one (`acme-md:colors-control`), which it does not take.
+  - For an adapter of your own: a mixin's class has several rules in the model, one for each condition, with the same `owner.name` and `owner.path` `"utilities.mixins"`.
+- e85d067: Inside a brand, a token now has the value of a theme that extends yours with the brand's changes, at every width and in every mode. One gap is left: an island (`brands: "island"`) does not follow a part with `sets`.
+
+  - A brand's value no longer loses to your theme's value for a breakpoint or for more modes.
+  - CSS: a brand's `at` over a token with a mode value printed two values at once (`10px 31px`).
+  - CSS: an island left out values for a mode only the brand writes and kept some breakpoint values of the theme.
+  - JSON: a token that a brand changes lists only the `responsive` entries a reader needs.
+
+  Without a brand:
+
+  - **The steps of a `ladder` can change** where a child theme or a brand gives it a reference: it keeps the palette's step for its seed, as with a plain colour. Set `ladder.anchor` to choose it.
+  - A scale's step or `-px` token can return to the base's value at a wider breakpoint or in two modes together.
+  - A breakpoint value inside a mode takes that mode's `ladder` settings.
+  - A colour made from another only at a breakpoint now gets a `derivations.js`.
+
+- a3ef1c1: `retheme` now gives every token the value a child theme with the same seeds gives:
+
+  - With modes, breakpoints or brands together, some colours, ladders, scales and shadows kept their old value or took a wrong one: a dark value a brand writes as a reference, a ladder over another colour or moved to a grey, a brand's `at` value for a length that is a reference.
+  - Parts that fix a mode with `sets` show the new values, and a mode attribute on the same element still wins, also inside a brand.
+
+  Build the theme again to get the new `derivations.js`. You call `retheme` as before; for some themes the `data` in that file is larger.
+
+- 3b18d67: - `retheme(seeds, { brand: "ocean" })` and `retheme.apply(target, seeds, { brand: "ocean" })` move the seeds of one brand of the theme at run time: on an element with that brand, and below it, every token reads what a build gives with the same seeds written in the brand, in every mode. The brand's own seeds count, other brands and the page keep their values, and `brand` works with `selector`. One value over a light/dark pair replaces both, as without `brand`. On one target a sheet for a brand and one without stand side by side, and an element inside another re-themed one wins, whichever call comes last. The results of calls for the page and for brands can be added in any order; for two selectors, one inside the other, give the inner one last. Each result is worked out from the built theme, so when the page has a call too, a brand's call repeats the page's seeds. A name the theme does not have, a theme with no brands and a brand with its own file (an island) are errors that say what to do, as is a seed only another brand has. `derivations.d.ts` types the names as `Brand`. The derivation data of a theme with brands holds what each brand changes (`data.brands`); a theme with no brands does not carry it.
+  - `retheme(seeds)` in a theme with brands moves each brand as a build does: a brand on `<html>`, and a dark section inside a brand, keep the values the brand writes itself (they took the page's), and a token a brand does not write takes the new value there too. Its `css` is in layers inside `refract.scopes.runtime`. A `css` string you stored from an older build does not fit the new ones: make it again after this upgrade, and when a theme gets its first brand. For a theme with no brands the output is the same as before.
+  - `retheme` recomputes a colour that follows from a seed with values in two modes (a table inside a table): the shades and steps kept their old value, or the call failed with "cannot read the colour".
+- a25cd51: - `retheme` printed wrong values in dark mode, or in any other mode, for common themes. With the starter theme, a change of `colors.brand` gave the dark shadows the light mode's opacity (0.1 for 0.45). If you use `retheme` with 0.2.2 or older, build the theme again; no call changes.
+  - Every token now has the value a child theme with the same seeds gives, in every mode. The child theme is the one that writes the new value for each mode the seed has a value for: one value in the call replaces both sides. These were wrong before:
+    - a colour made another way in a mode (another function, another opacity or source, a function in one mode and a plain colour or a reference in the other) got the default mode's way in that mode, or kept the old colour there;
+    - a colour worked out inside a shadow or a gradient (`alpha("colors.ink", 0.1)`) got the default mode's opacity and source in the other modes;
+    - a colour that follows from a seed that is a reference in one mode (`dark: ref("colors.ink")`), and a scale whose base is one, kept the old value there when the other token moved;
+    - a ladder's steps ignored the pins and the `anchor` a mode writes, and a ladder over a reference kept its old anchor step;
+    - a scale that isn't `live` printed the default mode's steps in a mode with another ratio, other factors, another base or another precision; a `live` one did where the mode's base differs;
+    - the steps of a time or opacity scale were not rounded as the build rounds them, and a scale that grows from a reference (`base: ref("layout.sizes")`) threw a `TypeError`;
+    - a length written with a unit of its own (`"20rem"`, `"100%"`) took a plain number in that unit; it is a number of px, as in the theme, and `"40px"` over it is printed in rem where the build prints rem.
+  - `retheme` refuses a number the build refuses for a token: an opacity of 3, a duration below 0, `Infinity`.
+  - In a theme with brands, a call for the whole page also moves the mode values a brand leaves to the theme.
+  - `ThemeModel.derivations` says how a value is made in each mode: a resolved colour's cell has `own` when it is made another way there, a colour inside a structured value has an entry of its own (`effects.shadow.md#0`), and a scale's cell holds the base, ratio, curve and precision the mode changes, the steps it makes another way, and `at`. A seed has the `min` and `max` of its slot. A kind's `range` is where they come from (`subKind` fills it).
+  - A scale whose pins are all taken away (`at: { lg: null }` over `at: { lg: 20 }`) has no `at` in `ThemeModel.derivations`, as a scale written without pins; it had an empty one.
+- 9a9ad1e: - `retheme` dropped the value a token has per breakpoint. With `fontSize: { base: 16, at: { md: 18 } }`, `retheme({ typography: { fontSize: { base: 20 } } })` printed 20 for every width, and the steps of the scale with it, because its layer wins over the theme's own `@media` rules. Now the `css` has an `@media` block per breakpoint, and every token has the value a child theme with the same seeds gives, at every width, in every mode and brand, with `selector` and with `retheme.apply`. Build the theme again: a call that returned CSS still does, and its arguments stay the same.
+  - A new value for one breakpoint (`at` in the seeds) is refused with a message that says what to do: the `at` values stay as built, and a child theme moves them.
+  - A scale whose base is a length with a unit in a mode (`compact: "1.25rem"`) took the number as px when the ratio moved: 1.25 px for 20. It has the build's steps now, also for `em` and `%`.
+  - `vars` leaves out a `live` seed that has a value per breakpoint: set inline, it would hold at every width.
+  - `derivations.js` holds what each breakpoint changes in `data.widths`, and `ThemeModel.derivations` the theme at each breakpoint in `widths` (a token whose own value there holds is marked `kept`). A theme with no value per breakpoint, and no such length in a mode, prints the file it printed before.
+- 130909e: The shape of `data` in `derivations.js`, and of what `derivationData` returns, changes: code that reads it must change. `retheme` works as before.
+
+  - A token has `text` in place of `decls`: one string, or a level for each mode in `dep`, where `""` is the default's. `refs` is gone: the text has the variables.
+  - A token's `seed` is `true`: its entry of `seeds` has the path as `token`.
+  - A cell of `resolved` has a `value` only where the token's `text` does not say it, and no `chain`: follow `source` (or the cell's `own.source`) and that token's `text`.
+  - `ladders` has no `labels` and `at`: the steps in `resolved` have them.
+  - An island's values are only in its own file.
+  - `names` is new: the module fills in each `variable` from it when it loads.
+
+  With 441 tokens the data is 9.8 kB gzip instead of 19.6.
+
+- 35f82a8: A token's value at a viewport width. `valueAt(model, path, modes?, { width })` (`./query`, and `core.valueAt` for an adapter) applies the token's `at` entries (min inclusive, max exclusive) in the winner order core already has, and reads what the token reads at the same width; without the option it is the value it was. `resolve` reads the tokens a part's winners read at the context's `width`.
+
+  `core.values()` computes each `when` entry's value at its width: `follow: { base: 4, at: { md: { ref: "layout.spacing.gap" } } }` with `gap: { base: 16, at: { md: 24 } }` is 24 at md, not gap's base 16 (CSS printed `var()` and was right; the JSON output printed 16). A token that reads a responsive token without an `at` of its own (`echo: { ref: "layout.spacing.gap" }`) now gets a `when` entry per width of what it reads, marked with the new optional `WhenValue.via` (the path of the token whose width it is); the JSON output prints them in its `responsive` list, naming the breakpoints.
+
+  Conformance: the token form's other-range check reads the model with `core.valueAt(..., { width })` (no winner logic of its own). The layers oracle reads tokens at the probe's width and probes a part below and at each edge of a responsive token it reads, so a part reading `gutters: { base: 16, at: { md: 24 } }` is no longer a known false failure (and its skip note is gone). The `responsive` fixture gains `follow` and `echo` (from 11 responsive entries).
+
+  `when` has a stated order: the `at` entries wide to narrow (lower min first, then higher max), the last that holds wins, and among those that hold the one with more modes in its `combo`; a `via` entry is clipped to where the token's own entries do not hold, and an entry whose value depends on modes carries each full combination (`mf: { base: 1, at: { md: { ref: "mg" } } }` with a mode value on `mg` has compact at md as 8). JSON lists `responsive` in that order. A long reference chain or a diamond is walked once per token. The CSS output no longer prints the redundant rule for a `via` entry it prints as an expression (`var()`, `calc()`); a resolved one stays. `responsive` fixture: 17 entries.
+
+- ee04bad: A token with values per breakpoint and per mode, and a token made from one, now has the value the theme says at every width and in every mode:
+
+  - CSS: a scale step, a ladder step, `alpha()` and the other colour functions, and a colour inside a shadow kept their base value from the breakpoint up on a page with no mode attribute, when the token they are made from has both an `at` and a value for a mode. With `fontSize: { base: 16, scale: "major-third", at: { md: 20 }, modes: { density: { compact: 12 } } }`, `--df-text-lg` stayed 1.25rem from 768px; it is 1.5625rem now, as it already was under `data-df-density="roomy"`. An `at` value that refers to a token with values for a mode was missing in the same way.
+  - CSS: a value written for the mode's default value wins over the token's own `at`, also on a page with no attribute, as it did under the attribute. With `a: { base: 10, at: { md: 12 }, modes: { density: { roomy: 11 } } }` and `roomy` the default, `--df-sizes-a` was 12px from 768px on a page with no attribute; it is 11px now. The same where the base is a reference to another token: a page with no attribute showed that token's value at every width.
+  - CSS: a mode value that equals the token's base was left out, so the `at` won over it. With `a: { base: 16, at: { md: 24 }, modes: { density: { compact: 16 } } }`, `--df-sizes-a` was 24px from 768px under `compact`; it stays 16px now, and so do the tokens made from it.
+  - CSS: a mode value that writes only an `at`, and ranges that cross (`max: "md"` beside `at: { sm }`), now give the value the theme says. A brand built as an island says its breakpoint values under every mode value too.
+  - CSS, JSON and `core.values()`: in a theme with brands or several modes, a breakpoint value inside a mode (`modes.density.compact.at.lg`) did not reach the tokens made from it, because the wider breakpoint's entry won over it.
+  - CSS: a part that fixes a mode with `sets` kept the mode's value without a breakpoint. With `box: { base: 16, at: { md: 20 }, modes: { density: { compact: { base: 12, at: { md: 14 } } } } }` in `layout.sizes` and `sets: { density: "compact" }` on a part, `--df-sizes-box` stayed 12px in the part from 768px; it is 14px now, as under `data-df-density="compact"`. The same for a `sets` in an axis value or under `within`, and for a brand reached by its own `selector` in the config (`.acme`).
+  - CSS, JSON, `core.values()` and every other output: the steps of a `ladder` whose `at` or mode value refers to a token with breakpoint or mode values of its own were made with the lightness of one value and the hue of another. With `line: { base: ref("colors.plain"), ladder: true, at: { md: ref("colors.grade") } }` and a `grade` that changes at `lg`, the steps of `line` from `lg` up are now those of the `lg` colour. The same for a ladder made from a function of such a token, and for a ladder's mode value that equals its base beside an `at`. Where the ladder and the token it is made from both have a value for the same mode, the ladder's own is used.
+  - CSS: a brand built as an island left out a token that reads a changed one only from a breakpoint up, so the token kept the theme's value there.
+  - JSON: where a short `responsive` list can't tell a mode's value from the base (a value written for the mode's default value, or one that equals the base), the list now has an entry for each combination of the token's modes, each with its `condition.mode`. An `at` value that refers to a token with a wider breakpoint of its own is listed with that token's change too, and a step of a `live` scale has its unit in `responsive`. The JSON page says how to read a value for a width and a combination, as a function to copy.
+  - CSS: a token that reads another one with breakpoint values, and has a range of its own (`max: "lg"`) in a mode, could keep the value of that range past its end.
+
+  A theme with these forms prints more CSS than before, because the values that were missing are now said. A theme with none of these prints the same files as before. If yours has one, build it again.
+
 ## 0.2.1
 
 ### Patch Changes

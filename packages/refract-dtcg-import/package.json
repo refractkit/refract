@@ -1,6 +1,6 @@
 {
   "name": "@refractkit/dtcg-import",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "The DTCG importer for @refractkit/core (0.2, experimental until M2.1): fromDTCG(input) → { raw, messages } (R-IN-7); a file with the Refract profile imports to the raw theme it was exported from.",
   "keywords": [
     "refract",
@@ -85,49 +85,178 @@
           "tokens.json"
         ],
         "codes": {
-          "import.alias-cycle": { "level": "warning", "doc": "#import.alias-cycle" },
-          "import.alias-inlined": { "level": "note", "doc": "#import.alias-inlined" },
-          "import.alias-unplaced": { "level": "warning", "doc": "#import.alias-unplaced" },
-          "import.bad-file": { "level": "error", "doc": "#import.bad-file" },
-          "import.bad-json": { "level": "error", "doc": "#import.bad-json" },
-          "import.bad-path": { "level": "error", "doc": "#import.bad-path" },
-          "import.brand-modes": { "level": "note", "doc": "#import.brand-modes" },
-          "import.brands": { "level": "note", "doc": "#import.brands" },
-          "import.colour-lifted": { "level": "note", "doc": "#import.colour-lifted" },
-          "import.composite-modes": { "level": "warning", "doc": "#import.composite-modes" },
-          "import.context-only": { "level": "note", "doc": "#import.context-only" },
-          "import.context-unmatched": { "level": "warning", "doc": "#import.context-unmatched" },
-          "import.deleted": { "level": "note", "doc": "#import.deleted" },
-          "import.edit-unapplied": { "level": "warning", "doc": "#import.edit-unapplied" },
-          "import.edited": { "level": "note", "doc": "#import.edited" },
-          "import.edits": { "level": "note", "doc": "#import.edits" },
-          "import.extends-imported": { "level": "warning", "doc": "#import.extends-imported" },
-          "import.group-mapping": { "level": "warning", "doc": "#import.group-mapping" },
-          "import.legacy-format": { "level": "warning", "doc": "#import.legacy-format" },
-          "import.legacy-values": { "level": "note", "doc": "#import.legacy-values" },
-          "import.line-height-px": { "level": "note", "doc": "#import.line-height-px" },
-          "import.no-base": { "level": "error", "doc": "#import.no-base" },
-          "import.no-resolver": { "level": "error", "doc": "#import.no-resolver" },
-          "import.no-source": { "level": "warning", "doc": "#import.no-source" },
-          "import.no-tokens": { "level": "error", "doc": "#import.no-tokens" },
-          "import.opacity-percent": { "level": "note", "doc": "#import.opacity-percent" },
-          "import.order-ignored": { "level": "note", "doc": "#import.order-ignored" },
-          "import.pin-replaced": { "level": "warning", "doc": "#import.pin-replaced" },
-          "import.pinned": { "level": "note", "doc": "#import.pinned" },
-          "import.prefix-dropped": { "level": "note", "doc": "#import.prefix-dropped" },
-          "import.prefix-kept": { "level": "note", "doc": "#import.prefix-kept" },
-          "import.profile-version": { "level": "error", "doc": "#import.profile-version" },
-          "import.renamed": { "level": "note", "doc": "#import.renamed" },
-          "import.resolver-skipped": { "level": "warning", "doc": "#import.resolver-skipped" },
-          "import.root-steps": { "level": "note", "doc": "#import.root-steps" },
-          "import.scheme-guessed": { "level": "note", "doc": "#import.scheme-guessed" },
-          "import.summary": { "level": "note", "doc": "#import.summary" },
-          "import.tokens-studio": { "level": "warning", "doc": "#import.tokens-studio" },
-          "import.tokens-studio-sets": { "level": "warning", "doc": "#import.tokens-studio-sets" },
-          "import.unbuildable": { "level": "warning", "doc": "#import.unbuildable" },
-          "import.unit-changed": { "level": "note", "doc": "#import.unit-changed" },
-          "import.unplaced": { "level": "warning", "doc": "#import.unplaced" },
-          "import.value-unread": { "level": "warning", "doc": "#import.value-unread" }
+          "import.alias-cycle": {
+            "level": "warning",
+            "doc": "#import.alias-cycle"
+          },
+          "import.alias-inlined": {
+            "level": "note",
+            "doc": "#import.alias-inlined"
+          },
+          "import.alias-unplaced": {
+            "level": "warning",
+            "doc": "#import.alias-unplaced"
+          },
+          "import.bad-file": {
+            "level": "error",
+            "doc": "#import.bad-file"
+          },
+          "import.bad-json": {
+            "level": "error",
+            "doc": "#import.bad-json"
+          },
+          "import.bad-path": {
+            "level": "error",
+            "doc": "#import.bad-path"
+          },
+          "import.brand-modes": {
+            "level": "note",
+            "doc": "#import.brand-modes"
+          },
+          "import.brands": {
+            "level": "note",
+            "doc": "#import.brands"
+          },
+          "import.colour-lifted": {
+            "level": "note",
+            "doc": "#import.colour-lifted"
+          },
+          "import.composite-modes": {
+            "level": "warning",
+            "doc": "#import.composite-modes"
+          },
+          "import.context-only": {
+            "level": "note",
+            "doc": "#import.context-only"
+          },
+          "import.context-unmatched": {
+            "level": "warning",
+            "doc": "#import.context-unmatched"
+          },
+          "import.deleted": {
+            "level": "note",
+            "doc": "#import.deleted"
+          },
+          "import.edit-unapplied": {
+            "level": "warning",
+            "doc": "#import.edit-unapplied"
+          },
+          "import.edited": {
+            "level": "note",
+            "doc": "#import.edited"
+          },
+          "import.edits": {
+            "level": "note",
+            "doc": "#import.edits"
+          },
+          "import.extends-imported": {
+            "level": "warning",
+            "doc": "#import.extends-imported"
+          },
+          "import.group-mapping": {
+            "level": "warning",
+            "doc": "#import.group-mapping"
+          },
+          "import.legacy-format": {
+            "level": "warning",
+            "doc": "#import.legacy-format"
+          },
+          "import.legacy-values": {
+            "level": "note",
+            "doc": "#import.legacy-values"
+          },
+          "import.line-height-px": {
+            "level": "note",
+            "doc": "#import.line-height-px"
+          },
+          "import.no-base": {
+            "level": "error",
+            "doc": "#import.no-base"
+          },
+          "import.no-resolver": {
+            "level": "error",
+            "doc": "#import.no-resolver"
+          },
+          "import.no-source": {
+            "level": "warning",
+            "doc": "#import.no-source"
+          },
+          "import.no-tokens": {
+            "level": "error",
+            "doc": "#import.no-tokens"
+          },
+          "import.opacity-percent": {
+            "level": "note",
+            "doc": "#import.opacity-percent"
+          },
+          "import.order-ignored": {
+            "level": "note",
+            "doc": "#import.order-ignored"
+          },
+          "import.pin-replaced": {
+            "level": "warning",
+            "doc": "#import.pin-replaced"
+          },
+          "import.pinned": {
+            "level": "note",
+            "doc": "#import.pinned"
+          },
+          "import.prefix-dropped": {
+            "level": "note",
+            "doc": "#import.prefix-dropped"
+          },
+          "import.prefix-kept": {
+            "level": "note",
+            "doc": "#import.prefix-kept"
+          },
+          "import.profile-version": {
+            "level": "error",
+            "doc": "#import.profile-version"
+          },
+          "import.renamed": {
+            "level": "note",
+            "doc": "#import.renamed"
+          },
+          "import.resolver-skipped": {
+            "level": "warning",
+            "doc": "#import.resolver-skipped"
+          },
+          "import.root-steps": {
+            "level": "note",
+            "doc": "#import.root-steps"
+          },
+          "import.scheme-guessed": {
+            "level": "note",
+            "doc": "#import.scheme-guessed"
+          },
+          "import.summary": {
+            "level": "note",
+            "doc": "#import.summary"
+          },
+          "import.tokens-studio": {
+            "level": "warning",
+            "doc": "#import.tokens-studio"
+          },
+          "import.tokens-studio-sets": {
+            "level": "warning",
+            "doc": "#import.tokens-studio-sets"
+          },
+          "import.unbuildable": {
+            "level": "warning",
+            "doc": "#import.unbuildable"
+          },
+          "import.unit-changed": {
+            "level": "note",
+            "doc": "#import.unit-changed"
+          },
+          "import.unplaced": {
+            "level": "warning",
+            "doc": "#import.unplaced"
+          },
+          "import.value-unread": {
+            "level": "warning",
+            "doc": "#import.value-unread"
+          }
         }
       }
     ]

@@ -57,7 +57,7 @@ This shows that an adapter prints and what it prints. It does not show that the 
 ### Get the conformance suite
 
 <a id="rule-conformance-install"></a>
-The suite is the package `@refractkit/conformance` (Node 22.18 or later). Install it as a dev dependency, with `vitest` for the token form; `@refractkit/core` is its peer, the one your adapter is written against:
+The suite is the package `@refractkit/conformance` (Node 22.18 or later). It is not on npm yet: it comes in a later 0.2 release, and until then the install below fails. Install it as a dev dependency, with `vitest` for the token form; `@refractkit/core` is its peer, the one your adapter is written against:
 
 ```sh
 pnpm add -D @refractkit/conformance vitest

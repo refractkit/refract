@@ -1,6 +1,6 @@
 {
   "name": "@refractkit/dtcg",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "The DTCG output adapter for @refractkit/core (0.2, experimental until M2.1): a DTCG 2025.10 resolver document and token files, written against the output interface.",
   "keywords": [
     "refract",
