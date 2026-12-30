@@ -43,6 +43,9 @@ stable BindInfo.feature | readonly feature: string;
 stable BindInfo.value | readonly value: string;
 stable BoolNode | interface BoolNode extends NodeBase<boolean>
 experimental BoolNode.tag | readonly tag: "bool";
+stable BooleanValue | interface BooleanValue
+stable BooleanValue.kind | kind: "boolean";
+stable BooleanValue.value | value: boolean;
 stable Breakpoint | interface Breakpoint
 stable Breakpoint.min | readonly min: Extract<TypedValue, { kind: "length"; }>;
 stable Breakpoint.name | readonly name: string;
@@ -241,7 +244,7 @@ stable DeriveFn | type DeriveFn = (string & {}) | CoreDeriveFn;
 stable EasingValue | interface EasingValue
 stable EasingValue.kind | kind: "easing";
 stable EasingValue.value | value: string;
-stable EntryValue | type EntryValue = ColourTyped | CssValue | EasingValue | LengthValue | ListValue | NumberValue | ShadowValue | StringValue | StructuredValue | TimeValue;
+stable EntryValue | type EntryValue = BooleanValue | ColourTyped | CssValue | EasingValue | LengthValue | ListValue | NumberValue | ShadowValue | StringValue | StructuredValue | TimeValue;
 stable Env | type Env = string | { dir: "ltr" | "rtl"; };
 stable Expr | type Expr = (open union)
 stable Expr["derive"] | { readonly kind: "derive"; readonly fn: DeriveFn; readonly args: readonly Expr[]; readonly params?: Readonly<Record<string, boolean | number | string>>; }
@@ -313,7 +316,7 @@ stable LengthValue | type LengthValue = Extract<TypedValue, { kind: "length"; }>
 stable Level | type Level = "error" | "note" | "warning";
 stable ListValue | interface ListValue
 stable ListValue.kind | kind: "list";
-stable ListValue.value | value: readonly EntryValue[];
+stable ListValue.value | value: readonly (number | string)[];
 stable LitNode | interface LitNode<V extends boolean | number | string = boolean | number | string> extends NodeBase<V>
 experimental LitNode.tag | readonly tag: "lit";
 experimental LitNode.value | readonly value: V;

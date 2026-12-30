@@ -1,6 +1,6 @@
 // Step 110b: the JSON reader takes the entry that holds by core's stated order (the most mode keys, then the last printed: wide to narrow), not a rule of its own.
 import { describe, expect, it } from "vitest";
-import { readJson } from "../src/readers.ts";
+import { readJson, scalar } from "../src/readers.ts";
 import type { ReadEnv } from "../src/index.ts";
 
 const px = (v: number) => ({ value: v, unit: "px" });
@@ -23,4 +23,9 @@ describe("readJson at a width", () => {
     expect([at(700), at(800), at(1100)]).toEqual([16, 24, 99]);
     expect([at(800, { density: "compact" }), at(1100, { density: "compact" })]).toEqual([5, 5]);
   });
+});
+
+it("scalar reads a whole number of the kind `integer` as a number, as the model holds it", () => {
+  expect(scalar("integer", "10")).toEqual({ type: "number", value: 10 });
+  expect(scalar("integer", "auto")).toEqual({ type: "text", text: "auto" });
 });

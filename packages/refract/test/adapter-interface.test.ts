@@ -5,7 +5,7 @@ import * as entry from "../src/adapter";
 import { defineAdapter, FIRST_PARTY_KINDS } from "../src/adapter";
 import { BASE_KINDS } from "../src/core/kinds";
 import { SUBSYSTEMS } from "../src/subsystems";
-import type { Core, ValueEntry } from "../src/adapter";
+import type { Core, EntryValue, ValueEntry } from "../src/adapter";
 import { build } from "../src/build";
 import { NAMESPACES } from "./var-name";
 import { createCore } from "../src/core/build/adapter-core";
@@ -92,6 +92,43 @@ describe("core.values(): one entry per token, in path order", () => {
       expect(read(m, "colors.ink", { theme: "dark", contrast: false })).toBeDefined();
     }
     expect(missed.map((e) => (e as { fix?: string }).fix).slice(0, 2)).toEqual(['use one of: "light", "dark"', 'use one of: "theme", "contrast"']);
+  });
+  it("`EntryValue` is closed: every value of a token, and every field in it, is one of its kinds and has that kind's form", async () => {
+    const theme = {
+      format: 2, colors: { a: "#111111", g: "#ffffff" },
+      layout: { spacing: { base: 4, room: "clamp(1rem, 2vw, 2rem)" }, aspectRatio: { wide: "16 / 9" } },
+      effects: {
+        shadow: { base: "none", two: [{ offsetX: 0, offsetY: 1, blur: 2, spread: 0, color: { ref: "colors.a" }, inset: true }, { offsetY: 2, blur: "1rem", color: "currentColor" }] },
+        gradient: { base: "none", r: { type: "radial", shape: "circle", position: [0.5, 0.25], stops: [{ color: { ref: "colors.a" }, position: 0 }, { color: { ref: "colors.g" }, position: 1 }] } },
+      },
+      animation: {
+        duration: { base: 200 }, easing: { base: "ease" },
+        transitions: { base: "none", t: [{ property: ["opacity", "color"], duration: { ref: "animation.duration" }, timingFunction: { ref: "animation.easing" }, delay: 50 }] },
+        keyframes: { spin: { from: { opacity: 0, transform: "rotate(0deg)" }, to: { opacity: 1 } } },
+        animations: { base: "none", s: { keyframes: { ref: "animation.keyframes.spin" }, duration: 200, iterationCount: "infinite" } },
+      },
+    };
+    const r = await build(theme as never, { adapters: [] } as never);
+    expect(r.messages.filter((x) => x.level === "error")).toEqual([]);
+    const seen = new Set<string>();
+    const form = (v: EntryValue): boolean => {
+      seen.add(v.kind);
+      switch (v.kind) {
+        case "color": return typeof v.value.l === "number";
+        case "length": return typeof v.value === "number" && typeof v.unit === "string";
+        case "number": return typeof v.value === "number";
+        case "time": return typeof v.value === "number" && v.unit === "ms";
+        case "string": case "easing": return typeof v.value === "string";
+        case "boolean": return typeof v.value === "boolean";
+        case "css": return typeof v.text === "string";
+        case "list": return v.value.every((x) => typeof x === "string" || typeof x === "number");
+        case "shadow": case "transition": case "gradient": case "animation": case "keyframes": case "gradient.stop": case "keyframes.stop":
+          return v.value.every((layer) => Object.values(layer).every(form));
+        default: return ((_: never) => false)(v);
+      }
+    };
+    for (const e of createCore(new Set(), "layers").values(r.model as never)) expect(e.value === undefined || form(e.value), e.path).toBe(true);
+    expect([...seen].sort()).toEqual(["animation", "boolean", "color", "css", "easing", "gradient", "gradient.stop", "keyframes", "keyframes.stop", "length", "list", "number", "shadow", "string", "time", "transition"]);
   });
   it("a width entry that is a reference carries its expression and form, as an entry does (step 265)", async () => {
     const m = (await build({ format: 2, breakpoints: { md: 900 }, layout: { spacing: { base: 4, scale: { sm: 2, xl: 8 }, inset: { base: { ref: "layout.spacing.sm" }, at: { md: { ref: "layout.spacing.xl" } } } } } } as never, { adapters: [] } as never)).model!;

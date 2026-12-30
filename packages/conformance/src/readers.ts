@@ -17,7 +17,7 @@ export const scalar = (kind: string, v: string): ReadValue => {
   if (kind === "color") return { type: "color", text: t };
   if (kind === "time") { const m = t.match(/^(-?[\d.]+)(ms|s)$/); if (m) return { type: "time", value: Number(m[1]) * (m[2] === "s" ? 1000 : 1) }; }
   if (kind === "length") { const m = t.match(/^(-?[\d.]+)(px|rem|em|%)$/); if (m) return { type: "length", value: Number(m[1]), unit: m[2]! }; if (/^-?[\d.]+$/.test(t)) return { type: "number", value: Number(t) }; }
-  if (["number", "fontWeight", "lineHeight", "opacity", "ratio"].includes(kind) && /^-?[\d.]+$/.test(t)) return { type: "number", value: Number(t) };
+  if (["number", "integer", "fontWeight", "lineHeight", "opacity", "ratio"].includes(kind) && /^-?[\d.]+$/.test(t)) return { type: "number", value: Number(t) };
   if (kind === "easing") return { type: "easing", text: t };
   if (kind === "fontFamily") return { type: "fontFamily", names: t.split(",").map((x) => x.trim().replace(/^['"]|['"]$/g, "")) };
   if (["transition", "gradient", "animation", "keyframes"].includes(kind)) return { type: "opaque" };
@@ -96,7 +96,7 @@ export const readJson = (files: Files, env: ReadEnv): TokenReader => {
 
 // ---- CSS custom properties
 // A stopgap (ADR 0010 d10: the real check reads the files in a browser). This emulates the part of the cascade the token layer uses: layer order (unlayered beats layered), selector specificity (a `[data-x="y"]` or `:root`
-// counts one), source order, `var(--n, fallback)` with the toggle trick (`initial` takes the fallback), and the mode binding's media feature when `via: "media"`.
+// counts one; each selector of a list on its own), source order, `var(--n, fallback)` with the toggle trick (`initial` takes the fallback), and the mode binding's media feature when `via: "media"`.
 interface Decl { prop: string; value: string; layer: number; spec: number; order: number }
 /** A query length in px (em and rem at 16: a media query reads the browser's initial size). */
 const queryPx = (n: string, unit: string): number => Number(n) * (unit === "px" ? 1 : 16);
@@ -158,6 +158,13 @@ const conditions = (selector: string): Cond[] | undefined => {
   rest = rest.replace(/:root/g, "").trim();
   return rest === "" ? out : undefined;
 };
+/** An island's copy of a mode block: the island's attribute, then the block's selector. */
+const ISLAND = /^\[data-[\w]+-brand="([^"]*)"\] :where\((.*)\)$/;
+/** A selector that should set tokens and can't be read: no form known here, and no class (a part's own rules are not the token layer's). */
+const unreadable = (selector: string): boolean => {
+  const inner = ISLAND.exec(selector.trim())?.[2] ?? selector;
+  return conditions(inner) === undefined && !selector.replace(/"[^"]*"/g, "").includes(".");
+};
 export interface CssOptions {
   /** How a mode value is selected: the attribute blocks (`[data-<prefix>-<mode>="<value>"]`, default) or the binding's media feature (`@media (prefers-color-scheme: <value>)`). */
   via?: "attribute" | "media";
@@ -172,6 +179,7 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
   // a declaration under `@media`: its widths (the alternatives of the query, nested blocks intersected) and its other features (a mode's media). A declaration under `@container` is not a token's (tokens take breakpoints only) and is not read.
   const decls: { sel: string; media: string[]; spans: Span[]; d: Decl }[] = [];
   const problems = new Set<string>();
+  const tokenNames = new Set(Object.keys(env.kinds).map((p) => env.variableName(p)));
   let order = 0;
   const walk = (node: Container<ChildNode>, layer: number, media: string[], spans: Span[]): void => {
     node.each((n) => {
@@ -184,7 +192,15 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
         } else if (n.name === "container") return;
         else if (n.nodes) walk(n, layer, media, spans);
       } else if (n.type === "rule") {
-        n.each((c) => { if (c.type === "decl" && c.prop.startsWith("--")) decls.push({ sel: n.selector, media, spans, d: { prop: c.prop, value: c.value, layer, spec: specificity(n.selector), order: order++ } }); });
+        n.each((c) => {
+          if (c.type !== "decl" || !c.prop.startsWith("--")) return;
+          // each selector of a list matches on its own, with its own specificity
+          for (const sel of n.selectors) {
+            if (tokenNames.has(c.prop) && unreadable(sel)) problems.add(`the selector ${sel}`);
+            decls.push({ sel, media, spans, d: { prop: c.prop, value: c.value, layer, spec: specificity(sel), order } });
+          }
+          order++;
+        });
       }
     });
   };
@@ -209,7 +225,7 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
     levels.forEach((l, i) => { for (const a of levels.slice(0, i)) { const v = a.attrs.get("brand"); if (v !== undefined) l.above.add(v); } });
     const holds = (c: Cond, el: El): boolean => (c.value === undefined ? el.attrs.has(c.attr) : el.attrs.get(c.attr) === c.value) !== c.negate;
     const matches = (sel: string, el: El): boolean => {
-      const brand = /^\[data-[\w]+-brand="([^"]*)"\] :where\((.*)\)$/.exec(sel.trim());
+      const brand = ISLAND.exec(sel.trim());
       if (brand !== null) { const c = conditions(brand[2]!); return el.above.has(brand[1]!) && c !== undefined && c.every((x) => holds(x, el)); }
       if (sel.includes(":root") && !el.root) return false;
       const c = conditions(sel);
@@ -224,7 +240,8 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
         if (!cur || d.layer > cur.layer || (d.layer === cur.layer && (d.spec > cur.spec || (d.spec === cur.spec && d.order > cur.order)))) winners.set(d.prop, d);
       }
       const raw = new Map([...inherited, ...[...winners].map(([k, v]) => [k, v.value] as const)]);
-      inherited = new Map([...inherited, ...[...winners].map(([k, v]) => [k, resolve(v.value, raw)] as const)]);
+      // an invalid custom property reads as `initial` below
+      inherited = new Map([...inherited, ...[...winners].map(([k, v]) => [k, substitute(v.value, raw) ?? "initial"] as const)]);
     }
     return inherited;
   };
@@ -251,8 +268,9 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
     cache.set(key, merged);
     return merged;
   };
-  // var(--n, fallback): the declaration's value, or the fallback when it is `initial` or absent. A toggle is `initial` (on: its fallback is used) or `var(--_,)` (off: empty).
-  const resolve = (v: string, decls_: Map<string, string>, depth = 0): string => {
+  // var(--n, fallback): the declaration's value, or the fallback when it is `initial`, absent or invalid. A toggle is `initial` (on: its fallback is used) or `var(--_,)` (off: empty).
+  // A `var()` with no fallback over nothing makes the whole value invalid, as in CSS: a toggle written `var(--_)` (the comma lost) is on, not off. `undefined`: invalid.
+  const substitute = (v: string, decls_: Map<string, string>, depth = 0): string | undefined => {
     let out = "";
     for (let i = 0; i < v.length; i++) {
       if (!v.startsWith("var(", i)) { out += v[i]; continue; }
@@ -263,13 +281,16 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
         else if (v[j] === "," && d === 1 && comma < 0) comma = j;
       }
       const n = v.slice(i + 4, comma < 0 ? j : comma).trim();
-      const fb = comma < 0 ? "" : v.slice(comma + 1, j);
       const got = decls_.get(n);
-      out += depth > 30 ? "UNRESOLVED" : got === undefined || got === "initial" ? resolve(fb, decls_, depth + 1) : resolve(got, decls_, depth + 1);
+      let sub = depth > 30 ? "UNRESOLVED" : got === undefined || got === "initial" ? undefined : substitute(got, decls_, depth + 1);
+      if (sub === undefined && comma >= 0) sub = substitute(v.slice(comma + 1, j), decls_, depth + 1);
+      if (sub === undefined) return undefined;
+      out += sub;
       i = j;
     }
     return out.replace(/\s+/g, " ").trim();
   };
+  const resolve = (v: string, decls_: Map<string, string>): string => substitute(v, decls_) ?? "";
   const layersOf = (s: string): string[][] => {
     const parts: string[] = [];
     let depth = 0, from = 0;

@@ -36,10 +36,15 @@ export interface StructuredValue {
   kind: "transition" | "gradient" | "animation" | "keyframes" | "gradient.stop" | "keyframes.stop";
   value: readonly Readonly<Record<string, EntryValue>>[];
 }
-/** Several values in a field (a transition's `property`, a gradient's `position`). */
+/** Several plain values in a field (a transition's `property`, a gradient's `position`). */
 export interface ListValue {
   kind: "list";
-  value: readonly EntryValue[];
+  value: readonly (string | number)[];
+}
+/** A flag in a field (a shadow layer's `inset`). */
+export interface BooleanValue {
+  kind: "boolean";
+  value: boolean;
 }
 /** A time in ms. */
 export interface TimeValue {
@@ -57,7 +62,7 @@ export interface EasingValue {
  * its fields as values. A `css` literal reaches an adapter only when its `cascade` is not `"tokens"` (a CSS-family adapter prints it as written); a token adapter is told it is unknowable and gets no value.
  * The union is closed: checking `kind` gives the exact type.
  */
-export type EntryValue = ColourTyped | LengthValue | NumberValue | StringValue | TimeValue | EasingValue | ShadowValue | StructuredValue | ListValue | CssValue;
+export type EntryValue = ColourTyped | LengthValue | NumberValue | StringValue | TimeValue | EasingValue | ShadowValue | StructuredValue | ListValue | BooleanValue | CssValue;
 
 // ---- conditions (neutral descriptors: no CSS text)
 

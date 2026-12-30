@@ -59,6 +59,7 @@ What a build prints, by adapter, and how you use it. [CSS › Add it to your app
 - Custom
   - [Write an adapter](adapters/custom/write-an-adapter.md) — a walkthrough from a small working adapter.
   - [The contract](adapters/custom/contract.md) — the spec, the call and the model.
+  - [Print a component's rules](adapters/custom/print-rules.md) — from tokens to classes, states and modes.
   - [Test it](adapters/custom/test-it.md) — check an adapter against the model.
 
 ## Reference

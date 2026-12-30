@@ -197,7 +197,7 @@ no replace. An adapter names its brand files from `ctx.brand`.
 <a id="rule-call-folder"></a>
 The instance's folder is the theme's output folder for the first instance of an adapter, and `<name>/` inside it for
 every later one: two instances of one adapter write side by side without clashing. `exports` and `ctx.name` are how an
-adapter puts its own files under its name.
+adapter puts its own files under its name. The first instances of two different adapters share the top folder, so [file names must differ](write-an-adapter.md#rule-contract-shared-output).
 
 <a id="rule-call-report"></a>
 `ctx.report({ code, path, level, problem, fix, sources? })` (`sources` lists the other source paths a message is about, such as every member of a clash) adds a message at a source path; the build prints it like any other,
@@ -207,6 +207,26 @@ instance. An undeclared code with a level prints as given; the conformance suite
 <a id="rule-call-frozen"></a>
 The model is a frozen copy: it never holds the caller's objects, and the helpers on `core` are the recommended way to
 read it. A helper called with a model it did not build throws.
+
+## A brand's own file
+
+<a id="rule-call-islands"></a>
+With `brands: "island"`, or a brand with [`route: "island"`](../../reference/values.md#values-brands-route), `print` gets a call for that brand, with its name in `ctx.brand`. Its file declares the tokens the brand changes under `[data-<prefix>-brand="<name>"]`, the attribute `core.modeAttributeName("brand", { prefix })` spells. Which tokens those are is in `model.scope`, which is [experimental](#rule-contract-experimental): `changed` lists them and the tokens that read them, `depth` picks the layer.
+
+```ts
+import type { ThemeModel } from "@refractkit/core/adapter";
+
+// `line` writes one token's declaration, as `tokenLine` does on the page of rules
+export const brandFile = (model: ThemeModel, brand: string, attribute: string, line: (path: string) => string[]): string => {
+  const changed = model.scope?.changed ?? [];
+  const moded = changed.find((path) => model.tokens.find((t) => t.path === path)?.vary?.length);
+  if (moded !== undefined) throw new Error(`the brand ${brand} changes ${moded}, which has a value for each mode, and this function writes one value`);
+  const lines = changed.flatMap(line).join("\n    ");
+  return `@layer refract.scopes.d${model.scope?.depth ?? 1} {\n  [${attribute}="${brand}"] {\n    ${lines}\n  }\n}\n`;
+};
+```
+
+A token with a value for each mode needs mode blocks under the brand's attribute too, and the function stops at one. Name the file from the brand (`scopes/<name>.css`), and add it to `exports` and to `markup`'s `scopes`.
 
 ## Reading the model
 
@@ -218,7 +238,7 @@ is a plain reference, its derivation as data when it is not a literal, and `prin
 form the model fixes. An adapter follows `print` and never decides it. The alias, the derivation and `print` are those that hold at
 the default modes, as `value`. `core.valueAt` and `core.entryAt` read one token in any combination of modes; a mode or a value the theme
 doesn't have throws. Checking a value's `kind` gives its exact type. A value core cannot know (over `{ external }` or `{ var }`) has no `value`, and core has
-already reported it.
+already reported it; [print its name all the same](write-an-adapter.md#rule-contract-no-value).
 
 `modes` and `when` give the token's value anywhere:
 
@@ -236,7 +256,7 @@ states), the context, rules, owners, parts, conditions and bands. Reading is fre
 conveniences over the same model, not the only way in.
 
 <a id="rule-model-unknown"></a>
-The unions of the model (an expression's `kind`, an owner's `kind`, a typed value's `kind`) may get members at a higher level. End a `switch` over one with `default: return core.unknown(node);`. Core gives an adapter the model of its `api` level, so this should never run; if it does, it throws, the message names the member and the instance fails, also when the adapter catches the error.
+The unions of the model (an expression's `kind`, an owner's `kind`, a typed value's `kind`) may get members at a higher level. End a `switch` over one with `default: return core.unknown(node);`. Core gives an adapter the model of its `api` level, so this should never run; if it does, it throws, the message names the member and the instance fails, also when the adapter catches the error. A value's `kind` includes kinds with no type of their own (`transition`, `gradient`, …), so give [each kind in your `capabilities.kinds` a `case`](write-an-adapter.md#print-times-shadows-and-easings) before that default.
 
 ```ts
 import { defineAdapter } from "@refractkit/core/adapter";
@@ -314,7 +334,37 @@ A rule has an `owner`, an optional `part`, a `condition`, a `band`, an `order`, 
 - A declaration is `{ property, value, source }`: the property as written in the theme (`paddingBlock`), its `source` path in the theme, and `value`, an expression node.
 - An expression node has a `kind`: `literal` (`value`, a typed value), `ref` (`path` of a token), `local` (`path` of a component variable), `external` (`name`), `var` (`name`, optional `fallback`), `derive` (`fn`, `args`, optional `params`) and `struct` (`valueKind`, `layers`, each field an expression).
 
-An adapter that prints rules takes `core.compose(model)` (the rules with each part's `use` folded in), orders them by `core.cascadeKey` and names each condition with `core.conditionOf`. This one writes the first declaration of every rule, in the order a stylesheet would print them:
+<a id="rule-model-shapes"></a>
+**Conditions.** `rule.condition` holds only the keys that apply; `{}` is the base. Every key must hold.
+
+| Key | Shape | Holds when |
+| --- | --- | --- |
+| `state` | `{ all?, any?, not? }`, lists of state names | the element is in all of `all`, one of `any`, none of `not` |
+| `aria`, `data` | `{ name: value }`, the name without `aria-` or `data-`; a bare `data` name has the value `""` | the element has the attribute |
+| `axis` | `{ axis: value }`, values as strings | the component's choice is that value |
+| `mode` | `{ mode: value \| true }` | the mode has that value. On token overrides and utility rules; a part keeps its mode values in `varying` |
+| `at` | `{ min?, max?, only? }`: breakpoint names or widths (`"700px"`); `max` is not included | the window is that wide (`rangePx`) |
+| `container` | `{ container: range }`, sizes from `context.containers` | the container is that wide |
+| `env` | a list of names (`reduced-motion`, `print`) and `{ dir }`, a text direction | the environment matches |
+| `has` | `{ part?, state?, aria?, axis? }` | something inside matches |
+| `within` | the same, with a qualified `part` (`card.root`), and `has?`, `data?`, `depth?`, `disabled?` | a part above matches; `rule.read` says how far up to look and whether to exclude disabled ones |
+| `pseudo` | a name (`before`, `placeholder`) | the rule styles that pseudo-element |
+
+**States.** `context.vocabulary.states` lists `{ name, core, band, position, members?, as? }`. A core state matches `CORE_STATE_MEMBERS[name]` and any `members` the theme added. A member is one of `{ state }` (that state's members), `{ aria }`, `{ data }` (an attribute name, a list that must all be there, or `{ name: value }`) or `{ class }`.
+
+**`Varying`.** `rule.varying` holds the declarations that change with a mode ([an example](print-rules.md#print-a-part-that-changes-in-a-mode)).
+
+| Field | Shape |
+| --- | --- |
+| `property` | as in a declaration |
+| `modes` | the modes read, in order |
+| `cells` | `[{ mode: { theme: "dark" }, value, source }]`, `value` an expression |
+| `base?` | the value where no cell applies |
+| `suffix`, `at`, `fallback?`, `unlisted?`, `hash?` | the condition's part of the variable's name, the place among the declarations, and what to write where the part has no value: [experimental](#rule-contract-experimental) |
+
+`core.varyingAt(v, combo)` gives the leaf for one combination: `{ kind: "value", value }`, or the experimental `fallback` and `unlisted`.
+
+An adapter that prints rules takes `core.compose(model)` (the rules with each part's `use` folded in), orders them by `core.cascadeKey` and names each condition with `core.conditionOf`. [Print a component's rules](print-rules.md) does it for one button. This adapter writes the first declaration of every rule, in the order a stylesheet would print them:
 
 ```ts
 import { FIRST_PARTY_KINDS, defineAdapter } from "@refractkit/core/adapter";
@@ -388,7 +438,7 @@ reported. Opaque CSS text is printed as written by a CSS-family adapter; any oth
 
 <a id="rule-model-names"></a>
 The naming helpers ([the table above](#rule-core-members)) are on `core`, and a
-printer asks them for a name instead of building one. Two tokens that spell to one name in the adapter's format are a
+printer asks them for a name instead of building one. `core.variableName` already applies the theme's namespaces (`colors.brand` is `--acme-color-brand`, `typography.fontSize.md` is `--acme-text-md`), so don't map them yourself. Two tokens that spell to one name in the adapter's format are a
 clash the adapter reports.
 
 ## The utility catalogue
