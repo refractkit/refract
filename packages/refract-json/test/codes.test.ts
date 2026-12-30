@@ -10,7 +10,7 @@ describe("the codes json declares", () => {
     const found = scanReports(fileURLToPath(new URL("../src", import.meta.url)), "json");
     const declared = Object.keys(json.codes ?? {}).sort();
     expect(found.built).toEqual([]);
-    expect([...new Set(found.sites.map((s) => s.code))].sort()).toEqual(declared);
+    expect([...new Set(found.sites.map((s) => s.code))].sort(), "a new code also needs its place in packages/refract/test/codes-reported: add it to NAMED in lists.ts with the test that asserts it, or write a probe in probes.ts").toEqual(declared);
     expect([...new Set(found.literals)].sort()).toEqual(declared);
   });
   it("so a json.* line of the config's messages is no message code", async () => {

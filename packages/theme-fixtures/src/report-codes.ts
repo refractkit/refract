@@ -86,7 +86,7 @@ export function scanReports(srcDir: string, area: string, helpers: Readonly<Reco
               for (const l of level === undefined ? [undefined] : levelsOf(level)) read(code, l);
             }
           }
-        } else if (ts.isIdentifier(callee) && Object.hasOwn(helpers, name) && first !== undefined) read(first, helpers[name]);
+        } else if (ts.isIdentifier(callee) && Object.prototype.hasOwnProperty.call(helpers, name) && first !== undefined) read(first, helpers[name]);
       }
       if (ts.isObjectLiteralExpression(n) && !(ts.isCallExpression(n.parent) && /(^|\.)report$/.test(n.parent.expression.getText()))) {
         const code = property(n, "code");

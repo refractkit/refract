@@ -25,7 +25,7 @@ describe("the codes dtcg-import declares", () => {
     expect(found.built).toEqual([]);
     // a code of core the package reports as well (`import.missing-file`) is core's to declare
     const own = (c: string) => !CORE_CODES.includes(c);
-    expect([...new Set(found.sites.map((s) => s.code))].filter(own).sort()).toEqual(names);
+    expect([...new Set(found.sites.map((s) => s.code))].filter(own).sort(), "a new code also needs its place in packages/refract/test/codes-reported: add it to NAMED in lists.ts with the test that asserts it, or write a probe in probes.ts").toEqual(names);
     expect([...new Set(found.literals)].filter((c) => own(c) && !NOT_CODES.includes(c)).sort()).toEqual(names);
   });
   it("carry the one level the sources give them", () => {

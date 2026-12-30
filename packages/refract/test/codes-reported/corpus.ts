@@ -1,8 +1,9 @@
 // What the repo holds of themes, configs and token files, each built in a temp project with every published adapter, and every message code that comes out. Run after `pnpm -r build`:
 // the adapters and the importer are loaded from their built packages, as a project loads them.
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { delimiter, dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { main } from "../../src/cli/index";
 import { checkConfig } from "../../src/config";
@@ -47,11 +48,12 @@ export async function runCorpus(): Promise<CorpusRun> {
   const root = mkdtempSync(join(tmpdir(), "refract-codes-"));
   const out: CorpusRun = { seen: [], ran: { docs: 0, configs: 0, golden: 0, starter: 0, imports: 0, probes: 0 }, broken: [] };
   let made = 0;
-  const project = (files: Record<string, string>): string => {
+  const project = (files: Record<string, string>, without: string[] = []): string => {
     const dir = join(root, `p${made++}`);
     mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
-    for (const [name, folder] of Object.entries(LINKED)) symlinkSync(join(PACKAGES, folder), join(dir, "node_modules", "@refractkit", name), "dir");
-    const pkg = { name: "acme-web", type: "module", devDependencies: Object.fromEntries(Object.keys(LINKED).map((n) => [`@refractkit/${n}`, "*"])) };
+    const linked = Object.entries(LINKED).filter(([name]) => !without.includes(name));
+    for (const [name, folder] of linked) symlinkSync(join(PACKAGES, folder), join(dir, "node_modules", "@refractkit", name), "dir");
+    const pkg = { name: "acme-web", type: "module", devDependencies: Object.fromEntries(linked.map(([n]) => [`@refractkit/${n}`, "*"])) };
     for (const [name, text] of Object.entries({ "package.json": JSON.stringify(pkg), ...files })) {
       mkdirSync(dirname(join(dir, name)), { recursive: true });
       writeFileSync(join(dir, name), text);
@@ -136,7 +138,7 @@ export async function runCorpus(): Promise<CorpusRun> {
       const at = project({});
       cpSync(dir, at, { recursive: true });
       const before = new Set(readdirSync(at));
-      if (!(await cli(from, at, ["import", file]))) return;
+      if (!(await cli(from, at, ["import", file]))) return void out.broken.push(`${from}: the import failed`);
       // what the import wrote: `theme.json` and a `theme.<name>.json` per child (the source files may be named the same way)
       const written = readdirSync(at).filter((f) => !before.has(f) && /^theme(\..+)?\.json$/.test(f)).sort();
       writeFileSync(join(at, "refract.config.json"), config(written.map((f) => ({ name: f === "theme.json" ? "main" : f.slice(6, -5), theme: `./${f}` }))));
@@ -146,8 +148,10 @@ export async function runCorpus(): Promise<CorpusRun> {
   for (const [code, probe] of Object.entries(PROBES))
     jobs.push(async () => {
       out.ran.probes++;
-      const { files, argv } = probe();
-      await cli(`probe ${code}`, project(files), argv);
+      const { files, argv, setup } = probe();
+      const at = project(files);
+      setup?.(at);
+      await cli(`probe ${code}`, at, argv);
     });
   // the one build option no command line can get wrong: a `gzipSize` that throws
   jobs.push(async () => {
@@ -162,9 +166,25 @@ export async function runCorpus(): Promise<CorpusRun> {
     for (const m of r.messages) out.seen.push({ code: m.code, level: m.level, from: "probe build.gzip-size-failed" });
   });
 
+  // `init --starter` with an install that installs nothing. The built command line in a process of its own, with a stand-in `npm` and no `NODE_PATH`: the test runner's finds every workspace package
+  jobs.push(async () => {
+    out.ran.probes++;
+    const at = project({ "bin/npm": "#!/bin/sh\nexit 0\n" }, ["starter"]);
+    chmodSync(join(at, "bin", "npm"), 0o755);
+    const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${join(at, "bin")}${delimiter}${process.env["PATH"] ?? ""}` };
+    delete env["NODE_PATH"];
+    delete env["npm_config_user_agent"];
+    const stdout = await new Promise<string>((done) => execFile(process.execPath, [join(PACKAGES, "refract", "dist", "cli", "bin.cjs"), "init", "--starter", "--json"], { cwd: at, env, timeout: 30_000 }, (_, text) => done(text)));
+    try {
+      for (const m of (JSON.parse(stdout) as { messages: { code: string; level: string }[] }).messages) out.seen.push({ code: m.code, level: m.level, from: "probe cli.init-starter-missing" });
+    } catch {
+      out.broken.push(`probe cli.init-starter-missing: ${stdout.slice(0, 300)}`);
+    }
+  });
+
   try {
     let next = 0;
-    await Promise.all(Array.from({ length: 8 }, async () => {
+    await Promise.all(Array.from({ length: 4 }, async () => {
       while (next < jobs.length) await jobs[next++]!();
     }));
   } finally {

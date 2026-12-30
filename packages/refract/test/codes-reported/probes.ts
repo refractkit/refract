@@ -1,4 +1,7 @@
 // Small themes and command lines of the codes the corpus doesn't print and no other test reaches: each is named by its code, and the run must print that code from it.
+import { truncateSync } from "node:fs";
+import { join } from "node:path";
+
 type Dict = Record<string, unknown>;
 
 const theme = (rest: Dict): string => JSON.stringify({ format: 2, colors: { ink: "#111111" }, ...rest });
@@ -15,6 +18,8 @@ const brandColour = { $type: "color", $value: { colorSpace: "srgb", components: 
 export interface Probe {
   files: Record<string, string>;
   argv: string[];
+  /** Done in the project folder before the run. */
+  setup?: (dir: string) => void;
 }
 
 export const PROBES: Record<string, () => Probe> = {
@@ -35,7 +40,12 @@ export const PROBES: Record<string, () => Probe> = {
   "cli.init-exists": () => ({ files: { "theme.ts": "export default {};\n", "theme.json": "{}" }, argv: ["init", "--force"] }),
   "cli.fonts-import-kept": () => ({ files: { "theme.json": theme({}), "refract.config.json": config(), "src/app.css": '@import "@refract-theme/fonts.css";\n' }, argv: ["build"] }),
   "import.ref-refused": () => imported({}, { version: "2025.10", sets: { base: { sources: [{ $ref: "https://example.com/tokens.json" }] } }, resolutionOrder: [{ $ref: "#/sets/base" }] }),
-  "import.too-big": () => ({ files: { "tokens.json": " ".repeat(50 * 1024 * 1024 + 1) }, argv: ["import", "tokens.json"] }),
+  // a sparse file: its size is all the check reads
+  "import.too-big": () => ({
+    files: { "resolver.json": JSON.stringify({ version: "2025.10", sets: { base: { sources: [{ $ref: "tokens.json" }] } }, resolutionOrder: [{ $ref: "#/sets/base" }] }), "tokens.json": "" },
+    argv: ["import", "resolver.json"],
+    setup: (dir) => truncateSync(join(dir, "tokens.json"), 50 * 1024 * 1024 + 1),
+  }),
   "import.order-ignored": () =>
     imported({ brand: brandColour }, { version: "2025.10", sets: { base: { sources: [{ $ref: "tokens.json" }] } }, resolutionOrder: [{ $ref: "#/sets/base" }], $extensions: { "com.refractkit.profile": { version: 2, order: "colors" } } }),
   "import.scheme-guessed": () =>

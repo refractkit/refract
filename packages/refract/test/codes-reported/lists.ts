@@ -72,11 +72,10 @@ export const NAMED: Readonly<Record<string, readonly string[]>> = {
 
 /** Declared and reported nowhere, with what would have to happen for each to print. The list only shrinks: an entry that is reported after all fails the test. */
 export const UNREACHABLE: Readonly<Record<string, string>> = {
-  "name.hash-collision": "two different global element selectors would have to hash to the same 12 characters, which no one can write on purpose and chance all but excludes",
+  "name.hash-collision": "two different global element selectors would have to hash to the same 12 characters: not practical to construct",
   "build.derivation-missing":
     "a colour printed as resolved would need a derivation whose chain starts at something other than a token reference: the theme grammar refuses modifiers on a literal, an external, a var and a join, so only a fault in refract itself could make one",
   "cli.not-yet": "a command line would have to answer that something is not built yet: the CLI's message maker allows the code and nothing calls it with it",
-  "cli.internal": "the command line would have to throw while running: a defect in refract itself, which no theme, config or command is known to cause",
-  "cli.init-starter-missing": "the install that `init --starter` runs would have to succeed and still leave @refractkit/starter unresolvable from both refract's own folder and the project",
+  "cli.internal": "the command line would have to throw while running: a defect in refract, none known today",
   "cli.init-different-drives": "the theme package and an app would have to sit on two different drives, which only Windows paths can say",
 };

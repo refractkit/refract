@@ -8,10 +8,16 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { CODES } from "../src/core/messages/index";
+import { scanReports } from "@theme-registry/theme-fixtures/report-codes";
+import { asserts } from "./codes-reported/asserted";
 import { ADAPTERS, runCorpus, type CorpusRun } from "./codes-reported/corpus";
 import { NAMED, UNREACHABLE } from "./codes-reported/lists";
 import { PROBES } from "./codes-reported/probes";
 
+/** What a failure asks for. */
+const NEXT = "add it to NAMED in packages/refract/test/codes-reported/lists.ts with the test that asserts it, or write a probe in probes.ts";
+/** About 90 % of what each part of the corpus holds: a part that stops being read is seen. */
+const FLOORS: CorpusRun["ran"] = { docs: 300, configs: 40, golden: 14, starter: 1, imports: 4, probes: Object.keys(PROBES).length + 2 };
 const PACKAGES = fileURLToPath(new URL("../..", import.meta.url));
 const REPO = join(PACKAGES, "..");
 
@@ -40,7 +46,7 @@ beforeAll(async () => {
 }, 60_000);
 
 const escaped = (code: string): string => code.replace(/\./g, "\\.");
-/** The file's lines without the comment ones: a comment that names a code reports none. */
+/** The file's lines without the comment ones: a comment that names a code is no mention of it. */
 const code = (file: string): string =>
   readFileSync(file, "utf8")
     .split("\n")
@@ -54,7 +60,7 @@ const named = (): [string, string][] => Object.entries(NAMED).flatMap(([file, co
 describe("the codes the run prints", () => {
   it("every part of the corpus ran and answered", () => {
     expect(run.broken).toEqual([]);
-    for (const [part, n] of Object.entries(run.ran)) expect(n, part).toBeGreaterThan(0);
+    for (const [part, n] of Object.entries(run.ran)) expect(n, part).toBeGreaterThanOrEqual(FLOORS[part as keyof CorpusRun["ran"]]);
     expect(run.seen.filter((m) => m.code === "cli.internal" || m.code === "adapter.failed")).toEqual([]);
   });
   it("each is declared, by core or by the package that owns its area, and printed at the declared level", () => {
@@ -66,7 +72,13 @@ describe("the codes the run prints", () => {
       else if (ADAPTERS.includes(area) && d.folder !== `refract-${area}`) faults.add(`${m.code} is declared by ${d.folder}, not by the ${area} adapter`);
       else if (m.level !== d.level && !secondLevels[m.code]?.includes(m.level)) faults.add(`${m.code} is declared ${d.level} and printed ${m.level} (${m.from})`);
     }
-    expect([...faults]).toEqual([]);
+    expect([...faults], `declare the code in the package that reports it, then ${NEXT}`).toEqual([]);
+  });
+  it("the level an importer's source writes at a report is the declared one", () => {
+    const { sites } = scanReports(join(PACKAGES, "refract-dtcg-import", "src"), "import", { warn: "warning", note: "note", bad: "error" });
+    expect(sites.length).toBeGreaterThan(40);
+    const faults = sites.filter((s) => s.level !== undefined && declared.has(s.code) && s.level !== declared.get(s.code)!.level).map((s) => `${s.code} is declared ${declared.get(s.code)!.level} and reported ${s.level} (${s.at})`);
+    expect(faults).toEqual([]);
   });
   it("each probe prints the code it is named for", () => {
     expect(Object.keys(PROBES).filter((c) => !run.seen.some((m) => m.code === c && m.from === `probe ${c}`))).toEqual([]);
@@ -76,9 +88,9 @@ describe("the codes the run prints", () => {
 describe("the declared codes", () => {
   it("each is printed by the run, has a named test, or is listed as unreachable", () => {
     const has = new Set([...seen(), ...named().map(([c]) => c), ...Object.keys(UNREACHABLE)]);
-    expect([...declared.keys()].filter((c) => !has.has(c))).toEqual([]);
+    expect([...declared.keys()].filter((c) => !has.has(c)), NEXT).toEqual([]);
   });
-  it("a named test is a test of the declaring package, and still mentions the code", () => {
+  it("a named test is a test of the declaring package, and asserts that the code is reported", () => {
     const faults: string[] = [];
     const read = new Map<string, string>();
     for (const [c, file] of named()) {
@@ -88,11 +100,11 @@ describe("the declared codes", () => {
       else if (!file.startsWith(`${d.folder}/test/`)) faults.push(`${c}: ${file} is not a test of ${d.folder}`);
       else if (!existsSync(path)) faults.push(`${c}: ${file} does not exist`);
       else {
-        if (!read.has(path)) read.set(path, code(path));
-        if (!new RegExp(`(?<![\\w.-])${escaped(c)}(?![\\w-]|\\.\\w)`).test(read.get(path)!)) faults.push(`${c}: ${file} no longer mentions it`);
+        if (!read.has(path)) read.set(path, readFileSync(path, "utf8"));
+        if (!asserts(read.get(path)!, c)) faults.push(`${c}: ${file} no longer asserts it`);
       }
     }
-    expect(faults).toEqual([]);
+    expect(faults, NEXT).toEqual([]);
   });
   it("an unreachable one is declared, has its reason, and is reported nowhere: not by the run, a named test or another test of its package", () => {
     const faults: string[] = [];

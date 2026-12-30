@@ -156,6 +156,26 @@ const shownPath = (cwd: string, p: string): string => {
 };
 const refused = (file: string, problem: string, fix: string, code = "import.ref-refused"): Message => ({ code, level: "error", path: "", problem, fix, file });
 
+/** The deepest nest of objects and arrays a JSON token file may have, as a theme or config file: the walks over a document call themselves once a level. */
+const MAX_DEPTH = 64;
+/** Whether a JSON text nests deeper than `MAX_DEPTH`: the brackets outside strings, counted without a call a level. */
+function tooDeep(text: string): boolean {
+  let depth = 0;
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === "\\") i++;
+      else if (c === '"') quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === "{" || c === "[") {
+      if (++depth > MAX_DEPTH) return true;
+    } else if (c === "}" || c === "]") depth--;
+  }
+  return false;
+}
+const deep = (shown: string): Message => refused(shown, `${shown} is nested deeper than ${MAX_DEPTH} levels`, "flatten the groups of the file", "shape.json-syntax");
+
 /** Reads the document and the files its `$ref`s name (relative paths to regular files inside the project, at most 50 MB each). The messages say what was refused or missing, and the importer is not run then. */
 function readDocument(cwd: string, root: string, path: string, shown: string): { resolver: string; files: Record<string, string> } | Message[] {
   const text = readFileSync(path, "utf8");
@@ -166,6 +186,7 @@ function readDocument(cwd: string, root: string, path: string, shown: string): {
   } catch {
     doc = undefined;
   }
+  if (doc !== undefined && tooDeep(text)) return [deep(shown)];
   const files: Record<string, string> = {};
   const problems: Message[] = [];
   const base = realpathSync(root);
@@ -195,7 +216,9 @@ function readDocument(cwd: string, root: string, path: string, shown: string): {
       problems.push(refused(shown, `${shown} names ${JSON.stringify(ref)}, which is larger than 50 MB`, "split the tokens into smaller files", "import.too-big"));
       continue;
     }
-    files[ref] = readFileSync(real, "utf8");
+    const content = readFileSync(real, "utf8");
+    if (tooDeep(content)) problems.push(deep(shownPath(cwd, f)));
+    files[ref] = content;
   }
   return problems.length > 0 ? problems : { resolver: text, files };
 }

@@ -254,6 +254,7 @@ export async function readFile(cwd: string, path: string, kind = "theme", source
   sources?.file(file);
   const shown = relative(cwd, file).split(sep).join("/");
   if (!existsSync(file)) return { raw: undefined, json: false, messages: [{ code: "config.load-failed", level: "error", path: "", problem: `the ${kind} file ${shown} does not exist`, fix: kind === "include" ? "fix the path in include, or add the file" : "write the path of the theme in themes, or add the file", file: shown }] };
+  if (statSync(file).isDirectory() && file.endsWith(".json")) return { raw: undefined, json: false, file: shown, messages: [{ code: "config.load-failed", level: "error", path: "", problem: `${shown} could not be loaded: it is a folder, not a file`, fix: "write the path of a theme file", file: shown }] };
   if (file.endsWith(".json")) {
     const parsed = parseJson(sources?.text?.(file) ?? readFileSync(file, "utf8"), shown);
     return parsed.data === undefined ? { raw: undefined, json: true, file: shown, messages: parsed.messages } : { raw: parsed.data, json: true, file: shown, locate: parsed.locate, messages: [] };

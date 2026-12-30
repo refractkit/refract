@@ -43,7 +43,7 @@ export function expandIncludes(dir: string, entries: readonly string[], skip: re
         messages.push({ code: "config.include-no-match", level: "note", path: at, problem: `the include entry ${JSON.stringify(entry)} matches no file${found.length > 0 ? " (the ! entries leave out what it matches)" : inModules ? ": node_modules is never searched by a glob (a path into it works)" : ""}`, fix: "write the include files, or fix the glob (it is relative to the config folder)" });
       }
     } else {
-      messages.push({ code: "config.load-failed", level: "error", path: at, problem: `the include file ${clean(entry)} does not exist`, fix: "fix the path in include, or add the file", file: clean(entry) });
+      messages.push({ code: "config.load-failed", level: "error", path: at, problem: existsSync(resolve(dir, entry)) ? `the include file ${clean(entry)} is a folder, not a file` : `the include file ${clean(entry)} does not exist`, fix: "fix the path in include, or add the file", file: clean(entry) });
       return;
     }
     for (const f of found) {

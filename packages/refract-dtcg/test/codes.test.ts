@@ -12,7 +12,7 @@ describe("the codes dtcg declares", () => {
   const declared = Object.keys(dtcg.codes ?? {}).sort();
   it("are the codes its sources report, none built from parts", () => {
     expect(found.built).toEqual([]);
-    expect([...new Set(found.sites.map((s) => s.code))].sort()).toEqual(declared);
+    expect([...new Set(found.sites.map((s) => s.code))].sort(), "a new code also needs its place in packages/refract/test/codes-reported: add it to NAMED in lists.ts with the test that asserts it, or write a probe in probes.ts").toEqual(declared);
     expect([...new Set(found.literals)].sort()).toEqual(declared);
   });
   it("give every report its level: no report writes one", () => {
