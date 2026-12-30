@@ -310,7 +310,9 @@ other values adds about 0.6 kB of CSS for a ladder of ten steps (under 0.1 kB co
 "What a build gives" is what a child theme or a brand with these seeds gives: a [ladder](../../theme/colors.md) keeps its colour on the
 step the theme put it on, so `brand-700` stays the brand colour if it was. The same colour written in the theme itself may take
 another step, and the shades around it differ. A ladder over another colour (`base: ref("colors.seed")`) has no colour of its own to
-keep: when that colour moves, the step nearest its lightness takes it, as in a child theme.
+keep: when that colour moves, the step nearest its lightness takes it, as in a child theme. An `anchor` the theme writes stays, and the
+shades around it are those of a grey when the new colour is one. A part that fixes a mode ([`sets`](../../theme/modes.md#parts-in-a-mode))
+shows the new values of that mode.
 
 ```ts
 import { retheme } from "@refract-theme/derivations";
@@ -328,7 +330,8 @@ export const tenant = retheme({ colors: { brand: "#e8590c" } }, { selector: ".te
 <a id="rule-retheme-pair"></a>
 A [pair](../../start/glossary.md#rule-glossary-pair) is written as in the raw theme, `[default, other]`: the first value
 belongs to the mode's default value, the second to its other value (`[light, dark]` for `theme`). One value replaces
-both sides. A number the build refuses for a token (an opacity of 3, a duration below 0) is an error here too.
+both sides. The second also counts where the theme writes no value for the other mode; a value for a breakpoint that holds there
+stays as built. A number the build refuses for a token (an opacity of 3, a duration below 0) is an error here too.
 
 <a id="rule-retheme-widths"></a>
 A value the theme writes for a [breakpoint](../../theme/breakpoints.md) (`at`, `when`) stays as built, as in a child theme that

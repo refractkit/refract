@@ -96,21 +96,28 @@ const scaleOver = (t: Token, f: ScaleForm, v: Expr, rootSize: number) => {
 
 type Sources = Readonly<Record<string, { readonly source?: string } | undefined>>;
 /** A token at one width, with the combinations of its modes in which its width value is the one that holds. */
-type Wide = Token & { readonly kept?: readonly Combo[] };
+type Wide = Token & { readonly kept?: readonly Combo[]; /** Its base is a width's value. */ readonly moved?: boolean };
 /** A model as it stands at one viewport width: each token's value and its entry for each combination of modes are the ones that hold there, no entry has a width, and a value is read at that width. */
 function atWidth(model: ThemeModel, px: number): ThemeModel {
   const read = readerOf(model);
   const pick = (t: Token, modes: Combo = {}): Override | undefined => pickOverride(t, (m) => modes[m], { px, range: (r) => rangePx(r, model.context) }).override;
   const tokens = model.tokens.map((t): Wide => {
     const same = ({ condition: { mode } }: Override): Override[] => t.overrides.filter(inModes(mode));
-    const held = t.overrides
-      .filter((o) => pick({ ...t, overrides: same(o) }, o.condition.mode) === o)
-      // a width entry is a value alone: the scale or the ladder beside it is the entry's without a width
-      .map((o) => ({ ...o, condition: { mode: o.condition.mode }, form: o.form ?? t.form, generators: same(o).find((x) => !x.condition.at)?.generators }));
-    const { value, form } = held.find((o) => !o.condition.mode) ?? t;
+    // a width entry is a value alone: the scale beside it is the entry's without a width, and the ladder the token's own, as the steps are made
+    const flat = (o: Override, mode: Combo | undefined = o.condition.mode): Override => ({ ...o, condition: { mode: mode as Override["condition"]["mode"] }, form: o.form ?? t.form, generators: o.condition.at ? same(o).find((x) => !x.condition.at)?.generators?.filter((g) => g.key !== "ladder") : o.generators });
+    const made = t.overrides.filter((o) => pick({ ...t, overrides: same(o) }, o.condition.mode) === o);
+    const held = made.map((o) => flat(o));
+    // of two entries with as many modes the narrower width won: without its width it is said for the combination
+    for (const { modes } of t.cells ?? []) {
+      const won = pick(t, modes);
+      // a brand is named only where the entry names one: a brand's own model is printed as a theme without it
+      if (won && pick({ ...t, overrides: held }, modes)?.value !== won.value) held.push(flat(won, Object.fromEntries(Object.entries(modes).filter(([m]) => (m in model.context.modes && !model.context.modes[m]!.generated) || m in (won.condition.mode ?? {})))));
+    }
+    const base = held.find((o) => !o.condition.mode);
+    const { value, form } = base ?? t;
     const cells = (t.cells ?? [{ modes: {} }]).map(({ modes }) => ({ modes, computed: read(t.path, modes, px) }));
     const kept = cells.map((c) => c.modes).filter((c) => pick(t, c)?.condition.at);
-    return { ...t, value, form, computed: read(t.path, undefined, px), overrides: held.filter((o) => o.condition.mode), cells: t.cells && cells, kept: kept[0] && kept } as Wide;
+    return { ...t, value, form, computed: read(t.path, undefined, px), overrides: held.filter((o) => o.condition.mode), cells: t.cells && cells, kept: kept[0] && kept, moved: !!base } as Wide;
   });
   const made = { ...model, tokens };
   registerValues(made, (path, modes) => read(path, modes, px));
@@ -220,7 +227,7 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
           unit,
           ...(unit === "rem" && { px: model.context.rootSize }),
           ...(precision !== undefined && { precision }),
-          ...((t as Wide).kept && { value }),
+          ...(((t as Wide).kept || (t as Wide).moved) && { value }),
           steps,
           ...(form.at !== undefined && { at: form.at }),
           ...(cells[0] && { cells }),
@@ -238,14 +245,14 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
   const resolved: Record<string, Bare> = {};
   /** The colours that are derived in some mode only: elsewhere a value or a reference, as the token prints. */
   const partly = new Set<string>();
-  /** How a value of a colour is made: its own, or a mode entry's. */
-  const bareOf = (t: Token, v: Expr, o?: Override): Bare | undefined => {
+  /** How a value of a colour is made: its own, or the one that holds in a combination of modes. */
+  const bareOf = (t: Token, v: Expr, modes?: Combo): Bare | undefined => {
     const made = madeBy(t);
     if (made?.key !== "ladder") return madeOf(v);
     const source = made.parent.path;
     const label = t.path.slice(source.length + 1);
-    // the pins and the anchor of the mode entry the step's own comes from, over the ladder's
-    const entry = o && generatorOf(made.parent.overrides.find(inModes(o.condition.mode)), "ladder");
+    // the pins and the anchor of the seed's entry that holds there, over the ladder's (a step's own entry may name other modes than the seed's does)
+    const entry = modes && generatorOf(overrideIn(made.parent, modes), "ladder");
     const over = isObj(entry) ? entry : {};
     const anchor = typeof over["anchor"] === "number" && { anchor: over["anchor"] };
     const step = { fn: "ladder" as const, source, label: Number(label) };
@@ -274,6 +281,18 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
       problems.push({ code: "build.derivation-missing", path: t.source ?? t.path, problem: `${t.path} prints as a resolved colour and the derivations module has no entry for it (its chain does not start at a token)`, fix: "start the derivation at a token reference, or set the token live so the browser computes it" });
   }
 
+  /** Modes with no value in force: a token is read at its base there, also where it writes a value for a mode's default. */
+  const unset: Combo = Object.fromEntries(Object.entries(model.context.modes).flatMap(([m, info]) => (info.generated ? [] : [[m, ""]])));
+  // what a ladder over another colour reads at its base: its anchor and its row are picked there
+  const atBase = new Set<string>();
+  const readAtBase = (e: Expr): void => {
+    if (e.kind === "derive") e.args.forEach(readAtBase);
+    if (e.kind !== "ref" || atBase.has(e.path)) return;
+    atBase.add(e.path);
+    const t = tokenOf.get(e.path);
+    if (t) readAtBase(t.value);
+  };
+  for (const path of Object.keys(ladders)) readAtBase({ kind: "ref", path });
   // a table ladder's curve inputs: the anchor (the step that is the seed) and the row of the table, read where the palette is defined (the seed, or the parent's seed a child names, kept under the slot's `seedKeep` key)
   for (const [path, l] of Object.entries(ladders)) {
     if (l.curve !== "table") continue;
@@ -281,7 +300,7 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
     const from = generatorOf(tokenOf.get(path), "ladder");
     const seed = isObj(from) && seedKeep.map((k) => from[k]).find((x) => typeof x === "string");
     const named = typeof seed === "string" ? parseColour(seed) : undefined;
-    const chroma = named?.kind === "colour" ? named.colour.c : colourOf(tokenOf.get(path)?.computed)?.c ?? 1;
+    const chroma = named?.kind === "colour" ? named.colour.c : colourOf(readerOf(model)(path, unset))?.c ?? 1;
     ladders[path] = { ...l, ...(anchor && { anchor: Number(anchor.path.slice(path.length + 1)) }), row: chroma < 0.05 ? "neutral" : "chromatic" };
   }
   const modeDefault = (m: string): string | boolean | undefined => {
@@ -312,14 +331,26 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
   const overrideIn = (t: Token, modes: Combo | undefined): Override | undefined => pickOverride(t, (m) => modes?.[m] ?? modeDefault(m)).override;
   /** A cell of an entry: `own` where the colour is made another way there. */
   const cellOf = (base: Bare, own: Bare, modes: Combo | undefined, colour: ColourValue): DerivationCell => ({ ...(modes && { modes }), chain: chainIn(tokenOf, own.source, modes), colour, ...(differs(own, base) && { own }) });
+  const readAt = readerOf(model);
+  /** The same with a cell for each value of a mode that only another colour it reads varies by, where the colour differs in it: `retheme` reads one that no call moves from its cell. */
+  const splitOf = (t: Token): ReturnType<typeof cellsOf> =>
+    cellsOf(t).flatMap((c) => {
+      let combos: Combo[] = [c.modes ?? {}];
+      for (const m of c.modes ? (t.vary ?? []) : []) {
+        const info = model.context.modes[m];
+        if (info && !(m in c.modes!)) combos = combos.flatMap((x) => (info.kind === "values" ? info.values : [false, true]).map((v) => ({ ...x, [m]: v })));
+      }
+      const all = combos.flatMap((modes) => (combos[1] ? cellsOf({ ...t, vary: ["*"], cells: [{ modes, computed: readAt(t.path, modes) }] } as Token) : []));
+      return all.some((x) => !same(x.colour, c.colour)) ? all : [c];
+    });
   for (const [path, r] of Object.entries(resolved)) {
     const t = tokenOf.get(path)!;
-    const root = cellsOf(t);
+    const root = splitOf(t);
     // the function, its arguments or its source may be another in a mode
-    const cells = root.map((c) => {
-      const o = overrideIn(t, c.modes);
-      return cellOf(r, (o && bareOf(t, o.value, o)) ?? r, c.modes, c.colour);
-    });
+    const cells = root.map((c) => cellOf(r, bareOf(t, (overrideIn(t, c.modes) ?? t).value, c.modes) ?? r, c.modes, c.colour));
+    // the base of one that writes a value for a mode's default, or reads one that does, which no combination shows
+    const base = atBase.has(path) && colourOf(readAt(path, unset));
+    if (base && (overrideIn(t, undefined) || !same(base, colourOf(readAt(path, {})) ?? base))) cells.push(cellOf(r, bareOf(t, t.value) ?? r, unset, base));
     // an island's cells: every cell, compared with the theme's cell of the same modes (chain and colour)
     for (const [name, of] of islandTokens) {
       for (const c of cellsOf(of.get(path))) {

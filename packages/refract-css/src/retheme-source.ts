@@ -2,7 +2,7 @@
 // that printed module and run it, so what is tested is what ships (the same pattern as `FunctionSpec.source`: the build evaluates the text it prints). It is plain JS with no `${` and no backtick, so it sits in a template literal as it is.
 //
 // What it reads: the module's own `data` and `functions` (the table the printer writes just above it: every function the module holds, by name; `normalize` and `parseColour` among them when the theme has a colour seed). What it does not do:
-// `sets` copies (not yet: a follow-up after M1.T5.S7, context.md; `modes.<mode>.sets` in the derivations data is their input) and islands (build-time, ADR 0003 decision 7: they are in `refract.scopes.d1`, after the layer `retheme` writes into, so an island keeps what it re-declares). `retheme.apply` is `retheme-apply-source.ts`.
+// islands (build-time, ADR 0003 decision 7: they are in `refract.scopes.d1`, after the layer `retheme` writes into, so an island keeps what it re-declares). `retheme.apply` is `retheme-apply-source.ts`.
 //
 // Two forms of the one text: a theme with no brand of its own sheet prints the plain form, which only refuses the `brand` option, so it carries no byte for the feature. The lines between `//#brands` and `//#end` are for a theme with brands,
 // those between `//#plain` and `//#end` for one without. `scripts/gen-printed-min.mjs` cuts the text the same way.
@@ -182,14 +182,14 @@ function rethemeAt(data, touched, seeds, options, page) {
   const lengthText = (px, unit) => (unit === "rem" ? digits(round(px / rootPx, 4) || px / rootPx) + unit : digits(px) + (unit || ""));
 
   // ---- the seeds: which token each is, and what the caller wrote -----------------------------------------------------------------
-  const tokenOfSeed = {};
-  for (const p in T) if (T[p].seed) tokenOfSeed[T[p].seed] = p;
-  for (const k in SD) if (!tokenOfSeed[k] && SD[k].token) tokenOfSeed[k] = SD[k].token;
+  // the seed a token is, also where its base refers to another at a width or in a brand: it still holds the seed's values in the other modes
+  const seedOf = {};
+  for (const k in SD) seedOf[SD[k].token] = k;
   const isColour = (k) => SD[k].unit === undefined && typeof SD[k].value === "string";
   // the mode a seed's token varies by (its mode declarations), and what the two sides of a pair are named
-  const modeNameOf = (k) => T[tokenOfSeed[k]]?.dep[0];
+  const modeNameOf = (k) => T[SD[k].token]?.dep[0];
   const modeOf = (k) => MODES[modeNameOf(k)];
-  // a mode's values, the default first
+  // a mode's values and their selectors, the default's first; and the values alone
   const valuesOf = (m) => [m.default, ...m.values.filter((v) => v !== m.default)];
   const nearPaths = (p) => {
     const have = Object.keys(SD).map((k) => k.replace(/\.(base|ratio)$/, ""));
@@ -221,7 +221,7 @@ function rethemeAt(data, touched, seeds, options, page) {
       const only = Object.keys(brands).filter((b) => keyIn(brands[b].seeds));
       if (only[0]) wrong('is a seed only in a brand: pass brand: "' + only.join('" or "') + '"');
     }
-    const q = tokenOfSeed[k];
+    const q = SD[k]?.token;
     if (brand) {
       // a page's call: the seeds the brand writes itself keep the brand's values (of a seed with modes, the cells it writes: movedAt)
       if (page && !T[q]?.dep.length && (own.seeds?.[k] || own.tokens?.[q])) continue;
@@ -235,6 +235,7 @@ function rethemeAt(data, touched, seeds, options, page) {
       //#end
       //#brands
         T[q] = data.tokens[q];
+        LADDERS[q] = data.ladders[q];
         delete R[q];
       }
     }
@@ -319,7 +320,8 @@ function rethemeAt(data, touched, seeds, options, page) {
       queue.push(p);
     }
   };
-  for (const k in moved) if (tokenOfSeed[k]) touch(tokenOfSeed[k]);
+  // (a ratio is no token: null, which nothing reads)
+  for (const k in moved) touch(SD[k].token);
   for (const p in T) if (moved[SC[T[p].scale]?.ratio]) touch(p);
   //#brands
   for (const p in page) touch(p);
@@ -329,19 +331,24 @@ function rethemeAt(data, touched, seeds, options, page) {
   // ---- values: a colour in one cell (the modes it is read under), from the moved seeds through the same functions the build runs ----
   const memo = {};
   // which side of a pair a cell reads: the mode's default value is the first, any other the second (Q843: the mode's own values, not a name)
-  const inCell = (m, cm) => cm[m] ?? MODES[m].default;
+  // (no cell: the token's base, where no mode has a value)
+  const inCell = (m, cm) => (cm ? cm[m] ?? MODES[m].default : "");
   /** What the caller wrote for a seed, in one cell: a pair resolves its side per cell (Q852). */
   const movedAt = (k, cm) => {
     const m = moved[k];
+    if (!m) return;
     //#widths
     // a width's own value stays as built
-    if (cellFor({ cells: T[tokenOfSeed[k]]?.kept }, cm)) return;
+    const q = SD[k].token;
+    if (cellFor({ cells: T[q]?.kept }, cm)) return;
+    //#end
+    //#brands flat
+    const q = SD[k].token;
     //#end
     //#brands
-    const q = tokenOfSeed[k];
     if (page && q && textAt(T[q], cm) !== textAt(data.tokens[q], cm)) return;
     //#end
-    return m?.[+(m.length > 1 && inCell(modeNameOf(k), cm) !== modeOf(k).default)];
+    return m[+(m.length > 1 && cm && inCell(modeNameOf(k), cm) !== modeOf(k).default)];
   };
   // the cell that holds in a combination of modes: the data puts the one with the most modes first and the base's last (for a scale's step: the first that makes the step another way)
   const cellFor = (r, cm, step) => r?.cells?.find((c) => !c.scope && (!step || c.steps?.[step] !== undefined) && Object.entries(c.modes || {}).every(([m, v]) => inCell(m, cm) === v));
@@ -356,7 +363,7 @@ function rethemeAt(data, touched, seeds, options, page) {
   //#end
     const l = LADDERS[s];
     if (!l.free || !changed.has(s)) return l;
-    const c = colourAt(s, {});
+    const c = colourAt(s, false);
     const row = c.c < 0.05 ? "neutral" : "";
     const gap = (label) => round(Math.abs(functions.ladderLightness(label, 50, 97.5, row) - c.l), 9);
     const anchor = l.free.reduce((a, b) => (gap(b) > gap(a) ? a : b));
@@ -365,10 +372,7 @@ function rethemeAt(data, touched, seeds, options, page) {
   const anchorOf = (r) => (r.anchor > 1 ? r.anchor : ladderOf(r.source).anchor);
   // a table step takes the curve's lightness for its cell's seed, as the build does (Q839)
   const curveAt = (r, src) => functions.ladderLightness(r.label, anchorOf(r), src.l * 100, ladderOf(r.source).row === "neutral");
-  const colourAt = (p, cm) => {
-    const key = [p, Object.entries(cm).sort()];
-    return (memo[key] ||= colourIn(p, cm));
-  };
+  const colourAt = (p, cm) => (memo[[p, cm && Object.entries(cm).sort()]] ||= colourIn(p, cm));
   // the token a printed text is a plain reference to
   const refOf = (text) => Object.keys(T).find((p) => text === "var(" + T[p].variable + ")");
   const read = (text, cm) => {
@@ -377,9 +381,9 @@ function rethemeAt(data, touched, seeds, options, page) {
     return c || fail("cannot read the colour " + text);
   };
   const colourIn = (p, cm) => {
-    const m = movedAt(T[p]?.seed, cm);
+    const m = movedAt(seedOf[p], cm);
     if (m) return m;
-    const cell = cellFor(R[p], cm);
+    const cell = cellFor(R[p], cm) ?? cellFor(R[p], {});
     if (cell) {
       const r = cell.own || R[p];
       //#plain
@@ -449,7 +453,7 @@ function rethemeAt(data, touched, seeds, options, page) {
       if (q) return px(q);
       if (op === "+") return pxOf(px(p, a)) + pxOf(px(p, b));
       if (a) return String(px(p, a)).replace(/[\d.]+/, (n) => n * px(p, b));
-      return (SD[T[p].seed] || SC[T[p].scale])?.unit === "rem" ? pxOf(x) : x;
+      return (SD[seedOf[p]] || SC[T[p].scale])?.unit === "rem" ? pxOf(x) : x;
     };
     //#end
     const sc = SC[s];
@@ -490,8 +494,6 @@ function rethemeAt(data, touched, seeds, options, page) {
     return lengthText(sc.curve === "modular" ? functions.modular(base, ratio, sc.steps[name], precision) : functions.multiples(base, sc.steps[name], precision), /rem/.test(from) ? "rem" : sc.unit);
     //#end
   };
-  const depOf = (t) => Object.keys(MODES).filter((m) => t.dep.includes(m));
-  const of = (list, v) => list.find((x) => x[0] === v)[1];
   /** The leg of a toggle expression var(--t-a, X) var(--t-b, Y) that a toggle name opens: X, with the brackets balanced. */
   const leg = (text, name) => {
     const rest = text.split("var(" + name + ", ")[1];
@@ -500,13 +502,13 @@ function rethemeAt(data, touched, seeds, options, page) {
   };
   /** A token's printed text in one combination of its modes: the declaration of the first mode, with the other modes' toggles resolved. */
   const textAt = (t, cm) => {
-    const D = depOf(t);
+    const D = t.dep;
     const list = t.decls.filter((d) => d.scope === undefined && d.bind !== true);
     let d;
     const first = D.find((m) => (d = list.find((x) => x.mode === m && x.modeValue === inCell(m, cm))));
     d ||= list.find((x) => x.mode === undefined);
     let text = d.text ?? d.value;
-    for (const m of D) if (m !== first) text = leg(text, of(MODES[m].toggles, inCell(m, cm)));
+    for (const m of D) if (m !== first) text = leg(text, MODES[m].toggles.find((x) => x[0] === inCell(m, cm))?.[1]);
     return text;
   };
   //#brands
@@ -523,11 +525,12 @@ function rethemeAt(data, touched, seeds, options, page) {
     const v = cellFor(t, cm)?.v;
     if (v) return [].concat(v).map((x, i) => (i % 2 ? spell(colourAt(x, cm)) : x)).join("");
     const printed = textAt(t, cm);
-    const m = movedAt(t.seed, cm);
-    if (m !== undefined) return isColour(t.seed) ? spell(m) : seedText(t.seed, cm);
+    const k = seedOf[p];
+    const m = movedAt(k, cm);
+    if (m !== undefined) return isColour(k) ? spell(m) : seedText(k, cm);
     //#brands
     // a page's call reads a seed the brand writes itself: one length, number or text is in the seed's own entry
-    if (t.seed && !isColour(t.seed) && !t.dep.length) return seedText(t.seed, cm);
+    if (t.seed && !isColour(k) && !t.dep.length) return seedText(k, cm);
     //#end
     //#flat
     if (t.scale && t.form !== "expression") return stepText(p, cm);
@@ -576,7 +579,7 @@ function rethemeAt(data, touched, seeds, options, page) {
   const copies = {};
   for (const p in T) {
     if (!changed.has(p) || T[p].off) continue; // a token the sheet left out (tokens: used) is worked out, never written
-    const D = depOf(T[p]);
+    const D = T[p].dep;
     //#plain
     lines.push(T[p].variable + ": " + toggled(p, D, {}) + ";");
     //#end
@@ -589,7 +592,7 @@ function rethemeAt(data, touched, seeds, options, page) {
     //#end
     //#brands
     // in a brand also the modes the theme's value varies by: the theme's copies hold there
-    for (const m of new Set(D.concat(T[p].vary || [], depOf(data.tokens[p])))) {
+    for (const m of new Set(D.concat(T[p].vary || [], data.tokens[p].dep))) {
     //#end
       for (const v of MODES[m].values) {
         const line = T[p].variable + ": " + toggled(p, D.filter((x) => x !== m), { [m]: v }) + ";";
@@ -648,16 +651,16 @@ function rethemeAt(data, touched, seeds, options, page) {
   const start = brand || !below ? out : part;
   if (lines.length) start.push(rule(home, lines));
   //#end
-  for (const m of Object.keys(MODES)) {
+  for (const m in MODES) {
     const info = MODES[m];
-    for (const v of valuesOf(info)) {
+    // the parts that fix a value (sets) come before the mode's own blocks, as in the sheet: an attribute on the same element wins
+    for (const [v, s] of [...(info.sets || []), ...valuesOf(info).map((v) => info.selectors.find((x) => x[0] === v))]) {
       const block = copies[m]?.[v];
       //#plain
-      if (block) out.push(rule(inside(of(info.selectors, v)), block));
+      if (block) out.push(rule(inside(s), block));
       //#end
       //#brands
       if (block?.length) {
-        const s = of(info.selectors, v);
         out.push(rule(inside(s), block));
         if (start === part) part.push(rule(near(sel, main, attr + "]:not(" + main + ")" + classes(), ":where(" + s + ")"), block));
       }
@@ -668,7 +671,7 @@ function rethemeAt(data, touched, seeds, options, page) {
   const vars = {};
   // a live seed, or a live scale's ratio, which is a token beside its steps; and the unitless px token its rounded steps read
   for (const k in moved)
-    for (const p of [tokenOfSeed[k] ?? k.replace(".scale.", "."), tokenOfSeed[k] + ".px"]) {
+    for (const p of [SD[k].token ?? k.replace(".scale.", "."), SD[k].token + ".px"]) {
       const t = T[p];
       if (SD[k].live && t && !t.off && !t.dep.length) vars[t.variable] = valueAt(p, {});
     }
@@ -679,7 +682,7 @@ function rethemeAt(data, touched, seeds, options, page) {
   if (brand) {
     // a brand nested in this one: its own block re-declares what a brand changes; the tokens only this call changes go back to the theme's values there, as the sheet prints them
     asTheme = true;
-    for (const p in T) if (changed.has(p) && !T[p].off && !T[p].brand) back.push(T[p].variable + ": " + toggled(p, depOf(data.tokens[p]), {}) + ";");
+    for (const p in T) if (changed.has(p) && !T[p].off && !T[p].brand) back.push(T[p].variable + ": " + toggled(p, data.tokens[p].dep, {}) + ";");
     if (back.length) back = [rule(mine + " :where(" + others + ")" + below, back)];
   } else if (lines.length) {
     // an element with a brand starts from the theme's new values (one with the brand on the theme's root has other ones below it), and each brand then writes what is another value in it
@@ -699,7 +702,7 @@ function rethemeAt(data, touched, seeds, options, page) {
   const vars = {};
   for (const k in moved) {
     // a live scale's ratio is a token beside its steps
-    const t = T[tokenOfSeed[k] ?? k.replace(".scale.", ".")];
+    const t = T[SD[k].token ?? k.replace(".scale.", ".")];
     if (SD[k].live && t && !t.off && !t.dep.length) vars[t.variable] = isColour(k) ? spell(moved[k][0]) : seedText(k, {});
   }
   // a live length scale's base also moves the unitless px token its rounded steps read (Q842)

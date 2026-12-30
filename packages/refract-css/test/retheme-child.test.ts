@@ -10,19 +10,16 @@ import { agree, combos, trees, written } from "./brand-oracle.ts";
 import type { R } from "./brand-oracle.ts";
 import { parseSheets, resolve, widthsOf } from "./cascade.ts";
 import type { El } from "./cascade.ts";
+import { childOf } from "./child-of.ts";
+import type { Pair } from "./child-of.ts";
 import { loadModule } from "./load-module.ts";
 import { BRANDS, FIXTURES } from "./retheme-fixtures.ts";
 
 const load = async (url: string): Promise<R> => (await import(/* @vite-ignore */ url)) as R;
-/**
- * The width forms of theme-fixtures not run here. The first three are faults of `retheme`: in two it gives a mode value without a width over an `at` that refers to a token with modes, or that changes at a wider one, the theme's own value from the breakpoint up; the third, with no width too, a ladder whose value in one mode refers to a seed and changes in a second mode: a new value of that seed does not reach its steps. In the others the theme writes a value for some modes only, beside
- * a width: the child this file writes for a pair and the call read a mode value without an entry differently.
- */
-const LEFT = ["a width whose value reads a token with modes", "a width whose value refers to a token that changes at a wider one", "a ladder whose mode value reads a token with values of its own, beside a mode that is on or off", "a mode entry with a width and no value of its own, a value for the mode's default, widths that cross", "a mode value that equals the base", "a mode value that equals the base, two modes"];
 const THEMES: Record<string, () => Promise<R>> = {
   "the worked example": async () => (await load(pathToFileURL(golden("theme", "theme.ts")).href))["default"] as R,
   "the starter theme": async () => (await load(new URL("../../refract-starter/src/index.ts", import.meta.url).href))["starter"] as R,
-  ...Object.fromEntries(Object.entries({ ...FIXTURES, ...FORMS_OF }).filter(([name]) => !LEFT.includes(name)).map(([name, t]) => [name, async () => ({ format: 2, ...t })])),
+  ...Object.fromEntries(Object.entries({ ...FIXTURES, ...FORMS_OF }).map(([name, t]) => [name, async () => ({ format: 2, ...t })])),
 };
 
 /** The files of a build, or its first error. */
@@ -65,9 +62,10 @@ function valuesFor(k: string, s: R): [unknown, unknown] {
   if (k.startsWith("borders.style")) return ["dashed", "dotted"];
   return k.includes("easing") ? ["ease-in", "ease-out"] : ["Georgia, serif", "Arial, serif"];
 }
-/** The calls for each seed of a theme (or, with `view`, of a brand), and what a child writes for each: a value replaces a seed in every mode, so a child writes each cell of its table (a value of a mode the theme writes no cell for takes the base, and the base's width values). */
+/** The calls for each seed of a theme (or, with `view`, of a brand), and what a child writes for each: a value replaces a seed in every mode, so a child writes each cell of its table (a value of a mode the theme writes no cell for takes the base; the values per width stay: child-of.ts). */
 function movesOf(data: R, view: R = data, colours?: [string, string], theme: R = {}): Move[] {
   const out: Move[] = [];
+  const bps = (theme["breakpoints"] ?? {}) as Record<string, number>;
   const all: Move = { name: "all the seeds together", seeds: {}, child: [{}, {}] };
   for (const [k, s] of Object.entries(view["seeds"] as R)) {
     const token = data["tokens"][s["token"]] as R | undefined;
@@ -76,14 +74,16 @@ function movesOf(data: R, view: R = data, colours?: [string, string], theme: R =
     const cells = (list: string[], v: unknown, side: (m: string, x: unknown, value: unknown) => unknown, raw: R | undefined): unknown =>
       list.length === 0 ? v : { base: v, modes: Object.fromEntries(list.map((m, i) => [m, Object.fromEntries(data["modes"][m].values.filter((x: unknown) => (raw?.["modes"]?.[m] === undefined ? x !== data["modes"][m].default : String(x) in raw["modes"][m])).map((x: unknown) => [String(x), cells(list.slice(i + 1), side(m, v, x), side, raw?.["modes"]?.[m]?.[String(x)])]))])) };
     const raw = k.replace(/\.base$/, "").split(".").reduce<R | undefined>((o, x) => o?.[x], theme);
-    const child = (v: unknown, side: (m: string, x: unknown, value: unknown) => unknown): R[] => [dep, [...dep].reverse()].map((list) => nest(list.length > 0 ? k.replace(/\.base$/, "") : k, cells(list, v, side, raw)));
+    // a token with width values: written from the raw theme, as a mode may have a value at a width only
+    const wide = view === data && /"(?:at|when)":/.test(JSON.stringify(raw) ?? "") && !JSON.stringify(raw).includes("[\"") && !k.endsWith(".ratio");
+    const child = (v: unknown, side: (m: string, x: unknown, value: unknown) => unknown, pair?: Pair): R[] => wide ? [nest(k.replace(/\.base$/, ""), childOf(raw, v, bps, pair))] : [dep, [...dep].reverse()].map((list) => nest(list.length > 0 ? k.replace(/\.base$/, "") : k, cells(list, v, side, raw)));
     const [a, b] = colours ?? valuesFor(k, s as R);
     const one: Move = { name: k, seeds: nest(k, a), child: child(a, (_, x) => x) };
     out.push(one);
     all.seeds = merge(all.seeds, one.seeds);
-    all.child = all.child.map((c, i) => merge(c, one.child[i]!));
+    all.child = all.child.map((c, i) => merge(c, one.child[i] ?? one.child[0]!));
     const main = token?.["dep"]?.[0] as string | undefined;
-    if (main !== undefined && valuesOf(main).length === 1) out.push({ name: `${k}, a pair`, seeds: nest(k, [a, b]), child: child(a, (m, x, value) => (m === main && value !== data["modes"][m].default ? b : x)) });
+    if (main !== undefined && valuesOf(main).length === 1) out.push({ name: `${k}, a pair`, seeds: nest(k, [a, b]), child: child(a, (m, x, value) => (m === main && value !== data["modes"][m].default ? b : x), { mode: main, other: String(valuesOf(main)[0]), value: b }) });
   }
   return out.length > 1 && view === data ? [...out, all] : out;
 }
