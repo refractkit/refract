@@ -89,8 +89,7 @@ import { unitlessVars, withUnits } from "./css-numbers.js";
 import { classWriter, manifestOf } from "./manifest.js";
 import { modulesOf } from "./manifest-modules.js";
 import { familyProperties, overridesOf } from "./overrides.js";
-import type { OverrideFacts, OverrideFamily } from "./overrides.js";
-import type { Varied } from "./manifest-components.js";
+import type { OverrideFamily, Varied } from "./overrides.js";
 import { runtimeSource } from "./runtime.js";
 import { diagnosticsOf } from "./diagnostics.js";
 import { budgetOver, sizeReport } from "./size.js";
@@ -225,7 +224,6 @@ export interface Grammars {
 interface State {
   /** What a part helper's overrides read, per utility family; empty without `utilities`. */
   overrides?: Record<string, OverrideFamily>;
-  overrideFacts?: OverrideFacts;
   /** The paths `apply` wrote, for pointing a later message back at the utility. */
   applyOrigins?: Expanded["origins"];
   /** The build summary, computed once by the values stage (F7). */
@@ -1004,8 +1002,6 @@ const rulesStage: StageFn = (s) => {
     // what an override writes for a class: a value that would name two is an error too
     const overrides = overridesOf(u, named.names, catalogue, s.context!, values);
     s.overrides = overrides.families;
-    const properties = Object.values(overrides.families).flatMap((f) => Object.keys(f.properties));
-    if (properties.length > 0) s.overrideFacts = { properties, conditions: overrides.conditions };
     for (const c of overrides.clashes) found.push(msg("name.clash", u === true ? "utilities" : `utilities.${c.family}`, c.problem, "rename the token, or leave it out of its family with exclude"));
     // the condition prefixes share one namespace (ADR 0007 decision 4, ADR 0012 decision 2)
     for (const p of checkUtilityPrefixes(u, s.context!)) found.push(msg(p.code, p.path, p.problem, p.fix));
@@ -1321,7 +1317,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   // the manifest: core's own file, once per theme, whatever instances printed (ADR 0005 decision 1); an instance that printed nothing is not listed
   if (s.model !== undefined) {
     const varies = new Map<string, Record<string, Varied>>();
-    const make = (): Record<string, unknown> => manifestOf(s.model!, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged, varies, namespaceTable(s.grammars.subsystems), s.brandModels, left ?? null, s.overrides, s.overrideFacts);
+    const make = (): Record<string, unknown> => manifestOf(s.model!, config, theme, config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), (k) => subsystems.some((x) => kindEntry(x, k)?.reference === "name"), s.merged, varies, namespaceTable(s.grammars.subsystems), s.brandModels, left ?? null, s.overrides);
     let manifest = make();
     // the index and component modules, beside `_runtime.js` in the class side's folder (ADR 0005 decision 4, plan M1.T6.S12). An instance that prints one of those names itself fails alone, and then the manifest is made again, so it lists no instance that is not printed
     if (classSide !== undefined && files[classSide.instance.name] !== undefined) {

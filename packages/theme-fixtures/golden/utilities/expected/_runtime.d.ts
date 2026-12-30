@@ -24,14 +24,16 @@ export type Responsive<Value, Breakpoint extends string> = Value | { readonly [A
 export type Override<Value, Condition extends string> = Value | { readonly [When in "base" | Condition]?: Value | undefined };
 /** Every property a part's overrides take: the utility families the theme lists. */
 export interface Utilities extends SpacingOverrides, ColorsOverrides, RadiiOverrides, TypographyOverrides, OpacityOverrides, LayoutOverrides {}
+/** A property a part varies: `on` its states and axes; an override with no condition of a property in `to` (with the sides it sets) `loses` these values. */
+export interface Varies { readonly on: readonly string[]; readonly to?: { readonly [property: string]: readonly string[] }; readonly loses?: readonly { readonly condition?: string; readonly axis?: string; readonly variable?: string }[] }
 export type PartResult = { className: string } & { readonly [attribute: `data-${string}`]: string };
 export interface PartHelper<Props, Overrides> {
   (props?: Props | null, overrides?: Overrides): PartResult;
   readonly anchor: string;
   readonly className: string;
   readonly attributes: readonly string[];
-  /** What the part varies by state or axis, then what an override of the property loses (the override warning's input): filled in development, empty in a production bundle. */
-  readonly varies: Readonly<Record<string, readonly (string | object)[]>>;
+  /** What the part varies by state or axis (the override warning's input): filled in development, empty in a production bundle. */
+  readonly varies: Readonly<Record<string, Varies>>;
 }
 /** An instance part: no props; its class is typed for the child it sits on. */
 export type InstanceHelper<Class> = { (props?: PartProps | null): PartResult & { readonly className: Class } } & PartHelper<PartProps, never>;

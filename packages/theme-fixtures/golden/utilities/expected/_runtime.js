@@ -64,8 +64,8 @@ export const selector = (helper, props) => {
 };
 
 const own = (map, key) => (Object.hasOwn(map, key) ? map[key] : undefined);
-/** The utility classes of a part's overrides, in the order written: a value, or `{ base, hover, md, ... }`. */
-const overrideClasses = (label, utilities, overrides) => {
+/** The utility classes of a part's overrides (`who`: the component, the part and the props, for a warning), in the order written: a value, or `{ base, hover, md, ... }`. */
+const overrideClasses = (who, utilities, overrides) => {
   const out = [];
   for (const [property, given] of Object.entries(overrides ?? {})) {
     if (property === "instance" || given == null) continue;
@@ -75,7 +75,7 @@ const overrideClasses = (label, utilities, overrides) => {
         if (process.env.NODE_ENV !== "production") {
           const families = {"colors":"accentColor backgroundColor borderColor caretColor color fill outlineColor stroke textDecorationColor","layout":"alignItems alignSelf aspectRatio bottom display flex flexDirection flexGrow flexShrink flexWrap inset insetBlock insetInline insetInlineEnd insetInlineStart justifyContent left objectFit overflow overflowX overflowY position right top visibility zIndex","motion":"animation transition transitionDelay transitionDuration transitionTimingFunction","filters":"backdropFilter filter","borders":"borderBlockWidth borderBottomWidth borderInlineWidth borderLeftWidth borderRightWidth borderStyle borderTopWidth borderWidth outlineOffset outlineStyle outlineWidth","radii":"borderBottomLeftRadius borderBottomRightRadius borderRadius borderTopLeftRadius borderTopRightRadius","shadows":"boxShadow filter textShadow","spacing":"columnGap gap margin marginBlock marginBottom marginInline marginInlineEnd marginInlineStart marginLeft marginRight marginTop padding paddingBlock paddingBottom paddingInline paddingInlineEnd paddingInlineStart paddingLeft paddingRight paddingTop rowGap","interaction":"cursor pointerEvents userSelect","typography":"fontFamily fontSize fontStyle fontWeight letterSpacing lineHeight textAlign textDecorationLine textTransform whiteSpace","sizing":"height maxHeight maxWidth minHeight minWidth width","opacity":"opacity"};
           const found = Object.keys(families).filter((name) => families[name].split(" ").includes(property));
-          warn(`${label}: no class sets "${property}"; ${found.length ? `list "${found.join('" or "')}" in the theme's utilities, with this property` : "no utility family has it"}`);
+          warn(`${who[0]}.${who[1]}: no class sets "${property}"; ${found.length ? `list "${found.join('" or "')}" in the theme's utilities, with this property` : "no utility family has it"}`);
         }
       } catch {}
       continue;
@@ -89,8 +89,8 @@ const overrideClasses = (label, utilities, overrides) => {
           const held = sets.filter((set) => typeof value !== "object" && set.values.includes(String(value)));
           const [got, known] = held.length ? [when, ["base", ...held.flatMap((set) => set.conditions)]] : [value, sets.flatMap((set) => set.values)];
           const near = String(got).replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`).replaceAll(".", "-");
-          warnLost(label, utilities, sets, property, given);
-          if (!known.includes(String(got)) || typeof got === "object") warn(`${label}: ${property} takes no ${JSON.stringify(got)}; write ${known.includes(near) ? `"${near}"` : `one of ${known.join(", ")}`}`);
+          if (when === "base" && typeof value !== "object") warnLost(who, utilities, overrides, property);
+          if (!known.includes(String(got)) || typeof got === "object") warn(`${who[0]}.${who[1]}: ${property} takes no ${JSON.stringify(got)}; write ${known.includes(near) ? `"${near}"` : `one of ${known.join(", ")}`}`);
         }
       } catch {}
       if (!/^(string|number)$/.test(typeof value) || !/^\S+$/.test(value) || /\s/.test(when)) continue; // no class name
@@ -100,35 +100,37 @@ const overrideClasses = (label, utilities, overrides) => {
   }
   return out;
 };
-/** Development only: a theme (its first utility family's values) -> component -> what its parts vary (the modules' `varies`, the manifest's `overridden`). */
-const themes = /*#__PURE__*/ new WeakMap();
-export const varied = (theme, component, varies) => {
-  themes.set(theme, { ...themes.get(theme), [component]: { varies, said: new Set() } });
-  return varies;
-};
-/** What the part's own rules lose to an override that has a class: said once per part and property. */
-const warnLost = (label, utilities, sets, property, given) => {
-  const [name, part] = label.split(".");
-  const { varies = {}, said } = themes.get(utilities[0].values)?.[name] ?? {};
-  const own = Object.keys(varies).find((key) => camel(key) === part);
-  const written = Object.entries(typeof given === "object" ? given : { base: given }).filter(([when, value]) => typeof value !== "object" && sets.some((set) => set.values.includes(String(value)) && ["base", ...set.conditions].includes(when)));
-  const has = (when) => written.some(([w]) => w === when);
-  const lost = Object.values(varies[own] ?? {}).flatMap((on) => (on.at(-1).by?.includes(property) ? on.at(-1).loses : [])).filter((x) => !has(x.condition) && x.under.some(has));
-  if (!lost.length || said.has(part + property)) return;
-  said.add(part + property);
-  const names = [...new Set(lost.flatMap((x) => x.condition ?? []))];
-  const can = names.filter((when) => sets.some((set) => set.conditions.includes(when)));
+/** Development only: component -> what its parts vary, from its module. */
+export const varied = /*#__PURE__*/ new Map();
+const said = /*#__PURE__*/ new Set();
+/** Says what an override with no condition loses, once per part, property and loss; what the call states itself (a condition, an axis as a prop) is meant. */
+const warnLost = ([component, part, props], utilities, overrides, property) => {
+  const given = (name) => (typeof overrides[name] === "object" ? overrides[name] : { base: overrides[name] });
+  const classes = (name, when) => utilities.flatMap((u) => u.values.filter((set) => set.properties.includes(name) && ["base", ...set.conditions].includes(when)));
+  const has = (name, when) => classes(name, when).some((set) => set.values.includes(String(given(name)?.[when])));
+  if (!has(property, "base")) return;
+  const at = {};
+  const axes = {};
+  for (const [name, own] of Object.entries(varied.get(component) ?? {}))
+    for (const { to = {}, loses } of camel(name) === part ? Object.values(own) : [])
+      for (const { condition, axis, variable } of to[property] ? loses : []) {
+        const kept = Object.keys(overrides).flatMap((other) => (to[other] && has(other, condition) ? to[other] : []));
+        if (axis) props?.[axis] ?? (axes[axis] = 1);
+        else if (!to[property].every((side) => kept.includes(side))) at[condition] = condition + (variable ? ` (it comes through ${variable})` : "");
+      }
+  const names = Object.keys(at);
+  const every = Object.keys(axes).join(" and ");
+  const id = [component, part, property, names, every].join();
+  if (id.endsWith(",,") || said.has(id)) return;
+  said.add(id);
+  const can = names.filter((when) => classes(property, when).length);
   const cannot = names.filter((when) => !can.includes(when)).join(", ");
-  const axes = [...new Set(lost.flatMap((x) => x.axis ?? []))].join(" and ");
-  const from = (when) => lost.find((x) => x.condition === when && x.variable)?.variable;
-  warn(
-    [
-      `${label}: this ${property} replaces the part's own${names.length ? ` for ${names.map((when) => when + (from(when) ? ` (set through ${from(when)})` : "")).join(", ")} too` : ""}`,
-      can.length && `write ${property}: { ${[...written.map((x) => x.map((y) => JSON.stringify(y)).join(": ")), ...can.map((when) => `${JSON.stringify(when)}: ...`)].join(", ")} }`,
-      cannot && `the theme has no ${property} class for ${cannot}: list it in utilities, or change ${name} in the theme`,
-      axes && `${name} changes ${property} by ${axes}; to ${/color|fill|stroke/i.test(property) ? "recolour" : "change"} it, use ${axes} or add a value`,
-    ].filter(Boolean).join("; "),
-  );
+  const text = [];
+  if (names.length) text.push(`also replaces the part's own at ${Object.values(at).join(", ")}`);
+  if (can.length) text.push(`to keep it, write ${property}: { ${[...Object.entries(given(property)).map(([when, value]) => `"${when}": ${JSON.stringify(value)}`), ...can.map((when) => `"${when}": ...`)].join(", ")} }`);
+  if (cannot) text.push(`${can.length ? `for ${cannot}, ` : ""}change it in the theme instead`);
+  if (every) text.push(`${names.length ? "it " : ""}now shows for every ${every}`, `to use it again, add a value to ${every} in the theme`);
+  warn(`${component}.${part}: ${property} ${JSON.stringify(given(property).base)} ${text.join("; ")}`);
 };
 
 /** One part's helper: `(props?, overrides?) => { className, ...attributes }`. A `className` prop is added after the part's class; a responsive axis takes a value or `{ base, md, ... }`. */
@@ -154,7 +156,7 @@ export const makePart = ({ component, part, anchor, className, axes, modes, attr
     }
     const instance = overrides?.instance;
     if (instance) out.className += ` ${typeof instance === "string" ? instance : instance.className}`;
-    const classes = overrideClasses(`${component}.${part}`, utilities, overrides);
+    const classes = overrideClasses([component, part, props], utilities, overrides);
     for (const name of classes) out.className += ` ${name}`;
     Object.defineProperty(out, OVERRIDES, { value: [anchor, classes] });
     Object.defineProperty(out, ATTRIBUTES, { value: attributes });
@@ -218,15 +220,11 @@ const open = (target, label, fallback) => new Proxy(target, {
 
 /** The same helpers from data, camelCase as the modules have them. */
 export const createHelpers = (manifest) => {
-  const bad = manifest === null || typeof manifest !== "object" || manifest.manifest !== 1;
-  let got = ""; // thrown in every build (a script tag too); what was given only in development
-  try {
-    if (process.env.NODE_ENV !== "production") {
-      if (bad) got = `, got ${manifest === null ? "null" : typeof manifest === "object" ? `manifest: ${manifest.manifest}` : typeof manifest}`;
-      else for (const [name, entry] of Object.entries(manifest.components ?? {})) varied(Object.values(manifest.utilities)[0].values, camel(name), Object.fromEntries(Object.entries(entry.parts ?? {}).map(([part, def]) => [part, Object.fromEntries(Object.entries(def.styles?.properties ?? {}).flatMap(([property, x]) => (x.overridden ? [[property, [x.overridden]]] : [])))])));
-    }
-  } catch {}
-  if (bad) throw new TypeError(`createHelpers needs the data of manifest.json (manifest: 1)${got}`);
+  if (manifest === null || typeof manifest !== "object" || manifest.manifest !== 1) {
+    let got = ""; // thrown in every build (a script tag too); what was given only in development
+    try { if (process.env.NODE_ENV !== "production") got = `, got ${manifest === null ? "null" : typeof manifest === "object" ? `manifest: ${manifest.manifest}` : typeof manifest}`; } catch {}
+    throw new TypeError(`createHelpers needs the data of manifest.json (manifest: 1)${got}`);
+  }
   const registry = {};
   for (const [name, mode] of Object.entries(manifest.modes ?? {})) registry[camel(name)] = { attribute: mode.attribute, values: mode.values, default: mode.default };
   const scopes = {};

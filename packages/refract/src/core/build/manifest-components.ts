@@ -12,8 +12,8 @@ import { siteOrder } from "../model/order.js";
 import { stateRank, textOptions } from "../model/places.js";
 import type { AxisInfo, Condition, Context, Declaration, Expr, Rule, SetsRef, ThemeModel, Token, Varying } from "../model/types.js";
 import { walkExpr } from "./adapter-core.js";
-import { overriddenOf, settingsOf } from "./overrides.js";
-import type { Overridden, OverrideFacts, Read as VariableRead, Setting } from "./overrides.js";
+import { lossesOf, settingsOf } from "./overrides.js";
+import type { Setting, VariableSetting, Varied } from "./overrides.js";
 
 type Dict = Record<string, unknown>;
 const PROFILE = "com.refractkit.profile";
@@ -80,10 +80,9 @@ interface Env {
   readonly lists: ReadonlyMap<string, readonly Item[]>;
   /** The build's variable namespaces: a token's variable, and a path-form `external` name. */
   readonly namespaces: Readonly<Record<string, string>>;
-  readonly overrides?: OverrideFacts;
+  /** The properties the theme's overrides set; none without `utilities`. */
+  readonly overrides: readonly string[];
 }
-/** What a part varies one property by: the states and axes, then what an override of it loses (a theme with `utilities`). */
-export type Varied = (string | Overridden)[];
 /** Where a component sets a variable (its path) or fixes a mode (`mode <name>`), a part's condition read from another part as a `within`. */
 type Vars = ReadonlyMap<string, readonly { readonly part: string; readonly condition: Condition; readonly settings: readonly Setting[]; readonly exprs: readonly Expr[] }[]>;
 
@@ -122,11 +121,11 @@ interface Style {
   states: string[];
   aria: string[];
   data: string[];
-  properties: Record<string, { conditions: string[]; axes: string[]; reads: string[]; setBy?: Record<string, { part: string; condition: string }[]>; overridden?: Overridden }>;
+  properties: Record<string, { conditions: string[]; axes: string[]; reads: string[]; setBy?: Record<string, { part: string; condition: string }[]> }>;
 }
 
 /** `styles` of one part or structure from its composed list, and what it asked of the markup (`read`). `vars`: where the component sets its variables, for `setBy` (D8). */
-function styleOf(items: readonly Item[], owner: string, env: Env, read: Read, vars: Vars, extra: string[] = [], varies?: Record<string, Varied>, variables: (exprs: readonly Expr[]) => VariableRead[] = () => []): Style {
+function styleOf(items: readonly Item[], owner: string, env: Env, read: Read, vars: Vars, extra: string[] = [], varies?: Record<string, Varied>, variables: (exprs: readonly Expr[]) => VariableSetting[] = () => []): Style {
   const context = env.model.context;
   const rank = stateRank(context);
   const states = new Set<string>();
@@ -135,8 +134,7 @@ function styleOf(items: readonly Item[], owner: string, env: Env, read: Read, va
   const props = new Map<string, { conditions: string[]; axes: Set<string>; reads: string[]; locals: Set<string> }>();
   // what a part varies each property by, for the component module (ADR 0005 decision 4): the states (a `within`/`has` condition whole) and the axes, in the order the composed list first sets the property under one
   const by = new Map<string, { on: string[]; axes: Set<string> }>();
-  const disabled = stylesDisabled(items);
-  const placed = new Map<string, (Setting & { reads: VariableRead[] })[]>();
+  const placed = new Map<string, (Setting & { reads: VariableSetting[] })[]>();
   for (const it of items) {
     const c = it.condition;
     for (const s of [...(c.state?.all ?? []), ...(c.state?.any ?? []), ...(c.state?.not ?? [])]) {
@@ -171,7 +169,7 @@ function styleOf(items: readonly Item[], owner: string, env: Env, read: Read, va
         for (const a of own) v.axes.add(a);
       }
       // a pseudo-element is another box: no override reaches it
-      if (env.overrides !== undefined && c.pseudo === undefined) placed.set(kebab(property), [...(placed.get(kebab(property)) ?? []), ...settingsOf(c, disabled, context, mode).map((s) => ({ ...s, reads: variables(exprs) }))]);
+      if (env.overrides.length > 0 && c.pseudo === undefined) placed.set(kebab(property), [...(placed.get(kebab(property)) ?? []), ...settingsOf(c, context, mode).map((s) => ({ ...s, reads: variables(exprs) }))]);
       for (const e of exprs) {
         readsOf(e, env, p.reads);
         walkExpr(e, (x) => {
@@ -213,24 +211,22 @@ function styleOf(items: readonly Item[], owner: string, env: Env, read: Read, va
   }
   if (varies !== undefined) {
     // in the composed entry order, as the manifest has them (Q969); a property whose longhands an equally varying overlapping property covers is left out (D9): the warning compares by longhand sets
-    const all = [...props.keys()].flatMap((k): [string, string[], Overridden | undefined][] => {
-      const lost = env.overrides && overriddenOf(k, placed.get(k) ?? [], owner, context, env.overrides);
+    const all = [...props.keys()].flatMap((k): [string, string[], ReturnType<typeof lossesOf>][] => {
+      const lost = lossesOf(k, placed.get(k) ?? [], owner, context, env.overrides);
       const v = by.get(k);
       return v === undefined && lost === undefined ? [] : [[k, v === undefined ? [] : [...v.on, ...orderedAxes(v.axes, owner, context)], lost]];
     });
     const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x) => b.includes(x));
-    const covered = (k: string, l: readonly string[], i: number, lost?: Overridden): boolean =>
-      all.some(([o, m, n], j) => j !== i && same(l, m) && JSON.stringify(n?.loses) === JSON.stringify(lost?.loses) && [...longhandsOf(camel(k))].every((x) => longhandsOf(camel(o)).has(x)) && (longhandsOf(camel(o)).size > longhandsOf(camel(k)).size || j < i));
+    const covered = (k: string, l: readonly string[], i: number): boolean =>
+      all.some(([o, m], j) => j !== i && same(l, m) && [...longhandsOf(camel(k))].every((x) => longhandsOf(camel(o)).has(x)) && (longhandsOf(camel(o)).size > longhandsOf(camel(k)).size || j < i));
+    // with overrides nothing is left out: each property has its own sides
     all.forEach(([k, l, lost], i) => {
-      if (covered(k, l, i, lost)) return;
-      varies[k] = [...l, ...(lost === undefined ? [] : [lost])];
-      if (lost !== undefined) properties[k]!.overridden = lost;
+      if (env.overrides.length > 0) varies[k] = { on: l, ...lost };
+      else if (!covered(k, l, i)) varies[k] = l;
     });
   }
   return { states: [...states].sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1)).map(kebab), aria: [...aria], data: [...data], properties };
 }
-/** The part has a `disabled` entry, so its hover and active rules are written for an element that is not (`placeParts`). */
-const stylesDisabled = (items: readonly Item[]): boolean => items.some((it) => it.condition.pseudo === undefined && it.condition.state?.all?.includes("disabled") === true);
 const orderedAxes = (names: ReadonlySet<string>, owner: string, context: Context): string[] =>
   [...names].sort((a, b) => (context.axes[owner]?.[a]?.order ?? 0) - (context.axes[owner]?.[b]?.order ?? 0));
 
@@ -289,7 +285,7 @@ function varsOf(parts: readonly string[], owner: string, env: Env): Vars {
     const items = env.lists.get(keyOf(owner, part)) ?? [];
     for (const { condition: c, declarations, varying, sets } of items) {
       const add = (key: string, exprs: Expr[], mode?: Condition["mode"]): void =>
-        void out.set(key, [...(out.get(key) ?? []), { part, condition: mode === undefined ? c : { ...c, mode }, settings: c.pseudo === undefined && env.overrides ? settingsOf(c, stylesDisabled(items), env.model.context, mode) : [], exprs }]);
+        void out.set(key, [...(out.get(key) ?? []), { part, condition: mode === undefined ? c : { ...c, mode }, settings: c.pseudo === undefined ? settingsOf(c, env.model.context, mode) : [], exprs }]);
       for (const d of declarations) if (d.property.startsWith("--")) add(d.property.slice(2), [d.value]);
       for (const v of varying)
         if (v.property.startsWith("--")) {
@@ -302,8 +298,8 @@ function varsOf(parts: readonly string[], owner: string, env: Env): Vars {
   return out;
 }
 /** What sets, under a condition, a variable that a part's value reads (through other variables too). */
-function variablesIn(exprs: readonly Expr[], part: string, vars: Vars, component: string, env: Env): VariableRead[] {
-  const out: VariableRead[] = [];
+function variablesIn(exprs: readonly Expr[], part: string, vars: Vars, component: string, env: Env): VariableSetting[] {
+  const out: VariableSetting[] = [];
   const seen = new Set<string>();
   const read = (es: readonly Expr[], from?: string): void => {
     for (const e of es)
@@ -319,9 +315,7 @@ function variablesIn(exprs: readonly Expr[], part: string, vars: Vars, component
           for (const s of vars.get(key) ?? []) {
             for (const { condition, place } of s.settings) {
               const { state, aria, axis, data, ...rest } = condition;
-              const own = { ...(state && { state }), ...(aria && { aria }), ...(axis && { axis }), ...(data && { data }) };
-              const c = s.part === part || Object.keys(own).length === 0 ? condition : ({ ...rest, within: { part: `${component}.${s.part}`, ...own } } as Condition);
-              if (Object.keys(c).length > 0) out.push({ condition: c, place, variable });
+              out.push({ condition: s.part === part ? condition : ({ ...rest, within: { part: `${component}.${s.part}`, state, aria, axis, data } } as Condition), place, variable });
             }
             read(s.exprs, variable);
           }
@@ -334,9 +328,9 @@ function variablesIn(exprs: readonly Expr[], part: string, vars: Vars, component
 }
 
 /** `components`. `classes`: part (`button.root`) to its class string from an adapter, else the anchor. */
-export function componentsOf(model: ThemeModel, raw: Dict, prefix: string, named: (kind: string) => boolean, classes: Readonly<Record<string, string>>, lists: ReadonlyMap<string, readonly Item[]>, varies?: Map<string, Record<string, Varied>>, namespaces: Readonly<Record<string, string>> = {}, overrides?: OverrideFacts): Dict {
+export function componentsOf(model: ThemeModel, raw: Dict, prefix: string, named: (kind: string) => boolean, classes: Readonly<Record<string, string>>, lists: ReadonlyMap<string, readonly Item[]>, varies?: Map<string, Record<string, Varied>>, namespaces: Readonly<Record<string, string>> = {}, overrides: readonly string[] = []): Dict {
   const context = model.context;
-  const env: Env = { model, prefix, tokens: tokensOf(model), named, lists, namespaces, ...(overrides && { overrides }) };
+  const env: Env = { model, prefix, tokens: tokensOf(model), named, lists, namespaces, overrides };
   const out: Dict = {};
   const comps = isPlain(raw["components"]) ? (raw["components"] as Dict) : {};
   for (const [name, c] of Object.entries(comps)) {
@@ -411,7 +405,7 @@ export function elementsOf(model: ThemeModel, raw: Dict, prefix: string): Dict {
 
 /** `structures.<domain>.<setting>.<name>`: the model's `layout.structures.columns.row` is grouped by kind first; `container` has no name level. */
 export function structuresOf(model: ThemeModel, prefix: string, named: (kind: string) => boolean, lists: ReadonlyMap<string, readonly Item[]>, namespaces: Readonly<Record<string, string>> = {}): Dict {
-  const env: Env = { model, prefix, tokens: tokensOf(model), named, lists, namespaces };
+  const env: Env = { model, prefix, tokens: tokensOf(model), named, lists, namespaces, overrides: [] };
   const context = model.context;
   const out: Dict = {};
   const owners = new Map<string, Rule[]>();

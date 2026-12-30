@@ -2,8 +2,7 @@
 // while it listed each part's properties (what the part varies by state or axis, the override warning's input, ADR 0007 decision 7). They import the shared runtime (`_runtime.js`): the data is literal, the code is `makePart`, so a bundle
 // ships only the components it imports. The text equals the golden `button.js|d.ts`; `createHelpers` (the runtime) builds the same shape from the manifest at run time and a test calls both.
 import { camel, kebab } from "../names/index.js";
-import type { Varied } from "./manifest-components.js";
-import type { OverrideFamily } from "./overrides.js";
+import type { OverrideFamily, Varied } from "./overrides.js";
 
 type Dict = Record<string, unknown>;
 type Value = string | boolean | null;
@@ -79,9 +78,9 @@ function moduleOf(name: string, c: Component, registry: Record<string, Mode>, va
       "// what each part varies by state or axis, axes by their theme name: the override warning's input, so filled in development only",
       "const varies = /*#__PURE__*/ (() => {",
       "  try {",
-      '    if (process.env.NODE_ENV !== "production") return ' + (families.length > 0 ? `varied(${familyVar(families[0]!)}.values, ${q(camel(name))}, {` : "{"),
-      ...varied.map((p) => `      ${key(p.name)}: ${inline(Object.entries(varies[p.name]!).map(([prop, on]) => `${key(prop)}: ${list(on)}`))},`),
-      families.length > 0 ? "    });" : "    };",
+      `    if (process.env.NODE_ENV !== "production") return ${families.length > 0 ? `varied.set(${q(camel(name))}, {` : "{"}`,
+      ...varied.map((p) => `      ${key(p.name)}: ${inline(Object.entries(varies[p.name]!).map(([prop, on]) => `${key(prop)}: ${"on" in on ? q(on) : list(on)}`))},`),
+      families.length > 0 ? `    }).get(${q(camel(name))});` : "    };",
       "  } catch {}",
       "  return {};",
       "})();",
@@ -200,6 +199,8 @@ function runtimeTypes(registry: Record<string, Mode>, families: readonly string[
           'export type Override<Value, Condition extends string> = Value | { readonly [When in "base" | Condition]?: Value | undefined };',
           "/** Every property a part's overrides take: the utility families the theme lists. */",
           `export interface Utilities extends ${families.map((f) => `${up(camel(f))}Overrides`).join(", ")} {}`,
+          "/** A property a part varies: `on` its states and axes; an override with no condition of a property in `to` (with the sides it sets) `loses` these values. */",
+          "export interface Varies { readonly on: readonly string[]; readonly to?: { readonly [property: string]: readonly string[] }; readonly loses?: readonly { readonly condition?: string; readonly axis?: string; readonly variable?: string }[] }",
         ]
       : []),
     "export type PartResult = { className: string } & { readonly [attribute: `data-${string}`]: string };",
@@ -208,8 +209,8 @@ function runtimeTypes(registry: Record<string, Mode>, families: readonly string[
     "  readonly anchor: string;",
     "  readonly className: string;",
     "  readonly attributes: readonly string[];",
-    `  /** What the part varies by state or axis${some ? ", then what an override of the property loses" : ""} (the override warning's input): filled in development, empty in a production bundle. */`,
-    `  readonly varies: Readonly<Record<string, readonly ${some ? "(string | object)" : "string"}[]>>;`,
+    "  /** What the part varies by state or axis (the override warning's input): filled in development, empty in a production bundle. */",
+    `  readonly varies: Readonly<Record<string, ${some ? "Varies" : "readonly string[]"}>>;`,
     "}",
     "/** An instance part: no props; its class is typed for the child it sits on. */",
     "export type InstanceHelper<Class> = { (props?: PartProps | null): PartResult & { readonly className: Class } } & PartHelper<PartProps, never>;",

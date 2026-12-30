@@ -9,8 +9,7 @@ import { layerNames } from "../names/layers.js";
 import type { Container, ModeInfo, ThemeModel } from "../model/types.js";
 import { fontsOf } from "./manifest-fonts.js";
 import { componentsOf, elementsOf, listsOf, structuresOf } from "./manifest-components.js";
-import type { Varied } from "./manifest-components.js";
-import type { OverrideFacts } from "./overrides.js";
+import type { OverrideFamily, Varied } from "./overrides.js";
 
 type Dict = Record<string, unknown>;
 /** What one printed instance tells the manifest: its adapter, its subpaths (main first, the instance's folder in front) and its contract. */
@@ -92,7 +91,7 @@ export function variablesOf(model: ThemeModel, prefix: string): Dict[] {
 
 /** The manifest of one theme: the keys in the order the golden has them. */
 /** `named`: whether a kind's references print its name, so its tokens print no variable (`reference: "name"`): `variable: null`. */
-export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: ResolvedTheme, printed: readonly Printed[], named: (kind: string) => boolean, raw: Dict = {}, varies?: Map<string, Record<string, Varied>>, namespaces: Readonly<Record<string, string>> = {}, islands: readonly { name: string; model: ThemeModel }[] = [], trimmed: ReadonlySet<string> | null = null, utilities: Dict = {}, overrides?: OverrideFacts): Dict {
+export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: ResolvedTheme, printed: readonly Printed[], named: (kind: string) => boolean, raw: Dict = {}, varies?: Map<string, Record<string, Varied>>, namespaces: Readonly<Record<string, string>> = {}, islands: readonly { name: string; model: ThemeModel }[] = [], trimmed: ReadonlySet<string> | null = null, utilities: Readonly<Record<string, OverrideFamily>> = {}): Dict {
   const prefix = config.prefix;
   const c = model.context;
   const variables = variablesOf(model, prefix);
@@ -135,7 +134,7 @@ export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: Res
     modes: Object.fromEntries(Object.entries(c.modes).filter(([, m]) => m.generated !== true).map(([k, m]) => [k, mode(k, m, prefix)])),
     breakpoints: Object.fromEntries(c.breakpoints.map((b) => [b.name, { px: b.px, query: `(width >= ${unit(b.px, c.queryUnit)})` }])),
     containers: Object.fromEntries(inOrder(c.containers, c.containerOrder).map((k) => [k.name, container(k, prefix, c.rootSize)])),
-    components: componentsOf(model, raw, prefix, named, writer?.markup?.classes ?? {}, lists, varies, namespaces, overrides),
+    components: componentsOf(model, raw, prefix, named, writer?.markup?.classes ?? {}, lists, varies, namespaces, Object.values(utilities).flatMap((f) => Object.keys(f.properties))),
     elements: elementsOf(model, raw, prefix),
     scopes,
     presets: {},

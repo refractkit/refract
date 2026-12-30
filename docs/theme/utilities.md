@@ -344,13 +344,17 @@ One rule spells values and conditions: **write what stands in the class**, the c
 
 #### What an override replaces
 
-`color: "ink"` is one value for the whole part, so it also takes the place of the values that the part has under other conditions. In development the helper says so, once per part and property. The button above changes its colour by `kind`, so `button({}, { color: "ink" })` logs:
+`color: "ink"` is one value for the whole part, so it also takes the place of the values that the part has under other conditions. In development the helper says so, once for each part, property and set of values it replaces. The button above changes its colour by `kind`, so `button({}, { color: "ink" })` logs:
 
 ```txt
-[refract] button.root: this color replaces the part's own; button changes color by kind; to recolour it, use kind or add a value
+[refract] button.root: color "ink" now shows for every kind; to use it again, add a value to kind in the theme
 ```
 
-It names what the class beats where both hold, and what to write instead:
+`button({ kind: "soft" }, { color: "ink" })` names the kind, so it is meant and logs nothing. Another condition is named with what keeps it:
+
+```txt
+[refract] button.root: backgroundColor "surface" also replaces the part's own at data-state=open; to keep it, write backgroundColor: { "base": "surface", "data-state=open": ... }
+```
 
 | The part sets the property | An override with no condition |
 | --- | --- |
@@ -360,7 +364,7 @@ It names what the class beats where both hold, and what to write instead:
 | by an axis | replaces it for every value of the axis |
 | from a variable (`vars`) that any state, width or axis sets, `hover` included | replaces it: the variable is no longer read |
 
-An override under a condition replaces values the same way while its condition holds, and one under a state also those of the states in the same [band](states.md): `{ hover: "ink" }` replaces the part's `active` colour while the pointer is over it. To keep a value, state its condition too: `{ base: "ink", hover: "brand-600" }`. A part that has one value for the property loses nothing, so padding, size, radius and type are quiet in most parts. The list is in the [manifest](../adapters/every-build.md#rule-manifest-styles) too, as `overridden`.
+An override under a condition replaces the part's values while its condition holds, and logs nothing. A part that has one value for the property loses nothing, so padding, size, radius and type are quiet in most parts. The message is about the part you call: for an [instance part](components.md#make-a-part-out-of-another-component) it does not look at the component that the part sits on. Helpers from `createHelpers` do not give it, since the manifest does not hold what a part loses.
 
 ### Where a class sits in the cascade
 

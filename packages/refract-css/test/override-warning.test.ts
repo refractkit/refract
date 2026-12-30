@@ -1,12 +1,11 @@
 // What an override of a part takes from the part's own rules, and the development warning that says so. Every claim is checked on the printed sheet with the cascade resolver (`cascade.ts`).
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { build } from "@refractkit/core/build";
 import { local, ref } from "@refractkit/core";
-import { validateSchema as validate } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
 import { parseSheets, resolve } from "./cascade.ts";
 import type { El, Sheet } from "./cascade.ts";
@@ -56,11 +55,11 @@ const valueOf = (m: Made, result: R, property: string, is: string[] = [], media:
   const el: El = { classes: (className as string).split(" ").map((c) => c.replace(/[^\w-]/g, "_")), attrs: { ...attrs, ...on } };
   return resolve(m.sheet, [{ attrs: {} }, ...around, el], { media: ["(hover: hover)", ...media] }).get(`--p-${property}`);
 };
-/** The warnings of one call, from the module and from the manifest's data: the same ones. */
+/** The warnings of one call of the module's helper. The helper from the manifest's data does not know what a part varies, and says nothing of it. */
 const said = (m: Made, call: (helper: Helper) => unknown): string[] => {
   spy();
   const [a, b] = m.helpers.map((h) => (call(h), warnings.splice(0)));
-  expect(b).toEqual(a);
+  expect(b).toEqual(a!.filter((x) => x.includes("takes no")));
   return a!;
 };
 
@@ -77,58 +76,69 @@ const bg = (c: string): R => ({ background: ref(`colors.${c}`) });
 /** A colour token as the sheet has it. */
 const colour = (m: Made, name: string): string | undefined => resolve(m.sheet, [{ attrs: {} }], { media: [] }).get(`--df-color-${name}`);
 
+const open = (css_: R): R => ({ if: { data: { state: "open" } }, css: css_ });
+
 describe("what an override takes from the part, one case each", () => {
-  it("1. a state of the base band is lost, and named; hover is later, survives, and is not", async () => {
-    const m = await made(button({ css: bg("brand"), when: [{ if: { data: { state: "open" } }, css: bg("soft") }, { if: { state: "hover" }, css: bg("deep") }] }));
-    expect(said(m, (b) => b({}, { backgroundColor: "surface" }))).toEqual(['button.root: this backgroundColor replaces the part\'s own for data-state=open too; write backgroundColor: { "base": "surface", "data-state=open": ... }']);
+  it("a state of the base band is lost, and named; hover is later, survives, and is not", async () => {
+    const m = await made(button({ css: bg("brand"), when: [open(bg("soft")), { if: { state: "hover" }, css: bg("deep") }] }));
+    expect(said(m, (b) => b({}, { backgroundColor: "surface" }))).toEqual(['button.root: backgroundColor "surface" also replaces the part\'s own at data-state=open; to keep it, write backgroundColor: { "base": "surface", "data-state=open": ... }']);
     const [b] = m.helpers;
     expect(valueOf(m, b(), "background", ["data-state=open"])).toBe(colour(m, "soft"));
     const over = b({}, { backgroundColor: "surface" });
     expect(valueOf(m, over, "background", ["data-state=open"])).toBe(colour(m, "surface"));
     expect(valueOf(m, over, "background", ["hover"])).toBe(colour(m, "deep"));
   });
-  it("1. stated by the override, nothing is lost and nothing is said", async () => {
-    const m = await made(button({ css: bg("brand"), when: [{ if: { data: { state: "open" } }, css: bg("soft") }] }));
-    expect(said(m, (b) => b({}, { backgroundColor: { base: "surface", "data-state=open": "ink" } }))).toEqual([]);
+  it("the base of a map warns too, and the advice keeps what the map has", async () => {
+    const m = await made(button({ css: bg("brand"), when: [open(bg("soft"))] }));
+    expect(said(m, (b) => b({}, { backgroundColor: { base: "surface", hover: "ink" } }))).toEqual(['button.root: backgroundColor "surface" also replaces the part\'s own at data-state=open; to keep it, write backgroundColor: { "base": "surface", "hover": "ink", "data-state=open": ... }']);
   });
-  it("1. a hover override also beats active, in the same band; pressed is later and survives", async () => {
-    const m = await made(button({ css: bg("brand"), when: [{ if: { state: "active" }, css: bg("soft") }, { if: { state: "pressed" }, css: bg("deep") }] }));
-    expect(said(m, (b) => b({}, { backgroundColor: { hover: "surface" } }))).toEqual(["button.root: this backgroundColor replaces the part's own for active too; the theme has no backgroundColor class for active: list it in utilities, or change button in the theme"]);
-    const over = m.helpers[0]({}, { backgroundColor: { hover: "surface" } });
-    expect(valueOf(m, over, "background", ["active"])).toBe(colour(m, "soft"));
-    expect(valueOf(m, over, "background", ["hover", "active"])).toBe(colour(m, "surface"));
-    expect(valueOf(m, over, "background", ["hover", "aria-pressed=true"])).toBe(colour(m, "deep"));
-  });
-  it("1. a shorthand against a longhand: padding takes paddingInline's value", async () => {
-    const m = await made(button({ css: { padding: 8, paddingInline: 12 }, when: [{ if: { data: { state: "open" } }, css: { paddingInline: 20 } }] }));
-    expect(said(m, (b) => b({}, { padding: "lg" }))).toEqual(["button.root: this padding replaces the part's own for data-state=open too; the theme has no padding class for data-state=open: list it in utilities, or change button in the theme"]);
+  it("a shorthand against a longhand: padding takes paddingInline's value; with no class for the condition the theme is the place", async () => {
+    const m = await made(button({ css: { padding: 8, paddingInline: 12 }, when: [open({ paddingInline: 20 })] }));
+    expect(said(m, (b) => b({}, { padding: "lg" }))).toEqual(['button.root: padding "lg" also replaces the part\'s own at data-state=open; change it in the theme instead']);
     expect(said(m, (b) => b({}, { marginInline: "lg", paddingBlock: "lg" }))).toEqual([]);
   });
-  it("2. a variable that hover sets: the hover is lost to a base override", async () => {
+  it("a variable that hover sets: the hover is lost", async () => {
     const m = await made(button({ vars: { bg: ref("colors.brand") }, css: { background: local("bg") }, when: [{ if: { state: "hover" }, vars: { bg: ref("colors.deep") } }] }));
-    expect(said(m, (b) => b({}, { backgroundColor: "surface" }))).toEqual(['button.root: this backgroundColor replaces the part\'s own for hover (set through --df-button-bg) too; write backgroundColor: { "base": "surface", "hover": ... }']);
+    expect(said(m, (b) => b({}, { backgroundColor: "surface" }))).toEqual(['button.root: backgroundColor "surface" also replaces the part\'s own at hover (it comes through --df-button-bg); to keep it, write backgroundColor: { "base": "surface", "hover": ... }']);
     expect(valueOf(m, m.helpers[0](), "background", ["hover"])).toBe(colour(m, "deep"));
     expect(valueOf(m, m.helpers[0]({}, { backgroundColor: "surface" }), "background", ["hover"])).toBe(colour(m, "surface"));
   });
-  it("3. a value by width is lost at that width", async () => {
+  it("a value by width is lost at that width", async () => {
     const m = await made(button({ css: { padding: ref("layout.spacing.sm") }, when: [{ if: { at: "md" }, css: { padding: ref("layout.spacing.md") } }, { if: { at: "lg" }, css: { padding: 40 } }] }));
-    expect(said(m, (b) => b({}, { padding: "lg" }))).toEqual(['button.root: this padding replaces the part\'s own for md, lg too; write padding: { "base": "lg", "md": ... }; the theme has no padding class for lg: list it in utilities, or change button in the theme']);
+    expect(said(m, (b) => b({}, { padding: "lg" }))).toEqual(['button.root: padding "lg" also replaces the part\'s own at md, lg; to keep it, write padding: { "base": "lg", "md": ... }; for lg, change it in the theme instead']);
     expect(valueOf(m, m.helpers[0](), "padding", [], [MD])).not.toBe(valueOf(m, m.helpers[0](), "padding"));
     expect(valueOf(m, m.helpers[0]({}, { padding: "lg" }), "padding", [], [MD, LG])).toBe(valueOf(m, m.helpers[0]({}, { padding: "lg" }), "padding"));
   });
-  it("4. an axis: a pointer to it", async () => {
+  it("a variable set from lg up is not lost where the part's own value from md up hides it", async () => {
+    const m = await made(button({ vars: { pad: "4px" }, css: { padding: local("pad") }, when: [{ if: { at: "lg" }, vars: { pad: "6px" } }, { if: { at: "md" }, css: { padding: 20 } }] }));
+    expect(said(m, (b) => b({}, { padding: "lg" }))).toEqual(['button.root: padding "lg" also replaces the part\'s own at md; to keep it, write padding: { "base": "lg", "md": ... }']);
+    expect(valueOf(m, m.helpers[0](), "padding", [], [MD, LG])).toBe(valueOf(m, m.helpers[0](), "padding", [], [MD]));
+  });
+  it("a mode is named by its value", async () => {
+    const m = await made(button({ css: bg("brand"), when: [{ if: { mode: { theme: "dark" } }, css: bg("deep") }] }, { colors: { ...BASE["colors"], night: ["#fafafa", "#101010"] } }));
+    expect(said(m, (b) => b({}, { backgroundColor: "surface" }))).toEqual(['button.root: backgroundColor "surface" also replaces the part\'s own at dark; change it in the theme instead']);
+  });
+  it("an axis: the value shows for all of it, unless the call passes the axis", async () => {
     const m = await made(button({ css: { padding: 4, ...bg("brand") }, axes: { kind: { solid: {}, soft: { css: bg("soft") } }, size: { sm: {}, lg: { css: { padding: 12 } } } } }));
-    expect(said(m, (b) => b({}, { backgroundColor: "surface" }))).toEqual(["button.root: this backgroundColor replaces the part's own; button changes backgroundColor by kind; to recolour it, use kind or add a value"]);
-    expect(said(m, (b) => b({}, { padding: "lg" }))).toEqual(["button.root: this padding replaces the part's own; button changes padding by size; to change it, use size or add a value"]);
+    expect(said(m, (b) => b({ kind: "soft" }, { backgroundColor: "ink" }))).toEqual([]);
+    expect(said(m, (b) => b({ size: "lg" }, { backgroundColor: "surface" }))).toEqual(['button.root: backgroundColor "surface" now shows for every kind; to use it again, add a value to kind in the theme']);
+    expect(said(m, (b) => b({}, { padding: "lg" }))).toEqual(['button.root: padding "lg" now shows for every size; to use it again, add a value to size in the theme']);
     expect(valueOf(m, m.helpers[0]({ kind: "soft" }), "background")).toBe(colour(m, "soft"));
     expect(valueOf(m, m.helpers[0]({ kind: "soft" }, { backgroundColor: "surface" }), "background")).toBe(colour(m, "surface"));
+  });
+  it("a state and an axis: the state is told whether or not the axis is passed", async () => {
+    const theme = button({ css: bg("brand"), axes: { kind: { solid: {}, soft: { css: bg("soft") } } }, when: [open(bg("deep"))] });
+    const state = 'button.root: backgroundColor "surface" also replaces the part\'s own at data-state=open; to keep it, write backgroundColor: { "base": "surface", "data-state=open": ... }';
+    const m = await made(theme);
+    expect(said(m, (b) => b({ kind: "soft" }, { backgroundColor: "surface" }))).toEqual([state]);
+    expect(said(m, (b) => b({}, { backgroundColor: "surface" }))).toEqual([`${state}; it now shows for every kind; to use it again, add a value to kind in the theme`]);
   });
 });
 
 describe("the other ways a part varies a property", () => {
   it("a variable that another part sets under a state, and by an axis", async () => {
     const m = await made(button({ axes: { kind: { $part: "root", solid: {}, soft: { vars: { ink: ref("colors.soft") } } } }, parts: { root: { vars: { ink: ref("colors.brand") }, when: [{ if: { state: "hover" }, vars: { ink: ref("colors.deep") } }] }, icon: { css: { color: local("ink") } } } }));
-    expect(said(m, (b) => b.icon({}, { color: "surface" }))).toEqual(["button.icon: this color replaces the part's own for within(root/hover) (set through --df-button-ink) too; the theme has no color class for within(root/hover): list it in utilities, or change button in the theme; button changes color by kind; to recolour it, use kind or add a value"]);
+    expect(said(m, (b) => b.icon({}, { color: "surface" }))).toEqual(['button.icon: color "surface" also replaces the part\'s own at hover on root (it comes through --df-button-ink); change it in the theme instead; it now shows for every kind; to use it again, add a value to kind in the theme']);
     const [b] = m.helpers;
     const root = (is: R = {}): El => ({ classes: ["df-button"], attrs: is as Record<string, string> });
     for (const is of [{ "data-is-hover": "" }, { "data-df-button-kind": "soft" }]) {
@@ -138,14 +148,15 @@ describe("the other ways a part varies a property", () => {
   });
   it("an axis that fixes a mode the token varies by", async () => {
     const m = await made(button({ css: bg("tone"), axes: { kind: { solid: {}, danger: { sets: { tone: "danger" } } } } }, { modes: { tone: ["accent", "danger"] }, colors: { ...BASE["colors"], tone: { base: "#6d28d9", modes: { tone: { danger: "#b91c1c" } } } } }));
-    expect(said(m, (b) => b({}, { backgroundColor: "surface" }))).toEqual(["button.root: this backgroundColor replaces the part's own; button changes backgroundColor by kind; to recolour it, use kind or add a value"]);
+    expect(said(m, (b) => b({}, { backgroundColor: "surface" }))).toEqual(['button.root: backgroundColor "surface" now shows for every kind; to use it again, add a value to kind in the theme']);
     const [b] = m.helpers;
     expect(valueOf(m, b({ kind: "danger" }), "background")).not.toBe(valueOf(m, b(), "background"));
     expect(valueOf(m, b({ kind: "danger" }, { backgroundColor: "surface" }), "background")).toBe(colour(m, "surface"));
   });
   it("a responsive axis is the axis, with no width of its own; a pseudo-element is another box", async () => {
-    const m = await made(button({ axes: { size: { $responsive: ["md"], sm: {}, lg: { css: { padding: 12 } } } }, css: { padding: 4 }, pseudo: { before: { css: { content: '""', color: ref("colors.ink") }, when: [{ if: { state: "hover" }, css: { color: ref("colors.deep") } }] } } }));
-    expect(said(m, (b) => b({ size: { base: "sm", md: "lg" } }, { padding: "lg", color: "surface" }))).toEqual(["button.root: this padding replaces the part's own; button changes padding by size; to change it, use size or add a value"]);
+    const m = await made(button({ axes: { size: { $responsive: ["md"], sm: {}, lg: { css: { padding: 12 } } } }, css: { padding: 4 }, pseudo: { before: { css: { content: '""', color: ref("colors.ink") }, when: [open({ color: ref("colors.deep") })] } } }));
+    expect(said(m, (b) => b({}, { padding: "lg", color: "surface" }))).toEqual(['button.root: padding "lg" now shows for every size; to use it again, add a value to size in the theme']);
+    expect(said(m, (b) => b({ size: { base: "sm", md: "lg" } }, { padding: "md" }))).toEqual([]);
   });
 });
 
@@ -162,21 +173,33 @@ describe("what stays quiet", () => {
     expect(valueOf(m, over, "background", ["hover"])).toBe(colour(m, "deep"));
     expect(valueOf(m, over, "background", ["disabled"])).toBe(colour(m, "soft"));
   });
-  it("a disabled override: the part's hover is not printed for a disabled button, so nothing is lost", async () => {
-    const m = await made(quiet);
-    expect(said(m, (b) => b({}, { backgroundColor: { disabled: "surface" } }))).toEqual([]);
-    expect(valueOf(m, m.helpers[0](), "background", ["disabled", "hover"])).toBe(colour(m, "soft"));
+  it("an override under a condition, whatever it replaces", async () => {
+    const m = await made(button({ css: bg("brand"), when: [{ if: { state: "active" }, css: bg("soft") }, open(bg("deep"))] }));
+    expect(said(m, (b) => b({}, { backgroundColor: { hover: "surface" } }))).toEqual([]);
+    expect(valueOf(m, m.helpers[0]({}, { backgroundColor: { hover: "surface" } }), "background", ["hover", "active"])).toBe(colour(m, "surface"));
+  });
+  it("a condition the call states: in the same map, or through the properties that cover the loss together", async () => {
+    const m = await made(button({ css: { ...bg("brand"), padding: 8 }, when: [open(bg("soft")), { if: { at: "md" }, css: { paddingInline: 20 } }] }));
+    expect(said(m, (b) => b({}, { backgroundColor: { base: "surface", "data-state=open": "ink" } }))).toEqual([]);
+    expect(said(m, (b) => b({}, { padding: "lg", paddingInline: { md: "sm" } }))).toEqual([]);
+    expect(said(m, (b) => b({}, { padding: "lg", paddingLeft: { md: "sm" }, paddingRight: { md: "sm" } }))).toEqual([]);
+    // one side of two, another condition, another property, a value with no class: not covered
+    for (const o of [{ paddingLeft: { md: "sm" } }, { paddingInline: "sm" }, { paddingBlock: { md: "sm" } }, { paddingInline: { md: "nope" } }]) {
+      const fresh = await made(button({ css: { padding: 8 }, when: [{ if: { at: "md" }, css: { paddingInline: 20 } }] }));
+      expect(said(fresh, (b) => b({}, { padding: "lg", ...o }))[0], JSON.stringify(o)).toContain('padding "lg" also replaces the part\'s own at md');
+    }
   });
   it("an override with no class, a className, an instance, and no override", async () => {
     const m = await made(button({ css: bg("brand"), axes: { kind: { solid: {}, soft: { css: bg("soft") } } } }));
-    expect(said(m, (b) => b({ kind: "soft", className: "x" }, { instance: "y" }))).toEqual([]);
+    expect(said(m, (b) => b({ className: "x" }, { instance: "y" }))).toEqual([]);
     expect(said(m, (b) => b({}, { backgroundColor: "nope" }))).toEqual([expect.stringContaining('backgroundColor takes no "nope"')]);
     expect(said(m, (b) => b())).toEqual([]);
   });
-  it("once per part and property", async () => {
-    const m = await made(button({ css: { ...bg("brand"), padding: 4 }, axes: { kind: { solid: {}, soft: { css: { ...bg("soft"), padding: 8 } } } } }));
-    expect(said(m, (b) => (b({}, { backgroundColor: "surface" }), b({ kind: "soft" }, { backgroundColor: "ink", padding: "lg" })))).toHaveLength(2);
-    expect(said(m, (b) => b({}, { backgroundColor: "surface" }))).toEqual([]);
+  it("once per part, property and what is lost: a later call that loses something else is told", async () => {
+    const m = await made(button({ css: bg("brand"), axes: { kind: { solid: {}, soft: { css: bg("soft") } } }, when: [open(bg("deep")), { if: { data: { state: "busy" } }, css: bg("ink") }] }));
+    expect(said(m, (b) => (b({ kind: "soft" }, { backgroundColor: "surface" }), b({ kind: "solid" }, { backgroundColor: "ink" })))).toHaveLength(1);
+    expect(said(m, (b) => b({}, { backgroundColor: "surface" }))).toEqual([expect.stringContaining("for every kind")]);
+    expect(said(m, (b) => b({ kind: "soft" }, { backgroundColor: { base: "surface", "data-state=open": "ink" } }))).toEqual([expect.stringContaining("own at data-state=busy; change it")]);
   });
   it("in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
@@ -184,15 +207,32 @@ describe("what stays quiet", () => {
     expect(said(m, (b) => b({}, { backgroundColor: "surface" }))).toEqual([]);
     expect(m.helpers[0].root.varies).toEqual({});
   });
-  it("a production bundle holds neither the warning nor its data", async () => {
+  it("a production bundle of a one-button app is byte for byte the one without the warning", async () => {
     const { rollup } = await import("rollup");
     const terser = (await import("@rollup/plugin-terser")).default as unknown as () => import("rollup").Plugin;
     const m = await made(button({ css: bg("brand"), axes: { kind: { solid: {}, soft: { css: bg("soft") } } } }));
-    for (const file of ["components/button.js", "_runtime.js"]) {
-      const bundle = await rollup({ input: "\0entry", plugins: [{ name: "entry", resolveId: (id: string) => (id === "\0entry" ? id : null), load: (id: string) => (id === "\0entry" ? `export { ${file === "_runtime.js" ? "createHelpers" : "default"} } from ${JSON.stringify(join(m.dir, file))};` : null) }, { name: "define", transform: (code: string) => code.replaceAll("process.env.NODE_ENV", '"production"') }, terser()] });
-      const { code } = (await bundle.generate({ format: "es" })).output[0];
-      for (const text of ["replaces", "recolour", ".loses", "overridden", "said"]) expect(code, `${file}: ${text}`).not.toContain(text);
-    }
+    /** The code as it is with the warning taken out: its function, its call, what the call hands over and the module that fills its list. */
+    const without = (code: string): string => {
+      const out = code
+        .replace(/export const varied =[^\n]*\n/, "")
+        .replace(", varied }", " }")
+        .replace("return varied.set(\"button\", {", "return {")
+        .replace("}).get(\"button\");", "};")
+        .replace(/const said = [^]*?\n};\n/, "")
+        .replace(/\n[^\n]*warnLost\(who[^\n]*/, "")
+        .replace("overrideClasses([component, part, props], ", "overrideClasses(`${component}.${part}`, ")
+        .replaceAll("${who[0]}.${who[1]}", "${who}");
+      expect(out).not.toMatch(/warnLost|said\.|who\[|varied\./);
+      return out;
+    };
+    const bundled = async (change: (code: string) => string): Promise<string> => {
+      const app = `import button from ${JSON.stringify(join(m.dir, "components/button.js"))}; console.log(button({ kind: "soft" }, { backgroundColor: "surface" }));`;
+      const bundle = await rollup({ input: "\0entry", plugins: [{ name: "entry", resolveId: (id: string) => (id === "\0entry" ? id : null), load: (path: string) => (path === "\0entry" ? app : null) }, { name: "define", transform: (code: string) => change(code).replaceAll("process.env.NODE_ENV", '"production"') }, terser()] });
+      return (await bundle.generate({ format: "es" })).output[0].code;
+    };
+    const code = await bundled((x) => x);
+    expect(code).toBe(await bundled(without));
+    for (const text of ["replaces", "now shows", ".loses", "said"]) expect(code, text).not.toContain(text);
   });
 });
 
@@ -244,12 +284,11 @@ describe("the list is the cascade's", () => {
   it.each([
     ["states, widths, an axis, variables", THEME, ["hover", "focus-visible", "active", "disabled", "pressed", "data-state=open", "md", "lg", "kind"]],
     ["a list of states, a mode, a container, a variable through a variable", SECOND, ["hover", "focus-visible", "first", "dark", "@card/md", "kind"]],
-  ])("%s: for each override condition a value is listed when some element has it without the override and loses it with it, and only then", async (_, theme, on) => {
+  ])("%s: for an override with no condition a value is listed when some element has it without the override and loses it with it, and only then", async (_, theme, on) => {
     const m = await made(theme);
     const [b] = m.helpers;
     spy();
     const surface = colour(m, "surface");
-    const props = m.manifest["components"]["button"]["parts"]["root"]["styles"]["properties"] as R;
     const at = (o: R, set: string[], property: string): string | undefined => {
       const f = set.map((x) => FACTORS[x] as string);
       return valueOf(m, b({}, o), property, f.filter((x) => !x.endsWith(")")), f.filter((x) => x.endsWith(")")));
@@ -258,37 +297,30 @@ describe("the list is the cascade's", () => {
     const all = Array.from({ length: 2 ** on.length }, (_, i) => on.filter((_, j) => (i >> j) & 1)).filter((s) => !s.includes("lg") || s.includes("md"));
     for (const [css_, property] of [["background", "backgroundColor"], ["border-color", "borderColor"], ["color", "color"]] as const) {
       const none = new Map(all.map((s) => [s.join(), at({}, s, css_)]));
-      const listed = (props[css_]["overridden"]?.["loses"] ?? []) as R[];
-      for (const when of ["base", ...on.filter((x) => x !== "kind")]) {
-        const real = on.filter((x) => {
-          if (x === when) return false;
-          return all.some((s) => {
-            const less = s.filter((y) => y !== x);
-            if (!s.includes(x) || (when !== "base" && !less.includes(when)) || !none.has(less.join()) || none.get(s.join()) === none.get(less.join())) return false;
-            const o = { [property]: { [when]: "surface" } };
-            return at(o, s, css_) === surface && at(o, less, css_) === surface;
-          });
-        });
-        expect(listed.filter((x) => x["under"].includes(when)).map((x) => x["condition"] ?? x["axis"]).sort(), `${property} under ${when}`).toEqual(real.sort());
-      }
+      const real = on.filter((x) =>
+        all.some((s) => {
+          const less = s.filter((y) => y !== x);
+          if (!s.includes(x) || !none.has(less.join()) || none.get(s.join()) === none.get(less.join())) return false;
+          const o = { [property]: "surface" };
+          return at(o, s, css_) === surface && at(o, less, css_) === surface;
+        }),
+      );
+      const listed = (b.root.varies[css_]["loses"] ?? []) as R[];
+      expect(listed.map((x) => x["condition"] ?? x["axis"]).sort(), property).toEqual(real.sort());
     }
   }, 120_000);
 });
 
-describe("the manifest", () => {
-  it("holds what the module does, and fits its schema; a theme without utilities has neither", async () => {
+describe("where the list is", () => {
+  it("in the module, by name; the manifest has none of it, and a theme without utilities keeps its plain lists", async () => {
     const theme = button({ css: bg("brand"), axes: { kind: { solid: {}, soft: { css: bg("soft") } } }, when: [{ if: { state: "hover" }, css: bg("deep") }, { if: { at: "md" }, css: bg("ink") }] });
     const m = await made(theme);
-    // under hover the part's own hover shows, not the axis or the width
-    const lost = { by: ["backgroundColor"], loses: [{ condition: "md", under: ["base", "data-state=open"] }, { axis: "kind", under: ["base", "md", "data-state=open"] }] };
-    expect(m.helpers[0].root.varies["background"]).toEqual(["hover", "kind", lost]);
-    expect(m.manifest["components"]["button"]["parts"]["root"]["styles"]["properties"]["background"]["overridden"]).toEqual(lost);
-    const schema = JSON.parse(readFileSync(new URL("../../refract/schema/manifest.v1.schema.json", import.meta.url), "utf8")) as R;
-    expect(validate(schema, m.manifest)).toEqual([]);
+    expect(m.helpers[0].root.varies).toEqual({ background: { on: ["hover", "kind"], to: { backgroundColor: ["backgroundColor"] }, loses: [{ condition: "md" }, { axis: "kind" }] } });
+    expect(m.files["_runtime.d.ts"]).toContain("readonly varies: Readonly<Record<string, Varies>>;");
     const { utilities: _u, ...bare } = theme;
     void _u;
     const none = await made(bare);
     expect(none.helpers[0].root.varies).toEqual({ background: ["hover", "kind"] });
-    expect(JSON.stringify(none.manifest)).not.toContain('"overridden"');
+    expect(m.manifest["components"]).toEqual(none.manifest["components"]);
   });
 });

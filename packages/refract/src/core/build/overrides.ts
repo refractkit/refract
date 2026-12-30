@@ -5,14 +5,15 @@ import type { CatalogueData, CatalogueDataEntry } from "../catalogue-data.js";
 import { camel } from "../names/index.js";
 import { kebab } from "../names/kebab.js";
 import { conditionPrefix, prefixNamespace } from "../names/prefixes.js";
+import type { UtilityConditions } from "../names/prefixes.js";
 import type { UtilityNameEntry } from "../names/utility.js";
 import { cutCondition } from "../model/components.js";
 import { conditionKey, conditionText } from "../model/condition.js";
-import { overlapsHorizontal } from "../model/longhands.js";
+import { descendants, isLeaf, twinsOf } from "../model/longhands.js";
 import { keyTuple } from "../model/order.js";
 import { canBothMatch } from "../model/overlap.js";
 import { bare } from "../model/paint.js";
-import { holds, placeOf, POINTER, textOptions } from "../model/places.js";
+import { placeOf, textOptions } from "../model/places.js";
 import type { Condition, Context, Within } from "../model/types.js";
 import { familiesOf, prefixesOf } from "../model/utilities.js";
 
@@ -53,8 +54,7 @@ function headOf(entry: CatalogueDataEntry): { head: string; domain?: string } {
 }
 
 /** The override table of each family with a class an override reaches, and the values that would name two classes. `names`: the classes, `values`: each token's value text. */
-export function overridesOf(utilities: unknown, names: readonly UtilityNameEntry[], catalogue: CatalogueData, context: Context, tokens: ReadonlyMap<string, string>): { families: Record<string, OverrideFamily>; clashes: OverrideClash[]; conditions: Map<string, Condition> } {
-  const all = new Map<string, Condition>([["base", {}]]);
+export function overridesOf(utilities: unknown, names: readonly UtilityNameEntry[], catalogue: CatalogueData, context: Context, tokens: ReadonlyMap<string, string>): { families: Record<string, OverrideFamily>; clashes: OverrideClash[] } {
   const families: Record<string, OverrideFamily> = {};
   const clashes: OverrideClash[] = [];
   const home: Record<string, string> = {};
@@ -64,13 +64,12 @@ export function overridesOf(utilities: unknown, names: readonly UtilityNameEntry
     /** As the class has it before the colon. `base` means none in an override, so a condition of that name says what it is (`size=base`, `at=base`, `state=base`). */
     const conditions: string[] = [];
     const based: string[] = [];
-    for (const { pre, condition } of prefixesOf(settings, context, at)) {
+    for (const { pre } of prefixesOf(settings, context, at)) {
       const prefix = conditionPrefix(pre, ns);
       if (typeof prefix !== "string" || prefix === "") continue;
       const spelled = prefix === "base" ? `${pre.mode ? kebab(Object.keys(pre.mode)[0]!) : pre.at ? "at" : "state"}=base` : prefix;
       if (spelled !== prefix) based.push(spelled);
       conditions.push(spelled);
-      all.set(spelled, condition);
     }
     const byProperty = new Map<string, Map<string, UtilityNameEntry>>();
     for (const e of names) {
@@ -108,7 +107,7 @@ export function overridesOf(utilities: unknown, names: readonly UtilityNameEntry
       else same.properties.push(property);
     }
   }
-  return { families, clashes, conditions: all };
+  return { families, clashes };
 }
 
 /** Each family's properties an override may set: the ones with a class that sets nothing else. */
@@ -119,100 +118,77 @@ export function familyProperties(catalogue: CatalogueData): Record<string, strin
   return out;
 }
 
-/** What an override replaces beside the plain value: the part's value under a condition, or by an axis (its prop). `under`: the override's conditions that replace it; `variable`: the part reads it from this variable, which the condition sets. */
+/** A value that an override with no condition replaces beside the plain one: the part's value under `condition` (as an override writes it, where one can), or by `axis` (the helper's prop). `variable`: the part reads it from this variable. */
 export interface Loss {
   readonly condition?: string;
   readonly axis?: string;
-  readonly under: string[];
   readonly variable?: string;
 }
-/** `by`: the properties an override can set that share a longhand with this one. */
-export interface Overridden {
-  readonly by: string[];
-  readonly loses: Loss[];
-}
-/** The properties the theme's overrides set, and their conditions as written. */
-export interface OverrideFacts {
-  readonly properties: readonly string[];
-  readonly conditions: ReadonlyMap<string, Condition>;
-}
-/** One place a part sets a property. `place`: its key in the cascade order; its first two numbers are its layer's, which decide against an override. */
+/** What a part varies a property by: the states and axes. In a theme with `utilities` they are `on`, beside what an override loses and `to` which override, by the sides it sets. */
+export type Varied = readonly string[] | { readonly on: readonly string[]; readonly to?: Readonly<Record<string, readonly string[]>>; readonly loses?: readonly Loss[] };
+/** One place a part sets a property or a variable. `place`: its key in the cascade order, the layer and the state band first. */
 export interface Setting {
   readonly condition: Condition;
   readonly place: readonly number[];
 }
-/** A setting that `variable` is read from. */
-export type Read = Setting & { readonly variable: string };
-const placed = (condition: Condition, context: Context): readonly number[] => keyTuple({ condition, place: placeOf(condition, context) });
-/** `a` sorts after `b`, by the first `n` numbers. */
-const after = (a: readonly number[], b: readonly number[], n = a.length): boolean => {
-  const i = a.findIndex((x, j) => x !== b[j]);
-  return i >= 0 && i < n && a[i]! > b[i]!;
-};
-/** A part's condition as it prints: one per state of an `any`, and the hover and active ones not on a disabled element where the part styles `disabled`. `mode`: the values of a mode-dependent declaration. */
-export function settingsOf(rule: Condition, disabled: boolean, context: Context, mode?: Condition["mode"]): Setting[] {
-  // a value under a mode prints in its rule, after the rule's plain one
-  const place = [...placed(rule, context), mode === undefined ? 0 : 1];
-  const c = mode === undefined ? rule : { ...rule, mode };
-  return (c.state?.any ?? [undefined]).map((one) => {
-    const all = [...(c.state?.all ?? []), ...(one === undefined ? [] : [one])];
-    const not = disabled && !all.includes("disabled") && all.some((s) => holds(s, context.vocabulary.states).some((h) => POINTER.includes(h)));
-    return { place, condition: all.length > 0 ? { ...c, state: { all, ...(not && { not: ["disabled"] }) } } : c };
-  });
+/** A setting of a variable that a value reads. */
+export type VariableSetting = Setting & { readonly variable: string };
+
+/** A rule's settings: one per state of an `any`. `mode`: a value under a mode, which prints in the rule after its plain one. */
+export function settingsOf(rule: Condition, context: Context, mode?: Condition["mode"]): Setting[] {
+  const place = [...keyTuple({ condition: rule, place: placeOf(rule, context) }), mode ? 1 : 0];
+  const c = { ...rule, ...(mode && { mode }) };
+  return c.state?.any === undefined ? [{ place, condition: c }] : c.state.any.map((s) => ({ place, condition: { ...c, state: { all: [...(c.state!.all ?? []), s] } } }));
 }
 
+/** The longhands a property sets, a logical side as the physical one it is in a left-to-right page: a theme has no direction of its own, so for a right-to-left page a warning about one side can name the other. */
+const sidesOf = (property: string): string[] => [property, ...descendants(property)].filter(isLeaf).map((l) => (/inline|block|start|end/i.test(l) && twinsOf(l, "ltr")[0]) || l);
+
 /**
- * What an override of a part's property loses. A class beats the part's rules of its own state band and the ones before it (its layer comes after theirs), so a later state survives; but a value read from a
- * variable goes with the declaration that reads it, whichever state sets the variable. What the part's own later rule hides under the override's condition was not there to lose.
- * `settings`: where the part sets the property, each with what sets the variables it reads.
+ * What an override with no condition loses of a part's property. Its class comes after the part's rules with no later state, so it replaces those under any other condition, and a hover rule survives; but a value read from a
+ * variable goes with the declaration that reads it, whichever state sets the variable. `settings`: where the part sets the property, each with what sets the variables it reads.
  */
-export function overriddenOf(property: string, settings: readonly (Setting & { readonly reads: readonly Read[] })[], owner: string, context: Context, facts: OverrideFacts): Overridden | undefined {
-  const by = facts.properties.filter((p) => overlapsHorizontal(p, camel(property)));
-  if (by.length === 0) return undefined;
+export function lossesOf(property: string, settings: readonly (Setting & { readonly reads: readonly VariableSetting[] })[], owner: string, context: Context, overrides: readonly string[]): Pick<Exclude<Varied, readonly string[]>, "to" | "loses"> | undefined {
+  const sides = sidesOf(camel(property));
+  const to = Object.fromEntries(overrides.map((o) => [o, sidesOf(o).filter((x) => sides.includes(x))] as const).filter(([, x]) => x.length > 0));
   const component = owner.slice("components.".length);
-  const and = (...cs: Condition[]): Condition | undefined =>
-    cs.reduce<Condition | undefined>((a, b) => {
-      const c = a && cutCondition(a, bare(b), context, component);
-      return typeof c === "object" && !("clash" in c) ? (c as Condition) : undefined;
-    }, {});
-  /** `b` holds wherever `a` does. */
-  const implies = (a: Condition | undefined, b: Condition): boolean => {
-    const c = a && and(a, b);
-    return c !== undefined && conditionKey(c) === conditionKey(a!);
+  const loses = new Map<string, Loss>();
+  const add = (kind: "condition" | "axis", name: string, variable?: string): void => {
+    if (!variable || !loses.has(kind + name)) loses.set(kind + name, { [kind]: name, ...(variable && { variable }) });
   };
-  const same = (a: Condition, b: Condition): boolean => implies(a, b) && implies(b, a);
-  const meet = (a: Condition, b: Condition): boolean => canBothMatch(a, b, context, component);
-  const loses = new Map<string, { condition?: string; axis?: string; under: string[]; variable?: string }>();
-  const add = (kind: "condition" | "axis", name: string, under: readonly string[], variable?: string): void => {
-    if (under.length === 0) return;
-    const was = loses.get(`${kind} ${name}`);
-    if (was === undefined) loses.set(`${kind} ${name}`, { [kind]: name, under: [...under], ...(variable !== undefined && { variable }) });
-    else {
-      for (const u of under) if (!was.under.includes(u)) was.under.push(u);
-      if (variable === undefined) delete was.variable;
-    }
-  };
-  /** The value `x` sets is lost under those conditions, but where one of its `peers` (a later rule, or another state of its own list) shows anyway. */
-  const lose = (x: Setting, peers: readonly Setting[], under: readonly [string, Condition][], variable?: string): void => {
-    const names = under.filter(([, w]) => meet(w, x.condition) && !peers.some((o) => (after(o.place, x.place) || (o !== x && o.place === x.place)) && implies(and(w, x.condition), o.condition)));
-    const { axis, within, at, ...rest } = bare(x.condition);
-    const { axis: outer, ...read } = within ?? ({} as Within);
+  const lose = (c: Condition, variable?: string): void => {
+    const { axis, within, at, ...rest } = c;
+    const { axis: outer, part: _part, depth: _depth, ...read } = within ?? ({} as Within);
     let responsive = false;
     for (const a of Object.keys({ ...axis, ...outer })) {
       const r = context.axes[owner]?.[a]?.responsive;
-      if (r !== undefined) responsive = true;
-      add("axis", camel(r?.axis ?? a), names.map(([n]) => n), variable);
+      responsive ||= r !== undefined;
+      add("axis", camel(r?.axis ?? a), variable);
     }
-    const own = { ...rest, ...(at !== undefined && !responsive && { at }), ...(Object.keys(read).some((k) => k !== "part" && k !== "depth") && { within: read }) } as Condition;
+    const own = { ...rest, ...(!responsive && at && { at }), ...(Object.values(read).some(Boolean) && { within: { ...within, axis: undefined } }) } as Condition;
     if (Object.keys(own).length === 0) return;
-    // where the override's own condition is the narrower one, this value is the one it means to replace
-    add("condition", [...facts.conditions].find(([, w]) => same(w, own))?.[0] ?? conditionText(own, textOptions(context, component)), names.filter(([, w]) => !implies(w, own)).map(([n]) => n), variable);
+    const prefix = own.within || own.has ? undefined : conditionPrefix({ ...own, state: own.state?.all } as UtilityConditions, prefixNamespace(context));
+    // `within(root/hover)` reads `hover on root`
+    add("condition", typeof prefix === "string" ? prefix : conditionText(own, textOptions(context, component)).replace(/^(?:within|has)\(([^/]+)\/(.+)\)$/, "$2 on $1"), variable);
+  };
+  /** Where both hold; undefined: nowhere, or in no one condition. */
+  const both = (a: Condition, b: Condition): Condition | undefined => {
+    const c = cutCondition(bare(a), bare(b), context, component);
+    return typeof c === "string" || "clash" in c ? undefined : c;
   };
   for (const s of settings) {
-    const under = [...facts.conditions].filter(([, w]) => !after(s.place, placed(w, context), 2) && meet(w, s.condition));
-    lose(s, settings, under);
-    for (const r of s.reads)
-      if (meet(r.condition, s.condition)) lose(r, s.reads.filter((o) => o.variable === r.variable), under.filter(([, w]) => !settings.some((o) => after(o.place, s.place) && implies(and(w, s.condition, r.condition), o.condition))), r.variable);
+    if (s.place[0] !== 0 || s.place[1] !== 0) continue;
+    lose(s.condition);
+    for (const r of s.reads) {
+      // a later rule of the part's own that holds there: the variable was not read
+      const read = both(s.condition, r.condition);
+      const hidden = read && settings.some((o) => {
+        const i = o.place.findIndex((x, j) => x !== s.place[j]);
+        const c = o.place[i]! > s.place[i]! && both(read, o.condition);
+        return c && conditionKey(c) === conditionKey(read);
+      });
+      if (!hidden && canBothMatch(s.condition, r.condition, context, component)) lose(r.condition, r.variable);
+    }
   }
-  return loses.size === 0 ? undefined : { by, loses: [...loses.values()] };
+  return loses.size === 0 || Object.keys(to).length === 0 ? undefined : { to, loses: [...loses.values()] };
 }

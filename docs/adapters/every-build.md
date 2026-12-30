@@ -120,9 +120,7 @@ component, or `null`), `stateAttributes` and, for an instance part only, `instan
 `styles` describes what the part styles: `states`, `aria` (attribute names), `data` (attribute names your scripts set,
 unprefixed) and `properties`, each CSS property it sets with the `conditions` it sets it under (`base`, or an axis value, as in `kind=soft`; a condition
 sits in a band, a fixed place in the cascade order), the `axes` it varies it
-by and the variables it `reads`. In a theme that lists `utilities`, `overridden` says what an
-[override](../theme/utilities.md#what-an-override-replaces) of the property loses: `by`, the override properties that set it, and `loses`, one entry per `condition` or `axis`
-with the override conditions it is lost `under` (`base` for none) and the `variable` the value came through. The order of `properties`, `conditions` and `reads` carries no cascade meaning: treat
+by and the variables it `reads`. The order of `properties`, `conditions` and `reads` carries no cascade meaning: treat
 them as sets.
 
 <a id="rule-manifest-axes"></a>
