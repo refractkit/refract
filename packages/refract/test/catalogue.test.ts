@@ -7,6 +7,8 @@ import { catalogueOf, defineSubsystem, mergeCatalogue, resolveOverride, token, U
 import { CORE_SUBSYSTEM } from "../src/core/registry";
 import { CSS_LIST } from "../src/core/grammar/index";
 import { ref } from "../src/index";
+import { catalogueData } from "../src/core/catalogue-data";
+import { utilityNames } from "../src/core/names/utility";
 import { unitDefaults } from "../src/core/subsystem";
 import { SUBSYSTEMS } from "../src/subsystems/index";
 import type { Subsystem } from "../src/core/index";
@@ -139,6 +141,18 @@ describe("109a. the conformance checks over the registered subsystems (Q691)", (
   it("one short listed twice for one property set, in any order", () => {
     const two = (props: string[]) => toy("b", { x: { shorts: [{ short: "g", properties: props }], domains: ["b.a"] } });
     expect(checkCatalogue([toy("a", { x2: { shorts: [{ short: "g", properties: ["p", "q"] }], domains: ["a.a"] } }), two(["q", "p"])])).toEqual(['the short "g" is listed twice for p, q: by x2 (a) and by x (b)']);
+  });
+  it("a subsystem may say since which release a name is there, on the property or on the short, or leave it out", () => {
+    const data = catalogueData([
+      toy("a", { gap: { shorts: ["g", { short: "gg", since: "0.10.0" }], domains: ["a.a"], family: "layout", since: "0.9.0" } }),
+      toy("b", { inset: { shorts: ["g", "gg"], domains: ["b.a"], family: "layout" }, top: { shorts: ["gg"], domains: ["c.a"], family: "layout", since: "0.9.0" } }),
+    ] as Subsystem[]);
+    expect(data.properties["gap"]).toMatchObject({ since: "0.9.0", shorts: [{ short: "g" }, { short: "gg", since: "0.10.0" }] });
+    expect(data.properties["gap"]!.shorts[0]).not.toHaveProperty("since");
+    const of = (tokens: string[]) => utilityNames({ layout: true }, data, tokens).names.filter((n) => /^gg?-/.test(n.value)).map((n) => `${n.value} ${n.property}`);
+    // the one that says nothing is of the first release; 0.9.0 is before 0.10.0
+    expect(of(["a.a.x", "b.a.x"])).toEqual(["g-x inset", "gg-x inset"]);
+    expect(of(["a.a.x", "c.a.x"]).sort()).toEqual(["g-x gap", "gg-x top"]);
   });
   it("two keyword classes of one name clash", () => {
     expect(checkCatalogue([toy("a", { gap: { keywords: { "x-y": "1" } } }), toy("b", sh("inset", "x", ["b.a"], { keywords: { y: "1" } }))])).toEqual(['the class "x-y" is made by both gap (a) and inset (b)']);

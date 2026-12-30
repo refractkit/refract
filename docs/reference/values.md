@@ -1047,11 +1047,11 @@ A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spaci
 | `pl-…` | `paddingLeft` | `layout.spacing` |  |
 | `ps-…` | `paddingInlineStart` | `layout.spacing` |  |
 | `pe-…` | `paddingInlineEnd` | `layout.spacing` |  |
-| `pbs-…` | `paddingBlockStart` | `layout.spacing` |  |
-| `pbe-…` | `paddingBlockEnd` | `layout.spacing` |  |
 | `gap-…` | `gap` | `layout.spacing` |  |
 | `gap-x-…` | `columnGap` | `layout.spacing` |  |
 | `gap-y-…` | `rowGap` | `layout.spacing` |  |
+| `pbs-…` | `paddingBlockStart` | `layout.spacing` |  |
+| `pbe-…` | `paddingBlockEnd` | `layout.spacing` |  |
 | `m-…` | `margin` | `layout.spacing` | a leading `-`, `auto` |
 | `mx-…` | `marginInline` | `layout.spacing` | a leading `-`, `auto` |
 | `my-…` | `marginBlock` | `layout.spacing` | a leading `-`, `auto` |

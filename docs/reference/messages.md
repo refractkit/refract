@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 314 codes: 237 of the core and 77 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 315 codes: 238 of the core and 77 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -47,7 +47,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | [name](#name-names) | Names | 10 |
 | [condition](#condition-conditions) | Conditions | 10 |
 | [cascade](#cascade-which-rule-wins) | Which rule wins | 13 |
-| [value](#value-values-and-functions) | Values and functions | 32 |
+| [value](#value-values-and-functions) | Values and functions | 33 |
 | [merge](#merge-child-themes) | Child themes | 17 |
 | [build](#build-the-build-of-a-whole-theme) | The build of a whole theme | 49 |
 | [adapter](#adapter-adapters) | Adapters | 8 |
@@ -109,7 +109,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | <a id="name.invalid"></a>`name.invalid` | error | a name has a dot or looks like a width, or prints as something a page would read as another thing | write a name of letters, digits, `-` and `_` | [anatomy](../theme/anatomy.md#names) |
 | <a id="name.clash"></a>`name.clash` | error | two names print the same CSS name (`brandHover` and `brand.hover`; two breakpoints with one width) | rename one of them | [anatomy](../theme/anatomy.md#names) |
 | <a id="name.class-twice"></a>`name.class-twice` | warning | a part prints the class of another component's part, of a component (`card` with the part `title`, and `card-title`) or of a structure | rename one of the two | [anatomy](../theme/anatomy.md#names) |
-| <a id="name.class-not-made"></a>`name.class-not-made` | warning | a utility family would make a class with a name that was there before it (a token, a keyword, a component's class): the older meaning keeps the name and the other class is not made | keep it, or rename one of the two to have both | [utilities](../theme/utilities.md) |
+| <a id="name.class-not-made"></a>`name.class-not-made` | warning | a utility family would make a class whose name a token, a keyword or a component's class already has: that one keeps the name and the other class is not made | rename one of the two to have both, or turn the message off | [utilities](../theme/utilities.md) |
 | <a id="name.hash-collision"></a>`name.hash-collision` | error | two selectors of `globals.elements` hash to the same 12 characters | change one selector by a harmless difference | [globals](../theme/globals.md) |
 | <a id="name.hash-lengthened"></a>`name.hash-lengthened` | note | a global element's mode variable takes a longer hash because another selector's hash starts the same | nothing: it is a note | [globals](../theme/globals.md) |
 | <a id="name.kebab-property"></a>`name.kebab-property` | error +fix | a `css` key is written in kebab-case (`padding-top`) | write it in camelCase (`paddingTop`); `--fix` renames it | [components](../theme/components.md#write-the-value-of-a-declaration) |
@@ -174,7 +174,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | <a id="value.shadow-pair"></a>`value.shadow-pair` | warning | a shadow written as two layers that differ only in colour (a list draws both) | write a colour pair or a `theme` table | [effects](../theme/effects.md#name-a-shadow-for-its-use-and-darken-it-in-dark) |
 | <a id="value.unprintable"></a>`value.unprintable` | error | a property reads a shadow or gradient in a place it cannot be printed (a shadow with a spread in a `filter`) | read a shadow without that field, or write the declaration by hand | [effects](../theme/effects.md) |
 | <a id="value.utility-unprintable"></a>`value.utility-unprintable` | note | a utility family has a token whose property cannot print it (a list of shadows under `filter`), so that class is not made | change the token so that property prints it (a shadow of one layer with no spread or inset), or name the properties you want in the family's `include.properties` | [utilities](../theme/utilities.md) |
-| <a id="value.utility-keep-unknown"></a>`value.utility-keep-unknown` | warning | a name in `utilities.keep` is no class the theme can make: a typo, a family or a prefix the list does not have, or prefixes in another order | write the class the message suggests, or remove the name | [utilities](../theme/utilities.md) |
+| <a id="value.utility-keep-unknown"></a>`value.utility-keep-unknown` | warning | a name in `utilities.keep` is no class the theme can make (or one in `include.properties` no property): a typo, a family or a prefix the list does not have, or prefixes in another order | write the class the message suggests, or remove the name | [utilities](../theme/utilities.md) |
 | <a id="value.utility-class-unknown"></a>`value.utility-class-unknown` | warning | a class in a file of your app starts as a utility class of the theme does and is none: a typo, prefixes in another order, a value or a prefix the family does not list, or a name built from parts. With no theme prefix only a typo of a token's name; `--strict` does not make it an error | write the class the message suggests, add what it names to `utilities`, or write the name whole or list it in `utilities.keep` | [utilities](../theme/utilities.md) |
 | <a id="value.animation-default-missing"></a>`value.animation-default-missing` | error | an animation names no `duration` and `animation.duration` has no `base` | write a `duration` on the animation or a `base` on the group | [animation](../theme/animation.md#write-keyframes-and-an-animation) |
 | <a id="value.contrast-near-tie"></a>`value.contrast-near-tie` | note | two candidates of `contrast` read almost equally well | nothing, or choose the pick yourself | [functions](../reference/functions.md#contrast) |
@@ -184,6 +184,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | <a id="value.weight-outside-face"></a>`value.weight-outside-face` | warning | a `fontWeight` is used with a hosted family whose faces do not cover it | give the face its `weight` range, or add the file | [typography](../theme/typography.md#fonts-you-host) |
 | <a id="value.relative-src"></a>`value.relative-src` | error | a font file path has no leading slash | write a path from the root (`/fonts/inter.woff2`) or a full URL | [typography](../theme/typography.md#fonts-you-host) |
 | <a id="value.local-place"></a>`value.local-place` | error | `local()` is written outside a component's declarations (a token, a global) | write it inside a part's `css`; a token reads another token with `ref()` | [functions](../reference/functions.md#local) |
+| <a id="value.two-meanings"></a>`value.two-meanings` | warning | an `apply` word means two things in this theme (`rounded-s` is the radius token `s` on every corner, and the base radius on the start side): the message says which one is used | write the full-path word the message gives for the one you mean | [utilities](../theme/utilities.md) |
 | <a id="value.unknown-utility"></a>`value.unknown-utility` | error | an `apply` word names nothing the theme has | write a word of the list, or the token the message suggests | [values](../reference/values.md#the-apply-words) |
 
 ## merge: Child themes

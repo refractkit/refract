@@ -1,5 +1,5 @@
 // layout (ADR 0008 d1): the length scales, the aspect ratio, and core's structure settings (A0002.13).
-import { kw, rows } from "../../core/catalogue.js";
+import { kw, rows, V023 } from "../../core/catalogue.js";
 import { literalOf, ratioString, structures } from "../../core/grammar/index.js";
 import { numberOptions, subKind } from "../../core/kinds.js";
 import type { SubKindData } from "../../core/kinds.js";
@@ -28,11 +28,14 @@ const sized = (screen: string, short: string, last = "auto", extra = "") => ({
 export const layout = defineSubsystem({
   key: "layout",
   catalogue: {
-    ...rows("padding:p paddingInline:px paddingBlock:py paddingTop:pt paddingRight:pr paddingBottom:pb paddingLeft:pl paddingInlineStart:ps paddingInlineEnd:pe paddingBlockStart:pbs paddingBlockEnd:pbe gap:gap columnGap:gap-x rowGap:gap-y", { ...SP, family: "spacing" }),
-    ...rows("margin:m marginInline:mx marginBlock:my marginTop:mt marginRight:mr marginBottom:mb marginLeft:ml marginInlineStart:ms marginInlineEnd:me marginBlockStart:mbs marginBlockEnd:mbe", { ...SP, family: "spacing", keywords: AUTO, negative: true }),
-    ...rows("inset:inset insetInline:inset-x insetBlock:inset-y top:top right:right bottom:bottom left:left insetInlineStart:start insetInlineEnd:end insetBlockStart:inset-bs insetBlockEnd:inset-be", { ...SP, family: "layout", keywords: AUTO, negative: true }),
-    ...rows(scroll("Margin", "m"), { ...SP, family: "scroll", negative: true }),
-    ...rows(scroll("Padding", "p"), { ...SP, family: "scroll" }),
+    ...rows("padding:p paddingInline:px paddingBlock:py paddingTop:pt paddingRight:pr paddingBottom:pb paddingLeft:pl paddingInlineStart:ps paddingInlineEnd:pe gap:gap columnGap:gap-x rowGap:gap-y", { ...SP, family: "spacing" }),
+    ...rows("paddingBlockStart:pbs paddingBlockEnd:pbe", { ...SP, ...V023, family: "spacing" }),
+    ...rows("margin:m marginInline:mx marginBlock:my marginTop:mt marginRight:mr marginBottom:mb marginLeft:ml marginInlineStart:ms marginInlineEnd:me", { ...SP, family: "spacing", keywords: AUTO, negative: true }),
+    ...rows("marginBlockStart:mbs marginBlockEnd:mbe", { ...SP, ...V023, family: "spacing", keywords: AUTO, negative: true }),
+    ...rows("inset:inset insetInline:inset-x insetBlock:inset-y top:top right:right bottom:bottom left:left insetInlineStart:start insetInlineEnd:end", { ...SP, family: "layout", keywords: AUTO, negative: true }),
+    ...rows("insetBlockStart:inset-bs insetBlockEnd:inset-be", { ...SP, ...V023, family: "layout", keywords: AUTO, negative: true }),
+    ...rows(scroll("Margin", "m"), { ...SP, ...V023, family: "scroll", negative: true }),
+    ...rows(scroll("Padding", "p"), { ...SP, ...V023, family: "scroll" }),
     // `size` sets both axes: listed on the first property (F5)
     width: { ...sized("100vw", "w", "auto", FRACTIONS), shorts: ["w", { short: "size", properties: ["width", "height"], keywords: kw(`${BOX} auto`) }] },
     height: sized("100vh", "h"),
@@ -40,12 +43,12 @@ export const layout = defineSubsystem({
     maxWidth: sized("100vw", "max-w", "none"),
     minHeight: sized("100vh", "min-h"),
     maxHeight: sized("100vh", "max-h", "none"),
-    minInlineSize: sized("100vw", "min-inline"),
-    maxInlineSize: sized("100vw", "max-inline", "none"),
-    minBlockSize: sized("100vh", "min-block"),
-    maxBlockSize: sized("100vh", "max-block", "none"),
-    flexBasis: { kind: "length", domains: ["layout.sizes", "layout.spacing"], family: "layout", shorts: ["basis"], keywords: kw(`auto full=100% ${FRACTIONS}`) },
-    order: { kind: "number", family: "layout", shorts: ["order"], keywords: kw("first=-9999 last=9999"), negative: true, bare: "number", bareRange: { int: true } },
+    minInlineSize: { ...sized("100vw", "min-inline"), ...V023 },
+    maxInlineSize: { ...sized("100vw", "max-inline", "none"), ...V023 },
+    minBlockSize: { ...sized("100vh", "min-block"), ...V023 },
+    maxBlockSize: { ...sized("100vh", "max-block", "none"), ...V023 },
+    flexBasis: { ...V023, kind: "length", domains: ["layout.sizes", "layout.spacing"], family: "layout", shorts: ["basis"], keywords: kw(`auto full=100% ${FRACTIONS}`) },
+    order: { ...V023, kind: "number", family: "layout", shorts: ["order"], keywords: kw("first=-9999 last=9999"), negative: true, bare: "number", bareRange: { int: true } },
     aspectRatio: { kind: "ratio", domains: ["layout.aspectRatio"], family: "layout", shorts: ["aspect"], keywords: kw("auto square=1/1 video=16/9") },
   },
   kinds: { ratio: { literal: aspectRatio, ...subKind(RATIO) } },

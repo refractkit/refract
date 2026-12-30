@@ -3,11 +3,11 @@
 // context and the kinds' text readers are given, so core names no domain and no kind (goal 4). `expandApply` (model/apply-expand.ts) places the result.
 import type { Catalogue, MergedShort } from "./catalogue.js";
 import { kebab } from "./names/kebab.js";
-import { isLater } from "./names/later.js";
+import { nameRank } from "./names/since.js";
 import { nearest } from "./schema/nearest.js";
 import { isWidth } from "./grammar/width.js";
 import { BASE_KINDS } from "./kinds.js";
-import type { KindSpec, Subsystem } from "./subsystem.js";
+import type { CatalogueEntry, KindSpec, Subsystem } from "./subsystem.js";
 import type { CssJoin } from "./types/raw-theme.generated.js";
 import { hasOwn } from "./is-obj.js";
 
@@ -35,6 +35,8 @@ export interface ParsedUtility {
   readonly text: string;
   readonly declarations: readonly ApplyDeclaration[];
   readonly condition: ApplyCondition;
+  /** The name means another thing too: what it is read as, and a word for each. */
+  readonly two?: { readonly problem: string; readonly fix: string };
 }
 export interface ApplyProblem {
   readonly text: string;
@@ -122,11 +124,12 @@ const arbitrary = (s: string): { value: string; hint?: string } | undefined => {
 interface ShortRow {
   readonly short: MergedShort;
   readonly property: string;
-  readonly kind?: string;
+  readonly kind: string | undefined;
   /** The entry's `bare` flag: what a bare number after the short means. */
-  readonly bare?: "px" | "percent" | "number";
-  readonly bareRange?: { readonly min?: number; readonly max?: number; readonly int?: true };
-  readonly hint?: string;
+  readonly bare: CatalogueEntry["bare"];
+  readonly bareRange: CatalogueEntry["bareRange"];
+  readonly hint: string | undefined;
+  readonly since: string | undefined;
 }
 /** The index the parser reads, built once per theme. */
 export interface ApplyIndex {
@@ -153,7 +156,7 @@ export function applyIndex(env: ApplyEnv): ApplyIndex {
   const domains = new Set<string>();
   for (const e of Object.values(env.catalogue.entries)) {
     for (const s of e.shorts) {
-      shorts.push({ short: s, property: e.property, ...(e.kind !== undefined && { kind: e.kind }), ...(e.bare && { bare: e.bare }), ...(e.bareRange && { bareRange: e.bareRange }), ...(e.wordsHint && { hint: e.wordsHint }) });
+      shorts.push({ short: s, property: e.property, kind: e.kind, bare: e.bare, bareRange: e.bareRange, hint: e.wordsHint, since: s.since ?? e.since });
       if (s.domains[0] !== undefined) domains.add(s.domains[0]);
     }
     if (e.shorts.length === 0 && e.keywords !== undefined)
@@ -195,15 +198,15 @@ function fits(ix: ApplyIndex, kind: string | undefined, v: string): boolean | un
   return ws.length > 1 && ws.every((w) => ix.env.isKind!(kind, w) === true);
 }
 
-/** The declarations of one utility name (no prefixes), or the reason it reads nothing. */
-function readUtility(name: string, ix: ApplyIndex): Read {
+/** The declarations of one utility name (no prefixes), or the reason it reads nothing. A word that means two things goes to `two`, with a word for each; `dash` is the minus the word had. */
+function readUtility(name: string, ix: ApplyIndex, two: { problem: string; fix: string }[], dash = ""): Read {
   const shortOf = (n: string): ShortRow | undefined => ix.shorts.find((s) => n === s.short.short || n.startsWith(`${s.short.short}-`));
   if (name.startsWith("!")) return { problem: `${q(name)} is an important utility`, fix: "drop the !: an apply entry takes the part's layer and order like css" };
   // a negative (Q1028): the utility read, then each value negated. A token or a variable becomes the join the `tokens` helper writes by hand,
   // `calc(-1 * …)`; an arbitrary value flips each plain number's sign as text (`2px` → `-2px`, `0` stays `0`) and wraps each function word
   // (`calc(-1 * min(…))`); a keyword, bracketed or not, has no negative. Only entries the catalogue marks `negative` take one.
   if (/^-[a-z]/.test(name)) {
-    const pos = readUtility(name.slice(1), ix);
+    const pos = readUtility(name.slice(1), ix, two, "-");
     if (isProblem(pos)) return { problem: pos.problem.split(q(name.slice(1))).join(q(name)), fix: pos.fix.replace(/did you mean "([^"]+)"\?/, (_m, n: string) => `did you mean "-${n}"?`).replace(/^write its full path: /, "write its full path: -") };
     const takes = [...new Set(ix.shorts.filter((r) => ix.negative.has(r.property)).map((r) => r.short.short))].sort();
     const out: ApplyDeclaration[] = [];
@@ -225,20 +228,33 @@ function readUtility(name: string, ix: ApplyIndex): Read {
     return out;
   }
   if (/\/\d+$/.test(name)) return { problem: `${q(name)} has an opacity modifier`, fix: "write a colour token with its alpha (a colour's alpha variant), or an arbitrary value (bg-[oklch(60%_0.1_250_/_50%)])" };
-  const hits = new Map<string, { decls: readonly ApplyDeclaration[]; kind?: string; literal?: string; arbitrary?: true; far?: boolean; later?: boolean }>();
-  const clashes: { problem: string; later: boolean }[] = [];
-  const bares = new Map<string, { decls: readonly ApplyDeclaration[]; kind?: string; later: boolean }>();
+  interface Hit {
+    decls: readonly ApplyDeclaration[];
+    kind?: string | undefined;
+    literal?: string;
+    arbitrary?: true;
+    far?: boolean;
+    rank: number;
+    /** The token, and its word by the full path. */
+    token?: string;
+    word?: string;
+  }
+  const hits = new Map<string, Hit>();
+  let clash: string | undefined;
+  const bares = new Map<string, Hit>();
   const bareHit = ix.bare.get(name);
-  if (bareHit) hits.set(`bare:${name}`, { decls: bareHit });
+  if (bareHit) hits.set(`bare:${name}`, { decls: bareHit, rank: nameRank(ix.env.catalogue.entries[bareHit[0]!.property]!.since, false, true) });
   let outOfRange: { problem: string; fix: string } | undefined;
-  for (const { short, property, kind, bare, bareRange } of ix.shorts) {
+  for (const { short, property, kind, bare, bareRange, since } of ix.shorts) {
     const props = short.properties.length > 0 ? short.properties : [property];
     const key = `${short.short}:${props.join(",")}`;
     const decls = (value: ApplyValue): ApplyDeclaration[] => props.map((p) => ({ property: p, value: short.wrap === undefined ? value : around(`${short.wrap}(`, value) }));
     const domain = short.domains[0];
-    const later = isLater(property);
+    /** What a keyword, a number or a value in brackets shares. */
+    const word = { rank: nameRank(since, short.root, true), kind };
+    const read = (path: string) => ({ decls: decls({ ref: path }), token: path, rank: nameRank(since, short.root, false), word: `${short.short}-${classPath(path)}`, kind });
     if (name === short.short) {
-      if (domain !== undefined && ix.env.tokens.includes(domain)) hits.set(key, { decls: decls({ ref: domain }), later, ...(kind !== undefined && { kind }) });
+      if (domain !== undefined && ix.env.tokens.includes(domain)) hits.set(key, read(domain));
       continue;
     }
     if (!name.startsWith(`${short.short}-`)) continue;
@@ -248,22 +264,24 @@ function readUtility(name: string, ix: ApplyIndex): Read {
       if (lit.hint !== undefined && lit.hint !== kind) continue;
       // `[var(--x)]` is a variable read, any kind (the css form `{ var: "--x" }`)
       const v = /^var\((--[A-Za-z0-9_-]+)\)$/.exec(lit.value);
-      if (v) hits.set(key, { decls: decls({ var: v[1]! }), later, ...(kind !== undefined && { kind }), arbitrary: true });
-      else hits.set(key, { decls: decls(lit.value), later, ...(kind !== undefined && { kind }), literal: lit.value, arbitrary: true });
+      if (v) hits.set(key, { decls: decls({ var: v[1]! }), ...word, arbitrary: true });
+      else hits.set(key, { decls: decls(lit.value), ...word, literal: lit.value, arbitrary: true });
       continue;
     }
     // value rules (ADR 0007 decision 4): a keyword; a token in the short's one domain; any other token by its full path. A keyword and a short-domain token with one name is the error naming both, unless the token's value is the keyword's: then one class, reading the token (ADR 0007 decision 4, ADR 0008 decision 3)
     const keyword = short.keywords?.[rest];
     const own = domain === undefined ? undefined : ix.names.get(domain)?.get(rest);
-    if (keyword !== undefined && own !== undefined && ix.env.values?.get(own) !== keyword) {
-      clashes.push({ later, problem: `${q(name)} is both the keyword ${q(keyword)} and the token ${own}: write the token's full path (${short.short}-${classPath(own)}) or the keyword's value in css` });
+    const both = keyword !== undefined && own !== undefined && ix.env.values?.get(own) !== keyword;
+    if (both && word.rank === 0) {
+      clash ??= `${q(name)} is both the keyword ${q(keyword)} and the token ${own}: write the token's full path (${short.short}-${classPath(own)}) or the keyword's value in css`;
       continue;
     }
-    if (keyword !== undefined && own === undefined) hits.set(key, { decls: decls(keyword), later, ...(kind !== undefined && { kind }) });
-    else if (own !== undefined) hits.set(key, { decls: decls({ ref: own }), later, ...(kind !== undefined && { kind }) });
+    if (keyword !== undefined && (own === undefined || both)) hits.set(key, { decls: decls(keyword), ...word });
+    if (own !== undefined) hits.set(`${key} `, read(own));
+    else if (keyword !== undefined) continue;
     else if (ix.full.has(rest)) {
       const path = ix.full.get(rest)!;
-      hits.set(key, { decls: decls({ ref: path }), later, ...(kind !== undefined && { kind }), far: !short.domains.some((d) => path.startsWith(`${d}.`)) });
+      hits.set(key, { ...read(path), far: !short.domains.some((d) => path.startsWith(`${d}.`)) });
     } else if (/^-?\d*\.?\d+$/.test(rest)) {
       const n = Number(rest);
       const signed = rest.startsWith("-") && ix.negative.has(property);
@@ -284,7 +302,7 @@ function readUtility(name: string, ix: ApplyIndex): Read {
         continue;
       }
       const value = unit === "px" ? `${n}px` : unit === "percent" ? String(+(n / 100).toFixed(6)) : String(n);
-      bares.set(key, { decls: decls(value), later, ...(kind !== undefined && { kind }) });
+      bares.set(key, { decls: decls(value), ...word });
     }
   }
   // a full path on a short several properties share: the property that lists the token's domain
@@ -294,12 +312,11 @@ function readUtility(name: string, ix: ApplyIndex): Read {
     const unfit = [...hits].filter(([, h]) => fits(ix, h.kind, h.literal!) === false);
     if (unfit.length < hits.size) for (const [k] of unfit) hits.delete(k);
   }
-  // a name that was there before keeps its meaning (`border-t-strong` is the width, `decoration-2` the colour 2)
-  if ([...hits.values(), ...bares.values(), ...clashes].some((h) => !h.later)) {
-    for (const [k, h] of hits) if (h.later) hits.delete(k);
-    for (const [k, h] of bares) if (h.later) bares.delete(k);
-    clashes.splice(0, clashes.length, ...clashes.filter((c) => !c.later));
-  }
+  // of two meanings the one of the lower rank holds (`border-t-strong` is the width, `decoration-2` the colour 2)
+  const found = [...hits.values(), ...bares.values()].sort((a, b) => a.rank - b.rank);
+  const low = clash === undefined ? found[0]?.rank : 0;
+  for (const m of [hits, bares]) for (const [k, h] of m) if (h.rank > low!) m.delete(k);
+  const other = found.find((h) => h.rank > low! && h.token !== found[0]!.token);
   // a number one property reads and a token another reads is an error naming both (`colors: { 2 }` and `border-2`); a token of the number's own property was read above
   const num = [...bares.values()][0]?.decls[0];
   if (num !== undefined) {
@@ -312,10 +329,18 @@ function readUtility(name: string, ix: ApplyIndex): Read {
   }
   if (hits.size === 0) for (const [k, h] of bares) hits.set(k, h);
   if (hits.size === 0 && outOfRange !== undefined) return outOfRange;
-  if (clashes.length > 0) return { problem: clashes[0]!.problem, fix: "a keyword and a token can't share a utility name" };
+  if (clash !== undefined) return { problem: clash, fix: "a keyword and a token can't share a utility name" };
   if (hits.size === 1) {
     const h = [...hits.values()][0]!;
     if (h.literal !== undefined && fits(ix, h.kind, h.literal) === false) return { problem: `${q(h.literal)} is not a ${h.kind} value`, fix: `write a ${h.kind} (${name.slice(0, name.indexOf("-["))}-[…])` };
+    // said, since a token added later may take a word over; what brackets hold no token changes
+    if (other !== undefined && !h.arbitrary) {
+      const [a, b] = [h, other].map(({ token, word, decls }) => [
+        `${token ?? (decls[0]!.value as string)} (${decls.map((d) => kebab(d.property)).join(" and ")})`,
+        word === undefined ? `css: { ${decls.map((d) => `${d.property}: ${q(d.value as string)}`).join(", ")} }` : q(dash + word),
+      ]);
+      two.push({ problem: `is ${a![0]}, not ${b![0]}`, fix: `write ${a![1]}, or ${b![1]}` });
+    }
     return h.decls;
   }
   if (hits.size > 1) {
@@ -455,7 +480,8 @@ export function parseApply(text: string, ix: ApplyIndex): { utilities: ParsedUti
       problems.push({ text: u, ...bad, ...(both.length > 1 && { fix: `write when: [{ if: { within: { part: "root", state: { any: ${JSON.stringify(both)} } } }, apply: ${q(name)} }]` }) });
       continue;
     }
-    const read = readUtility(name, ix);
+    const two: { problem: string; fix: string }[] = [];
+    const read = readUtility(name, ix, two);
     if (isProblem(read)) {
       problems.push({ text: u, ...read });
       continue;
@@ -467,7 +493,7 @@ export function parseApply(text: string, ix: ApplyIndex): { utilities: ParsedUti
       ...(into.mode !== undefined && { mode: into.mode }),
       ...(into.env.length > 0 && { env: [...new Set(into.env)] }),
     };
-    utilities.push({ text: u, declarations: read, condition });
+    utilities.push({ text: u, declarations: read, condition, ...(two.length > 0 && { two: two[0]! }) });
   }
   return { utilities, problems };
 }

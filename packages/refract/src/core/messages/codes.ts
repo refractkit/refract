@@ -108,6 +108,7 @@ export const CODES = {
   "condition.literal-width-is-breakpoint": code("note", "condition", "literal-width-is-breakpoint"),
   "condition.literal-width-zero": code("note", "condition", "literal-width-zero"),
   "condition.range-empty": code("error", "condition", "range-empty"),
+  "value.two-meanings": code("warning", "value", "two-meanings"),
   "value.unknown-utility": code("error", "value", "unknown-utility"),
   "build.pseudo-content": code("error", "build", "pseudo-content"),
   "cascade.axis-tie": code("note", "cascade", "axis-tie"),

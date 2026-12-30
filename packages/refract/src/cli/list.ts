@@ -30,8 +30,12 @@
 //                a line a property (values, the prefixes they stand under). The path argument is the start of a class (`p-`): those classes are listed one by one, each with its declaration (a mixin's class with all of the mixin's).
 //                `--json`: `utilities: [{ family, classes: [{ name, css, used? }], used?, bytes? }]`.
 // The cli reaches core only through the public entries (import-direction C34): `./query` gives `mappedTokens` and `colourHex`. A theme whose build stopped has no model and no entry here; nothing is written.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { byStep } from "./unknown.js";
 import type { BuildResult } from "../build.js";
+import type { CatalogueData } from "../query.js";
 import { colourHex, mappedTokens, tokenCells, valueAt } from "../query.js";
 import { readableOf } from "./nearest.js";
 import type { VarKind } from "./nearest.js";
@@ -393,9 +397,17 @@ function conditionWords(c: Model["rules"][number]["condition"]): string {
 /** What a class starts with (`p-`, `bg-`, `-mt-`) and the value after it, by what it sets; a keyword class with no short is its own value. */
 function headOf(name: string, property: string): [head: string, value: string] {
   const dash = name.startsWith("-") ? 1 : 0;
-  // a side or a block start or end is part of the head (`border-bs-`), and so is what `scroll-` sets (`scroll-mt-`)
-  const short = /^(?:scroll-[mp](?:b[se]|[trblsexy])?|[a-z]+(?:-(?:b[se]|[trblsexy]))?)-/.exec(name.slice(dash));
-  return short === null ? [kebabCase(property), name] : [name.slice(0, dash + short[0].length), name.slice(dash + short[0].length)];
+  const bare = name.slice(dash);
+  const shorts = (shortsOf ??= catalogueShorts())[property] ?? [];
+  if (shorts.includes(bare)) return [kebabCase(property), name];
+  const head = shorts.find((s) => bare.startsWith(`${s}-`)) ?? /^[a-z]+(?=-)/.exec(bare)?.[0];
+  return head === undefined ? [kebabCase(property), name] : [name.slice(0, dash + head.length + 1), bare.slice(head.length + 1)];
+}
+/** The shorts of each property, the longest first (`border-t` before `border`), read off the catalogue this package publishes. */
+let shortsOf: Record<string, string[]> | undefined;
+function catalogueShorts(): Record<string, string[]> {
+  const { properties } = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "schema", "catalogue.v1.json"), "utf8")) as CatalogueData;
+  return Object.fromEntries(Object.entries(properties).map(([p, e]) => [p, e.shorts.map((s) => s.short).sort((a, b) => b.length - a.length)]));
 }
 
 interface Line {

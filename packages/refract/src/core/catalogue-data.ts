@@ -17,6 +17,8 @@ export interface CatalogueDataShort {
   readonly wrap?: string;
   /** The property owns the bare short of a short several properties share: its root token prints the short, the others' their CSS name. Absent: not the owner. */
   readonly root?: boolean;
+  /** The release this short came with, where it is not the property's. */
+  readonly since?: string;
 }
 
 /**
@@ -37,6 +39,8 @@ export interface CatalogueDataEntry {
   readonly bareRange?: { readonly min?: number; readonly max?: number; readonly int?: boolean };
   readonly list?: boolean;
   readonly implies?: Readonly<Record<string, string>>;
+  /** The release the property's names came with (`0.2.3`); absent: 0.2.0. Of two things with one name the one of the earlier release has it; of two of one later release the short's owner (`root`), then a keyword before a token. Two of 0.2.0 are an error. */
+  readonly since?: string;
 }
 
 /** The published catalogue: its version, the utility families in the grammar's order, and one entry per property, sorted by name. */
@@ -57,7 +61,7 @@ export function catalogueData(subsystems: readonly Subsystem[]): CatalogueData {
   for (const name of Object.keys(entries).sort()) {
     const e = entries[name]!;
     properties[name] = {
-      shorts: e.shorts.map((s) => ({ short: s.short, properties: [...s.properties], domains: [...s.domains], family: s.family ?? null, keywords: sorted(s.keywords), ...(s.root && { root: true }), ...(s.wrap !== undefined && { wrap: s.wrap }) })),
+      shorts: e.shorts.map((s) => ({ short: s.short, properties: [...s.properties], domains: [...s.domains], family: s.family ?? null, keywords: sorted(s.keywords), ...(s.root && { root: true }), ...(s.wrap !== undefined && { wrap: s.wrap }), ...(s.since && { since: s.since }) })),
       keywords: sorted(e.keywords),
       domains: [...(e.domains ?? [])],
       family: e.family ?? null,
@@ -67,6 +71,7 @@ export function catalogueData(subsystems: readonly Subsystem[]): CatalogueData {
       ...(e.bareRange !== undefined && { bareRange: { ...e.bareRange } }),
       ...(e.list && { list: true as const }),
       ...(e.implies !== undefined && { implies: sorted(e.implies) }),
+      ...(e.since && { since: e.since }),
     };
   }
   return { version: 1, families: [...FAMILIES], starter: [...STARTER_FAMILIES], properties };

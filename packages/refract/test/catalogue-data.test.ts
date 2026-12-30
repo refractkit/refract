@@ -20,7 +20,7 @@ if (process.env["UPDATE_CATALOGUE"]) {
 }
 const data = (): CatalogueData => JSON.parse(readFileSync(FILE, "utf8")) as CatalogueData;
 /** The optional keys of an entry, in the order the file writes them. */
-const OPTIONAL = ["negative", "bare", "bareRange", "list", "implies"];
+const OPTIONAL = ["negative", "bare", "bareRange", "list", "implies", "since"];
 const props = () => Object.entries(data().properties);
 /** A property's families: its own and its shorts'. */
 const familiesOf = (e: CatalogueData["properties"][string]): string[] => [...new Set([e.family, ...e.shorts.map((s) => s.family)].filter((f): f is string => f !== null))];
@@ -45,10 +45,18 @@ describe("schema/catalogue.v1.json", () => {
       for (const s of e.shorts) {
         const sk = Object.keys(s);
         expect(sk.slice(0, 5), `${p} ${s.short}`).toEqual(["short", "properties", "domains", "family", "keywords"]);
-        expect(sk.slice(5), `${p} ${s.short}: root, then wrap, if any`).toEqual(["root", "wrap"].filter((k) => sk.includes(k)));
+        expect(sk.slice(5), `${p} ${s.short}: root, wrap, since, if any`).toEqual(["root", "wrap", "since"].filter((k) => sk.includes(k)));
       }
       expect(keys, p).not.toContain("owner");
     }
+  });
+  it("says since which release a property has its names, for the ones that came after the first", () => {
+    const later = props().flatMap(([p, e]) => (e.since === undefined ? [] : [[p, e.since]]));
+    expect(new Set(later.map(([, v]) => v))).toEqual(new Set(["0.2.3"]));
+    const names = later.map(([p]) => p!);
+    expect(names).toHaveLength(55);
+    for (const p of ["scrollMarginTop", "marginBlockStart", "insetBlockEnd", "flexBasis", "order", "maxInlineSize", "textIndent", "textDecorationThickness", "borderStartStartRadius", "borderInlineStartWidth", "borderTopColor"]) expect(names).toContain(p);
+    for (const p of ["borderTopWidth", "textDecorationColor", "marginTop", "borderRadius", "borderColor"]) expect(names).not.toContain(p);
   });
   it("is typed by CatalogueData as imported: no cast", () => {
     const typed: CatalogueData = catalogueJson;

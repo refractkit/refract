@@ -181,7 +181,7 @@ export function cssEscape(s: string): string {
 
 /** One shared-namespace problem of a family's prefix list. */
 export interface PrefixIssue extends PrefixError {
-  readonly code: "name.clash" | "condition.one-spelling" | "name.reserved" | "name.invalid";
+  readonly code: "name.clash" | "condition.one-spelling" | "name.reserved" | "name.invalid" | "value.utility-keep-unknown";
   readonly path: string;
 }
 /**

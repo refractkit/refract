@@ -1,5 +1,5 @@
 // typography (ADR 0008 d1; slots from step 72 section 1).
-import { colourRow, kw } from "../../core/catalogue.js";
+import { colourRow, kw, V023 } from "../../core/catalogue.js";
 import { keywordString, lineHeightString, literalOf, nonEmptyString } from "../../core/grammar/index.js";
 import { numberOptions, printText, subKind } from "../../core/kinds.js";
 import type { SubKindData } from "../../core/kinds.js";
@@ -47,9 +47,9 @@ export const typography = defineSubsystem({
     fontStyle: { ...font, keywords: kw("italic not-italic=normal") },
     textDecorationLine: { ...font, keywords: kw("underline overline line-through no-underline=none") },
     whiteSpace: { ...font, keywords: kw("whitespace-normal=normal whitespace-nowrap=nowrap whitespace-pre=pre whitespace-pre-line=pre-line whitespace-pre-wrap=pre-wrap whitespace-break-spaces=break-spaces") },
-    textIndent: { ...font, kind: "length", shorts: ["indent"], domains: ["layout.spacing"], negative: true },
-    textUnderlineOffset: { ...font, kind: "length", shorts: ["underline-offset"], keywords: kw("auto"), negative: true, bare: "px" },
-    textDecorationThickness: { ...font, kind: "length", shorts: [{ short: "decoration", root: true }], keywords: kw("auto from-font"), bare: "px", bareRange: { min: 0 } },
+    textIndent: { ...font, ...V023, kind: "length", shorts: ["indent"], domains: ["layout.spacing"], negative: true },
+    textUnderlineOffset: { ...font, ...V023, kind: "length", shorts: ["underline-offset"], keywords: kw("auto"), negative: true, bare: "px" },
+    textDecorationThickness: { ...font, ...V023, kind: "length", shorts: [{ short: "decoration", root: true }], keywords: kw("auto from-font"), bare: "px", bareRange: { min: 0 } },
     textDecorationColor: { ...colourRow(["colors"]), shorts: ["decoration"] },
   },
   kinds: {

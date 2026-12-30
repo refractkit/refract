@@ -6,6 +6,9 @@ import type { CatalogueEntry, CatalogueShort, KindProblem, Subsystem } from "./s
 export const kw = (spec: string): Record<string, string> =>
   Object.fromEntries(spec.split(" ").map((w) => (w.includes("=") ? [w.slice(0, w.indexOf("=")), w.slice(w.indexOf("=") + 1).replace(/_/g, " ")] : [w, w])));
 
+/** The rows whose names came with 0.2.3. */
+export const V023 = { since: "0.2.3" } as const;
+
 /** `"padding:p margin:m,mx top"` → one entry per property, each `base` plus the shorts written after its colon (comma-separated). */
 export const rows = (spec: string, base: CatalogueEntry = {}): Record<string, CatalogueEntry> =>
   Object.fromEntries(spec.split(" ").map((w) => (w.includes(":") ? [w.slice(0, w.indexOf(":")), { ...base, shorts: w.slice(w.indexOf(":") + 1).split(",") }] : [w, base])));
@@ -24,6 +27,7 @@ export interface MergedShort {
   readonly keywords?: Readonly<Record<string, string>>;
   /** This property owns the bare short of a short several properties share. */
   readonly root?: true;
+  readonly since?: string;
 }
 /** An entry with its property and owner, its shorts whole. */
 export interface MergedEntry extends Omit<CatalogueEntry, "shorts"> {
@@ -53,7 +57,7 @@ export function mergeCatalogue(all: readonly Subsystem[]): Catalogue {
         const s: CatalogueShort = typeof x === "string" ? { short: x } : x;
         const family = s.family ?? e.family;
         const keywords = s.keywords ?? e.keywords;
-        return { short: s.short, properties: s.properties ?? [property], ...(s.wrap !== undefined && { wrap: s.wrap }), domains: s.domains ?? e.domains ?? [], ...(family !== undefined && { family }), ...(keywords && { keywords }), ...(s.root && { root: true as const }) };
+        return { short: s.short, properties: s.properties ?? [property], ...(s.wrap !== undefined && { wrap: s.wrap }), domains: s.domains ?? e.domains ?? [], ...(family !== undefined && { family }), ...(keywords && { keywords }), ...(s.root && { root: true as const }), ...(s.since && { since: s.since }) };
       });
       entries[property] = { ...e, property, owner: sub.key, shorts, ...(e.kind !== undefined && { tokenKind: kinds.get(e.kind)?.model ?? e.kind }) };
     }

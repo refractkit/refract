@@ -184,6 +184,31 @@ describe("each fix, followed", () => {
     await followed("x-bg-rare", `add "colors.rare" to utilities.colors.include.tokens`, themed({ colors: { include: { tokens: ["ink"] } } }));
     await followed("x-text-ink", `add "text" to utilities.colors.include.properties`, themed({ colors: { include: { properties: ["bg"] } } }));
   });
+  it("a property that include.properties leaves out: written as the theme file takes it, never as a short with a dash", async () => {
+    const more = { layout: { spacing: { md: 16 }, sizes: { md: 200 } }, borders: { width: { md: 2 }, radius: { md: 6 } }, effects: { blur: { md: 4 }, shadow: { md: { offsetY: 1, blur: 2, color: "transparent" } } } };
+    for (const [family, has, name, property] of [
+      ["spacing", "p", "gap-x-md", "columnGap"],
+      ["radii", "rounded", "rounded-t-md", "borderTopLeftRadius"],
+      ["borders", "border", "border-b-md", "borderBottomWidth"],
+      ["borderColors", "borderTopColor", "border-b-ink", "borderBottomColor"],
+      ["shadows", "shadow", "drop-shadow-md", "filter"],
+      ["filters", "blur", "backdrop-blur-md", "backdropFilter"],
+      ["sizing", "w", "min-w-md", "minWidth"],
+      ["layout", "top", "inset-x-md", "insetInline"],
+      ["scroll", "scrollMargin", "scroll-mt-md", "scrollMarginTop"],
+    ] as const)
+      await followed(`x-${name}`, `add "${property}" to utilities.${family}.include.properties`, themed({ [family]: { include: { properties: [has] } } }, more));
+  });
+  it("a property there that is none is a warning with the nearest ones", async () => {
+    const warned = async (family: string, name: string): Promise<string[]> => (await run({}, { theme: themed({ [family]: { include: { properties: [name] } } }) })).r.messages.filter((m) => m.level === "warning").map((m) => `${m.code} ${m.path}: ${m.problem} / ${m.fix}`);
+    const none = (family: string, name: string, fix: string): string[] => [`value.utility-keep-unknown utilities.${family}.include.properties[0]: "${name}" is no property a utility sets / ${fix}`];
+    expect(await warned("borderColors", "borderB")).toEqual(none("borderColors", "borderB", 'write "borderBottomColor"'));
+    expect(await warned("borders", "borderB")).toEqual(none("borders", "borderB", 'write "borderBottomWidth"'));
+    expect(await warned("spacing", "paddingTpo")).toEqual(none("spacing", "paddingTpo", 'write "paddingTop"'));
+    expect(await warned("radii", "borderTop")).toEqual(none("radii", "borderTop", 'write one of "borderTopLeftRadius", "borderTopRightRadius"'));
+    expect((await warned("spacing", "gridArea"))[0]).toContain('write one of "columnGap", "gap", ');
+    for (const name of ["borderBottomColor", "bg", "backgroundColor"]) expect(await warned("colors", name), name).toEqual([]);
+  });
   it("the object a fix writes for utilities: true makes the classes true does", async () => {
     const classes = async (utilities: unknown) => {
       const { dir } = await run({}, { theme: themed(utilities) });
@@ -395,6 +420,16 @@ describe("check --list=utilities, more", () => {
     const text = cli(dir, "--list=utilities", "p-sm");
     expect(text).toContain("\n    x-md:hover:p-sm  padding: var(--x-spacing-sm)  used\n");
     expect(text).toMatch(/spacing {2}\d+ classes, 2 used/);
+  });
+  it("a line a property: a side, a corner and a scroll side each have their own, with the class of the base value", () => {
+    const theme = themed({ borders: true, radii: true, scroll: true, layout: true }, { borders: { width: { base: 1, thin: 2 }, radius: { base: 4, md: 6 } } });
+    const heads = cli(project({}, { theme }), "--list=utilities").split("\n").filter((l) => l.startsWith("    ")).map((l) => l.trim().split(/ {2,}/).slice(0, 2));
+    const by = Object.fromEntries(heads);
+    expect(heads).toHaveLength(Object.keys(by).length);
+    for (const h of ["border-", "border-t-", "border-bs-", "rounded-", "rounded-s-", "rounded-ss-", "rounded-tl-", "scroll-m-", "scroll-mbs-", "inset-bs-", "basis-"]) expect(Object.keys(by), h).toContain(h);
+    expect(by["border-t-"]).toContain("thin");
+    expect(by["border-"]).toBe("dashed dotted none solid thin");
+    expect(by["rounded-"]).toBe("md full none");
   });
   it("cuts a long line and says how many are left out", () => {
     const colors = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`tone${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`, "#123456"]));

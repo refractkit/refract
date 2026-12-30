@@ -68,7 +68,7 @@ import { rawThemeOf } from "../grammar/top.js";
 import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { catalogueData } from "../catalogue-data.js";
 import { tokenValues } from "../names/css-text.js";
-import { classPath, STARTER_SET, utilityNames } from "../names/utility.js";
+import { classPath, STARTER_SET, unknownProperties, utilityNames } from "../names/utility.js";
 import { kebab } from "../names/kebab.js";
 import { prefixesOf, printableNames, stackReader, utilityRules } from "../model/utilities.js";
 import { landed, mixinRules } from "../model/mixin-classes.js";
@@ -1029,7 +1029,7 @@ const rulesStage: StageFn = (s) => {
     s.overrides = overrides.families;
     for (const c of overrides.clashes) found.push(msg("name.clash", at(c.family), c.problem, "rename the token, or leave it out of its family with exclude"));
     // the condition prefixes share one namespace (ADR 0007 decision 4, ADR 0012 decision 2)
-    for (const p of checkUtilityPrefixes(u, s.context!)) found.push(msg(p.code, p.path, p.problem, p.fix));
+    for (const p of [...unknownProperties(u, catalogue), ...checkUtilityPrefixes(u, s.context!)]) found.push(msg(p.code, p.path, p.problem, p.fix));
   }
   // one warning per preset: its states and members are not in the context's vocabulary yet, so a rule that reads one is not printed (Q949)
   if (isPlain(t["presets"]))

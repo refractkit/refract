@@ -175,6 +175,7 @@ export function expandApply(raw: Dict, ix: ApplyIndex): Expanded {
     type Slot = { decls: ApplyDeclaration[]; by: Map<string, { text: string; sets: ReadonlySet<string> }> };
     const own = new Map<Dict, Slot>();
     for (const u of parsed.utilities) {
+      if (u.two) messages.push(msg("value.two-meanings", applyPath, `${u.text} ${u.two.problem}`, u.two.fix));
       const cond = minus(u.condition, holderIf);
       const origin = { path: applyPath, utility: u.text };
       const [block, blockAt] = blockFor(h, at, cond, component, origin);
@@ -186,7 +187,7 @@ export function expandApply(raw: Dict, ix: ApplyIndex): Expanded {
       for (const d of u.declarations) {
         const prior = slot.by.get(d.property);
         if (prior !== undefined) {
-          // a corner inside a side (`rounded-ss-lg` beside `rounded-s-md`): the corner wins, in either order, as `pl` over `px`
+          // a corner inside a side (`rounded-ss-lg` beside `rounded-s-md`): the corner wins, in either order, as `pl` over `px`. Of corners only, whose sides came after them: `size-md` beside `w-lg` is the error it was
           const corner = d.property.endsWith("Radius");
           if (corner && inside(prior.sets, sets)) continue;
           if (!(corner && inside(sets, prior.sets))) {

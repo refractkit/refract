@@ -1,5 +1,5 @@
 // borders (ADR 0008 d1): stroke widths, radii, offsets and styles.
-import { colourRow, kw, rows } from "../../core/catalogue.js";
+import { colourRow, kw, rows, V023 } from "../../core/catalogue.js";
 import { keywordString, literalOf } from "../../core/grammar/index.js";
 import { keywordProblem, printText } from "../../core/kinds.js";
 import { defineSubsystem, keys, token } from "../../core/subsystem.js";
@@ -16,7 +16,7 @@ const PX = { bare: "px", bareRange: { min: 0 } } as const;
 // Tailwind's side names; a side's width owns the short, the side's colour shares it
 const SIDES = "Top:t Right:r Bottom:b Left:l Inline:x Block:y InlineStart:s InlineEnd:e BlockStart:bs BlockEnd:be".split(" ").map((x) => x.split(":") as [string, string]);
 // the side colours have a family of their own: ten more colour shorts would double what `utilities: { colors: true }` prints
-const SIDE_COLOUR = colourRow(["colors"], "borderColors");
+const SIDE_COLOUR = { ...colourRow(["colors"], "borderColors"), ...V023 };
 const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true }), entryExtras: keys({ scale: "length", fluid: "entry" }) };
 
 export const borders = defineSubsystem({
@@ -28,7 +28,7 @@ export const borders = defineSubsystem({
     borderWidth: { kind: "length", shorts: [{ short: "border", root: true }], domains: ["borders.width"], family: "borders", ...PX, implies: { borderStyle: "solid" } },
     ...Object.fromEntries(SIDES.map(([side, k]) => [
       `border${side}Width`,
-      { kind: "length", shorts: [{ short: `border-${k}`, root: true }], domains: ["borders.width"], family: "borders", ...PX, implies: { [`border${side}Style`]: "solid" } } as const,
+      { kind: "length", shorts: [{ short: `border-${k}`, root: true }], domains: ["borders.width"], family: "borders", ...PX, implies: { [`border${side}Style`]: "solid" }, ...(/St|E/.test(side) && V023) } as const,
     ])),
     ...Object.fromEntries(SIDES.map(([side, k]) => [`border${side}Color`, { ...SIDE_COLOUR, shorts: [`border-${k}`] }])),
     outlineWidth: { kind: "length", shorts: [{ short: "outline", root: true }], domains: ["borders.width"], family: "borders", ...PX, implies: { outlineStyle: "solid" },
@@ -41,10 +41,10 @@ export const borders = defineSubsystem({
     borderTopLeftRadius: { ...RADIUS, shorts: ["rounded-tl", { short: "rounded-t", properties: [TL, "borderTopRightRadius"] }, { short: "rounded-l", properties: [TL, "borderBottomLeftRadius"] }] },
     borderTopRightRadius: { ...RADIUS, shorts: ["rounded-tr", { short: "rounded-r", properties: ["borderTopRightRadius", "borderBottomRightRadius"] }] },
     borderBottomRightRadius: { ...RADIUS, shorts: ["rounded-br"] },
-    borderStartStartRadius: { ...RADIUS, shorts: ["rounded-ss", { short: "rounded-s", properties: ["borderStartStartRadius", "borderEndStartRadius"] }] },
-    borderStartEndRadius: { ...RADIUS, shorts: ["rounded-se", { short: "rounded-e", properties: ["borderStartEndRadius", "borderEndEndRadius"] }] },
-    borderEndStartRadius: { ...RADIUS, shorts: ["rounded-es"] },
-    borderEndEndRadius: { ...RADIUS, shorts: ["rounded-ee"] },
+    borderStartStartRadius: { ...RADIUS, ...V023, shorts: ["rounded-ss", { short: "rounded-s", properties: ["borderStartStartRadius", "borderEndStartRadius"] }] },
+    borderStartEndRadius: { ...RADIUS, ...V023, shorts: ["rounded-se", { short: "rounded-e", properties: ["borderStartEndRadius", "borderEndEndRadius"] }] },
+    borderEndStartRadius: { ...RADIUS, ...V023, shorts: ["rounded-es"] },
+    borderEndEndRadius: { ...RADIUS, ...V023, shorts: ["rounded-ee"] },
     borderBottomLeftRadius: { ...RADIUS, shorts: ["rounded-bl", { short: "rounded-b", properties: ["borderBottomLeftRadius", "borderBottomRightRadius"] }] },
   },
   kinds: { strokeStyle: { literal: strokeStyle, check: (v) => keywordProblem(v, STYLES, "a border style"), print: (v) => printText(v) } },

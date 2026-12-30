@@ -321,7 +321,7 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
       const f = familyOf(written) as { include?: { properties?: readonly string[]; tokens?: unknown }; exclude?: readonly string[] };
       const lists: Need["lists"] = (f.exclude ?? []).filter((x) => covers(x, e.token!)).map((word) => ({ path: ["exclude"], word, out: true }));
       const { properties, tokens } = f.include ?? {};
-      if (properties !== undefined && !properties.some((p) => p === e.short || p === e.property)) lists.push({ path: ["include", "properties"], word: e.short ?? e.property });
+      if (properties !== undefined && !properties.some((p) => p === e.short || p === e.property)) lists.push({ path: ["include", "properties"], word: e.short === undefined || e.short.includes("-") ? e.property : e.short });
       if (Array.isArray(tokens) && !(tokens as string[]).some((x) => covers(x, e.token!))) lists.push({ path: ["include", "tokens"], word: e.token });
       if (lists.length > 0) return { theme, family: e.family, lists };
     }

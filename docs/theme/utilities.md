@@ -283,7 +283,7 @@ The [JSON adapter](../adapters/json.md) lists the classes too. An adapter of you
 
 What the key holds:
 
-- Which families it lists: `spacing`, `sizing`, `layout`, `colors`, `typography`, `radii`, `borders`, `shadows`, `filters`, `opacity`, `motion`, `interaction`, `scroll` (the `scroll-m…` and `scroll-p…` words) and `borderColors` (the colour of one side of a border). A family is `true`, or an object that limits it: `include` (a list of token paths, or `{ properties, tokens }`) and `exclude` (a list of token paths). `include.tokens` and `exclude` narrow tokens, never keywords: `bg-current` prints with `tokens: ["brand"]`. A `tokens` map keyed by a domain (`sizes`) or a slot name (`fontSize`) lists tokens of that domain only.
+- Which families it lists: `spacing`, `sizing`, `layout`, `colors`, `typography`, `radii`, `borders`, `shadows`, `filters`, `opacity`, `motion`, `interaction`, `scroll` (the `scroll-m…` and `scroll-p…` words) and `borderColors` (the colour of one side of a border). A family is `true`, or an object that limits it: `include` (a list of token paths, or `{ properties, tokens }`) and `exclude` (a list of token paths). `include.properties` takes CSS properties in camelCase, or a short with no dash: `borderBottomColor` for `border-b-…`, `columnGap` for `gap-x-…`, `bg` or `backgroundColor`. A name there that is neither is an error. `include.tokens` and `exclude` narrow tokens, never keywords: `bg-current` prints with `tokens: ["brand"]`. A `tokens` map keyed by a domain (`sizes`) or a slot name (`fontSize`) lists tokens of that domain only.
 - Prefixes on a class: `states` (a state such as `hover`, or a library's attribute written `data-open`, `data-state=open` or `aria-busy`, and `group-` before any of them, which reads an element you mark with the attribute `data-acme-group`, not with a class `group`), `at` for widths, `containers` for [container](containers.md) sizes written `"card/md"`, `env` for the visitor's setting (`reduced-motion`, `forced-colors`, `more-contrast`, `print`, `rtl` or `ltr`: [Values](../reference/values.md#values-utilities-spacing-env)), and `modes`, a list of mode values (`dark`, or `theme=dark` when the value is also a breakpoint's name). A mode value that no mode has is an error.
 - `keep`, a list of classes to print though no file has them ([below](#only-what-you-use-is-printed)), and `mixins`, a list of mixins to [print as one class each](#a-mixin-as-a-class).
 - `utilities: true` is the starter set: the `spacing` family, and the background, text and border colours (`bg-`, `text-`, `border-`) with `hover` and `focusVisible`. The other colour shorts (`fill-`, `outline-`, `accent-` and more) come by listing the `colors` family.
@@ -547,13 +547,14 @@ The numbers a live scale makes beside its steps (`ratio`, `px`) get no class eit
 
 Every name above comes from one table, the catalogue: for each CSS property its short name (`p`, `bg`, `rounded`), its keywords (`flex`, `w-full`), the token domains it reads in order (the first is the one whose tokens need no path: `p-md` reads `layout.spacing.md`) and its family. The package publishes it as data, [`@refractkit/core/catalogue.json`](https://unpkg.com/@refractkit/core/schema/catalogue.v1.json) (put `@<version>` after `core` in the link for the version you installed; `import catalogue from "@refractkit/core/catalogue.json" with { type: "json" }`, typed by `CatalogueData` of `@refractkit/core/query`, with no cast). It is the contract: with it and your theme, any tool derives the same utility names the build does. The exceptions: the build makes no class for the base token of the `spacing` family (no bare `p` or `gap`), for [a token the property can't print](#a-token-a-property-cant-print), or for a live scale's own `ratio` and `px`.
 
-The file stays `catalogue.v1.json` while its JSON shape holds; it becomes `v2` only when the shape changes. An optional key added to the file is not a shape change: `starter` (the families `utilities: true` prints) and a short's `root` (the property that owns a shared short's bare name) were added in 0.2. A change that renames a utility (a short added to a property that had none, so `scroll-margin-md` becomes `scroll-m-md`) is a listed change: the changeset names it as a rename, and the old class is what `migrate` and `check` are to report.
+The file stays `catalogue.v1.json` while its JSON shape holds; it becomes `v2` only when the shape changes. An optional key added to the file is not a shape change: `starter` (the families `utilities: true` prints) and a short's `root` (the property that owns a shared short's bare name) were added in 0.2, `since` in 0.2.3. A change that renames a utility (a short added to a property that had none, so `scroll-margin-md` becomes `scroll-m-md`) is a listed change: the changeset names it as a rename, and the old class is what `migrate` and `check` are to report.
 
 Reading the file:
 
 - Each key of `properties` is a CSS property in camelCase. An entry has its own `keywords`, `domains` and `family`, which serve `css` values and overrides; each of its `shorts` has its own copies, and those drive the names (`filter` has `family: null` and no domains at the entry, and `blur` and `drop-shadow` each their own). `kind` is the model's token kind of the value (`color`, `length`, `time`), or `null` when only keywords fit.
 - When `shorts` is empty a keyword is a whole class name (`flex-col`), and a token's utility uses the CSS name; otherwise a keyword is the word after the short (`w` and `full` give `w-full`). A short that sets several properties (`size`, `rounded-t`) sits under one property only, so to list every short, flatten every entry's `shorts`.
 - To derive a name: `paddingInline` has the short `px` and the domain `layout.spacing`, so the token `layout.spacing.md` is the class `px-md` (the short, a dash, the token's path inside the first domain). `margin` has `negative: true`, so the same token also gives `-m-md`; `outlineWidth` has `bare: "px"`, so `outline-2` is `2px`; `bare` is `"px"`, `"percent"` (`opacity-50` is `0.5`) or `"number"` (`font-600`), and an optional `bareRange` (`min`, `max`, `int`) bounds it. A bare `0` needs no flag: it is read wherever `kind` is `length`.
+- When two things make one name, `since` says which has it: the release a property's names came with (`"0.2.3"`), or a short's own; without it, 0.2.0. The earlier release wins. Of two of one later release, the short's owner (`root`) wins, then a keyword over a token. Two of 0.2.0 are an error.
 
 Filter functions with no token kind (`brightness`, `contrast`, `grayscale`, `saturate`) and `truncate` have no row yet; `filters` lists `blur`, `backdrop-blur` and `drop-shadow` only. Short names follow Tailwind v4's, logical ones included (`mbs`, `inset-bs`, `rounded-ss`, `max-inline`). Two differ: `start` and `end` keep their names where Tailwind now writes `inset-s` and `inset-e`, and `inlineSize` and `blockSize` have no short, because `inline` and `block` are classes of `display`.
 
@@ -572,7 +573,24 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-**A name the theme already uses keeps its meaning.** `scroll`, `borderColors`, the block start and end words, the logical sides and corners, `order`, `basis`, `indent`, `underline-offset`, the thickness in `decoration` and the logical sizes came after 0.2.2. Where one of them meets a token, a keyword or a component's class that a theme already had, the older one keeps the name. With a border width and a colour both named `strong`, `border-t-strong` is the width (`border-t-[color:var(--x)]` or `border-t-colors-strong` for the colour); with a colour `2`, `decoration-2` is the colour; with a radius `s` beside the base radius, `rounded-s` is the token `s` and no class is made for the base radius on the start side. The build warns once for each class it leaves out (`name.class-not-made`).
+**A name the theme already uses keeps its meaning.** `scroll`, `borderColors`, the block start and end words, the logical sides and corners, `order`, `basis`, `indent`, `underline-offset`, the thickness in `decoration` and the logical sizes came after 0.2.2. Where one of them meets a token, a keyword or a component's class that a theme already had, the older one keeps the name:
+
+| The theme has | The name | Is | For the other one, in `apply` |
+|---|---|---|---|
+| a radius `s` and a base radius | `rounded-s` | the radius `s`, on every corner | `rounded-s-borders-radius`, the base radius on the start side |
+| a border width and a colour `strong` | `border-t-strong`, `border-s-strong` and every other side | the width | `border-t-colors-strong` |
+| a colour `2` | `decoration-2` | the colour | `css: { textDecorationThickness: "2px" }` |
+| a size `full` | `basis-full` | the keyword, `100%` | `basis-layout-sizes-full` |
+
+The build warns once for the classes it leaves out (`name.class-not-made`), and `apply` warns when a word means two things (`value.two-meanings`), with a full-path word for each. So a token `s` you add later doesn't change a part unseen. To have both classes, rename the token. If one is enough, turn the message off in the config:
+
+```ts config
+import type { RefractConfig } from "@refractkit/core/config";
+
+export default {
+  messages: { "name.class-not-made": "off" },
+} satisfies RefractConfig;
+```
 
 For two classes on one element, the one for a side or a corner wins over the one for the whole (`border-s-thick` over `border-thin`, `rounded-ss-lg` over `rounded-s-md`). A logical and a physical class for one side are settled by the alphabet, not by which is logical: the later name wins, so `ps-md` beats `pl-md` but `border-r-thin` beats `border-e-thick`. In one `apply` the written order decides.
 

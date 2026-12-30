@@ -3,9 +3,10 @@
 // numbers (`outline-2`) M2.5.T1.S5's. Pure and core-internal: the build entry's clash check reads it; no runtime entry imports it.
 import type { CatalogueData, CatalogueDataEntry, CatalogueDataShort } from "../catalogue-data.js";
 import { kebab } from "./kebab.js";
-import { isLater } from "./later.js";
+import { nearest } from "../schema/nearest.js";
+import { nameRank } from "./since.js";
 import { conditionPrefix, cssEscape } from "./prefixes.js";
-import type { PrefixNamespace, UtilityConditions } from "./prefixes.js";
+import type { PrefixIssue, PrefixNamespace, UtilityConditions } from "./prefixes.js";
 
 /** What a utility sets: a CSS property (camelCase, as the catalogue keys it) or a short (`text`), and a token's full path or a catalogue keyword (the word: `full`, `flex`). */
 export interface UtilityValue {
@@ -227,6 +228,9 @@ export interface UtilityNotMade {
   readonly fix: string;
 }
 
+/** The first three, and how many more. */
+const some = (xs: readonly string[]): string => `${xs.slice(0, 3).join(", ")}${xs.length > 3 ? ` and ${xs.length - 3} more` : ""}`;
+
 /** Whether a token list entry (`ink`, a group `brand`, a full path) covers `path`: relative to one of the domains, or as a full path. A group covers its children. */
 const covers = (entry: string, path: string, domains: readonly string[]): boolean => inDomain(path, entry) || domains.some((d) => inDomain(path, `${d}.${entry}`));
 /** Whether a token map, keyed by a domain or a slot name (`fontSize` for `typography.fontSize`), lists `path`: each key's list is read against its own domain only (`sizes: ["md"]` never covers `layout.spacing.md`). */
@@ -239,7 +243,7 @@ const keyedCovers = (map: Readonly<Record<string, readonly string[]>>, path: str
  * Every utility name the theme's families print (no conditions), and every pair of them with one name (an error naming both, nothing renamed). `utilities` is the theme's
  * `utilities` value (`true`, or family → `true` | `null` | settings); a family prints each property of its family (`include.properties`: by short or CSS name) × its keywords and the tokens of its
  * default domains (`include.tokens` / `exclude` narrow them; the family `spacing` leaves out the domain's own token, so there is no bare `p` or `gap`), and the negative of each token where the entry takes one. `tokens` is every token path of the theme. `keep` says which token classes are made: a name it refuses never exists, so it clashes with nothing.
- * `taken` is the class of each component and part (without the prefix) and its path. A name newer than 0.2.2 (`isLater`) that meets an older one, a `taken` one too, is not made (`notMade` says which).
+ * `taken` is the class of each component and part (without the prefix) and its path. A name of a later release (`since`, `nameRank`) that meets an older one, or a `taken` one, is not made (`notMade` says which).
  */
 export function utilityNames(utilities: unknown, catalogue: CatalogueData, tokens: readonly string[], o: UtilityNameOptions & { readonly values?: ReadonlyMap<string, string>; readonly keep?: (name: string, property: string, token: string, family: string) => boolean; readonly taken?: ReadonlyMap<string, string> } = {}): { names: UtilityNameEntry[]; clashes: UtilityClash[]; notMade: UtilityNotMade[] } {
   const families = Object.entries(((utilities === true ? STARTER_SET : utilities) ?? {}) as Record<string, unknown>)
@@ -288,29 +292,27 @@ export function utilityNames(utilities: unknown, catalogue: CatalogueData, token
     }),
   );
   if (gone.size > 0) names.splice(0, names.length, ...names.filter((e) => !gone.has(e)));
-  // a name that was there before keeps its class: the newer one is left out, said once per pair
-  const older = new Map(names.filter((e) => !isLater(e.property)).map((e) => [e.value, e]));
-  const left = new Map<string, { entry: UtilityNameEntry; by: UtilityNameEntry | string; names: Set<string> }>();
+  // one name, one class: the entry of the lower rank has it, and a component's class before any later name (its negative too). Each class left out is said once per pair of values
+  const rowOf = (e: UtilityNameEntry): CatalogueDataShort | undefined => catalogue.properties[e.property]!.shorts.find((s) => s.short === e.short);
+  const rankOf = (e: UtilityNameEntry): number => nameRank(rowOf(e)?.since ?? catalogue.properties[e.property]!.since, rowOf(e)?.root, e.keyword !== undefined);
+  const holds = new Map<string, UtilityNameEntry>();
+  for (const e of names) {
+    const held = holds.get(e.value);
+    if (held === undefined || rankOf(e) < rankOf(held)) holds.set(e.value, e);
+  }
+  const left = new Map<string, { family: string; sets: string[]; of: string; fix: string }>();
   const made = names.filter((e) => {
-    const by = isLater(e.property) ? (older.get(e.value) ?? o.taken?.get(e.value)) : undefined;
-    if (by === undefined) return true;
-    const key = `${typeof by === "string" ? by : (by.token ?? by.keyword)}|${e.token ?? e.keyword}`;
-    const g = left.get(key) ?? { entry: e, by, names: new Set<string>() };
-    left.set(key, g);
-    g.names.add(e.name);
+    const held = holds.get(e.value)!;
+    const taken = held === e ? o.taken?.get(e.value.replace(/^-/, "")) : held.token;
+    if (rankOf(e) === 0 || (held === e && taken === undefined)) return true;
+    const by = taken ?? `the keyword ${held.keyword}`;
+    const of = `for ${e.token ?? `the keyword ${e.keyword}`}: ${by} has the name`;
+    const g = left.get(of) ?? { family: e.family, sets: [], of, fix: `rename ${taken ?? e.token ?? "one"}, or set messages: { "name.class-not-made": "off" } in the config` };
+    left.set(of, g);
+    g.sets.push(`${q(e.name)} (${(rowOf(e)?.properties ?? [e.property]).map(kebab).join(" and ")})`);
     return false;
   });
-  const notMade: UtilityNotMade[] = [...left.values()].map(({ entry: e, by, names: ns }) => {
-    const keeper = typeof by === "string" ? by : (by.token ?? `the keyword ${by.keyword}`);
-    const what = e.token ?? `the keyword ${e.keyword}`;
-    const sets = catalogue.properties[e.property]!.shorts.find((s) => s.short === e.short)!.properties.map(kebab).join(" and ");
-    const rename = typeof by === "string" || by.token !== undefined ? keeper : e.token;
-    return {
-      family: e.family,
-      problem: `${keeper} keeps the class ${[...ns].map(q).join(", ")}, so none is made for ${what} (${sets})`,
-      fix: rename === undefined ? "write the declaration in css" : `keep it, or rename ${rename} to have both`,
-    };
-  });
+  const notMade: UtilityNotMade[] = [...left.values()].map(({ family, sets, of, fix }) => ({ family, problem: `no class ${some(sets)} ${of}`, fix }));
   // every pair with one name, then one clash per pair of values (`colors.sm` and `borders.width.sm` meet as `border-sm` and `outline-sm`: one message)
   const seen = new Map<string, UtilityNameEntry>();
   const groups = new Map<string, { first: UtilityNameEntry; second: UtilityNameEntry; names: string[] }>();
@@ -326,7 +328,7 @@ export function utilityNames(utilities: unknown, catalogue: CatalogueData, token
     if (g === undefined) groups.set(key, { first: was, second: e, names: [e.name] });
     else g.names.push(e.name);
   }
-  const listed = (ns: readonly string[]): string => (ns.length === 1 ? `the utility class ${q(ns[0]!)}` : `the utility classes ${ns.slice(0, 3).map(q).join(", ")}${ns.length > 3 ? ` and ${ns.length - 3} more` : ""}`);
+  const listed = (ns: readonly string[]): string => (ns.length === 1 ? `the utility class ${q(ns[0]!)}` : `the utility classes ${some(ns.map(q))}`);
   const clashes: UtilityClash[] = [...groups.values()].map(({ first, second, names: ns }) => {
     const prop = ns.length === 1 ? (e: UtilityNameEntry): string => ` (${kebab(e.property)})` : (): string => "";
     if (first.token !== undefined && second.token !== undefined)
@@ -347,4 +349,18 @@ export function utilityNames(utilities: unknown, catalogue: CatalogueData, token
     };
   });
   return { names: made, clashes, notMade };
+}
+
+/** Each name in a family's `include.properties` that is no property and no short of the catalogue, with the nearest of the family's: the property of a short written in camelCase (`borderB`), a typo, what starts with it, or all of them. */
+export function unknownProperties(utilities: unknown, catalogue: CatalogueData): PrefixIssue[] {
+  const all = Object.entries(catalogue.properties);
+  return Object.entries(utilities as Record<string, { include?: { properties?: readonly string[] } } | null>).flatMap(([family, v]) =>
+    (v?.include?.properties ?? []).flatMap((name, i) => {
+      const is = (short: string) => ([p, e]: (typeof all)[number]): boolean => p === short || e.shorts.some((s) => s.short === short);
+      if (all.some(is(name))) return [];
+      const own = all.filter(([, e]) => (e.shorts[0] ?? e).family === family);
+      const near = [is(kebab(name)), is(nearest(name, own.map(([p]) => p))!), ([p]: (typeof all)[number]) => p.startsWith(name), () => true].map((f) => own.filter(f)).find((x) => x[0])!;
+      return { code: "value.utility-keep-unknown" as const, path: `utilities.${family}.include.properties[${i}]`, problem: `${q(name)} is no property a utility sets`, fix: `write ${near[1] ? "one of " : ""}${near.map(([p]) => q(p)).join(", ")}` };
+    }),
+  );
 }

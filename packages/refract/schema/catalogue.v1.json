@@ -260,7 +260,8 @@
         "colors"
       ],
       "family": "borderColors",
-      "kind": "color"
+      "kind": "color",
+      "since": "0.2.3"
     },
     "borderBlockEndColor": {
       "shorts": [
@@ -289,7 +290,8 @@
         "colors"
       ],
       "family": "borderColors",
-      "kind": "color"
+      "kind": "color",
+      "since": "0.2.3"
     },
     "borderBlockEndWidth": {
       "shorts": [
@@ -318,7 +320,8 @@
       },
       "implies": {
         "borderBlockEndStyle": "solid"
-      }
+      },
+      "since": "0.2.3"
     },
     "borderBlockStartColor": {
       "shorts": [
@@ -347,7 +350,8 @@
         "colors"
       ],
       "family": "borderColors",
-      "kind": "color"
+      "kind": "color",
+      "since": "0.2.3"
     },
     "borderBlockStartWidth": {
       "shorts": [
@@ -376,7 +380,8 @@
       },
       "implies": {
         "borderBlockStartStyle": "solid"
-      }
+      },
+      "since": "0.2.3"
     },
     "borderBlockWidth": {
       "shorts": [
@@ -434,7 +439,8 @@
         "colors"
       ],
       "family": "borderColors",
-      "kind": "color"
+      "kind": "color",
+      "since": "0.2.3"
     },
     "borderBottomLeftRadius": {
       "shorts": [
@@ -588,7 +594,8 @@
         "borders.radius"
       ],
       "family": "radii",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "borderEndStartRadius": {
       "shorts": [
@@ -615,7 +622,8 @@
         "borders.radius"
       ],
       "family": "radii",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "borderInlineColor": {
       "shorts": [
@@ -644,7 +652,8 @@
         "colors"
       ],
       "family": "borderColors",
-      "kind": "color"
+      "kind": "color",
+      "since": "0.2.3"
     },
     "borderInlineEndColor": {
       "shorts": [
@@ -673,7 +682,8 @@
         "colors"
       ],
       "family": "borderColors",
-      "kind": "color"
+      "kind": "color",
+      "since": "0.2.3"
     },
     "borderInlineEndWidth": {
       "shorts": [
@@ -702,7 +712,8 @@
       },
       "implies": {
         "borderInlineEndStyle": "solid"
-      }
+      },
+      "since": "0.2.3"
     },
     "borderInlineStartColor": {
       "shorts": [
@@ -731,7 +742,8 @@
         "colors"
       ],
       "family": "borderColors",
-      "kind": "color"
+      "kind": "color",
+      "since": "0.2.3"
     },
     "borderInlineStartWidth": {
       "shorts": [
@@ -760,7 +772,8 @@
       },
       "implies": {
         "borderInlineStartStyle": "solid"
-      }
+      },
+      "since": "0.2.3"
     },
     "borderInlineWidth": {
       "shorts": [
@@ -818,7 +831,8 @@
         "colors"
       ],
       "family": "borderColors",
-      "kind": "color"
+      "kind": "color",
+      "since": "0.2.3"
     },
     "borderLeftWidth": {
       "shorts": [
@@ -903,7 +917,8 @@
         "colors"
       ],
       "family": "borderColors",
-      "kind": "color"
+      "kind": "color",
+      "since": "0.2.3"
     },
     "borderRightWidth": {
       "shorts": [
@@ -974,7 +989,8 @@
         "borders.radius"
       ],
       "family": "radii",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "borderStartStartRadius": {
       "shorts": [
@@ -1016,7 +1032,8 @@
         "borders.radius"
       ],
       "family": "radii",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "borderStyle": {
       "shorts": [],
@@ -1059,7 +1076,8 @@
         "colors"
       ],
       "family": "borderColors",
-      "kind": "color"
+      "kind": "color",
+      "since": "0.2.3"
     },
     "borderTopLeftRadius": {
       "shorts": [
@@ -1514,7 +1532,8 @@
         "layout.spacing"
       ],
       "family": "layout",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "flexDirection": {
       "shorts": [],
@@ -1778,7 +1797,8 @@
       ],
       "family": "layout",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "insetBlockStart": {
       "shorts": [
@@ -1804,7 +1824,8 @@
       ],
       "family": "layout",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "insetInline": {
       "shorts": [
@@ -2043,7 +2064,8 @@
       ],
       "family": "spacing",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "marginBlockStart": {
       "shorts": [
@@ -2069,7 +2091,8 @@
       ],
       "family": "spacing",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "marginBottom": {
       "shorts": [
@@ -2288,7 +2311,8 @@
         "layout.spacing"
       ],
       "family": "sizing",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "maxHeight": {
       "shorts": [
@@ -2362,7 +2386,8 @@
         "layout.spacing"
       ],
       "family": "sizing",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "maxWidth": {
       "shorts": [
@@ -2436,7 +2461,8 @@
         "layout.spacing"
       ],
       "family": "sizing",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "minHeight": {
       "shorts": [
@@ -2510,7 +2536,8 @@
         "layout.spacing"
       ],
       "family": "sizing",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "minWidth": {
       "shorts": [
@@ -2610,7 +2637,8 @@
       "bare": "number",
       "bareRange": {
         "int": true
-      }
+      },
+      "since": "0.2.3"
     },
     "outlineColor": {
       "shorts": [
@@ -2856,7 +2884,8 @@
         "layout.spacing"
       ],
       "family": "spacing",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "paddingBlockStart": {
       "shorts": [
@@ -2877,7 +2906,8 @@
         "layout.spacing"
       ],
       "family": "spacing",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "paddingBottom": {
       "shorts": [
@@ -3129,7 +3159,8 @@
       ],
       "family": "scroll",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "scrollMarginBlock": {
       "shorts": [
@@ -3151,7 +3182,8 @@
       ],
       "family": "scroll",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "scrollMarginBlockEnd": {
       "shorts": [
@@ -3173,7 +3205,8 @@
       ],
       "family": "scroll",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "scrollMarginBlockStart": {
       "shorts": [
@@ -3195,7 +3228,8 @@
       ],
       "family": "scroll",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "scrollMarginBottom": {
       "shorts": [
@@ -3217,7 +3251,8 @@
       ],
       "family": "scroll",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "scrollMarginInline": {
       "shorts": [
@@ -3239,7 +3274,8 @@
       ],
       "family": "scroll",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "scrollMarginInlineEnd": {
       "shorts": [
@@ -3261,7 +3297,8 @@
       ],
       "family": "scroll",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "scrollMarginInlineStart": {
       "shorts": [
@@ -3283,7 +3320,8 @@
       ],
       "family": "scroll",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "scrollMarginLeft": {
       "shorts": [
@@ -3305,7 +3343,8 @@
       ],
       "family": "scroll",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "scrollMarginRight": {
       "shorts": [
@@ -3327,7 +3366,8 @@
       ],
       "family": "scroll",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "scrollMarginTop": {
       "shorts": [
@@ -3349,7 +3389,8 @@
       ],
       "family": "scroll",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "scrollPadding": {
       "shorts": [
@@ -3370,7 +3411,8 @@
         "layout.spacing"
       ],
       "family": "scroll",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "scrollPaddingBlock": {
       "shorts": [
@@ -3391,7 +3433,8 @@
         "layout.spacing"
       ],
       "family": "scroll",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "scrollPaddingBlockEnd": {
       "shorts": [
@@ -3412,7 +3455,8 @@
         "layout.spacing"
       ],
       "family": "scroll",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "scrollPaddingBlockStart": {
       "shorts": [
@@ -3433,7 +3477,8 @@
         "layout.spacing"
       ],
       "family": "scroll",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "scrollPaddingBottom": {
       "shorts": [
@@ -3454,7 +3499,8 @@
         "layout.spacing"
       ],
       "family": "scroll",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "scrollPaddingInline": {
       "shorts": [
@@ -3475,7 +3521,8 @@
         "layout.spacing"
       ],
       "family": "scroll",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "scrollPaddingInlineEnd": {
       "shorts": [
@@ -3496,7 +3543,8 @@
         "layout.spacing"
       ],
       "family": "scroll",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "scrollPaddingInlineStart": {
       "shorts": [
@@ -3517,7 +3565,8 @@
         "layout.spacing"
       ],
       "family": "scroll",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "scrollPaddingLeft": {
       "shorts": [
@@ -3538,7 +3587,8 @@
         "layout.spacing"
       ],
       "family": "scroll",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "scrollPaddingRight": {
       "shorts": [
@@ -3559,7 +3609,8 @@
         "layout.spacing"
       ],
       "family": "scroll",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "scrollPaddingTop": {
       "shorts": [
@@ -3580,7 +3631,8 @@
         "layout.spacing"
       ],
       "family": "scroll",
-      "kind": "length"
+      "kind": "length",
+      "since": "0.2.3"
     },
     "stroke": {
       "shorts": [
@@ -3692,7 +3744,8 @@
       "bare": "px",
       "bareRange": {
         "min": 0
-      }
+      },
+      "since": "0.2.3"
     },
     "textEmphasisColor": {
       "shorts": [],
@@ -3721,7 +3774,8 @@
       ],
       "family": "typography",
       "kind": "length",
-      "negative": true
+      "negative": true,
+      "since": "0.2.3"
     },
     "textShadow": {
       "shorts": [
@@ -3784,7 +3838,8 @@
       "family": "typography",
       "kind": "length",
       "negative": true,
-      "bare": "px"
+      "bare": "px",
+      "since": "0.2.3"
     },
     "top": {
       "shorts": [

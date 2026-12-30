@@ -339,6 +339,8 @@ export interface FunctionSpec {
 }
 
 /** One short name of a property (spec 72 section 5): `p` for `padding`, `rounded-t` for two corners (`properties`), `blur` around a token's value (`wrap`). A string is the short alone; the rest default to the entry's. */
+/** A release of the library, `"0.2.3"`. */
+export type Release = `${number}.${number}.${number}`;
 export interface CatalogueShort {
   readonly short: string;
   /** The properties a short sets when it sets more than this entry's own (`size`: width and height). */
@@ -351,6 +353,8 @@ export interface CatalogueShort {
   readonly keywords?: Readonly<Record<string, string>>;
   /** Of a short several properties share (`border`, `font`, `text`, `outline`): this property owns the bare short, so its root token prints it (`border`); the others' roots print their CSS name (`border-color`). */
   readonly root?: true;
+  /** The release this short came with, where it is not the property's. */
+  readonly since?: Release;
 }
 
 /**
@@ -374,6 +378,8 @@ export interface CatalogueEntry {
   readonly implies?: Readonly<Record<string, string>>;
   /** What a name that starts with one of this entry's shorts but reads nothing is told (the words the short takes), in place of the token list (an unknown `outline-*` word). */
   readonly wordsHint?: string;
+  /** The release the property's names came with (`"0.2.3"`); left out, they count as the first ones'. Where a name meets one of an earlier release, a token's or a keyword's, or a component's class, the earlier one keeps it and the build says so. */
+  readonly since?: Release;
 }
 
 /** `structures`: owner data from the slice's settings (rules in core's shape, in generation order: core's order pass assigns `order` and `tier` later; until then each rule has its own). Brands do not run it. */
