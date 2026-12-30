@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./compare": "./src/compare/index.ts",
+    "./width-modes": "./src/width-modes.ts",
     "./report-codes": "./src/report-codes.ts",
     "./golden/*": "./golden/*"
   },

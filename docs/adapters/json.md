@@ -48,7 +48,7 @@ What each holds:
 | `rules` | every owner's rules (a component's parts, the globals) as data: conditions, declarations and the token each one reads; a utility rule also has its class |
 
 <a id="rule-json-tokens"></a>
-A token prints its default value and nothing else (a token with a breakpoint entry, or one that reads a responsive token such as an alias of it, also lists them in `responsive`, as `[{ condition, value }]`, each value resolved like the default; the list is ordered wide to narrow and the last entry that holds wins, so a reader that applies them in order gets the right value, and an entry that depends on modes also names its `modes`), in the shapes of DTCG 2025.10: a colour is `{ colorSpace, components, alpha, hex }`, a length is `{ value, unit }`. For a theme with `colors: { brand: "#3b5bdb" }` and `layout: { spacing: { sm: 8 } }`, the `tokens` key is:
+A token prints its default value and nothing else (a token with values per width also lists them in `responsive`, [below](#rule-json-responsive)), in the shapes of DTCG 2025.10: a colour is `{ colorSpace, components, alpha, hex }`, a length is `{ value, unit }`. For a theme with `colors: { brand: "#3b5bdb" }` and `layout: { spacing: { sm: 8 } }`, the `tokens` key is:
 
 ```json
 {
@@ -64,6 +64,9 @@ A token prints its default value and nothing else (a token with a breakpoint ent
 (The file itself is indented one value to a line; the lists are folded here.)
 
 A step of a `live` scale prints as the length the CSS resolves to, in the slot's unit, as a `{ value, unit }` length like the base: px, or rem in a rem slot such as a font size.
+
+<a id="rule-json-responsive"></a>
+A token with a breakpoint entry, or one made from such a token, lists its values per width in `responsive`, as `[{ condition, value }]`, each value resolved like the default. `condition.at` is the range (`min` and `max` are breakpoint names or px, `max` not included), and `condition.mode`, when there is one, names the modes the entry is for. The list goes from wide to narrow. For a width and a combination of modes, take the entries whose range and modes both hold: the one that names more modes wins, then the last. An entry that names no mode does not replace a value found in `values`. Where that would not be enough, as for a value written for a mode's default value, the token has an entry for each combination of its modes. [Read it from code](#read-it-from-code) has the rule as a function.
 
 <a id="rule-json-keyframes"></a>
 A keyframes block travels as data: its value is the list of frames, `[{ "selector": "to", "declarations": [{ "transform": { "css": "rotate(45deg)" } }] }]`, a number or a colour as any token prints it and a CSS text as `{ "css": "<text as written>" }`. It is known, so it gets no `adapter.unknowable` warning. The DTCG adapter has no type for keyframes and leaves them out of its token files with a `dtcg.left-out` note ([DTCG export](dtcg/export.md)); read them from `theme.json`.
@@ -85,16 +88,27 @@ A brand that switches like a mode (the default) is a mode named `brand`, with th
 ## Read it from code
 
 <a id="rule-json-read"></a>
-A native app, a build script or a design pipeline reads `theme.json` as plain JSON. A token's value for a combination of modes is the entry of `values` whose `in` holds that combination, else `value`:
+A native app, a build script or a design pipeline reads `theme.json` as plain JSON. A token's value for a combination of modes is the entry of `values` whose `in` holds that combination, else `value`; at a width, an entry of `responsive` may replace it. Print the file with `modes: true` to read anything but the default of each mode:
 
 <!-- docs-check: skip plain JavaScript run by node, outside the project's theme files -->
 ```js
 import theme from "./refract/theme.json" with { type: "json" };
 
-export function tokenAt(path, combo = {}) {
+const widths = theme.registry.breakpoints;
+const px = (bound, none) => (bound === undefined ? none : (widths.find((b) => b.name === bound)?.px ?? parseFloat(bound)));
+const next = (name) => widths[widths.findIndex((b) => b.name === name) + 1]?.px ?? Infinity; // `only` ends at the next breakpoint
+const holds = (at, width) => width >= px(at.min ?? at.only, 0) && width < (at.only ? next(at.only) : px(at.max, Infinity));
+
+export function tokenAt(path, combo = {}, width = 0) {
   const t = theme.tokens[path];
-  const hit = (t.values ?? []).find((v) => v.in.some((c) => Object.entries(c).every(([k, x]) => combo[k] === x)));
-  const cell = hit ?? t;
+  const modes = { ...Object.fromEntries(Object.entries(theme.modes).map(([m, info]) => [m, info.default])), ...combo };
+  const named = (c = {}) => (Object.entries(c).every(([m, v]) => modes[m] === v) ? Object.keys(c).length : -1);
+  const hit = (t.values ?? []).find((v) => v.in.some((c) => named(c) >= 0));
+  let [cell, most] = hit ? [hit, 1] : [t, 0]; // a value of a mode is not replaced by an entry that names none
+  for (const r of t.responsive ?? []) {
+    const n = named(r.condition.mode);
+    if (n >= most && r.condition.at && holds(r.condition.at, width)) [cell, most] = [r, n];
+  }
   if (cell.unknown === "var" && cell.var) return `var(${cell.var})`; // a value the build cannot know: the variable it is
   return cell.value;
 }

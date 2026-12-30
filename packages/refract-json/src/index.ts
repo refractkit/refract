@@ -25,6 +25,20 @@ const byWidth = <T extends { condition: { at?: { min?: string; max?: string; onl
   slots.forEach((i, k) => (out[i] = sorted[k]!));
   return out;
 };
+/** How many modes a condition names, -1 when one of them has another value under the combination. */
+const namedIn = (m: object | undefined, combo: Combo): number => (Object.entries(m ?? {}).every(([k, v]) => combo[k] === v) ? Object.keys(m ?? {}).length : -1);
+type Wide = { condition: { mode?: Combo; at?: { min?: string; max?: string; only?: string } } } & Record<string, Json>;
+/** The entry of `responsive` a reader takes for a combination at a width, by the rule the docs give (docs/adapters/json.md): of the entries that hold, the one that names more modes, then the last; one that names no mode never replaces a value of `values` (`listed`). */
+const entryFor = (model: ThemeModel, list: readonly Wide[], combo: Combo, px: number, listed: boolean): Wide | undefined => {
+  let best: Wide | undefined, most = listed ? 1 : 0;
+  for (const x of list) {
+    if (x.condition.at === undefined) continue;
+    const [lo, hi] = spanOf(model, x.condition.at);
+    const n = namedIn(x.condition.mode, combo);
+    if (lo <= px && px < hi && n >= most) [best, most] = [x, n];
+  }
+  return best;
+};
 const NON_LITERAL = new Set(["ref", "local", "external", "var"]);
 /** An expression as data, literal leaves bare. */
 const exprData = (core: Core, e: Expr): Json => {
@@ -235,7 +249,7 @@ export const json = defineAdapter({
       const ownKeys = new Set(responsive.filter((o) => o.condition.at !== undefined).map((o) => `${modeKey(o.condition.mode)}|${spanOf(model, o.condition.at as never).join("-")}`));
       const read = t.when.filter((w) => w.condition.kind === "at" && (w.via !== undefined || (w.combo !== undefined && !ownKeys.has(`${modeKey(w.combo)}|${[w.condition.min ?? 0, w.condition.max ?? Infinity].join("-")}`)))).map((w) => ({
         condition: { ...(w.combo !== undefined && { mode: w.combo }), at: { ...(w.condition.min !== undefined && { min: bound(w.condition.min) }), ...(w.condition.max !== undefined && { max: bound(w.condition.max) }) } },
-        ...(w.value === undefined ? { unknown: (w.derivation && unknowable(core, w.derivation, tokenOf)?.kind) ?? "keyword" } : { value: plain(core, w.value, undefined, t.kind) }),
+        ...(w.value === undefined ? { unknown: (w.derivation && unknowable(core, w.derivation, tokenOf)?.kind) ?? "keyword" } : { value: plain(core, slotValue(model_t, w.value, ctx.rootSize), undefined, t.kind) }),
       }));
       if (responsive.length > 0 || read.length > 0)
         entry["responsive"] = [...responsive.map((o) => {
@@ -245,30 +259,68 @@ export const json = defineAdapter({
         }), ...read];
       if (Array.isArray(entry["responsive"])) entry["responsive"] = byWidth(model, entry["responsive"] as { condition: { at?: { min?: string; max?: string; only?: string } } }[]);
       const vary = model_t?.vary ?? [];
-      if (withModes && vary.length > 0) {
+      const wide = entry["responsive"] as Wide[] | undefined;
+      if ((withModes && vary.length > 0) || wide !== undefined) {
+        /** The expression written for a combination, at a width when one is given: of the token's entries that hold, the one with the most modes, then the narrowest; undefined is the base. */
+        const writtenAt = (m: Combo, px?: number): Expr | undefined => {
+          let own: Expr | undefined, best: readonly [number, number, number] = [0, 0, Infinity];
+          for (const o of model_t?.overrides ?? []) {
+            const { at } = o.condition;
+            const [lo, hi] = at === undefined ? [0, Infinity] : spanOf(model, at as never);
+            const n = namedIn(o.condition.mode, m);
+            if (o.condition.container !== undefined || n < best[0] || (at !== undefined && (px === undefined || px < lo || px >= hi))) continue;
+            if (n === best[0] && (lo < best[1] || (lo === best[1] && hi > best[2]))) continue;
+            own = o.value; best = [n, lo, hi];
+          }
+          return own;
+        };
         const cellAt = (m: Combo): Record<string, Json> => {
           const e = core.entryAt(model, t.path, m);
           if (e === undefined) throw new Error(`json: no entry for ${t.path} under ${JSON.stringify(m)}`);
-          // the cell's written expression (the keyword of a mode entry): the override of the most mode keys that holds under this combination
-          let own: Expr | undefined, n = 0;
-          for (const o of model_t?.overrides ?? []) {
-            const keys = Object.entries(o.condition.mode ?? {});
-            if (Object.keys(o.condition).some((k) => k !== "mode") || keys.length < n || !keys.every(([k, v]) => m[k] === v)) continue;
-            own = o.value; n = keys.length;
-          }
-          return shape(e, own);
+          return shape(e, writtenAt(m)); // the cell's written expression (the keyword of a mode entry)
         };
         const base = JSON.stringify(cellAt(defaultsOf(model, vary)));
         const groups = new Map<string, { cell: Record<string, Json>; in: Combo[] }>();
-        for (const m of combos(model, t.path, vary)) {
+        const all = combos(model, t.path, vary);
+        const listed = new Set<Combo>(); // the combinations `values` names
+        for (const m of all) {
           const cell = cellAt(m);
           const key = JSON.stringify(cell);
           if (key === base) continue;
+          listed.add(m);
           const g = groups.get(key);
           if (g === undefined) groups.set(key, { cell, in: [m] });
           else g.in.push(m);
         }
-        if (groups.size > 0) entry["values"] = [...groups.values()].map((g) => ({ ...g.cell, in: g.in }));
+        if (wide !== undefined) {
+          const held = (x: Record<string, Json>): string => JSON.stringify([x["value"], x["unknown"], x["var"]]);
+          const at = (m: Combo, px?: number): Record<string, Json> => {
+            const v = core.valueAt(model, t.path, m, px === undefined ? undefined : { width: px });
+            if (v !== undefined) return { value: plain(core, slotValue(model_t, v, ctx.rootSize), undefined, t.kind) };
+            const e = writtenAt(m, px) ?? model_t!.value;
+            const name = plainVar(e, tokenOf);
+            return { unknown: unknowable(core, e, tokenOf)?.kind ?? "keyword", ...(name !== undefined && { var: name }) };
+          };
+          const edges = [...new Set([0, ...wide.flatMap((x) => (x.condition.at === undefined ? [] : spanOf(model, x.condition.at))), ...t.when.flatMap((w) => (w.condition.kind === "at" ? [w.condition.min ?? 0, w.condition.max ?? Infinity] : []))])].filter((x) => x < Infinity).sort((x, y) => x - y);
+          // A list can't tell a value written for a mode's default value, or for another that equals the base, from the base itself, and an entry as written has one value for its whole range though the token it refers to may change in it: where the reader's rule gives another value than the token has, each combination says its value at each width instead.
+          if (edges.some((px) => all.some((m) => held(entryFor(model, wide, m, px, listed.has(m)) ?? at(m)) !== held(at(m, px))))) {
+            const said = all.flatMap((m) => {
+              const own: { lo: number; hi: number; value: Record<string, Json> }[] = [];
+              edges.forEach((lo, i) => {
+                const [value, hi, last] = [at(m, lo), edges[i + 1] ?? Infinity, own[own.length - 1]];
+                if (last !== undefined && held(last.value) === held(value)) last.hi = hi;
+                else own.push({ lo, hi, value });
+              });
+              // the value below the first width is the combination's own, which `value` or `values` has
+              return own.flatMap(({ lo, hi, value }): Wide[] => {
+                const from = lo === 0 && held(value) === held(at(m)) ? edges[1]! : lo;
+                return from >= hi ? [] : [{ condition: { ...(vary.length > 0 && { mode: m }), at: { ...(from > 0 && { min: bound(from) }), ...(hi < Infinity && { max: bound(hi) }) } }, ...value }];
+              });
+            });
+            entry["responsive"] = byWidth(model, [...wide.filter((x) => x.condition.at === undefined), ...said]);
+          }
+        }
+        if (withModes && groups.size > 0) entry["values"] = [...groups.values()].map((g) => ({ ...g.cell, in: g.in }));
       }
       tokens[t.path] = entry;
     }

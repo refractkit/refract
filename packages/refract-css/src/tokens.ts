@@ -224,10 +224,10 @@ export const varNames = (text: string): string[] => [...text.matchAll(/var\((--[
 
 /**
  * Mode-sensitive declarations only (read as "can change"). For each mode M a token is *M-sensitive* when its text differs between two of M's value blocks (the default's included), when its text reads
- * by reference (`var(--s)`) an M-sensitive token (closure), or when it is in `keep` (a token that varies by a generated mode, the brand: `retheme` writes no brand text, so its blocks keep it). A token in `vary` for M that is not
+ * by reference (`var(--s)`) an M-sensitive token (closure), when what M's values show at some width differs (`shows`: a value written for M beats the token's own `at`, so an equal text is not enough), or when it is in `keep` (a token that varies by a generated mode, the brand: `retheme` writes no brand text, so its blocks keep it). A token in `vary` for M that is not
  * M-sensitive is left out of every block of M (`plan` entries deleted; the result lists them per mode: an island's file re-declares those its changes reach); the root still declares it. A generated mode's blocks stay complete. Every writer of M's blocks (value blocks, bindings, `sets` rules, brand selector rules) reads `plan`, so they stay in step.
  */
-function pruneInsensitive(plan: Map<string, { blocks: Map<string, { value: string }>; windows: readonly { lo: number; hi: number; value: string; combo?: Combo }[] }>, ordered: readonly ModeRef[], key: (mode: string, value: Mode) => string, name: (path: string) => string, keep: ReadonlySet<string>): Map<string, Set<string>> {
+function pruneInsensitive(plan: Map<string, { blocks: Map<string, { value: string }>; windows: readonly { lo: number; hi: number; value: string; combo?: Combo }[] }>, ordered: readonly ModeRef[], key: (mode: string, value: Mode) => string, name: (path: string) => string, keep: ReadonlySet<string>, shows: (path: string, mode: ModeRef, value: Mode) => string): Map<string, Set<string>> {
   const pruned = new Map<string, Set<string>>();
   const byName = new Map<string, string>();
   for (const path of plan.keys()) byName.set(name(path), path);
@@ -240,9 +240,8 @@ function pruneInsensitive(plan: Map<string, { blocks: Map<string, { value: strin
     const refs = new Map<string, string[]>();
     for (const [path, p] of members) {
       const texts = values.map((v) => p.blocks.get(key(mode.name, v))?.value);
-      // the breakpoint values count too: what a window says is text a mode value's block must be able to override (a `var()` in it resolves where it is declared), and a window that differs between values
-      // (a cell's own `at`) is a value of that mode the blocks must say again where the other values take the base
-      const seen = values.map((v) => p.windows.filter((w) => w.combo === undefined || String(w.combo[mode.name] ?? v) === String(v)).map((w) => `${w.lo}|${w.hi}|${w.value}`).sort().join("\n"));
+      // the breakpoint values count too, read as the cascade reads them: a window of the token's own is no value of a mode value that has a cell, whatever text the cell has
+      const seen = p.windows.length === 0 ? [] : values.map((v) => shows(path, mode, v));
       if (keep.has(path) || texts.some((t) => t !== texts[0]) || seen.some((t) => t !== seen[0])) sensitive.add(path);
       refs.set(path, [...texts.flatMap((t) => (t === undefined ? [] : refsOf(t))), ...p.windows.flatMap((w) => refsOf(w.value))]);
     }
@@ -442,7 +441,18 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
 
   // Mode-sensitive declarations only (Q1376). An island's file re-declares what this leaves out of a block and its changes reach (`scopeBlock`), so adding an island never changes this file (goal 6).
   const generatedModes = new Set(ordered.filter((m) => m.info.generated === true).map((m) => m.name));
-  const pruned = pruneInsensitive(plan, ordered, key, name, new Set(model.tokens.filter((t) => (t.vary ?? []).some((m) => generatedModes.has(m))).map((t) => t.path)));
+  /** What a token shows under a mode's value at every width range it has, for each combination of the other modes it depends on. */
+  const shows = (path: string, mode: ModeRef, value: Mode): string => {
+    const t = tokenOf.get(path)!;
+    const { windows } = plan.get(path)!;
+    const others = ordered.filter((m) => m !== mode && (t.dep ?? []).includes(m.name));
+    const combos = others.reduce<Combo[]>((list, m) => list.flatMap((c) => blockValues(m.info).map((v) => ({ ...c, [m.name]: v }))), [{ [mode.name]: value }]);
+    return JSON.stringify(combos.map((c) => {
+      const cell = core.entryAt(model, path, c)!;
+      return spansOf(windows, model).map((span) => legOf(t, windows, model, span, c, () => declarationValue(cell, n)));
+    }));
+  };
+  const pruned = pruneInsensitive(plan, ordered, key, name, new Set(model.tokens.filter((t) => (t.vary ?? []).some((m) => generatedModes.has(m))).map((t) => t.path)), shows);
 
   // every mode of the registry prints its toggle lines, whatever its value count and `flip`, whether or not a token or an island reads them (Q825, which narrows Q810): adding an island never changes this file (goal 6).
   // The generated `brand` mode is the exception: its lines print where a declaration reads them, below.

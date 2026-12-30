@@ -299,7 +299,7 @@ export default {
 
 ### Give a mode value its own widths
 
-A cell of a table may be written as a token with its own `at`, so one value of a mode changes again from a width. A token's own `when` cannot name a mode; the value for a mode goes in the `modes` table, and the width goes inside it. The build says so:
+A cell of a table may be written as a token with its own `at`, so one value of a mode changes again from a width. A mode's value beats the token's own `at`: with `base: 16, at: { md: 24 }`, a `compact: 12` is 12 at every width, and `compact: { base: 12, at: { md: 18 } }` gives it a width value of its own. A token's own `when` cannot name a mode; the value for a mode goes in the `modes` table, and the width goes inside it. The build says so:
 
 ```txt
 theme.ts: error[condition.place] colors.bg.when[0].if.mode: a token's when holds breakpoints only (at); mode is not one; write the value in the token's modes table (modes: { theme: { dark: … } }); a breakpoint under a mode is a when inside that mode's entry
