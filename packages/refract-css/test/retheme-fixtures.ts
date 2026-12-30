@@ -9,6 +9,8 @@ const DF = { density: { values: ["roomy", "compact"], flip: false } };
 const D = { theme: ["light", "dark"], density: ["roomy", "compact"] };
 const ink = { ink: "#1a1a2e", paper: "#ffffff", hot: "oklch(60% 0.2 30)" };
 const dark = (v: unknown): R => ({ theme: { dark: v } });
+/** What compact changes, what dark changes, and what holds where both do. */
+const both = (compact: R, d: unknown, all: unknown): R => ({ density: { compact: { ...compact, modes: dark(all) } }, theme: { dark: d } });
 /** By name: a theme without `format`. */
 export const FIXTURES: Record<string, R> = {
   "a colour with another function or opacity in a mode": { modes: MODES, colors: { ...ink, soft: { base: alpha("colors.ink", 0.1), modes: dark(alpha("colors.paper", 0.3)) }, veil: { base: alpha("colors.ink", 0.1), modes: dark(alpha("colors.ink", 0.4)) }, turn: { base: alpha("colors.hot", 0.5), modes: dark(ref("colors.hot", { shift: 10 }, { adjust: { c: 0.5 } })) }, reads: ref("colors.soft"), over: alpha("colors.soft", 0.5) } },
@@ -31,6 +33,36 @@ export const FIXTURES: Record<string, R> = {
   "three values and an on and off mode": { modes: { theme: { values: ["light", "dark", "dim"], scheme: { light: "light", dark: "dark", dim: "dark" } }, dense: [true] }, colors: { ...ink, s: { base: alpha("colors.ink", 0.1), modes: { theme: { dark: alpha("colors.paper", 0.2), dim: alpha("colors.hot", 0.3) } } }, t: { base: "#112233", modes: { theme: { dim: { base: "#445566", modes: { dense: { true: "#202020" } } } }, dense: { true: "#101010" } } }, u: alpha("colors.t", 0.5) } },
   "a ladder over a reference, the lightness kept": { modes: MODES, colors: { ...ink, src: ["oklch(50% 0.15 250)", "oklch(70% 0.12 250)"], far: "oklch(64% 0.15 20)", p: { base: ref("colors.src"), ladder: true }, w: { base: ref("colors.far"), ladder: { anchor: 400 } } } },
   "widths": { modes: MODES, breakpoints: { md: 700 }, colors: { ...ink }, typography: { fontSize: { base: 16, scale: { ratio: 1.2 }, at: { md: 18 } } }, layout: { spacing: { base: 4, scale: { sm: 2 } } } },
+  "a scale changed in two modes": {
+    modes: D,
+    layout: {
+      gutters: { base: 6, scale: { ratio: 1.3, precision: 1 }, modes: both({ base: 5 }, { scale: { ratio: 1.5 } }, 4) },
+      spacing: { base: 10, scale: { ratio: 1.25, at: { lg: 99 } }, modes: both({ scale: { precision: 2 } }, { scale: { at: { xl: 77 } } }, { base: 6 }) },
+      sizes: { base: 10, scale: { a: 1.5, b: 2.25 }, modes: both({ scale: { b: 3 } }, { base: 7 }, { scale: { a: 1.1 } }) },
+    },
+    typography: { fontSize: { base: 16, scale: { ratio: 1.2, at: { lg: 30 } }, modes: both({ scale: { ratio: 1.4 } }, { scale: { at: { lg: null, sm: 9 } } }, 15) } },
+    effects: { opacity: { base: 0.5, scale: { low: 0.5, high: 1.5 }, modes: both({ scale: { low: 0.7 } }, { scale: { high: 1.2 } }, 0.6) } },
+  },
+  "a colour changed in two modes": {
+    modes: D,
+    colors: {
+      ...ink,
+      soft: { base: alpha("colors.ink", 0.1), modes: both({ base: alpha("colors.ink", 0.3) }, alpha("colors.hot", 0.2), alpha("colors.paper", 0.4)) },
+      brand: { base: "oklch(50% 0.15 250)", ladder: { at: { 100: { l: 95 } } }, modes: both({ ladder: { at: { 200: { l: 85, c: 0.5 } } } }, { ladder: { at: { 300: { l: 60 } } } }, { ladder: { at: { 200: { l: 80 }, 300: { l: 60 }, 400: { l: 55 } } } }) },
+      even: { base: "oklch(50% 0.15 150)", ladder: { curve: "linear" }, modes: both({ base: "oklch(60% 0.1 150)" }, { ladder: { at: { 300: { l: 44 } } } }, { ladder: { at: { 900: "#001100" } } }) },
+      on: { base: alpha("colors.brand.200", 0.5), modes: { density: { compact: alpha("colors.brand.300", 0.5) } } },
+    },
+  },
+  "a seed that is a reference in one mode": {
+    modes: D,
+    colors: { ink: "#1a1a2e", hot: { base: "#cc0000", modes: dark(ref("colors.ink")) }, d1: alpha("colors.hot", 0.5), steps: { base: ref("colors.hot"), ladder: true }, own: { base: "#336699", ladder: true, modes: dark(ref("colors.ink")) } },
+    layout: { sizes: { base: 20, wide: { base: 90, modes: { density: { compact: ref("layout.sizes") } } } }, spacing: { base: 8, scale: { ratio: 1.5 }, modes: { density: { compact: ref("layout.sizes") } } } },
+    effects: { shadow: { one: { offsetX: 0, offsetY: 1, blur: 2, color: alpha("colors.hot", 0.3) } } },
+  },
+  "live ladders over other colours": {
+    modes: D,
+    colors: { accent: { base: "oklch(60% 0.2 30)", live: true }, near: { base: ref("colors.accent"), ladder: true }, far: { base: ref("colors.accent"), ladder: { at: { 300: { l: 80, c: 0.6, h: 10 }, 900: "#200" } } }, half: alpha("colors.near.500", 0.5) },
+  },
 };
 /** The brands a theme above is given, by the start of its name. */
 export const BRANDS: Record<string, R> = {
@@ -53,5 +85,9 @@ export const BRANDS: Record<string, R> = {
   "a ladder and": { acme: { colors: { seed: ["#663311", "#ffcc99"] } }, zed: { colors: { hot: "#22aa55" } } },
   "three values": { acme: { colors: { hot: "#22aa55" } } },
   "a ladder over": { acme: { colors: { src: ["oklch(30% 0.15 250)", "oklch(80% 0.12 250)"] } }, zed: { colors: { far: "#112211" } } },
+  "a scale changed": { acme: { layout: { spacing: { scale: { ratio: 1.6 } } } }, zed: { effects: { opacity: { scale: { high: 1.3 } } } } },
+  "a colour changed": { acme: { colors: { ink: "#003300" } }, zed: { colors: { hot: "#22aa55" } } },
+  "a seed that is": { acme: { colors: { ink: "#003300" }, layout: { sizes: { base: 24 } } }, zed: { colors: { hot: "#22aa55" } } },
+  "live ladders": { acme: { colors: { accent: "oklch(40% 0.1 150)" } } },
   widths: { acme: { typography: { fontSize: { base: 20 } } } },
 };

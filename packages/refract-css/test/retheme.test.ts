@@ -352,6 +352,20 @@ describe("errors", () => {
     expect(() => m["retheme"]({ typography: { fontSize: { scale: { ratio: 1 } } } })).toThrow(/"typography\.fontSize\.scale\.ratio" takes a ratio above 1/);
     expect(() => m["retheme"]({ layout: { spacing: { base: 0 } } })).toThrow(/"layout\.spacing\.base" takes a length above 0/);
   });
+  it("a number the build refuses in the seed's slot is an error naming the path, and so is one with no end", async () => {
+    const m = await module();
+    const refused = (seeds: R, message: RegExp): void => expect(() => m["retheme"](seeds)).toThrow(message);
+    refused({ effects: { opacity: { disabled: 3 } } }, /"effects\.opacity\.disabled" takes a number from 0 to 1, not 3/);
+    refused({ effects: { opacity: { disabled: -0.1 } } }, /takes a number from 0 to 1, not -0\.1/);
+    refused({ animation: { duration: { base: -5 } } }, /"animation\.duration\.base" takes a number from 0, not -5/);
+    refused({ typography: { fontWeight: { medium: 1200 } } }, /takes a number from 1 to 1000, not 1200/);
+    refused({ typography: { lineHeight: { base: -1 } } }, /takes a number from 0, not -1/);
+    for (const x of [Infinity, NaN]) {
+      refused({ layout: { spacing: { base: x } } }, /"layout\.spacing\.base" takes a length above 0/);
+      refused({ effects: { opacity: { disabled: x } } }, /takes a number/);
+    }
+    expect(m["retheme"]({ effects: { opacity: { disabled: 0 } }, animation: { duration: { base: "300ms" } } }).css).toMatch(/--df-opacity-disabled: 0;[^}]*--df-duration: 300ms;/);
+  });
   it("round 2: a colour error says what to write for hex without its #, and rgb()", async () => {
     const m = await module();
     expect(() => m["retheme"]({ colors: { violet: { base: "336699" } } })).toThrow(/write "#336699"/);

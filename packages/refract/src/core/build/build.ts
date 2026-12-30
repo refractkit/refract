@@ -75,7 +75,7 @@ import { applyIndex, kindReads } from "../apply.js";
 import type { ApplyEnv } from "../apply.js";
 import { expandApply, remapApply } from "../model/apply-expand.js";
 import type { Expanded } from "../model/apply-expand.js";
-import { namespaceTable, settingsContext, unitDefaults } from "../subsystem.js";
+import { slotData, namespaceTable, settingsContext, unitDefaults } from "../subsystem.js";
 import { checkKinds, checkNameForms, checkRefusedWords, checkNameKinds, kindEntry } from "./kind-check.js";
 import { externalPaths, liveNotLiteral, liveTables, reportLive } from "./live.js";
 import { reportModes, withPadding } from "./padding.js";
@@ -960,7 +960,14 @@ const valuesStage: StageFn = (s) => {
   scopes.sort((x, y) => islands.findIndex((b) => b.name === x.name) - islands.findIndex((b) => b.name === y.name));
   if (s.model !== undefined) {
     // the derivation data the derivations module is printed from (ADR 0008 decision 6): read off the finished models, the islands' too; each island's model also sits on its scope entry (Q821)
-    const made = derivationData(s.model, new Map(islands.map((b) => [b.name, own.get(b)!] as const)), tablesOf(s.grammars.subsystems).functions, seedKeepsOf(s.grammars.subsystems), new Map(modeBrands.map((b) => [b.name, own.get(b)!] as const)));
+    const tables = tablesOf(s.grammars.subsystems);
+    const slots = slotData(s.grammars.subsystems);
+    // the numbers a seed's slot takes: its kind's, and the slot's own floor
+    const rangeOf = (t: Token): { min?: number; max?: number } => {
+      const min = slots[t.path.split(".").slice(0, 2).join(".")]?.min;
+      return { ...tables.kindOf(t.kind)?.range, ...(min !== undefined && { min }) };
+    };
+    const made = derivationData(s.model, new Map(islands.map((b) => [b.name, own.get(b)!] as const)), tables.functions, seedKeepsOf(s.grammars.subsystems), new Map(modeBrands.map((b) => [b.name, own.get(b)!] as const)), rangeOf);
     // a brand's model in the data is a new object: tied to its values, so an adapter's core reads it
     for (const b of modeBrands) registerValues(made.derivations.brands![b.name]!, of.get(b)!.at, of.get(b)!.query);
     emit(s, made.problems.map((p) => msg(p.code, p.path, p.problem, p.fix)));

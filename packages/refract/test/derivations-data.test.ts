@@ -225,9 +225,25 @@ describe("what a mode changes in how a value is made", () => {
   });
   it("a scale's cell holds what the mode changes, and the pins that hold there", async () => {
     const { d } = await run({ modes, layout: { spacing: { base: 10, scale: { ratio: 1.25 }, modes: { density: { compact: { base: 8, scale: { ratio: 1.1, at: { lg: 9 } } } } } }, gutters: { base: 4, scale: { sm: 2, md: 4 }, modes: { density: { compact: { scale: { md: 3 } } } } }, sizes: { base: 4, scale: { sm: 2 }, modes: { theme: { dark: 5 } } } } });
-    expect(d.scales["layout.spacing"]!.cells).toEqual([{ modes: { density: "compact" }, value: 8, ratio: 1.1, at: { lg: 9 } }]);
-    expect(d.scales["layout.gutters"]!.cells).toEqual([{ modes: { density: "compact" }, steps: { sm: 2, md: 3 }, at: {} }]);
+    const every = d.scales["layout.spacing"]!.steps; // another ratio makes every step another way
+    expect(d.scales["layout.spacing"]!.cells).toEqual([{ modes: { density: "compact" }, value: 8, ratio: 1.1, steps: every, at: { lg: 9 } }]);
+    expect(d.scales["layout.gutters"]!.cells).toEqual([{ modes: { density: "compact" }, steps: { md: 3 }, at: {} }]);
     expect(d.scales["layout.sizes"]!.cells).toEqual([{ modes: { theme: "dark" }, value: 5, at: {} }]);
+  });
+  it("of two modes that hold together, a scale's cell lists the steps it makes itself: a base alone lists none", async () => {
+    const both = { density: { compact: { base: 5, modes: { theme: { dark: 4 } } } }, theme: { dark: { scale: { b: 3 } } } };
+    const { d } = await run({ modes, layout: { spacing: { base: 6, scale: { a: 1.5, b: 2 }, modes: both } } });
+    expect(d.scales["layout.spacing"]!.cells).toEqual([
+      { modes: { density: "compact", theme: "dark" }, value: 4, at: {} },
+      { modes: { density: "compact" }, value: 5, at: {} },
+      { modes: { theme: "dark" }, steps: { b: 3 }, at: {} },
+    ]);
+  });
+  it("a seed whose slot has a floor or a ceiling says them; a delay, which may be negative, has none", async () => {
+    const { d } = await run({ effects: { opacity: { half: 0.5 } }, animation: { duration: { fast: 100 }, delay: { late: 50 } } });
+    expect(d.seeds["effects.opacity.half"]).toMatchObject({ min: 0, max: 1 });
+    expect(d.seeds["animation.duration.fast"]).toEqual({ token: "animation.duration.fast", value: 100, unit: "ms", min: 0 });
+    expect(d.seeds["animation.delay.late"]).toEqual({ token: "animation.delay.late", value: 50, unit: "ms" });
   });
   it("a time or an opacity scale says the places its steps are rounded to; a scale over a reference has its token's unit", async () => {
     const { d } = await run({ animation: { duration: { base: 200, scale: { fast: 0.333 } } }, effects: { opacity: { base: 0.8, scale: { half: 0.333 } } }, layout: { sizes: { base: 4 }, spacing: { base: { ref: "layout.sizes" }, scale: { ratio: 1.5 } } } });

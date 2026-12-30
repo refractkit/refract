@@ -319,7 +319,7 @@ export const tenant = retheme({ colors: { brand: "#e8590c" } }, { selector: ".te
 <a id="rule-retheme-pair"></a>
 A [pair](../../start/glossary.md#rule-glossary-pair) is written as in the raw theme, `[default, other]`: the first value
 belongs to the mode's default value, the second to its other value (`[light, dark]` for `theme`). One value replaces
-both sides.
+both sides. A number the build refuses for a token (an opacity of 3, a duration below 0) is an error here too.
 
 <a id="rule-retheme-brand"></a>
 `brand` moves the seeds of one brand of the theme: on an element with the brand's attribute, and below it, each token
@@ -384,7 +384,7 @@ after an upgrade, after a change of the theme, and when the theme gets its first
 { "--acme-color-brand": "oklch(0.6442 0.1916 41.6866)" }
 ```
 
-Spread it into an element's `style` and its subtree takes the colour, the shades following. A theme with no live seed has `vars: {}`.
+Spread it into an element's `style` and its subtree takes the colour, the shades following in hue and chroma; their lightness, which the build works out from the seed, moves with `css` only. A theme with no live seed has `vars: {}`.
 
 <a id="rule-derivations-exports"></a>
 `derivations.js` also exports `data`, the derivation data as a plain object (`prefix`, `layer`, `rootSize`, `modes`, `scopes`, `seeds`, `tokens`, `resolved`, `ladders`, `scales`, and with brands `brand` and `brands`, what each brand changes: the seeds `retheme` accepts, each token's variable and what it reads), and `normalize(colour, seed?)`, the function that maps an `{ l, c, h, alpha }` colour into sRGB the way the build does. Both are for a tool or a colour picker that must agree with the build, and are typed in `derivations.d.ts`.

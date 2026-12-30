@@ -826,6 +826,10 @@ export interface DerivationSeed {
   readonly px?: number;
   /** A non-colour seed's unit: `px`, `rem`, `ms`, or null (unitless numbers, strings). Absent on a colour. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly unit?: string | null;
+  /** The least number the seed's slot takes (a duration: 0), when it has a floor; a length has none here. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly min?: number;
+  /** The greatest number the seed's slot takes (an opacity: 1). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly max?: number;
   /** The seed is marked `live`: what reads it recomputes in the browser, so `retheme` returns its variable in `vars` (a scale's ratio is live when its scale is). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly live?: true;
 }
@@ -931,7 +935,7 @@ export interface DerivationScale {
   readonly steps: Readonly<Record<string, number>>;
   /** The pins as written in the base, step → literal; a pinned step is fixed under `retheme`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly at?: Readonly<Record<string, number | string>>;
-  /** The mode cells that change the scale, each with only what it changes: the mode combination, the base's number (`value`, in px for a length), the ratio, the steps, the curve, the precision, and `at`, every pin that holds there (the base's with the entry's merged over), always there. The cell with the most modes comes first. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  /** The mode cells that change the scale, each with only what it changes: the mode combination, the base's number (`value`, in px for a length), the ratio, the curve, the precision, `steps`, the steps it makes another way than the base (a pinned one too, and `ratio` for a live scale's ratio token), and `at`, every pin that holds there (the base's with the entry's merged over), always there. The cell with the most modes comes first, two alike in the theme's order: the base's number is the first matching cell's, a step is made by the first matching cell that lists it. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly cells?: readonly { readonly modes: Readonly<Record<string, string>>; readonly value?: number; readonly curve?: "modular" | "multiples"; readonly ratio?: number; readonly steps?: Readonly<Record<string, number>>; readonly precision?: number; readonly at: Readonly<Record<string, number | string>> }[];
 }
 /** What a token is to `retheme`: where it comes from (`seed`, `scale`), how it prints (`form`) and the modes its printed declaration depends on. */

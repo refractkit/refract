@@ -72,6 +72,8 @@ export interface KindSpec {
   model?: string;
   /** For a sub-kind (a base kind with limits and a unit: opacity, letterSpacing): the base kind a function's kind rules read it as (`opacity` is a `number`). */
   base?: string;
+  /** For a sub-kind: the numbers it takes, ends included (an opacity: 0 to 1), so a page that moves a token refuses what a build refuses. `subKind(row)` fills it. */
+  range?: { readonly min?: number; readonly max?: number };
   /**
    * Reads a text of the kind (a candidate's literal in a function's argument): the value the kind carries, or why the text is not one. Absent: the kind has no text form a function reads.
    */
@@ -528,7 +530,7 @@ export function printSettingsOf(slot: TokenSlot, token: unknown, context: Pick<C
   return { ...(unit !== undefined && { unit }), rootSize: context.rootSize };
 }
 
-const KIND_KEYS = ["model", "literal", "structured", "reserved", "childReserved", "join", "rounding", "childHint", "check", "print", "fold", "normalize", "reference", "revaluedFix", "base", "parse", "readBy", "units"];
+const KIND_KEYS = ["model", "literal", "structured", "reserved", "childReserved", "join", "rounding", "range", "childHint", "check", "print", "fold", "normalize", "reference", "revaluedFix", "base", "parse", "readBy", "units"];
 const KIND_FUNCTIONS = ["literal", "structured", "childHint", "check", "print", "normalize", "parse", "readBy"];
 /** A function's `argument`: a known form with its own parts (a kind for an operand or candidates, keys for `keys`, methods and a minimum for candidates). */
 function argumentOk(a: unknown): boolean {

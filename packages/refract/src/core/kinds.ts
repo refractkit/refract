@@ -225,12 +225,13 @@ export function printText(v: unknown): string {
 }
 
 /**
- * The `check` and `print` of a sub-kind's row, to be spread into a subsystem's kind (`{ literal, ...subKind(row) }`). `check` returns the problem (the build
+ * The `check`, `range` and `print` of a sub-kind's row, to be spread into a subsystem's kind (`{ literal, ...subKind(row) }`). `check` returns the problem (the build
  * reports its text); `print` is not called by the build yet (prints through it).
  */
-export function subKind(d: SubKindData): Pick<KindSpec, "base" | "check" | "print"> {
+export function subKind(d: SubKindData): Pick<KindSpec, "base" | "range" | "check" | "print"> {
   return {
     base: d.base,
+    range: { ...(d.min !== undefined && { min: d.min }), ...(d.max !== undefined && { max: d.max }) },
     check: (v, s) => kindProblem(d.base, v, d, s?.min),
     print: d.base === "length" ? (v, s) => printLength(v, s as PrintSettings) : (v) => printNumber(v),
   };

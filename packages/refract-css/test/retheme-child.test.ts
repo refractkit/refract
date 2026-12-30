@@ -59,7 +59,7 @@ function valuesFor(k: string, s: R): [unknown, unknown] {
   return k.includes("easing") ? ["ease-in", "ease-out"] : ["Georgia, serif", "Arial, serif"];
 }
 /** The calls for each seed of a theme (or, with `view`, of a brand), and what a child writes for each: a value replaces a seed in every mode, so a child writes each cell of its table. */
-function movesOf(data: R, view: R = data): Move[] {
+function movesOf(data: R, view: R = data, colours?: [string, string]): Move[] {
   const out: Move[] = [];
   const all: Move = { name: "all the seeds together", seeds: {}, child: [{}, {}] };
   for (const [k, s] of Object.entries(view["seeds"] as R)) {
@@ -69,7 +69,7 @@ function movesOf(data: R, view: R = data): Move[] {
     const cells = (list: string[], v: unknown, side: (m: string, x: unknown) => unknown): unknown =>
       list.length === 0 ? v : { base: v, modes: Object.fromEntries(list.map((m, i) => [m, Object.fromEntries(valuesOf(m).map((x) => [String(x), cells(list.slice(i + 1), side(m, v), side)]))])) };
     const child = (v: unknown, side: (m: string, x: unknown) => unknown): R[] => [dep, [...dep].reverse()].map((list) => nest(list.length > 0 ? k.replace(/\.base$/, "") : k, cells(list, v, side)));
-    const [a, b] = valuesFor(k, s as R);
+    const [a, b] = colours ?? valuesFor(k, s as R);
     const one: Move = { name: k, seeds: nest(k, a), child: child(a, (_, x) => x) };
     out.push(one);
     all.seeds = merge(all.seeds, one.seeds);
@@ -128,6 +128,31 @@ describe("retheme gives what a child theme with the same seeds gives, token by t
       moved++;
     }
     expect(moved).toBeGreaterThan(0);
+  });
+});
+
+describe("values at the edges are a child theme's too", () => {
+  const EDGES = ["#000000", "#ffffff", "transparent", "oklch(70% 0.4 150)"];
+  it.each(["a colour with another", "a shadow and", "a ladder and", "a colour changed", "live ladders"])("black, white, transparent and a colour outside sRGB: %s…", { timeout: 60_000 }, async (start) => {
+    const theme: R = { format: 2, ...Object.entries(FIXTURES).find(([n]) => n.startsWith(start))![1] };
+    const files = await childFiles([theme]);
+    const mod = await loadModule(files);
+    const data = mod["data"] as R;
+    for (const colour of EDGES)
+      for (const m of movesOf(data, data, [colour, EDGES[(EDGES.indexOf(colour) + 1) % 4]!]).filter((x) => data["seeds"][x.name.replace(/, a pair$/, "")]?.unit === undefined)) {
+        const child = await childFiles(m.child.map((raw) => ({ format: 2, extends: theme, ...raw })));
+        expect(wrong(data, tokensOf(files), mod["retheme"](m.seeds).css as string, tokensOf(child), sections, 4).slice(0, 4), `${m.name} ${colour}`).toEqual([]);
+      }
+  });
+  it("a length in px over one in rem or em is written as the slot writes it", async () => {
+    const theme: R = { format: 2, colors: { ink: { ladder: "#336699" } }, typography: { fontSize: { base: 16, a: "2rem", b: "120%" } }, layout: { sizes: { base: 16, a: "2rem", c: "10em" } } };
+    const files = await childFiles([theme]);
+    const { retheme, data } = await loadModule(files) as R;
+    for (const v of ["40px", "3rem", "-4px", "44%", 40, "0.5em"]) {
+      const seeds = { typography: { fontSize: { a: v, b: v } }, layout: { sizes: { a: v, c: v } } };
+      expect(wrong(data, tokensOf(files), retheme(seeds).css, tokensOf(await childFiles([{ format: 2, extends: theme, ...seeds }])), sections, 4), String(v)).toEqual([]);
+    }
+    expect(retheme({ typography: { fontSize: { a: "40px" } } }).css).toContain("--df-text-a: 2.5rem;");
   });
 });
 

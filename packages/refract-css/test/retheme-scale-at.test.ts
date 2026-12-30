@@ -46,7 +46,7 @@ describe("retheme keeps the pins of a scale", () => {
       } else {
         expect(blocks[ROOMY]!["--df-spacing-lg"]).toContain("pow(var(--df-spacing-ratio), 1)");
       }
-      expect(data["scales"]["layout.spacing"].cells).toEqual([{ modes: { density: "compact" }, at: { lg: 22 } }]);
+      expect(data["scales"]["layout.spacing"].cells).toEqual([{ modes: { density: "compact" }, steps: { lg: 1 }, at: { lg: 22 } }]);
       expect(data["tokens"]["layout.spacing.lg"].cells).toEqual([{ modes: { density: "compact" }, v: "22px" }, {}]); // roomy follows the seed
       expect(data["tokens"]["layout.spacing.xl"].cells).toBeUndefined();
     });

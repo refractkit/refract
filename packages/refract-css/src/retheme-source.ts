@@ -75,13 +75,10 @@ function retheme(seeds, options, page) {
   //#end
   const NAMED = { "minor-second": 1.067, "major-second": 1.125, "minor-third": 1.2, "major-third": 1.25, "perfect-fourth": 1.333, "augmented-fourth": 1.414, "perfect-fifth": 1.5, golden: 1.618 };
   const EXTENDS = "use a child theme (extends)";
-  const digits = (n) => {
-    const s = String(n);
-    if (!/e/i.test(s)) return s;
-    return n.toFixed(20).replace(/\.?0+$/, "");
-  };
-  const round = (n, places) => Math.round(n * Math.pow(10, places)) / Math.pow(10, places) || 0;
+  const digits = (n) => (/e/.test(n) ? n.toFixed(20).replace(/\.?0+$/, "") : String(n));
+  const round = (n, places) => Math.round(n * 10 ** places) / 10 ** places || 0;
   const rootPx = data.rootSize;
+  const pxOf = (text) => parseFloat(text) * (/rem\s*$/.test(text) ? rootPx : 1);
   const lengthText = (px, unit) => (unit === "rem" ? digits(round(px / rootPx, 4) || px / rootPx) + unit : digits(px) + (unit || ""));
 
   // ---- the seeds: which token each is, and what the caller wrote -----------------------------------------------------------------
@@ -89,9 +86,8 @@ function retheme(seeds, options, page) {
   for (const p in T) if (T[p].seed) tokenOfSeed[T[p].seed] = p;
   for (const k in SD) if (!tokenOfSeed[k] && SD[k].token) tokenOfSeed[k] = SD[k].token;
   const isColour = (k) => SD[k].unit === undefined && typeof SD[k].value === "string";
-  const hasModes = (k) => T[tokenOfSeed[k]]?.dep.length > 0;
   // the mode a seed's token varies by (its mode declarations), and what the two sides of a pair are named
-  const modeNameOf = (k) => T[tokenOfSeed[k]].dep[0];
+  const modeNameOf = (k) => T[tokenOfSeed[k]]?.dep[0];
   const modeOf = (k) => MODES[modeNameOf(k)];
   // a mode's values, the default first
   const valuesOf = (m) => [m.default, ...m.values.filter((v) => v !== m.default)];
@@ -114,15 +110,16 @@ function retheme(seeds, options, page) {
 
   const moved = {};
   for (const [p, v] of flat) {
+    const wrong = (text) => fail('"' + p + '" ' + text);
     //#plain
     const k = [p, p + ".base", p + ".ratio"].find((x) => Object.hasOwn(SD, x));
     //#end
     //#brands
     const keyIn = (list) => [p, p + ".base", p + ".ratio"].find((x) => Object.hasOwn(list || {}, x));
     const k = keyIn(SD);
-    if (k === undefined) {
+    if (!k) {
       const only = Object.keys(brands).filter((b) => keyIn(brands[b].seeds));
-      if (only[0]) fail('"' + p + '" is a seed only in a brand: pass brand: "' + only.join('" or "') + '"');
+      if (only[0]) wrong('is a seed only in a brand: pass brand: "' + only.join('" or "') + '"');
     }
     const q = tokenOfSeed[k];
     if (brand) {
@@ -135,55 +132,51 @@ function retheme(seeds, options, page) {
       }
     }
     //#end
-    if (k === undefined) fail('"' + p + '" is not a seed of this theme' + nearPaths(p) + ': only a literal token or a scale\'s base or ratio moves at runtime: ' + EXTENDS);
-    const pair = Array.isArray(v) ? v : undefined;
-    if (pair) {
-      if (!hasModes(k)) fail('"' + p + '" has one value here, not a pair: ' + EXTENDS);
-      if (pair.length !== 2) fail('"' + p + '" takes a pair of two values, [' + valuesOf(modeOf(k)).join(", ") + ']');
-      if (modeOf(k).values.length !== 2) fail('"' + p + '" varies by ' + modeOf(k).values.length + " values, not two: " + EXTENDS);
+    if (!k) wrong('is not a seed of this theme' + nearPaths(p) + ': only a literal token or a scale\'s base or ratio moves at runtime: ' + EXTENDS);
+    if (Array.isArray(v)) {
+      if (!modeNameOf(k)) wrong('has one value here, not a pair: ' + EXTENDS);
+      if (v.length !== 2) wrong('takes a pair of two values, [' + valuesOf(modeOf(k)).join(", ") + ']');
+      if (modeOf(k).values.length !== 2) wrong('varies by ' + modeOf(k).values.length + " values, not two: " + EXTENDS);
     }
     const one = (x) => {
+      const takes = (what, hint) => wrong("takes " + what + ", not " + JSON.stringify(x) + (hint || ""));
       if (isColour(k)) {
-        const c = typeof x === "string" ? colourOf(x) : undefined;
+        const c = colourOf(String(x));
         if (c === undefined) {
           const t = String(x).trim();
           const hint = /^[0-9a-f]{3,8}$/i.test(t) ? ': write "#' + t + '"' : /^[a-z]+$|^(?:rgb|hsl)a?\(/i.test(t) && t.toLowerCase() !== "transparent" ? ": rgb(), hsl() and colour names are not read here" : "";
-          fail('"' + p + '" takes a colour as hex or oklch(), not ' + JSON.stringify(x) + hint);
+          takes("a colour as hex or oklch()", hint);
         }
         const n = normalize(c, true);
         if (options?.warn && Math.abs(n.c - c.c) > 0.001) options.warn(p);
         return n;
       }
       if (SD[k].px !== undefined) {
-        const m = typeof x === "string" ? /^\s*(-?(?:\d+\.?\d*|\.\d+))\s*(px|rem)?\s*$/.exec(x) : null;
-        const px = typeof x === "number" ? x : m !== null ? Number(m[1]) * (m[2] === "rem" ? rootPx : 1) : NaN;
-        if (!(px > 0)) fail('"' + p + '" takes a length above 0: write a number of px (18) or "18px", not ' + JSON.stringify(x));
-        return px;
+        if (!/^\s*(\d+\.?\d*|\.\d+)\s*(px|rem)?\s*$/.test(x) || !pxOf(x)) takes('a length above 0: write a number of px (18) or "18px"');
+        return pxOf(x);
       }
       if (typeof SD[k].value === "number") {
-        const n = typeof x === "number" ? x : typeof x === "string" && x.trim() !== "" ? Number(x.replace(/ms\s*$/, "")) : NaN;
-        if (!Number.isFinite(n)) {
-          if (typeof x === "string" && Object.hasOwn(NAMED, x)) fail('"' + p + '" takes the ratio as a number, not the name "' + x + '": write ' + NAMED[x]);
-          fail('"' + p + '" takes a number, not ' + JSON.stringify(x));
+        const n = /\d/.test(x) ? Number(String(x).replace(/ms\s*$/, "")) : NaN;
+        if (!isFinite(n)) {
+          if (Object.hasOwn(NAMED, x)) wrong('takes the ratio as a number, not the name "' + x + '": write ' + NAMED[x]);
+          takes("a number");
         }
-        if (k.endsWith(".ratio") && n <= 1) fail('"' + p + '" takes a ratio above 1');
+        // no limit is undefined, which no number is under or over
+        const { min, max } = SD[k];
+        if (n < min || n > max) takes("a number from " + min + (max ? " to " + max : ""));
+        if (k.endsWith(".ratio") && n <= 1) wrong('takes a ratio above 1');
         return n;
       }
-      // a length in a unit of its own (100%): a plain number is one in the slot's unit
-      if (typeof x === "number" && SD[k].unit) return lengthText(x, SD[k].unit);
-      if (typeof x !== "string") fail('"' + p + '" takes text, not ' + JSON.stringify(x));
-      if (/[;{}<\n\r]/.test(x)) fail('"' + p + '" cannot hold ; { } < or a line break: ' + JSON.stringify(x));
+      // a length in a unit of its own (100%): a plain number is one in the slot's unit, and a rem slot prints px as rem
+      const n = SD[k].unit === "rem" && /^-?[\d.]+px$/.test(x) ? pxOf(x) : x;
+      if (Number.isFinite(n) && SD[k].unit) return lengthText(n, SD[k].unit);
+      if (typeof x !== "string") takes("text");
+      if (/[;{}<\n\r]/.test(x)) wrong('cannot hold ; { } < or a line break: ' + JSON.stringify(x));
       return x;
     };
     // a pair is [the mode's default value, its other value]; one value replaces both sides, as a child theme does (Q841)
-    moved[k] = (pair || [v]).map(one);
+    moved[k] = [].concat(v).map(one);
   }
-  //#plain
-  if (!Object.keys(moved).length) return { css: "", vars: {} };
-  //#end
-  //#brands
-  if (!page && !Object.keys(moved).length) return { css: "", vars: {} };
-  //#end
 
   // ---- what changes: the tokens of the moved seeds, the steps of their scales, and everything that reads them ------------------
   const readers = {};
@@ -199,7 +192,7 @@ function retheme(seeds, options, page) {
     reads(p, p.split("#")[0]);
     for (const r of ways(R[p])) {
       reads(r.source, p);
-      for (const s of r.steps || [r]) if (s.fn === "contrast" && s.args[0]) for (const q of s.args[0].concat(s.args[2] || [])) reads(q, p);
+      for (const s of r.steps || [r]) if (s.fn === "contrast") for (const q of [].concat(s.args[0], s.args[2])) reads(q, p);
     }
   }
   const changed = new Set();
@@ -228,10 +221,10 @@ function retheme(seeds, options, page) {
     const q = tokenOfSeed[k];
     if (page && q && textAt(T[q], cm) !== textAt(data.tokens[q], cm)) return;
     //#end
-    return m && m[m[1] !== undefined && inCell(modeNameOf(k), cm) !== modeOf(k).default ? 1 : 0];
+    return m?.[+(m.length > 1 && inCell(modeNameOf(k), cm) !== modeOf(k).default)];
   };
-  // the cell that holds in a combination of modes: the data puts the one with the most modes first and the base's last
-  const cellFor = (r, cm) => r.cells?.find((c) => !c.scope && Object.entries(c.modes || {}).every(([m, v]) => inCell(m, cm) === v));
+  // the cell that holds in a combination of modes: the data puts the one with the most modes first and the base's last (for a scale's step: the first that makes the step another way)
+  const cellFor = (r, cm, step) => r?.cells?.find((c) => !c.scope && (!step || c.steps?.[step] !== undefined) && Object.entries(c.modes || {}).every(([m, v]) => inCell(m, cm) === v));
   // a ladder's anchor and row: as built, but for one over another colour (free: the labels its anchor may be), which is defined where that colour is and picks them again from the new one
   const ladderOf = (s) => {
     const l = LADDERS[s];
@@ -240,13 +233,13 @@ function retheme(seeds, options, page) {
     const row = c.c < 0.05 ? "neutral" : "";
     const gap = (label) => round(Math.abs(functions.ladderLightness(label, 50, 97.5, row) - c.l), 9);
     const anchor = l.free.reduce((a, b) => (gap(b) > gap(a) ? a : b));
-    return { row, anchor, to: anchor !== l.anchor };
+    return { row, anchor, to: !l.live && anchor !== l.anchor };
   };
   const anchorOf = (r) => (r.anchor > 1 ? r.anchor : ladderOf(r.source).anchor);
   // a table step takes the curve's lightness for its cell's seed, as the build does (Q839)
   const curveAt = (r, src) => functions.ladderLightness(r.label, anchorOf(r), src.l * 100, ladderOf(r.source).row === "neutral");
   const colourAt = (p, cm) => {
-    const key = p + JSON.stringify(Object.entries(cm).sort());
+    const key = [p, Object.entries(cm).sort()];
     return (memo[key] ||= colourIn(p, cm));
   };
   // the token a printed text is a plain reference to
@@ -259,7 +252,7 @@ function retheme(seeds, options, page) {
   const colourIn = (p, cm) => {
     const m = movedAt(T[p]?.seed, cm);
     if (m) return m;
-    const cell = R[p] && cellFor(R[p], cm);
+    const cell = cellFor(R[p], cm);
     if (cell) {
       const r = cell.own || R[p];
       //#plain
@@ -304,7 +297,7 @@ function retheme(seeds, options, page) {
     const px = (p) => {
       const x = valueAt(p, cm);
       const q = refOf(x);
-      return q ? px(q) : parseFloat(x) * (/rem$/.test(x) ? rootPx : 1);
+      return q ? px(q) : pxOf(x);
     };
     const sc = SC[s];
     const n = movedAt(sc.base, cm) ?? (refOf(textAt(T[s], cm)) ? px(s) : cellFor(sc, cm)?.value ?? SD[sc.base].px ?? SD[sc.base].value);
@@ -313,11 +306,11 @@ function retheme(seeds, options, page) {
   };
   const stepText = (p, cm) => {
     const s = T[p].scale;
-    const sc = { ...SC[s], ...cellFor(SC[s], cm) };
     const name = p.slice(s.length + 1);
+    const sc = { ...SC[s], ...cellFor(SC[s], cm, name) };
     const base = baseOf(s, cm);
     // a mode's own ratio stays, as in a child theme
-    const ratio = typeof sc.ratio === "number" ? sc.ratio : movedAt(sc.ratio, cm) ?? SD[sc.ratio]?.value;
+    const ratio = movedAt(sc.ratio, cm) ?? SD[sc.ratio]?.value ?? sc.ratio;
     // a live scale's own tokens: the ratio, and the unitless px the rounded steps read
     if (name === "ratio") return digits(ratio);
     if (name === "px") return digits(base);
@@ -328,15 +321,9 @@ function retheme(seeds, options, page) {
   const of = (list, v) => list.find((x) => x[0] === v)[1];
   /** The leg of a toggle expression var(--t-a, X) var(--t-b, Y) that a toggle name opens: X, with the brackets balanced. */
   const leg = (text, name) => {
-    const at = text.indexOf("var(" + name + ", ");
-    if (at < 0) return text;
-    const from = at + name.length + 6;
+    const rest = text.split("var(" + name + ", ")[1];
     let depth = 1;
-    for (let i = from; i < text.length; i++) {
-      if (text[i] === "(") depth++;
-      else if (text[i] === ")" && --depth === 0) return text.slice(from, i);
-    }
-    return text;
+    return rest ? rest.slice(0, [...rest].findIndex((ch) => !(depth += ch === "(" ? 1 : ch === ")" ? -1 : 0))) : text;
   };
   /** A token's printed text in one combination of its modes: the declaration of the first mode, with the other modes' toggles resolved. */
   const textAt = (t, cm) => {
@@ -371,13 +358,14 @@ function retheme(seeds, options, page) {
     //#end
     if (t.scale && t.form !== "expression") return stepText(p, cm);
     // a colour the build worked out; a live one is printed as an expression the browser recomputes from the seed's variable, but for a table step's lightness, which depends on the seed's and is written again
-    const cell = R[p] && cellFor(R[p], cm);
+    const cell = cellFor(R[p], cm);
     const r = cell && (cell.own || R[p]);
-    const step = r && r.fn === "ladder" && r.l === undefined && r.pin === undefined;
+    const step = r?.label && r.l === undefined;
     if (cell && /^oklch\([\d.]/.test(printed) || step && ladderOf(r.source).to) return spell(colourAt(p, cm));
     if (step) {
-      const lightness = digits(round(curveAt(r, colourAt(r.source, cm)) * 100, 4)) + "%";
-      return printed.replace(/^(oklch\(from \S+ )[\d.]+%/, "$1" + lightness);
+      const source = "var(" + T[r.source].variable + ")";
+      if (r.label === anchorOf(r)) return source;
+      return "oklch(from " + source + " " + digits(round(curveAt(r, colourAt(r.source, cm)) * 100, 4)) + "% " + (r.c < 1 ? "calc(c * " + r.c + ")" : "c") + " h)";
     }
     return printed;
   };
@@ -437,7 +425,7 @@ function retheme(seeds, options, page) {
   // a brand's configured selector counts where the element has no brand attribute (the attribute wins, as in the sheet)
   const classOf = (b) => (brands[b].selector ? ", " + brands[b].selector + ":where(:not(" + attr + "]))" : "");
   // the end of a list of selectors that holds the brands' own, but for one brand's; and the default brand
-  const classes = (not) => Object.keys(brands).map((b) => (b === not ? "" : classOf(b))).join("");
+  const classes = (not) => Object.keys(brands).map((b) => (b !== not && classOf(b)) || "").join("");
   const main = data.brand.slice(8, -1);
   const below = sel === ":root" ? "" : ":where(" + sel + " *)";
   let home = sel;
@@ -466,7 +454,7 @@ function retheme(seeds, options, page) {
   //#brands
   // a page's call under a selector: what holds on the selector's element and below it outside other brands is stronger than a brand's sheet, what holds in the brands inside it is weaker
   const part = [];
-  const start = below && !brand ? part : out;
+  const start = brand || !below ? out : part;
   if (lines.length) start.push(rule(home, lines));
   //#end
   for (const m of Object.keys(MODES)) {

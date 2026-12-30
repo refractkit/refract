@@ -88,9 +88,9 @@ type Sources = Readonly<Record<string, { readonly source?: string } | undefined>
  * The data of a theme. `brands` are the brand-mode brands' own models (each the theme with the brand's values merged over it): `Derivations.brands` holds each with the data read off it, so a printer can say what a token is
  * in a brand (`retheme` for a brand); the functions are one list for the theme and its brands.
  */
-export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, sources: Sources = {}, seedKeep: readonly string[] = [], brands: ReadonlyMap<string, ThemeModel> = new Map()): { derivations: Derivations; problems: DerivationProblem[] } {
-  const own = dataOf(model, islands, seedKeep);
-  const ofBrand = [...brands].map(([name, m]) => [name, m, dataOf(m, new Map(), seedKeep)] as const);
+export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, sources: Sources = {}, seedKeep: readonly string[] = [], brands: ReadonlyMap<string, ThemeModel> = new Map(), rangeOf: RangeOf = () => undefined): { derivations: Derivations; problems: DerivationProblem[] } {
+  const own = dataOf(model, islands, seedKeep, rangeOf);
+  const ofBrand = [...brands].map(([name, m]) => [name, m, dataOf(m, new Map(), seedKeep, rangeOf)] as const);
   const printed = derivationFunctions([...new Set([...own.used, ...ofBrand.flatMap(([, , d]) => d.used)])], Object.fromEntries(Object.entries(sources).flatMap(([n, f]) => (f?.source === undefined ? [] : [[n, f.source] as const]))));
   // a brand's problem is told once, under the brand, when the theme does not have it itself
   const said = new Set(own.problems.map((p) => p.path));
@@ -103,8 +103,10 @@ export function derivationData(model: ThemeModel, islands: ReadonlyMap<string, T
   };
 }
 
+/** The numbers a token's slot takes. */
+type RangeOf = (t: Token) => { readonly min?: number; readonly max?: number } | undefined;
 /** The data read off one model, without the functions: their names, in the order the data first uses them. */
-function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, seedKeep: readonly string[]): { data: Omit<Derivations, "functions" | "brands">; used: string[]; problems: DerivationProblem[] } {
+function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, seedKeep: readonly string[], rangeOf: RangeOf): { data: Omit<Derivations, "functions" | "brands">; used: string[]; problems: DerivationProblem[] } {
   const tokens = model.tokens;
   const tokenOf = new Map(tokens.map((t) => [t.path, t] as const));
   /** The seed token a generated token comes from, and which generator made it: the token's `source` is the generator's (`colors.violet.ladder`). */
@@ -117,13 +119,20 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
   };
   const seedPath = (t: Token): string => t.rawPath;
 
-  /** The mode cells of a scale: what each entry changes (the base's number, the ratio, the steps, the curve, the precision, the pins that hold there), the entry with the most modes first. */
+  /**
+   * The mode cells of a scale: what each entry changes (the base's number, the ratio, the curve, the precision, the pins that hold there), the entry with the most modes first and two alike in the theme's order, as the build picks.
+   * `steps` holds the steps the entry makes another way: of two modes that hold together, one may move the base and the other the ratio, so the base and each step are read from the first cell that has them.
+   */
   const scaleCells = (t: Token, form: ScaleForm): NonNullable<DerivationScale["cells"]>[number][] => {
     const base = scaleOver(t, form, t.value);
+    const made = tokens.filter((x) => x !== t && madeBy(x)?.parent === t);
     const cells = t.overrides
       .flatMap(({ condition: { mode, at, container }, generators, value }) => {
         const f = generators?.some((g) => g.key === "scale") ? mergeScale(form, generatorOf({ generators }, "scale")) : form;
-        return "problem" in f || mode === undefined || at !== undefined || container !== undefined ? [] : [{ modes: { ...mode } as Record<string, string>, ...Object.fromEntries(Object.entries(scaleOver(t, f, value)).filter(([k, x]) => x !== undefined && differs(x, base[k as "at"]))), at: f.at ?? {} }];
+        if ("problem" in f || mode === undefined || at !== undefined || container !== undefined) return [];
+        const { steps, ...over } = scaleOver(t, f, value);
+        const own = made.filter((x) => x.overrides.some((o) => comboKey(o.condition.mode) === comboKey(mode))).map((x) => x.path.slice(t.path.length + 1)).filter((n) => n !== "px");
+        return [{ modes: { ...mode } as Record<string, string>, ...Object.fromEntries(Object.entries(over).filter(([k, x]) => x !== undefined && differs(x, base[k as "at"]))), ...(own.length > 0 && { steps: Object.fromEntries(own.map((n) => [n, steps[n] ?? 0])) }), at: f.at ?? {} }];
       })
       .sort((a, b) => Object.keys(b.modes).length - Object.keys(a.modes).length);
     return cells.some((c) => Object.keys(c).length > 2 || differs(c.at, base.at)) ? cells : [];
@@ -145,7 +154,7 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
         token: t.path,
         ...(t.kind === "length" && typeof value === "number"
           ? own ? { value: `${value}${lit.unit}`, unit: t.unit ?? "px" } : { px: value, unit: t.unit ?? "px" }
-          : { value, ...(t.kind !== "color" && { unit: t.kind === "time" ? "ms" : null }) }),
+          : { value, ...(t.kind !== "color" && { unit: t.kind === "time" ? "ms" : null }), ...(t.kind !== "length" && typeof value === "number" && rangeOf(t)) }),
         ...(t.live === true && { live: true as const }),
       };
     }

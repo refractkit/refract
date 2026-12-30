@@ -20,7 +20,8 @@ function pinCells(path: string, scale: string | undefined, scales: Readonly<Reco
   const step = path.slice(scale!.length + 1);
   const text = (v: number | string | undefined): Json => (v === undefined ? {} : { v: pinText(v, sc.unit, rootSize) });
   const base = sc.at?.[step];
-  const cells = (sc.cells ?? []).map((c) => ({ modes: c.modes, pin: (c.at ?? sc.at)?.[step] }));
+  // an entry that leaves the step as the base makes it says nothing of it: another mode's may hold there
+  const cells = (sc.cells ?? []).filter((c) => c.steps?.[step] !== undefined).map((c) => ({ modes: c.modes, pin: (c.at ?? sc.at)?.[step] }));
   if (base === undefined && cells.every((c) => c.pin === undefined)) return {};
   return { cells: [...(cells.some((c) => c.pin !== base) ? cells.map((c) => ({ modes: c.modes, ...text(c.pin) })) : []), text(base)] };
 }
@@ -130,9 +131,9 @@ function freeLabels(model: ThemeModel, path: string, ladder: { curve: string; la
   const data = t.generators?.find((g) => g.key === "ladder")?.data as { anchor?: unknown; anchorFrom?: unknown } | undefined;
   if (data?.anchorFrom !== undefined) return undefined;
   if (typeof data?.anchor === "number") return [ladder.anchor];
-  // a harmony's member takes its source's
+  // a harmony's member takes its source's, the row of the table too
   const parent = model.tokens.find((x) => x.generators?.some((g) => g.key === "harmony" && g.source === t.source));
-  if (parent !== undefined) return parent.path in model.derivations!.ladders ? (freeLabels(model, parent.path, model.derivations!.ladders[parent.path]!) ?? [ladder.anchor]) : [ladder.anchor];
+  if (parent !== undefined) return parent.path in model.derivations!.ladders ? freeLabels(model, parent.path, model.derivations!.ladders[parent.path]!) : [ladder.anchor];
   const open = ladder.labels.filter((l) => !(String(l) in ladder.at));
   return open.length > 0 ? open : ladder.labels;
 }
@@ -141,7 +142,7 @@ const laddersOf = (model: ThemeModel, ladders: NonNullable<ThemeModel["derivatio
   Object.fromEntries(
     Object.entries(ladders).map(([p, l]) => {
       const free = freeLabels(model, p, l);
-      return [p, { ...l, ...(free !== undefined && { free }) }];
+      return [p, { ...l, ...(free !== undefined && { free }), ...(free !== undefined && model.tokens.some((t) => t.path.startsWith(`${p}.`) && t.value.kind === "derive" && t.form?.css === "expression") && { live: true }) }];
     }),
   );
 
@@ -155,6 +156,8 @@ function madeIn(r: DerivationResolved | undefined, k: string, model: ThemeModel)
 /** A step no function can compute again: a ladder step pinned to a plain colour, or a chain with an argument the data cannot hold. Its printed value is data; any other derived value follows from the seeds. */
 type Way = DerivationResolved | NonNullable<DerivationResolved["cells"][number]["own"]>;
 const isFixed = (r: Way): boolean => ("pin" in r && typeof r.pin === "string") || ("steps" in r ? r.steps : "args" in r ? [r] : []).some((s) => s.args.includes(null));
+/** A value as printed, and the token it reads where a mode points a seed at another token. */
+const valued = (value: string, refsOf: (text: string) => string[]): Json => ({ value, ...(/^var\([^()]*\)$/.test(value) && { refs: refsOf(value) }) });
 /** A live colour's printed text: an expression the browser computes. */
 const LIVE = /^(?:oklch\(from |var\()/;
 
@@ -221,7 +224,7 @@ function brandsData(model: ThemeModel, core: Core, ctx: PrintContext, full: Bloc
             .map((k) => {
               const [mode, value] = k === "" ? [] : (JSON.parse(k) as [string, string | boolean]);
               const x = at(text, k);
-              return { ...(t.form === "expression" ? { text: x, refs: refsOf(x) } : { value: x }), ...(mode !== undefined && { mode, modeValue: value }) };
+              return { ...(t.form === "expression" ? { text: x, refs: refsOf(x) } : valued(x, refsOf)), ...(mode !== undefined && { mode, modeValue: value }) };
             }),
         };
     }
@@ -242,7 +245,7 @@ function brandsData(model: ThemeModel, core: Core, ctx: PrintContext, full: Bloc
       const isColour = s.unit === undefined;
       if (was === undefined || (isColour ? was.unit !== undefined : JSON.stringify(s) !== JSON.stringify(was))) seeds[key] = s;
     }
-    const laddered = ({ anchor, row, free }: Json): Json => Object.fromEntries(Object.entries({ anchor, row, free }).filter(([, v]) => v !== undefined));
+    const laddered = ({ anchor, row, free, live }: Json): Json => Object.fromEntries(Object.entries({ anchor, row, free, live }).filter(([, v]) => v !== undefined));
     const ladders = Object.fromEntries(
       Object.entries(laddersOf(own, b.ladders)).flatMap(([p, l]) => {
         const now = laddered(l);
@@ -332,7 +335,7 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
       ...(t.scale !== undefined && { scale: t.scale }),
       ...(folds.has(path) ? { cells: folds.get(path)! } : pinCells(path, t.scale, scales, ctx.rootSize)),
       decls: records.map((r) => ({
-        ...(t.form === "expression" ? { text: printed(r.value), refs: refsOf(printed(r.value)) } : { value: printed(r.value) }),
+        ...(t.form === "expression" ? { text: printed(r.value), refs: refsOf(printed(r.value)) } : valued(printed(r.value), refsOf)),
         ...(r.mode !== undefined && { mode: r.mode, modeValue: r.modeValue }),
         ...(r.bind === true && { bind: true }),
         ...(r.scope !== undefined && { scope: r.scope }),
@@ -402,7 +405,7 @@ const DATA_TYPES = (brands: boolean): readonly string[] => [
   '  | (ResolvedBase & { fn: "ladder"; pin: string })',
   "  | (ResolvedBase & { fn: string; args: unknown[] })",
   '  | (ResolvedBase & { fn: "chain"; steps: Step[] });',
-  "export interface Seed { token: string | null; value?: string | number; px?: number; unit?: string | null; live?: true }",
+  "export interface Seed { token: string | null; value?: string | number; px?: number; unit?: string | null; min?: number; max?: number; live?: true }",
   'export interface Decl { text?: string; refs?: string[]; value?: string; mode?: string; modeValue?: string | boolean; bind?: true; scope?: string }',
   "/** `cells`: the text in each combination of modes, where a scale pins a step or a structured value holds worked-out colours ([text, the colour's key in `resolved`, text, …]). `off`: the sheet leaves this token out (tokens: used). retheme works it out and never writes it. */",
   'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; vary?: string[]; scale?: string; cells?: { modes?: Record<string, string>; v?: string | string[] }[]; off?: true; brand?: true; decls: Decl[] }',
@@ -410,7 +413,7 @@ const DATA_TYPES = (brands: boolean): readonly string[] => [
   ...(brands
     ? [
         "/** What a brand changes: an entry replaces the theme's of the same key (null: the brand does not derive that colour); a value that follows from the brand's seeds is not held. */",
-        "export interface BrandData { selector?: string; seeds?: Record<string, Seed>; tokens?: Record<string, Partial<TokenData>>; resolved?: Record<string, { fn: string; source: string; cells: (Omit<Cell, \"value\"> & { value?: string })[] } | null>; ladders?: Record<string, { anchor?: number; row?: \"chromatic\" | \"neutral\"; free?: number[] }>; scales?: Record<string, Scale> }",
+        "export interface BrandData { selector?: string; seeds?: Record<string, Seed>; tokens?: Record<string, Partial<TokenData>>; resolved?: Record<string, { fn: string; source: string; cells: (Omit<Cell, \"value\"> & { value?: string })[] } | null>; ladders?: Record<string, { anchor?: number; row?: \"chromatic\" | \"neutral\"; free?: number[]; live?: true }>; scales?: Record<string, Scale> }",
       ]
     : []),
   "export interface Data {",
@@ -424,7 +427,7 @@ const DATA_TYPES = (brands: boolean): readonly string[] => [
   "  seeds: Record<string, Seed>;",
   "  tokens: Record<string, TokenData>;",
   "  resolved: Record<string, Resolved>;",
-  "  ladders: Record<string, { curve: string; labels: number[]; at: Record<string, unknown>; anchor?: number; row?: \"chromatic\" | \"neutral\"; free?: number[] }>;",
+  "  ladders: Record<string, { curve: string; labels: number[]; at: Record<string, unknown>; anchor?: number; row?: \"chromatic\" | \"neutral\"; free?: number[]; live?: true }>;",
   "  scales: Record<string, Scale>;",
   "}",
 ];
