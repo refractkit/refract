@@ -140,6 +140,11 @@ describe("breakpoints and containers (acceptance 3)", () => {
     const far = errors(implied({ layout: { gutters: { base: 16, at: { tablet: 24 } } } }))[0]!;
     expect(far.fix).toContain("breakpoints: {");
   });
+  it("a range prefix in a utility family's at names the breakpoint to write, not a new one", () => {
+    const fix = (utilities: unknown, more = {}): string => errors(implied({ layout: { spacing: { md: 16 } }, utilities, ...more } as never))[0]!.fix!;
+    expect(fix({ spacing: { at: ["max-md"] } })).toBe('write "md": a utility class holds from a width up');
+    expect(fix({ spacing: { at: ["only-tab"] } }, { breakpoints: { tab: 700 } })).toBe('write "tab": a utility class holds from a width up');
+  });
   it("the breakpoints a message lists are by width, smallest first, not as written (step 284)", () => {
     const e = errors(implied({ breakpoints: { lg: "64em", sm: 640, md: "768px" }, layout: { gutters: { base: 16, at: { xl: 24 } } } }))[0]!;
     expect(e.problem).toContain("(sm, md, lg)");

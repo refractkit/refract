@@ -266,6 +266,8 @@ export function impliedRegistry(raw: Raw, options: RegistryOptions): ImpliedResu
     const t = JSON.stringify(r.target);
     if (/^\d*\.?\d+[A-Za-z%]+$/i.test(r.target) && !/^\d*\.?\d+(?:px|rem|em)$/.test(r.target)) return bad(`${t} is not a width a range can read, and not a breakpoint of the theme (${known.join(", ")})`, `write a width in px, rem or em ("700px"), or a breakpoint name`);
     if (/^\d*\.?\d+$/.test(r.target)) return bad(`${t} is a width with no unit, and not a breakpoint of the theme (${known.join(", ")})`, `write ${JSON.stringify(`${r.target}px`)} (px, rem or em), or a breakpoint name`);
+    const up = r.path[0] === "utilities" && known.find((k) => r.target === `max-${k}` || r.target === `only-${k}`);
+    if (up) return bad(why, `write ${JSON.stringify(up)}: a utility class holds from a width up`);
     const near = nearest(r.target, known);
     return bad(why, near ? `did you mean ${JSON.stringify(near)}? Or add ${t} to breakpoints` : `use a breakpoint (${known.join(", ")}) or a width ("700px"), or add it: breakpoints: { ${r.target}: <min width in px>, … }`);
   };
