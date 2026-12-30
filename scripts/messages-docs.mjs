@@ -99,6 +99,9 @@ export async function buildPage(root = REPO) {
     for (const [, t] of texts)
       for (const m of t.matchAll(lit)) {
         const i = m.index;
+        // a comment or a comparison (`m.code === "…"`) names a code and reports none
+        const line = t.slice(t.lastIndexOf("\n", i) + 1, i);
+        if (/^\s*(?:\/\*|\*|\/\/)/.test(line) || /[!=]==\s*$/.test(line)) continue;
         const h = t.slice(Math.max(0, i - 14), i).match(/\b(warn|note|bad)\(\s*$/);
         if (h) { out.add(LEVEL[h[1]]); continue; }
         const l = t.slice(i, i + 700).match(/level\s*:\s*([^,}]*?(?:\?[^,}]*)?)\s*[,}]/);
@@ -191,7 +194,7 @@ export async function buildPage(root = REPO) {
     out.push("");
   }
   for (const [prefix, area] of Object.entries(PACKAGE_AREAS)) {
-    out.push(`## ${prefix}: ${area.title}`, "", `Printed by \`${area.package}\`${prefix === "import" ? " and by the command `refract import`" : ""}. ${prefix === "migrate" ? "\`messages\` in the config can set these codes once the package declares them; it does not yet, so a line for one is \`config.message-package\`." : "The package declares them, so \`messages\` in the config can set them while it is installed."}`, "", "| Code | Level | When it appears | The fix | Learn it |", "| --- | --- | --- | --- | --- |");
+    out.push(`## ${prefix}: ${area.title}`, "", `Printed by \`${area.package}\`${prefix === "import" ? " and by the command `refract import`" : ""}. ${prefix === "migrate" ? "\`messages\` in the config can set these codes once the package declares them; it does not yet, so a line for one is \`config.message-package\`." : `The package declares them, so \`messages\` in the config can set them while it is installed${prefix === "import" ? "" : " and listed in \`adapters\`"}.`}`, "", "| Code | Level | When it appears | The fix | Learn it |", "| --- | --- | --- | --- | --- |");
     for (const r of pkgRows[prefix]) out.push(`| <a id="${r.code}"></a>\`${r.code}\` | ${r.level}${r.outside ? " †" : ""} | ${esc(r.when)} | ${esc(r.fix)} | ${r.link} |`);
     out.push("");
   }

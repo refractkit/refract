@@ -107,6 +107,7 @@ export const TEXT = {
   "import.bad-result": ["an importer returned something other than `{ raw, messages }`", "update the importer, or report it to its authors", "imprun"],
   "import.failed": ["an importer threw on a file, or the raw theme it returned fails the check", "check the file, or run another importer with `--with`", "imprun"],
   "import.outside-project": ["`refract import --out` writes outside the project folder", "nothing to do, or write inside the project", "imprun"],
+  "import.missing-file": ["the resolver names a token file that is not there", "put the file there, or correct the `$ref` that names it", "imprun"],
   "import.resolver-beside": ["the file is a token file that a resolver.json beside it names, so its modes and brands are not read", "import the resolver: `refract import <folder>/resolver.json`", "impdesign"],
   "import.ref-refused": ["a token file's `$ref` is refused (it reaches outside the file's folder)", "keep the referenced files beside the token file", "imprun"],
   "import.too-big": ["a token file is larger than 50 MB", "split the tokens into smaller files", "imprun"],
@@ -357,7 +358,6 @@ export const PACKAGE_AREAS = {
 };
 
 export const PACKAGE_TEXT = {
-  "css.brand-no-file": ["note", "the adapter is asked for the file of a brand that is no island, and prints none", "nothing to do", "cssstart"],
   "css.brand-selector": ["note", "a brand also prints as its own rule (it has a `selector`), repeating its block in theme.css", "nothing to do; remove the `selector` to apply the brand by its attribute only", "cssstart"],
   "css.fonts-base-doubled": ["warning", "a font `src` repeats a folder that `fontsBase` already names", "drop the folder from `fontsBase` or from the `src`", "cssfonts"],
   "css.no-form": ["warning", "a token uses a function or expression the CSS printer has no form for, so it is left out of the file", "give it a value the adapter can write, or remove the token", "cssopts"],
@@ -382,21 +382,22 @@ export const PACKAGE_TEXT = {
   "import.context-only": ["note", "a token exists only in a context that is not the default, so it is the base", "add it to the default context or a set", "impdesign"],
   "import.context-unmatched": ["warning", "a modifier context is not one the profile wrote a value for, so its files are not compared", "keep the names the export wrote, or add the values to the raw theme", "imprun"],
   "import.deleted": ["note", "cells of the profile are gone from the files", "nothing to do; to remove a token, remove it from the raw theme", "imprun"],
-  "import.edited": ["note or warning", "a value in the files differs from the profile (a design-tool edit); a warning when the edit is not applied", "change the raw theme where the message says", "imprun"],
+  "import.edit-unapplied": ["warning", "a value in the files differs from the profile (a design-tool edit) and the raw theme does not take it", "change the raw theme where the message says", "imprun"],
+  "import.edited": ["note", "a value in the files differs from the profile (a design-tool edit) and the raw theme takes it", "nothing to do", "imprun"],
   "import.edits": ["note", "the count of edits found, applied and not applied", "change the raw theme for each edit not applied", "imprun"],
   "import.extends-imported": ["warning", "a theme extended an object, not a named theme or package, so there is no `extends` to write", "add `extends` naming the parent's file or package", "imprun"],
   "import.group-mapping": ["warning", "`groupMapping` names a slot the slots table does not have; the entry is ignored", "use a slot the message lists", "impdesign"],
   "import.legacy-format": ["warning", "tokens written `{ value, type }` (an older format) are not read", "write `$value` and `$type`, then import again", "impdesign"],
   "import.legacy-values": ["note", "values written as older DTCG drafts do (hex strings, `\"16px\"`) were read as 2025.10 values", "write colours and dimensions as 2025.10 objects when you can", "impdesign"],
   "import.line-height-px": ["note", "a line height above 4 is read as px", "write a dimension, or a ratio below 4", "impdesign"],
-  "import.missing-file": ["error", "the resolver names a token file that is not there", "put the file there, or correct the `$ref` that names it", "imprun"],
   "import.no-base": ["error", "the resolver has no `sets.base`", "pass the resolver Refract's export wrote", "imprun"],
   "import.no-resolver": ["error", "the input has no resolver document", "pass `resolver.json` with its files, or one token file alone", "imprun"],
   "import.no-source": ["warning", "a token sits under an entry the profile carries (a generator's group), which is rebuilt from that entry", "add the value to the raw theme by hand, in the group's entry", "imprun"],
   "import.no-tokens": ["error", "no token with a `$value` was found in the files", "pass the DTCG token files (and the resolver that names them)", "impdesign"],
   "import.opacity-percent": ["note", "opacities above 1 are read as percentages", "write opacities as 0 to 1", "impdesign"],
   "import.order-ignored": ["note", "the profile's `order` is neither a map nor a list, so keys keep the files' order", "nothing to do unless the order matters", "imprun"],
-  "import.pinned": ["note or warning", "an edit was kept in the raw theme (a warning when it replaced what was there)", "the message gives the sentence that undoes it", "imprun"],
+  "import.pin-replaced": ["warning", "an edit was kept in the raw theme and replaced what was written there", "the message gives the sentence that undoes it", "imprun"],
+  "import.pinned": ["note", "an edit was kept in the raw theme", "the message gives the sentence that undoes it", "imprun"],
   "import.prefix-dropped": ["note", "a prefix before the path hint was dropped", "add a `groupMapping` entry to place the group under another name", "impdesign"],
   "import.prefix-kept": ["note", "a prefix stays in the name because dropping it would clash with another token", "add a `groupMapping` entry to choose the names", "impdesign"],
   "import.profile-version": ["error", "the file carries a profile version this importer does not read", "run `refract migrate <file>` on a version 1 file", "imprun"],
@@ -413,7 +414,6 @@ export const PACKAGE_TEXT = {
   "import.unit-changed": ["note", "a length is written in rem for px, or px for rem", "nothing to do", "imprun"],
   "import.unplaced": ["warning", "tokens are not placed in a slot and are kept under `unplaced`", "add a `groupMapping` entry placing the prefix in a slot", "impdesign"],
   "import.value-unread": ["warning", "a token's value, or a mode's value, could not be read", "write the value as a DTCG 2025.10 value, or place it by hand", "impdesign"],
-  "import.pinned-warning": undefined,
   "migrate.axes-shape": ["error", "the axis map has the wrong shape in some place", "write the shape the message gives", "migratepage"],
   "migrate.axes-unknown-component": ["error", "the map names a component the 0.1 theme does not have", "write a component of the theme", "migratepage"],
   "migrate.axes-unknown-key": ["error", "the map has a key it does not take", "write a key the message lists", "migratepage"],
@@ -436,7 +436,6 @@ export const PACKAGE_TEXT = {
   "migrate.outside-project": ["note", "the output path is outside the project folder", "nothing to do, or write inside the project", "migratepage"],
   "migrate.scan-empty": ["warning", "the call-site scan found no files", "check the glob; it is read from the current folder", "migratereport"],
 };
-delete PACKAGE_TEXT["import.pinned-warning"];
 
 // A core code that is printed at a second level (the registry holds the first).
 export const CORE_ALSO_LEVELS = {

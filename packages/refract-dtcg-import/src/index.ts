@@ -43,12 +43,12 @@ export interface ImportResult {
   /**
    * The cells another tool changed: a `$value` that differs from the profile's `written` for it beyond the kind's tolerance (or a cell a file added), each as an `Edit`
    * (the token's path, the raw path to change, the cell key as in `written`, the DTCG `$value`s as in the files, whether the import applied it, whether it could read it). A plain token's edit is applied and listed; any other is not applied.
-   * Each is also an `import.edited` message. Absent when there are none.
+   * Each is also a message: `import.edited` when it was applied, `import.edit-unapplied` when not. Absent when there are none.
    */
   edits?: Edit[];
   /**
    * The edits the import kept in the raw theme (part b): each readable edit it did not apply is pinned, a ladder step by `ladder.at`, any other cell as a literal in its place in the `modes` table or the `base`
-   * (a child theme's into its `own`). One line each: the token's path, the cell, the old and the new value as a person reads them, and `unpin`, the sentence that undoes it. Each is an `import.pinned` note in place of that cell's `import.edited`.
+   * (a child theme's into its `own`). One line each: the token's path, the cell, the old and the new value as a person reads them, and `unpin`, the sentence that undoes it. Each is an `import.pinned` note, or an `import.pin-replaced` warning when it replaced what the raw theme had, in place of that cell's edit message.
    * Absent when there are none.
    */
   pins?: Pin[];
@@ -199,7 +199,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
   messages.push(...found.messages);
   const edits = found.edits;
   let pins: Pin[] = [];
-  /** Keeps the edits the raw theme does not take: each readable one is written into the raw theme when the pin is verified (a build, compared cell by cell), and its `import.edited` becomes an `import.pinned`; the summary counts them. */
+  /** Keeps the edits the raw theme does not take: each readable one is written into the raw theme when the pin is verified (a build, compared cell by cell), and its message becomes an `import.pinned` or `import.pin-replaced`; the summary counts them. */
   const pin = async (raw: Json): Promise<Json> => {
     const via = options.load === undefined ? undefined : { load: options.load, ...(options.file !== undefined && { file: options.file }) };
     // a plain token has no `written` to undo an unbuildable value to: the theme is built once even with no edit, and each plain entry that fails is said (and left out of the copy the pins are verified against)
@@ -217,12 +217,12 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     let first = -1;
     for (let i = messages.length - 1; i >= 0; i--) {
       const m = messages[i]!;
-      if (m.code !== "import.edited") continue;
+      if (m.code !== "import.edited" && m.code !== "import.edit-unapplied") continue;
       const k = `${m.path}\0${m.problem}`;
       if (gone.has(k)) {
         messages.splice(i, 1);
         first = i;
-      } else if (fixes.has(k)) messages[i] = { ...m, ...(undone.has(k) && { level: "warning" as const }), fix: fixes.get(k)! };
+      } else if (fixes.has(k)) messages[i] = { ...m, ...(undone.has(k) && { code: "import.edit-unapplied", level: "warning" as const }), fix: fixes.get(k)! };
     }
     if (done.pinned.length > 0 || done.reverted.size > 0) {
       const sum = messages.findIndex((m) => m.code === "import.edits");

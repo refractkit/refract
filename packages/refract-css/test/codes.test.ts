@@ -36,7 +36,7 @@ describe("the config's messages over css's codes", () => {
     expect(levels(await run())).toEqual({ "css.brand-selector": "note", "css.fonts-base-doubled": "warning", "css.not-yet": "warning" });
   });
   it("switches a warning and a note off", async () => {
-    expect(levels(await run({ "css.not-yet": "off", "css.brand-selector": "off", "css.brand-no-file": "off", "css.no-form": "off" }))).toEqual({ "css.fonts-base-doubled": "warning" });
+    expect(levels(await run({ "css.not-yet": "off", "css.brand-selector": "off", "css.no-form": "off" }))).toEqual({ "css.fonts-base-doubled": "warning" });
   });
   it("raises a warning and a note", async () => {
     expect(levels(await run({ "css.not-yet": "error", "css.brand-selector": "warning", "css.fonts-base-doubled": "off" }))).toEqual({ "css.not-yet": "error", "css.brand-selector": "warning" });

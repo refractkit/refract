@@ -59,7 +59,13 @@ export function scanReports(srcDir: string, area: string, helpers: Readonly<Reco
         read(e.whenFalse, level);
       } else if (!(forwards && ((ts.isIdentifier(e) && isParameter(e, e.text)) || (ts.isPropertyAccessExpression(e) && e.name.text === "code")))) out.built.push(`${at(e)} ${e.getText()}`);
     };
-    const levelsOf = (e: ts.Expression): (string | undefined)[] => (ts.isStringLiteralLike(e) ? [e.text] : ts.isConditionalExpression(e) ? [...levelsOf(e.whenTrue), ...levelsOf(e.whenFalse)] : [undefined]);
+    const levelsOf = (e: ts.Expression): (string | undefined)[] => (ts.isAsExpression(e) ? levelsOf(e.expression) : ts.isStringLiteralLike(e) ? [e.text] : ts.isConditionalExpression(e) ? [...levelsOf(e.whenTrue), ...levelsOf(e.whenFalse)] : [undefined]);
+    /** A spread, or a level that is no literal, hides what the report says: a fault (a helper's own body passes its caller's level on). */
+    const hidden = (o: ts.ObjectLiteralExpression, level: ts.Expression | undefined): void => {
+      if (forwards) return;
+      if (o.properties.some(ts.isSpreadAssignment)) out.built.push(`${at(o)} a spread in a report`);
+      if (level !== undefined && levelsOf(level).includes(undefined)) out.built.push(`${at(o)} level ${level.getText()}`);
+    };
     const visit = (n: ts.Node): void => {
       if (ts.isStringLiteralLike(n) && whole.test(n.text)) out.literals.push(n.text);
       if (ts.isTemplateExpression(n) && start.test(n.head.text)) out.built.push(`${at(n)} ${n.getText()}`);
@@ -76,6 +82,7 @@ export function scanReports(srcDir: string, area: string, helpers: Readonly<Reco
             if (code === undefined) out.built.push(`${at(n)} a report with no code`);
             else {
               const level = property(first, "level");
+              hidden(first, level);
               for (const l of level === undefined ? [undefined] : levelsOf(level)) read(code, l);
             }
           }

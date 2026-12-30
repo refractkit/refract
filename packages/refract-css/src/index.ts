@@ -55,15 +55,8 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
       for (const { entry, why, noForm } of list)
         ctx.report({ code: noForm ? "css.no-form" : "css.not-yet", path: entry.source, problem: `the css adapter cannot print the ${entry.kind} token ${entry.path} (${why}), so it is left out of ${file}`, fix: "give it a value the adapter can write, or remove the token to silence this" });
     };
-    if (ctx.brand !== undefined) {
-      const scope = model.scope;
-      if (scope === undefined) {
-        ctx.report({ code: "css.brand-no-file", path: `brands.${ctx.brand}`, problem: `the css adapter prints no file for ${ctx.brand}: it is no island`, fix: "nothing to do" });
-        return [];
-      }
-      // an island's file is printed by the theme's call (which knows what the theme's blocks leave out: `islandFiles`); an island that changes nothing prints no file (core said so: build.scope-empty)
-      return [];
-    }
+    // an island's file is printed by the theme's call (which knows what the theme's blocks leave out: `islandFiles`); an island that changes nothing prints no file (core said so: build.scope-empty)
+    if (ctx.brand !== undefined) return [];
     // the derivations module reads the pretty block (its sizes are the sheet as written); the minified sheet is the same structure written without whitespace
     const plain = tokenBlock(model, core, ctx.prefix, ctx.rootSize);
     const block = min ? tokenBlock(model, core, ctx.prefix, ctx.rootSize, { min: true }) : readableOn ? tokenBlock(model, core, ctx.prefix, ctx.rootSize, { readable: true }) : plain;
@@ -112,7 +105,6 @@ export const css = defineAdapter({
   name: "css",
   // every code this adapter reports, with the level its reports take
   codes: {
-    "css.brand-no-file": { level: "note", doc: "#css.brand-no-file" },
     "css.brand-selector": { level: "note", doc: "#css.brand-selector" },
     "css.fonts-base-doubled": { level: "warning", doc: "#css.fonts-base-doubled" },
     "css.no-form": { level: "warning", doc: "#css.no-form" },

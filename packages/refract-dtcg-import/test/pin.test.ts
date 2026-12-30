@@ -49,7 +49,9 @@ const brand = (extra: R = {}): R => ({ format: 2, modes: MODES, colors: { brand:
 const GREY = [0.2, 0.2, 0.2];
 /** Two computed colours within one 8-bit step (a colour a pin writes back is the hex the profile wrote). */
 const near = (a: R, b: R): boolean => !edited("color", { colorSpace: "oklch", components: [a["value"].l, a["value"].c, a["value"].h], alpha: 1 }, { colorSpace: "oklch", components: [b["value"].l, b["value"].c, b["value"].h], alpha: 1 });
-const level = (r: Awaited<ReturnType<typeof fromDTCG>>, code: string) => r.messages.filter((m) => m.code === code);
+/** An edit's two codes (taken: a note; not taken: a warning) and a pin's two (kept; kept over something the author wrote): a test that asks for one gets both, and checks the level. */
+const PAIR: Record<string, string> = { "import.edited": "import.edit-unapplied", "import.pinned": "import.pin-replaced" };
+const level = (r: Awaited<ReturnType<typeof fromDTCG>>, code: string) => r.messages.filter((m) => m.code === code || m.code === PAIR[code]);
 /**
  * Every `unpin` is independent (Q1168): in list order and reversed, each sentence restores the model and the export of the import without the pins; each alone, in any place of the order
  * (first, then the others), too; and one alone undoes only its own cell (the model changes there and the other pins stay).
@@ -154,7 +156,7 @@ describe("a ladder step is pinned with ladder.at", () => {
     const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.neutral.300")["$value"] = colour(GREY)));
     expect((r.raw as R)["colors"]["neutral"]["ladder"]["at"]).toEqual({ 50: { l: 98, c: 0.5 }, 300: "#333333" });
     expect(r.pins).toMatchObject([{ unpin: 'restore `colors.neutral.ladder.at.300` to {"l":80,"c":0.5}' }]);
-    expect(level(r, "import.pinned")[0]).toMatchObject({ level: "warning" }); // it replaced something the author wrote
+    expect(level(r, "import.pinned")[0]).toMatchObject({ code: "import.pin-replaced", level: "warning" }); // it replaced something the author wrote
     await unpinsRestore(files, r);
   });
 
@@ -460,6 +462,7 @@ describe("the report", () => {
     });
     expect(level(r, "import.pinned")).toHaveLength(1);
     expect(level(r, "import.edited").map((m) => [m.level, m.path])).toEqual([["warning", "colors.brand.ladder"]]);
+    expect(level(r, "import.edited")[0]!.code).toBe("import.edit-unapplied");
     expect(level(r, "import.edits")[0]!.problem).toBe("2 edits found: 0 applied, 1 pinned, 1 not kept");
     expect(r.pins).toHaveLength(1);
     const line = level(r, "import.pinned")[0]!;

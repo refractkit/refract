@@ -58,7 +58,7 @@ function walkTyped(doc: Json, visit: { token: (path: string, t: Json, type: unkn
 
 /**
  * Every edited cell of the token files, in the files' order: the base set (the `default` cell), then each modifier's context files (`<mode>=<context>`), with the messages that say so: one
- * `import.edited` per cell (a warning when the edit is not applied or not readable, a note when it is), a summary, and the grouped notes (an alias a tool inlined, a px length written in rem,
+ * one message per cell (`import.edited`, a note, when the edit is applied; `import.edit-unapplied`, a warning, when it is not or can not be read), a summary, and the grouped notes (an alias a tool inlined, a px length written in rem,
  * a cell the files lost) and warnings (a context the profile does not know).
  * @param child whether the export is a child theme's (it imports from `own`: no edit is applied).
  */
@@ -254,7 +254,8 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
         : child
           ? `${e.file} changed \`${e.path}\`, but a child theme imports from its own layer, so the edit is not kept; to keep it, change \`${e.raw}\` in the child's raw theme`
           : `${e.file} changed \`${e.path}\`, which is rebuilt from the raw theme, so the edit is not kept; to keep it, change \`${e.raw}\` in the raw theme${step ? ` (pin the step with \`at\`)` : ""}`;
-    messages.push({ code: "import.edited", level: e.applied ? "note" : "warning", path: e.raw, problem: editText(e), fix });
+    const said = { path: e.raw, problem: editText(e), fix };
+    messages.push(e.applied ? { code: "import.edited", level: "note", ...said } : { code: "import.edit-unapplied", level: "warning", ...said });
   }
   if (inlined.length > 0) messages.push({ code: "import.alias-inlined", level: "note", path: "", problem: `${inlined.length} alias${inlined.length === 1 ? " was" : "es were"} replaced by the value it resolves to (${list(inlined)}): not an edit, the alias stays`, fix: "nothing to do; to detach a token from its alias, write the new value in the raw theme" });
   if (rem.length > 0) messages.push({ code: "import.unit-changed", level: "note", path: "", problem: `${rem.length} length${rem.length === 1 ? " is" : "s are"} written in rem for px (or px for rem) at 16 px per rem (${list(rem)}): not an edit`, fix: "nothing to do" });

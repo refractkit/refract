@@ -50,9 +50,11 @@ const undoSentence = (raw: R, unpin: string): R => {
 };
 const h2 = (c: number): string => Math.round(c * 255).toString(16).padStart(2, "0");
 const colour = (components: number[], alpha = 1): R => ({ colorSpace: "srgb", components, alpha, hex: `#${components.map(h2).join("")}` });
-const notes = (r: Awaited<ReturnType<typeof fromDTCG>>, code = "import.edited") => r.messages.filter((m) => m.code === code);
+/** An edit's two codes (taken: a note; not taken: a warning) and a pin's two (kept; kept over something the author wrote): a test that asks for one gets both, and checks the level. */
+const PAIR: Record<string, string> = { "import.edited": "import.edit-unapplied", "import.pinned": "import.pin-replaced" };
+const notes = (r: Awaited<ReturnType<typeof fromDTCG>>, code = "import.edited") => r.messages.filter((m) => m.code === code || m.code === PAIR[code]);
 /** A cell's report: its `import.edited`, or its `import.pinned` once 211b keeps it. */
-const reported = (r: Awaited<ReturnType<typeof fromDTCG>>) => r.messages.filter((m) => m.code === "import.edited" || m.code === "import.pinned");
+const reported = (r: Awaited<ReturnType<typeof fromDTCG>>) => [...notes(r), ...notes(r, "import.pinned")];
 
 describe("no edit: a tool that re-serialises pins nothing", () => {
   it("colours re-serialised (hex upper-cased or dropped, components rounded to 3 places, alpha 1 dropped), lengths nudged, keys reordered", async () => {
@@ -386,7 +388,7 @@ describe("every cell of the worked example is reported or applied", () => {
       if (e.length === 0 && JSON.stringify(r.raw) !== raw0) {
         // a plain token (no `written`, Q1374): the import reads its `$value`, so the edit is in the raw theme and is listed nowhere
         count.plain++;
-        if (r.messages.some((m) => m.code === "import.edited" || m.code === "import.pinned")) failures.push(`${id}: a plain token's edit was reported`);
+        if (reported(r).length > 0) failures.push(`${id}: a plain token's edit was reported`);
         continue;
       }
       if (e.length !== 1) {
@@ -403,7 +405,7 @@ describe("every cell of the worked example is reported or applied", () => {
       if (pin.length === 0) {
         // a warning: the raw theme is the profile's, and the message says why and what to write
         count.warning++;
-        const w = r.messages.filter((m) => m.code === "import.edited" && m.path === e[0]!.raw);
+        const w = notes(r).filter((m) => m.path === e[0]!.raw);
         if (JSON.stringify(r.raw) !== raw0 || w.length !== 1 || w[0]!.level !== "warning" || !/ by hand/.test(w[0]!.fix ?? "")) failures.push(`${id}: not kept without a clear warning`);
         const why = /not kept: (.*?)(?:[(;,.]| To keep)/.exec(w[0]?.fix ?? "")?.[1]?.trim() ?? "?";
         reasons[why] = (reasons[why] ?? 0) + 1;
@@ -473,8 +475,8 @@ describe("a child theme", () => {
     expect(built.messages.filter((m) => m.level === "error")).toEqual([]); // the pinned child builds
     // without a way to read the parent a pin cannot be checked: both stay warnings, and the raw theme is { extends, ...own }
     const blind = await importEdited(files, edit);
-    expect(reported(blind).map((m) => m.code)).toEqual(["import.edited", "import.edited"]);
-    expect(blind.messages.filter((m) => m.code === "import.edited").map((m) => m.fix).every((f) => (f ?? "").includes("tokens.json") && (f ?? "").includes("options.load"))).toBe(true);
+    expect(reported(blind).map((m) => m.code)).toEqual(["import.edit-unapplied", "import.edit-unapplied"]);
+    expect(notes(blind).map((m) => m.fix).every((f) => (f ?? "").includes("tokens.json") && (f ?? "").includes("options.load"))).toBe(true);
     expect(JSON.stringify(blind.raw)).toBe(JSON.stringify(child));
     expect(JSON.stringify((await fromDTCG({ files })).raw)).toBe(JSON.stringify(child));
     expect((await fromDTCG({ files })).edits).toBeUndefined();

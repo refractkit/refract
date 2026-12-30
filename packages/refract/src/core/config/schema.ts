@@ -46,7 +46,7 @@ export function messageIssues(v: Readonly<Record<string, unknown>>, declared: De
       : declared === false || near || by
         ? { problem: `${k} is not a message code of ${by ?? "this version"}`, fix: near ? `did you mean "${near}"?` : "check the spelling against the codes the build prints", code: "config.message-unknown" }
         : hasOwn(PACKAGE_AREAS, area)
-          ? { problem: `${k} is a code of ${PACKAGE_AREAS[area]}, which is not installed or declares no codes yet`, fix: "remove it, or install the package; until it declares the code, the message prints at its own level", code: "config.message-package" }
+          ? { problem: `${k} is a code of ${PACKAGE_AREAS[area]}, which is not in use here or declares no codes yet`, fix: "remove it, or install the package and list it in `adapters`; until it declares the code, the message prints at its own level", code: "config.message-package" }
           : { problem: `"${k}" starts with "${area}", which is not a message area`, fix: `write a code of an area: ${list([...new Set([...AREAS, ...Object.keys(codes).map((c) => c.split(".")[0]!)])])}`, code: "config.message-code" };
     if (text !== undefined) out.push({ path: [k], text });
   }

@@ -55,6 +55,6 @@ describe("`profile: true`: a plain token", () => {
     sizes["pad"]["$value"] = { value: 14, unit: "px" };
     const r = await fromDTCG({ files: { ...files, "tokens.json": JSON.stringify(doc) } });
     expect((r.raw["layout"] as R)["sizes"]["pad"]).toBe(14);
-    expect(r.messages.filter((m) => m.code === "import.edited")).toEqual([]);
+    expect(r.messages.filter((m) => m.code === "import.edited" || m.code === "import.edit-unapplied")).toEqual([]);
   });
 });

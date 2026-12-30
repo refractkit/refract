@@ -147,7 +147,7 @@ describe("what it cannot read is a message", () => {
     const resolver = JSON.parse(files["resolver.json"]!) as R;
     resolver["$extensions"]["com.refractkit.profile"]["order"] = ["colors", "modes"];
     const { raw, messages } = await fromDTCG({ files: { ...files, "resolver.json": resolver, "tokens.json": tokens, "theme.dark.json": dark } });
-    expect(messages.map((m) => `${m.code} ${m.level} ${m.path}`)).toEqual(["import.edits note ", "import.edited warning colors.ink.modes.theme.dark", "import.value-unread warning colors.ink"]); // `ink` carries `raw`, so the broken cell is also an unreadable edit (211a)
+    expect(messages.map((m) => `${m.code} ${m.level} ${m.path}`)).toEqual(["import.edits note ", "import.edit-unapplied warning colors.ink.modes.theme.dark", "import.value-unread warning colors.ink"]); // `ink` carries `raw`, so the broken cell is also an unreadable edit (211a)
     expect(Object.keys(raw)).toEqual(["colors", "modes", "format"]);
     expect((raw["colors"] as R)["added"]).toBe("#ffffff"); // a token with no profile has no source: it is placed at its own path, as the tokens-only import would
   });

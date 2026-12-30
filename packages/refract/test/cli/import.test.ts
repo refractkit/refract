@@ -114,6 +114,12 @@ describe("1. refract import writes the raw theme", () => {
     expect(r.out).toMatch(/^pinned colors\.brand\.600 \(default\): #[0-9a-f]{6} -> #333333; to unpin: .+$/m);
     expect(r.err).not.toContain("import.pinned");
     expect(JSON.stringify(JSON.parse(read(dir, "theme.json")))).toContain('"at":{"600":"#333333"}');
+    // raised to an error, the pin's line is printed: the run says why it stopped
+    const config = JSON.parse(read(dir, "refract.config.json")) as object;
+    writeFileSync(join(dir, "refract.config.json"), JSON.stringify({ ...config, messages: { "import.pinned": "error", "import.pin-replaced": "error" } }));
+    const stopped = await run(dir, "import", "refract/dtcg/resolver.json", "--force");
+    expect(stopped.code).toBe(1);
+    expect(stopped.err).toMatch(/error\[import\.pin(ned|-replaced)\] colors\.brand/);
   });
 
   it("literal writes names bare and the rest quoted", () => {

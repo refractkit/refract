@@ -420,7 +420,7 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   const importOnly = Object.fromEntries(Object.entries(levels ?? {}).filter(([k]) => k.startsWith("import.")));
   if (levels !== undefined) messages.push(...checkConfig({ messages: importOnly }, undefined, importerCodes(installed)).filter((m) => m.code.startsWith("config.message-")));
   if (levels !== undefined) messages.splice(0, messages.length, ...effectiveLevels(messages, levels));
-  const shownMessages = hooks.json ? messages : messages.filter((m) => m.code !== "import.pinned");
+  const shownMessages = hooks.json ? messages : messages.filter((m) => m.level === "error" || (m.code !== "import.pinned" && m.code !== "import.pin-replaced"));
   const info = { input: shown, kind: found.kind, package: found.name, ...(result.pins !== undefined && { pins: result.pins }) };
   if (messages.some((m) => m.level === "error")) return hooks.finish(1, shownMessages, info);
   if (!flags.force)

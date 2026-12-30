@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 308 codes: 231 of the core and 77 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 309 codes: 232 of the core and 77 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -55,9 +55,9 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | [project](#project-the-committed-output) | The committed output | 7 |
 | [check](#check-the-check-command) | The check command | 3 |
 | [cli](#cli-the-command-line) | The command line | 21 |
-| [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 5 |
+| [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 4 |
 | [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 9 |
-| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 42 |
+| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 43 |
 | [migrate](#migrate-refract-migrate) | refract migrate (`@refractkit/migrate`) | 21 |
 
 ## shape: The form of a key or a value
@@ -352,11 +352,10 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 
 ## css: The CSS adapter
 
-Printed by `@refractkit/css`. The package declares them, so `messages` in the config can set them while it is installed.
+Printed by `@refractkit/css`. The package declares them, so `messages` in the config can set them while it is installed and listed in `adapters`.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
-| <a id="css.brand-no-file"></a>`css.brand-no-file` | note | the adapter is asked for the file of a brand that is no island, and prints none | nothing to do | [start](../adapters/css/start.md) |
 | <a id="css.brand-selector"></a>`css.brand-selector` | note | a brand also prints as its own rule (it has a `selector`), repeating its block in theme.css | nothing to do; remove the `selector` to apply the brand by its attribute only | [start](../adapters/css/start.md) |
 | <a id="css.fonts-base-doubled"></a>`css.fonts-base-doubled` | warning | a font `src` repeats a folder that `fontsBase` already names | drop the folder from `fontsBase` or from the `src` | [loading less](../adapters/css/loading-less.md#load-the-fonts) |
 | <a id="css.no-form"></a>`css.no-form` | warning | a token uses a function or expression the CSS printer has no form for, so it is left out of the file | give it a value the adapter can write, or remove the token | [options](../adapters/css/options.md) |
@@ -364,7 +363,7 @@ Printed by `@refractkit/css`. The package declares them, so `messages` in the co
 
 ## dtcg: The DTCG export
 
-Printed by `@refractkit/dtcg`. The package declares them, so `messages` in the config can set them while it is installed.
+Printed by `@refractkit/dtcg`. The package declares them, so `messages` in the config can set them while it is installed and listed in `adapters`.
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
@@ -397,21 +396,22 @@ Printed by `@refractkit/dtcg-import` and by the command `refract import`. The pa
 | <a id="import.context-only"></a>`import.context-only` | note | a token exists only in a context that is not the default, so it is the base | add it to the default context or a set | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.context-unmatched"></a>`import.context-unmatched` | warning | a modifier context is not one the profile wrote a value for, so its files are not compared | keep the names the export wrote, or add the values to the raw theme | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.deleted"></a>`import.deleted` | note | cells of the profile are gone from the files | nothing to do; to remove a token, remove it from the raw theme | [import](../adapters/dtcg/import.md#run-refract-import) |
-| <a id="import.edited"></a>`import.edited` | note or warning | a value in the files differs from the profile (a design-tool edit); a warning when the edit is not applied | change the raw theme where the message says | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.edit-unapplied"></a>`import.edit-unapplied` | warning | a value in the files differs from the profile (a design-tool edit) and the raw theme does not take it | change the raw theme where the message says | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.edited"></a>`import.edited` | note | a value in the files differs from the profile (a design-tool edit) and the raw theme takes it | nothing to do | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.edits"></a>`import.edits` | note | the count of edits found, applied and not applied | change the raw theme for each edit not applied | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.extends-imported"></a>`import.extends-imported` | warning | a theme extended an object, not a named theme or package, so there is no `extends` to write | add `extends` naming the parent's file or package | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.group-mapping"></a>`import.group-mapping` | warning | `groupMapping` names a slot the slots table does not have; the entry is ignored | use a slot the message lists | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.legacy-format"></a>`import.legacy-format` | warning | tokens written `{ value, type }` (an older format) are not read | write `$value` and `$type`, then import again | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.legacy-values"></a>`import.legacy-values` | note | values written as older DTCG drafts do (hex strings, `"16px"`) were read as 2025.10 values | write colours and dimensions as 2025.10 objects when you can | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.line-height-px"></a>`import.line-height-px` | note | a line height above 4 is read as px | write a dimension, or a ratio below 4 | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
-| <a id="import.missing-file"></a>`import.missing-file` | error | the resolver names a token file that is not there | put the file there, or correct the `$ref` that names it | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.no-base"></a>`import.no-base` | error | the resolver has no `sets.base` | pass the resolver Refract's export wrote | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.no-resolver"></a>`import.no-resolver` | error | the input has no resolver document | pass `resolver.json` with its files, or one token file alone | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.no-source"></a>`import.no-source` | warning | a token sits under an entry the profile carries (a generator's group), which is rebuilt from that entry | add the value to the raw theme by hand, in the group's entry | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.no-tokens"></a>`import.no-tokens` | error | no token with a `$value` was found in the files | pass the DTCG token files (and the resolver that names them) | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.opacity-percent"></a>`import.opacity-percent` | note | opacities above 1 are read as percentages | write opacities as 0 to 1 | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.order-ignored"></a>`import.order-ignored` | note | the profile's `order` is neither a map nor a list, so keys keep the files' order | nothing to do unless the order matters | [import](../adapters/dtcg/import.md#run-refract-import) |
-| <a id="import.pinned"></a>`import.pinned` | note or warning | an edit was kept in the raw theme (a warning when it replaced what was there) | the message gives the sentence that undoes it | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.pin-replaced"></a>`import.pin-replaced` | warning | an edit was kept in the raw theme and replaced what was written there | the message gives the sentence that undoes it | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.pinned"></a>`import.pinned` | note | an edit was kept in the raw theme | the message gives the sentence that undoes it | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.prefix-dropped"></a>`import.prefix-dropped` | note | a prefix before the path hint was dropped | add a `groupMapping` entry to place the group under another name | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.prefix-kept"></a>`import.prefix-kept` | note | a prefix stays in the name because dropping it would clash with another token | add a `groupMapping` entry to choose the names | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.profile-version"></a>`import.profile-version` | error | the file carries a profile version this importer does not read | run `refract migrate <file>` on a version 1 file | [import](../adapters/dtcg/import.md#run-refract-import) |

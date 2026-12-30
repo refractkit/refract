@@ -583,13 +583,13 @@ export interface PinResult {
   /** The raw theme with the verified pins in it (a copy), and without the applied edits that made it unbuildable. */
   raw: Json;
   pins: Pin[];
-  /** The `import.pinned` notes and warnings. */
+  /** The `import.pinned` notes and `import.pin-replaced` warnings. */
   messages: Message[];
   /** The edits that were pinned. */
   pinned: Edit[];
-  /** The edits that were not, each with the fix of its `import.edited` warning. */
+  /** The edits that were not, each with the fix of its `import.edit-unapplied` warning. */
   refused: Map<Edit, string>;
-  /** The applied edits that were undone because the raw theme with them does not build (the profile's value is kept), each with the fix of its `import.edited` warning. */
+  /** The applied edits that were undone because the raw theme with them does not build (the profile's value is kept), each with the fix of its `import.edit-unapplied` warning. */
   reverted: Map<Edit, string>;
 }
 
@@ -744,7 +744,8 @@ export async function pinEdits(raw0: Json, edits: Edit[], resolver: Json, files:
     const how = w.how !== "" ? w.how : `kept as ${alias ? `the alias ${String(e.new).trim()}` : literal}${isAlias(e.old) ? ` (it was the alias ${String(e.old).trim()}${alias ? "" : ", now a literal"})` : ""}`;
     const follow = isStep(e) ? 0 : [...base.tokens].filter(([p, t]) => p.startsWith(`${e.path}.`) && t.reads.includes(e.path)).length;
     const tail = follow > 0 ? `; ${follow} token${follow === 1 ? "" : "s"} follow${follow === 1 ? "s" : ""} it (\`${e.path}.*\`)` : "";
-    messages.push({ code: "import.pinned", level: w.authored ? "warning" : "note", path: w.where, problem: `${e.path} (${e.cell}): ${text.line}, ${how}${tail} (from ${e.file})${w.authored ? "; it replaced what the raw theme had there" : ""}`, fix: unpin });
+    const said = { path: w.where, problem: `${e.path} (${e.cell}): ${text.line}, ${how}${tail} (from ${e.file})${w.authored ? "; it replaced what the raw theme had there" : ""}`, fix: unpin };
+    messages.push(w.authored ? { code: "import.pin-replaced", level: "warning", ...said } : { code: "import.pinned", level: "note", ...said });
   }
   return { raw, pins, messages, pinned: written.map((w) => w.edit), refused, reverted: fixed.reverted };
 }

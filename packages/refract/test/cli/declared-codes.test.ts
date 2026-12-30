@@ -73,7 +73,7 @@ describe("refract build: the messages map is checked after the adapters load", (
     expect(set.text).not.toContain("config.message");
     const r = await run(project({ adapters: ["css"], messages: { "dtcg.left-out": "off" } }), "build");
     expect(r.code, r.text).toBe(0);
-    expect(r.text).toMatch(/note\[config\.message-package\][^\n]*dtcg\.left-out is a code of @refractkit\/dtcg, which is not installed or declares no codes yet/);
+    expect(r.text).toMatch(/note\[config\.message-package\][^\n]*dtcg\.left-out is a code of @refractkit\/dtcg, which is not in use here or declares no codes yet/);
   });
   it("an installed importer's declared codes can be set in a build's config; without the importer the import area's code is config.message-package", async () => {
     const dir = project({ adapters: say, messages: { "import.x-guessed": "off" } }, {}, ["@acme/import-x"]);

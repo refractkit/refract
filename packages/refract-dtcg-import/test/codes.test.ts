@@ -14,8 +14,6 @@ const HERE = fileURLToPath(new URL("..", import.meta.url));
 const CORE = fileURLToPath(new URL("../../refract", import.meta.url));
 const declared = (JSON.parse(readFileSync(join(HERE, "package.json"), "utf8")) as { refract: { importers: { codes: Declared }[] } }).refract.importers[0]!.codes;
 
-/** Printed at a second level beside the declared one: an edit or a pin that was not applied is a warning. */
-const TWO_LEVELS = ["import.edited", "import.pinned"];
 /** A literal that looks like a code and is not reported: the mark of a token already reported as `import.value-unread`. */
 const NOT_CODES = ["import.value-unread-kept"];
 
@@ -24,12 +22,14 @@ describe("the codes dtcg-import declares", () => {
   const names = Object.keys(declared).sort();
   it("are the codes its sources report, none built from parts", () => {
     expect(found.built).toEqual([]);
-    expect([...new Set(found.sites.map((s) => s.code))].sort()).toEqual(names);
-    expect([...new Set(found.literals)].filter((c) => !NOT_CODES.includes(c)).sort()).toEqual(names);
+    // a code of core the package reports as well (`import.missing-file`) is core's to declare
+    const own = (c: string) => !Object.hasOwn(CODES, c);
+    expect([...new Set(found.sites.map((s) => s.code))].filter(own).sort()).toEqual(names);
+    expect([...new Set(found.literals)].filter((c) => own(c) && !NOT_CODES.includes(c)).sort()).toEqual(names);
   });
-  it("carry the level the sources give them, two codes at a second level", () => {
+  it("carry the one level the sources give them", () => {
     const at = (c: string) => [...new Set(found.sites.filter((s) => s.code === c).map((s) => s.level))].sort();
-    for (const c of names) expect([c, at(c)]).toEqual([c, TWO_LEVELS.includes(c) ? ["note", "warning"] : [declared[c]!.level]]);
+    for (const c of names) expect([c, at(c)]).toEqual([c, [declared[c]!.level]]);
   });
   it("leave core's codes to core", () => {
     expect(names.filter((c) => Object.hasOwn(CODES, c))).toEqual([]);
