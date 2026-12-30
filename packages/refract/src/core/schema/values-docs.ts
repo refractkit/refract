@@ -807,8 +807,9 @@ export const VALUE_DOCS: readonly ValueSetDoc[] = [
       breakpoints: "each breakpoint with its width, smallest first; only when asked for by name",
       containers: "each container size with its width in px, smallest first; only when asked for by name",
       trimmed: "the tokens a `tokens: \"used\"` instance left out; only when asked for by name",
+      utilities: "the utility classes the theme makes, by family, with which are used and the bytes; only when asked for by name",
     },
-    defaults: "every section but `breakpoints`, `containers` and `trimmed`",
+    defaults: "every section but `breakpoints`, `containers`, `trimmed` and `utilities`",
     elsewhere: "cli",
   },
   {

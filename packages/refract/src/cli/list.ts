@@ -26,6 +26,8 @@
 //    `tokens: [{ path, name, value, kind, live?, modes?: [{ when, value, kind }], at?: [{ when, value, kind }] }]` (`name` is the variable, null when none; an `at` entry's `when` holds the width range
 //    as text under `at` (`container.<name>` for a container) and the modes of its cell); `mapped: [{ path, when, value, kind, sources: [] }]`. A prefix that matches nothing adds `unmatched: { prefix, nearest? }`.
 //    `kind` is the model's kind of the value (`color`, `length`, `number`, `string`, `shadow`, ...); `value` is its display text.
+//      `utilities`  (asked for by name) the utility classes the theme makes (those `utilities` lists and `keep` names), by family; when the build scanned the files, each family's `used` count and `used` on a class that
+//                printed. `bytes`: the CSS the family's printed classes take. `--json`: `utilities: [{ family, classes: [{ name, used? }], used?, bytes? }]`.
 // The cli reaches core only through the public entries (import-direction C34): `./query` gives `mappedTokens` and `colourHex`. A theme whose build stopped has no model and no entry here; nothing is written.
 import type { BuildResult } from "../build.js";
 import { colourHex, mappedTokens, tokenCells, valueAt } from "../query.js";
@@ -39,9 +41,9 @@ type Expr = ModelToken["value"];
 type Mode = string | boolean;
 type When = Record<string, Mode>;
 
-export const SECTIONS = ["modes", "seeds", "tokens", "mapped", "variables", "breakpoints", "containers", "trimmed"] as const;
-/** What a bare `--list` prints: every section but `breakpoints`, `containers` and `trimmed`, which are asked for by name. */
-export const DEFAULT_SECTIONS: readonly Section[] = SECTIONS.filter((x) => x !== "breakpoints" && x !== "containers" && x !== "trimmed");
+export const SECTIONS = ["modes", "seeds", "tokens", "mapped", "variables", "breakpoints", "containers", "trimmed", "utilities"] as const;
+/** What a bare `--list` prints: every section but `breakpoints`, `containers`, `trimmed` and `utilities`, which are asked for by name. */
+export const DEFAULT_SECTIONS: readonly Section[] = SECTIONS.filter((x) => x !== "breakpoints" && x !== "containers" && x !== "trimmed" && x !== "utilities");
 export type Section = (typeof SECTIONS)[number];
 
 export interface ListedMode {
@@ -91,6 +93,14 @@ export interface ListedWidth {
   name: string;
   width: string;
 }
+export interface ListedFamily {
+  family: string;
+  classes: { name: string; used?: boolean }[];
+  /** How many printed; absent without a scan. */
+  used?: number;
+  /** The bytes of the family's printed CSS; absent when no CSS instance prints it. */
+  bytes?: number;
+}
 export interface ThemeList {
   theme: string;
   modes?: ListedMode[];
@@ -101,6 +111,7 @@ export interface ThemeList {
   breakpoints?: ListedWidth[];
   containers?: ListedWidth[];
   trimmed?: ListedTrim[];
+  utilities?: ListedFamily[];
   unmatched?: { prefix: string; nearest?: string };
 }
 
@@ -334,7 +345,31 @@ export function listTheme(theme: string, result: BuildResult, sections: readonly
   if (want.has("containers")) out.containers = model.context.containers.flatMap((c) => Object.entries(c.sizes).map(([size, l]) => ({ name: `${c.name}.${size}`, width: round4(l.value) })));
   // the tokens a `tokens: "used"` instance left out of its sheet (the build summary's `trimmed`)
   if (want.has("trimmed")) out.trimmed = (result.summary?.trimmed ?? []).flatMap((r) => r.tokens.filter((p) => keepPath(p, prefix)).map((path) => ({ instance: r.instance, path })));
+  if (want.has("utilities")) out.utilities = utilitiesOf(model, result);
   return out;
+}
+
+/** A class in a selector, escapes kept. */
+const CLASS = /\.(?:\\.|[^\s.,:()[\\{}>+~;])+/g;
+function utilitiesOf(model: Model, result: BuildResult): ListedFamily[] {
+  const sheet = result.summary?.css?.find((x) => x.utilities !== undefined);
+  // the scan chose the classes of an instance that trims: what its sheet has is what is used
+  const scan = result.summary?.classes?.find((x) => x.noneIn === undefined);
+  const text = scan === undefined ? undefined : result.outputs[scan.instance]?.["theme.css"];
+  const printed = typeof text === "string" ? new Set(text.match(CLASS) ?? []) : undefined;
+  const families = new Map<string, Map<string, string>>();
+  for (const r of model.rules) {
+    if (r.owner.kind !== "utility") continue;
+    const family = r.owner.path.slice("utilities.".length) || "utilities";
+    let names = families.get(family);
+    if (names === undefined) families.set(family, (names = new Map()));
+    names.set(r.owner.name!, r.owner.selector!);
+  }
+  return [...families].map(([family, names]) => {
+    const classes = [...names].map(([name, selector]) => ({ name, ...(printed !== undefined && { used: printed.has(selector) }) }));
+    const size = sheet?.utilities?.families[family];
+    return { family, classes, ...(printed !== undefined && { used: classes.filter((c) => c.used === true).length }), ...(sheet !== undefined && { bytes: size === undefined ? 0 : size.plain.raw + size.prefixed.raw }) };
+  });
 }
 
 const tag = (path: string, when: When): string => (Object.keys(when).length === 0 ? path : `${path}[${Object.entries(when).map(([k, v]) => `${k}=${String(v)}`).join(",")}]`);
@@ -384,6 +419,14 @@ export function listLines(lists: readonly ThemeList[]): string[] {
       lines.push(head("trimmed"));
       for (const t of l.trimmed) lines.push(`  ${t.path}  ${t.instance}`);
       if (l.trimmed.length === 0) lines.push("  none: every token is printed");
+    }
+    if (l.utilities !== undefined) {
+      lines.push(head("utilities"));
+      for (const f of l.utilities) {
+        lines.push(`  ${f.family}  ${f.classes.length} class${f.classes.length === 1 ? "" : "es"}${f.used === undefined ? "" : `, ${f.used} used`}${f.bytes === undefined ? "" : `, ${(f.bytes / 1000).toFixed(1)} kB${f.used === undefined ? "" : " printed"}`}`);
+        for (const c of f.classes) lines.push(`    ${c.name}${c.used === true ? "  used" : ""}`);
+      }
+      if (l.utilities.length === 0) lines.push("  none: the theme lists no utilities");
     }
   }
   return lines;

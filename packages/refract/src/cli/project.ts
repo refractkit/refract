@@ -512,6 +512,8 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
           own: [...withJsonParents(themeFiles), ...rc.themes.flatMap((t, i) => expandIncludes(cwd, t.include, outFolders, i, { quiet: true, leave: sourceFiles }).files)],
           isOutput: outputImport(cwd, rc),
           cache,
+          // with several themes a name of one is none of another: nothing is reported then
+          report: rc.themes.filter((t) => t.kind === "unscoped").length === 1,
         }));
     if (scan.vars.length === 0) scan = { ...scan, files: 0 };
     scanNote = `content scan: ${lister}, ${plural(scan.files, "file")}`;

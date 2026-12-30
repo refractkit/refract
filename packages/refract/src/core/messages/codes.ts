@@ -81,6 +81,7 @@ export const CODES = {
   "value.unprintable": code("error", "value", "unprintable"),
   "value.utility-unprintable": code("note", "value", "utility-unprintable"),
   "value.utility-keep-unknown": code("warning", "value", "utility-keep-unknown"),
+  "value.utility-class-unknown": code("warning", "value", "utility-class-unknown"),
   "value.animation-default-missing": code("error", "value", "animation-default-missing"),
   "value.contrast-near-tie": code("note", "value", "contrast-near-tie"),
   "value.contrast-low": code("note", "value", "contrast-low"),

@@ -69,10 +69,11 @@ import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { catalogueData } from "../catalogue-data.js";
 import { tokenValues } from "../names/css-text.js";
 import { utilityNames } from "../names/utility.js";
-import { printableNames, stackReader, utilityRules } from "../model/utilities.js";
-import { keepOf, usedClasses } from "./utilities.js";
+import { familiesOf, prefixesOf, printableNames, stackReader, utilityRules } from "../model/utilities.js";
+import { keepOf, unknownClasses, usedClasses } from "./utilities.js";
 import type { ScanText, ThemeUtilities } from "./utilities.js";
-import { checkUtilityPrefixes } from "../names/prefixes.js";
+import { checkUtilityPrefixes, conditionPrefix, PREFIX_ENV, prefixNamespace } from "../names/prefixes.js";
+import { kebab } from "../names/kebab.js";
 import { applyIndex, kindReads } from "../apply.js";
 import type { ApplyEnv } from "../apply.js";
 import { expandApply, remapApply } from "../model/apply-expand.js";
@@ -1132,13 +1133,45 @@ const rulesStage: StageFn = (s) => {
     const kept = list.length === 0 ? undefined : keepOf(list, new Set(utility.map((r) => r.owner.name!.slice(lead.length))), lead, read);
     emit(s, (kept?.unknown ?? []).map((x) => msg("value.utility-keep-unknown", `utilities.keep[${x.index}]`, x.problem, x.fix)));
     if (kept !== undefined && kept.keep.stacks.length > 0) utility = rules(kept.keep.stacks);
-    s.utilities = { lead, overrides: s.overrides ?? {}, read, rules, ...(kept !== undefined && { keep: kept.keep }) };
+    const ns = prefixNamespace(context);
+    const listed = new Map(familiesOf(u, catalogue).map(([family, x, at]) => [family, new Set(prefixesOf(x, context, at).flatMap((p) => { const pre = conditionPrefix(p.pre, ns); return typeof pre === "string" && pre !== "" ? [pre] : []; }))]));
+    const conditions = new Set([...ns.breakpoints.flatMap((b) => [b, `max-${b}`]), ...(ns.states ?? []).flatMap((x) => [kebab(x), `group-${kebab(x)}`]), ...PREFIX_ENV, "print", "rtl", "ltr", ...Object.entries(ns.containers ?? {}).flatMap(([c, sizes]) => sizes.map((z) => `@${c}/${z}`)), ...[...listed.values()].flatMap((x) => [...x])]);
+    const all = (): ReturnType<typeof utilityNames>["names"] => utilityNames(Object.fromEntries(catalogue.families.map((x) => [x, true])), catalogue, s.tokens!.map((t) => t.path), { prefix }).names;
+    s.utilities = { lead, overrides: s.overrides ?? {}, read, rules, names, all, listed, conditions, ...(kept !== undefined && { keep: kept.keep }) };
   }
   s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules, ...globalVaried.rules, ...utility] };
   return "stub";
 };
 
 // ---- the adapters
+
+/** How many unknown names one message lists. */
+const LISTED_UNKNOWN = 10;
+/** One warning a file for the names in it that start as a utility class does and are none. */
+function reportUnknownClasses(s: State, used: ReturnType<typeof usedClasses> | undefined, made: ReadonlySet<string>, manifest: unknown): void {
+  // the classes of the theme that are no utility: what the manifest names as a class of a component, a part, an element or a scope
+  const own = new Set<string>();
+  const walk = (v: unknown, key: string): void => {
+    if (typeof v === "string") {
+      if (key === "anchor" || key === "className" || key === "class") for (const c of v.split(" ")) own.add(c);
+    } else if (typeof v === "object" && v !== null) for (const [k, x] of Object.entries(v)) walk(x, k);
+  };
+  walk(manifest, "");
+  const context = s.context!;
+  const modes = new Set(Object.entries(context.modes).flatMap(([m, i]) => (i.kind === "values" ? i.values.flatMap((v) => [kebab(v), `${kebab(m)}=${kebab(v)}`]) : [kebab(m), `${kebab(m)}=on`])));
+  const found = unknownClasses(s.utilities!, made, s.options.scan!.text!(), own, modes, new Set(prefixNamespace(context).breakpoints), used?.found === true);
+  const files = new Map<string, typeof found>();
+  for (const x of found) files.set(x.file, [...(files.get(x.file) ?? []), x]);
+  emit(
+    s,
+    [...files].map(([file, names]) => {
+      const shown = names.slice(0, LISTED_UNKNOWN);
+      const rest = names.length - shown.length;
+      const problem = `no utility class of this theme: ${shown.map((x) => `${JSON.stringify(x.name)} (line ${x.line})`).join(", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
+      return msg("value.utility-class-unknown", "utilities", problem, shown.map((x) => (shown.length === 1 ? x.fix : `${x.name}: ${x.fix}`)).join("; "), { file, line: shown[0]!.line });
+    }),
+  );
+}
 
 const CLASS_BASED = ["css", "scss", "styled-components"];
 
@@ -1385,6 +1418,8 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
         if (config.adapters.length > 0 && config.adapters.every((a) => a.use !== "css")) emit(s, [msg("build.budget", "config.budget.css", "no CSS output to measure: budget.css counts the CSS adapter's theme.css and component files (SCSS is not measured yet)", "add a css adapter, or remove budget.css")]);
       } else emit(s, budgetOver(sized.report, sized.rank, budget, config.budget?.strict === true).map((o) => msg("build.budget", "config.budget.css", o.problem, o.fix)));
     }
+    // a name in the app's files that starts as a utility class does and is none (ADR 0007 decision 8): one message a file
+    if (s.utilities !== undefined && s.options.scan?.text !== undefined) reportUnknownClasses(s, used(), made, manifest);
     s.files = { "manifest.json": `${JSON.stringify(manifest, null, 2)}\n`, "diagnostics.json": `${JSON.stringify(diagnosticsOf(s.model, manifest["components"] as Record<string, unknown>, manifest["elements"] as Record<string, unknown>, size), null, 2)}\n` };
   }
   // the derivations module's size (Q823): the first instance (in written order) that printed a file marked `role: "derivations"`; the gzip size comes from `options.gzipSize` (the CLI's gzip -9) and nowhere else

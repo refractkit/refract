@@ -80,7 +80,7 @@ export default {
 - [`adapters.values`](#values-adapters-values): `"baked"`. Key: `adapters.values`.
 - [`adapters.shadow`](#values-adapters-shadow): `"inherit"`, `"isolated"`. Key: `adapters.shadow`.
 - [`config link`](#values-link): `true`. Key: `link`.
-- [`--list`](#values-refract-check-list): `"modes"`, `"seeds"`, `"tokens"`, `"mapped"` and 4 more. Key: `refract check --list`.
+- [`--list`](#values-refract-check-list): `"modes"`, `"seeds"`, `"tokens"`, `"mapped"` and 5 more. Key: `refract check --list`.
 - [`--format`](#values-refract-import-format): `"json"`, `"ts"`. Key: `refract import --format` and 1 more.
 - [`--adapter`](#values-refract-init-adapter): `"css"`, `"json"`, `"dtcg"`. Key: `refract init --adapter`.
 - [`--with`](#values-refract-import-with): `"dtcg"`. Key: `refract import --with`.
@@ -975,8 +975,9 @@ Keys: `refract check --list`.
 | `"breakpoints"` | each breakpoint with its width, smallest first; only when asked for by name |
 | `"containers"` | each container size with its width in px, smallest first; only when asked for by name |
 | `"trimmed"` | the tokens a `tokens: "used"` instance left out; only when asked for by name |
+| `"utilities"` | the utility classes the theme makes, by family, with which are used and the bytes; only when asked for by name |
 
-**Default:** every section but `breakpoints`, `containers` and `trimmed`.
+**Default:** every section but `breakpoints`, `containers`, `trimmed` and `utilities`.
 
 <a id="values-refract-import-format"></a><a id="values-refract-migrate-format"></a><a id="values-cli-import-format"></a>
 

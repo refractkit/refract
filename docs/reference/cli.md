@@ -105,7 +105,7 @@ theme and config keys `utilities.mixins`, `utilities.keep`, `presets`, `fluid`, 
 | [`--check`](#rule-build-check) | `build`, `export` | off: `build` writes |
 | [`--soft`](#rule-build-soft) | `build` | off |
 | [`--fix`](#rule-check-fix), [`--dry-run`](#rule-check-dry-run) | `check` | off |
-| [`--list[=<sections>] [path]`](#rule-check-list) | `check` | off; bare lists all but `breakpoints`, `containers` and `trimmed` |
+| [`--list[=<sections>] [path]`](#rule-check-list) | `check` | off; bare lists all but `breakpoints`, `containers`, `trimmed` and `utilities` |
 | [`--adapter <name>`](#rule-init-adapter) | `init` | `css` |
 | [`--starter`](#rule-init-starter), [`--force`](#rule-init-force), [`--dry-run`](#rule-init-dry-run) | `init` | off |
 | [`--theme`, `--app`](#rule-init-theme-app) `<folder>` | `init` | off; bare `--theme` is `packages/ui` |
@@ -367,6 +367,7 @@ For a TypeScript theme the edits are placed with the `typescript` package (an op
 | `breakpoints` | each breakpoint with its width, smallest first: as written, with its px beside a rem or em width; only by name, `--list=breakpoints` |
 | `containers` | each container size as `card.md`, with its width in px, smallest first; only by name, `--list=containers` |
 | `trimmed` | the tokens a `tokens: "used"` build left out of the CSS; only by name, `--list=trimmed` |
+| `utilities` | the utility classes the theme makes, by family, with their count; after a build that scanned your files, `used` on each class it prints, and the CSS bytes of those; only by name, `--list=utilities` |
 
 `--json` lists `breakpoints` and `containers` as `[{ name, width }]`. A bare `--list` lists all sections but `breakpoints`, `containers` and `trimmed`. With `--json` the sections are in `result.list.themes[]`, one entry per theme (`modes`, `seeds`, `tokens`, … as picked).
 

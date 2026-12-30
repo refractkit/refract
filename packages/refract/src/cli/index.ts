@@ -147,7 +147,7 @@ options for build and check:
   --soft       (build only) a missing theme or a build with errors prints its messages as warnings and exits 0; for the prepare script
   --fix        (check only) apply the mechanical fixes the messages carry to the theme files, then check; a suggestion is never applied
   --dry-run    (with --fix) print the changes and write nothing
-  --list       (check only) after the check, list what the theme defines: modes, seeds, every token with its value per mode, the colours mapped into sRGB, the variable names an app may read (variables); --list=trimmed names the tokens a "used" build left out; --list=breakpoints and --list=containers give their widths; --list=tokens,mapped picks sections; an optional path prefix limits the tokens: refract check --list colors.accent
+  --list       (check only) after the check, list what the theme defines: modes, seeds, every token with its value per mode, the colours mapped into sRGB, the variable names an app may read (variables); --list=trimmed names the tokens a "used" build left out; --list=breakpoints and --list=containers give their widths; --list=utilities names the utility classes by family, and which are used; --list=tokens,mapped picks sections; an optional path prefix limits the tokens: refract check --list colors.accent
   --help       this text
   --version    the version
 
@@ -173,7 +173,7 @@ ${OPT_JSON}  --only <n>   check only the named themes or adapter instances (comm
   --strict     warnings about unbuilt features become errors
   --fix        apply the mechanical fixes the messages carry to the theme files, then check; a suggestion is never applied
   --dry-run    (with --fix) print the changes and write nothing
-  --list       after the check, list what the theme defines: --list=tokens,mapped,variables,breakpoints,containers,trimmed pick sections; a path prefix limits the tokens: refract check --list colors.accent
+  --list       after the check, list what the theme defines: --list=tokens,mapped,variables,breakpoints,containers,trimmed,utilities pick sections; a path prefix limits the tokens: refract check --list colors.accent
 `,
   dev: `usage: refract dev [options] [-- <command>]
 

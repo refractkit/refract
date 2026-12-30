@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 311 codes: 234 of the core and 77 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 312 codes: 235 of the core and 77 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -47,7 +47,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | [name](#name-names) | Names | 8 |
 | [condition](#condition-conditions) | Conditions | 10 |
 | [cascade](#cascade-which-rule-wins) | Which rule wins | 13 |
-| [value](#value-values-and-functions) | Values and functions | 31 |
+| [value](#value-values-and-functions) | Values and functions | 32 |
 | [merge](#merge-child-themes) | Child themes | 17 |
 | [build](#build-the-build-of-a-whole-theme) | The build of a whole theme | 49 |
 | [adapter](#adapter-adapters) | Adapters | 8 |
@@ -173,6 +173,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | <a id="value.unprintable"></a>`value.unprintable` | error | a property reads a shadow or gradient in a place it cannot be printed (a shadow with a spread in a `filter`) | read a shadow without that field, or write the declaration by hand | [effects](../theme/effects.md) |
 | <a id="value.utility-unprintable"></a>`value.utility-unprintable` | note | a utility family has a token whose property cannot print it (a list of shadows under `filter`), so that class is not made | change the token so that property prints it (a shadow of one layer with no spread or inset), or name the properties you want in the family's `include.properties` | [utilities](../theme/utilities.md) |
 | <a id="value.utility-keep-unknown"></a>`value.utility-keep-unknown` | warning | a name in `utilities.keep` is no class the theme can make: a typo, a family or a prefix the list does not have, or prefixes in another order | write the class the message suggests, or remove the name | [utilities](../theme/utilities.md) |
+| <a id="value.utility-class-unknown"></a>`value.utility-class-unknown` | warning | a name in a file of your app starts as a utility class of the theme does and is none: a typo, prefixes in another order, a value or a prefix the family does not list, or a name built from parts | write the class the message suggests, add what it names to `utilities`, or write the name whole or list it in `utilities.keep` | [utilities](../theme/utilities.md) |
 | <a id="value.animation-default-missing"></a>`value.animation-default-missing` | error | an animation names no `duration` and `animation.duration` has no `base` | write a `duration` on the animation or a `base` on the group | [animation](../theme/animation.md#write-keyframes-and-an-animation) |
 | <a id="value.contrast-near-tie"></a>`value.contrast-near-tie` | note | two candidates of `contrast` read almost equally well | nothing, or choose the pick yourself | [functions](../reference/functions.md#contrast) |
 | <a id="value.contrast-low"></a>`value.contrast-low` | note | no candidate of `contrast` reaches the target ratio | add a candidate that reaches it, or change the background | [functions](../reference/functions.md#contrast) |
