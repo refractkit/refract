@@ -10,7 +10,7 @@ import { tokenPath } from "./values.js";
 import { STARTER_SET } from "../names/utility.js";
 
 /** The catalogue's families. */
-export const FAMILIES = ["spacing", "colors", "radii", "typography", "borders", "shadows", "filters", "opacity", "motion", "sizing", "layout", "interaction"] as const;
+export const FAMILIES = ["spacing", "colors", "radii", "typography", "borders", "shadows", "filters", "opacity", "motion", "sizing", "layout", "interaction", "scroll", "borderColors"] as const;
 /** The families flagged `starter`: data on the family, published as the catalogue's `starter`; `utilities: true` prints them. */
 export const STARTER_FAMILIES: readonly string[] = FAMILIES.filter((f) => f in STARTER_SET);
 const ENV = ["reduced-motion", "forced-colors", "more-contrast", "print", "rtl", "ltr"] as const;

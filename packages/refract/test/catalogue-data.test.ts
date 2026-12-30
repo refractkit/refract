@@ -77,7 +77,7 @@ describe("every family's properties are complete (M2.5.T1.S1 item 1)", () => {
     const byFamily = new Map<string, string[]>();
     for (const [p, e] of props()) for (const f of familiesOf(e)) byFamily.set(f, [...(byFamily.get(f) ?? []), p]);
     expect([...byFamily.keys()].sort()).toEqual([...FAMILIES].sort());
-    expect(FAMILIES).toHaveLength(12);
+    expect(FAMILIES).toHaveLength(14);
   });
   it("each property of a family has a short or keywords that are whole names, and a domain unless it is keywords only", () => {
     for (const [p, e] of props()) {

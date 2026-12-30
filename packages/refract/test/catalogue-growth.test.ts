@@ -66,8 +66,11 @@ describe("the new shorts", () => {
   it("inline-size, block-size and the properties Tailwind has no name for keep no short", () => {
     for (const p of ["inlineSize", "blockSize", "columnRuleColor", "textEmphasisColor", "columnWidth"]) expect(catalogue.properties[p]!.shorts, p).toEqual([]);
   });
-  it("block starts and ends, scroll margins and paddings and the side colours are in no family; a margin takes a negative, a padding none", () => {
-    for (const [p, e] of Object.entries(catalogue.properties)) if (/^scroll(Margin|Padding)|^(margin|padding)Block(Start|End)$|^border\w+Color$/.test(p) && p !== "borderColor") expect(e.shorts.map((s) => s.family), p).toEqual([null]);
+  it("block starts and ends are spacing; scroll margins and paddings and the side colours have a family each; a margin takes a negative, a padding none", () => {
+    for (const [p, e] of Object.entries(catalogue.properties)) {
+      const family = /^scroll(Margin|Padding)/.test(p) ? "scroll" : /^(margin|padding)Block(Start|End)$/.test(p) ? "spacing" : /^border\w+Color$/.test(p) && p !== "borderColor" ? "borderColors" : undefined;
+      if (family !== undefined) expect(e.shorts.map((s) => s.family), p).toEqual([family]);
+    }
     expect(catalogue.properties["scrollMarginTop"]!.negative).toBe(true);
     expect(catalogue.properties["scrollPaddingTop"]!.negative).toBeUndefined();
   });
@@ -87,16 +90,17 @@ const names = async (utilities: unknown): Promise<string[]> => {
 };
 
 describe("the families", () => {
-  it("utilities: true prints what it printed: no block start, no scroll, no side colour", async () => {
+  it("utilities: true prints spacing, block starts and ends included, and no scroll or side colour", async () => {
     const all = await names(true);
-    expect(all.filter((n) => /^-?(mbs|mbe|pbs|pbe|scroll|border-(t|r|b|l|x|y|s|e|bs|be))-/.test(n))).toEqual([]);
-    expect(all).toContain("p-md");
-    expect(all).toContain("border-ink");
+    expect(all.filter((n) => /^-?(scroll|border-(t|r|b|l|x|y|s|e|bs|be))-/.test(n))).toEqual([]);
+    for (const n of ["p-md", "mbs-md", "pbe-md", "-mbe-md", "border-ink"]) expect(all, n).toContain(n);
   });
-  it("a listed spacing family prints no block start and no scroll", async () => {
-    const all = await names({ spacing: true });
-    expect(all.filter((n) => /^-?(mbs|mbe|pbs|pbe|scroll)-/.test(n))).toEqual([]);
-    expect(all).toContain("-mt-md");
+  it("scroll and borderColors are families of their own, with a family's settings", async () => {
+    expect((await names({ spacing: true })).filter((n) => /^-?scroll-/.test(n))).toEqual([]);
+    const scroll = await names({ scroll: { include: { properties: ["scrollMarginTop", "scrollPadding"] }, states: ["hover"] } });
+    expect(scroll.sort()).toEqual(["-scroll-mt-md", "hover:-scroll-mt-md", "hover:scroll-mt-md", "hover:scroll-p-md", "scroll-mt-md", "scroll-p-md"].sort());
+    expect((await names({ borderColors: { include: { properties: ["borderTopColor", "borderBottomColor"] } } })).sort()).toEqual(expect.arrayContaining(["border-b-ink", "border-t-ink"]));
+    expect((await names({ borderColors: true })).filter((n) => /-ink$/.test(n))).toHaveLength(10);
   });
   it("colors, borders and radii", async () => {
     expect((await names({ colors: true })).filter((n) => /^border-[a-z]{1,2}-/.test(n))).toEqual([]);
@@ -141,5 +145,18 @@ describe("apply reads the new words", () => {
       expect(JSON.stringify(one(word)), word).toContain(`"value":"${value}"`);
     expect(JSON.stringify(one("-scroll-mt-md"))).toContain("calc(-1 * ");
     expect(JSON.stringify(one("-scroll-pt-md"))).toContain("takes no negative");
+  });
+});
+
+describe("what apply says of a word it can't read", () => {
+  const ix = applyIndex({ catalogue: catalogueOf(SUBSYSTEMS), tokens: TOKENS, breakpoints: [], containers: {}, modes: {}, states: [...CORE_STATES], environments: [], isKind: (kind: string, text: string) => kindReads(SUBSYSTEMS, kind, text) });
+  const said = (word: string): string => parseApply(word, ix).problems.map((p) => `${p.problem} / ${p.fix}`).join();
+  it("order-none is offered no other property's class", () => {
+    expect(said("order-none")).not.toContain("border-none");
+    expect(said("order-none")).toContain("order takes first, last or a number");
+  });
+  it("a number past the safe range is refused", () => {
+    expect(said("order-9999999999999999999")).toContain("out of range");
+    expect(said("order-9007199254740991")).toBe("");
   });
 });

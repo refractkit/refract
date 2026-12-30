@@ -625,6 +625,8 @@ export const VALUE_DOCS: readonly ValueSetDoc[] = [
       "utilities.opacity.env",
       "utilities.motion.env",
       "utilities.interaction.env",
+      "utilities.scroll.env",
+      "utilities.borderColors.env",
     ],
     values: {
       "reduced-motion": "a prefix class for visitors who ask for less motion",

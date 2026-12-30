@@ -3,6 +3,7 @@
 // context and the kinds' text readers are given, so core names no domain and no kind (goal 4). `expandApply` (model/apply-expand.ts) places the result.
 import type { Catalogue, MergedShort } from "./catalogue.js";
 import { kebab } from "./names/kebab.js";
+import { isLater } from "./names/later.js";
 import { nearest } from "./schema/nearest.js";
 import { isWidth } from "./grammar/width.js";
 import { BASE_KINDS } from "./kinds.js";
@@ -224,9 +225,9 @@ function readUtility(name: string, ix: ApplyIndex): Read {
     return out;
   }
   if (/\/\d+$/.test(name)) return { problem: `${q(name)} has an opacity modifier`, fix: "write a colour token with its alpha (a colour's alpha variant), or an arbitrary value (bg-[oklch(60%_0.1_250_/_50%)])" };
-  const hits = new Map<string, { decls: readonly ApplyDeclaration[]; kind?: string; literal?: string; arbitrary?: true; far?: boolean }>();
-  const clashes: string[] = [];
-  const bares = new Map<string, { decls: readonly ApplyDeclaration[]; kind?: string }>();
+  const hits = new Map<string, { decls: readonly ApplyDeclaration[]; kind?: string; literal?: string; arbitrary?: true; far?: boolean; later?: boolean }>();
+  const clashes: { problem: string; later: boolean }[] = [];
+  const bares = new Map<string, { decls: readonly ApplyDeclaration[]; kind?: string; later: boolean }>();
   const bareHit = ix.bare.get(name);
   if (bareHit) hits.set(`bare:${name}`, { decls: bareHit });
   let outOfRange: { problem: string; fix: string } | undefined;
@@ -235,8 +236,9 @@ function readUtility(name: string, ix: ApplyIndex): Read {
     const key = `${short.short}:${props.join(",")}`;
     const decls = (value: ApplyValue): ApplyDeclaration[] => props.map((p) => ({ property: p, value: short.wrap === undefined ? value : around(`${short.wrap}(`, value) }));
     const domain = short.domains[0];
+    const later = isLater(property);
     if (name === short.short) {
-      if (domain !== undefined && ix.env.tokens.includes(domain)) hits.set(key, { decls: decls({ ref: domain }), ...(kind !== undefined && { kind }) });
+      if (domain !== undefined && ix.env.tokens.includes(domain)) hits.set(key, { decls: decls({ ref: domain }), later, ...(kind !== undefined && { kind }) });
       continue;
     }
     if (!name.startsWith(`${short.short}-`)) continue;
@@ -246,22 +248,22 @@ function readUtility(name: string, ix: ApplyIndex): Read {
       if (lit.hint !== undefined && lit.hint !== kind) continue;
       // `[var(--x)]` is a variable read, any kind (the css form `{ var: "--x" }`)
       const v = /^var\((--[A-Za-z0-9_-]+)\)$/.exec(lit.value);
-      if (v) hits.set(key, { decls: decls({ var: v[1]! }), ...(kind !== undefined && { kind }), arbitrary: true });
-      else hits.set(key, { decls: decls(lit.value), ...(kind !== undefined && { kind }), literal: lit.value, arbitrary: true });
+      if (v) hits.set(key, { decls: decls({ var: v[1]! }), later, ...(kind !== undefined && { kind }), arbitrary: true });
+      else hits.set(key, { decls: decls(lit.value), later, ...(kind !== undefined && { kind }), literal: lit.value, arbitrary: true });
       continue;
     }
     // value rules (ADR 0007 decision 4): a keyword; a token in the short's one domain; any other token by its full path. A keyword and a short-domain token with one name is the error naming both, unless the token's value is the keyword's: then one class, reading the token (ADR 0007 decision 4, ADR 0008 decision 3)
     const keyword = short.keywords?.[rest];
     const own = domain === undefined ? undefined : ix.names.get(domain)?.get(rest);
     if (keyword !== undefined && own !== undefined && ix.env.values?.get(own) !== keyword) {
-      clashes.push(`${q(name)} is both the keyword ${q(keyword)} and the token ${own}: write the token's full path (${short.short}-${classPath(own)}) or the keyword's value in css`);
+      clashes.push({ later, problem: `${q(name)} is both the keyword ${q(keyword)} and the token ${own}: write the token's full path (${short.short}-${classPath(own)}) or the keyword's value in css` });
       continue;
     }
-    if (keyword !== undefined && own === undefined) hits.set(key, { decls: decls(keyword), ...(kind !== undefined && { kind }) });
-    else if (own !== undefined) hits.set(key, { decls: decls({ ref: own }), ...(kind !== undefined && { kind }) });
+    if (keyword !== undefined && own === undefined) hits.set(key, { decls: decls(keyword), later, ...(kind !== undefined && { kind }) });
+    else if (own !== undefined) hits.set(key, { decls: decls({ ref: own }), later, ...(kind !== undefined && { kind }) });
     else if (ix.full.has(rest)) {
       const path = ix.full.get(rest)!;
-      hits.set(key, { decls: decls({ ref: path }), ...(kind !== undefined && { kind }), far: !short.domains.some((d) => path.startsWith(`${d}.`)) });
+      hits.set(key, { decls: decls({ ref: path }), later, ...(kind !== undefined && { kind }), far: !short.domains.some((d) => path.startsWith(`${d}.`)) });
     } else if (/^-?\d*\.?\d+$/.test(rest)) {
       const n = Number(rest);
       const signed = rest.startsWith("-") && ix.negative.has(property);
@@ -274,18 +276,30 @@ function readUtility(name: string, ix: ApplyIndex): Read {
         continue;
       }
       const lo = bareRange?.min ?? (bare === "percent" ? 0 : undefined);
-      const hi = bareRange?.max ?? (bare === "percent" ? 100 : undefined);
+      // a number past the safe range would print as another number
+      const hi = bareRange?.max ?? (bare === "percent" ? 100 : Math.abs(n) > Number.MAX_SAFE_INTEGER ? Number.MAX_SAFE_INTEGER : undefined);
       if ((lo !== undefined && n < lo) || (hi !== undefined && n > hi) || (bareRange?.int && !Number.isInteger(n))) {
         const range = `${bareRange?.int ? "a whole number" : "a number"}${lo === undefined ? (hi === undefined ? "" : `, at most ${hi}`) : hi === undefined ? `, ${lo} or more` : ` from ${lo} to ${hi}`}`;
         outOfRange ??= { problem: `${q(name)}: ${rest} is out of range, ${short.short} takes ${range}`, fix: `after ${short.short}- write ${range}; or a token of ${domain ?? "its domain"}, or an arbitrary value (${short.short}-[…])` };
         continue;
       }
       const value = unit === "px" ? `${n}px` : unit === "percent" ? String(+(n / 100).toFixed(6)) : String(n);
-      bares.set(key, { decls: decls(value), ...(kind !== undefined && { kind }) });
+      bares.set(key, { decls: decls(value), later, ...(kind !== undefined && { kind }) });
     }
   }
   // a full path on a short several properties share: the property that lists the token's domain
   if ([...hits.values()].some((h) => !h.far)) for (const [k, h] of hits) if (h.far) hits.delete(k);
+  // arbitrary values on a short two properties share: the value's kind picks (Tailwind's rule); a hint (`text-[color:red]`) names it
+  if (hits.size > 1 && [...hits.values()].every((h) => h.literal !== undefined)) {
+    const unfit = [...hits].filter(([, h]) => fits(ix, h.kind, h.literal!) === false);
+    if (unfit.length < hits.size) for (const [k] of unfit) hits.delete(k);
+  }
+  // a name that was there before keeps its meaning (`border-t-strong` is the width, `decoration-2` the colour 2)
+  if ([...hits.values(), ...bares.values(), ...clashes].some((h) => !h.later)) {
+    for (const [k, h] of hits) if (h.later) hits.delete(k);
+    for (const [k, h] of bares) if (h.later) bares.delete(k);
+    clashes.splice(0, clashes.length, ...clashes.filter((c) => !c.later));
+  }
   // a number one property reads and a token another reads is an error naming both (`colors: { 2 }` and `border-2`); a token of the number's own property was read above
   const num = [...bares.values()][0]?.decls[0];
   if (num !== undefined) {
@@ -298,10 +312,7 @@ function readUtility(name: string, ix: ApplyIndex): Read {
   }
   if (hits.size === 0) for (const [k, h] of bares) hits.set(k, h);
   if (hits.size === 0 && outOfRange !== undefined) return outOfRange;
-  if (clashes.length > 0) return { problem: clashes[0]!, fix: "a keyword and a token can't share a utility name" };
-  // arbitrary values on a short two properties share: the value's kind picks (Tailwind's rule); a hint (`text-[color:red]`) names it
-  if (hits.size > 1 && [...hits.values()].every((h) => h.literal !== undefined))
-    for (const [k, h] of hits) if (fits(ix, h.kind, h.literal!) === false) hits.delete(k);
+  if (clashes.length > 0) return { problem: clashes[0]!.problem, fix: "a keyword and a token can't share a utility name" };
   if (hits.size === 1) {
     const h = [...hits.values()][0]!;
     if (h.literal !== undefined && fits(ix, h.kind, h.literal) === false) return { problem: `${q(h.literal)} is not a ${h.kind} value`, fix: `write a ${h.kind} (${name.slice(0, name.indexOf("-["))}-[…])` };
@@ -329,11 +340,14 @@ function readUtility(name: string, ix: ApplyIndex): Read {
   // a number on a short none of whose rows takes one says so, with the tokens the short reads
   const noNumber = s !== undefined && /^-?\d*\.?\d+$/.test(name.slice(s.short.short.length + 1)) && !ix.shorts.some((r) => r.short.short === s.short.short && r.bare);
   const problem = `${q(name)} is not a utility of this theme${noNumber ? `: ${s.short.short} takes no bare number` : ""}`;
-  const near = noNumber ? undefined : nearest(name, ix.known);
+  // a class of the same short, or of none: `order-none` is not a typo of `border-none`
+  const closest = noNumber ? undefined : nearest(name, ix.known);
+  const near = s === undefined || closest?.startsWith(s.short.short) ? closest : undefined;
   if (near !== undefined) return { problem, fix: `did you mean ${q(near)}?` };
   const hint = ix.shorts.find((r) => r.hint && r.short.short === s?.short.short)?.hint;
   if (hint) return { problem, fix: hint };
   const d = s?.short.domains[0];
+  if (s?.bare && d === undefined) return { problem, fix: `${s.short.short} takes ${Object.keys(s.short.keywords ?? {}).join(", ")} or a number` };
   if (s !== undefined && d !== undefined) {
     const list = [...(ix.names.get(d)?.keys() ?? [])];
     return { problem, fix: list.length > 0 ? `${s.short.short} reads ${d}: ${list.slice(0, 10).join(", ")}${list.length > 10 ? ", …" : ""}` : `${s.short.short} reads ${d}, which has no tokens: add one, or write an arbitrary value (${s.short.short}-[…])${s.bare ? `, or ${s.bare === "px" ? "a px number" : "a number"} (${s.short.short}-2)` : ""}` };

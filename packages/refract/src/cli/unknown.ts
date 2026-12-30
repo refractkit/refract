@@ -327,6 +327,15 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     }
     return undefined;
   };
+  /** What a class of a family the theme doesn't list needs: the family. Said of the families no `utilities: true` and no list of 0.2.2 ever printed. */
+  const absent = (value: string, pres: readonly string[]): Need | undefined => {
+    if (!pres.every((p) => single(p) !== undefined)) return undefined;
+    for (const [theme, t] of themes.entries()) {
+      const family = every(theme).get(value)?.family;
+      if ((family === "scroll" || family === "borderColors") && (t.facts.settings === true || (t.facts.settings as Dict)[family] === undefined)) return { theme, family, lists: [] };
+    }
+    return undefined;
+  };
   /** What a class needs whose family doesn't list its prefixes. */
   const unlisted = (value: string, pres: readonly string[]): Need | undefined => {
     const made = byValue.get(value);
@@ -348,7 +357,7 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     const pres = name.split(":");
     const value = pres.pop()!;
     if (stackOf(name) !== undefined || bare.has(name)) return undefined;
-    return bare.has(value) ? unlisted(value, pres) : any(value) ? leftOut(value, pres) : undefined;
+    return bare.has(value) ? unlisted(value, pres) : any(value) ? (leftOut(value, pres) ?? absent(value, pres)) : undefined;
   };
   /** The one fix for what every written name needs of the family: words for the theme's own lists; where a list is the parent's or none is written, the whole value, since a child's list replaces its parent's. */
   const fixOf = (need: Need): string => {
@@ -361,7 +370,7 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     const child = own !== undefined;
     const mine = child ? own : settings;
     const families = (settings === true ? starter : settings) as Dict;
-    const want = structuredClone(familyOf(families[f]));
+    const want: Dict = structuredClone(familyOf(families[f]));
     for (const { path, word, out } of lists) {
       let at = want;
       for (const k of path.slice(0, -1)) at = (at[k] ??= {}) as Dict;
@@ -376,12 +385,13 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     // what the child's `true` turned off, and the parent has as wanted
     const back = (key: string): string => `remove ${key}: true, so the parent theme's holds${end}`;
     if (mine === true) {
-      const all = { ...families, [f]: want };
+      const all = { ...families, [f]: lists.length === 0 ? true : want };
       const value = child ? over(Object.fromEntries(Object.entries(theirs).map(([k, v]) => [k, isDict(v) ? familyOf(v) : v])), all) : all;
       return Object.keys(value).length === 0 ? back("utilities") : `write utilities: ${source(value)} in place of utilities: true${end}`;
     }
     const writes = isDict(mine) ? mine[f] : undefined;
     const has = (path: readonly string[]): boolean => path.reduce<unknown>((o, k) => (isDict(o) ? o[k] : undefined), familyOf(writes)) !== undefined;
+    if (lists.length === 0) return `${isDict(mine) && Object.keys(mine).length > 0 ? `add ${f}: true to utilities` : `write utilities: { ${f}: true }`}${end}`;
     if (writes !== true && (!child || lists.every((x) => has(x.path)))) {
       const listAt = (path: readonly string[]): string => `${at}.${path[1] === "tokens" && isDict(writes) && Array.isArray(writes["include"]) ? "include" : path.join(".")}`;
       return `${lists.map((x) => (x.out ? `remove ${q(x.word)} from ${listAt(x.path)}` : `add ${q(x.word)} to ${listAt(x.path)}`)).join(" and ")}${end}`;

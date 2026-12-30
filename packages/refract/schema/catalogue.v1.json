@@ -12,7 +12,9 @@
     "motion",
     "sizing",
     "layout",
-    "interaction"
+    "interaction",
+    "scroll",
+    "borderColors"
   ],
   "starter": [
     "spacing",
@@ -241,7 +243,7 @@
           "domains": [
             "colors"
           ],
-          "family": null,
+          "family": "borderColors",
           "keywords": {
             "current": "currentColor",
             "inherit": "inherit",
@@ -257,7 +259,7 @@
       "domains": [
         "colors"
       ],
-      "family": null,
+      "family": "borderColors",
       "kind": "color"
     },
     "borderBlockEndColor": {
@@ -270,7 +272,7 @@
           "domains": [
             "colors"
           ],
-          "family": null,
+          "family": "borderColors",
           "keywords": {
             "current": "currentColor",
             "inherit": "inherit",
@@ -286,7 +288,7 @@
       "domains": [
         "colors"
       ],
-      "family": null,
+      "family": "borderColors",
       "kind": "color"
     },
     "borderBlockEndWidth": {
@@ -328,7 +330,7 @@
           "domains": [
             "colors"
           ],
-          "family": null,
+          "family": "borderColors",
           "keywords": {
             "current": "currentColor",
             "inherit": "inherit",
@@ -344,7 +346,7 @@
       "domains": [
         "colors"
       ],
-      "family": null,
+      "family": "borderColors",
       "kind": "color"
     },
     "borderBlockStartWidth": {
@@ -415,7 +417,7 @@
           "domains": [
             "colors"
           ],
-          "family": null,
+          "family": "borderColors",
           "keywords": {
             "current": "currentColor",
             "inherit": "inherit",
@@ -431,7 +433,7 @@
       "domains": [
         "colors"
       ],
-      "family": null,
+      "family": "borderColors",
       "kind": "color"
     },
     "borderBottomLeftRadius": {
@@ -625,7 +627,7 @@
           "domains": [
             "colors"
           ],
-          "family": null,
+          "family": "borderColors",
           "keywords": {
             "current": "currentColor",
             "inherit": "inherit",
@@ -641,7 +643,7 @@
       "domains": [
         "colors"
       ],
-      "family": null,
+      "family": "borderColors",
       "kind": "color"
     },
     "borderInlineEndColor": {
@@ -654,7 +656,7 @@
           "domains": [
             "colors"
           ],
-          "family": null,
+          "family": "borderColors",
           "keywords": {
             "current": "currentColor",
             "inherit": "inherit",
@@ -670,7 +672,7 @@
       "domains": [
         "colors"
       ],
-      "family": null,
+      "family": "borderColors",
       "kind": "color"
     },
     "borderInlineEndWidth": {
@@ -712,7 +714,7 @@
           "domains": [
             "colors"
           ],
-          "family": null,
+          "family": "borderColors",
           "keywords": {
             "current": "currentColor",
             "inherit": "inherit",
@@ -728,7 +730,7 @@
       "domains": [
         "colors"
       ],
-      "family": null,
+      "family": "borderColors",
       "kind": "color"
     },
     "borderInlineStartWidth": {
@@ -799,7 +801,7 @@
           "domains": [
             "colors"
           ],
-          "family": null,
+          "family": "borderColors",
           "keywords": {
             "current": "currentColor",
             "inherit": "inherit",
@@ -815,7 +817,7 @@
       "domains": [
         "colors"
       ],
-      "family": null,
+      "family": "borderColors",
       "kind": "color"
     },
     "borderLeftWidth": {
@@ -884,7 +886,7 @@
           "domains": [
             "colors"
           ],
-          "family": null,
+          "family": "borderColors",
           "keywords": {
             "current": "currentColor",
             "inherit": "inherit",
@@ -900,7 +902,7 @@
       "domains": [
         "colors"
       ],
-      "family": null,
+      "family": "borderColors",
       "kind": "color"
     },
     "borderRightWidth": {
@@ -1040,7 +1042,7 @@
           "domains": [
             "colors"
           ],
-          "family": null,
+          "family": "borderColors",
           "keywords": {
             "current": "currentColor",
             "inherit": "inherit",
@@ -1056,7 +1058,7 @@
       "domains": [
         "colors"
       ],
-      "family": null,
+      "family": "borderColors",
       "kind": "color"
     },
     "borderTopLeftRadius": {
@@ -2027,7 +2029,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "spacing",
           "keywords": {
             "auto": "auto"
           }
@@ -2039,7 +2041,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "spacing",
       "kind": "length",
       "negative": true
     },
@@ -2053,7 +2055,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "spacing",
           "keywords": {
             "auto": "auto"
           }
@@ -2065,7 +2067,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "spacing",
       "kind": "length",
       "negative": true
     },
@@ -2845,7 +2847,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "spacing",
           "keywords": {}
         }
       ],
@@ -2853,7 +2855,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "spacing",
       "kind": "length"
     },
     "paddingBlockStart": {
@@ -2866,7 +2868,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "spacing",
           "keywords": {}
         }
       ],
@@ -2874,7 +2876,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "spacing",
       "kind": "length"
     },
     "paddingBottom": {
@@ -3117,7 +3119,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3125,7 +3127,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length",
       "negative": true
     },
@@ -3139,7 +3141,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3147,7 +3149,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length",
       "negative": true
     },
@@ -3161,7 +3163,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3169,7 +3171,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length",
       "negative": true
     },
@@ -3183,7 +3185,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3191,7 +3193,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length",
       "negative": true
     },
@@ -3205,7 +3207,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3213,7 +3215,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length",
       "negative": true
     },
@@ -3227,7 +3229,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3235,7 +3237,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length",
       "negative": true
     },
@@ -3249,7 +3251,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3257,7 +3259,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length",
       "negative": true
     },
@@ -3271,7 +3273,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3279,7 +3281,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length",
       "negative": true
     },
@@ -3293,7 +3295,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3301,7 +3303,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length",
       "negative": true
     },
@@ -3315,7 +3317,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3323,7 +3325,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length",
       "negative": true
     },
@@ -3337,7 +3339,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3345,7 +3347,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length",
       "negative": true
     },
@@ -3359,7 +3361,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3367,7 +3369,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length"
     },
     "scrollPaddingBlock": {
@@ -3380,7 +3382,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3388,7 +3390,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length"
     },
     "scrollPaddingBlockEnd": {
@@ -3401,7 +3403,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3409,7 +3411,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length"
     },
     "scrollPaddingBlockStart": {
@@ -3422,7 +3424,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3430,7 +3432,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length"
     },
     "scrollPaddingBottom": {
@@ -3443,7 +3445,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3451,7 +3453,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length"
     },
     "scrollPaddingInline": {
@@ -3464,7 +3466,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3472,7 +3474,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length"
     },
     "scrollPaddingInlineEnd": {
@@ -3485,7 +3487,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3493,7 +3495,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length"
     },
     "scrollPaddingInlineStart": {
@@ -3506,7 +3508,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3514,7 +3516,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length"
     },
     "scrollPaddingLeft": {
@@ -3527,7 +3529,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3535,7 +3537,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length"
     },
     "scrollPaddingRight": {
@@ -3548,7 +3550,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3556,7 +3558,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length"
     },
     "scrollPaddingTop": {
@@ -3569,7 +3571,7 @@
           "domains": [
             "layout.spacing"
           ],
-          "family": null,
+          "family": "scroll",
           "keywords": {}
         }
       ],
@@ -3577,7 +3579,7 @@
       "domains": [
         "layout.spacing"
       ],
-      "family": null,
+      "family": "scroll",
       "kind": "length"
     },
     "stroke": {

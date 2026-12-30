@@ -63,7 +63,7 @@ export default {
 - [`states native`](#values-states-native): `"outside"`. Key: `states.<name>.native` and 1 more.
 - [`globals.reset`](#values-globals-reset): `"reset"`, `"normalize"`, `"preflight"`. Key: `globals.reset`.
 - [`globals.reducedMotion`](#values-globals-reducedMotion): `"scoped"`. Key: `globals.reducedMotion`.
-- [`utilities env`](#values-utilities-spacing-env): `"reduced-motion"`, `"forced-colors"`, `"more-contrast"`, `"print"`, `"rtl"`, `"ltr"`. Key: `utilities.spacing.env` and 11 more.
+- [`utilities env`](#values-utilities-spacing-env): `"reduced-motion"`, `"forced-colors"`, `"more-contrast"`, `"print"`, `"rtl"`, `"ltr"`. Key: `utilities.spacing.env` and 13 more.
 - [`brands route`](#values-brands-route): `"island"`. Key: `brands.<name>.route`.
 - [`env (when.if.env)`](#values-colors-mixins-when-if-env): `"reduced-motion"`, `"motion-safe"`, `"forced-colors"`, `"more-contrast"`, `"print"`. Key: `colors.mixins.<name>.when.if.env` and 1 more.
 - [`env.dir (when.if.env.dir)`](#values-colors-mixins-when-if-env-dir): `"rtl"`, `"ltr"`. Key: `colors.mixins.<name>.when.if.env.dir` and 1 more.
@@ -691,11 +691,11 @@ Keys: `globals.reducedMotion`.
 
 Taught on [Utilities](../theme/utilities.md).
 
-<a id="values-utilities-spacing-env"></a><a id="values-utilities-colors-env"></a><a id="values-utilities-typography-env"></a><a id="values-utilities-borders-env"></a><a id="values-utilities-sizing-env"></a><a id="values-utilities-layout-env"></a><a id="values-utilities-radii-env"></a><a id="values-utilities-shadows-env"></a><a id="values-utilities-filters-env"></a><a id="values-utilities-opacity-env"></a><a id="values-utilities-motion-env"></a><a id="values-utilities-interaction-env"></a>
+<a id="values-utilities-spacing-env"></a><a id="values-utilities-colors-env"></a><a id="values-utilities-typography-env"></a><a id="values-utilities-borders-env"></a><a id="values-utilities-sizing-env"></a><a id="values-utilities-layout-env"></a><a id="values-utilities-radii-env"></a><a id="values-utilities-shadows-env"></a><a id="values-utilities-filters-env"></a><a id="values-utilities-opacity-env"></a><a id="values-utilities-motion-env"></a><a id="values-utilities-interaction-env"></a><a id="values-utilities-scroll-env"></a><a id="values-utilities-borderColors-env"></a>
 
 ### `utilities env`
 
-Keys: `utilities.spacing.env`, `utilities.colors.env`, `utilities.typography.env`, `utilities.borders.env`, `utilities.sizing.env`, `utilities.layout.env`, `utilities.radii.env`, `utilities.shadows.env`, `utilities.filters.env`, `utilities.opacity.env`, `utilities.motion.env`, `utilities.interaction.env`.
+Keys: `utilities.spacing.env`, `utilities.colors.env`, `utilities.typography.env`, `utilities.borders.env`, `utilities.sizing.env`, `utilities.layout.env`, `utilities.radii.env`, `utilities.shadows.env`, `utilities.filters.env`, `utilities.opacity.env`, `utilities.motion.env`, `utilities.interaction.env`, `utilities.scroll.env`, `utilities.borderColors.env`.
 
 | Value | What it does |
 | --- | --- |
@@ -1047,6 +1047,8 @@ A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spaci
 | `pl-…` | `paddingLeft` | `layout.spacing` |  |
 | `ps-…` | `paddingInlineStart` | `layout.spacing` |  |
 | `pe-…` | `paddingInlineEnd` | `layout.spacing` |  |
+| `pbs-…` | `paddingBlockStart` | `layout.spacing` |  |
+| `pbe-…` | `paddingBlockEnd` | `layout.spacing` |  |
 | `gap-…` | `gap` | `layout.spacing` |  |
 | `gap-x-…` | `columnGap` | `layout.spacing` |  |
 | `gap-y-…` | `rowGap` | `layout.spacing` |  |
@@ -1059,8 +1061,6 @@ A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spaci
 | `ml-…` | `marginLeft` | `layout.spacing` | a leading `-`, `auto` |
 | `ms-…` | `marginInlineStart` | `layout.spacing` | a leading `-`, `auto` |
 | `me-…` | `marginInlineEnd` | `layout.spacing` | a leading `-`, `auto` |
-| `pbs-…` | `paddingBlockStart` | `layout.spacing` |  |
-| `pbe-…` | `paddingBlockEnd` | `layout.spacing` |  |
 | `mbs-…` | `marginBlockStart` | `layout.spacing` | a leading `-`, `auto` |
 | `mbe-…` | `marginBlockEnd` | `layout.spacing` | a leading `-`, `auto` |
 | `inset-…` | `inset` | `layout.spacing` | a leading `-`, `auto` |

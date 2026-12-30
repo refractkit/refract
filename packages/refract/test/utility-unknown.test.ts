@@ -127,6 +127,12 @@ describe("each fix, followed", () => {
     await followed("x-hover:p-lg", `write utilities.spacing as { states: ["hover"] } in place of true`, themed({ spacing: true, colors: true }));
     await followed("x-md:hover:bg-ink", `write utilities.colors as { at: ["md"], states: ["hover"] } in place of true`, themed({ colors: true }));
   });
+  it("a class of scroll or borderColors, which no theme lists by itself", async () => {
+    expect(await fixes(`<p className="x-scroll-mt-md x-border-t-ink" />`, { theme: themed({ spacing: true, borders: true }) })).toEqual(["x-border-t-ink = add borderColors: true to utilities", "x-scroll-mt-md = add scroll: true to utilities"]);
+    expect(await fixes(`<p className="x-scroll-mt-md" />`, { theme: themed(true) })).toEqual([`x-scroll-mt-md = write utilities: { spacing: true, colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] }, scroll: true } in place of utilities: true`]);
+    // listed, the class is made
+    expect(await fixes(`<p className="x-scroll-mt-md x-border-t-ink" />`, { theme: themed({ scroll: true, borderColors: true }) })).toEqual([]);
+  });
   it("in a child theme: the family alone, with the parent's list whole", async () => {
     const over = async (name: string, utilities: unknown, own: R = {}): Promise<string[]> =>
       (await reported({ "src/A.tsx": `<p className="${name}" />`, "parent.json": JSON.stringify(themed(utilities)) }, { theme: { format: 2, extends: "./parent.json", ...own } })).flatMap((m) => m.names!.map((x) => `${x.name} = ${x.fix}`));

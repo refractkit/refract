@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 313 codes: 236 of the core and 77 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 314 codes: 237 of the core and 77 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -44,7 +44,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | --- | --- | --- |
 | [shape](#shape-the-form-of-a-key-or-a-value) | The form of a key or a value | 18 |
 | [ref](#ref-references-between-tokens) | References between tokens | 13 |
-| [name](#name-names) | Names | 9 |
+| [name](#name-names) | Names | 10 |
 | [condition](#condition-conditions) | Conditions | 10 |
 | [cascade](#cascade-which-rule-wins) | Which rule wins | 13 |
 | [value](#value-values-and-functions) | Values and functions | 32 |
@@ -109,6 +109,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | <a id="name.invalid"></a>`name.invalid` | error | a name has a dot or looks like a width, or prints as something a page would read as another thing | write a name of letters, digits, `-` and `_` | [anatomy](../theme/anatomy.md#names) |
 | <a id="name.clash"></a>`name.clash` | error | two names print the same CSS name (`brandHover` and `brand.hover`; two breakpoints with one width) | rename one of them | [anatomy](../theme/anatomy.md#names) |
 | <a id="name.class-twice"></a>`name.class-twice` | warning | a part prints the class of another component's part, of a component (`card` with the part `title`, and `card-title`) or of a structure | rename one of the two | [anatomy](../theme/anatomy.md#names) |
+| <a id="name.class-not-made"></a>`name.class-not-made` | warning | a utility family would make a class with a name that was there before it (a token, a keyword, a component's class): the older meaning keeps the name and the other class is not made | keep it, or rename one of the two to have both | [utilities](../theme/utilities.md) |
 | <a id="name.hash-collision"></a>`name.hash-collision` | error | two selectors of `globals.elements` hash to the same 12 characters | change one selector by a harmless difference | [globals](../theme/globals.md) |
 | <a id="name.hash-lengthened"></a>`name.hash-lengthened` | note | a global element's mode variable takes a longer hash because another selector's hash starts the same | nothing: it is a note | [globals](../theme/globals.md) |
 | <a id="name.kebab-property"></a>`name.kebab-property` | error +fix | a `css` key is written in kebab-case (`padding-top`) | write it in camelCase (`paddingTop`); `--fix` renames it | [components](../theme/components.md#write-the-value-of-a-declaration) |

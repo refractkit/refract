@@ -82,13 +82,20 @@ const atKeyIf = (k: string): Dict => {
   const max = maxKeyBound(k);
   return m ? { container: { [m[1]!]: m[2]! } } : max !== undefined ? { at: { max } } : { at: k };
 };
-/** A shorthand before its longhands, else as written (`px-lg p-md` prints padding, then padding-inline): each goes in before the first one it covers. */
-function shorthandsFirst(ds: readonly ApplyDeclaration[]): ApplyDeclaration[] {
+/** The longhands one utility sets (`rounded-s`: two corners). */
+const breadthOf = (ds: readonly ApplyDeclaration[]): ReadonlySet<string> => new Set(ds.flatMap((d) => [...longhandsOf(d.property)]));
+/** Whether every longhand of `a` is one of `b`'s, and `b` has more. */
+const inside = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size < b.size && [...a].every((x) => b.has(x));
+/**
+ * The wider utility before the narrower, else as written (`px-lg p-md` prints padding, then padding-inline; `rounded-tl-md rounded-s-lg` the side, then the corner): each goes in
+ * before the first one it covers. `breadth`: the longhands of the utility that wrote a declaration.
+ */
+function shorthandsFirst(ds: readonly ApplyDeclaration[], breadth: (d: ApplyDeclaration) => number): ApplyDeclaration[] {
   const out: ApplyDeclaration[] = [];
   for (const d of ds) {
     // `d` covers `o` when they meet and `d` sets more longhands (padding over padding-inline, whose sides are logical)
-    const n = longhandsOf(d.property).size;
-    const i = out.findIndex((o) => o.property !== d.property && overlaps(d.property, o.property) && n > longhandsOf(o.property).size);
+    const n = breadth(d);
+    const i = out.findIndex((o) => o.property !== d.property && overlaps(d.property, o.property) && n > breadth(o));
     if (i < 0) out.push(d);
     else out.splice(i, 0, d);
   }
@@ -165,19 +172,30 @@ export function expandApply(raw: Dict, ix: ApplyIndex): Expanded {
     const parsed = parseApply(text, ix);
     for (const p of parsed.problems) messages.push(msg("value.unknown-utility", applyPath, `${p.text}: ${p.problem}`, p.fix));
     // per block: apply's own declarations (to put before css) and which utility set each property
-    const own = new Map<Dict, { decls: ApplyDeclaration[]; by: Map<string, string> }>();
+    type Slot = { decls: ApplyDeclaration[]; by: Map<string, { text: string; sets: ReadonlySet<string> }> };
+    const own = new Map<Dict, Slot>();
     for (const u of parsed.utilities) {
       const cond = minus(u.condition, holderIf);
       const origin = { path: applyPath, utility: u.text };
       const [block, blockAt] = blockFor(h, at, cond, component, origin);
-      const slot = own.get(block) ?? { decls: [], by: new Map<string, string>() };
+      const slot: Slot = own.get(block) ?? { decls: [], by: new Map() };
       own.set(block, slot);
       const css = isPlain(block["css"]) ? (block["css"] as Dict) : {};
       const under = Object.keys(cond).length > 0 ? " under one condition" : "";
+      const sets = breadthOf(u.declarations);
       for (const d of u.declarations) {
         const prior = slot.by.get(d.property);
         if (prior !== undefined) {
-          messages.push(msg("condition.duplicate", applyPath, `${u.text} and ${prior} both set ${d.property}${under}`, "keep one of them"));
+          // a corner inside a side (`rounded-ss-lg` beside `rounded-s-md`): the corner wins, in either order, as `pl` over `px`
+          const corner = d.property.endsWith("Radius");
+          if (corner && inside(prior.sets, sets)) continue;
+          if (!(corner && inside(sets, prior.sets))) {
+            messages.push(msg("condition.duplicate", applyPath, `${u.text} and ${prior.text} both set ${d.property}${under}`, "keep one of them"));
+            continue;
+          }
+          slot.decls[slot.decls.findIndex((x) => x.property === d.property)] = d;
+          slot.by.set(d.property, { text: u.text, sets });
+          origins.set(formatPath([...blockAt, "css", d.property]), origin);
           continue;
         }
         if (css[d.property] !== undefined) {
@@ -185,14 +203,15 @@ export function expandApply(raw: Dict, ix: ApplyIndex): Expanded {
           continue;
         }
         slot.decls.push(d);
-        slot.by.set(d.property, u.text);
+        slot.by.set(d.property, { text: u.text, sets });
         origins.set(formatPath([...blockAt, "css", d.property]), origin);
       }
     }
     for (const [block, slot] of own) {
       if (slot.decls.length === 0) continue;
       const css = isPlain(block["css"]) ? (block["css"] as Dict) : {};
-      block["css"] = { ...Object.fromEntries(shorthandsFirst(slot.decls).map((d) => [d.property, typeof d.value === "string" ? d.value : { ...d.value }])), ...css };
+      const breadth = (d: ApplyDeclaration): number => slot.by.get(d.property)!.sets.size;
+      block["css"] = { ...Object.fromEntries(shorthandsFirst(slot.decls, breadth).map((d) => [d.property, typeof d.value === "string" ? d.value : { ...d.value }])), ...css };
     }
   };
 

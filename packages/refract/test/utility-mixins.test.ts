@@ -287,6 +287,12 @@ describe("a JSON theme", () => {
 
 describe("check --list=utilities", () => {
   const cli = (dir: string, ...args: string[]): string => execFileSync("node", [join(PKG, "dist", "cli", "bin.cjs"), "check", ...args], { cwd: dir, encoding: "utf8" });
+  it("block starts and ends, and scroll words, have lines of their own, as a side has", () => {
+    const dir = project("", { ...THEME, layout: { spacing: { md: 8 } }, borders: { width: { thin: 1 } }, utilities: { borders: true, layout: true, scroll: true } });
+    const text = cli(dir, "--list=utilities");
+    for (const head of ["border-bs-", "border-be-", "inset-bs-", "inset-be-", "scroll-mt-", "scroll-mbs-", "scroll-p-"]) expect(text, head).toContain(`\n    ${head}  `);
+    expect(text).not.toMatch(/ (be|bs|mt)-(thin|md)/);
+  });
   it("a mixins line, a line a domain; with a filter, every declaration under its condition", () => {
     const dir = project(`<p className="x-colors-control" />`, themed(["colors.mixins", "components.mixins"].flatMap((d) => (d === "colors.mixins" ? [`${d}.control`, `${d}.tone`] : [`${d}.control-box`])), {}, { spacing: true }));
     const text = cli(dir, "--list=utilities");

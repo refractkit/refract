@@ -33,6 +33,7 @@ export const CODES = {
   "name.invalid": code("error", "name", "invalid"),
   "name.clash": code("error", "name", "clash"),
   "name.class-twice": code("warning", "name", "class-twice"),
+  "name.class-not-made": code("warning", "name", "class-not-made"),
   "name.hash-collision": code("error", "name", "hash-collision"),
   "name.hash-lengthened": code("note", "name", "hash-lengthened"),
   "build.scoped-root": code("note", "build", "scoped-root"),

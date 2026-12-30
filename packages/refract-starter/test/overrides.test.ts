@@ -9,7 +9,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import starter from "../src/index.ts";
 
 const states = ["hover", "focusVisible"];
-const EVERY = { spacing: true, sizing: true, layout: true, colors: { states }, typography: true, radii: true, borders: true, shadows: true, filters: true, opacity: true, motion: true, interaction: true };
+const EVERY = { spacing: true, sizing: true, layout: true, colors: { states }, typography: true, radii: true, borders: true, shadows: true, filters: true, opacity: true, motion: true, interaction: true, scroll: true, borderColors: true };
 type Family = { values: { properties: string[]; values: string[]; conditions: string[] }[] };
 type Helper = (props: object, overrides: object) => { className: string };
 
@@ -17,7 +17,7 @@ const dir = mkdtempSync(join(tmpdir(), "refract-starter-overrides-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("the starter's utility classes as overrides", () => {
-  it.each([["utilities: true", true, 843], ["every family", EVERY, 2681]])("%s: each class is reached, or sets two properties at once", async (label, utilities, count) => {
+  it.each([["utilities: true", true, 893], ["every family", EVERY, 3688]])("%s: each class is reached, or sets two properties at once", async (label, utilities, count) => {
     const r = await build({ ...starter, utilities, components: { button: { css: { padding: 8 } } } } as never, { prefix: "df", adapters: [{ use: "css" }] } as never, { adapters: { css } } as never);
     const out = join(dir, String(count));
     for (const [path, text] of Object.entries(r.outputs["css"] as Record<string, string>)) {
@@ -27,7 +27,7 @@ describe("the starter's utility classes as overrides", () => {
     // the helper's types take the side and corner properties of a listed family, and no property of a family the theme does not list
     const types = (r.outputs["css"] as Record<string, string>)["components/button.d.ts"]! + Object.entries(r.outputs["css"] as Record<string, string>).filter(([p]) => p.startsWith("utilities/") && p.endsWith(".d.ts")).map(([, t]) => t).join("");
     for (const p of ["borderStartStartRadius", "borderInlineStartWidth"]) expect(types.includes(p), `${label}: ${p}`).toBe(utilities !== true);
-    expect(types).not.toContain("scrollMarginTop");
+    for (const p of ["scrollMarginTop", "borderTopColor"]) expect(types.includes(p), `${label}: ${p}`).toBe(utilities !== true);
     const warn = vi.spyOn(console, "warn");
     const button = ((await import(pathToFileURL(join(out, "components", "button.js")).href)) as { default: Helper }).default;
     const reached = new Set<string>();

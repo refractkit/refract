@@ -1014,9 +1014,10 @@ const rulesStage: StageFn = (s) => {
     // a brand changes values and may add a font family (nothing else), so its tokens are read too
     const values = tokenValues(s.tokens ?? []);
     const at = (family: string): string => (u === true ? "utilities" : `utilities.${family}`);
-    named = utilityNames(u, catalogue, [...new Set([...(s.tokens ?? []), ...s.brands.flatMap((x) => x.tokens ?? [])].map((x) => x.path))], { prefix: s.config?.prefix ?? "", values, keep: printable.keep });
+    named = utilityNames(u, catalogue, [...new Set([...(s.tokens ?? []), ...s.brands.flatMap((x) => x.tokens ?? [])].map((x) => x.path))], { prefix: s.config?.prefix ?? "", values, keep: printable.keep, taken: new Map(classesOf(t)) });
     for (const [family, problem] of printable.left()) found.push(msg("value.utility-unprintable", at(family), problem, `change the token so that property prints it, or name the properties you want in utilities.${family}.include.properties`));
     for (const c of named.clashes) found.push(msg("name.clash", at(c.second.family), c.problem, c.fix));
+    for (const c of named.notMade) found.push(msg("name.class-not-made", at(c.family), c.problem, c.fix));
     // a component's or a part's class too: both rules would be on one element. `exclude` takes a token's children out with it, so for a token that has some only a rename helps
     const made = new Map(named.names.map((e) => [e.value, e]));
     for (const [cls, path] of classesOf(t)) {

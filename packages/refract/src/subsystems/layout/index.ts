@@ -14,7 +14,7 @@ const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true
 
 const SP = { kind: "length", domains: ["layout.spacing"] } as const;
 const AUTO = kw("auto");
-// block starts and ends, and scroll margins and paddings, are in no family: `utilities: { spacing: true }` prints what it did without them
+// scroll margins and paddings have a family of their own: `utilities: { spacing: true }` prints none
 const scroll = (word: string, k: string): string => ["", "Inline:x", "Block:y", "Top:t", "Right:r", "Bottom:b", "Left:l", "InlineStart:s", "InlineEnd:e", "BlockStart:bs", "BlockEnd:be"]
   .map((x) => x.split(":")).map(([side, c = ""]) => `scroll${word}${side}:scroll-${k}${c}`).join(" ");
 /** `flex-basis` and `width` write the same fractions. */
@@ -28,13 +28,11 @@ const sized = (screen: string, short: string, last = "auto", extra = "") => ({
 export const layout = defineSubsystem({
   key: "layout",
   catalogue: {
-    ...rows("padding:p paddingInline:px paddingBlock:py paddingTop:pt paddingRight:pr paddingBottom:pb paddingLeft:pl paddingInlineStart:ps paddingInlineEnd:pe gap:gap columnGap:gap-x rowGap:gap-y", { ...SP, family: "spacing" }),
-    ...rows("margin:m marginInline:mx marginBlock:my marginTop:mt marginRight:mr marginBottom:mb marginLeft:ml marginInlineStart:ms marginInlineEnd:me", { ...SP, family: "spacing", keywords: AUTO, negative: true }),
-    ...rows("paddingBlockStart:pbs paddingBlockEnd:pbe", SP),
-    ...rows("marginBlockStart:mbs marginBlockEnd:mbe", { ...SP, keywords: AUTO, negative: true }),
+    ...rows("padding:p paddingInline:px paddingBlock:py paddingTop:pt paddingRight:pr paddingBottom:pb paddingLeft:pl paddingInlineStart:ps paddingInlineEnd:pe paddingBlockStart:pbs paddingBlockEnd:pbe gap:gap columnGap:gap-x rowGap:gap-y", { ...SP, family: "spacing" }),
+    ...rows("margin:m marginInline:mx marginBlock:my marginTop:mt marginRight:mr marginBottom:mb marginLeft:ml marginInlineStart:ms marginInlineEnd:me marginBlockStart:mbs marginBlockEnd:mbe", { ...SP, family: "spacing", keywords: AUTO, negative: true }),
     ...rows("inset:inset insetInline:inset-x insetBlock:inset-y top:top right:right bottom:bottom left:left insetInlineStart:start insetInlineEnd:end insetBlockStart:inset-bs insetBlockEnd:inset-be", { ...SP, family: "layout", keywords: AUTO, negative: true }),
-    ...rows(scroll("Margin", "m"), { ...SP, negative: true }),
-    ...rows(scroll("Padding", "p"), SP),
+    ...rows(scroll("Margin", "m"), { ...SP, family: "scroll", negative: true }),
+    ...rows(scroll("Padding", "p"), { ...SP, family: "scroll" }),
     // `size` sets both axes: listed on the first property (F5)
     width: { ...sized("100vw", "w", "auto", FRACTIONS), shorts: ["w", { short: "size", properties: ["width", "height"], keywords: kw(`${BOX} auto`) }] },
     height: sized("100vh", "h"),

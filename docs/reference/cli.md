@@ -136,7 +136,7 @@ prints the changed files per output with the build summary.
 <a id="rule-build-summary"></a>
 The summary has a line for each fact the build found: a padded mode, a live tree, a brand, an island, the derivations
 module and its size; then the CSS size per instance, with a second line when it prints
-[utility classes](../theme/utilities.md#the-utilities-key) (their count and bytes, and the family with the most bytes with how many of its classes carry a prefix, as in `css utilities: 843 classes, 71.4 kB, 5.7 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)`, printed under the `css:` line), the browser floor, the token types file, the `wrote` line, a
+[utility classes](../theme/utilities.md#the-utilities-key) (their count and bytes, and the family with the most bytes with how many of its classes carry a prefix, as in `css utilities: 893 classes, 74.9 kB, 6.0 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)`, printed under the `css:` line), the browser floor, the token types file, the `wrote` line, a
 pointer to the variable names, and the counts. This is the line form, what a pipe or a CI log gets; a terminal gets
 [the form below](#rule-output-forms), with the same facts.
 
@@ -161,7 +161,7 @@ and stderr both) they print a header, one row per output, the messages as blocks
 (a pipe, a file, a CI log) they print the line form above, byte for byte what earlier runs printed. `--json` is never
 affected. `FORCE_COLOR` set to anything but `0` or `false` asks for the terminal form without a terminal.
 A CSS output that prints utility classes has a `Utilities` row under its `CSS` row, such as
-`Utilities    843 classes, 71.4 kB, 5.7 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)`.
+`Utilities    893 classes, 74.9 kB, 6.0 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)`.
 
 ```txt
 refract 0.2.0 build  theme.ts → ./refract  (no config file: defaults)

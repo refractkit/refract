@@ -54,7 +54,7 @@ describe("the starter theme", () => {
       return new Set((r.model?.rules ?? []).flatMap((x) => (x.owner.kind === "utility" ? [x.owner.name!] : [])));
     };
     const all = await classes(undefined);
-    expect(all.size).toBe(843);
+    expect(all.size).toBe(893);
     expect(await classes(null)).toEqual(new Set());
     expect(await classes({ keep: ["p-lg"] })).toEqual(all);
     const more = await classes({ radii: true, mixins: ["borders.mixins.hairline"] });

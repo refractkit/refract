@@ -939,6 +939,70 @@
     margin-bottom: calc(-1 * var(--st-spacing-xs));
   }
 
+  .st--mbe-2xl {
+    margin-block-end: calc(-1 * var(--st-spacing-2xl));
+  }
+
+  .st--mbe-3xl {
+    margin-block-end: calc(-1 * var(--st-spacing-3xl));
+  }
+
+  .st--mbe-4xl {
+    margin-block-end: calc(-1 * var(--st-spacing-4xl));
+  }
+
+  .st--mbe-lg {
+    margin-block-end: calc(-1 * var(--st-spacing-lg));
+  }
+
+  .st--mbe-md {
+    margin-block-end: calc(-1 * var(--st-spacing-md));
+  }
+
+  .st--mbe-sm {
+    margin-block-end: calc(-1 * var(--st-spacing-sm));
+  }
+
+  .st--mbe-xl {
+    margin-block-end: calc(-1 * var(--st-spacing-xl));
+  }
+
+  .st--mbe-xs {
+    margin-block-end: calc(-1 * var(--st-spacing-xs));
+  }
+
+  .st--mbs-2xl {
+    margin-block-start: calc(-1 * var(--st-spacing-2xl));
+  }
+
+  .st--mbs-3xl {
+    margin-block-start: calc(-1 * var(--st-spacing-3xl));
+  }
+
+  .st--mbs-4xl {
+    margin-block-start: calc(-1 * var(--st-spacing-4xl));
+  }
+
+  .st--mbs-lg {
+    margin-block-start: calc(-1 * var(--st-spacing-lg));
+  }
+
+  .st--mbs-md {
+    margin-block-start: calc(-1 * var(--st-spacing-md));
+  }
+
+  .st--mbs-sm {
+    margin-block-start: calc(-1 * var(--st-spacing-sm));
+  }
+
+  .st--mbs-xl {
+    margin-block-start: calc(-1 * var(--st-spacing-xl));
+  }
+
+  .st--mbs-xs {
+    margin-block-start: calc(-1 * var(--st-spacing-xs));
+  }
+
   .st--me-2xl {
     margin-inline-end: calc(-1 * var(--st-spacing-2xl));
   }
@@ -1463,6 +1527,78 @@
     margin-bottom: var(--st-spacing-xs);
   }
 
+  .st-mbe-2xl {
+    margin-block-end: var(--st-spacing-2xl);
+  }
+
+  .st-mbe-3xl {
+    margin-block-end: var(--st-spacing-3xl);
+  }
+
+  .st-mbe-4xl {
+    margin-block-end: var(--st-spacing-4xl);
+  }
+
+  .st-mbe-auto {
+    margin-block-end: auto;
+  }
+
+  .st-mbe-lg {
+    margin-block-end: var(--st-spacing-lg);
+  }
+
+  .st-mbe-md {
+    margin-block-end: var(--st-spacing-md);
+  }
+
+  .st-mbe-sm {
+    margin-block-end: var(--st-spacing-sm);
+  }
+
+  .st-mbe-xl {
+    margin-block-end: var(--st-spacing-xl);
+  }
+
+  .st-mbe-xs {
+    margin-block-end: var(--st-spacing-xs);
+  }
+
+  .st-mbs-2xl {
+    margin-block-start: var(--st-spacing-2xl);
+  }
+
+  .st-mbs-3xl {
+    margin-block-start: var(--st-spacing-3xl);
+  }
+
+  .st-mbs-4xl {
+    margin-block-start: var(--st-spacing-4xl);
+  }
+
+  .st-mbs-auto {
+    margin-block-start: auto;
+  }
+
+  .st-mbs-lg {
+    margin-block-start: var(--st-spacing-lg);
+  }
+
+  .st-mbs-md {
+    margin-block-start: var(--st-spacing-md);
+  }
+
+  .st-mbs-sm {
+    margin-block-start: var(--st-spacing-sm);
+  }
+
+  .st-mbs-xl {
+    margin-block-start: var(--st-spacing-xl);
+  }
+
+  .st-mbs-xs {
+    margin-block-start: var(--st-spacing-xs);
+  }
+
   .st-me-2xl {
     margin-inline-end: var(--st-spacing-2xl);
   }
@@ -1673,6 +1809,70 @@
 
   .st-pb-xs {
     padding-bottom: var(--st-spacing-xs);
+  }
+
+  .st-pbe-2xl {
+    padding-block-end: var(--st-spacing-2xl);
+  }
+
+  .st-pbe-3xl {
+    padding-block-end: var(--st-spacing-3xl);
+  }
+
+  .st-pbe-4xl {
+    padding-block-end: var(--st-spacing-4xl);
+  }
+
+  .st-pbe-lg {
+    padding-block-end: var(--st-spacing-lg);
+  }
+
+  .st-pbe-md {
+    padding-block-end: var(--st-spacing-md);
+  }
+
+  .st-pbe-sm {
+    padding-block-end: var(--st-spacing-sm);
+  }
+
+  .st-pbe-xl {
+    padding-block-end: var(--st-spacing-xl);
+  }
+
+  .st-pbe-xs {
+    padding-block-end: var(--st-spacing-xs);
+  }
+
+  .st-pbs-2xl {
+    padding-block-start: var(--st-spacing-2xl);
+  }
+
+  .st-pbs-3xl {
+    padding-block-start: var(--st-spacing-3xl);
+  }
+
+  .st-pbs-4xl {
+    padding-block-start: var(--st-spacing-4xl);
+  }
+
+  .st-pbs-lg {
+    padding-block-start: var(--st-spacing-lg);
+  }
+
+  .st-pbs-md {
+    padding-block-start: var(--st-spacing-md);
+  }
+
+  .st-pbs-sm {
+    padding-block-start: var(--st-spacing-sm);
+  }
+
+  .st-pbs-xl {
+    padding-block-start: var(--st-spacing-xl);
+  }
+
+  .st-pbs-xs {
+    padding-block-start: var(--st-spacing-xs);
   }
 
   .st-pe-2xl {

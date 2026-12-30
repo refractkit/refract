@@ -311,8 +311,8 @@ describe("adding a token renames nothing (ADR 0007 decision 4)", () => {
 
 describe("the worked example's tokens, every family listed: names, no error", () => {
   it.each([
-    ["the worked example", golden("theme", "theme.ts"), 1931, ["df-p-md", "df-flex", "df-rounded-full", "df-w-full"]],
-    ["the extras shapes (brands, utilities)", golden("extras", "theme", "shapes.ts"), 289, ["df-flex", "df-w-full"]],
+    ["the worked example", golden("theme", "theme.ts"), 3236, ["df-p-md", "df-flex", "df-rounded-full", "df-w-full"]],
+    ["the extras shapes (brands, utilities)", golden("extras", "theme", "shapes.ts"), 341, ["df-flex", "df-w-full"]],
   ])("%s", async (_, file, COUNT, samples) => {
     const theme = (await import(pathToFileURL(file).href)).default as Record<string, unknown>;
     const r = await build({ ...theme, utilities: Object.fromEntries(FAMILIES.map((f) => [f, true])) }, { prefix: "df" });

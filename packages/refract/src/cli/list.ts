@@ -393,7 +393,8 @@ function conditionWords(c: Model["rules"][number]["condition"]): string {
 /** What a class starts with (`p-`, `bg-`, `-mt-`) and the value after it, by what it sets; a keyword class with no short is its own value. */
 function headOf(name: string, property: string): [head: string, value: string] {
   const dash = name.startsWith("-") ? 1 : 0;
-  const short = /^[a-z]+(?:-[xy]|-[trblse])?-/.exec(name.slice(dash));
+  // a side or a block start or end is part of the head (`border-bs-`), and so is what `scroll-` sets (`scroll-mt-`)
+  const short = /^(?:scroll-[mp](?:b[se]|[trblsexy])?|[a-z]+(?:-(?:b[se]|[trblsexy]))?)-/.exec(name.slice(dash));
   return short === null ? [kebabCase(property), name] : [name.slice(0, dash + short[0].length), name.slice(dash + short[0].length)];
 }
 

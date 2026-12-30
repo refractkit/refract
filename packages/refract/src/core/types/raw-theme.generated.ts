@@ -7436,6 +7436,8 @@ export type Utilities = true | {
   sizing?: true | null | UtilityFamily;
   layout?: true | null | UtilityFamily;
   interaction?: true | null | UtilityFamily;
+  scroll?: true | null | UtilityFamily;
+  borderColors?: true | null | UtilityFamily;
   mixins?: readonly string[];
   keep?: readonly string[];
   $description?: string;
@@ -9140,6 +9142,8 @@ export type UtilitiesPartial = true | {
   sizing?: true | null | UtilityFamilyPartial;
   layout?: true | null | UtilityFamilyPartial;
   interaction?: true | null | UtilityFamilyPartial;
+  scroll?: true | null | UtilityFamilyPartial;
+  borderColors?: true | null | UtilityFamilyPartial;
   mixins?: null | readonly string[];
   keep?: null | readonly string[];
   $description?: string;

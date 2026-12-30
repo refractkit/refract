@@ -15,8 +15,8 @@ const NO_WORDS = ["auto", "none", "normal", "stretch", "thin", "medium", "thick"
 const PX = { bare: "px", bareRange: { min: 0 } } as const;
 // Tailwind's side names; a side's width owns the short, the side's colour shares it
 const SIDES = "Top:t Right:r Bottom:b Left:l Inline:x Block:y InlineStart:s InlineEnd:e BlockStart:bs BlockEnd:be".split(" ").map((x) => x.split(":") as [string, string]);
-// the side colours are in no family: ten more colour shorts would double what `utilities: { colors: true }` prints
-const { family: _, ...SIDE_COLOUR } = colourRow(["colors"]);
+// the side colours have a family of their own: ten more colour shorts would double what `utilities: { colors: true }` prints
+const SIDE_COLOUR = colourRow(["colors"], "borderColors");
 const length = { extras: keys({ scale: "length", unit: ["px", "rem"], live: true, fluid: true }), entryExtras: keys({ scale: "length", fluid: "entry" }) };
 
 export const borders = defineSubsystem({
