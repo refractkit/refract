@@ -301,6 +301,10 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
     cascadeKey: (model, rule) => keyTuple({ condition: rule.condition, place: placeOf(bare(rule.condition), own(model).context) }),
     longhandsOf,
     overlaps,
+    unknown: (member, ctx, path = "") => {
+      const m = member as { kind?: unknown } | null | undefined;
+      ctx.report({ code: "adapter.unknown-member", path, problem: `the adapter does not know the model member ${JSON.stringify(m?.kind ?? m)}`, fix: "update the adapter, or report it to its author" });
+    },
     twinsOf,
     checks: (model) => checks(own(model)),
     tokenInfo: (model, path) => tokenInfo(own(model), path),

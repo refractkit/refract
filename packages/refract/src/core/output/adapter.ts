@@ -286,6 +286,11 @@ export interface Core {
   longhandsOf(property: string): ReadonlySet<string>;
   /** Whether two properties set a common longhand in some writing mode (`padding` and `paddingInline` do, `outline` and `outlineOffset` do not). @experimental */
   overlaps(a: string, b: string): boolean;
+  /**
+   * For the default branch of a `switch` over a model union (`Expr`, `Owner.kind`, a condition): reports `adapter.unknown-member`, an error, for a member the adapter does not know. Core gives an adapter
+   * the model of its `api` level, so this is a guard and never the normal path.
+   */
+  unknown(member: unknown, ctx: { report(m: ReportInput): void }, path?: string): void;
   /** The other spelling of a longhand in a horizontal writing mode (`paddingInlineStart` → `paddingLeft` in `ltr`). @experimental */
   twinsOf(longhand: string, dir: "ltr" | "rtl"): readonly string[];
   /** What the queries do not model for a part (conditioned mixin entries), so a tool can say so. @experimental */
@@ -370,6 +375,16 @@ export interface AdapterSpec<O extends ObjNode | undefined = ObjNode | undefined
    * the nearest), and `ctx.report` takes the level from here. The conformance suite (`@refractkit/conformance`) fails an adapter that reports a code it does not declare; a build prints it.
    */
   codes?: CodeDeclarations;
+  /**
+   * The contract level the adapter is written for; absent is 1, the only level so far. A model member added later belongs to a higher level, and an adapter gets the model of its own. A level this core
+   * does not know fails the instance.
+   */
+  api?: number;
+  /**
+   * The packages the printed files import, with their semver ranges (`{ "styled-components": "^6.1.0" }`), or a function of the instance's options that gives them. The build merges them over the
+   * instances into the manifest's `peers`.
+   */
+  peers?: Readonly<Record<string, string>> | ((options: Readonly<Record<string, unknown>>) => Readonly<Record<string, string>>);
 }
 
 /** A browser floor: the version of each engine's line (Edge follows Chrome; three desktop engines for now), the feature that set each line, and every feature found with its own lines (a tie shows here). @experimental */
@@ -395,7 +410,9 @@ export const ADAPTER: unique symbol = Symbol.for("@refractkit/core/adapter");
 const CASCADES = ["tokens", "layers", "resolve"];
 /** Core's message areas (`AREAS` in messages/codes.ts; a test keeps the two equal) as one string, so this entry does not carry the registry. */
 export const CORE_AREAS = " shape ref name condition cascade value merge build adapter config project check lint cli import ";
-const TIER_2 = ["rules", "conditions", "pseudoElements", "utilities", "instanceParts", "strategies", "family"];
+/** The contract level this core gives (`AdapterSpec.api`). */
+export const API = 1;
+export const TIER_2 = ["rules", "conditions", "pseudoElements", "utilities", "instanceParts", "strategies", "family"];
 const bad = (what: string, fix: string): never => {
   throw new Error(`defineAdapter: ${what}; ${fix}`);
 };
@@ -410,10 +427,10 @@ export function defineAdapter<O extends ObjNode | undefined = undefined>(spec: A
   if (typeof spec.print !== "function") bad(`${spec.name} has no print`, "write print(model, core, ctx) returning [{ path, contents }]");
   if (c === undefined || !Array.isArray(c.kinds) || c.kinds.some((k) => typeof k !== "string")) bad(`${spec.name} lists no capabilities.kinds`, 'list the kinds it prints, e.g. kinds: ["color", "length"]');
   if (!CASCADES.includes(c.cascade)) bad(`${spec.name}'s cascade is ${JSON.stringify(c.cascade)}`, `use one of ${CASCADES.join(", ")}`);
-  const extra = Object.keys(c).filter((k) => k !== "kinds" && k !== "cascade");
-  const unknown = extra.find((k) => !TIER_2.includes(k));
-  if (unknown !== undefined) bad(`${spec.name}'s capabilities.${unknown} is not a capability`, `the keys are kinds, cascade and, with cascade "layers" or "resolve", ${TIER_2.join(", ")}`);
-  if (c.cascade === "tokens" && extra.length > 0) bad(`${spec.name} is a token adapter (cascade "tokens") and sets capabilities.${extra[0]}`, "remove it: a token adapter prints no rules");
+  // a key this core does not know may be a newer core's: the build notes it (`adapter.unknown-capability`)
+  const tier2 = Object.keys(c).find((k) => TIER_2.includes(k));
+  if (c.cascade === "tokens" && tier2 !== undefined) bad(`${spec.name} is a token adapter (cascade "tokens") and sets capabilities.${tier2}`, "remove it: a token adapter prints no rules");
+  if (spec.api !== undefined && !(Number.isInteger(spec.api) && spec.api > 0)) bad(`${spec.name}'s api is ${JSON.stringify(spec.api)}`, "give the contract level, a whole number from 1");
   if (c.family !== undefined && c.family !== "css") bad(`${spec.name}'s family is ${JSON.stringify(c.family)}`, 'the one family is "css"');
   // a declared code is `<name>.<code>` in the adapter's own area, never a core area, with a level (the config check and `ctx.report` read it) and, when it has a `doc`, a non-empty one
   for (const [k, d] of Object.entries(spec.codes ?? {}))

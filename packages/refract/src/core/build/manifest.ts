@@ -23,6 +23,8 @@ export interface Printed {
   contract?: unknown;
   /** The class side this instance prints (its adapter's `markup` hook), subpaths as `exports` spells them (`./scopes/blue.css`), the instance's folder not yet in front. */
   markup?: { classes?: Readonly<Record<string, string>>; scopes?: Readonly<Record<string, string>> };
+  /** The adapter's `peers`, for the instance's options. */
+  peers?: Readonly<Record<string, string>>;
   /** The adapter's `capabilities.family`. */
   family?: string;
 }
@@ -30,6 +32,25 @@ export interface Printed {
 /** The class side's one writer: the first instance of the CSS family, in config order, that prints the parts' class strings, else the first of any adapter that does, else the first with a `markup` hook. */
 export const classWriter = (printed: readonly Printed[]): Printed | undefined =>
   printed.find((p) => p.family !== undefined && p.markup?.classes !== undefined) ?? printed.find((p) => p.markup?.classes !== undefined) ?? printed.find((p) => p.markup !== undefined);
+
+/** The packages the instances' files import, their ranges joined (a space is "and", `||` multiplied out), sorted by name; and a pair of instances whose ranges start at different majors, which no version meets. */
+export function peersOf(printed: readonly Printed[]): { peers: Record<string, string>; clashes: { name: string; a: Printed; b: Printed }[] } {
+  const peers: Record<string, string> = {};
+  const clashes: { name: string; a: Printed; b: Printed }[] = [];
+  const major = (r: string): string | undefined => /^[\^~]?(\d+)(\.[\dx*.]+)?$/.exec(r)?.[1];
+  for (const name of [...new Set(printed.flatMap((p) => Object.keys(p.peers ?? {})))].sort()) {
+    let from: Printed | undefined;
+    for (const p of printed) {
+      const range = p.peers?.[name]?.trim();
+      const had = peers[name];
+      if (range === undefined || range === had) continue;
+      if (had === undefined) [peers[name], from] = [range, p];
+      else if (major(had) !== undefined && major(range) !== undefined && major(had) !== major(range)) clashes.push({ name, a: from!, b: p });
+      else peers[name] = had.split("||").flatMap((x) => range.split("||").map((y) => (x.trim() === y.trim() ? x.trim() : `${x.trim()} ${y.trim()}`))).join(" || ");
+    }
+  }
+  return { peers, clashes };
+}
 
 const unit = (px: number, u: string): string => (u === "px" ? `${px}px` : `${px / 16}${u}`);
 const query = (b: { feature: string; value: string }): string => `(${b.feature}: ${b.value})`;
@@ -99,7 +120,7 @@ export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: Res
   const variables = variablesOf(model, prefix);
   const deepest = (model.scopes ?? []).reduce((d, x) => Math.max(d, x.deepest), 1);
   const outputs: Dict = {};
-  const peers: Dict = {};
+  const peers = peersOf(printed).peers;
   for (const p of printed) {
     const folder = p.instance.subpath;
     // `.` is the instance's folder, any other subpath sits under it

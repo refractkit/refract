@@ -90,7 +90,7 @@ import { keptBy, usedTokens } from "../model/used.js";
 import { brandChanges, withBrandMode } from "./brand-mode.js";
 import { islandScope } from "./island.js";
 import { unitlessVars, withUnits } from "./css-numbers.js";
-import { classWriter, manifestOf } from "./manifest.js";
+import { classWriter, manifestOf, peersOf } from "./manifest.js";
 import { modulesOf } from "./manifest-modules.js";
 import { familyProperties, overridesOf } from "./overrides.js";
 import type { OverrideFamily, Varied } from "./overrides.js";
@@ -103,7 +103,7 @@ import { SELECTOR } from "../config/schema.js";
 import { derivationData } from "./derivations.js";
 import { readerOf, registerValues, resolveValues, valuesOf } from "./values.js";
 import { CONDITION_KINDS, createCore, gapsOf, ruleSkipped } from "./adapter-core.js";
-import { FIRST_PARTY_KINDS } from "../output/adapter.js";
+import { API, FIRST_PARTY_KINDS, TIER_2 } from "../output/adapter.js";
 import { nearest } from "../schema/nearest.js";
 import { tablesOf } from "../functions/tables.js";
 import { baseKind } from "../functions/evaluate.js";
@@ -1407,6 +1407,12 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       delete printedBy[instance.name];
     });
   }
+  for (const { name, a, b } of peersOf(config.adapters.flatMap((x) => (printedBy[x.name] === undefined ? [] : [printedBy[x.name]!]))).clashes) {
+    const i = config.adapters.indexOf(b.instance);
+    const m = msg("adapter.peers", formatPath(["adapters", i]), `the instance ${b.instance.name} needs ${name} ${b.peers![name]} and the instance ${a.instance.name} needs ${a.peers![name]}: no version is both`, "update one of the adapters, or build them for separate projects");
+    order.set(m, i);
+    found.push(m);
+  }
   // the package writer's input: the module paths in the class side's folder, and every printed instance's export targets
   s.layout = {
     modules: classSide !== undefined && files[classSide.instance.name] !== undefined ? modulePaths : [],
@@ -1551,6 +1557,12 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     const bad = shapeProblem(adapter);
     if (bad !== undefined) return fail(`the instance ${instance.name} holds an adapter that was not made by defineAdapter (${bad})`, 'make it with defineAdapter({ name, capabilities, print }) from "@refractkit/core/adapter"');
     const caps = adapter.capabilities;
+    if ((adapter.api ?? 1) > API) return fail(`the adapter ${adapter.name} is written for level ${adapter.api} of the adapter contract, and this @refractkit/core gives level ${API}`, "update @refractkit/core");
+    for (const k of Object.keys(caps))
+      if (k !== "kinds" && k !== "cascade" && !TIER_2.includes(k)) {
+        const near = nearest(k, ["kinds", "cascade", ...TIER_2]);
+        messages.push(msg("adapter.unknown-capability", at, `the adapter ${adapter.name} states capabilities.${k}, which this @refractkit/core does not know and does not read`, near !== undefined ? `did you mean ${JSON.stringify(near)}?` : "update @refractkit/core, or remove it from the adapter"));
+      }
     const wrongOptions = optionsProblem(adapter);
     if (wrongOptions !== undefined) return fail(`the adapter ${adapter.name} cannot check the options of the instance ${instance.name}: ${wrongOptions}`, "this is a mistake in the adapter, not in your config: report it to the adapter's author");
     if (adapter.options !== undefined) for (const m of adapterOptionIssues(adapter, instance, at)) messages.push(m);
@@ -1719,7 +1731,9 @@ function printedOf(adapter: Adapter, instance: ResolvedInstance, model: ThemeMod
   const contract = withContract && adapter.contract !== undefined ? adapter.contract(model as never, core as never) : undefined;
   const markup = adapter.markup?.(model as never, core as never, ctx);
   if (markup !== undefined) checkMarkup(markup, model);
-  return { instance, adapter: adapter.name, exports: exported, targets, defaults: adapter.defaults ?? {}, ...(contract !== undefined && { contract }), ...(markup !== undefined && { markup }), ...(adapter.capabilities.family !== undefined && { family: adapter.capabilities.family }) };
+  const peers = typeof adapter.peers === "function" ? adapter.peers(instance.options) : adapter.peers;
+  if (peers !== undefined && !(isPlain(peers) && Object.values(peers).every((r) => typeof r === "string" && r !== ""))) throw new Error("peers is not an object of package name to semver range");
+  return { instance, adapter: adapter.name, exports: exported, targets, defaults: adapter.defaults ?? {}, ...(contract !== undefined && { contract }), ...(markup !== undefined && { markup }), ...(peers !== undefined && { peers }), ...(adapter.capabilities.family !== undefined && { family: adapter.capabilities.family }) };
 }
 /** The print context of an instance that does not print (`--only`), for `exports` alone: no report, no brand. */
 const unrunCtx = (instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, model: ThemeModel, brands: readonly string[], first: boolean): PrintContext => ({
