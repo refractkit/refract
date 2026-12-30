@@ -49,16 +49,13 @@ const fwd = (p) => p.replace(/\\/g, "/");
 /**
  * The findings each cell is expected to report (an id per known, documented behaviour that is not a pass-or-fail of the cell).
  * With --strict a cell that ran must report exactly this set: a finding that goes away or a new one fails the run.
- *  - commonjs-alias:          under "type": "commonjs" plain Node cannot import ./refract/components/*.js in place (a bundler's alias; 0.2.1)
  *  - bun-file-copy:           Bun copies a file: folder, so the app sees a rebuild only after the next `bun install`
  *  - deploy-files:            pnpm deploy drops the gitignored refract/ unless the app's `files` lists it
  *  - deploy-after-build-only: a build inside the deployed folder cannot reach the theme by its workspace path (nor a .ts in node_modules)
  *  - workspace-stub:          a workspace package with the stub installed resolves the stub, not the app's link
  */
 const EXPECTED = {
-  "pnpm-link": ["commonjs-alias"],
-  "yarn-node-modules": ["commonjs-alias"],
-  bun: ["commonjs-alias", "bun-file-copy"],
+  bun: ["bun-file-copy"],
   "pnpm-deploy-legacy": ["deploy-files", "deploy-after-build-only"],
   "pnpm-peer-manifest": ["workspace-stub"],
 };
@@ -310,15 +307,10 @@ async function plainApp(pm, dir, findings) {
   const am = await nodeImport(probeDir, pathToFileURL(join(probeDir, "refract", "components", "button.js")).href, "m.default({ kind: 'soft' })");
   if (am.value?.className !== `${readJson(join(dir, "package.json")).name}-button` || !String(Object.keys(am.value)).includes("kind")) throw new Error(`the alias folder's component answered ${JSON.stringify(am.value)}`);
   notes.push(`alias folder refract/ (as a type: module copy): component answers ${JSON.stringify(am.value)}`);
-  try {
-    await nodeImport(dir, pathToFileURL(comp).href, "m.default({ kind: 'soft' })");
-    if (pkg.type === "commonjs") throw new Error("the alias folder imported in place under commonjs: the known finding is gone");
-  } catch (e) {
-    if (/is gone/.test(e.message)) throw e;
-    // the folder has no package.json of its own, so plain Node reads its .js as CommonJS under "type": "commonjs"; the alias is for bundlers
-    findings.add("commonjs-alias");
-    notes.push(`FINDING commonjs-alias: in place, plain Node cannot import refract/ under type ${JSON.stringify(pkg.type ?? "(none)")} (no package.json of its own; a bundler's import)`);
-  }
+  // in place, under the app's own "type": the folder's package.json says `type: module`, so plain Node reads its .js as modules
+  const inPlace = await nodeImport(dir, pathToFileURL(comp).href, "m.default({ kind: 'soft' })");
+  if (JSON.stringify(inPlace.value) !== JSON.stringify(am.value)) throw new Error(`the alias folder imported in place (type ${JSON.stringify(pkg.type ?? "(none)")}) answered ${JSON.stringify(inPlace.value)}`);
+  notes.push(`alias folder refract/ in place, under type ${JSON.stringify(pkg.type ?? "(none)")}: plain Node imports it`);
   // 2. link: true; a version range of the stub (what installing the published stub leaves) is replaced by init
   writeFileSync(join(dir, "refract.config.ts"), `import type { RefractConfig } from "@refractkit/core/config";\n\nexport default {\n  link: true,\n} satisfies RefractConfig;\n`);
   const withStub = readJson(join(dir, "package.json"));
