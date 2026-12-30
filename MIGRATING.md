@@ -234,14 +234,14 @@ with the other three.
 ## Utility classes
 
 <a id="rule-migrate-guide-utilities"></a>
-0.2's [utility classes](docs/theme/utilities.md) have other names, and an app build prints only the ones its files write.
+0.2's [utility classes](docs/theme/utility-classes.md) have other names, and an app build prints only the ones its files write.
 So a 0.1 class in your markup does nothing until you change it: `dt-utilities-padding-md` is now `dt-p-md`.
 
 - **Change the markup.** `migrate --scan 'src/**/*'` lists each place and writes `migrate-classes.json`, the old name to
   the new one (`null`: there is none). No file of yours is edited.
 - **Names built at run time** (from a database, a CMS, or parts of a string) go in `utilities.keep`, without the prefix:
   `keep: ["p-lg"]`.
-- **0.1's recipe classes** (`dt-colors-solid-brand`) are [mixins printed as classes](docs/theme/utilities.md#a-mixin-as-a-class),
+- **0.1's recipe classes** (`dt-colors-solid-brand`) are [mixins printed as classes](docs/theme/utility-classes.md#a-mixin-as-a-class),
   listed in `utilities.mixins`.
 - **Some classes have no 0.2 form:** `peer-` and `motion-safe` variants, the base spacing value (`p`, `m` or `gap` with no
   size; write a step), and generated tones that are not written (`--keep-tones` writes them). The report lists every one
