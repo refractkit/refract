@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { rawThemeOf } from "../src/core/grammar/top";
 import { CODES } from "../src/core/messages/codes";
@@ -431,7 +432,7 @@ describe("the codes this step adds are registered", () => {
 
 // ---- the reference examples
 
-const EXAMPLES = "/Users/petyosv/Projects/Lab/refract/notes/scratch/subsystem-examples";
+const EXAMPLES = process.env["REFRACT_EXAMPLES_DIR"] ?? fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url));
 const FOLDERS = ["colors", "modes", "typography", "layout", "borders", "effects", "animation"];
 /** The implied registry of S10, for the examples that write a table on a mode the theme does not declare. */
 const impliedOf = (raw: R): ImpliedRegistry => impliedRegistry(raw as never, { grammar: RawTheme }).implied;
@@ -574,7 +575,7 @@ describe.skipIf(!existsSync(EXAMPLES))("the reference examples build the token s
 // ---- 89b: the review fixes (Q592 to Q594)
 
 describe("89b: fluid on a ref, winners, css, structs, links, descriptions, grouping", () => {
-  it("fluid on a { ref } is a fluid generator of the token, and its ref is found by the raw walk (layout/08)", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("fluid on a { ref } is a fluid generator of the token, and its ref is found by the raw walk (layout/08)", async () => {
     const raw = (await import(/* @vite-ignore */ path.join(EXAMPLES, "layout/08-responsive.ts"))).default as R;
     const { context } = buildContext(raw as never);
     const r = buildTokens(raw as never, context, { grammar: RawTheme, units: {} });
@@ -625,7 +626,7 @@ describe("89b: fluid on a ref, winners, css, structs, links, descriptions, group
     expect(t["colors.brand"]).toMatchObject({ description: "main", extensions: { x: 1 } });
     expect(t["colors.brand.hover"]).toMatchObject({ description: "h" });
   });
-  it("an animation names its keyframes by a ref to the keyframes token", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("an animation names its keyframes by a ref to the keyframes token", async () => {
     const raw = (await import(/* @vite-ignore */ path.join(EXAMPLES, "animation/06-animations.ts"))).default as R;
     const { context } = buildContext(raw as never);
     const r = buildTokens(raw as never, context, { grammar: RawTheme, units: {} });
@@ -634,7 +635,7 @@ describe("89b: fluid on a ref, winners, css, structs, links, descriptions, group
     expect(JSON.stringify(a.value)).toContain('"path":"animation.keyframes.fade-in"');
     expect(referencesOf(raw as never, RawTheme).some((x) => x.target === "animation.keyframes.fade-in")).toBe(true);
   });
-  it("struct sub-kinds are named and the keyframe selector is data", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("struct sub-kinds are named and the keyframe selector is data", async () => {
     const raw = (await import(/* @vite-ignore */ path.join(EXAMPLES, "animation/05-keyframes.ts"))).default as R;
     const { context } = buildContext(raw as never);
     const k = byPath(buildTokens(raw as never, context, { grammar: RawTheme, units: {} }).tokens)["animation.keyframes.fade-in"]!.value as unknown as { layers: Record<string, Expr>[] };

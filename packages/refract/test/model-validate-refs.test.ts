@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { CODES } from "../src/core/messages/codes";
 import type { Message } from "../src/core/messages/index";
@@ -366,7 +367,7 @@ describe("kinds, component variables, one message per source (acceptance 3)", ()
 
 // ---- the reference examples: every file that builds clean through the registry and the tokens validates with no message
 
-const EXAMPLES = "/Users/petyosv/Projects/Lab/refract/notes/scratch/subsystem-examples";
+const EXAMPLES = process.env["REFRACT_EXAMPLES_DIR"] ?? fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url));
 const folders = existsSync(EXAMPLES) ? readdirSync(EXAMPLES, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== "check" && d.name !== "node_modules").map((d) => d.name).sort() : [];
 const found = folders.flatMap((d) => readdirSync(path.join(EXAMPLES, d)).filter((f) => f.endsWith(".ts") && !f.startsWith("_")).sort().map((f) => `${d}/${f}`));
 

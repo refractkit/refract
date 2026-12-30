@@ -37,7 +37,7 @@ jobs:
 
       # includes packages/refract/test/cli/determinism.test.ts: byte-equal outputs, a fresh process under another TZ and locale, the worked example's golden token types (Linux)
       - name: Test
-        run: pnpm -r test
+        run: pnpm -r --no-bail test # every package runs, so one red run lists every failure; any failure still fails the job
 
       - name: Size budget
         run: pnpm run size

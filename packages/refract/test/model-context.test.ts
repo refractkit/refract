@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { CORE_BANDS, CORE_STATES } from "../src/core/grammar/conditions";
 import { CODES } from "../src/core/messages/codes";
@@ -299,7 +300,7 @@ describe("codes", () => {
 // it builds. Like the other corpus tests (model-condition.test.ts) the folder is a fixed path outside the repo and the block is skipped
 // where it does not exist.
 
-const EXAMPLES = "/Users/petyosv/Projects/Lab/refract/notes/scratch/subsystem-examples";
+const EXAMPLES = process.env["REFRACT_EXAMPLES_DIR"] ?? fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url));
 type Facts = { bp?: string; containers?: string; modes?: string; states?: string; implied?: ImpliedRegistry };
 const fmtModes = (c: ReturnType<typeof build>["context"]) => Object.entries(c.modes).map(([n, m]) => (m.kind === "onOff" ? `${n}:onOff` : `${n}:${m.default}/${m.values.join("|")}${m.bind ? "+bind" : ""}${m.scheme ? "+scheme" : ""}`)).join(" ");
 const fmtStates = (c: ReturnType<typeof build>["context"]) => c.vocabulary.states.filter((s) => !s.core || s.members).map((s) => `${s.name}:${s.band}:${s.position}`).join(" ");

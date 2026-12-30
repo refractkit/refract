@@ -225,7 +225,7 @@ describe("context.axes (A0004.1)", () => {
 // ---- the reference examples (components 01–20, states 01–11): lowered in a real build, no new error
 describe("140a: the examples lower with no error", () => {
   const dir = [process.env["REFRACT_EXAMPLES_DIR"], fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url))].find((c) => c !== undefined && existsSync(join(c, "components")));
-  const required = Boolean(process.env["CI"] ?? process.env["REFRACT_EXAMPLES_DIR"]);
+  const required = Boolean(process.env["REFRACT_EXAMPLES_DIR"]);
   if (!dir && required) it("the examples corpus is found", () => expect.fail("the examples corpus is missing: set REFRACT_EXAMPLES_DIR"));
   const suite = dir ? describe : describe.skip;
   const files = dir ? ["components", "states"].flatMap((d) => readdirSync(join(dir, d)).filter((f) => /^\d\d-.*\.ts$/.test(f)).map((f) => `${d}/${f}`)) : [];

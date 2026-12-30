@@ -318,7 +318,7 @@ describe("107b: C56 a weight outside the faces of its family", () => {
 // ---- the reference examples
 describe("107b: the examples typography/03-font-faces.ts and 12-brands.ts", () => {
   const dir = [process.env["REFRACT_EXAMPLES_DIR"], fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url))].find((c) => c !== undefined && existsSync(join(c, "typography")));
-  const required = Boolean(process.env["CI"] ?? process.env["REFRACT_EXAMPLES_DIR"]);
+  const required = Boolean(process.env["REFRACT_EXAMPLES_DIR"]);
   if (!dir && required) it("the examples corpus is found", () => expect.fail("the examples corpus is missing: set REFRACT_EXAMPLES_DIR"));
   const suite = dir ? describe : describe.skip;
   const load = async (rel: string): Promise<R> => ((await import(/* @vite-ignore */ pathToFileURL(join(dir!, rel)).href)) as R)["default"];

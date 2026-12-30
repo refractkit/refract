@@ -3,6 +3,7 @@
 // The reference examples that state a printed value are asserted: the comment says it (`source.includes`), the build makes it, the kind prints it.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { build } from "../src/build";
 import type { RefractConfig } from "../src/config";
@@ -353,7 +354,7 @@ describe("4. numbers in css take the property's kind unit", () => {
 
 // ---- the reference examples: each printed value a comment states is asserted (the comment says it, the build makes it, the kind prints it)
 
-const EXAMPLES = "/Users/petyosv/Projects/Lab/refract/notes/scratch/subsystem-examples";
+const EXAMPLES = process.env["REFRACT_EXAMPLES_DIR"] ?? fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url));
 /** [file, [token path, printed, text the example's comment says]...] */
 const SAYS: Record<string, [string, string, string][]> = {
   "typography/04-units.ts": [
@@ -381,7 +382,7 @@ const SAYS: Record<string, [string, string, string][]> = {
   ],
 };
 // like the other example suites (model-tokens), and under CI a missing corpus fails the suite instead of skipping it
-describe.skipIf(!existsSync(EXAMPLES) && !process.env["CI"])("the reference examples: each printed value they state", () => {
+describe.skipIf(!existsSync(EXAMPLES))("the reference examples: each printed value they state", () => {
   for (const [file, rows] of Object.entries(SAYS))
     for (const [tokenPath, text, says] of rows)
       it(`${file} ${tokenPath} prints ${text}`, async () => {

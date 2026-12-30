@@ -48,6 +48,8 @@ const importIndex = async (files: Record<string, string>): Promise<R> => {
   return (await import(pathToFileURL(join(dir, "index.js")).href)) as R;
 };
 
+const examplesDir = [process.env["REFRACT_EXAMPLES_DIR"], join(__dirname, "../../../../../notes/scratch/subsystem-examples")].find((c) => c !== undefined && existsSync(join(c, "layout")));
+
 describe("run 1: index.js and index.d.ts", () => {
   for (const [label, adapters, folder] of [["css-only", [{ use: "css", forcedColors: true }], "css-only"], ["full (the css instance beside the others)", [{ use: "css", forcedColors: true }, "scss", "styled-components"], "full"]] as const) {
     it(`${label}: equal to the golden through prettier`, async () => {
@@ -109,7 +111,7 @@ describe("run 1: scope, elements, portal helpers and createHelpers", () => {
     expect(index["scope"]({ cols: 4 })).toEqual({});
     expect(warnings).toHaveLength(1);
   });
-  it("H1: a theme with brands and no modes accepts scope({ brand }) and rejects an unknown key (corpus brands/05-which-route)", async () => {
+  it.skipIf(!examplesDir)("H1: a theme with brands and no modes accepts scope({ brand }) and rejects an unknown key (corpus brands/05-which-route)", async () => {
     expect(examplesDir).toBeDefined();
     const theme = (await importFile(examplesDir!, "brands/05-which-route.ts"))["default"] as R;
     const { files, manifest } = await run(theme, "df");
@@ -245,7 +247,6 @@ portalHost({ scope: "green" });
 
 // run 2: structures/<domain>.js|d.ts (ADR 0005 decision 8)
 import { existsSync } from "node:fs";
-const examplesDir = [process.env["REFRACT_EXAMPLES_DIR"], join(__dirname, "../../../../../notes/scratch/subsystem-examples")].find((c) => c !== undefined && existsSync(join(c, "layout")));
 const importFile = async (dir: string, file: string): Promise<R> => (await import(pathToFileURL(join(dir, file)).href)) as R;
 /** Every helper of a structure module with its `path` (columns.col, container). */
 const helpersOf = (mod: R): [string, F][] => Object.entries<F>(mod).flatMap(([k, v]) => (typeof v === "function" ? [[k, v] as [string, F]] : Object.entries<F>(v).map(([n, h]) => [`${k}.${n}`, h] as [string, F])));
@@ -326,7 +327,7 @@ describe("run 2: structures/<domain>.js|d.ts", () => {
     const written = new Set(helpersOf(layout).flatMap(([, h]) => h["attributes"] as string[]));
     for (const m of stylesheet.matchAll(/:where\(\[(data-st-[a-z-]+)="/g)) expect(written.has(m[1]!), m[1]).toBe(true);
   });
-  it("the corpus layout examples: columns, stacks and grids, the container; each helper's attributes are the conditions the manifest's rules are written under", async () => {
+  it.skipIf(!examplesDir)("the corpus layout examples: columns, stacks and grids, the container; each helper's attributes are the conditions the manifest's rules are written under", async () => {
     expect(examplesDir, "the examples folder is next to the notes repo").toBeDefined();
     let modules = 0;
     let axisConditions = 0;

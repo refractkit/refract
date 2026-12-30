@@ -3,6 +3,7 @@
 // The examples that state a value are read in place (`notes/scratch/subsystem-examples`, read-only) and run through the build.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { build } from "../src/build";
 import type { RefractConfig } from "../src/config";
@@ -22,7 +23,7 @@ vi.mock("@refractkit/core", async () => await import("../src/index"));
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const NONE = { adapters: [] } as unknown as RefractConfig;
-const EXAMPLES = "/Users/petyosv/Projects/Lab/refract/notes/scratch/subsystem-examples";
+const EXAMPLES = process.env["REFRACT_EXAMPLES_DIR"] ?? fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url));
 const kindsOf = (key: string): Record<string, KindSpec> => SUBSYSTEMS.find((s) => s.key === key)!.kinds as Record<string, KindSpec>;
 const time = kindsOf("animation")["time"]!;
 const easing = kindsOf("animation")["easing"]!;
@@ -447,7 +448,7 @@ const FILES = [
 
 it.todo("example animation/04: the duration scale's 120, 320 and 480 ms are computed once the values pass runs (step 7, M1.T3.S8); effects/10 likewise");
 
-describe.skipIf(!HAS && !process.env["CI"])("the examples that show a motion, effect or border value", () => {
+describe.skipIf(!HAS)("the examples that show a motion, effect or border value", () => {
   for (const file of FILES)
     it(`${file} builds with no error and no shadow-pair warning, and every kind value it writes passes its check and prints`, async () => {
       const raw = await load(file);

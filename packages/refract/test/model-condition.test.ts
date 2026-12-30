@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { and, aria, at, axis, env, has, mode, state, within } from "../src/index";
@@ -115,7 +116,7 @@ describe("mode and axis never shadow each other; order is canonical", () => {
 // Every `if` object in the reference examples, collected by walking scratch/subsystem-examples read-only, parsing each file with
 // the TypeScript compiler and evaluating the `if` initialiser with the builders in scope. An initialiser that names a variable
 // (a shorthand or an identifier) can't be evaluated alone and is counted as skipped.
-const EXAMPLES = "/Users/petyosv/Projects/Lab/refract/notes/scratch/subsystem-examples";
+const EXAMPLES = process.env["REFRACT_EXAMPLES_DIR"] ?? fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url));
 const BUILDERS = { and, aria, at, axis, env, has, mode, state, within };
 function collect(): { forms: { file: string; raw: Raw }[]; skipped: number } {
   const forms: { file: string; raw: Raw }[] = [];

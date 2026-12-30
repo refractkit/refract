@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { CODES } from "../src/core/messages/codes";
 import type { Message } from "../src/core/messages/index";
@@ -365,7 +366,7 @@ describe("review fixes (Q595, Q596)", () => {
 
 // ---- the reference examples. Each file's facts are written from the example's own comment (quoted in `says`), not from the output.
 
-const EXAMPLES = "/Users/petyosv/Projects/Lab/refract/notes/scratch/subsystem-examples";
+const EXAMPLES = process.env["REFRACT_EXAMPLES_DIR"] ?? fileURLToPath(new URL("../../../../../notes/scratch/subsystem-examples", import.meta.url));
 const FOLDERS = ["modes", "breakpoints", "containers"];
 const DENSITY = ["default", "compact"];
 const THEME = ["light", "dark"];
