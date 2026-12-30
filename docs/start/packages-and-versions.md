@@ -12,6 +12,7 @@ You install `@refractkit/core` (it has the `refract` command) and the adapter yo
 | `@refractkit/core` | the core and the `refract` command | stable, its output interface (`@refractkit/core/adapter`) included: [frozen](../adapters/custom/contract.md#rule-contract-freeze) from 0.2.4 |
 | `@refractkit/css` | the CSS adapter: `theme.css`, the typed helpers | stable |
 | `@refractkit/json` | the JSON adapter ([JSON](../adapters/json.md)) | experimental |
+| `@refractkit/conformance` | the test suite for an adapter of your own ([Test it](../adapters/custom/test-it.md)) | experimental |
 | `@refractkit/dtcg` | the DTCG adapter ([Export](../adapters/dtcg/export.md)) | experimental |
 | `@refractkit/dtcg-import` | the DTCG importer, for `refract import` ([Import](../adapters/dtcg/import.md)) | experimental |
 | `@refractkit/migrate` | `refract migrate`, 0.1 to 0.2 ([the command](../reference/migrate.md)) | experimental |

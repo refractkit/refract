@@ -80,14 +80,14 @@ function declarationProblem(c, d, prefix, name, CODES) {
   return undefined;
 }
 
-/** The published packages with an adapter or an importer that neither PACKAGE_AREAS nor NO_CODES names. */
+/** The published packages with an adapter or an importer that neither PACKAGE_AREAS nor NO_CODES names. The conformance suite only wraps the adapter it tests. */
 function unlisted(listed) {
   return readdirSync(join(REPO, "packages")).filter((d) => {
     const pkg = join(REPO, "packages", d, "package.json");
     if (!existsSync(pkg)) return false;
     const j = JSON.parse(readFileSync(pkg, "utf8"));
     const index = join(REPO, "packages", d, "src/index.ts");
-    return j.private !== true && !listed.has(j.name) && (j.refract?.importers !== undefined || (existsSync(index) && /\bdefineAdapter\(/.test(readFileSync(index, "utf8"))));
+    return j.private !== true && j.name !== "@refractkit/conformance" && !listed.has(j.name) && (j.refract?.importers !== undefined || (existsSync(index) && /\bdefineAdapter\(/.test(readFileSync(index, "utf8"))));
   });
 }
 
