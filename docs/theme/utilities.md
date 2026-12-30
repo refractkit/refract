@@ -3,9 +3,7 @@
 
 Write short words such as `p-md` for padding or `bg-brand-600` for a background, each named by a token, and the build checks every word against your tokens.
 
-Utility classes are small classes that do one thing, one per such word. What builds today is the same words written on a part with `apply`: a line of words gives the rules `css` would, and a word that names nothing is an error, so a typo is found at the build.
-
-> **Not built yet:** printing the `utilities` key's classes, a class per token for your markup. The build makes them and [JSON](../adapters/json.md) lists them; the CSS adapter leaves them out with a warning.
+Utility classes are small classes that do one thing, one per such word. You can write the words on a part with `apply`: a line of words gives the rules `css` would, and a word that names nothing is an error, so a typo is found at the build; the [`utilities` key](#the-utilities-key) prints the same words as classes for your own markup.
 
 **Read first:** [Getting started](../start/getting-started.md) (the `theme.ts` file and the [prefix](../start/glossary.md#rule-glossary-prefix) `acme` that every example here uses)
 
@@ -35,8 +33,6 @@ export default {
 
 Put each example in your `theme.ts`; the CSS under it is what the build prints. Nothing of this reaches your markup: it is theme data, printed as the part's rule.
 
-> **Not built yet:** Printing the `utilities` key, a class per token for markup such as `p-md` in a template. The build makes its classes, and [the last section](#the-utilities-key) says what it holds.
-
 > **Good to know:** The output sits in CSS layers, so your own unlayered CSS always wins over it. Every variable shown on this page is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 
 ## At a glance
@@ -49,7 +45,7 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `max-md:`, `print:`, `@card/md:`, `density=compact:` | [a word under a width below, a print, a container or a mode](#write-a-word-under-another-condition) | Team |
 | `dark:` | [a word that holds in one mode](#write-a-word-for-dark) | Team |
 | `apply` beside `css`, in an axis | [words next to the rest of a part](#words-beside-css-and-in-a-choice) | Advanced |
-| `utilities: { … }` | [a class per token, not printed yet](#the-utilities-key) | Advanced |
+| `utilities: { … }` | [a class per token for your markup](#the-utilities-key) | Advanced |
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
@@ -248,21 +244,47 @@ What builds, and is on [Components](components.md): `use`, which folds a mixin i
 <!-- level: advanced personas=5,6 -->
 ## The utilities key
 
-> **Not built yet:** Printing. The build makes a rule for every class the key asks for, and the CSS adapter does not print them yet (it will in a later 0.2 release): it leaves them out with one `build.not-yet` warning per instance. The [JSON adapter](../adapters/json.md) lists them. `keep` and `utilities.mixins` are not made yet either: each warns with `build.not-yet`. The key is checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, two classes with one name are `name.clash`, a bare mode value that is also another name of the prefixes is `name.clash`, a breakpoint, container size or mode name that reads as a prefix is `name.reserved`, and a `data-` or `aria-` prefix that a state holds, or `aria-x` beside `aria-x=true`, is `condition.one-spelling`.
+The key prints a class per token for your markup, such as `p-md` in a template, in place of a part's own class. It lists the families you want classes for, each with the prefixes you want.
 
-This is the form, as in `utilities: { spacing: true, colors: { states: ["hover"] } }`. The build makes each class of each family as a rule of the model, plain and under each prefix the family lists, and prints your tokens and parts as usual. An adapter of your own can read the rules today ([the contract](../adapters/custom/contract.md)): each has `owner.kind` `"utility"`, the class in `owner.name` and as a selector in `owner.selector`. An adapter whose capabilities say `utilities: false`, as the CSS adapter's do today, gets none of them, with a warning; an instance with `skip: ["utilities"]` gets none either, with a note, so list it to accept the gap.
+```ts theme
+import type { RawThemeInput } from "@refractkit/core";
 
-The key is for markup that wants a class per token, such as `p-md` in a template, in place of a part's own class. What builds and prints today instead:
+export default {
+  colors: { ink: "#0e1117", surface: "#ffffff" },
+  layout: { spacing: { md: 16, lg: 24 } },
+  utilities: { spacing: true, colors: { states: ["hover"] } },
+} satisfies RawThemeInput;
+```
 
-- The tokens are CSS variables, so your own CSS can use them: `padding: var(--acme-spacing-md)`.
-- A part's class carries its whole look, and its axes are attributes ([Components](components.md)).
-- `apply` writes a part's look as utility words, and prints the same rules as `css` would: every section above.
+`p-md` is a class of the sheet, in the utilities layer of the base rules:
 
-What the key will hold:
+```css output
+.acme-p-md {
+  padding: var(--acme-spacing-md);
+}
+```
+
+`hover:bg-ink`, a class under a [state](../reference/values.md#values-states-as), is in the utilities layer of the interactive states, under the hover media query:
+
+```css output
+@media (hover: hover) {
+  .acme-hover\:bg-ink:where(:hover) {
+    background-color: var(--acme-color-ink);
+  }
+}
+```
+
+In your markup: `class="acme-p-md acme-hover:bg-ink"`.
+
+Every class the key lists is printed, used in your markup or not (scanning your content to print only what it uses comes in a later 0.2 release), so list only the families and prefixes you write. The classes are always in `theme.css`, with [`files: "components"`](../reference/values.md#values-adapters-files) too, because they belong to no component. An instance with `skip: ["utilities"]` prints none, with a note. `keep` and `utilities.mixins` are not built yet: each warns with `build.not-yet`. The key is checked, so a mistake in it can fail the build: a mode value that no mode has is `build.mode-value-unknown`, two classes with one name are `name.clash`, a bare mode value that is also another name of the prefixes is `name.clash`, a breakpoint, container size or mode name that reads as a prefix is `name.reserved`, and a `data-` or `aria-` prefix that a state holds, or `aria-x` beside `aria-x=true`, is `condition.one-spelling`.
+
+The [JSON adapter](../adapters/json.md) lists the classes too. An adapter of your own reads them from the model ([the contract](../adapters/custom/contract.md)): each has `owner.kind` `"utility"`, the class in `owner.name` and as a selector in `owner.selector`. An adapter whose capabilities say `utilities: false` gets none of them, with a warning.
+
+What the key holds:
 
 - Which families it lists: `spacing`, `sizing`, `layout`, `colors`, `typography`, `radii`, `borders`, `shadows`, `filters`, `opacity`, `motion` and `interaction`. A family is `true`, or an object that limits it: `include` (a list of token paths, or `{ properties, tokens }`) and `exclude` (a list of token paths). `include.tokens` and `exclude` narrow tokens, never keywords: `bg-current` prints with `tokens: ["brand"]`. A `tokens` map keyed by a domain (`sizes`) or a slot name (`fontSize`) lists tokens of that domain only. In a [child theme](child-themes.md) a family of `null` removes the parent's.
-- Prefixes on a class: `states` (a state such as `hover`, or a library's attribute written `data-open`, `data-state=open` or `aria-busy`, and `group-` before any of them, which reads an element you mark with the attribute `data-acme-group`, not with a class `group`), `at` for widths, `containers` for [container](containers.md) sizes written `"card/md"`, `env` for the visitor's setting (`reduced-motion`, `forced-colors`, `more-contrast`, `print`, `rtl` or `ltr`: [Values](../reference/values.md#values-utilities-spacing-env)), and `modes`, a list of mode values (`dark`, or `theme=dark` when the value is also a breakpoint's name). A mode value that no mode has is an error, even though the key is not built.
-- `keep`, to print a class an app builds at run time, and `utilities.mixins`, to print a mixin as one class (not made yet).
+- Prefixes on a class: `states` (a state such as `hover`, or a library's attribute written `data-open`, `data-state=open` or `aria-busy`, and `group-` before any of them, which reads an element you mark with the attribute `data-acme-group`, not with a class `group`), `at` for widths, `containers` for [container](containers.md) sizes written `"card/md"`, `env` for the visitor's setting (`reduced-motion`, `forced-colors`, `more-contrast`, `print`, `rtl` or `ltr`: [Values](../reference/values.md#values-utilities-spacing-env)), and `modes`, a list of mode values (`dark`, or `theme=dark` when the value is also a breakpoint's name). A mode value that no mode has is an error.
+- `keep`, to print a class an app builds at run time, and `utilities.mixins`, to print a mixin as one class (neither is built yet).
 - `utilities: true` is the starter set: the `spacing` family, and the background, text and border colours (`bg-`, `text-`, `border-`) with `hover` and `focusVisible`. The other colour shorts (`fill-`, `outline-`, `accent-` and more) come by listing the `colors` family.
 
 ### Where a class sits in the cascade
@@ -273,7 +295,7 @@ Two classes that tie (one state, and neither range inside the other) go shorthan
 
 ### What a mode or group prefix matches
 
-These two prefixes read an element around the class, for markup you write by hand. The table is what an adapter prints for them (the CSS adapter's sheet does not have them yet); `acme` is the theme prefix.
+These two prefixes read an element around the class, for markup you write by hand. `acme` is the theme prefix.
 
 | Prefix | The class holds |
 | --- | --- |

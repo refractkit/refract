@@ -1,7 +1,7 @@
 // The tokens something reads (ADR 0007 decision 8, Q1008, Q1017): what `tokens: "used"` prints. One pass over the finished model: the roots are the tokens a rule reads (part, mixin, global and
 // structural rules, with the declarations that vary by mode), and the tokens a scanned file names as `var(--<prefix>-…)`; the closure adds what a kept token reads (an alias, a `join`, a derivation's
 // sources, a live tree, a mode's own value). Modes do not matter: a kept token is kept with every mode value. The scan itself (the files, the globs) is the CLI's; core only maps the names back.
-// M2.5: a utility class joins the roots here when utilities are built (a class names the tokens its rule reads).
+// A utility class is a rule, so it is a root too: the caller leaves out of `model.rules` the classes an instance does not print.
 import { variableName } from "../names/index.js";
 import type { Expr, ThemeModel, Token } from "./types.js";
 

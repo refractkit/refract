@@ -12,7 +12,7 @@ Move a Refract 0.1 theme to 0.2 in one command, then read its report. A 0.1 `the
 - 0.1 gets no new releases and is deprecated after 0.2.0, but it stays installable. The SCSS adapter, the styled-components adapter, the MCP server, the Figma bridge and the skills are only in 0.1 for now.
 - A theme is a `"format": 2` theme in TypeScript or JSON: variants are plain keys beside the base, a mode is the token's `modes` table, and a component with one recipe is one part.
 - `refract init` does the setup, and the output is the `./refract/` folder with the `@refract-theme` alias.
-- The commands `lint`, `diff`, `names`, `add`, `requires`, `skills` and `serve`, and the keys `utilities`, `presets` and `fluid`, are not in 0.2.0: [the list](../reference/cli.md#rule-cli-not-yet).
+- The commands `lint`, `diff`, `names`, `add`, `requires`, `skills` and `serve`, and the keys `presets` and `fluid`, are not in 0.2: [the list](../reference/cli.md#rule-cli-not-yet).
 
 <a id="rule-migrate-one-line"></a>
 **Convert the theme once.** Give `refract migrate` your 0.1 build config (or a raw theme file). It needs Node 22.18 or later, and it never edits your 0.1 files. Commit or branch first, then run one line, with nothing installed:

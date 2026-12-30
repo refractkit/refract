@@ -64,10 +64,10 @@ A key is either a part of the design (what the values are) or a setting (how the
 | `components` | the classes and attributes your markup uses, built from the tokens above | [Components](components.md) |
 | `globals` | the reset and other rules on plain elements | [Globals](globals.md) |
 | `brands` | a few values on top of the theme, set on any element | [Brands](brands.md) |
-| `utilities` | utility classes (not built yet) | [Utilities](utilities.md) |
+| `utilities` | utility classes | [Utilities](utilities.md) |
 | `presets` | a headless library's states (not built yet) | [Presets](presets.md) |
 
-> **Not built yet:** `utilities` and `presets`: the build warns and skips them; their pages say what to use today.
+> **Not built yet:** `presets`: the build warns and skips it; its page says what to use today.
 
 How the theme is printed (prefix, folder, outputs) is in the [build config](build-config.md), not the theme file.
 

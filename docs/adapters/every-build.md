@@ -141,7 +141,7 @@ scope (`{ "data-df-brand": "blue" }`). An island also has its `depth` and its `f
 stylesheet your page loads when it uses it.
 
 <a id="rule-manifest-presets"></a>
-`presets` and `utilities` are always `{}` in 0.2.0: neither is built yet.
+`presets` and `utilities` are always `{}` for now: presets are not built yet, and the utility classes, which print in the sheet, are not listed here yet.
 
 <a id="rule-manifest-structures"></a>
 `structures.<domain>.<kind>.<name>`: the structures, the layout classes core generates (layout's columns, stacks, grids

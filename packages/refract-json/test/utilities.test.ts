@@ -1,8 +1,9 @@
 // Step 113b: the JSON adapter prints the utility rules: per family, each rule with its class (`name`) and the class as a selector (`selector`), against the published schema.
 import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
-import { validateSchema } from "@theme-registry/theme-fixtures";
+import { golden, validateSchema } from "@theme-registry/theme-fixtures";
 import { json } from "../src/index.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -64,5 +65,14 @@ describe("utility rules in theme.json", () => {
     const selector = structuredClone(doc);
     selector["rules"]["utilities.spacing"]["rules"][0]["selector"] = 1;
     expect(validateSchema(schema, selector).length).toBeGreaterThan(0);
+  });
+});
+
+describe("the utilities golden in theme.json", () => {
+  it("is what the build prints, and validates", async () => {
+    const theme = ((await import(pathToFileURL(golden("utilities", "theme", "utilities.ts")).href)) as { default: R }).default;
+    const { r, doc } = await run(structuredClone(theme));
+    expect((r.outputs["json"] as Record<string, string>)["theme.json"]).toBe(readFileSync(golden("utilities", "expected", "theme.json"), "utf8"));
+    expect(validateSchema(schema, doc)).toEqual([]);
   });
 });

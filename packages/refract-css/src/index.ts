@@ -1,5 +1,5 @@
-// The CSS adapter (0.2): `theme.css` (the layer statement, the `refract.tokens` block with every token, mode block, toggle and `@keyframes`, then the `@layer` blocks of the reset, the globals and the component
-// rules) and, for each island, `scopes/<brand>.css`; the instance options `minify` and `banner` (R-IN-8). A token or a rule it can't print is reported once and left out. Written against the output interface only
+// The CSS adapter (0.2): `theme.css` (the layer statement, the `refract.tokens` block with every token, mode block, toggle and `@keyframes`, then the `@layer` blocks of the reset, the globals, the component
+// rules and the utility classes) and, for each island, `scopes/<brand>.css`; the instance options `minify` and `banner` (R-IN-8). A token or a rule it can't print is reported once and left out. Written against the output interface only
 // (`defineAdapter`, `core.values()`), no private hooks (ADR 0010 decision 10).
 import { defineAdapter, FIRST_PARTY_KINDS, kebab } from "@refractkit/core/adapter";
 import type { Core, File, PrintContext, ThemeModel } from "@refractkit/core/adapter";
@@ -110,8 +110,7 @@ export const css = defineAdapter({
     "css.no-form": { level: "warning", doc: "#css.no-form" },
     "css.not-yet": { level: "warning", doc: "#css.not-yet" },
   },
-  // the utility rules print with M2.5.T2.S1: until then core leaves them out with one warning per instance
-  capabilities: { kinds: KINDS, cascade: "layers", utilities: false },
+  capabilities: { kinds: KINDS, cascade: "layers", utilities: true },
   print: (model, core, ctx) => finish(printFiles(model, core, ctx), ctx),
   // the manifest's class side (ADR 0005 decision 1): each part's class string, and the file of each island that prints one (`print` prints none for an island that changes nothing)
   markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter((x) => x.changed.length > 0).map((x) => [x.name, `./scopes/${kebab(x.name)}.css`])) }),

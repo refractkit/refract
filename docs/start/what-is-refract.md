@@ -72,7 +72,7 @@ The JSON and DTCG adapters print the same colours and spacing as data from the s
 <a id="rule-what-not"></a>
 - It does not run in the browser. The CSS it prints needs no JavaScript; the typed helpers are an optional module.
 - It is not a component library. You write the components, and Refract prints their classes.
-- It is not utility-first CSS. Your markup has one class per part, and utility words appear only inside `apply`, read against your tokens ([Utilities](../theme/utilities.md)).
+- It is not utility-first CSS. Your markup has one class per part, and utility words sit inside `apply`, read against your tokens. Utility classes for your own markup are there when you ask for them, with the `utilities` key ([Utilities](../theme/utilities.md)).
 - It is not only a CSS compiler. CSS is one adapter among several; the theme model is what they share.
 
 ## How the parts fit

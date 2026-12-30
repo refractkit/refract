@@ -387,7 +387,7 @@ error naming both). The config is TypeScript that Node runs without a build step
 enums, no namespaces; relative imports keep their `.ts`).
 
 <a id="rule-not-yet-keys"></a>
-Some theme keys are accepted but not built yet (`utilities`, `presets`, `fluid`, shadow roots): each is skipped
+Some theme keys are accepted but not built yet (`presets`, `fluid`, shadow roots): each is skipped
 with a warning that says so, and `refract check --strict` makes that warning an error.
 
 <a id="rule-not-yet-adapters"></a>

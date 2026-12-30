@@ -65,7 +65,8 @@ export function scan(file: string, text: string): Seen {
       for (const m of strip(n.params).matchAll(/([a-zA-Z][\w-]*)\(/g)) seen.paramFunctions.push(m[1]!.toLowerCase());
     }
     if (n.type === "rule" && !(n.parent?.type === "atrule" && /keyframes$/i.test((n.parent as postcss.AtRule).name))) {
-      const sel = strip(n.selector).replace(/\[[^\]]*\]/g, "");
+      // an escaped character is part of a name, not syntax: `.df-md\:p-md` is one class
+      const sel = strip(n.selector).replace(/\\./g, "_").replace(/\[[^\]]*\]/g, "");
       for (const m of sel.matchAll(/(::?)(-?[a-zA-Z][\w-]*)/g)) (m[1] === "::" ? seen.pseudoElements : seen.pseudoClasses).push(m[2]!.toLowerCase());
     }
     if (n.type !== "decl") return;
@@ -130,6 +131,9 @@ describe("the scanner and the allow-list", () => {
     expect(scan("x.css", ".a { width: abs(-1px); height: sign(2px); background: cross-fade(red, blue); color: selector(a) }").functions.sort()).toEqual(["abs", "cross-fade", "selector", "sign"]);
     for (const f of ["abs", "sign", "cross-fade", "selector"]) expect(FUNCTIONS as readonly string[]).not.toContain(f);
     for (const f of ["scalez", "xywh"]) expect(FUNCTIONS as readonly string[]).toContain(f);
+  });
+  it("an escaped colon or bracket in a class name is no pseudo-class", () => {
+    expect(scan("x.css", ".df-md\\:p-md:where(:hover), .df-\\@card\\/md\\:dark\\:bg-ink { padding: 0 }").pseudoClasses).toEqual(["where", "hover"]);
   });
   it("a string holding a function name is not a function", () => {
     expect(scan("x.css", '.a { content: "scale(" ; font-family: "calc(" }').functions).toEqual([]);

@@ -36,7 +36,12 @@ export function compose(model: ThemeModel): readonly Rule[] {
   if (hit !== undefined) return hit;
   const context = model.context;
   const groups = new Map<string, Rule[]>();
-  for (const r of model.rules) groups.set(keyOf(r), [...(groups.get(keyOf(r)) ?? []), r]);
+  // in place: a utility family's rules are one group of thousands
+  for (const r of model.rules) {
+    const list = groups.get(keyOf(r));
+    if (list === undefined) groups.set(keyOf(r), [r]);
+    else list.push(r);
+  }
   const mixinOf = new Map(model.rules.filter((r) => r.owner.kind === "mixin").map((r) => [r.source, r.owner.path] as const));
   // the rules as lowered entries (the disabled negation the build added taken off: `placeParts` adds it again)
   const entries: Entry[] = model.rules
@@ -51,7 +56,7 @@ export function compose(model: ThemeModel): readonly Rule[] {
     const own = [...rules].sort((a, b) => a.order - b.order);
     const p = placedBy.get(k);
     if (p === undefined || !own.some((r) => r.use)) {
-      out.push(...own);
+      for (const r of own) out.push(r);
       continue;
     }
     const byId = new Map(p.entries.map((e) => [e.identity, e] as const));

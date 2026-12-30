@@ -353,7 +353,7 @@ export default {
 }
 ```
 
-> **Not built yet:** A container condition on a stack or a grid: the `when` of a structure reads breakpoints only ([Layout](layout.md)). Container prefixes on generated utility classes (`utilities`) are not built; the `@card/md:` prefix in a part's `apply` works today ([Utilities](utilities.md)).
+> **Not built yet:** A container condition on a stack or a grid: the `when` of a structure reads breakpoints only ([Layout](layout.md)).
 
 <!-- level: advanced personas=5,6 -->
 ## Making an element a container

@@ -1,6 +1,6 @@
 // The rules of theme.css (ADR 0010 decision 2, ADR 0007 decisions 1 and 6; M1.T6.S5): every rule the strategy result and the model's global rules give, written as `@layer <leaf> { … }` blocks in the layer
 // statement's order. A rule's selector, wrappers and layer come from `selector` and `layerOf`; its declarations from `partDeclarations` (references as `var(--…)`, a varying declaration as its generated variable).
-// Written against the output interface only. An island's file prints its token side and the page colour of its scope element (`themeSurface`), no part rules: they have no carrier yet (step 162 Open 2).
+// Written against the output interface only. The utility classes print last, each layer's in the model's order. An island's file prints its token side and the page colour of its scope element (`themeSurface`), no part rules: they have no carrier yet (step 162 Open 2).
 // A rule that cannot be written (a selector over a state the context lacks, a value with no CSS form) is reported and left out; the tokens and the other rules still print (Q949).
 import { className } from "@refractkit/core/adapter";
 import type { Core, PrintContext, Rule, ThemeModel } from "@refractkit/core/adapter";
@@ -160,6 +160,21 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
     const lines = lineText(() => partDeclarations(rule, model, core, n), rule, skipped);
     if (lines === undefined || lines.length === 0) continue;
     pieces.push({ layer: layerOf(rule, model), selectors: printed, lines, source: rule.source });
+  }
+  // the utility classes (ADR 0007 decision 6), in the model's order (it is load-bearing: in `p-md px-lg` the later `px-lg` keeps its inline padding); they belong to no component, so they stay in theme.css
+  for (const rule of model.rules) {
+    if (rule.owner.kind !== "utility") continue;
+    let printed: PrintedSelector[];
+    try {
+      printed = selector(rule, model, core, { prefix })!;
+    } catch (e) {
+      skipped.push({ rule, why: e instanceof Error ? e.message : String(e) });
+      continue;
+    }
+    const lines = lineText(() => partDeclarations(rule, model, core, n), rule, skipped);
+    if (lines === undefined || lines.length === 0) continue;
+    // one owner for all of them: neighbours under one at-rule share its block, as a component's rules do
+    pieces.push({ layer: layerOf(rule, model), selectors: printed, lines, source: rule.source, owner: "utilities" });
   }
   for (const { rule, why } of skipped)
     ctx.report({ code: "css.not-yet", path: rule.source, problem: `the css adapter does not print the rule ${rule.source}: ${why}`, fix: "it is printed when the state or value reaches what the adapter can write; remove the rule to silence this" });

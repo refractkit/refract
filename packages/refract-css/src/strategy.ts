@@ -35,6 +35,7 @@ export interface StrategyResult {
  * - a component part: `refract.env.parts` for an accessibility env (`dir` and `print` sort in their band), else its band's `instances` for an instance part (`context.instances`), else its band's `parts`;
  * - a structure (owner kind `structural`): like a part, in `refract.<band>.parts`;
  * - a global: the reset in `refract.reset`, the reduced-motion floor in `refract.env.floor`, an element's (or `themeSurface`'s) accessibility entry in `refract.env.globals`, the rest in `refract.globals.rules`.
+ * - a utility: `refract.env.utilities` for an accessibility env, else its band's `utilities`;
  * A mixin's rule has none: it prints folded into the parts that use it (`compose`). Scoped islands' rules (`<band>.scopes.dN`) are printed by the islands' own file.
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
  */
@@ -45,6 +46,7 @@ export function layerOf(r: Rule, model: ThemeModel): string {
     if (r.owner.path === "globals.reducedMotion" || r.owner.path.startsWith("globals.reducedMotion.")) return "refract.env.floor";
     return isA11yEnv(r.condition) ? "refract.env.globals" : "refract.globals.rules";
   }
+  if (kind === "utility") return isA11yEnv(r.condition) ? "refract.env.utilities" : `refract.${r.band}.utilities`;
   if (kind === "mixin") throw new Error(`the rule ${r.source} is a mixin's: it prints folded into the parts that use it (core.compose), never in a layer of its own`);
   if (isA11yEnv(r.condition)) return "refract.env.parts";
   if (kind === "structural") return `refract.${r.band}.parts`;

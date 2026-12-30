@@ -1152,10 +1152,12 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   const reports: TrimReport[] = [];
   // the tokens every css instance trimmed (null: one printed them all): the manifest marks them
   let left: ReadonlySet<string> | null | undefined;
-  const trimmed = (keep: ReadonlySet<string>): ReadonlySet<string> | undefined => {
+  const trimmed = (keep: ReadonlySet<string>, out: ReadonlySet<string>): ReadonlySet<string> | undefined => {
     const scan = s.options.scan;
     if (scan === undefined || scan.files === 0 || s.model === undefined) return undefined;
-    return usedTokens(s.model, scan.vars, { prefix: config.prefix, namespaces: namespaceTable(s.grammars.subsystems), named: namedKind([...s.grammars.subsystems, CORE_SUBSYSTEM]), brands: s.brandModels.map((b) => b.model), keep });
+    // a token only a utility reads is kept when the instance prints that class (`out`: what it leaves out)
+    const model = { ...s.model, rules: s.model.rules.filter((r) => r.owner.kind !== "utility" || !ruleSkipped(r, out)) };
+    return usedTokens(model, scan.vars, { prefix: config.prefix, namespaces: namespaceTable(s.grammars.subsystems), named: namedKind([...s.grammars.subsystems, CORE_SUBSYSTEM]), brands: s.brandModels.map((b) => b.model), keep });
   };
   await Promise.all(
     config.adapters.map(async (instance, i) => {
@@ -1198,7 +1200,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       if (instance.tokens === "used" && use === "css" && adapter.name === "css") {
         const keep = keptBy(instance.keep ?? [], s.model!.tokens.map((t) => t.path));
         keep.unmatched.forEach((e) => found.push(msg("config.tokens-keep-unmatched", formatPath(["adapters", i, "tokens", "keep"]), `the keep entry ${JSON.stringify(e)} of the instance ${instance.name} matches no token`, "fix the path or the glob, or remove it")));
-        trim = trimmed(keep.kept);
+        trim = trimmed(keep.kept, skipOf(instance.options));
         if (trim === undefined && s.options.scan === undefined)
           found.push(msg("config.tokens-used-without-scan", formatPath(["adapters", i, "tokens"]), `the instance ${instance.name} prints only the tokens something reads, and this build was given no scan of the content files: every token is printed`, "build with the CLI (it scans content), or pass options.scan, or set tokens: \"all\""));
       }
