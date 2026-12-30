@@ -4,6 +4,7 @@
 import type { ResolvedConfig, ResolvedInstance, ResolvedTheme } from "../config/resolve.js";
 import { componentVarName, containerAnchorName, kebab, mixinVarName, modeAttributeName, partVarName, variableName } from "../names/index.js";
 import { padName } from "../names/pad.js";
+import { overlap } from "./peer-ranges.js";
 import { varyingName } from "../model/varying.js";
 import { layerNames } from "../names/layers.js";
 import type { Container, ModeInfo, ThemeModel } from "../model/types.js";
