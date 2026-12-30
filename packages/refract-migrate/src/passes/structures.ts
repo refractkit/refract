@@ -226,6 +226,9 @@ export const structures: Pass = {
     }
 
     // ---- the container
+    // a child writes no 0.1 default where the parent has a container, and so the defaults (Q1278): no default container, and no default inset
+    const below = isObj(ctx.parent?.["layout"]) ? (ctx.parent!["layout"] as Dict)["container"] : undefined;
+    const over = ctx.child && !(ctx.parent !== undefined && below === undefined);
     const rawContainer = layout["container"];
     const rawColumns = layout["columns"];
     /** The cap of a container (or variant) of `mode`, as 0.2 reads it. */
@@ -248,7 +251,7 @@ export const structures: Pass = {
       const mode = modeOf(src["base"] ?? "fixed");
       const base = mode.base;
       // a child that does not name the mode leaves it to the parent (Q1278)
-      if ((own === undefined || base !== own.base || src["base"] !== undefined) && !(ctx.child && src["base"] === undefined)) out["base"] = base;
+      if ((own === undefined || base !== own.base || src["base"] !== undefined) && !(over && src["base"] === undefined)) out["base"] = base;
       if (mode.width !== undefined && src["maxWidth"] !== undefined) item("done", path, "0.1 read a container's width mode as its max-width and ignored maxWidth", "0.2 writes the width as maxWidth of a fluid container; the ignored maxWidth is not written");
       // 0.1: a variant has the container's cap unless it writes its own
       const wantRaw = mode.width !== undefined ? mode.width : (src["maxWidth"] ?? (own === undefined ? undefined : own.max));
@@ -274,8 +277,7 @@ export const structures: Pass = {
       return { out, base, written: want, authoredMax: src["maxWidth"], direction };
     };
 
-    // a child writes no 0.1 default (the parent has them, Q1278): no default container, and no default inset
-    if (layout !== undefined && Object.keys(layout).length > 0 && !(ctx.child && rawContainer === undefined)) {
+    if (!(over && rawContainer === undefined)) {
       let src: Dict;
       let defaulted = false;
       if (rawContainer === undefined) {
@@ -291,7 +293,7 @@ export const structures: Pass = {
       }
       const columnsInset = isObj(rawColumns) ? rawColumns["inset"] : undefined;
       const withInset: Dict = { ...src };
-      if (withInset["inset"] === undefined && scale("spacing") && !ctx.child) {
+      if (withInset["inset"] === undefined && scale("spacing") && !over) {
         withInset["inset"] = "base";
         item("done", ["layout", "container", "inset"], "0.1 padded a container with no inset by spacing's base", "Written as inset: ref(\"layout.spacing\")");
       }

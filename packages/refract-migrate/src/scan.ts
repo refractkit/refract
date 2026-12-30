@@ -272,6 +272,13 @@ export function scan(i: ScanInput): ScanResult {
     } else if (sub[1] === "layout") {
       const n = Object.keys(man?.structures["layout"] ?? {}).find((k) => k.toLowerCase() === sub[2]!.toLowerCase());
       if (n !== undefined) put(cls, man!.structures["layout"]![n]!, `the 0.1 layout class ${cls} is ${man!.structures["layout"]![n]!} in 0.2 (the structure's class)`, `write ${man!.structures["layout"]![n]!} where it stands`, at);
+      else if (/^container(-|$)/.test(sub[2]!)) {
+        const container = (i.raw["layout"] as { container?: Record<string, unknown> } | undefined)?.container ?? {};
+        const variant = Object.keys(container).find((k) => typeof container[k] === "object" && k !== "inset" && `container-${kebab(k)}`.toLowerCase() === sub[2]!.toLowerCase());
+        const attr = `data-${[i.prefix, "container-variant"].filter((x) => x !== "").join("-")}="${kebab(variant ?? "")}"`;
+        if (variant !== undefined) put(cls, null, `the 0.1 class ${cls} is the container's variant ${variant}: 0.2 has no class of its own for it, it is the attribute ${attr} beside the class ${full("container")}`, `write class ${full("container")} with the attribute ${attr}`, at);
+        else put(cls, null, `the 0.1 class ${cls} is a container class, and the written theme's build has none of that name`, "see the report's items on layout.container, and write the class manifest.json lists under structures.layout", at);
+      }
       else put(cls, null, `the 0.1 class ${cls} is a layout recipe class: ${NO_CLASS}; the recipe is a mixin (layout.mixins) a part uses`, "write the css in a part that uses the mixin, or the component helper that carries it", at);
     } else if (sub[1] === "components") {
       // the component first, then the recipe: the class is `<component>-<recipe>` as 0.1 spelled them (case aside)

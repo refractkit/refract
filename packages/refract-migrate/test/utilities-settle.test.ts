@@ -155,6 +155,17 @@ describe("the class map of a run on a JSON theme with no config", () => {
   });
 });
 
+describe("a container class", () => {
+  it("a variant's says the attribute that is the variant now", async () => {
+    const dir = tmp();
+    writeFileSync(join(dir, "old.json"), JSON.stringify({ layout: { spacing: { base: "8px" }, container: { base: "fluid", variants: { narrow: "fixed" } } } }));
+    writeFileSync(join(dir, "a.html"), '<i class="dt-layout-container-narrow"></i>\n');
+    expect(await runMigrate(["old.json", "--out", "theme.json", "--scan", "a.html"], { cwd: dir, stdout: { write: () => undefined }, stderr: { write: () => undefined } })).toBe(0);
+    const report = readFileSync(join(dir, "migrate-report.md"), "utf8");
+    expect(report).toMatch(/dt-layout-container-narrow is the container's variant narrow.*data-\w+-container-variant="narrow" beside the class \w+-container/);
+  });
+});
+
 describe("the headline", () => {
   it("one class with none has its grammar, and tones that are most of the loss name --keep-tones", () => {
     const one = migrate({ layout: { spacing: { base: "8px", variants: { sm: "4px" } } }, utilities: { spacing: { families: ["padding"] } } });
@@ -168,7 +179,7 @@ describe("what else prints otherwise is listed", () => {
   it("a fixed container with no breakpoints keeps 0.1's widths, with or without utilities", async () => {
     const widths = { sm: 576, md: 768, lg: 992, xl: 1280 };
     const spacing = { base: "8px" };
-    for (const layout of [{ spacing }, { spacing, container: "fixed" }, { spacing, container: { inset: "base" } }, { spacing, container: { base: "fluid", variants: { wide: "fixed" } } }]) {
+    for (const layout of [{ spacing }, { spacing, container: "fixed" }, { spacing, container: { inset: "base" } }, { spacing, container: { base: "fluid", variants: { wide: "fixed" } } }, {}]) {
       const r = migrate({ layout });
       expect(r.raw["breakpoints"], JSON.stringify(layout)).toEqual(widths);
       expect(r.items.some((i) => i.path === "breakpoints" && i.what.includes("576")), JSON.stringify(layout)).toBe(true);
@@ -177,7 +188,7 @@ describe("what else prints otherwise is listed", () => {
     const text = String(built.outputs["css"]["theme.css"]);
     for (const w of [576, 768, 992, 1280]) expect(text).toContain(`(width >= ${w}px)`);
     expect(text).not.toContain("(width >= 640px)");
-    for (const layout of [{ spacing, container: "fluid" }, { spacing, container: "960px" }, {}]) expect(migrate({ layout }).raw["breakpoints"], JSON.stringify(layout)).toBeUndefined();
+    for (const layout of [{ spacing, container: "fluid" }, { spacing, container: "960px" }]) expect(migrate({ layout }).raw["breakpoints"], JSON.stringify(layout)).toBeUndefined();
     expect(migrate({ layout: { spacing }, breakpoints: { md: 700 } }).raw["breakpoints"]).toEqual({ md: 700 });
   });
   it("a font size written in px prints in rem in its utility and recipe classes", () => {

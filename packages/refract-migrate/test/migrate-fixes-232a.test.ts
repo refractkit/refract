@@ -153,9 +153,9 @@ describe("5. the two renames of ADR 0009 decision 5", () => {
       expect(r.items.some((i) => i.kind === "unmigrated" && i.path === "effects.transitions"), name).toBe(true);
     }
   });
-  it("a valid 0.1 shape this step does not convert (a variant that is a list of parts) stays under Not built yet, where it was", () => {
+  it("a variant that is a list of parts is converted", () => {
     const r = migrate({ colors: { ink: "#111111" }, effects: { transitions: { property: "all", duration: 1, variants: { slow: [{ property: "all", duration: 2 }] } } } });
-    expect((r.raw as Dict)["effects"]["transitions"]).toBeDefined();
-    expect(r.items.some((i) => i.kind === "unmigrated" && i.path === "effects.transitions")).toBe(true);
+    expect((r.raw as Dict)["animation"]["transitions"]["slow"]).toEqual([{ property: "all", duration: 2 }]);
+    expect(r.items.filter((i) => i.kind === "unmigrated")).toEqual([]);
   });
 });

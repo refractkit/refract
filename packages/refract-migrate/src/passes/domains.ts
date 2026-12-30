@@ -15,18 +15,34 @@ export const OLD_KEYS: readonly string[] = ["variants", "recipes", "responsive",
 /** Names 0.2 reserves at a token's child position (and the transition's own fields): a variant with one is not moved (it stays listed), since 0.2 would refuse the name. */
 const RESERVED = ["base", "default", "DEFAULT", "modes", "when", "scale", "ladder", "at", "px", "fluid", "harmony", "palette", "live", "unit", "steps", "tones", "property", "duration", "timingFunction", "delay"];
 const PLAIN = ["property", "duration", "timingFunction", "delay"];
-const plainTransition = (v: unknown): v is Dict => isObj(v) && "duration" in v && Object.keys(v).every((k) => PLAIN.includes(k));
-/** 0.1's `effects.transitions` as 0.2's `animation.transitions` (the base transition under `base`, then one key per variant), or undefined where it is not a plain transition with plain variants (it then stays as it is, under "Not built yet"). */
-function movedTransitions(old: Dict): Dict | undefined {
+const plainPart = (v: unknown): v is Dict => isObj(v) && ("duration" in v || "property" in v) && Object.keys(v).every((k) => PLAIN.includes(k));
+/** A transition's value as 0.1 takes it: one part, a list of parts, or "none". A part with no duration printed none, which CSS reads as 0. */
+function transitionValue(v: unknown): unknown {
+  const part = (p: Dict): Dict => ("duration" in p ? clone(p) : { ...clone(p), duration: 0 });
+  if (v === "none") return v;
+  if (plainPart(v)) return part(v);
+  return Array.isArray(v) && v.length > 0 && v.every(plainPart) ? v.map(part) : undefined;
+}
+/**
+ * 0.1's `effects.transitions` as 0.2's `animation.transitions` (the base transition under `base`, then one key per variant), or undefined where it is not one (it then stays as it is, under "Not built yet").
+ * 0.1 took one token: a part written flat, or `{ base, variants }`; it read nothing else, and with no base it printed none (`gone` names what it never read).
+ */
+function movedTransitions(old: Dict): { out: Dict; gone: string[] } | undefined {
   const effects = old["effects"];
   const t = isObj(effects) ? effects["transitions"] : undefined;
   if (!isObj(t) || (isObj(old["animation"]) && "transitions" in old["animation"])) return undefined;
-  const { variants, ...base } = t;
-  if (!plainTransition(base)) return undefined;
-  if (variants !== undefined && (!isObj(variants) || !Object.values(variants).every(plainTransition) || Object.keys(variants).some((k) => RESERVED.includes(k)))) return undefined;
-  const out: Dict = { base: clone(base) };
-  for (const [k, x] of Object.entries(variants ?? {})) out[k] = clone(x);
-  return out;
+  const { variants, ...rest } = t;
+  const flat = !("base" in rest) && ("duration" in rest || "property" in rest);
+  const read = flat ? rest : "base" in rest ? rest["base"] : "none";
+  const gone = flat ? [] : Object.keys(rest).filter((k) => k !== "base");
+  // a key only 0.1's grammar has is not one to leave out here: the token stays listed
+  if (gone.some((k) => OLD_KEYS.includes(k) || k === "modes")) return undefined;
+  const base = transitionValue(read);
+  if (base === undefined) return undefined;
+  if (variants !== undefined && (!isObj(variants) || Object.keys(variants).some((k) => RESERVED.includes(k)) || Object.values(variants).some((v) => transitionValue(v) === undefined))) return undefined;
+  const out: Dict = { base };
+  for (const [k, x] of Object.entries(variants ?? {})) out[k] = transitionValue(x);
+  return { out, gone };
 }
 
 export const domains: Pass = {
@@ -46,7 +62,8 @@ export const domains: Pass = {
       if (!isObj(v)) continue;
       // a pass may have written some of the domain's tokens: the rest is copied token by token, and the 0.1-only keys listed inside what is copied
       if (Object.keys(v).length === 0) {
-        if (key === "animation" && moved !== undefined) {
+        // (a pass may have written under an empty domain: `layout: {}` had the default container)
+        if (ctx.claimedBelow([key]) || (key === "animation" && moved !== undefined)) {
           ctx.claim([key]);
           continue;
         }
@@ -58,7 +75,8 @@ export const domains: Pass = {
         // a domain's recipes are no token: the components pass makes them mixins (without it, carry copies them)
         if (ctx.claimed([key, name]) || name === "recipes") continue;
         if (key === "effects" && name === "transitions" && moved !== undefined) {
-          ctx.set(["animation", "transitions"], moved, ["effects", "transitions"]);
+          ctx.set(["animation", "transitions"], moved.out, ["effects", "transitions"]);
+          if (moved.gone.length > 0) ctx.item({ kind: "dropped", path: [key, name], what: `0.1 read nothing from ${moved.gone.join(", ")} here (a transition is written under base and variants) and printed no transition for it`, fix: "write each as a variant: { <name>: { property, duration } } under animation.transitions" });
           ctx.claim([key, name]);
           ctx.rewrite("transitions");
           continue;

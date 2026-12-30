@@ -138,7 +138,7 @@ describe("2. a theme with components, breakpoints and globals (reactSc)", () => 
         // (a domain's `recipes` are its `mixins` since 217, in the same place)
         const tokens = (o: object): string[] => Object.keys(o).map((t) => (t === "recipes" ? "mixins" : t));
         // (layout also gets its container, written after the tokens, Q1264, unless the theme wrote one)
-        const extra = k === "layout" && Object.keys(old[k] as object).length > 0 && !("container" in (old[k] as object)) ? ["container"] : [];
+        const extra = k === "layout" && !("container" in (old[k] as object)) ? ["container"] : [];
         if (TOKEN_DOMAINS.includes(k)) expect(Object.keys(theme[k] as object).sort(), `${name}.${k}`).toEqual([...tokens(old[k] as object), ...extra].sort());
         else if (k === "components") expect(Object.keys(theme[k] as object), `${name}.${k}`).toEqual(Object.keys((old[k] as { recipes: object }).recipes));
         // breakpoints keep their names and widths, minus a zero-width first one nothing names (221): 0.2's base holds at every width

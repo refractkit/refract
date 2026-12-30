@@ -36,7 +36,7 @@ export function utilitiesNameBreakpoints(old: Dict): boolean {
 /** Whether 0.1 printed a fixed container, which steps through the breakpoints' widths: the container, or one of its variants, is `fixed` or names no mode, and a theme with `layout` and no container had a fixed one. */
 export function fixedContainer(old: Dict): boolean {
   const layout = old["layout"];
-  if (!isObj(layout) || Object.keys(layout).length === 0) return false;
+  if (!isObj(layout)) return false;
   const fixed = (v: unknown): boolean => v === "fixed" || (isObj(v) && (v["base"] === undefined || v["base"] === "fixed"));
   const c = layout["container"];
   return c === undefined || fixed(c) || (isObj(c) && isObj(c["variants"]) && Object.values(c["variants"]).some(fixed));

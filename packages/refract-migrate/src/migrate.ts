@@ -5,6 +5,7 @@ import { deriveAxes } from "./parent-axes.js";
 import { followRenames, renameReservedComponents } from "./output-names.js";
 import { mergeChild } from "./merge-child.js";
 import { componentClasses, listMixins, mixinMoves, recipeClasses } from "./passes/mixin-classes.js";
+import { fixedContainer } from "./passes/breakpoints.js";
 import { keywordClash, settleNames, tellClasses } from "./passes/utilities.js";
 import { PASSES } from "./passes/index.js";
 import { clone, formatPath, isObj } from "./path.js";
@@ -301,6 +302,7 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
     }
     for (const k of keywordClash(whole, held)) {
       changed[k.fam] = { ...(isObj(changed[k.fam]) ? (changed[k.fam] as Dict) : isObj(own[k.fam]) ? (own[k.fam] as Dict) : {}), include: { properties: k.keep } };
+      utilityNames.excluded[`prop:${k.fam}:${k.prop}`] = `the parent has the class ${k.cls}, which the keyword class of ${k.prop} would take, so the child leaves the property out (rename it in the parent to have the classes)`;
       items.push({ kind: "check", path: `utilities.${k.fam}`, source: {}, what: `the parent has the class ${k.cls} on a component, a part or a mixin, which the keyword class of ${k.prop} would take: the child leaves that property out`, fix: `rename it in the parent (components.<name>: write <name>-ui), then take include.properties out of the child's utilities.${k.fam}`, entries: [] });
     }
     if (Object.keys(changed).length > 0) {
@@ -318,20 +320,31 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
   }
   items.push(...lines);
   listMixins(ordered, made);
-  // a child's class list and recipe classes are the whole theme's: what 0.1 printed for the parent and the patches together
+  // a child's class list and recipe classes are about the written child on its parent: what 0.1 printed for the two together, against what the two build
   const under = options.child === true ? (options.below ?? options.parentOld) : undefined;
+  const classed = under === undefined ? old : mergeChild(under, old);
+  if (parent !== undefined) whole = mergeChild(parent, ordered);
   if (under !== undefined && whole !== undefined) {
-    const all = migrate(mergeChild(under, old), { ...(options.keepTones === true && { keepTones: true }), ...(options.axes !== undefined && { axes: options.axes }) });
-    Object.assign(utilityNames, all.utilityNames);
-    const ofUtilities = (p: string): boolean => /^utilities(\.|$)/.test(p);
-    for (let k = items.length - 1; k >= 0; k--) if (ofUtilities(items[k]!.path)) items.splice(k, 1);
-    items.push(...all.items.filter((i) => ofUtilities(i.path)));
-  } else {
-    tellClasses(whole ?? ordered, utilityNames, (i) => ctx.item(i));
-    utilityNames.recipes = recipeClasses(old, ordered, made);
-    if (utilityNames.recipes.length > 0)
-      ctx.item({ kind: "utility", path: "utilities.mixins", from: ["utilities"], what: "0.1 printed a class for every recipe: each recipe class is a mixin printed as a class in 0.2 (utilities.mixins) under its new name, or is gone", fix: "change the markup to the new name; an app build prints only the ones its files write", entries: utilityNames.recipes.map((r) => (r.now === undefined ? `<was>-${r.was}: ${r.why!}` : `<was>-${r.was} -> <prefix>-${r.now}`)) });
+    // the names 0.1 printed are read from the two 0.1 themes; why a token or a property is out is what settling the parent and the child found
+    const flags = { ...(options.keepTones === true && { keepTones: true }), ...(options.axes !== undefined && { axes: options.axes }) };
+    const all = migrate(classed, flags);
+    const excluded = { ...migrate(under, flags).utilityNames.excluded, ...utilityNames.excluded };
+    Object.assign(utilityNames, all.utilityNames, { excluded, mapped: 0, lost: {} });
+    const naming = (i: ReportItem): boolean => i.what.startsWith("the utility classes are named another way");
+    if (!items.some(naming)) items.push(...all.items.filter(naming));
   }
+  // the naming rule's lists leave out a name the parent holds: it is not the utility's
+  if (held.size > 0)
+    for (const i of items)
+      if (i.what.startsWith("the utility classes are named another way"))
+        i.entries = i.entries.map((e) => e.replace(/[\w-]+ → ([\w-]+)(, )?/g, (pair, cls: string) => (held.has(cls) ? "" : pair)).replace(/, (?=\)| \(each)/, ""));
+  tellClasses(whole ?? ordered, utilityNames, (i) => ctx.item(i));
+  utilityNames.recipes = recipeClasses(classed, whole ?? ordered, made);
+  if (utilityNames.recipes.length > 0)
+    ctx.item({ kind: "utility", path: "utilities.mixins", from: ["utilities"], what: "0.1 printed a class for every recipe: each recipe class is a mixin printed as a class in 0.2 (utilities.mixins) under its new name, or is gone", fix: "change the markup to the new name; an app build prints only the ones its files write", entries: utilityNames.recipes.map((r) => (r.now === undefined ? `<was>-${r.was}: ${r.why!}` : `<was>-${r.was} -> <prefix>-${r.now}`)) });
+  // a child cannot write breakpoints for a container its parent's widths step: the line is the parent's
+  if (under !== undefined && whole !== undefined && fixedContainer(classed) && classed["breakpoints"] === undefined && whole["breakpoints"] === undefined)
+    ctx.item({ kind: "check", path: "breakpoints", from: ["layout", "container"], what: "this child has a fixed container and its parent writes no breakpoints: the container steps at 0.2's widths (640, 768, 1024, 1280 and 1536), where 0.1's were 576, 768, 992 and 1280", fix: "write breakpoints: { sm: 576, md: 768, lg: 992, xl: 1280 } in the parent" });
 
   // a size written in px is printed in rem by 0.2, and the classes follow the reader's font size
   const fontSize = isObj(ordered["typography"]) ? (ordered["typography"] as Dict)["fontSize"] : undefined;

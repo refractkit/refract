@@ -156,18 +156,34 @@ describe("a child theme", () => {
       return x.stdout;
     };
     run("base.ts", "--out", "p/theme.json");
-    out = run("night.ts", "--out", "c/theme.json", "--parent", "p/theme.json");
+    writeFileSync(join(dir, "all.html"), Object.keys(FIX.child.classes).filter((n) => n.startsWith("utilities-")).map((n) => `<i class="dt-${n}"></i>`).join("\n"));
+    out = run("night.ts", "--out", "c/theme.json", "--parent", "p/theme.json", "--scan", "all.html");
   });
   it("is settled against parent and child together: it builds, and each of its classes is 0.1's or listed", async () => {
     const parent = JSON.parse(readFileSync(join(dir, "p", "theme.json"), "utf8")) as R;
     const child = JSON.parse(readFileSync(join(dir, "c", "theme.json"), "utf8")) as R;
     const load = async (): Promise<unknown> => ({ theme: parent, format: "json" });
-    const whole = migrate({ ...FIX.child.parent, typography: { fontSize: { ...FIX.child.parent["typography"].fontSize, variants: { ...FIX.child.parent["typography"].fontSize.variants, ...FIX.child.patch["typography"].fontSize.variants } } }, colors: { ...FIX.child.parent["colors"], ...FIX.child.patch["colors"] } });
-    const probe = await built(child, [], { file: join(dir, "c", "theme.json"), load });
-    expect(probe.messages).toEqual([]);
-    const now = await built(child, [...new Set(names(FIX.child, whole))], { file: join(dir, "c", "theme.json"), load });
+    // the run's own class map, against the build of the child it wrote: no second migration
+    const map = (JSON.parse(readFileSync(join(dir, "c", "migrate-classes.json"), "utf8")) as R)["classes"] as Record<string, string | null>;
+    const report = readFileSync(join(dir, "c", "migrate-report.md"), "utf8");
+    const now = await built(child, [...new Set(Object.values(map).flatMap((to) => (to === null ? [] : [to.slice("df-".length)])))], { file: join(dir, "c", "theme.json"), load });
     expect(now.messages).toEqual([]);
-    expect(compare(FIX.child, whole, now).off).toEqual([]);
+    const off: string[] = [];
+    let same = 0;
+    for (const [name, rules] of Object.entries(FIX.child.classes).filter(([n]) => n.startsWith("utilities-"))) {
+      const to = map[`dt-${name}`];
+      if (to === undefined) off.push(`${name}: not in the map`);
+      else if (to === null) {
+        if (!report.includes(`dt-${name}`)) off.push(`${name}: not listed`);
+      } else {
+        const was = changed(name, shown(rules, oldSide(FIX.child)));
+        const got = now.classes.has(to.slice(3)) ? shown(now.classes.get(to.slice(3))!, now.side) : ["no such class"];
+        if (JSON.stringify(was) !== JSON.stringify(got)) off.push(`${name} -> ${to}: ${was.join(" | ")} / ${got.join(" | ")}`);
+        else same++;
+      }
+    }
+    expect(off).toEqual([]);
+    expect(same).toBeGreaterThan(0);
   }, 60000);
   it("its report has the class list", () => {
     const report = readFileSync(join(dir, "c", "migrate-report.md"), "utf8");

@@ -248,11 +248,11 @@ So a 0.1 class in your markup does nothing until you change it: `dt-utilities-pa
   under its reason.
 - **Some print otherwise:** `hover` applies only where the pointer can hover, a `group-` class reads the attribute
   `data-dt-group` in place of the class `dt-group` (`migrate-classes.json` lists it under `markers`, not `classes`),
-  `disabled` also matches `aria-disabled="true"`, and a border-width class also sets `border-style: solid`. A `light:`
-  class applies only where the theme attribute says `light`; 0.1 also applied it when the operating system prefers light
-  and no attribute was set. Font sizes written in
-  px print in rem, and a theme that writes no breakpoints gets 0.2's container widths (the report says so; write 0.1's as
-  `breakpoints` to keep them).
+  `disabled` also matches `aria-disabled="true"`, and a border-width class also sets `border-style: solid`. Of `light:` and
+  `dark:`, the one for the default theme mode (the first value, `light` as a rule) applies only where the theme attribute
+  says so; 0.1 also applied it when the operating system prefers that mode and no attribute was set. Font sizes written in
+  px print in rem. A theme with a fixed container and no breakpoints gets 0.1's widths written as `breakpoints`; a child
+  theme cannot, so the report gives the line for the parent.
 - **The class prefix can change.** A theme file with no build config takes your package's name (`dt-p-md` becomes
   `acme-p-md` in a package named `acme`); the run says so. Set `prefix: "dt"` in `refract.config.ts` to keep it.
 - **A component or part named like a utility class** is renamed, and the report says to what.

@@ -267,7 +267,7 @@ function classesOf(old: Dict, o: Dict, fams: unknown, rows: readonly Row[], keyw
       names = [...tokens].filter((n) => (inc.length === 0 || hit(inc, n)) && (fi.length === 0 || hit(fi, n)) && !hit(exc, n) && !hit(fe, n));
       // 0.1 printed a keyword only where no token it printed has the word
       if (o["keywords"] === true) {
-        const added = (OLD_WORDS[r.name] ?? []).filter((w) => word(w) && !tokens.has(w));
+        const added = (OLD_WORDS[r.name] ?? []).filter((w) => word(w) && !names.includes(w));
         added.forEach((w) => keywords.add(`${r.name}-${w}`));
         names = [...new Set([...names, ...added])];
       }
@@ -792,7 +792,7 @@ export function keepName(name: string, was: string, names: UtilityNames | undefi
     if (spec === undefined) return { why: `the ${row.fam} family is not written in utilities` };
     const sp: Dict = isObj(spec) ? spec : {};
     const props = isObj(sp["include"]) && Array.isArray((sp["include"] as Dict)["properties"]) ? ((sp["include"] as Dict)["properties"] as unknown[]) : undefined;
-    if (props !== undefined && !props.includes(row.prop)) return { why: `its property is not in the written ${row.fam} family's properties` };
+    if (props !== undefined && !props.includes(row.prop)) return { why: names?.excluded[`prop:${row.fam}:${row.prop}`] ?? `its property is not in the written ${row.fam} family's properties` };
     // the class
     let cls: string;
     const gone = "0.2 has no such class for the keyword";
@@ -844,6 +844,12 @@ export function keepName(name: string, was: string, names: UtilityNames | undefi
   return { why: "no family of 0.1's utilities has this name" };
 }
 
+/** Whether 0.2 binds a value of the theme mode to the operating system's setting: not the mode's default, which is the first value written. */
+function bound(raw: Dict, value: string): boolean {
+  const theme = isObj(raw["modes"]) ? (raw["modes"] as Dict)["theme"] : undefined;
+  return value !== (Array.isArray(theme) ? theme[0] : "light");
+}
+
 /** Reads every class 0.1 made against the written theme: how many have a 0.2 class, and one item for each reason the others have none, naming them all. */
 /** Class names, those with the same prefixes on one line, so a long list stays readable and complete. */
 function braces(list: readonly string[], bases: Record<string, string>): string[] {
@@ -865,10 +871,13 @@ export function tellClasses(raw: Dict, names: UtilityNames, add: (i: { kind: "dr
     if ("to" in k) names.mapped++;
     else (names.lost[k.why] ??= []).push(n);
   }
-  const light = names.states["light"] ?? names.states["theme.light"];
-  if (light !== undefined && !("cut" in light) && light.to === "modes") {
-    const hit = names.old.filter((n) => /(^|-)light-/.test(n.slice(0, n.length - names.bases[n]!.length)) && !Object.values(names.lost).some((l) => l.includes(n)));
-    if (hit.length > 0) add({ kind: "utility", path: "utilities", from: ["utilities"], what: 'light: classes apply only where data-<prefix>-theme="light" is set: 0.1 also applied them when the operating system prefers light and no attribute was set', fix: 'set data-<prefix>-theme="light" where they must apply, or write the base class for the light look and dark: for the other', entries: braces(hit, names.bases) });
+  // 0.1 applied a light: or dark: class with no attribute while the operating system asked for it; 0.2 does so only for the value the theme mode binds, which is not its default
+  for (const v of ["light", "dark"]) {
+    const st = names.states[v] ?? names.states[`theme.${v}`];
+    if (st === undefined || "cut" in st || st.to !== "modes" || bound(raw, v)) continue;
+    const prefix = new RegExp(`(^|-)${v}-`);
+    const hit = names.old.filter((n) => prefix.test(n.slice(0, n.length - names.bases[n]!.length)) && !Object.values(names.lost).some((l) => l.includes(n)));
+    if (hit.length > 0) add({ kind: "utility", path: "utilities", from: ["utilities"], what: `${v}: classes apply only where data-<prefix>-theme="${v}" is set: 0.1 also applied them when the operating system prefers ${v} and no attribute was set`, fix: `set data-<prefix>-theme="${v}" where they must apply, or write the class without ${v}: for the ${v} look and the other prefix for the other`, entries: braces(hit, names.bases) });
   }
   for (const [why, lost] of Object.entries(names.lost)) {
     add({ kind: "dropped", path: "utilities", from: ["utilities"], what: `${lost.length} 0.1 utility ${lost.length === 1 ? "class has" : "classes have"} no 0.2 class: ${why}`, fix: "take the class out of the markup, or write what it did: another class, or css on a part", entries: braces(lost, names.bases) });
