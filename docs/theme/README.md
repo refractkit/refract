@@ -31,5 +31,6 @@ A small badge on each section says which reader it suits. [Who is Refract for?](
 | [Brands](brands.md) | repaint a section with a few values and one attribute |
 | [Child themes](child-themes.md) | extend another theme and state only what changes |
 | [Build config](build-config.md) | choose the prefix, the folder, the outputs, several themes |
-| [Utilities](utilities.md) | write utility words on a part, or print them as classes |
+| [Utility words](utilities.md) | write utility words on a part with `apply` |
+| [Utility classes](utility-classes.md) | write classes in your markup, override a part, print a mixin as a class |
 | [Presets](presets.md) | write a headless library's states by hand (the `presets` key is not built yet) |

@@ -462,7 +462,7 @@ describe("docs:check", () => {
       assert.match(changed.stderr, /docs\.ts says the default of out is "refract", CONFIG_DEFAULTS says "dist"/);
       const rows = copy();
       const g = join(rows, "messages", "not-yet.ts");
-      writeFileSync(g, readFileSync(g, "utf8").replace("  utilities: {", '  newThing: { feature: "a new thing", milestone: "M9" },\n  utilities: {'));
+      writeFileSync(g, readFileSync(g, "utf8").replace("  prefix: {", '  newThing: { feature: "a new thing", milestone: "M9" },\n  prefix: {'));
       const added = run(rows);
       assert.notEqual(added.status, 0);
       assert.match(added.stderr, /not-yet\.ts row newThing has no mark in a config table/);
@@ -788,7 +788,7 @@ describe("values (step 282)", () => {
     assert.match(go(field), /"scale": fields lists .*gone.* and the schema's object form/);
     const cli = copy();
     edit(cli, "cli/init.ts", '  json: "@refractkit/json",', '  json: "@refractkit/json",\n  scss: "@refractkit/scss",');
-    assert.match(go(cli), /--adapter lists css, json and refract init has css, json, scss/);
+    assert.match(go(cli), /--adapter lists css, json, dtcg and refract init has css, json, scss, dtcg/);
     const use = copy();
     edit(use, "core/schema/values-docs.ts", '      kotlin: "Kotlin constants",\n', "");
     assert.match(go(use), /config's JSON Schema has adapters.* kotlin/);

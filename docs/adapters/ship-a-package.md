@@ -24,7 +24,7 @@ With `package` or `link` set, the default `out` is `theme/out`, so the build wri
 wrote 15 files to ./theme/out/manifest
 ```
 
-`package` makes a versioned package under that name; `link: true` (or `link: "@acme/theme"`) writes a linked package that apps import by one name, `@refractkit/manifest` for `true`, and `alias` is then ignored (`config.alias-with-link`). Setting both is the error `config.link-package`. Today neither key checks a new build against the last published one (continuity checks arrive with `refract diff`). Every token prints in a package ([Loading less](css/loading-less.md#print-fewer-tokens)).
+`package` makes a versioned package under that name; `link: true` (or `link: "@acme/theme"`) writes a linked package that apps import by one name, `@refractkit/manifest` for `true`, and `alias` is then ignored (`config.alias-with-link`). Setting both is the error `config.link-package`. Today neither key checks a new build against the last published one (continuity checks arrive with `refract diff`). Every token prints in a package ([Loading less](css/loading-less.md#print-fewer-tokens)), and so does every utility class the theme lists ([Utility classes](../theme/utility-classes.md#what-is-printed)).
 
 <a id="rule-ship-package-json"></a>
 The folder holds what the adapters wrote, and a `package.json` the build generates:

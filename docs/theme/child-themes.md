@@ -119,6 +119,8 @@ A path is read from the folder of the theme file that writes it: `"./parent.json
 <!-- level: start personas=1 -->
 ## Add, remove and replace
 
+The `utilities` key has a merge rule of its own: an object adds to the parent's classes ([Utility classes](utility-classes.md#change-the-set-of-a-parent-theme)).
+
 A child can add to its parent, take something away, or replace a node whole, and the build says which it did.
 
 ### Add something of your own

@@ -401,7 +401,7 @@ A [child theme](child-themes.md#take-something-away) can add a way to a state, `
 
 > **Not built yet:** `guard` and `native` on a state, the keys a preset uses to keep one library's attributes on that library's elements. They are accepted, and the build warns with `build.not-yet`; the members apply to every element until presets are built ([Presets](presets.md#the-presets-key)).
 
-The [`utilities` key](utilities.md#the-utilities-key) prints classes under a state as well: with the `busy` state declared under `states`, as above, `utilities: { colors: { states: ["hover", "busy"] } }` gives `hover:bg-ink` and `busy:bg-ink` for your markup.
+The [`utilities` key](utility-classes.md#switch-the-families-on) prints classes under a state as well: with the `busy` state declared under `states`, as above, `utilities: { colors: { states: ["hover", "busy"] } }` gives `hover:bg-ink` and `busy:bg-ink` for your markup.
 
 ### Read an attribute with no state
 

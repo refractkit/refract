@@ -202,7 +202,7 @@ export default {
 }
 ```
 
-The [words](../reference/values.md#the-apply-words) are listed with every other family on [Utilities](utilities.md).
+The [words](../reference/values.md#the-apply-words) are listed with every other family on [Utility words](utilities.md).
 
 ### Tint shadows from the ink
 
@@ -405,7 +405,7 @@ Also:
 - `live: true` beside `base` and `scale` prints each step as an expression over the base, so setting the base in CSS moves every step (see [live](../start/glossary.md#rule-glossary-live)); a scale that rounds (opacity, z-index) raises the browser floor to Chrome 125 and Firefox 118. `scale` takes every form it takes elsewhere ([Values](../reference/values.md#values-typography-fontSize-scale)).
 - A blur is a length, and [`unit`](../reference/values.md#values-effects-blur-unit) sets the unit it prints in: `blur: { base: 4, unit: "rem", scale: { sm: 1, md: 2 } }` prints `0.25rem` and `0.5rem` (`rootSize` says what `1rem` is).
 - A `live` blur with a named ratio also prints `--acme-blur-ratio` and `--acme-blur-px`; set either in CSS and every step follows.
-- The same with words: `apply: "shadow-md opacity-muted z-raised"` ([the words](../reference/values.md#the-apply-words), [Utilities](utilities.md)).
+- The same with words: `apply: "shadow-md opacity-muted z-raised"` ([the words](../reference/values.md#the-apply-words), [Utility words](utilities.md)).
 
 <!-- level: team personas=3,4 -->
 ## Mixins

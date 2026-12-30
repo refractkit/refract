@@ -336,7 +336,7 @@ Two entries whose widths overlap, with neither inside the other, are an error (`
 
 A mode's own value holds at every width; a mode value that changes by width writes its own `at`. Combinations follow the same rule: a token that depends on two modes (or on a brand and a mode) has the value of each combination at each width, so `compact` with `dark` gets the combination's own cell if it writes one, else the single-mode cell, whatever the attributes' elements (both on one element or split across `html` and a `div`).
 
-The [`utilities` key](utilities.md#the-utilities-key) prints classes across widths: `utilities: { spacing: { at: ["md", "lg"] } }` gives `md:p-lg` for your markup, beside the `md:` prefix of [`apply`](../start/first-hour.md#widths-the-standard-set-and-md).
+The [`utilities` key](utility-classes.md#switch-the-families-on) prints classes across widths: `utilities: { spacing: { at: ["md", "lg"] } }` gives `md:p-lg` for your markup, beside the `md:` prefix of [`apply`](../start/first-hour.md#widths-the-standard-set-and-md).
 
 <!-- level: advanced personas=5,6 -->
 ## The widths in a script and other tools

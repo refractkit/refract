@@ -73,7 +73,7 @@ The overrides are `instance`, which places a parent's instance part on this comp
 (`button.root({ kind: "solid" }, { instance: rail.itemFilled() })`), and, when the theme lists `utilities`, a CSS property for each class they
 print: `button({ kind: "soft" }, { padding: "lg", color: { base: "ink", hover: "brand-600" } })` adds `acme-p-lg`,
 `acme-text-ink` and `acme-hover:text-brand-600` after the part's class. The values and conditions are on
-[Utilities](../../theme/utilities.md#override-one-part-from-markup).
+[Utility classes](../../theme/utility-classes.md#override-one-part-from-markup).
 
 <a id="rule-helper-classname"></a>
 A `className` prop is appended after the part's own classes and never replaces them:

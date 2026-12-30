@@ -139,7 +139,7 @@ With `strict: true` a budget that is over fails the build instead, and nothing i
 
 ### Choose which tokens are printed
 
-The build reads the files of your project for the variable names they use. Once your code reads one variable, a token nothing reads is left out of `theme.css`, and the summary says how many (`tokens: 1 of 3 printed`). `content` says which files to read, and `content: []` turns the scan off, so every token prints. For a theme with `utilities` the build reads the same files for the classes they use, and prints only those ([Utilities](utilities.md#only-what-you-use-is-printed)).
+The build reads the files of your project for the variable names they use. Once your code reads one variable, a token nothing reads is left out of `theme.css`, and the summary says how many (`tokens: 1 of 3 printed`). `content` says which files to read, and `content: []` turns the scan off, so every token prints. For a theme with `utilities` the build reads the same files for the classes they use, and prints only those ([Utility classes](utility-classes.md#what-is-printed)).
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";

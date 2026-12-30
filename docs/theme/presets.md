@@ -269,5 +269,5 @@ theme.ts: error[build.state-as] states.highlighted.as: as "glow" is neither a co
 - [States](states.md): The core states, how aliases are placed, and states of your own.
 - [Components](components.md): The parts that style a state by its name.
 - [Animation](animation.md): Keyframes and durations for an exit that plays.
-- [Utilities](utilities.md): utility words on a part with `apply`, and the classes of the `utilities` key.
+- [Utility words](utilities.md): utility words on a part with `apply`.
 

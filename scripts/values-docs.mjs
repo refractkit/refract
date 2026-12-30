@@ -15,6 +15,10 @@
 //   <!-- values-docs: pseudo -->   ... <!-- /values-docs -->    the names a `pseudo` block may take
 //   <!-- values-docs: apply -->    ... <!-- /values-docs -->    the `apply` words: every short of the library's catalogue with what it reads, and the words that are one keyword
 // and docs/theme/states.md holds `<!-- values-docs: states -->`: the table of the core states with what each matches.
+// docs/reference/utility-names.md holds two more:
+//   <!-- values-docs: families -->  ... <!-- /values-docs -->    the utility families: what each holds, which the starter set has, how many classes each prints with the starter's tokens
+//   <!-- values-docs: catalogue --> ... <!-- /values-docs -->    one row per CSS property and short of `schema/catalogue.v1.json`, with an example class
+// The class counts need a build of the library (`pnpm -r build`): they are read from a build of the starter theme.
 //
 //   node scripts/values-docs.mjs [--root <dir>]          rewrite the blocks
 //   node scripts/values-docs.mjs --check [--root <dir>]  list what differs (`file:line  values  message`); exit 1 on any
@@ -22,9 +26,11 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import ts from "typescript";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+export const NAMES_PAGE = "reference/utility-names.md";
 // VALUES_DOCS_CORE points the generator at another copy of the library's `packages/refract` folder (the tests change a value or a text there)
 const PKG = process.env.VALUES_DOCS_CORE ? resolve(process.env.VALUES_DOCS_CORE) : join(REPO, "packages", "refract");
 export const VALUES_PAGE = "reference/values.md";
@@ -49,7 +55,7 @@ async function loadSources() {
     };
     walk("");
     const load = (p) => import(pathToFileURL(join(out, p)).href);
-    const [subsystems, docs, scale, members, conditions, notYet, adapterMod, conditionMod, registry, componentGrammar] = await Promise.all([
+    const [subsystems, docs, scale, members, conditions, notYet, adapterMod, conditionMod, registry, componentGrammar, utilityMod] = await Promise.all([
       load("subsystems/index.js"),
       load("core/schema/values-docs.js"),
       load("core/generators/scale.js"),
@@ -60,6 +66,7 @@ async function loadSources() {
       load("core/model/condition.js"),
       load("core/registry.js"),
       load("core/grammar/component.js"),
+      load("core/names/utility.js"),
     ]);
     const text = (rel) => readFileSync(join(src, rel), "utf8");
     return {
@@ -68,6 +75,9 @@ async function loadSources() {
       REFUSES: Object.fromEntries(subsystems.SUBSYSTEMS.flatMap((sub) => Object.entries(sub.schema).filter(([, sp]) => sp.tag === "token" && sp.refuses).map(([k, sp]) => [`${sub.key}.${k}`, sp.refuses]))),
       CATALOGUE: registry.catalogueOf(subsystems.SUBSYSTEMS),
       PSEUDOS: [...componentGrammar.PSEUDOS],
+      utilityName: utilityMod.utilityName,
+      STARTER_SET: utilityMod.STARTER_SET,
+      UTILITY_CATALOGUE: JSON.parse(readFileSync(join(PKG, "schema", "catalogue.v1.json"), "utf8")),
       VALUE_DOCS: docs.VALUE_DOCS,
       SCALE_RATIOS: scale.SCALE_RATIOS,
       STATES: members.CORE_STATE_MEMBERS,
@@ -369,7 +379,7 @@ const GROUP_PAGE = {
   Modes: "modes.md",
   States: "states.md",
   Globals: "globals.md",
-  Utilities: "utilities.md",
+  Utilities: "utility-classes.md",
   Brands: "brands.md",
   "Mixins and conditions": "components.md",
   "The theme file": "build-config.md",
@@ -492,7 +502,7 @@ export async function buildBlocks() {
     body.push(`## ${GROUP_TITLE[g] ?? g}`, "");
     const page = GROUP_PAGE[g];
     if (g === "The theme file") body.push("The config keys are written in `refract.config.ts`, [`format`](#values-format) in the theme file, and the flags on the command line.", "");
-    else body.push(`Taught on [${g === "Mixins and conditions" ? "Components" : g}](../theme/${page}).`, "");
+    else body.push(`Taught on [${g === "Mixins and conditions" ? "Components" : g === "Utilities" ? "Utility classes" : g}](../theme/${page}).`, "");
     for (const e of list) {
       body.push(entryText(e, model));
       const vals = e.free !== undefined ? e.free : e.source === "states" ? `${e.valueList.length} state names` : e.valueList.length > 6 ? `${e.valueList.slice(0, 4).map((v) => code(shown(v))).join(", ")} and ${e.valueList.length - 4} more` : e.valueList.map((v) => code(shown(v))).join(", ");
@@ -503,10 +513,108 @@ export async function buildBlocks() {
   return { index: index.join("\n"), entries: body.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd(), states, apply: applyBlock(model.catalogue), pseudo, problems: model.problems, entryList: entries };
 }
 
+// ---------------------------------------------------------------------------------------------------- the utility classes
+
+/** One line per utility family; a family of the catalogue with no text here fails, and so does a text for a family that is gone. */
+const FAMILY_TEXT = {
+  spacing: "padding, margin and gap",
+  colors: "text, background, border, outline and other colours",
+  radii: "corner radius",
+  typography: "font family, size and weight, line height and other text settings",
+  borders: "width and style of borders and outlines",
+  shadows: "box, text and drop shadows",
+  filters: "blur and backdrop blur",
+  opacity: "opacity",
+  motion: "transitions, animations, time and easing",
+  sizing: "width, height and their limits",
+  layout: "display, flex, alignment, position, overflow and stacking",
+  interaction: "cursor, text selection and pointer events",
+  scroll: "scroll margin and scroll padding",
+  borderColors: "border colour of one side or a pair of sides",
+};
+
+/** The token an example class reads, by domain. */
+const SAMPLE = { "layout.spacing": "md", colors: "brand.600", "layout.sizes": "page", "layout.aspectRatio": "video", "effects.zIndex": "raised", "effects.blur": "md", "effects.shadow": "md", "effects.opacity": "muted", "borders.width": "thick", "borders.radius": "md", "borders.style": "rule", "borders.offset": "lg", "typography.fontFamily": "body", "typography.fontSize": "lg", "typography.fontWeight": "bold", "typography.letterSpacing": "wide", "typography.lineHeight": "snug", "typography.textTransform": "heading", "animation.animations": "spin", "animation.transitions": "fade", "animation.delay": "short", "animation.duration": "fast", "animation.easing": "standard" };
+
+const cssName = (p) => p.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
+function catalogueBlock(S, problems) {
+  const cat = S.UTILITY_CATALOGUE;
+  const rows = [];
+  for (const [property, entry] of Object.entries(cat.properties)) {
+    for (const short of entry.shorts.length ? entry.shorts : [undefined]) {
+      const family = short === undefined ? entry.family : short.family;
+      if (!family) continue;
+      const domains = short?.domains ?? entry.domains;
+      const keywords = Object.keys(short?.keywords ?? entry.keywords);
+      const examples = [];
+      if (domains.length > 0) {
+        const token = `${domains[0]}.${SAMPLE[domains[0]] ?? "md"}`;
+        const made = S.utilityName({ property, ...(short && { short: short.short }), token }, cat, [token]);
+        if (made.error) problems.push(`values-docs.mjs: no example class for ${property}: ${made.error.problem}`);
+        else examples.push(made.name);
+      }
+      if (keywords.length > 0) examples.push(short ? `${short.short}-${keywords[0]}` : keywords[0]);
+      const set = (short?.properties ?? [property]).map((p) => (cssName(p) === p ? code(p) : `${code(cssName(p))} (${code(p)})`)).join(" and ");
+      rows.push({ family, set, short: short ? code(short.short) : "none", reads: domains.length ? domains.map(code).join(" or ") : "keywords only", examples: examples.map(code).join(", ") });
+    }
+  }
+  rows.sort((a, b) => cat.families.indexOf(a.family) - cat.families.indexOf(b.family));
+  return ["| CSS property | Short | Family | Reads | Example classes |", "| --- | --- | --- | --- | --- |", ...rows.map((r) => `| ${r.set} | ${r.short} | ${code(r.family)} | ${r.reads} | ${r.examples} |`)].join("\n");
+}
+
+/** How many classes each family prints over the starter, with no prefix (every family `true`), and what `utilities: true` prints. Read from a build. */
+async function starterCounts(families, problems) {
+  const paths = [join(PKG, "dist", "build.cjs"), join(REPO, "packages", "refract-css", "dist", "index.cjs"), join(REPO, "packages", "refract-starter", "dist", "index.cjs")];
+  if (paths.some((p) => !existsSync(p))) {
+    problems.push("values-docs.mjs: the class counts need the built packages: run `pnpm -r build` first");
+    return;
+  }
+  const require = createRequire(join(REPO, "packages", "refract-starter", "package.json"));
+  const [{ build }, { css }, { starter }] = paths.map((p) => require(p));
+  const count = async (utilities) => {
+    const out = await build({ format: 2, extends: starter, utilities }, { prefix: "acme", adapters: [{ use: "css", tokens: "all" }] }, { adapters: { css } });
+    const size = JSON.parse(out.files["diagnostics.json"]).size.instances.css.utilities;
+    return Object.fromEntries(Object.entries(size.families).map(([k, v]) => [k, v.plain.classes + v.prefixed.classes]));
+  };
+  return { each: await count(Object.fromEntries(families.map((f) => [f, true]))), set: await count(true) };
+}
+
+function familiesBlock(S, counts, problems) {
+  const cat = S.UTILITY_CATALOGUE;
+  for (const f of cat.families) if (!FAMILY_TEXT[f]) problems.push(`values-docs.mjs: the utility family "${f}" has no text in FAMILY_TEXT: add one`);
+  for (const f of Object.keys(FAMILY_TEXT)) if (!cat.families.includes(f)) problems.push(`values-docs.mjs: FAMILY_TEXT has "${f}", which the catalogue no longer has: remove it`);
+  const inSet = (f) => {
+    const v = S.STARTER_SET[f];
+    if (!v) return "no";
+    if (v === true) return "yes";
+    const shorts = v.include.properties.map((p) => code(`${p}-`)).join(", ");
+    return `${shorts} only, also with ${v.states.map((s) => code(`${cssName(s)}:`)).join(" and ")}`;
+  };
+  const total = Object.values(counts.set).reduce((a, b) => a + b, 0);
+  return [
+    "| Family | What it holds | In `utilities: true` | Classes with the starter's tokens |",
+    "| --- | --- | --- | --- |",
+    ...cat.families.map((f) => `| ${code(f)} | ${FAMILY_TEXT[f] ?? ""} | ${inSet(f)} | ${counts.each[f] ?? 0} |`),
+    "",
+    `The count is for a family set to \`true\`, with no prefixes. \`utilities: true\` prints ${total} classes over the starter: ${Object.entries(counts.set).map(([f, n]) => `${n} of ${code(f)}`).join(" and ")}, with the prefixes.`,
+  ].join("\n");
+}
+
+/** The two blocks of the utility names page. */
+export async function buildNameBlocks() {
+  const S = await loadSources();
+  const problems = [];
+  const counts = await starterCounts(S.UTILITY_CATALOGUE.families, problems);
+  const catalogue = catalogueBlock(S, problems);
+  const families = counts ? familiesBlock(S, counts, problems) : "";
+  return { families, catalogue, problems };
+}
+
 // ---------------------------------------------------------------------------------------------------- the page
 
 /** The pages that hold generated blocks, and the blocks each must hold: the Values page its four (the `apply` words and the pseudo-element names last), the States page the table of core states. */
-const PAGES = { [VALUES_PAGE]: ["index", "entries", "apply", "pseudo"], "theme/states.md": ["states"] };
+const PAGES = { [VALUES_PAGE]: ["index", "entries", "apply", "pseudo"], "theme/states.md": ["states"], [NAMES_PAGE]: ["families", "catalogue"] };
 const MARKER = /(<!-- values-docs: ([a-z]+) -->)\n([\s\S]*?)\n?(<!-- \/values-docs -->)/g;
 const lineOf = (text, chunk) => text.slice(0, text.indexOf(chunk)).split("\n").length;
 
@@ -517,6 +625,12 @@ export async function syncValues(root, { write }) {
   const blocks = await buildBlocks();
   for (const p of blocks.problems) problems.push({ file: `docs/${VALUES_PAGE}`, line: 1, message: p });
   if (blocks.problems.length > 0) return problems;
+  if (existsSync(join(root, "docs", NAMES_PAGE))) {
+    const names = await buildNameBlocks();
+    Object.assign(blocks, names, { problems: blocks.problems });
+    for (const p of names.problems) problems.push({ file: `docs/${NAMES_PAGE}`, line: 1, message: p });
+    if (names.problems.length > 0) return problems;
+  }
   for (const [page, names] of Object.entries(PAGES)) {
     const file = join(root, "docs", page);
     if (!existsSync(file)) continue;

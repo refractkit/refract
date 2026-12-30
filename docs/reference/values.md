@@ -689,7 +689,7 @@ Keys: `globals.reducedMotion`.
 
 ## Utilities
 
-Taught on [Utilities](../theme/utilities.md).
+Taught on [Utility classes](../theme/utility-classes.md).
 
 <a id="values-utilities-spacing-env"></a><a id="values-utilities-colors-env"></a><a id="values-utilities-typography-env"></a><a id="values-utilities-borders-env"></a><a id="values-utilities-sizing-env"></a><a id="values-utilities-layout-env"></a><a id="values-utilities-radii-env"></a><a id="values-utilities-shadows-env"></a><a id="values-utilities-filters-env"></a><a id="values-utilities-opacity-env"></a><a id="values-utilities-motion-env"></a><a id="values-utilities-interaction-env"></a><a id="values-utilities-scroll-env"></a><a id="values-utilities-borderColors-env"></a>
 
@@ -1023,7 +1023,7 @@ The kind is the name of an installed importer package; the command names the ins
 
 ## The `apply` words
 
-`apply` on a part writes utility words, as in `apply: "p-sm rounded-md shadow-md text-brand"` ([Utilities](../theme/utilities.md)). The tables are written from the library's catalogue, so a word that works is in them and a word that is not (`p-4`, `w-12`, `bg-gradient-x`) is an error that names the closest. A token name after a short is a step or a key of the token's domain (`p-sm`, `border-thick`, `text-brand`); a keyword is only the ones listed. A prefix before a word puts it under a condition: see [Utilities](../theme/utilities.md#write-a-word-under-a-state-or-a-width). A short alone reads the token named `base` of its domain (`border`, `rounded` and `shadow` read `borders.width.base`, `borders.radius.base` and `effects.shadow.base`). The CSS property column shows the camelCase key you would write in `css`.
+`apply` on a part writes utility words, as in `apply: "p-sm rounded-md shadow-md text-brand"` ([Utility words](../theme/utilities.md)). The tables are written from the library's catalogue, so a word that works is in them and a word that is not (`p-4`, `w-12`, `bg-gradient-x`) is an error that names the closest. A token name after a short is a step or a key of the token's domain (`p-sm`, `border-thick`, `text-brand`); a keyword is only the ones listed. A prefix before a word puts it under a condition: see [Utility words](../theme/utilities.md#write-a-word-under-a-state-or-a-width). A short alone reads the token named `base` of its domain (`border`, `rounded` and `shadow` read `borders.width.base`, `borders.radius.base` and `effects.shadow.base`). The CSS property column shows the camelCase key you would write in `css`.
 
 <!-- values-docs: apply -->
 ### Words that read a token

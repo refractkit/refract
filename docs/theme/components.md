@@ -82,7 +82,7 @@ Each section has a small badge for the level it suits; [Who is Refract for?](../
 ### Write a component with css and ref()
 
 <a id="rule-css-and-ref"></a>
-`css` is the form for a property no utility word covers, and `ref("…")` is how it reads a token. A component can also be written with `apply`, utility words that read your tokens ([Utilities](utilities.md) lists them), as in `apply: "inline-flex px-md hover:bg-brand-700"`; the two forms print the same rules. This is the button of [Getting started](../start/getting-started.md#2-add-a-button), written in `css`:
+`css` is the form for a property no utility word covers, and `ref("…")` is how it reads a token. A component can also be written with `apply`, utility words that read your tokens ([Utility words](utilities.md) explains them), as in `apply: "inline-flex px-md hover:bg-brand-700"`; the two forms print the same rules. This is the button of [Getting started](../start/getting-started.md#2-add-a-button), written in `css`:
 
 ```ts theme
 import { ref } from "@refractkit/core";
@@ -1020,8 +1020,9 @@ theme.ts: error[build.pseudo-content] components.card.parts.root.pseudo.before: 
 - [States](states.md): Style hover, focus, disabled and states of your own on a part.
 - [Modes](modes.md): Change a part by light and dark, a density or a tone.
 - [Breakpoints](breakpoints.md): Change a part from a width up.
-- [Utilities](utilities.md): Write the same component with utility words.
+- [Utility words](utilities.md): Write the same component with utility words.
 
 ### Reference
 
+- [Utility classes](utility-classes.md#override-one-part-from-markup): Change one property of a part from markup.
 - [Glossary](../start/glossary.md): Component, axis, mixin and the other words this page uses.

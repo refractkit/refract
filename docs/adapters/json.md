@@ -138,7 +138,7 @@ With `modes: true`, the surface of the Quick start theme (`["#ffffff", "#0e1117"
 
 (Trimmed to two rules.) A part's rule has no class name or selector; the cascade is yours to apply with `band` and `order`.
 
-With the [`utilities` key](../theme/utilities.md#the-utilities-key) each family is an owner (`utilities.spacing`, `"kind": "utility"`) with a flat `rules` list, one rule per class. The mixins' classes are under `utilities.mixins`, where a class has a rule for each condition of its mixin, all with the same `name`. Such a rule also has `name`, the class as markup writes it (`acme-md:p-md`), and `selector`, the class escaped (`.acme-md\:p-md`). Its `order` ranks it among the utilities of every family.
+With the [`utilities` key](../theme/utility-classes.md#switch-the-families-on) each family is an owner (`utilities.spacing`, `"kind": "utility"`) with a flat `rules` list, one rule per class. The mixins' classes are under `utilities.mixins`, where a class has a rule for each condition of its mixin, all with the same `name`. Such a rule also has `name`, the class as markup writes it (`acme-md:p-md`), and `selector`, the class escaped (`.acme-md\:p-md`). Its `order` ranks it among the utilities of every family.
 
 <a id="rule-json-schema"></a>
 `@refractkit/json/theme.schema.json` is the JSON Schema of the file, theme file and island file alike, for validation in a pipeline or types in a generator.

@@ -607,7 +607,7 @@ export const Save = () => <button {...button({ kind: "soft" }, { paddingInline: 
 It wins over the padding of the button. Once a file loads `theme.css`, a line `init --starter` adds to
 your app, the CSS holds only the classes your files use (about 20 kB, 3 kB gzipped; all of them are 94 kB, 9 kB
 gzipped). The helper loads the code for overrides (0.5 kB gzipped) only once the words of one are in your files.
-`utilities: { radii: true }` in your theme adds a family, `utilities: null` leaves all out ([Utilities](../theme/utilities.md)).
+`utilities: { radii: true }` in your theme adds a family, `utilities: null` leaves all out ([Utility classes](../theme/utility-classes.md)).
 
 ### Change a seed
 
@@ -698,7 +698,7 @@ The names you can write in `apply` and `ref()` over the starter (`refract check 
 | Borders | radii `sm` `md` `lg` `full`; width, `width.focus`, `style`, `offset`; the mixins `hairline` and `focus-ring` |
 | Effects | shadows `sm` and `md` (a darker one in dark), `opacity.disabled` |
 | Modes | `theme` (`light` and `dark`) and `density` (`comfortable` and `compact`) |
-| Utility classes | spacing, and `bg-`, `text-` and `border-` colours ([the `utilities` key](../theme/utilities.md#the-utilities-key)) |
+| Utility classes | spacing, and `bg-`, `text-` and `border-` colours ([the `utilities` key](../theme/utility-classes.md#switch-the-families-on)) |
 
 <a id="rule-starter-templates"></a>
 `@refractkit/starter/templates` exports the five files' names (`templates`) and the folder that holds them (`templatesDir`), which is how `init --starter` copies them. The other four, over the same tokens and with the markup they expect (`<prefix>` is yours: `acme` here):

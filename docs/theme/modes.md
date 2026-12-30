@@ -609,7 +609,7 @@ theme.ts: error[build.mode-scheme-twice] modes.tone.scheme: modes "time" and "to
 
 A mode named `theme` beside it is refused too (`name.reserved`).
 
-The [`utilities` key](utilities.md#the-utilities-key) prints classes under a mode as well: `utilities: { colors: { modes: ["dark"] } }` gives `dark:bg-ink` for your markup ([what `dark:` matches](utilities.md#what-a-mode-or-group-prefix-matches)).
+The [`utilities` key](utility-classes.md#switch-the-families-on) prints classes under a mode as well: `utilities: { colors: { modes: ["dark"] } }` gives `dark:bg-ink` for your markup ([what `dark:` matches](utility-classes.md#what-a-mode-or-group-prefix-matches)).
 
 ## Common mistakes
 
