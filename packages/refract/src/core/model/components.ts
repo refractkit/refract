@@ -933,6 +933,9 @@ export function composeEntries(entries: readonly Entry[], raw: Dict, context: Co
 /** The classes a component prints, without the theme prefix: its own and each part's, with the path that makes it. */
 export const componentClasses = (name: string, c: Dict): [string, string][] => [[kebab(name), sub("components", name)], ...(isPlain(c["parts"]) ? Object.keys(c["parts"] as Dict).filter((k) => k !== "root").map((k): [string, string] => [`${kebab(name)}-${kebab(k)}`, sub("components", name, "parts", k)]) : [])];
 
+/** The class of every component and part of a theme, without the theme prefix, with the path that makes it. */
+export const classesOf = (raw: Dict): [string, string][] => Object.entries((raw["components"] ?? {}) as Dict).flatMap(([n, c]) => (n !== "mixins" && isPlain(c) ? componentClasses(n, c) : []));
+
 /** Two names that print one attribute: `data-<component>-<axis>` twice, or a mode's `data-<mode>` on one of them. `name.clash`, at the later name. */
 export function checkComponentNames(raw: Dict, context: Context): Message[] {
   const out: Message[] = [];

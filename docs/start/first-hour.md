@@ -605,7 +605,7 @@ export const Save = () => <button {...button({ kind: "soft" }, { paddingInline: 
 ```
 
 It wins over the padding of the button. Once your app loads `theme.css`, only the classes your files use are in it;
-`utilities: null` leaves them out ([Utilities](../theme/utilities.md)).
+`utilities: { radii: true }` in your theme adds a family, `utilities: null` leaves all out ([Utilities](../theme/utilities.md)).
 
 ### Change a seed
 

@@ -47,7 +47,7 @@ describe("the starter theme", () => {
     expect(starter.utilities).toBe(true);
   });
 
-  it("a child leaves the classes out with `utilities: null`, and names the families it wants in an object that replaces `true`", async () => {
+  it("a child leaves the classes out with `utilities: null`, and an object adds to the starter set, also through a theme between", async () => {
     const classes = async (utilities: unknown) => {
       const { r } = await run({ format: 2, extends: starter, utilities });
       expect(bad(r)).toEqual([]);
@@ -56,12 +56,22 @@ describe("the starter theme", () => {
     const all = await classes(undefined);
     expect(all.size).toBe(873);
     expect(await classes(null)).toEqual(new Set());
-    // the starter set written out, as the docs give it, with one family more
-    const set = { spacing: true, colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] } };
-    expect(await classes(set)).toEqual(all);
-    const more = await classes({ ...set, radii: true });
-    expect(more.size).toBeGreaterThan(all.size);
-    expect(more.has("st-rounded-md")).toBe(true);
+    expect(await classes({ keep: ["p-lg"] })).toEqual(all);
+    const more = await classes({ radii: true, mixins: ["borders.mixins.hairline"] });
+    for (const c of all) expect(more.has(c), c).toBe(true);
+    for (const c of ["st-rounded-md", "st-borders-hairline"]) expect(more.has(c)).toBe(true);
+    const colours = await classes({ spacing: null });
+    expect([colours.has("st-p-md"), colours.has("st-hover:bg-brand")]).toEqual([false, true]);
+    // two levels up
+    const { r } = await run({ format: 2, extends: { format: 2, extends: starter, colors: { brand: "#0a7d5a" } }, utilities: { radii: true } });
+    expect(new Set((r.model?.rules ?? []).flatMap((x) => (x.owner.kind === "utility" ? [x.owner.name!] : []))).size).toBe((await classes({ radii: true })).size);
+  });
+
+  it("a component with the class of a utility is an error that names both", async () => {
+    const { r } = await run({ format: 2, extends: starter, components: { "text-muted": { css: { padding: 3 } } } });
+    expect(r.messages.filter((m) => m.level === "error").map((m) => [m.code, m.path])).toEqual([["name.clash", "components.text-muted"]]);
+    const out = await run({ format: 2, extends: starter, components: { "text-muted": { css: { padding: 3 } } }, utilities: { colors: { exclude: ["muted"] } } });
+    expect(bad(out.r)).toEqual([]);
   });
 
   it("turns the reduced-motion floor on", async () => {

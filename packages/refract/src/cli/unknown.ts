@@ -219,8 +219,6 @@ export const byStep = (a: string, b: string): number => stepRank(a) - stepRank(b
 /** By the last part of each, the step of a scale: `p-sm` before `p-md`. */
 const bySize = (a: string, b: string): number => byStep(a.slice(a.lastIndexOf("-") + 1), b.slice(b.lastIndexOf("-") + 1));
 
-/** The starter set as `utilities: true` stands for it, written out (ADR 0007 decision 8). */
-const STARTER: Record<string, Record<string, unknown>> = { spacing: {}, colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] } };
 /** A value as a theme file writes it. */
 const source = (v: unknown): string => {
   if (Array.isArray(v)) return `[${v.map(source).join(", ")}]`;
@@ -228,6 +226,8 @@ const source = (v: unknown): string => {
   const entries = Object.entries(v).map(([k, x]) => `${k}: ${source(x)}`);
   return entries.length === 0 ? "{}" : `{ ${entries.join(", ")} }`;
 };
+/** Whether a list of a family (`states`, `include.properties`) is the parent theme's: `own` is what a child writes, undefined for a theme with no parent. */
+const isParents = (own: unknown, ...path: readonly string[]): boolean => own !== undefined && own !== true && path.reduce<unknown>((o, k) => (typeof o === "object" && o !== null ? (o as Record<string, unknown>)[k] : undefined), own) === undefined;
 /** `"a"`, `"a" or "b"`, `"a", "b" or "c"`. */
 const either = (words: readonly string[]): string => (words.length === 1 ? words[0]! : `${words.slice(0, -1).join(", ")} or ${words[words.length - 1]!}`);
 
@@ -305,7 +305,8 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
       if (out.length > 0) steps.push(`remove ${out.map(q).join(" and ")} from ${at}.exclude`);
       if (inc.properties !== undefined && !inc.properties.some((p) => p === e.short || p === e.property)) steps.push(`add ${q(e.short ?? e.property)} to ${at}.include.properties`);
       if (Array.isArray(inc.tokens) && !(inc.tokens as string[]).some((x) => covers(x, e.token!))) steps.push(`add ${q(e.token)} to ${at}.include${Array.isArray(f.include) ? "" : ".tokens"}`);
-      if (steps.length > 0) return `${steps.join(" and ")}${where(i)}`;
+      const theirs = ["include", "exclude"].every((k) => isParents(t.facts.own, e.family, k));
+      if (steps.length > 0) return `${steps.join(" and ")}${where(i)}${theirs ? "; the list is the parent theme's and yours replaces it, so write all of it" : ""}`;
     }
     return undefined;
   };
@@ -368,11 +369,15 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
         const [key, word] = single(p)!;
         (adds[key] ??= []).push(key === "modes" ? (p.endsWith("=on") ? p.slice(0, -3) : p) : word);
       }
-      const settings = themes[made.theme]!.facts.settings as true | Record<string, unknown>;
-      if (settings === true) {
-        const family: Record<string, unknown> = { ...STARTER[f] };
+      const { starter, own, settings: written } = themes[made.theme]!.facts;
+      const settings = (written === true ? starter : written) as Record<string, unknown>;
+      const family: Record<string, unknown> = settings[f] === true ? {} : { ...(settings[f] as Record<string, unknown>) };
+      const inherited = Object.keys(adds).every((k) => isParents(own, f, k));
+      if (written === true || inherited) {
         for (const [key, words] of Object.entries(adds)) family[key] = [...((family[key] as string[] | undefined) ?? []), ...words];
-        return `write utilities: ${source({ ...STARTER, [f]: family })} in place of utilities: true${where(made.theme)}`;
+        // over a parent's families the one is enough, and in it the lists that change, whole: a child's list replaces its parent's
+        if (inherited) return `write utilities: ${source({ [f]: Object.fromEntries(Object.keys(adds).map((k) => [k, family[k]])) })}${where(made.theme)}`;
+        return `write utilities: ${source({ ...starter, [f]: family })} in place of utilities: true${where(made.theme)}`;
       }
       if (settings[f] === true) return `write utilities.${f} as ${source(adds)} in place of true${where(made.theme)}`;
       return `${Object.entries(adds)

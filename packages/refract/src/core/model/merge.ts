@@ -15,6 +15,7 @@
 // Not here: a scoped child's structure limits (adding a token, a part, a mode: M1.T4.S7/S8). `$new` and `$replace` are stripped from
 // the merged theme (a full theme refuses them) and listed in `markers`. "Every reference resolves" with did-you-mean is `validate-refs.ts`.
 import { MARKS } from "../grammar/marks.js";
+import { STARTER_SET } from "../names/utility.js";
 import { CORE_KEYS } from "../grammar/top.js";
 import { and } from "../helpers/conditions.js";
 import { CODES } from "../messages/codes.js";
@@ -1106,6 +1107,8 @@ function mergeWith(parent: object, child: object, options: MergeOptions, route: 
   // a brand merges over the theme without the brands (it is one of them); the brands a scoped child would inherit are not its own (below)
   if (route === "brand") delete base["brands"];
   if (base["breakpoints"] === true && isPlain(C["breakpoints"])) base["breakpoints"] = { ...STANDARD_BREAKPOINTS };
+  // and `utilities: true` the starter set: a child's object adds to it, changes a family of it or removes one
+  if (base["utilities"] === true && isPlain(C["utilities"])) base["utilities"] = STARTER_SET;
   const root = unwrap(options.grammar);
   const body = root.tag === "obj" ? mergeObj(root, base, strip(C), [], ctx) : clone(strip(C));
   const external = C["external"] ?? P["external"];

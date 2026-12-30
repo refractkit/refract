@@ -7,12 +7,12 @@ import { META } from "./meta.js";
 import { nearest } from "../schema/builder.js";
 import { name } from "./names.js";
 import { tokenPath } from "./values.js";
+import { STARTER_SET } from "../names/utility.js";
 
 /** The catalogue's families. */
 export const FAMILIES = ["spacing", "colors", "radii", "typography", "borders", "shadows", "filters", "opacity", "motion", "sizing", "layout", "interaction"] as const;
-/** The families flagged `starter` (ADR 0002 decision 13, Q419): data on the family, published as the catalogue's `starter`; `utilities: true` prints them. */
-const STARTER: Readonly<Partial<Record<(typeof FAMILIES)[number], true>>> = { spacing: true, colors: true };
-export const STARTER_FAMILIES: readonly string[] = FAMILIES.filter((f) => STARTER[f]);
+/** The families flagged `starter`: data on the family, published as the catalogue's `starter`; `utilities: true` prints them. */
+export const STARTER_FAMILIES: readonly string[] = FAMILIES.filter((f) => f in STARTER_SET);
 const ENV = ["reduced-motion", "forced-colors", "more-contrast", "print", "rtl", "ltr"] as const;
 const ARIA_STATES = ["current", "selected", "expanded", "pressed"];
 

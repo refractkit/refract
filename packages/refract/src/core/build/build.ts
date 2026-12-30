@@ -37,7 +37,7 @@ import { buildContext } from "../model/context.js";
 import { checkMemberSpelling } from "../model/state-spelling.js";
 import { checkStateLists } from "../model/state-list.js";
 import { responsive } from "../model/responsive.js";
-import { axesRegistry, checkComponentNames, checkGlobalNames, composeEntries, lowerComponents, lowerGlobals } from "../model/components.js";
+import { axesRegistry, checkComponentNames, checkGlobalNames, classesOf, composeEntries, lowerComponents, lowerGlobals } from "../model/components.js";
 import type { Entry } from "../model/components.js";
 import { findDuplicates, rangeChecks, placeParts, pseudoContent } from "../model/places.js";
 import { componentRules, orderFacts, globalRules, orderContext, siteOrder } from "../model/order.js";
@@ -68,7 +68,8 @@ import { rawThemeOf } from "../grammar/top.js";
 import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { catalogueData } from "../catalogue-data.js";
 import { tokenValues } from "../names/css-text.js";
-import { classPath, utilityNames } from "../names/utility.js";
+import { classPath, STARTER_SET, utilityNames } from "../names/utility.js";
+import { kebab } from "../names/kebab.js";
 import { prefixesOf, printableNames, stackReader, utilityRules } from "../model/utilities.js";
 import { landed, mixinRules } from "../model/mixin-classes.js";
 import { keepOf, usedClasses } from "./utilities.js";
@@ -1015,6 +1016,12 @@ const rulesStage: StageFn = (s) => {
     named = utilityNames(u, catalogue, [...new Set([...(s.tokens ?? []), ...s.brands.flatMap((x) => x.tokens ?? [])].map((x) => x.path))], { prefix: s.config?.prefix ?? "", values, keep: printable.keep });
     for (const [family, problem] of printable.left()) found.push(msg("value.utility-unprintable", u === true ? "utilities" : `utilities.${family}`, problem, `change the token so that property prints it, or name the properties you want in utilities.${family}.include.properties`));
     for (const c of named.clashes) found.push(msg("name.clash", u === true ? "utilities" : `utilities.${c.second.family}`, c.problem, c.fix));
+    // a component's or a part's class too: both rules would be on one element
+    const made = new Map(named.names.map((e) => [e.value, e]));
+    for (const [cls, path] of classesOf(t)) {
+      const e = made.get(cls);
+      if (e !== undefined) found.push(msg("name.clash", path, `the class ${JSON.stringify(e.name)} would be printed for ${path} and for ${e.token ?? `the keyword ${e.keyword}`} (${kebab(e.property)}), a class of utilities.${e.family}`, `rename the ${path.includes(".parts.") ? "part" : "component"}, or ${e.token === undefined ? `name the properties you want in utilities.${e.family}.include.properties` : `leave the token out of its classes: exclude: ["${e.token}"] in utilities.${e.family}`}`));
+    }
     // what an override writes for a class: a value that would name two is an error too
     const overrides = overridesOf(u, named.names, catalogue, s.context!, values);
     s.overrides = overrides.families;
@@ -1156,7 +1163,7 @@ const rulesStage: StageFn = (s) => {
       });
     };
     const all = (): ReturnType<typeof utilityNames>["names"] => utilityNames(Object.fromEntries(catalogue.families.map((x) => [x, true])), catalogue, s.tokens!.map((t) => t.path), { prefix }).names;
-    s.utilities = { lead, overrides: s.overrides ?? {}, read, rules, names, all, settings: u, prefixes, members: ns.members ?? {}, ...(kept !== undefined && { keep: kept.keep }) };
+    s.utilities = { lead, overrides: s.overrides ?? {}, read, rules, names, all, settings: u, starter: STARTER_SET, ...(hasExtends(s.input) && { own: s.input["utilities"] ?? {} }), prefixes, members: ns.members ?? {}, ...(kept !== undefined && { keep: kept.keep }) };
   }
   s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules, ...globalVaried.rules, ...utility] };
   return "stub";

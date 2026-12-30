@@ -283,11 +283,12 @@ The [JSON adapter](../adapters/json.md) lists the classes too. An adapter of you
 
 What the key holds:
 
-- Which families it lists: `spacing`, `sizing`, `layout`, `colors`, `typography`, `radii`, `borders`, `shadows`, `filters`, `opacity`, `motion` and `interaction`. A family is `true`, or an object that limits it: `include` (a list of token paths, or `{ properties, tokens }`) and `exclude` (a list of token paths). `include.tokens` and `exclude` narrow tokens, never keywords: `bg-current` prints with `tokens: ["brand"]`. A `tokens` map keyed by a domain (`sizes`) or a slot name (`fontSize`) lists tokens of that domain only. In a [child theme](child-themes.md) a family of `null` removes the parent's.
+- Which families it lists: `spacing`, `sizing`, `layout`, `colors`, `typography`, `radii`, `borders`, `shadows`, `filters`, `opacity`, `motion` and `interaction`. A family is `true`, or an object that limits it: `include` (a list of token paths, or `{ properties, tokens }`) and `exclude` (a list of token paths). `include.tokens` and `exclude` narrow tokens, never keywords: `bg-current` prints with `tokens: ["brand"]`. A `tokens` map keyed by a domain (`sizes`) or a slot name (`fontSize`) lists tokens of that domain only.
 - Prefixes on a class: `states` (a state such as `hover`, or a library's attribute written `data-open`, `data-state=open` or `aria-busy`, and `group-` before any of them, which reads an element you mark with the attribute `data-acme-group`, not with a class `group`), `at` for widths, `containers` for [container](containers.md) sizes written `"card/md"`, `env` for the visitor's setting (`reduced-motion`, `forced-colors`, `more-contrast`, `print`, `rtl` or `ltr`: [Values](../reference/values.md#values-utilities-spacing-env)), and `modes`, a list of mode values (`dark`, or `theme=dark` when the value is also a breakpoint's name). A mode value that no mode has is an error.
 - `keep`, a list of classes to print though no file has them ([below](#only-what-you-use-is-printed)), and `mixins`, a list of mixins to [print as one class each](#a-mixin-as-a-class).
 - `utilities: true` is the starter set: the `spacing` family, and the background, text and border colours (`bg-`, `text-`, `border-`) with `hover` and `focusVisible`. The other colour shorts (`fill-`, `outline-`, `accent-` and more) come by listing the `colors` family.
-- Over a theme with `utilities: true`, such as the starter, `utilities: null` removes the classes. An object **replaces** `true`, also one that holds only `keep` or `mixins`, so name the starter set in it beside what you add, as below.
+- **In a [child theme](child-themes.md)** an object adds to the parent's `utilities`, also when the parent says `true`, as the starter does: name only what you add or change. A family you name keeps the parent's settings that you don't write, but a list you write (`states`, `include.properties`) replaces the parent's list; `keep` and `mixins` add to it. A family of `null` goes, and `utilities: null` removes every class. `true` starts over: `colors: true` is the whole family with no prefixes, and `utilities: true` is the starter set and nothing else.
+- **A class has one owner.** A component or a part whose class is also a utility class or a mixin's is the error `name.clash`: a component `text-muted` in a theme with the colour `muted`, or a component `p` with a part `md`. Rename it, or leave the token out: `utilities: { colors: { exclude: ["muted"] } }`.
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -297,9 +298,9 @@ export default {
   format: 2,
   extends: starter,
   utilities: {
-    spacing: true,
-    colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] },
-    radii: true, // added
+    radii: true, // one family more
+    colors: { states: ["hover", "focusVisible", "active"] }, // the starter's two states, and one more
+    keep: ["p-lg"],
   },
 } satisfies RawThemeInput;
 ```
@@ -380,7 +381,7 @@ export default {
 
 In your markup: `class="acme-colors-control"`.
 
-A theme with `utilities: true`, or one that extends such a theme, needs the object form, because `true` holds no list: write the starter set beside `mixins`, as [the `utilities` key](#the-utilities-key) shows.
+In a child theme, `utilities: { mixins: [...] }` is enough: it adds to what the parent has, also to the starter's `utilities: true`. A theme that says `true` itself needs the object form, because `true` holds no list: write the families beside `mixins`, with `spacing: true` and `colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] }` for the starter set.
 
 - **The name** is the mixin's path without `mixins`: `typography.mixins.text.label` is `typography-text-label`, and `components.mixins.control-box` is `components-control-box`.
 - **A group lists every mixin below it:** `typography.mixins.text`, not a whole `typography.mixins`. A path that names no mixin is an error with the nearest name.

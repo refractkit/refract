@@ -5,8 +5,7 @@ import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
 import { classPath, utilityClass } from "../names/utility.js";
 import type { UtilityNameEntry } from "../names/utility.js";
-import { isPlain } from "../schema/builder.js";
-import { componentClasses, composeEntries } from "./components.js";
+import { classesOf, composeEntries } from "./components.js";
 import type { ComposedPart, Entry } from "./components.js";
 import { orderContextOf, orderEntries, readForm, siteOrder } from "./order.js";
 import { findOverlaps } from "./overlap.js";
@@ -33,7 +32,7 @@ export function mixinRules(theme: Dict, names: readonly UtilityNameEntry[], entr
   const pathOf = new Map(mixins.map((e) => [e.source, e.owner.path]));
   // a component and its parts, the families' classes, then each mixin's: a second one of a name is the error
   const taken = new Map([
-    ...Object.entries((theme["components"] ?? {}) as Dict).flatMap(([n, c]) => (n !== "mixins" && isPlain(c) ? componentClasses(n, c) : [])),
+    ...classesOf(theme),
     ...names.map((e) => [e.value, e.token ?? `the keyword ${e.keyword}`] as const),
   ]);
   const o = orderContextOf(context);

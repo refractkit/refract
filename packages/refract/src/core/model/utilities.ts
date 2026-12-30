@@ -4,7 +4,7 @@
 // the lists: `stackReader` reads one from its name, which `keep` or a scanned file gives (M2.5.T4.S1).
 import type { CatalogueData } from "../catalogue-data.js";
 import { kebab } from "../names/kebab.js";
-import { STARTER_SETTINGS, utilityClass } from "../names/utility.js";
+import { STARTER_SET, utilityClass } from "../names/utility.js";
 import type { UtilityNameEntry } from "../names/utility.js";
 import { conditionPrefix, prefixNamespace } from "../names/prefixes.js";
 import type { UtilityConditions } from "../names/prefixes.js";
@@ -85,9 +85,9 @@ export function prefixesOf(f: Dict, context: Context, at: string): Prefix[] {
 
 /** The families a theme's `utilities` lists: the name, its settings (`true` is `{}`; the starter's own for `utilities: true`) and where they are written. */
 export const familiesOf = (utilities: unknown, catalogue: CatalogueData): [family: string, settings: Dict, at: string][] =>
-  utilities === true
-    ? catalogue.starter.map((f) => [f, (STARTER_SETTINGS[f] ?? {}) as Dict, "utilities"])
-    : Object.entries((utilities ?? {}) as Dict).flatMap(([f, v]) => (!catalogue.families.includes(f) || v === null || (v !== true && typeof v !== "object") ? [] : [[f, v === true ? {} : (v as Dict), `utilities.${f}`]]));
+  Object.entries(((utilities === true ? STARTER_SET : utilities) ?? {}) as Dict).flatMap(([f, v]) =>
+    !catalogue.families.includes(f) || v === null || (v !== true && typeof v !== "object") ? [] : [[f, v === true ? {} : (v as Dict), utilities === true ? "utilities" : `utilities.${f}`]],
+  );
 
 /** The declarations of one class: each property its row sets reads the token (`var(--…)`; a negative `calc(-1 * …)`, a CSS function around it) or the keyword's value, read as a part's `css` value is (`100%` a length), then the row's `implies`. */
 function declarationsOf(e: UtilityNameEntry, catalogue: CatalogueData, source: string): { properties: readonly string[]; declarations: Declaration[] } {

@@ -194,8 +194,8 @@ function valueName(v: UtilityValue, catalogue: CatalogueData, tokens: Iterable<s
 }
 
 // ADR 0002 decision 13, ADR 0006 decision 4, Q419
-/** What `utilities: true` asks of its starter families: of the colours the `bg-`, `text-` and `border-` shorts, with `hover` and `focusVisible`; the other colour shorts come by listing `colors`. */
-export const STARTER_SETTINGS: Readonly<Record<string, UtilityFamilyNames & { readonly states?: readonly string[] }>> = { colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] } };
+/** The starter set, what `utilities: true` stands for, written out (a child theme's object merges over it): spacing, and of the colours the `bg-`, `text-` and `border-` shorts, with `hover` and `focusVisible`; the other colour shorts come by listing `colors`. */
+export const STARTER_SET: Readonly<Record<string, true | (UtilityFamilyNames & { readonly states?: readonly string[] })>> = { spacing: true, colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] } };
 /** A family as `utilities` writes it, the parts that choose names: `include` (a token list, or `{ properties, tokens }`) and `exclude`. */
 export interface UtilityFamilyNames {
   readonly include?: readonly string[] | { readonly properties?: readonly string[]; readonly tokens?: readonly string[] | Readonly<Record<string, readonly string[]>> };
@@ -233,12 +233,9 @@ const keyedCovers = (map: Readonly<Record<string, readonly string[]>>, path: str
  * default domains (`include.tokens` / `exclude` narrow them), and the negative of each token where the entry takes one. `tokens` is every token path of the theme. `keep` says which token classes are made: a name it refuses never exists, so it clashes with nothing.
  */
 export function utilityNames(utilities: unknown, catalogue: CatalogueData, tokens: readonly string[], o: UtilityNameOptions & { readonly values?: ReadonlyMap<string, string>; readonly keep?: (name: string, property: string, token: string, family: string) => boolean } = {}): { names: UtilityNameEntry[]; clashes: UtilityClash[] } {
-  const families: [string, UtilityFamilyNames][] =
-    utilities === true
-      ? catalogue.starter.map((f) => [f, STARTER_SETTINGS[f] ?? {}])
-      : typeof utilities === "object" && utilities !== null
-        ? Object.entries(utilities as Record<string, unknown>).filter(([f, v]) => catalogue.families.includes(f) && (v === true || (typeof v === "object" && v !== null))).map(([f, v]) => [f, v === true ? {} : (v as UtilityFamilyNames)])
-        : [];
+  const families = Object.entries(((utilities === true ? STARTER_SET : utilities) ?? {}) as Record<string, unknown>)
+    .filter(([f, v]) => catalogue.families.includes(f) && (v === true || (typeof v === "object" && v !== null)))
+    .map(([f, v]): [string, UtilityFamilyNames] => [f, v === true ? {} : (v as UtilityFamilyNames)]);
   const set = new Set(tokens);
   const names: UtilityNameEntry[] = [];
   /** A keyword class → its CSS value, for the message. */

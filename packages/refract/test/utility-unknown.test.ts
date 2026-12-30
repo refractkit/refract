@@ -127,6 +127,14 @@ describe("each fix, followed", () => {
     await followed("x-hover:p-lg", `write utilities.spacing as { states: ["hover"] } in place of true`, themed({ spacing: true, colors: true }));
     await followed("x-md:hover:bg-ink", `write utilities.colors as { at: ["md"], states: ["hover"] } in place of true`, themed({ colors: true }));
   });
+  it("in a child theme: the family alone, with the parent's list whole", async () => {
+    const over = async (name: string, utilities: unknown, own: R = {}): Promise<string[]> =>
+      (await reported({ "src/A.tsx": `<p className="${name}" />`, "parent.json": JSON.stringify(themed(utilities)) }, { theme: { format: 2, extends: "./parent.json", ...own } })).flatMap((m) => m.names!.map((x) => `${x.name} = ${x.fix}`));
+    expect(await over("x-hover:p-lg", true)).toEqual([`x-hover:p-lg = write utilities: { spacing: { states: ["hover"] } }`]);
+    expect(await over("x-active:bg-ink", true, { utilities: { keep: ["p-sm"] } })).toEqual([`x-active:bg-ink = write utilities: { colors: { states: ["hover", "focusVisible", "active"] } }`]);
+    expect(await over("x-active:bg-ink", true, { utilities: { colors: { states: ["hover"] } } })).toEqual([`x-active:bg-ink = add "active" to utilities.colors.states`]);
+    expect(await over("x-text-ink", { colors: { include: { properties: ["bg"] } } })).toEqual([`x-text-ink = add "text" to utilities.colors.include.properties; the list is the parent theme's and yours replaces it, so write all of it`]);
+  });
   it("a token that include or exclude leaves out", async () => {
     await followed("x-bg-rare", `remove "rare" from utilities.colors.exclude`);
     await followed("x-bg-rare", `add "colors.rare" to utilities.colors.include`, themed({ colors: { include: ["ink"] } }));
@@ -304,7 +312,7 @@ describe("with no prefix", () => {
     const numbers = got.filter((x) => x.endsWith(none)).map((x) => x.slice(0, -none.length));
     expect(numbers.filter((n) => !/-(?:\d+(?:\.\d+)?|\d*x*[sl]|md)$/.test(n))).toEqual([]);
     expect(numbers).toContain("tw-gap-4");
-    const dark = `write utilities: { spacing: {}, colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"], modes: ["dark"] } } in place of utilities: true`;
+    const dark = `write utilities: { spacing: true, colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"], modes: ["dark"] } } in place of utilities: true`;
     expect(got.filter((x) => !x.endsWith(none))).toEqual(["bg-black", "text-white"].map((c) => `tw-dark:${c} = ${dark}`));
   });
 });

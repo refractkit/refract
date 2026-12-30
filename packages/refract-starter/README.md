@@ -26,12 +26,11 @@ export default {
 
 The starter sets `utilities: true`: classes for spacing (`p-md`, `mt-sm`, `gap-lg`) and for background, text and border colours, with `hover:` and `focus-visible:`. Once your app loads `theme.css`, the build prints only the classes your files use. A theme you publish as a package prints all 873 (about 6 kB gzipped).
 
-`utilities: null` leaves them out. An object replaces the starter's `true`, so name its set beside what you add, such as `keep`:
+`utilities: null` leaves them out. An object adds to the starter's set, so name only what you add or change:
 
 ```ts
 utilities: {
-  spacing: true,
-  colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] },
+  radii: true, // one family more
   keep: ["p-lg"],
 },
 ```

@@ -26,7 +26,7 @@ export interface ScanText {
   report?(facts: UtilityFacts): void;
 }
 /** What the report of names that are no class needs of one built theme. */
-export interface UtilityFacts extends Pick<ThemeUtilities, "lead" | "names" | "all" | "read" | "keep" | "settings" | "prefixes" | "members"> {
+export interface UtilityFacts extends Pick<ThemeUtilities, "lead" | "names" | "all" | "read" | "keep" | "settings" | "starter" | "own" | "prefixes" | "members"> {
   /** The classes the theme makes, as printed. */
   readonly made: ReadonlySet<string>;
   /** Whether a file writes a class of the theme or imports its output. */
@@ -43,6 +43,10 @@ export interface ThemeUtilities {
   readonly all: () => readonly UtilityNameEntry[];
   /** The theme's `utilities` as merged. */
   readonly settings: unknown;
+  /** The families `utilities: true` stands for, written out. */
+  readonly starter: Readonly<Record<string, unknown>>;
+  /** Of a child theme: what its own file writes; the rest of `settings` is its parent's. */
+  readonly own?: unknown;
   /** Every single prefix a family can list: as a class writes it, the key it is listed under, and as that list writes it. */
   readonly prefixes: () => readonly (readonly [prefix: string, key: string, word: string])[];
   /** A `data-`/`aria-` prefix that a state holds, and so is written by the state's name. */
