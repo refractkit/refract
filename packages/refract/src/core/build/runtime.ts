@@ -1,9 +1,42 @@
-// `_runtime.js`, the runtime the helper modules share (ADR 0005 decisions 4 and 5): printed once per build into the class side writer's folder (Q261). A template string, so the build needs no file read; it is the golden `_runtime.js`
-// byte for byte (a test asserts it), `createHelpers(manifestData)` included. It imports nothing and computes no style. Each dev warning sits behind its own `process.env.NODE_ENV` check inside a `try`, so a bundler that defines
+// `_runtime.js`, the runtime the helper modules share (ADR 0005 decisions 4 and 5): printed once per build into the class side writer's folder (Q261). A template string, so the build needs no file read; without utilities it is the golden `_runtime.js`
+// byte for byte (a test asserts it), `createHelpers(manifestData)` included; a theme that lists `utilities` gets the parts that read a helper's overrides too (`utilities`, M2.5.T3.S1). It imports nothing and computes no style. Each dev warning sits behind its own `process.env.NODE_ENV` check inside a `try`, so a bundler that defines
 // it as "production" drops the warning and its text (the helper JS budget, M1.T6.S25, Q1007); with no `process` (a script tag) the helpers stay quiet (Q1035).
-export const RUNTIME_SOURCE = `// The runtime the helper modules share. It computes no style and imports no package. Each dev warning sits behind its own process.env.NODE_ENV check, so a bundler that defines it as "production" drops the warning and its text; with no process (a script tag) the helpers stay quiet unless the page sets globalThis.process = { env: { NODE_ENV: "development" } } first.
+const OVERRIDES = `
+/** The utility classes of a part's overrides, in the order written: a value or \`{ base, hover, md, ... }\`, joined to a class name from its family's table. */
+const overrideClasses = (label, utilities, overrides) => {
+  const out = [];
+  for (const [property, given] of Object.entries(overrides ?? {})) {
+    if (property === "instance" || given == null) continue;
+    const family = utilities.find((u) => Object.hasOwn(u.properties, property));
+    if (!family) {
+      try { if (process.env.NODE_ENV !== "production") warn(\`\${label}: no class sets "\${property}"; list its family in the theme's utilities\`); } catch {}
+      continue;
+    }
+    const { prefix, properties, conditions, exceptions } = family;
+    for (const [when, value] of Object.entries(typeof given === "object" ? given : { base: given })) {
+      if (value == null) continue;
+      try {
+        if (process.env.NODE_ENV !== "production") {
+          const sets = family.values.filter((set) => set.properties.includes(property));
+          const held = sets.filter((set) => set.values.includes(String(value)));
+          if (!held.length) warn(\`\${label}: "\${value}" is not a value of \${property} (\${sets.flatMap((set) => set.values).join(", ")})\`);
+          else if (when !== "base" && !held.some((set) => set.conditions.includes(when))) warn(\`\${label}: "\${when}" is not a condition of \${property} (\${["base", ...held.flatMap((set) => set.conditions)].join(", ")})\`);
+        }
+      } catch {}
+      const [, sign, name] = /(-?)(.*)/.exec(value);
+      out.push(prefix + (when === "base" ? "" : \`\${conditions[when] ?? when}:\`) + (exceptions[\`\${property} \${value}\`] ?? sign + [properties[property], exceptions[name] ?? name].filter(Boolean).join("-")));
+    }
+  }
+  return out;
+};
+`;
+/** `_runtime.js`; `utilities`: the theme lists utility families, so a part helper takes overrides. */
+export const runtimeSource = (utilities: boolean): string => {
+  const on = (text: string): string => (utilities ? text : "");
+  return `// The runtime the helper modules share. It computes no style and imports no package. Each dev warning sits behind its own process.env.NODE_ENV check, so a bundler that defines it as "production" drops the warning and its text; with no process (a script tag) the helpers stay quiet unless the page sets globalThis.process = { env: { NODE_ENV: "development" } } first.
 const ATTRIBUTES = Symbol.for("refract.attributes");
-const AXES = Symbol.for("refract.axes");
+const AXES = Symbol.for("refract.axes");${on(`
+const OVERRIDES = Symbol.for("refract.overrides");`)}
 const warn = (message) => console.warn(\`[refract] \${message}\`);
 const known = (map) => Object.keys(map).join(", ");
 
@@ -64,9 +97,9 @@ export const selector = (helper, props) => {
   }
   return result.map((tail) => \`.\${part.className}\${tail}\`).join(", ");
 };
-
+${on(OVERRIDES)}
 /** One part's helper: \`(props?, overrides?) => { className, ...attributes }\`. A \`className\` prop is added after the part's class; a responsive axis takes a value or \`{ base, md, ... }\`. */
-export const makePart = ({ component, part, anchor, className, axes, modes, attributes }) => {
+export const makePart = ({ component, part, anchor, className, axes, modes, attributes${on(", utilities = []")} }) => {
   const helper = (props, overrides) => {
     const out = { className };
     for (const [name, value] of Object.entries(props ?? {})) {
@@ -87,7 +120,10 @@ export const makePart = ({ component, part, anchor, className, axes, modes, attr
       }
     }
     const instance = overrides?.instance;
-    if (instance) out.className += \` \${typeof instance === "string" ? instance : instance.className}\`;
+    if (instance) out.className += \` \${typeof instance === "string" ? instance : instance.className}\`;${on(`
+    const classes = overrideClasses(\`\${component}.\${part}\`, utilities, overrides);
+    for (const name of classes) out.className += \` \${name}\`;
+    Object.defineProperty(out, OVERRIDES, { value: classes });`)}
     Object.defineProperty(out, ATTRIBUTES, { value: attributes });
     return out;
   };
@@ -97,14 +133,14 @@ export const makePart = ({ component, part, anchor, className, axes, modes, attr
 const camel = (name) => name.replace(/-+([a-zA-Z])/g, (_, c) => c.toUpperCase()).replace(/-+(?=[0-9])/g, "_").replace(/^[0-9]/, "_$&");
 
 /** A component's default export from its data: a helper per part (camelCase keys), callable as its root part, with \`$axes\`, \`$modes\` (each registry mode it reacts to, by its values) and \`$part\` (the theme's part name). The modules and \`createHelpers\` build it alike; \`varies\` is the modules' (the override warning's input). */
-export const component = (name, { axes = {}, modes = {}, parts, varies }) => {
+export const component = (name, { axes = {}, modes = {}, parts, varies${on(", utilities")} }) => {
   const made = {};
   const named = {};
   for (const [part, def] of Object.entries(parts)) {
     const own = {};
     for (const [key, axis] of Object.entries(axes)) if (axis.parts.includes(part)) own[key] = axis;
     const id = def.id ?? part;
-    const helper = (named[part] = made[id] = makePart({ component: name, part: id, anchor: def.anchor ?? def.className, className: def.className, axes: own, modes, attributes: def.attributes }));
+    const helper = (named[part] = made[id] = makePart({ component: name, part: id, anchor: def.anchor ?? def.className, className: def.className, axes: own, modes, attributes: def.attributes${on(", utilities")} }));
     if (varies) helper.varies = Object.hasOwn(varies, part) ? varies[part] : {};
   }
   const data = { ...made, $axes: axes, $modes: modes, $part: (part) => lookup(named, part) };
@@ -118,9 +154,14 @@ const escape = (text) => String(text).replace(/&/g, "&amp;").replace(/"/g, "&quo
 /** An escaped attribute string for templates and SSR. */
 export const toHtml = (result) => Object.entries(toAttrs(result)).map(([name, value]) => (value === "" ? name : \`\${name}="\${escape(value)}"\`)).join(" ");
 
-/** Add the classes, set the attributes, remove the part's attributes that are off; other classes stay. */
+${on(`const applied = /*#__PURE__*/ new WeakMap();
+`)}/** Add the classes, set the attributes, remove the part's attributes that are off${on(" and the override classes an earlier call added")}; other classes stay. */
 export const apply = (element, result) => {
-  const { class: classes, ...attributes } = toAttrs(result);
+  const { class: classes, ...attributes } = toAttrs(result);${on(`
+  if (result[OVERRIDES]) {
+    for (const name of applied.get(element) ?? []) element.classList.remove(name);
+    applied.set(element, result[OVERRIDES]);
+  }`)}
   for (const name of (classes ?? "").split(/\\s+/).filter(Boolean)) element.classList.add(name);
   for (const name of result[ATTRIBUTES] ?? []) if (!(name in attributes)) element.removeAttribute(name);
   for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
@@ -147,7 +188,9 @@ export const createHelpers = (manifest) => {
   for (const [name, mode] of Object.entries(manifest.modes ?? {})) registry[camel(name)] = { attribute: mode.attribute, values: mode.values, default: mode.default };
   const scopes = {};
   for (const [name, entry] of Object.entries(manifest.scopes ?? {})) scopes[name] = { route: entry.route, attributes: entry.attributes, ...(entry.class ? { class: entry.class } : {}) };
-  const components = {};
+${on(`  const prefix = manifest.theme?.prefix ? \`\${manifest.theme.prefix}-\` : "";
+  const utilities = Object.values(manifest.utilities ?? {}).map((family) => ({ ...family, prefix }));
+`)}  const components = {};
   for (const [name, entry] of Object.entries(manifest.components ?? {})) {
     const modes = {};
     for (const mode of Object.keys(entry.modes ?? {})) if (registry[camel(mode)]) modes[camel(mode)] = registry[camel(mode)].values;
@@ -155,7 +198,7 @@ export const createHelpers = (manifest) => {
     for (const [key, axis] of Object.entries(entry.axes ?? {})) axes[camel(key)] = axis;
     const parts = {};
     for (const [part, def] of Object.entries(entry.parts ?? {})) parts[part] = { ...def, id: camel(part) };
-    components[camel(name)] = open(component(camel(name), { axes, modes, parts }), \`part of \${name}\`, () => STUB);
+    components[camel(name)] = open(component(camel(name), { axes, modes, parts${on(", utilities")} }), \`part of \${name}\`, () => STUB);
   }
   const scope = makeScope(scopes, registry);
   return {
@@ -171,3 +214,4 @@ export const createHelpers = (manifest) => {
   };
 };
 `;
+};

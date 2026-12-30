@@ -141,7 +141,14 @@ scope (`{ "data-df-brand": "blue" }`). An island also has its `depth` and its `f
 stylesheet your page loads when it uses it.
 
 <a id="rule-manifest-presets"></a>
-`presets` and `utilities` are always `{}` for now: presets are not built yet, and the utility classes, which print in the sheet, are not listed here yet.
+`presets` is always `{}` for now: presets are not built yet.
+
+<a id="rule-manifest-utilities"></a>
+`utilities.<family>`: what names the [utility classes](../theme/utilities.md#override-one-part-from-markup) of a family, for `createHelpers` and your own tools; `{}` when the theme lists none.
+`values` says which `values` and `conditions` each group of `properties` takes. The class of one is `<prefix>-`, the condition's entry in `conditions` and a `:` when it has one, then the property's entry in
+`properties`, `-` and the value (`padding` and `lg` under `md` are `acme-md:p-lg`; an empty entry leaves out its `-` too, and a negative's `-` comes first: `acme--m-lg`).
+`exceptions` holds what that rule gets wrong: a value to what stands for it (`"layout.spacing.md": "layout-spacing-md"`), or `"<property> <value>"` to the whole class.
+Classes that set two properties (`size-md`, `rounded-t-md`) are not listed.
 
 <a id="rule-manifest-structures"></a>
 `structures.<domain>.<kind>.<name>`: the structures, the layout classes core generates (layout's columns, stacks, grids

@@ -46,6 +46,7 @@ Put each example in your `theme.ts`; the CSS under it is what the build prints. 
 | `dark:` | [a word that holds in one mode](#write-a-word-for-dark) | Team |
 | `apply` beside `css`, in an axis | [words next to the rest of a part](#words-beside-css-and-in-a-choice) | Advanced |
 | `utilities: { … }` | [a class per token for your markup](#the-utilities-key) | Advanced |
+| `button({}, { padding: "lg" })` | [a class on one part, typed, from a component's helper](#override-one-part-from-markup) | Advanced |
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
@@ -287,6 +288,59 @@ What the key holds:
 - `keep`, to print a class an app builds at run time, and `utilities.mixins`, to print a mixin as one class (neither is built yet).
 - `utilities: true` is the starter set: the `spacing` family, and the background, text and border colours (`bg-`, `text-`, `border-`) with `hover` and `focusVisible`. The other colour shorts (`fill-`, `outline-`, `accent-` and more) come by listing the `colors` family.
 
+### Override one part from markup
+
+A component's helper takes utility classes as a second argument, written as CSS properties. With this theme:
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  colors: { ink: "#0e1117", surface: "#ffffff", brand: { ladder: "#6d28d9" } },
+  layout: { spacing: { md: 16, lg: 24 } },
+  utilities: { spacing: { at: ["md"] }, colors: { states: ["hover"] } },
+  components: {
+    button: {
+      css: { padding: ref("layout.spacing.md") },
+      axes: { kind: { solid: { css: { color: ref("colors.surface") } }, soft: { css: { color: ref("colors.brand") } } } },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```tsx
+import button from "@refract-theme/components/button";
+
+export const Save = () => (
+  <button {...button({ kind: "soft" }, { padding: "lg", color: { base: "ink", hover: "brand-600" } })}>Save</button>
+);
+```
+
+```txt
+{"className":"acme-button acme-p-lg acme-text-ink acme-hover:text-brand-600","data-acme-button-kind":"soft"}
+```
+
+Each property adds its class after the part's own, in the order you write them; which one wins is [the cascade's](#where-a-class-sits-in-the-cascade) to decide, not the order. The editor offers the values, and one the theme has no class for is a type error, as is a property of a family that `utilities` does not list. In development the helper also warns.
+
+A value is what the class has after its property:
+
+| You write | The class | What it is |
+| --- | --- | --- |
+| `padding: "lg"`, `color: "brand-600"` | `p-lg`, `text-brand-600` | a token of the domain the property reads first, its path joined by `-` |
+| `width: "full"`, `alignItems: "center"`, `display: "hidden"` | `w-full`, `items-center`, `hidden` | a keyword, without the start that the property's keywords share |
+| `marginTop: "-md"` | `-mt-md` | a negative, where the property takes one |
+| `width: "layout.spacing.md"`, `padding: "layout.spacing"` | `w-layout-spacing-md`, `p` | any other token, or the domain's own root token, by its full path |
+| `padding: { base: "md", md: "lg" }` | `p-md md:p-lg` | a map of conditions: `base` for none, and each prefix the family lists |
+
+- **Conditions:** a state is written as in the theme (`focusVisible`), every other prefix as in the class, without its colon (`md`, `dark`, `group-hover`, `"@card/md"`). A mode value named `base` is written with its mode: `"size=base"`.
+- **`filter` takes a full path** (`"effects.blur.md"`, `"effects.shadow.md"`), because `blur-` and `drop-shadow-` both set it.
+- **One property each:** a class that sets two (`size-md`, `rounded-t-md`) has no override. Write both properties: `{ width: "md", height: "md" }`.
+- **One value, one class:** a token named like a keyword of its property with another value (`borders.style.dashed` that is `solid`) is the error `name.clash`.
+- **What it costs:** a bundle gets the join and a small table per listed family, once for all components. For the starter theme that is about 0.5 kB gzipped with `utilities: true`, and about 1.3 kB with every family. A theme without `utilities` gets none of it.
+- **The classes must be printed.** The types follow the theme's `utilities`; a CSS instance with `skip: ["utilities"]` prints no rule for them.
+- **styled-components:** the generated components will take no such argument; pass the classes, or extend the component.
+
 ### Where a class sits in the cascade
 
 A class sits with the state of its prefix: `bg-ink` with the base rules, `hover:bg-ink` with the hover rules, after the parts of the same state. So a class beats the part in its own [band of states](states.md) and loses to the part in a later band: `bg-ink` on a button replaces its background and keeps its hover, and `hover:bg-ink` replaces its hover. A width, a container, `print` or a direction keeps the class with the base rules (`md:p-md`); a state comes later, so `hover:` beats `md:`, where Tailwind has `md:` beat `hover:`. The visitor's settings (`reduced-motion:`, `forced-colors:`, `more-contrast:`) come after every state.
@@ -374,7 +428,7 @@ A class under a condition starts with its prefixes, each followed by `:` (`md:ho
 | print and direction | `print`, `rtl`, `ltr`, with `print` first: `print:rtl` |
 | env | `reduced-motion`, `forced-colors`, `more-contrast` |
 
-So a class with every kind is `md:@card/md:data-side=top:aria-sort=ascending:dark:group-focus:hover:disabled:print:rtl:reduced-motion:p-md`. In markup you write the name as it is (`class="md:p-md"`); the stylesheet escapes it in its selector (`.md\:p-md`), as `CSS.escape` does, and the manifest lists the plain name.
+So a class with every kind is `md:@card/md:data-side=top:aria-sort=ascending:dark:group-focus:hover:disabled:print:rtl:reduced-motion:p-md`. In markup you write the name as it is (`class="md:p-md"`); the stylesheet escapes it in its selector (`.md\:p-md`), as `CSS.escape` does.
 
 Breakpoint, container, alias, state, env and mode-value names share these prefixes, so one name can't mean two things. A mode value that is also another name is written `name=value` (the class prints `tone-kind=sm:` for a mode `toneKind`, and the entry you write is `toneKind=sm`). A `data-` or `aria-` prefix that a state holds is written by the state's name: with `open` holding `data-state="open"`, write `open`, not `data-state=open`; `aria-busy` and `aria-busy=true` are one condition, write `aria-busy`. A value can't hold a colon. A breakpoint, container size, mode name or mode value can't start with `max-`, `only-`, `group-`, `data-` or `aria-`, or hold `-to-` (`max-md` the breakpoint would print like `max-md` the range), and the build says which condition it would be taken for. The Tailwind spellings `motion-reduce` and `contrast-more` are `reduced-motion` and `more-contrast` here.
 

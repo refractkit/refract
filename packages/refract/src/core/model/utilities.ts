@@ -27,14 +27,14 @@ const attr = (v: string): [string, string | true] => {
 };
 
 /** One prefix a family lists: the condition, the prefix's input, where it is written. */
-interface Prefix {
+export interface Prefix {
   readonly condition: Condition;
   readonly pre: UtilityConditions;
   readonly source: string;
 }
 
 /** The prefixes of one family, plain first. */
-function prefixesOf(f: Dict, context: Context, at: string): Prefix[] {
+export function prefixesOf(f: Dict, context: Context, at: string): Prefix[] {
   const list: Prefix[] = [{ condition: {}, pre: {}, source: at }];
   // `utilities: true` has no family path: its rules point at `utilities`
   const src = (s: string): string => (at === "utilities" ? at : at + s);
@@ -80,6 +80,12 @@ function prefixesOf(f: Dict, context: Context, at: string): Prefix[] {
   });
   return list;
 }
+
+/** The families a theme's `utilities` lists: the name, its settings (`true` is `{}`; the starter's own for `utilities: true`) and where they are written. */
+export const familiesOf = (utilities: unknown, catalogue: CatalogueData): [family: string, settings: Dict, at: string][] =>
+  utilities === true
+    ? catalogue.starter.map((f) => [f, (STARTER_SETTINGS[f] ?? {}) as Dict, "utilities"])
+    : Object.entries((utilities ?? {}) as Dict).flatMap(([f, v]) => (!catalogue.families.includes(f) || v === null || (v !== true && typeof v !== "object") ? [] : [[f, v === true ? {} : (v as Dict), `utilities.${f}`]]));
 
 /** The declarations of one class: each property its row sets reads the token (`var(--…)`; a negative `calc(-1 * …)`, a CSS function around it) or the keyword's value, read as a part's `css` value is (`100%` a length), then the row's `implies`. */
 function declarationsOf(e: UtilityNameEntry, catalogue: CatalogueData, source: string): { properties: readonly string[]; declarations: Declaration[] } {
@@ -199,14 +205,10 @@ export function printableNames(sets: readonly (readonly [brand: string, tokens: 
 export function utilityRules(utilities: unknown, names: readonly UtilityNameEntry[], catalogue: CatalogueData, context: Context, prefix: string): Rule[] {
   const ns = prefixNamespace(context);
   const o = orderContextOf(context);
-  const families: [string, Dict, string][] =
-    utilities === true
-      ? catalogue.starter.map((f) => [f, (STARTER_SETTINGS[f] ?? {}) as Dict, "utilities"])
-      : Object.entries((utilities ?? {}) as Dict).flatMap(([f, v]) => (!catalogue.families.includes(f) || v === null || (v !== true && typeof v !== "object") ? [] : [[f, v === true ? {} : (v as Dict), `utilities.${f}`]]));
   interface U extends Ranked { rule: Omit<Rule, "order" | "tier"> }
   interface B extends Bucket<U> { id: string; condition: Condition; tuple: readonly number[]; rank: readonly number[] }
   const buckets = new Map<string, B>();
-  for (const [family, f, at] of families) {
+  for (const [family, f, at] of familiesOf(utilities, catalogue)) {
     for (const p of prefixesOf(f, context, at)) {
       const pre = conditionPrefix(p.pre, ns);
       // a prefix with no name (an unknown state, a member written as an attribute) is the reference pass's or the prefix check's error: nothing to build

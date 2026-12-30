@@ -1,5 +1,5 @@
 // `manifest.json`, the contract part (ADR 0005 decisions 1 and 2; plan M1.T6.S8, S9): written once per theme by core from the model, the raw theme and the naming helper, whatever adapters are configured. It owns
-// `manifest`, `theme`, `fonts`, `modes`, `breakpoints`, `containers`, `components`, `elements`, `scopes`, `structures`, `tokens`, `peers` and `outputs`; `presets` and `utilities` print `{}` until M3 and M2.5.
+// `manifest`, `theme`, `fonts`, `modes`, `breakpoints`, `containers`, `components`, `elements`, `scopes`, `structures`, `tokens`, `peers` and `outputs`; `presets` prints `{}` until M3; `utilities` holds what a part helper's overrides read (`overrides.ts`).
 // The class side (a part's class string, an island's file) is each class-based adapter's, through its `markup` hook; a build without one lists the anchor as the class string (composed, ADR 0005 decision 3) and no island file.
 import type { ResolvedConfig, ResolvedInstance, ResolvedTheme } from "../config/resolve.js";
 import { componentVarName, containerAnchorName, kebab, mixinVarName, modeAttributeName, partVarName, variableName } from "../names/index.js";
@@ -90,7 +90,7 @@ export function variablesOf(model: ThemeModel, prefix: string): Dict[] {
 
 /** The manifest of one theme: the keys in the order the golden has them. */
 /** `named`: whether a kind's references print its name, so its tokens print no variable (`reference: "name"`): `variable: null`. */
-export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: ResolvedTheme, printed: readonly Printed[], named: (kind: string) => boolean, raw: Dict = {}, varies?: Map<string, Record<string, string[]>>, namespaces: Readonly<Record<string, string>> = {}, islands: readonly { name: string; model: ThemeModel }[] = [], trimmed: ReadonlySet<string> | null = null): Dict {
+export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: ResolvedTheme, printed: readonly Printed[], named: (kind: string) => boolean, raw: Dict = {}, varies?: Map<string, Record<string, string[]>>, namespaces: Readonly<Record<string, string>> = {}, islands: readonly { name: string; model: ThemeModel }[] = [], trimmed: ReadonlySet<string> | null = null, utilities: Dict = {}): Dict {
   const prefix = config.prefix;
   const c = model.context;
   const variables = variablesOf(model, prefix);
@@ -138,7 +138,7 @@ export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: Res
     scopes,
     presets: {},
     structures: structuresOf(model, prefix, named, lists, namespaces),
-    utilities: {},
+    utilities,
     tokens: Object.fromEntries(model.tokens.map((t) => [t.path, { variable: named(t.kind) ? null : variableName(t.path, { prefix, namespaces }), kind: t.kind, ...(trimmed?.has(t.path) && { trimmed: true }), ...(t.description !== undefined && { $description: t.description }), ...(t.extensions !== undefined && { $extensions: t.extensions }) }])),
     ...(variables.length > 0 && { variables }),
     peers,

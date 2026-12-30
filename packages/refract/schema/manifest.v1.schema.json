@@ -727,6 +727,75 @@
         "owner"
       ],
       "additionalProperties": false
+    },
+    "utility-family": {
+      "type": "object",
+      "properties": {
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Each CSS property an override may set, in camelCase, to what its class names start with (`padding`: `p`); an empty string when a keyword is the whole class (`display`)."
+        },
+        "conditions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Each condition as an override writes it, to its prefix in a class (`focusVisible`: `focus-visible`, `md`: `md`)."
+        },
+        "exceptions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What the join `<property>-<value>` would get wrong: a value to what stands for it in the class (`layout.spacing.md`: `layout-spacing-md`; an empty string: the property's part alone), or `<property> <value>` to the whole class."
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "properties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The properties that take these values."
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Every value they take, as an override writes it: a token of the property's short domain (`md`, `brand-600`), a keyword (`full`), a negative (`-md`), or a full token path (`layout.spacing.md`)."
+              },
+              "conditions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The conditions the family lists for them, `base` (none) left out."
+              }
+            },
+            "required": [
+              "properties",
+              "values",
+              "conditions"
+            ],
+            "additionalProperties": false
+          },
+          "description": "What each property takes."
+        }
+      },
+      "required": [
+        "properties",
+        "conditions",
+        "exceptions",
+        "values"
+      ],
+      "additionalProperties": false
     }
   },
   "type": "object",
@@ -890,12 +959,9 @@
     "utilities": {
       "type": "object",
       "additionalProperties": {
-        "type": "object",
-        "additionalProperties": {
-          "type": "string"
-        }
+        "$ref": "#/$defs/utility-family"
       },
-      "description": "Family to name to class string."
+      "description": "The utility families the theme lists, each with what a part's overrides need to name its classes: `<prefix>-<condition>:<property>-<value>`, or without `<condition>:`. Empty when the theme lists none."
     },
     "tokens": {
       "type": "object",

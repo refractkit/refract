@@ -108,7 +108,7 @@ describe("the manifest's JSON Schema", () => {
   });
   it("{} and [] are valid for every map and list", () => {
     const m = gold("expected", "css-only", "manifest.json");
-    m["utilities"] = { spacing: { sm: "df-u-sm" } };
+    m["utilities"] = { spacing: { properties: {}, conditions: {}, exceptions: {}, values: [] } };
     expect(validate(schema, m)).toEqual([]);
     for (const k of ["modes", "breakpoints", "containers", "components", "elements", "scopes", "presets", "structures", "utilities", "tokens", "peers", "outputs"]) m[k] = {};
     m["fonts"] = [];

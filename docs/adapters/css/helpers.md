@@ -65,9 +65,15 @@ An axis at its default value, or a missing prop, writes no attribute: `button()`
 <a id="rule-helper-part"></a>
 A component's module has a callable default export. `button({ kind: "soft" })` is `button.root({ kind: "soft" })`; the
 other parts of a component are on it by name. A helper takes the component's axes as flat props, an optional second
-argument of overrides (in 0.2.0 only `instance`, which places a parent's instance part on this component's root:
-`button.root({ kind: "solid" }, { instance: rail.itemFilled() })`), and returns `{ className, …attributes }` to spread onto the element. A wrong value is a type
+argument of [overrides](#rule-helper-overrides), and returns `{ className, …attributes }` to spread onto the element. A wrong value is a type
 error.
+
+<a id="rule-helper-overrides"></a>
+The overrides are `instance`, which places a parent's instance part on this component's root
+(`button.root({ kind: "solid" }, { instance: rail.itemFilled() })`), and, when the theme lists `utilities`, a CSS property for each class they
+print: `button({ kind: "soft" }, { padding: "lg", color: { base: "ink", hover: "brand-600" } })` adds `acme-p-lg`,
+`acme-text-ink` and `acme-hover:text-brand-600` after the part's class. The values and conditions are on
+[Utilities](../../theme/utilities.md#override-one-part-from-markup).
 
 <a id="rule-helper-classname"></a>
 A `className` prop is appended after the part's own classes and never replaces them:
@@ -139,7 +145,8 @@ In development an unknown part or value warns and in production it is ignored. E
 
 <a id="rule-apply"></a>
 `apply(element, result)` adds the classes and sets or removes the listed attributes on an element, leaving its other
-classes alone.
+classes alone. A second call with other overrides also removes the override classes that the call before added, so `{ padding: "lg" }` then
+`{ padding: "sm" }` leaves one of them. It knows only what `apply` added on this page: a class from server markup, or one from `className`, stays.
 
 ```ts
 import button from "@refract-theme/components/button";
@@ -163,7 +170,8 @@ class="acme-button" data-acme-button-kind="soft"
 `createHelpers(manifest)` builds the same helpers from the data of `manifest.json`, for script tags, several themes in one
 bundle and micro-frontends. It returns `{ components, scope, portalHost, portalProps, lookup, selector, toAttrs, toHtml,
 apply }`; each component is callable as its root and carries its parts and the `$` data. The parts and props are not
-typed, because the data is read at run time.
+typed, because the data is read at run time. Overrides work as in the modules when the theme that `createHelpers` is imported from lists
+`utilities` too; without them its runtime has no code for them.
 
 ```ts
 import { createHelpers } from "@refract-theme";

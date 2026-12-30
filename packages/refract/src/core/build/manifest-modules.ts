@@ -2,6 +2,7 @@
 // while it listed each part's properties (what the part varies by state or axis, the override warning's input, ADR 0007 decision 7). They import the shared runtime (`_runtime.js`): the data is literal, the code is `makePart`, so a bundle
 // ships only the components it imports. The text equals the golden `button.js|d.ts`; `createHelpers` (the runtime) builds the same shape from the manifest at run time and a test calls both.
 import { camel, kebab } from "../names/index.js";
+import type { OverrideFamily } from "./overrides.js";
 
 type Dict = Record<string, unknown>;
 type Value = string | boolean | null;
@@ -62,7 +63,7 @@ function tree<Row extends { path: string[] }>(rows: readonly Row[], depth: numbe
 }
 
 /** The two files of one component. `varies`: its parts' varied properties (theme part name to property to the states and axes). `targets`: the components that have an instance part sitting on it, as `component.part`. */
-function moduleOf(name: string, c: Component, registry: Record<string, Mode>, varies: Record<string, Record<string, string[]>>, targets: readonly string[], instances: Record<string, string>): { js: string; types: string } {
+function moduleOf(name: string, c: Component, registry: Record<string, Mode>, varies: Record<string, Record<string, string[]>>, targets: readonly string[], instances: Record<string, string>, families: readonly string[]): { js: string; types: string } {
   const C = up(camel(name));
   const axes = Object.entries(c.axes).map(([a, x]) => [camel(a), a, x] as const);
   const modes = Object.keys(c.modes).filter((m) => registry[m] !== undefined).map((m) => [camel(m), registry[m]!] as const);
@@ -71,7 +72,7 @@ function moduleOf(name: string, c: Component, registry: Record<string, Mode>, va
 
   // the JS: literal data over the runtime's `component` (the helper JS budget, M1.T6.S25)
   const varied = parts.filter((p) => Object.keys(varies[p.name] ?? {}).length > 0);
-  const js = [`import { component } from "../_runtime.js";`, ""];
+  const js = [`import { component } from "../_runtime.js";`, ...families.map((f) => `import ${familyVar(f)} from "../utilities/${kebab(f)}.js";`), ""];
   if (varied.length > 0)
     js.push(
       "// what each part varies by state or axis, axes by their theme name: the override warning's input, so filled in development only",
@@ -89,7 +90,7 @@ function moduleOf(name: string, c: Component, registry: Record<string, Mode>, va
   js.push(`export default /*#__PURE__*/ component(${q(camel(name))}, {`);
   if (axes.length > 0) js.push(`  axes: ${object(axes.map(([k, , a]) => axisJs(k, a, true)), "  ")},`);
   if (modes.length > 0) js.push(`  modes: ${inline(modes.map(([k, m]) => `${key(k)}: ${list(m.values)}`))},`); // the registry modes it reacts to, by their values (\`$modes\`); scope() writes them
-  js.push(`  parts: ${object(parts.map(partJs), "  ")},`, varied.length > 0 ? "  varies," : "  varies: {},", "});", "");
+  js.push(`  parts: ${object(parts.map(partJs), "  ")},`, varied.length > 0 ? "  varies," : "  varies: {},", ...(families.length > 0 ? [`  utilities: [${families.map(familyVar).join(", ")}],`] : []), "});", "");
 
   // the types: the shared ones are imported from `_runtime.d.ts` (Q982)
   const T = (a: string): string => `${C}${up(a)}`;
@@ -99,6 +100,7 @@ function moduleOf(name: string, c: Component, registry: Record<string, Mode>, va
   const some = targets.length > 0;
   const mine = parts.filter((p) => p.part.instance !== undefined && instances[`${name}.${p.name}`] !== undefined);
   if (mine.length > 0) used.add("InstanceHelper");
+  if (families.length > 0) used.add("Utilities");
   const body = axes.map(([k, , a]) => `export type ${T(k)} = ${onOff(a) ? "boolean" : union(a.values)};`);
   body.push("");
   for (const p of parts) {
@@ -110,7 +112,7 @@ function moduleOf(name: string, c: Component, registry: Record<string, Mode>, va
     }
     body.push("}");
   }
-  body.push(some ? `/** A class an instance part returned for this child (${targets.join(", ")}). */` : "/** A class an instance part returned for this child (none exists in this theme; the type is the contract). */", `export type ${InstanceClass} = string & { readonly __instanceOf: ${q(name)} };`, `export interface ${C}Overrides {`, "  // The utility families the theme lists would be keys here (none in this theme), so only `instance` exists.", `  instance?: ${InstanceClass}${some ? ` | { readonly className: ${InstanceClass} }` : ""} | undefined;`, "}", "");
+  body.push(some ? `/** A class an instance part returned for this child (${targets.join(", ")}). */` : "/** A class an instance part returned for this child (none exists in this theme; the type is the contract). */", `export type ${InstanceClass} = string & { readonly __instanceOf: ${q(name)} };`, ...(families.length > 0 ? [`export interface ${C}Overrides extends Utilities {`] : [`export interface ${C}Overrides {`, "  // The utility families the theme lists would be keys here (none in this theme), so only `instance` exists."]), `  instance?: ${InstanceClass}${some ? ` | { readonly className: ${InstanceClass} }` : ""} | undefined;`, "}", "");
   const helper = (p: (typeof parts)[number]): string => (instances[`${name}.${p.name}`] === undefined ? `PartHelper<${props(p)}, ${C}Overrides>` : `InstanceHelper<${up(camel(p.part.instance!))}InstanceClass>`);
   body.push(`declare const ${variable(camel(name))}: {`);
   if (root !== undefined) body.push(`  (props?: ${props(root)} | null, overrides?: ${C}Overrides): PartResult;`);
@@ -125,13 +127,75 @@ function moduleOf(name: string, c: Component, registry: Record<string, Mode>, va
   return { js: `${js.join("\n")}\n`, types: `${[...imports, ...body].join("\n")}\n` };
 }
 
+/** A family's import in a component module: `_spacing`, which none of the module's own names is. */
+const familyVar = (f: string): string => `_${camel(f)}`;
+
+/** `utilities/<family>.js` and `.d.ts`: what the components' overrides read to join a class name of the family, once for all of them. `prefix`: what the classes start with (`df-`). */
+function familyOf(name: string, f: OverrideFamily, prefix: string): { js: string; types: string } {
+  const F = up(camel(name));
+  const record = (o: Readonly<Record<string, string>>): string => inline(Object.entries(o).map(([k, v]) => `${key(k)}: ${q(v)}`));
+  const differ = Object.fromEntries(Object.entries(f.conditions).filter(([k, v]) => k !== v));
+  const js = [
+    "// what each property takes, and under which conditions: the overrides' warnings read it, so filled in development only",
+    "const values = /*#__PURE__*/ (() => {",
+    "  try {",
+    '    if (process.env.NODE_ENV !== "production") return [',
+    ...f.values.map((s) => `      { properties: ${list(s.properties)}, values: ${list(s.values)}, conditions: ${list(s.conditions)} },`),
+    "    ];",
+    "  } catch {}",
+    "})();",
+    "",
+    "export default {",
+    `  prefix: ${q(prefix)},`,
+    `  properties: ${record(f.properties)},`,
+    `  conditions: ${record(differ)},`,
+    `  exceptions: ${record(f.exceptions)},`,
+    "  values,",
+    "};",
+    "",
+  ];
+  // a value type is named after the family when most of its properties take it, else after its shortest property
+  const size = Math.max(...f.values.map((s) => s.properties.length));
+  const main = size > 1 ? f.values.find((s) => s.properties.length === size) : undefined;
+  const taken = new Set<string>();
+  const free = (base: string): string => {
+    let n = base;
+    for (let i = 2; taken.has(n); i++) n = `${base}${i}`;
+    taken.add(n);
+    return n;
+  };
+  const alias = new Map(f.values.map((s) => [s, free(`${s === main ? F : up(s.properties.reduce((a, b) => (b.length < a.length ? b : a)))}Value`)]));
+  // no `union`: a numeric name stays a string, since it is a key here
+  const among = (xs: readonly string[]): string => xs.map((x) => q(x)).join(" | ") || "never";
+  const conditions = new Map<string, string>();
+  for (const s of f.values) if (!conditions.has(among(s.conditions))) conditions.set(among(s.conditions), free(`${F}Condition`));
+  const types = [
+    'import type { Override } from "../_runtime.js";',
+    "",
+    ...[...conditions].map(([c, n]) => `export type ${n} = ${c};`),
+    ...f.values.flatMap((s) => [`/** What ${s.properties.map((p) => `\`${p}\``).join(", ")} take${s.properties.length > 1 ? "" : "s"}. */`, `export type ${alias.get(s)} = ${union(s.values)};`]),
+    "",
+    `/** The ${name} utilities as a part helper's overrides. */`,
+    `export interface ${F}Overrides {`,
+    ...Object.keys(f.properties).map((p) => `  ${key(p)}?: ${f.values.filter((s) => s.properties.includes(p)).map((s) => `Override<${alias.get(s)}, ${conditions.get(among(s.conditions))}>`).join(" | ")} | undefined;`),
+    "}",
+    "/** The table the component modules read to name a class. */",
+    `declare const ${familyVar(name)}: object;`,
+    `export default ${familyVar(name)};`,
+    "",
+  ];
+  return { js: js.join("\n"), types: types.join("\n") };
+}
+
 const modeAlias = (k: string): string => `${up(k)}Mode`;
 
 /** `_runtime.d.ts`: the types every component's `.d.ts` shares, printed once beside `_runtime.js`: the registry modes, the part helper, a part's result and props, the responsive and instance forms. */
-function runtimeTypes(registry: Record<string, Mode>): string {
+function runtimeTypes(registry: Record<string, Mode>, families: readonly string[]): string {
+  const some = families.length > 0;
   const modes = Object.entries(registry).map(([k, m]) => [camel(k), m] as const);
   return [
     "// The types the component modules share, printed once beside `_runtime.js`.",
+    ...families.map((f) => `import type { ${up(camel(f))}Overrides } from "./utilities/${kebab(f)}.js";`),
     ...modes.map(([k, m]) => `export type ${modeAlias(k)} = ${onOff(m) ? "boolean" : union(m.values)};`),
     "",
     "/** The registry modes: set with the `scope({ … })` spread, not on a helper. */",
@@ -143,6 +207,14 @@ function runtimeTypes(registry: Record<string, Mode>): string {
     "}",
     "/** A value or a breakpoint map: `base` is the plain attribute, a breakpoint writes its own even for the default value; `selector()` uses `base`. */",
     'export type Responsive<Value, Breakpoint extends string> = Value | { readonly [At in "base" | Breakpoint]?: Value | undefined };',
+    ...(some
+      ? [
+          "/** An override: a value, or a map of conditions with `base` for none (`{ base: \"ink\", hover: \"brand\" }`). */",
+          'export type Override<Value, Condition extends string> = Value | { readonly [When in "base" | Condition]?: Value | undefined };',
+          "/** Every property a part's overrides take: the utility families the theme lists. */",
+          `export interface Utilities extends ${families.map((f) => `${up(camel(f))}Overrides`).join(", ")} {}`,
+        ]
+      : []),
     "export type PartResult = { className: string } & { readonly [attribute: `data-${string}`]: string };",
     "export interface PartHelper<Props, Overrides> {",
     "  (props?: Props | null, overrides?: Overrides): PartResult;",
@@ -157,7 +229,7 @@ function runtimeTypes(registry: Record<string, Mode>): string {
     "",
     "// The functions `index.js` re-exports or `createHelpers` returns.",
     "/** A part's helper as `createHelpers` builds it from data: the props are not typed (the data is read at run time). */",
-    "export interface DataPart { (props?: { readonly [prop: string]: unknown } | null, overrides?: { instance?: string | { readonly className: string } | undefined }): PartResult; readonly anchor: string; readonly className: string; readonly attributes: readonly string[] }",
+    `export interface DataPart { (props?: { readonly [prop: string]: unknown } | null, overrides?: { instance?: string | { readonly className: string } | undefined${some ? "; readonly [property: string]: unknown" : ""} }): PartResult; readonly anchor: string; readonly className: string; readonly attributes: readonly string[] }`,
     "/** A component from data: callable as its root; the parts, `$axes`, `$modes` and `$part` are on it. */",
     "// eslint-disable-next-line @typescript-eslint/no-explicit-any",
     "export type DataComponent = DataPart & { readonly [part: string]: any };",
@@ -169,7 +241,7 @@ function runtimeTypes(registry: Record<string, Mode>): string {
     "export interface Host extends Trigger {",
     "  closest(selector: string): Host | null;",
     "  getAttribute(name: string): string | null;",
-    "  readonly classList: { add(...names: string[]): void };",
+    `  readonly classList: { add(...names: string[]): void${some ? "; remove(...names: string[]): void" : ""} };`,
     "  setAttribute(name: string, value: string): void;",
     "  removeAttribute(name: string): void;",
     "}",
@@ -365,13 +437,21 @@ export function modulesOf(manifest: Dict, varies: ReadonlyMap<string, Record<str
         (targets[part.instance] ??= []).push(`${camel(name)}.${camel(p)}`);
       }
   const index = indexOf(manifest);
-  const out: Record<string, string> = { "_runtime.d.ts": runtimeTypes(registry), "index.js": index.js, "index.d.ts": index.types };
+  const utilities = Object.entries((manifest["utilities"] ?? {}) as Record<string, OverrideFamily>);
+  const families = utilities.map(([f]) => f);
+  const { prefix } = manifest["theme"] as { prefix: string };
+  const out: Record<string, string> = { "_runtime.d.ts": runtimeTypes(registry, families), "index.js": index.js, "index.d.ts": index.types };
   for (const [name, c] of Object.entries(components)) {
     const own: Record<string, Record<string, string[]>> = {};
     for (const p of Object.keys(c.parts)) own[p] = varies.get(`${name}.${p}`) ?? {};
-    const { js, types } = moduleOf(name, c, registry, own, targets[name] ?? [], instances);
+    const { js, types } = moduleOf(name, c, registry, own, targets[name] ?? [], instances, families);
     out[`components/${kebab(name)}.js`] = js;
     out[`components/${kebab(name)}.d.ts`] = types;
+  }
+  for (const [name, f] of utilities) {
+    const { js, types } = familyOf(name, f, prefix === "" ? "" : `${prefix}-`);
+    out[`utilities/${kebab(name)}.js`] = js;
+    out[`utilities/${kebab(name)}.d.ts`] = types;
   }
   for (const [domain, settings] of Object.entries((manifest["structures"] ?? {}) as Record<string, Record<string, unknown>>)) {
     const { js, types } = structureOf(domain, settings);
