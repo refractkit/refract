@@ -64,17 +64,19 @@ export const clashText = (later: string, earlier: string, kb: string): IssueText
 interface NodeBase<T = unknown> {
   /** Type-only: the type of the data this node accepts. Never set at runtime. */
   readonly __type?: T;
-  /** A value replaced whole in a merge: its partial is itself. */
+  /** A value replaced whole in a merge: its partial is itself. @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly atomic?: boolean;
-  /** What a value here refers to (a token path, a breakpoint, a state name, ...): a mark like `atomic`. `core/model/refs.ts` walks the grammar by it. */
+  /** What a value here refers to (a token path, a breakpoint, a state name, ...): a mark like `atomic`. `core/model/refs.ts` walks the grammar by it. @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly reads?: ReadKind;
-  /** What a generator key's data makes (`generates()`): the model's reference pass asks the grammar, so core names no generator. */
+  /** What a generator key's data makes (`generates()`): the model's reference pass asks the grammar, so core names no generator. @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly generates?: Generates;
-  /** The entries of this map are page-wide: a scoped child (an island, a `route: "mode"` child) may add one but not replace or remove an inherited one (`pageWide()`). */
+  /** The entries of this map are page-wide: a scoped child (an island, a `route: "mode"` child) may add one but not replace or remove an inherited one (`pageWide()`). @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly pageWide?: PageWide;
-  /** Data of the composed grammar a hint may use (set on a root by its composition; `checkShape` puts it on the check's sink). */
+  /** Data of the composed grammar a hint may use (set on a root by its composition; `checkShape` puts it on the check's sink). @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly hints?: unknown;
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   check(value: unknown, path: Path, issues: Issue[]): void;
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   partial?(): AnyNode;
 }
 
@@ -90,66 +92,92 @@ export type ReadKind = `link:${string}` | "token" | "alias" | "mixin" | "breakpo
 export interface Prop<N extends AnyNode = AnyNode, O extends boolean = boolean, TO extends boolean = boolean> {
   readonly node: N;
   readonly optional: O;
-  /** Fix text when the key is required and missing. */
+  /** Fix text when the key is required and missing. @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly missingHint?: string;
-  /** The safe fix when the key is required and missing: the value `--fix` inserts (only `format`). */
+  /** The safe fix when the key is required and missing: the value `--fix` inserts (only `format`). @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly missingEdit?: { value: unknown };
-  /** Required in the data but optional in the TS type (a key a helper injects, such as `format`). */
+  /** Required in the data but optional in the TS type (a key a helper injects, such as `format`). @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly tsOptional?: TO;
-  /** Optional in the data, required in the TS type (a child theme's `extends`: set by `tsKeep` in `partial()`). */
+  /** Optional in the data, required in the TS type (a child theme's `extends`: set by `tsKeep` in `partial()`). @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly tsRequired?: boolean;
 }
 type AnyProp = Prop<AnyNode, boolean, boolean>;
 
 export interface StrNode extends NodeBase<string> {
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly tag: "str";
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly opts: StrOptions;
 }
 export interface NumNode extends NodeBase<number> {
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly tag: "num";
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly opts: NumOptions;
 }
 export interface BoolNode extends NodeBase<boolean> {
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly tag: "bool";
 }
 export interface LitNode<V extends string | number | boolean = string | number | boolean> extends NodeBase<V> {
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly tag: "lit";
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly value: V;
 }
 export interface OneOfNode<V extends string | number = string | number> extends NodeBase<V> {
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly tag: "oneof";
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly values: readonly V[];
 }
 export interface UnknownNode extends NodeBase<unknown> {
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly tag: "unknown";
 }
 export interface NilNode extends NodeBase<null> {
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly tag: "nil";
 }
 export interface ArrNode<T = unknown> extends NodeBase<readonly T[]> {
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly tag: "arr";
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly item: AnyNode;
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly opts: ArrOptions;
-  /** With `partialItems` the items become partial too; the type here keeps `T` (see PartialOf). */
+  /** With `partialItems` the items become partial too; the type here keeps `T` (see PartialOf). @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   partial(): ArrNode<T>;
 }
 /** `rec(...)` is an ObjNode with no props and a `rest`; it has no tag of its own. */
 export interface ObjNode<T = unknown> extends NodeBase<T> {
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly tag: "obj";
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly props: Readonly<Record<string, AnyProp>>;
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly opts: ObjOptions;
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   partial(): ObjNode<PartialOf<T>>;
 }
 export interface ChoiceNode<T = unknown> extends NodeBase<T> {
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly tag: "choice";
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly cases: readonly Case[];
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly opts: ChoiceOptions;
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   partial(): ChoiceNode<PartialOf<T>>;
 }
 export interface DefNode<T = unknown> extends NodeBase<T> {
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly tag: "def";
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   readonly name: string;
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   get(): AnyNode;
+  /** @experimental Experimental as the builder's own workings: a 0.2.x patch may change it, with a changelog note. */
   partial(): DefNode<PartialOf<T>>;
 }
 /** Every node there is: switch on `tag`. */
@@ -169,7 +197,7 @@ export type PartialOf<T> = T extends readonly unknown[]
 type Simplify<T> = { [K in keyof T]: T[K] } & {};
 type PropType<P> = P extends { readonly node: infer N } ? Infer<N> : Infer<P>;
 type IsOptional<P> = P extends { readonly node: unknown } ? (P extends { readonly optional: true } ? true : P extends { readonly tsOptional?: false } ? false : true) : false;
-type PropsOf<P> = Simplify<
+export type PropsOf<P> = Simplify<
   { [K in keyof P as IsOptional<P[K]> extends true ? never : K]: PropType<P[K]> } & { [K in keyof P as IsOptional<P[K]> extends true ? K : never]?: PropType<P[K]> }
 >;
 type ObjType<P, V> = [V] extends [never]

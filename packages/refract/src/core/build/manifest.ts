@@ -4,6 +4,7 @@
 import type { ResolvedConfig, ResolvedInstance, ResolvedTheme } from "../config/resolve.js";
 import { componentVarName, containerAnchorName, kebab, mixinVarName, modeAttributeName, partVarName, variableName } from "../names/index.js";
 import { padName } from "../names/pad.js";
+import { hasOwn } from "../is-obj.js";
 import { overlap } from "./peer-ranges.js";
 import { varyingName } from "../model/varying.js";
 import { layerNames } from "../names/layers.js";
@@ -39,8 +40,8 @@ export function peersOf(printed: readonly Printed[]): { peers: Record<string, st
   const peers: Record<string, string> = {};
   for (const by of printed)
     for (const [name, range] of Object.entries(by.peers ?? {})) {
-      const had = peers[name];
-      const now = had === undefined ? range : overlap(had, range);
+      const had = hasOwn(peers, name) ? peers[name] : undefined;
+      const now = overlap(had ?? "*", range); // a lone range is written in the same form as a merged one
       if (now === undefined) return { peers, clash: { name, by, range: had! } };
       peers[name] = now;
     }

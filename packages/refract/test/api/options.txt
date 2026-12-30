@@ -1,54 +1,74 @@
 # The public API of @refractkit/core/options. Written by `pnpm --filter @refractkit/core api:write`; do not edit.
-stable AnyNode | type AnyNode = StrNode | NumNode | BoolNode | LitNode | OneOfNode | UnknownNode | NilNode | ArrNode | ObjNode | ChoiceNode | DefNode;
+stable AnyNode | type AnyNode = ArrNode | BoolNode | ChoiceNode | DefNode | LitNode | NilNode | NumNode | ObjNode | OneOfNode | StrNode | UnknownNode;
 stable ArrNode | interface ArrNode<T = unknown> extends NodeBase<readonly T[]>
-stable ArrNode.item | readonly item: AnyNode;
-stable ArrNode.opts | readonly opts: ArrOptions;
-stable ArrNode.partial | partial(): ArrNode<T>;
-stable ArrNode.tag | readonly tag: "arr";
+experimental ArrNode.item | readonly item: AnyNode;
+experimental ArrNode.opts | readonly opts: ArrOptions;
+experimental ArrNode.partial | partial(): ArrNode<T>;
+experimental ArrNode.tag | readonly tag: "arr";
 stable BoolNode | interface BoolNode extends NodeBase<boolean>
-stable BoolNode.tag | readonly tag: "bool";
+experimental BoolNode.tag | readonly tag: "bool";
 stable ChoiceNode | interface ChoiceNode<T = unknown> extends NodeBase<T>
-stable ChoiceNode.cases | readonly cases: readonly Case[];
-stable ChoiceNode.opts | readonly opts: ChoiceOptions;
-stable ChoiceNode.partial | partial(): ChoiceNode<PartialOf<T>>;
-stable ChoiceNode.tag | readonly tag: "choice";
-stable ChoiceTest | type ChoiceTest = { type: "string" | "number" | "boolean" | "object" | "array" | "null"; } | { has: readonly string[]; only?: true; };
+experimental ChoiceNode.cases | readonly cases: readonly Case[];
+experimental ChoiceNode.opts | readonly opts: ChoiceOptions;
+experimental ChoiceNode.partial | partial(): ChoiceNode<PartialOf<T>>;
+experimental ChoiceNode.tag | readonly tag: "choice";
+stable ChoiceTest | type ChoiceTest = { has: readonly string[]; only?: true; } | { type: "array" | "boolean" | "null" | "number" | "object" | "string"; };
+stable DefNode | interface DefNode<T = unknown> extends NodeBase<T>
+experimental DefNode.get | get(): AnyNode;
+experimental DefNode.name | readonly name: string;
+experimental DefNode.partial | partial(): DefNode<PartialOf<T>>;
+experimental DefNode.tag | readonly tag: "def";
 stable Infer | type Infer<N> = N extends { readonly __type?: infer T; } ? T : never;
-stable LitNode | interface LitNode<V extends string | number | boolean = string | number | boolean> extends NodeBase<V>
-stable LitNode.tag | readonly tag: "lit";
-stable LitNode.value | readonly value: V;
+stable IsOptional | type IsOptional<P> = P extends { readonly node: unknown; } ? (P extends { readonly optional: true; } ? true : P extends { readonly tsOptional?: false; } ? false : true) : false;
+stable LitNode | interface LitNode<V extends boolean | number | string = boolean | number | string> extends NodeBase<V>
+experimental LitNode.tag | readonly tag: "lit";
+experimental LitNode.value | readonly value: V;
+stable NilNode | interface NilNode extends NodeBase<null>
+experimental NilNode.tag | readonly tag: "nil";
+stable NodeBase | interface NodeBase<T = unknown>
+stable NodeBase.__type | readonly __type?: T;
+experimental NodeBase.atomic | readonly atomic?: boolean;
+experimental NodeBase.check | check(_: unknown, _: Path, _: Issue[]): void;
+experimental NodeBase.generates | readonly generates?: Generates;
+experimental NodeBase.hints | readonly hints?: unknown;
+experimental NodeBase.pageWide | readonly pageWide?: PageWide;
+experimental NodeBase.partial | partial?(): AnyNode;
+experimental NodeBase.reads | readonly reads?: ReadKind;
 stable NumNode | interface NumNode extends NodeBase<number>
-stable NumNode.opts | readonly opts: NumOptions;
-stable NumNode.tag | readonly tag: "num";
+experimental NumNode.opts | readonly opts: NumOptions;
+experimental NumNode.tag | readonly tag: "num";
 stable ObjNode | interface ObjNode<T = unknown> extends NodeBase<T>
-stable ObjNode.opts | readonly opts: ObjOptions;
-stable ObjNode.partial | partial(): ObjNode<PartialOf<T>>;
-stable ObjNode.props | readonly props: Readonly<Record<string, AnyProp>>;
-stable ObjNode.tag | readonly tag: "obj";
-stable OneOfNode | interface OneOfNode<V extends string | number = string | number> extends NodeBase<V>
-stable OneOfNode.tag | readonly tag: "oneof";
-stable OneOfNode.values | readonly values: readonly V[];
+experimental ObjNode.opts | readonly opts: ObjOptions;
+experimental ObjNode.partial | partial(): ObjNode<PartialOf<T>>;
+experimental ObjNode.props | readonly props: Readonly<Record<string, AnyProp>>;
+experimental ObjNode.tag | readonly tag: "obj";
+stable OneOfNode | interface OneOfNode<V extends number | string = number | string> extends NodeBase<V>
+experimental OneOfNode.tag | readonly tag: "oneof";
+experimental OneOfNode.values | readonly values: readonly V[];
 stable Prop | interface Prop<N extends AnyNode = AnyNode, O extends boolean = boolean, TO extends boolean = boolean>
-stable Prop.missingEdit | readonly missingEdit?: { value: unknown; };
-stable Prop.missingHint | readonly missingHint?: string;
+experimental Prop.missingEdit | readonly missingEdit?: { value: unknown; };
+experimental Prop.missingHint | readonly missingHint?: string;
 stable Prop.node | readonly node: N;
 stable Prop.optional | readonly optional: O;
-stable Prop.tsOptional | readonly tsOptional?: TO;
-stable Prop.tsRequired | readonly tsRequired?: boolean;
+experimental Prop.tsOptional | readonly tsOptional?: TO;
+experimental Prop.tsRequired | readonly tsRequired?: boolean;
+stable PropType | type PropType<P> = P extends { readonly node: infer N; } ? Infer<N> : Infer<P>;
+stable PropsOf | type PropsOf<P> = Simplify<{ [K in keyof P as IsOptional<P[K]> extends true ? never : K]: PropType<P[K]>; } & { [K in keyof P as IsOptional<P[K]> extends true ? K : never]?: PropType<P[K]>; }>;
+stable Simplify | type Simplify<T> = { [K in keyof T]: T[K]; } & {};
 stable StrNode | interface StrNode extends NodeBase<string>
-stable StrNode.opts | readonly opts: StrOptions;
-stable StrNode.tag | readonly tag: "str";
+experimental StrNode.opts | readonly opts: StrOptions;
+experimental StrNode.tag | readonly tag: "str";
 stable UnknownNode | interface UnknownNode extends NodeBase<unknown>
-stable UnknownNode.tag | readonly tag: "unknown";
-stable arr | const arr: <N extends AnyNode>(item: N) => ArrNode<Infer<N>>
+experimental UnknownNode.tag | readonly tag: "unknown";
+stable arr | const arr: <N extends AnyNode>(_: N) => ArrNode<Infer<N>>
 stable bool | function bool(): BoolNode;
-stable choice | const choice: <const C extends readonly (readonly [ ChoiceTest, AnyNode ])[]>(cases: C, o?: { expect?: string; }) => ChoiceNode<Infer<C[number][1]>>
-stable lit | const lit: <const V extends string | number | boolean>(value: V) => LitNode<V>
-stable num | const num: (o?: { int?: true; gt?: number; min?: number; max?: number; }) => NumNode
-stable obj | const obj: <P extends Record<string, AnyNode | Prop>>(props: P) => ReturnType<typeof objNode<P>>
-stable oneOf | const oneOf: <const V extends string | number>(values: readonly V[]) => OneOfNode<V>
-stable opt | function opt<N extends AnyNode>(x: N): Prop<N, true, false>; & function opt<N extends AnyNode, O extends boolean, TO extends boolean>(x: Prop<N, O, TO>): Prop<N, true, TO>;
-stable rec | const rec: <V extends AnyNode>(key: AnyNode, value: V) => ObjNode<Record<string, Infer<V>>>
-stable req | const req: <N extends AnyNode>(node: N, hint?: string) => Prop<N, false, false>
-stable str | const str: (o?: { pattern?: RegExp; what?: string; }) => StrNode
+stable choice | const choice: <const C extends readonly (readonly [ ChoiceTest, AnyNode ])[]>(_: C, _?: { expect?: string; }) => ChoiceNode<Infer<C[number][1]>>
+stable lit | const lit: <const V extends boolean | number | string>(_: V) => LitNode<V>
+stable num | const num: (_?: { int?: true; gt?: number; min?: number; max?: number; }) => NumNode
+stable obj | const obj: <P extends Record<string, AnyNode | Prop>>(_: P) => ObjNode<PropsOf<P>>
+stable oneOf | const oneOf: <const V extends number | string>(_: readonly V[]) => OneOfNode<V>
+stable opt | function opt<N extends AnyNode>(_: N): Prop<N, true, false>; & function opt<N extends AnyNode, O extends boolean, TO extends boolean>(_: Prop<N, O, TO>): Prop<N, true, TO>;
+stable rec | const rec: <V extends AnyNode>(_: AnyNode, _: V) => ObjNode<Record<string, Infer<V>>>
+stable req | const req: <N extends AnyNode>(_: N, _?: string) => Prop<N, false, false>
+stable str | const str: (_?: { pattern?: RegExp; what?: string; }) => StrNode
 stable unknown | function unknown(): UnknownNode;

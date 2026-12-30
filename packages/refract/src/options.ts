@@ -8,7 +8,7 @@
 //
 // Frozen with the output interface: an export changes or goes only in a minor 0.x release with a migration note.
 import { arr as arrNode, bool, lit as litNode, num as numNode, obj as objNode, oneOf as oneOfNode, opt, rec as recNode, choice as choiceNode, req as reqNode, str as strNode, unknown } from "./core/schema/builder.js";
-import type { AnyNode, ArrNode, BoolNode, ChoiceNode, Infer, LitNode, NumNode, ObjNode, OneOfNode, Prop, StrNode, UnknownNode } from "./core/schema/builder.js";
+import type { AnyNode, ArrNode, BoolNode, ChoiceNode, Infer, LitNode, NumNode, ObjNode, OneOfNode, Prop, PropsOf, StrNode, UnknownNode } from "./core/schema/builder.js";
 
 /** The node types an options schema is made of, and the type a node accepts. */
 export type { AnyNode, ArrNode, BoolNode, ChoiceNode, Infer, LitNode, NumNode, ObjNode, OneOfNode, Prop, StrNode, UnknownNode };
@@ -32,7 +32,7 @@ export const choice: <const C extends readonly (readonly [ChoiceTest, AnyNode])[
 /** A list whose items are `item`. */
 export const arr: <N extends AnyNode>(item: N) => ArrNode<Infer<N>> = arrNode;
 /** An object with the keys written: a bare node is a required key, `opt(node)` an optional one, and a key not written is an error naming the nearest. */
-export const obj: <P extends Record<string, AnyNode | Prop>>(props: P) => ReturnType<typeof objNode<P>> = objNode;
+export const obj: <P extends Record<string, AnyNode | Prop>>(props: P) => ObjNode<PropsOf<P>> = objNode;
 /** A map: any key `key` accepts, each value `value`. */
 export const rec: <V extends AnyNode>(key: AnyNode, value: V) => ObjNode<Record<string, Infer<V>>> = recNode;
 /** Marks a key optional. */

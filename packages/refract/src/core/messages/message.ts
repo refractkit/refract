@@ -8,6 +8,7 @@ export type Level = "error" | "warning" | "note";
  *  - `value`: replace the value at `path` with `value`; a `path` that names a key the object lacks adds it (a missing `format`).
  *  - `rename`: the last segment of `path` is a key; give it the name `rename`, keeping its value, its position and its comments (`background-color` to `backgroundColor`).
  *    Chosen over an edit of the parent object because a parent's `value` would replace the whole object's text, losing the comments and the formatting inside it.
+ * @experimental Experimental until an adapter needs it frozen: a 0.2.x patch may change it, with a changelog note.
  */
 export interface Edit {
   path: readonly (string | number)[];
@@ -16,12 +17,13 @@ export interface Edit {
   /** The new name of the key at `path` (a rename; no `value`). */
   rename?: string;
 }
-/** A change the author may want, never applied by `--fix` (a did-you-mean is a suggestion, not a fix). */
+/** A change the author may want, never applied by `--fix` (a did-you-mean is a suggestion, not a fix). @experimental Experimental until an adapter needs it frozen: a 0.2.x patch may change it, with a changelog note. */
 export interface Suggestion {
   text: string;
   edit?: Edit;
 }
 
+/** @experimental Experimental until an adapter needs it frozen: a 0.2.x patch may change it, with a changelog note. */
 export interface Message {
   /** Stable id `<area>.<name>`, registered in codes.ts (C5–C7). */
   code: string;

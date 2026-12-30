@@ -21,4 +21,4 @@ export default {
 
 Docs: <https://refractkit.com>. Coming from 0.1: [MIGRATING.md](https://github.com/refractkit/refract/blob/main/MIGRATING.md).
 
-**Stability.** 0.x: pin the version. The output interface (`@refractkit/core/adapter`) is frozen from 0.2.4: what is stable in it changes only in a minor 0.x release with a migration note, the parts marked `@experimental` may change in a patch, and an adapter states a peer range on `@refractkit/core`.
+**Stability.** 0.x: pin the version. The output interface (`@refractkit/core/adapter`) is frozen from 0.2.4: what is stable in it changes only in a minor 0.x release with a migration note (0.3.0, say), the parts marked `@experimental` may change in a patch, and an adapter states a peer range on `@refractkit/core`.

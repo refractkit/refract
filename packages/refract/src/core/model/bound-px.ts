@@ -3,9 +3,8 @@
 import { widthPx } from "../grammar/width.js";
 import type { Context } from "./types.js";
 
-export type Bps = Pick<Context, "breakpoints">;
 /** A bound in px: a literal width as it is, a breakpoint name by the theme's breakpoints; `undefined` for a name the theme does not declare. */
-export function boundPx(bound: string, context: Bps): number | undefined {
+export function boundPx(bound: string, context: Pick<Context, "breakpoints">): number | undefined {
   const w = widthPx(bound);
   if (w !== undefined) return w;
   for (const b of context.breakpoints) if (b.name === bound) return b.px;

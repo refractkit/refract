@@ -89,7 +89,7 @@ export const anchorName = (component: string, o: Pick<NameOptions, "prefix"> = {
 export const attributeName = (component: string, axis: string, o: NameOptions = {}): string => `data-${join(o.prefix, kebab(component), kebab(axis))}`;
 
 /** "`data-<prefix>-<mode>`": `data-df-theme`, kebab (`data-df-high-contrast`). */
-export const modeAttributeName = (mode: string, o: NameOptions = {}): string => `data-${join(o.prefix, kebab(mode))}`;
+export const modeAttributeName = (mode: string, o: Pick<NameOptions, "prefix"> = {}): string => `data-${join(o.prefix, kebab(mode))}`;
 
 /** "A keyframes name: `<prefix>-<name>` ... `df-spin`; with an empty prefix, the plain name": the name kebab (`df-fade-in`). */
-export const keyframesName = (name: string, o: NameOptions = {}): string => join(o.prefix, kebab(name));
+export const keyframesName = (name: string, o: Pick<NameOptions, "prefix"> = {}): string => join(o.prefix, kebab(name));

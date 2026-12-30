@@ -6,10 +6,20 @@ The reference for writing an adapter: the one entry of core an adapter imports, 
 Look a key up here instead of reading the source of the adapters Refract ships; [Write an adapter](write-an-adapter.md) builds one from nothing.
 
 <a id="rule-contract-freeze"></a>
-The contract is **frozen** as contract level 1. A stable export or member changes or goes only in a minor `0.x` release with a migration note, never in a patch; a new export or an optional field may arrive in any release. A few parts are marked `@experimental` in the types, and a `0.2.x` patch may change them, with a changelog note ([the list](#rule-contract-experimental)).
+The contract is **frozen** as contract level 1. A stable export or member changes or goes only in a minor `0.x` release with a migration note (`0.3.0`, say), never in a patch; a new export or an optional field may arrive in any release. A few parts stay experimental: they are marked `@experimental` in the types, and a `0.2.x` patch may change them, with a changelog note ([the list](#rule-contract-experimental)).
 
 <a id="rule-contract-experimental"></a>
-Experimental until the React Native adapter: the part queries `core.entries`, `core.resolve`, `core.contexts` and `core.mergeEntries`, with their types `PartContext`, `PartEntry` and `Resolved`. Experimental after the freeze: the derivation data (`model.derivations` and the `Derivation*` types), the browser floor (`floor`, `AdapterFloor`), `ctx.raw` and `ctx.layers`, and the queries for tools, `core.checks`, `core.tokenInfo`, `core.uncovered` and `core.twinsOf`, with `ColourCheck`, `TokenInfo` and `SurfaceSubjects`.
+These stay experimental:
+
+| What | Until |
+| --- | --- |
+| the part queries `core.entries`, `core.resolve`, `core.contexts` and `core.mergeEntries`, with `PartContext`, `PartEntry` and `Resolved` | the React Native adapter |
+| `contract` in the adapter spec | the styled-components adapter |
+| `ScopeInfo`, `ScopeCopy` and the model's `scope` and `scopes` | scoped themes print their rule changes |
+| what follows from how CSS works: `context.tokens`, `context.containerOrder` and `context.nests`; a varying value's `hash`, `at`, `suffix`, `fallback` and `unlisted`, with the `"fallback"` and `"unlisted"` leaves; an owner's `selector`; a mode's `pad`, `padded`, `flip` and `generated`; `core.surfaceSubjects` and `SurfaceSubjects` | the SCSS and styled-components adapters |
+| `Message`, `Edit` and `Suggestion` | an adapter needs them frozen |
+| the option builder's own workings: what a node holds (`tag`, `opts`, `partial()`, `props`, `item`, `values` and the rest), and `missingEdit`, `missingHint`, `tsOptional` and `tsRequired` of a `Prop`. The builder functions, `Infer` and the node types' names are stable | no date |
+| the derivation data (`model.derivations` and the `Derivation*` types), the browser floor (`floor`, `AdapterFloor`), `ctx.raw`, `ctx.layers`, and the queries for tools `core.checks`, `core.tokenInfo`, `core.uncovered` and `core.twinsOf`, with `ColourCheck` and `TokenInfo` | no date |
 
 ## Quick start
 
@@ -63,7 +73,7 @@ These are optional:
 | `exports(model, core, ctx)` | the subpaths the instance adds to the generated package's `exports` (`{ "./tokens.txt": "tokens.txt" }`: the subpath, then the file or pattern it reaches, both relative to the instance's folder, with or without the leading `./`), and to the manifest's `outputs` |
 | `defaults` | the effective defaults of the options, listed first in the manifest's `outputs.<instance>.options` |
 | `markup(model, core, ctx)` | the class side of the manifest's own entries, for a CSS-family adapter |
-| `contract(model, core)` | the adapter's own markup or type contract for a non-class output, listed in `manifest.json` under `outputs.<instance>.contract` |
+| `contract(model, core, ctx)` | the adapter's own markup or type contract for a non-class output, listed in `manifest.json` under `outputs.<instance>.contract` |
 | `floor(files)` | the browser floor of what the instance printed, for an adapter with a browser target |
 | `options` | the schema the build checks an instance's options with, built with `@refractkit/core/options`; see [below](#rule-spec-options) |
 | `api` | the contract level the adapter is written for ([below](#rule-spec-api)); absent is `1` |
@@ -113,10 +123,10 @@ export default defineAdapter({
 });
 ```
 
-The `peers` of the generated `manifest.json` have, for each package, the versions that every instance accepts, so one list covers the whole build. A range is written with `^`, `~`, `>=`, `>`, `<=`, `<`, an exact or partial version (`18`, `18.2.0`), `18.x`, `*`, and `||` between alternatives; comparators separated by a space all hold. Prereleases, hyphen ranges, tags and `workspace:` are not read. A range in another form, or ranges that leave no version, fail the later instance (`adapter.peer-clash`).
+The `peers` of the generated `manifest.json` have, for each package, the versions that every instance accepts, so one list covers the whole build. A range is written with `^`, `~`, `>=`, `>`, `<=`, `<`, an exact or partial version (`18`, `18.2.0`), `18.x`, `*`, and `||` between alternatives; comparators separated by a space all hold. Prereleases, hyphen ranges, tags and `workspace:` are not read. A lone range is listed in the same short form as a merged one. A range in another form, or a name that is not an npm package name, fails the instance that gives it (`adapter.failed`); ranges that leave no version fail the later instance (`adapter.peer-clash`). `peers` is for what the printed files import, never for `@refractkit/core`: that one is your adapter package's own peer dependency.
 
 <a id="rule-spec-unknown-capability"></a>
-A key in `capabilities` that the installed core does not know is a note of the build (`adapter.unknown-capability`, naming the closest known key), not an error: a newer adapter still loads on an older core in its peer range. The [conformance suite](test-it.md) fails it, so a misspelt key does not ship.
+A key in `capabilities` that the installed core does not know is a note of the build (`adapter.unknown-capability`, naming the closest known key), not an error: a newer adapter still loads on an older core in its peer range. The [conformance suite](test-it.md) fails it, so a misspelt key does not ship. A known key with a value of the wrong kind (`utilities: "yes"`) fails the instance (`adapter.failed`).
 
 <a id="rule-spec-capabilities"></a>
 `capabilities` has two required keys. `kinds` lists the value kinds the adapter prints (`FIRST_PARTY_KINDS` is all of
@@ -215,7 +225,7 @@ states), the context, rules, owners, parts, conditions and bands. Reading is fre
 conveniences over the same model, not the only way in.
 
 <a id="rule-model-unknown"></a>
-The unions of the model (an expression's `kind`, an owner's `kind`, a condition) may get members at a higher level. End a `switch` over one with `default: return core.unknown(node);`. Core gives an adapter the model of its `api` level, so this should never run; if it does, it throws, the instance fails and the message names the member.
+The unions of the model (an expression's `kind`, an owner's `kind`, a typed value's `kind`) may get members at a higher level. End a `switch` over one with `default: return core.unknown(node);`. Core gives an adapter the model of its `api` level, so this should never run; if it does, it throws, the message names the member and the instance fails, also when the adapter catches the error.
 
 ```ts
 import { defineAdapter } from "@refractkit/core/adapter";
@@ -284,7 +294,7 @@ button.root {"axis":{"kind":"solid"}}: 2 declarations
 A utility rule (`owner.kind` `"utility"`, only with `utilities: true` in the capabilities) puts its class under its prefix's condition. A mixin's class (`owner.path` `"utilities.mixins"`) has several rules of one `owner.name`, and their conditions are any a part's rule can have: a pseudo-element, a `has`, or a `within` of a named part, which has `read` as in a part's rule. Two of the others read an element around the class. A `within` whose `part` is `GROUP_PART` (`"group"`, exported from `./adapter`) is a `group-` prefix: an ancestor marked `data-<prefix>-group` (`modeAttributeName("group", { prefix })`), never the element itself and never a part, so do not look the name up among the components. Test `owner.kind` first, and for a utility `within.part`: only `GROUP_PART` is the marked ancestor, any other is a part. Only this `within` has `data`, the ancestor's `data-` attributes, where an empty value means the attribute is present. A `mode` (`{ theme: "dark" }`, the prefix `dark:`) holds on or below an element with the mode's attribute at that value, on or below a part whose `sets` fixes it (under the `sets` rule's own condition), and, when the context's mode has a `bind` for the value, in that media query while the root has no attribute of the mode. The CSS package's `selector()` prints all of these.
 
 <a id="rule-model-shape"></a>
-A model has five keys: `version`, `context`, `tokens`, `rules` and `derivations`. `context` is the registry (`breakpoints`, `containers`, `modes`, `vocabulary`, `kinds`, `axes`, `fontFaces`, `rootSize`, `queryUnit`); `derivations` is the data `retheme` runs (`seeds`, `tokens`, `resolved`, `ladders`, `scales`, `functions`). A token has `path`, `kind`, `value`, `computed`, `overrides`, `reads`, `vary`, `dep`, `cells`, `form`, `unit`, `live`, `description`, `extensions`, `generators`, `source` and `rawPath`. All of it is read-only, and stable except `derivations`, which is experimental.
+A model has `version`, `context`, `tokens`, `rules` and `derivations`, and, when the theme has scoped themes, `scope` or `scopes`. `context` is the registry (`breakpoints`, `containers`, `modes`, `vocabulary`, `kinds`, `axes`, `fontFaces`, `rootSize`, `queryUnit`, `external`, `instances`, `containerOrder`, `nests`, `tokens`); `derivations` is the data `retheme` runs (`seeds`, `tokens`, `resolved`, `ladders`, `scales`, `functions`). A token has `path`, `kind`, `value`, `computed`, `overrides`, `reads`, `vary`, `dep`, `cells`, `form`, `unit`, `live`, `description`, `extensions`, `generators`, `source` and `rawPath`. All of it is read-only, and stable except `derivations`, `scope`, `scopes` and the parts of `context`, a token's varying values and a mode that [the list](#rule-contract-experimental) names.
 
 <a id="rule-model-rules"></a>
 A rule has an `owner`, an optional `part`, a `condition`, a `band`, an `order`, a `tier` and its `declarations`. The shapes you meet when you print one:

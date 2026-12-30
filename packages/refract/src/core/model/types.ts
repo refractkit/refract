@@ -337,6 +337,7 @@ export interface Owner {
   readonly name?: string;
   /**
    * A utility's class as a selector, `CSS.escape`d (`.df-md\:p-md`): the printer appends the condition's state selectors to it. Absent on every other owner.
+   * @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note.
    */
   readonly selector?: string;
 }
@@ -360,7 +361,7 @@ export type SetsRef = Readonly<Record<string, string | true>>;
 export interface Varying {
   /** The property as in `Declaration.property` (a component variable is `--<path>`). */
   readonly property: string;
-  /** The carrier condition's C13 short string (`hover`, `max-sm`, `within(root/hover)`) for the generated name (`partVarName`'s `condition`), empty for the base condition. */
+  /** The carrier condition's C13 short string (`hover`, `max-sm`, `within(root/hover)`) for the generated name (`partVarName`'s `condition`), empty for the base condition. @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note. */
   readonly suffix: string;
   /** The modes the cells read, in registry order: the toggle expression's nesting. */
   readonly modes: readonly string[];
@@ -368,18 +369,31 @@ export interface Varying {
   readonly cells: readonly { readonly mode: Readonly<Record<string, string | true>>; readonly value: Expr; readonly source: Source }[];
   /** The value under a combination no cell covers: the carrier's own declaration, else what the part sets below the carrier as a value. */
   readonly base?: Expr;
-  /** What the part sets below the carrier when it varies there (the carrier without its state, then the base condition): that variable's `suffix`, read where no cell covers. */
+  /** What the part sets below the carrier when it varies there (the carrier without its state, then the base condition): that variable's `suffix`, read where no cell covers. @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note. */
   readonly fallback?: string;
-  /** Some combination has no value from the part (no cell, nothing below the carrier): the leaf there is `initial` and the declaration reads `var(--_…, revert-layer)`. */
+  /** Some combination has no value from the part (no cell, nothing below the carrier): the leaf there is `initial` and the declaration reads `var(--_…, revert-layer)`. @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note. */
   readonly unlisted?: true;
-  /** A global element's rule: the hash segment of its generated variable's name, `--_<prefix>-g-<hash>-<property>[-<condition>]` (C27–C29; `partVarName("g", hash, property)` spells it). */
+  /** A global element's rule: the hash segment of its generated variable's name, `--_<prefix>-g-<hash>-<property>[-<condition>]` (C27–C29; `partVarName("g", hash, property)` spells it). @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note. */
   readonly hash?: string;
-  /** Where the pair (the variable, then the declaration reading it) prints among `declarations`: before the declaration at this index (its length: last). */
+  /** Where the pair (the variable, then the declaration reading it) prints among `declarations`: before the declaration at this index (its length: last). @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note. */
   readonly at: number;
 }
 
 /** What a printer writes for a `Varying` under a full combination (the leaf of its toggle expression; `core.varyingAt`). */
-export type VaryingLeaf = { readonly kind: "value"; readonly value: Expr } | { readonly kind: "fallback"; readonly suffix: string } | { readonly kind: "unlisted" };
+export type VaryingLeaf = VaryingValue | VaryingFallback | VaryingUnlisted;
+export interface VaryingValue {
+  readonly kind: "value";
+  readonly value: Expr;
+}
+/** @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note. */
+export interface VaryingFallback {
+  readonly kind: "fallback";
+  readonly suffix: string;
+}
+/** @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note. */
+export interface VaryingUnlisted {
+  readonly kind: "unlisted";
+}
 
 /** A rule: which declarations apply to an owner under a condition. */
 export interface Rule {
@@ -466,17 +480,20 @@ export interface BindInfo {
  * A theme-wide mode. A mode and a component axis may share a name: they never shadow each other (a `mode`
  * condition names modes, an `axis` condition names axes), so no check or message treats the shared name as a clash.
  */
-export type ModeInfo = {
+/** What every mode has, whatever its kind. */
+export interface ModeCommon {
   /** The mode's place in the registry as written (implied-only modes follow, no gaps); it fixes the printed bytes, never the values. */
   order: number;
+  /** @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note. */
   pad?: boolean;
-  /** Set by the build when the mode prints padding: `pad: true`, or on by default for a user-flipped mode other than the theme mode that has non-colour tokens, and not `pad: false`. Absent: no padding. */
+  /** Set by the build when the mode prints padding: `pad: true`, or on by default for a user-flipped mode other than the theme mode that has non-colour tokens, and not `pad: false`. Absent: no padding. @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note. */
   padded?: true;
-  /** `false`: a mode only the build or a component sets. */
+  /** `false`: a mode only the build or a component sets. @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note. */
   flip?: false;
-  /** Set on the mode the build generates (`brand`): the theme did not write it, and its values are the theme (`default`) and its brand-mode brands. */
+  /** Set on the mode the build generates (`brand`): the theme did not write it, and its values are the theme (`default`) and its brand-mode brands. @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note. */
   generated?: true;
-} & (
+}
+export type ModeInfo = ModeCommon & (
   | {
       kind: "values";
       /** The value names, in registry order; `default` is one of them. */
@@ -630,10 +647,12 @@ export interface Context {
   readonly queryUnit: "px" | "em" | "rem";
   /**
    * The containers in the order a container refinement ranks them: `containers` as written, then the ones a component names after itself (`container: true`), by name. Set by the build; `compose` reads it.
+   * @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note.
    */
   readonly containerOrder?: readonly string[];
   /**
    * The components marked `nests: true`: a same-component `within` read prints the child chain. Set by the build; `compose` reads it.
+   * @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note.
    */
   readonly nests?: readonly string[];
   /**
@@ -643,11 +662,12 @@ export interface Context {
   /**
    * The token paths to print, when the instance's `tokens` is `"used"`: the tokens a rule, an alias, a structure or a scanned file reads, and what they read. The CSS adapter skips a token whose path is not in it (in every
    * block: the root, a mode, a brand, an island). Absent: print every token. Set per adapter instance, on the model the instance is handed; the build's own model never holds it. Core hands it only to the CSS adapter so far: another printer never receives it and prints every token.
+   * @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note.
    */
   readonly tokens?: ReadonlySet<string>;
 }
 
-/** The tokens of one mode value an island's copy block re-declares: the changed tokens whose text in that mode's block differs from the main sheet's same block. */
+/** The tokens of one mode value an island's copy block re-declares: the changed tokens whose text in that mode's block differs from the main sheet's same block. @experimental Experimental until scoped themes print their rule changes: a 0.2.x patch may change it, with a changelog note. */
 export interface ScopeCopy {
   readonly mode: string;
   readonly value: string | boolean;
@@ -655,6 +675,7 @@ export interface ScopeCopy {
 }
 /**
  * What an island prints ("Brand islands"): its own graph against the theme's, as data a printer reads. The theme's call lists every island's scope in `ThemeModel.scopes`; an island's call holds its own in `ThemeModel.scope`.
+ * @experimental Experimental until scoped themes print their rule changes: a 0.2.x patch may change it, with a changelog note.
  */
 export interface ScopeInfo {
   /** The island's name: its value of `data-<prefix>-brand`. */
@@ -865,10 +886,12 @@ export interface ThemeModel {
   readonly rules: readonly Rule[];
   /**
    * An island's call: what the island changes against the theme (the changed tokens, the copies of mode blocks, its depth). Absent on the theme's call and on a brand-mode brand.
+   * @experimental Experimental until scoped themes print their rule changes: a 0.2.x patch may change it, with a changelog note.
    */
   readonly scope?: ScopeInfo;
   /**
    * The theme's call: every island's scope data, in the order the islands are written. Absent when the theme has no island.
+   * @experimental Experimental until scoped themes print their rule changes: a 0.2.x patch may change it, with a changelog note.
    */
   readonly scopes?: readonly ScopeInfo[];
   /**

@@ -1,10 +1,9 @@
 // A range as its px interval (ADR 0002 decision 13, Q1029): the one reading every consumer of an `at` range shares (the token adapters, the responsive axes, an adapter's printer).
 import { boundPx } from "./bound-px.js";
-import type { Bps } from "./bound-px.js";
-import type { Range } from "./types.js";
+import type { Context, Range } from "./types.js";
 
 /** A breakpoint range as the px interval `[from, to)` it covers (`Infinity` for no upper edge); `only` reads names, a width has no next breakpoint. `undefined` when a name is not declared. */
-export function rangePx(range: Range, context: Bps): [number, number] | undefined {
+export function rangePx(range: Range, context: Pick<Context, "breakpoints">): [number, number] | undefined {
   const bps = context.breakpoints;
   let lo = 0;
   let hi = Infinity;

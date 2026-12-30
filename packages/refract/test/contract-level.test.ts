@@ -40,7 +40,7 @@ describe("the contract level", () => {
   it("core.unknown stops the instance and names the member; the others print", async () => {
     for (const [member, what] of [[{ kind: "clamp" }, '"clamp"'], [{ a: 1, b: 2 }, "with the keys a, b"], [undefined, "undefined"]] as const) {
       const r = await run([{ use: make("a", { print: (_m: unknown, core: R) => core.unknown(member) }) }, { use: make("b") }]);
-      expect(said(r)[0]).toContain(`adapter.failed adapters[0]: the instance a failed: the adapter does not know the model member ${what}: update the adapter`);
+      expect(said(r)[0]).toContain(`adapter.failed adapters[0]: the instance a failed: the adapter does not know the model member ${what}; update the adapter`);
       expect(Object.keys(r.outputs)).toEqual(["b"]);
     }
   });
@@ -77,7 +77,7 @@ describe("peers", () => {
     const want = { clsx: "^2.0.0", react: "^18.2.0 || ^19.0.0" };
     expect(peers(await run([{ use: a }, { use: b }]))).toEqual(want);
     expect(peers(await run([{ use: a }, { use: b }], { instances: ["b"] }))).toEqual(want);
-    expect(peers(await run([{ use: b, native: true }]))).toEqual({ "react-native": ">=0.76" });
+    expect(peers(await run([{ use: b, native: true }]))).toEqual({ "react-native": ">=0.76.0" });
     expect(peers(await run([{ use: make("c") }]))).toEqual({});
   });
   it("that leave no version fail the later instance alone, in any order of three", async () => {
@@ -95,5 +95,35 @@ describe("peers", () => {
       expect(said(r)[0], String(range)).toContain(`adapter.failed adapters[0]: the instance a failed: peers gives react the range ${JSON.stringify(range)}: write one as ^18.2.0`);
     }
     expect(said(await run([{ use: make("a", { peers: async () => ({}) }) }]))[0]).toContain("peers is not an object of package name to version range");
+  });
+});
+
+describe("the fixes of the freeze review", () => {
+  it("core.unknown caught by the adapter still fails the instance; the member is quoted and capped", async () => {
+    const swallow = (member: unknown): R => ({ use: make("a", { print: (_m: unknown, core: R) => { try { core.unknown(member); } catch { /* swallowed */ } return [{ path: "half.txt", contents: "half" }]; } }) });
+    const r = await run([swallow("x".repeat(500)), { use: make("b") }]);
+    expect(said(r)).toEqual([`error adapter.failed adapters[0]: the instance a failed: the adapter does not know the model member "${"x".repeat(80)}"; update the adapter`]);
+    expect(Object.keys(r.outputs)).toEqual(["b"]);
+    // an instance left out of the run calls its exports hook, so the same holds there
+    const hidden = make("c", { exports: (_m: unknown, core: R) => { try { core.unknown("z"); } catch { /* swallowed */ } return {}; } });
+    expect(said(await run([{ use: hidden }, { use: make("b") }], { instances: ["b"] }))).toEqual(['error adapter.failed adapters[0]: the instance c failed: the adapter does not know the model member "z"; update the adapter']);
+  });
+  it("a peer's name is checked, a lone range is written normalised, and the fix names the adapter's author", async () => {
+    for (const name of ["", "Not A Package", "@scope", "../x"]) {
+      const r = await run([{ use: make("a", { peers: { [name]: "^1.0.0" } }) }]);
+      expect(said(r)).toEqual([`error adapter.failed adapters[0]: the instance a failed: peers names ${JSON.stringify(name)}, which is not an npm package name; this is a mistake in the adapter, not in your config: its author fixes its peers`]);
+    }
+    expect(peers(await run([{ use: make("a", { peers: { react: ">=  18   <20", "@types/react": "18.x", constructor: "*" } }) }]))).toEqual({ "@types/react": "^18.0.0", constructor: "*", react: ">=18.0.0 <20.0.0" });
+  });
+  it("a known capability with a wrong value fails the instance and names the key", async () => {
+    const wrong: [string, unknown, string][] = [["utilities", "yes", "true or false"], ["rules", 1, "true or false"], ["pseudoElements", null, "true or false"], ["strategies", "atomic", "a list of names"], ["conditions", [1], "a list of names"]];
+    for (const [key, value, want] of wrong) {
+      const r = await run([{ use: make("a", {}, { [key]: value }) }]);
+      expect(said(r)).toEqual([`error adapter.failed adapters[0]: a's capability ${key} is not ${want}; update the adapter`]);
+    }
+  });
+  it("contract gets the print context, as exports and markup do", async () => {
+    const r = await run([{ use: make("a", { contract: (_m: unknown, _c: unknown, ctx: R) => ({ name: ctx.name }) }) }]);
+    expect(JSON.parse(r.files["manifest.json"]).outputs.a.contract).toEqual({ name: "a" });
   });
 });

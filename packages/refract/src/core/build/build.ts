@@ -1282,12 +1282,17 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
         }
         const newer = isDefined(supplied) ? levelProblem(supplied) : undefined;
         if (newer !== undefined) found.push(msg("adapter.failed", at, ...newer));
-        else if (isDefined(supplied) && !wrong.some(isError))
+        else if (isDefined(supplied) && !wrong.some(isError)) {
+          const missed: Error[] = []; // `core.unknown`, caught by the adapter or not
           try {
-            printedBy[instance.name] = printedOf(supplied, instance, s.model!, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems)), unrunCtx(instance, theme, config, s.model!, s.brandModels.map((b) => b.name), firstOf(s, instance, theme, config)), false);
+            const printed = printedOf(supplied, instance, s.model!, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems), missed), unrunCtx(instance, theme, config, s.model!, s.brandModels.map((b) => b.name), firstOf(s, instance, theme, config)), false);
+            if (missed[0] !== undefined) throw missed[0];
+            printedBy[instance.name] = printed;
           } catch (e) {
-            found.push(msg("adapter.failed", at, `the instance ${instance.name} failed: ${e instanceof Error ? e.message : String(e)}`, "check the adapter's exports hook, or report it to the adapter's author"));
+            const cause: unknown = missed[0] ?? e;
+            found.push(msg("adapter.failed", at, `the instance ${instance.name} failed: ${cause instanceof Error ? cause.message : String(cause)}`, fixOf(cause, "check the adapter's exports hook, or report it to the adapter's author")));
           }
+        }
         return;
       }
       const notYet = hasOwn(NOT_YET_ADAPTERS, use) ? NOT_YET_ADAPTERS[use]! : undefined;
@@ -1568,14 +1573,18 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
   const messages: Message[] = [];
   const failed = (): boolean => messages.some(isError);
   const fail = (problem: string, fix: string): { messages: Message[] } => (messages.push(msg("adapter.failed", at, problem, fix)), { messages });
+  const missed: Error[] = []; // what `core.unknown` was called for, over every core this instance is handed
   try {
     const bad = shapeProblem(adapter);
     if (bad !== undefined) return fail(`the instance ${instance.name} holds an adapter that was not made by defineAdapter (${bad})`, 'make it with defineAdapter({ name, capabilities, print }) from "@refractkit/core/adapter"');
     const caps = adapter.capabilities;
     const newer = levelProblem(adapter);
     if (newer !== undefined) return fail(...newer);
-    for (const k of Object.keys(caps))
-      if (k !== "kinds" && k !== "cascade" && !TIER_2.includes(k)) {
+    for (const [k, v] of Object.entries(caps) as [string, unknown][])
+      if (TIER_2.includes(k)) {
+        const names = k === "conditions" || k === "strategies";
+        if (v !== undefined && k !== "family" && !(names ? Array.isArray(v) && v.every((x) => typeof x === "string") : typeof v === "boolean")) return fail(`${adapter.name}'s capability ${k} is not ${names ? "a list of names" : "true or false"}`, "update the adapter");
+      } else if (k !== "kinds" && k !== "cascade") {
         const near = nearest(k, ["kinds", "cascade", ...TIER_2]);
         messages.push(msg("adapter.unknown-capability", at, `the adapter ${adapter.name} states capabilities.${k}, which this @refractkit/core does not know and does not read`, near !== undefined ? `did you mean ${JSON.stringify(near)}?` : "update @refractkit/core, or remove it from the adapter"));
       }
@@ -1676,7 +1685,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         },
       };
       last = ctx as unknown as PrintContext;
-      const printed: readonly File[] | undefined = await adapter.print(viewOf(l.model) as never, createCore(skip, caps.cascade, namespaceTable(s.grammars.subsystems)), ctx);
+      const printed: readonly File[] | undefined = await adapter.print(viewOf(l.model) as never, createCore(skip, caps.cascade, namespaceTable(s.grammars.subsystems), missed), ctx);
       if (!Array.isArray(printed)) return fail(`the instance ${instance.name} returned ${printed === undefined ? "nothing" : "something that is not a list of files"}`, "return [{ path, contents }] from print()");
       for (const f of printed) {
         const shown = isPlain(f) ? f.path : f;
@@ -1688,6 +1697,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         if (f.role === "derivations" && measured === undefined) measured = { path: name, contents: f.contents };
       }
     }
+    if (missed[0] !== undefined) throw missed[0];
     // one instance's files must also coexist on a disk: two names that differ in case only, or a file that is another's folder
     const keys = new Map<string, string>();
     for (const n of Object.keys(out)) if (!keys.has(n.toLowerCase())) keys.set(n.toLowerCase(), n);
@@ -1699,7 +1709,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     }
     if (failed()) return { messages };
     // what the manifest lists of the instance (ADR 0005 decision 2): the subpaths it adds, its option defaults and its own contract; the theme's call is the last
-    const info = printedOf(adapter, instance, viewOf(s.model!), createCore(skip, caps.cascade, namespaceTable(s.grammars.subsystems)), last!, true);
+    const info = printedOf(adapter, instance, viewOf(s.model!), createCore(skip, caps.cascade, namespaceTable(s.grammars.subsystems), missed), last!, true);
     // the floor is a report: an adapter whose floor() throws or returns nonsense loses its line, not its files
     let floor: AdapterFloor | undefined;
     try {
@@ -1712,9 +1722,12 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     } catch (e) {
       messages.push(msg("build.floor-failed", at, `the instance ${instance.name}'s floor() threw: ${e instanceof Error ? e.message : String(e)}: the build summary has no floor for it`, "fix the adapter's floor(files), or remove the hook"));
     }
+    if (missed[0] !== undefined) throw missed[0];
     return { messages, files: out, printed: info, ...(floor !== undefined && { floor }), ...(measured !== undefined && { measured }) };
   } catch (e) {
-    return fail(`the instance ${instance.name} failed: ${e instanceof Error ? e.message : String(e)}`, "check the instance's options, or report it to the adapter's author");
+    // an adapter that caught `core.unknown` and failed later is still said to have met the member
+    const cause: unknown = missed[0] ?? e;
+    return fail(`the instance ${instance.name} failed: ${cause instanceof Error ? cause.message : String(cause)}`, fixOf(cause, "check the instance's options, or report it to the adapter's author"));
   }
 }
 /** A `markup` result the manifest can list: strings, each class for a part the model has, each scope file a `./` subpath of an island the model has. Throws (the instance fails) otherwise. */
@@ -1738,18 +1751,31 @@ function checkMarkup(m: unknown, model: ThemeModel): void {
     if (!islands.has(k)) bad(`scopes names the island ${JSON.stringify(k)}, which the theme does not have`);
   }
 }
+/** npm's form of a package name, with or without a scope. */
+const PACKAGE_NAME = /^(@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/;
+/** The fix an error carries (`core.unknown`, a wrong `peers`), else `otherwise`: a message has one fix. */
+const fixOf = (e: unknown, otherwise: string): string => {
+  const fix = (e as { fix?: unknown } | null | undefined)?.fix;
+  return typeof fix === "string" ? fix : otherwise;
+};
 /** What the manifest lists of one instance: its subpaths (`.` or `./…`, main first), its option defaults, and with `withContract` its own contract (a print-time hook: an instance that did not run has none). A bad subpath throws. */
 function printedOf(adapter: Adapter, instance: ResolvedInstance, model: ThemeModel, core: ReturnType<typeof createCore>, ctx: PrintContext, withContract: boolean): Printed {
   const targets = adapter.exports === undefined ? {} : adapter.exports(model as never, core as never, ctx);
   const exported = Object.keys(targets);
   const bad = exported.find((k) => k !== "." && !k.startsWith("./"));
   if (bad !== undefined) throw new Error(`exports lists ${JSON.stringify(bad)}: a subpath is "." or starts with "./"`);
-  const contract = withContract && adapter.contract !== undefined ? adapter.contract(model as never, core as never) : undefined;
+  const contract = withContract && adapter.contract !== undefined ? adapter.contract(model as never, core as never, ctx) : undefined;
   const markup = adapter.markup?.(model as never, core as never, ctx);
   if (markup !== undefined) checkMarkup(markup, model);
   const peers = typeof adapter.peers === "function" ? adapter.peers(instance.options) : adapter.peers;
-  if (peers !== undefined && !isPlain(peers)) throw new Error("peers is not an object of package name to version range");
-  for (const [k, r] of Object.entries(peers ?? {})) if (typeof r !== "string" || !spansOf(r)?.length) throw new Error(`peers gives ${k} the range ${JSON.stringify(r)}: write one as ^18.2.0, ~1.4.0, ">=18 <20", 18.x or "^18.0.0 || ^19.0.0" (no prerelease, tag or workspace:)`);
+  const wrong = (problem: string): never => {
+    throw Object.assign(new Error(problem), { fix: "this is a mistake in the adapter, not in your config: its author fixes its peers" });
+  };
+  if (peers !== undefined && !isPlain(peers)) wrong("peers is not an object of package name to version range");
+  for (const [k, r] of Object.entries(peers ?? {})) {
+    if (k.length > 214 || !PACKAGE_NAME.test(k)) wrong(`peers names ${JSON.stringify(k)}, which is not an npm package name`);
+    if (typeof r !== "string" || !spansOf(r)?.length) wrong(`peers gives ${k} the range ${JSON.stringify(r)}: write one as ^18.2.0, ~1.4.0, ">=18 <20", 18.x or "^18.0.0 || ^19.0.0" (no prerelease, tag or workspace:)`);
+  }
   return { instance, adapter: adapter.name, exports: exported, targets, defaults: adapter.defaults ?? {}, ...(contract !== undefined && { contract }), ...(markup !== undefined && { markup }), ...(peers !== undefined && { peers }), ...(adapter.capabilities.family !== undefined && { family: adapter.capabilities.family }) };
 }
 /** The print context of an instance that does not print (`--only`), for `exports` alone: no report, no brand. */

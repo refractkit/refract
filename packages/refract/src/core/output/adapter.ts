@@ -8,6 +8,7 @@ import type { ObjNode } from "../schema/builder.js";
 import type { Condition, Expr, Rule, Source, ThemeModel, TypedValue, Varying, VaryingLeaf } from "../model/types.js";
 import type { PartContext, PartEntry, Resolved } from "../query/resolve.js";
 import type { ColourCheck } from "../query/checks.js";
+import type { NameOptions } from "../names/index.js";
 import type { TokenInfo } from "../query/library.js";
 import type { SurfaceSubjects } from "../build/surface.js";
 
@@ -20,19 +21,9 @@ export interface ColourTyped {
   kind: "color";
   value: ColourValue;
 }
-export interface LengthValue {
-  kind: "length";
-  value: number;
-  unit: string;
-}
-export interface NumberValue {
-  kind: "number";
-  value: number;
-}
-export interface StringValue {
-  kind: "string";
-  value: string;
-}
+export type LengthValue = Extract<TypedValue, { kind: "length" }>;
+export type NumberValue = Extract<TypedValue, { kind: "number" }>;
+export type StringValue = Extract<TypedValue, { kind: "string" }>;
 /** A shadow: its layers, each field a value (`offsetX`, `offsetY`, `blur`, `spread` numbers, `color`, `inset`). Other structured kinds (transition, gradient, ...) hold their fields the same way. */
 export interface ShadowValue {
   kind: "shadow";
@@ -286,44 +277,37 @@ export interface Core {
   twinsOf(longhand: string, dir: "ltr" | "rtl"): readonly string[];
   /** What the queries do not model for a part (conditioned mixin entries), so a tool can say so. @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
   uncovered(model: ThemeModel, part: string): { source: Source; reason: string }[];
-  /** What `globals.themeSurface` and the scoped reduced-motion floor apply to: the theme mode, the parts that set it (with their conditions), the brand mode's values and the islands. A printer spells them. */
+  /** What `globals.themeSurface` and the scoped reduced-motion floor apply to: the theme mode, the parts that set it (with their conditions), the brand mode's values and the islands. A printer spells them. @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note. */
   surfaceSubjects(model: ThemeModel): SurfaceSubjects;
   spell(value: ColourValue | EntryValue, form: ColourForm): string;
   segments(path: string): string[];
   kebab(s: string): string;
   camel(s: string): string;
   identifier(path: string): string;
-  variableName(path: string, o?: NameOptionsOf): string;
-  toggleName(mode: string, value: string, o?: NameOptionsOf): string;
+  variableName(path: string, o?: NameOptions): string;
+  toggleName(mode: string, value: string, o?: NameOptions): string;
   /** A padding property: `--<prefix>-_pad-<mode>-<k>`. */
-  padName(mode: string, k: number, o?: NameOptionsOf): string;
-  pxSeedName(scalePath: string, o?: NameOptionsOf): string;
-  componentVarName(component: string, name: string, o?: NameOptionsOf): string;
-  mixinVarName(mixin: string, name: string, o?: NameOptionsOf): string;
-  partVarName(component: string, part: string, property: string, o?: NameOptionsOf): string;
-  className(component: string, o?: NameOptionsOf): string;
-  anchorName(component: string, o?: Pick<NameOptionsOf, "prefix">): string;
-  attributeName(component: string, axis: string, o?: NameOptionsOf): string;
-  modeAttributeName(mode: string, o?: Pick<NameOptionsOf, "prefix">): string;
-  keyframesName(name: string, o?: Pick<NameOptionsOf, "prefix">): string;
+  padName(mode: string, k: number, o?: NameOptions): string;
+  pxSeedName(scalePath: string, o?: NameOptions): string;
+  componentVarName(component: string, name: string, o?: NameOptions): string;
+  mixinVarName(mixin: string, name: string, o?: NameOptions): string;
+  partVarName(component: string, part: string, property: string, o?: NameOptions): string;
+  className(component: string, o?: NameOptions): string;
+  anchorName(component: string, o?: Pick<NameOptions, "prefix">): string;
+  attributeName(component: string, axis: string, o?: NameOptions): string;
+  modeAttributeName(mode: string, o?: Pick<NameOptions, "prefix">): string;
+  keyframesName(name: string, o?: Pick<NameOptions, "prefix">): string;
   /** The class that establishes a named container: `<prefix>-cq-<name>`. */
-  containerAnchorName(name: string, o?: Pick<NameOptionsOf, "prefix">): string;
+  containerAnchorName(name: string, o?: Pick<NameOptions, "prefix">): string;
   /** Visits an expression as data, parents first: a literal, a reference, a function node, then its arguments. Return `false` to skip a node's children. */
   walk(expr: Expr, visitor: Visitor): void;
-}
-export interface NameOptionsOf {
-  prefix?: string;
-  part?: string;
-  condition?: string;
-  /** The variable namespaces by slot; the build binds its own, so a printer never passes it (an `external` path takes the table too). */
-  namespaces?: Readonly<Record<string, string>>;
 }
 
 /**
  * The type of `ctx.options` for an adapter whose options schema is `O`: what the schema accepts, with core's own `skip`, else a plain record (no schema, or a schema held as the wide
  * `ObjNode | undefined`). Not distributive: a union gives the record.
  */
-type OptionsOf<O> = [O] extends [ObjNode<infer T>] ? (unknown extends T ? Readonly<Record<string, unknown>> : T & { readonly skip?: readonly string[] }) : Readonly<Record<string, unknown>>;
+export type OptionsOf<O> = [O] extends [ObjNode<infer T>] ? (unknown extends T ? Readonly<Record<string, unknown>> : T & { readonly skip?: readonly string[] }) : Readonly<Record<string, unknown>>;
 
 export interface AdapterSpec<O extends ObjNode | undefined = ObjNode | undefined> {
   /** The adapter's short name (the instance's default subpath). */
@@ -342,9 +326,9 @@ export interface AdapterSpec<O extends ObjNode | undefined = ObjNode | undefined
   /**
    * The defaults of the instance options the manifest lists beside the ones the config wrote (`files: "single"`), in the order they are listed.
    */
-  defaults?: Readonly<Record<string, unknown>>;
-  /** An adapter's own markup or type contract for a non-class output (styled-components' generated components), listed in manifest.json at `outputs.<instance>.contract`. A CSS-family adapter's class side is `markup`'s, not this. */
-  contract?(model: ThemeModel, core: Core): unknown;
+  defaults?: Readonly<Partial<OptionsOf<O>>>;
+  /** An adapter's own markup or type contract for a non-class output (styled-components' generated components), listed in manifest.json at `outputs.<instance>.contract`. A CSS-family adapter's class side is `markup`'s, not this. @experimental Experimental until the styled-components adapter: a 0.2.x patch may change it, with a changelog note. */
+  contract?(model: ThemeModel, core: Core, ctx: PrintContext<OptionsOf<O>>): unknown;
   /**
    * The class side of the manifest's own entries, written by a CSS-family adapter (the part class strings and the island files in `components`, `structures` and `scopes`; `contract` is for any other markup contract), for `manifest.json`: `classes` maps a part (`button.root`) to the class string its element carries, `scopes` an island's name to its stylesheet's
    * subpath (`./scopes/blue.css`, in `exports`' spelling). Called like `exports`, with the theme's model and the options only, also for an instance `--only` leaves out. Absent: a part's class is its anchor, an island has no file.

@@ -265,7 +265,7 @@ const defaultOf = (context: Context, m: string): string | boolean | undefined =>
 const ENTRIES = new WeakMap<object, Map<string, ValueEntry>>();
 
 /** `skip` lists kinds the instance accepts as gaps: their tokens are left out of `values()`. */
-export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capabilities["cascade"] = "tokens", namespaces: Readonly<Record<string, string>> = {}): Core {
+export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capabilities["cascade"] = "tokens", namespaces: Readonly<Record<string, string>> = {}, missed?: Error[]): Core {
   // an adapter that prints CSS text (`layers`, `resolve`) is given a `css` literal as written; a token adapter never sees one (it is reported, not printed)
   const css = cascade !== "tokens";
   const spell = (value: ColourValue | EntryValue, form: ColourForm): string => {
@@ -301,10 +301,14 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
     cascadeKey: (model, rule) => keyTuple({ condition: rule.condition, place: placeOf(bare(rule.condition), own(model).context) }),
     longhandsOf,
     overlaps,
+    // noted as well as thrown, so the build fails an instance whose adapter caught the error
     unknown: (member) => {
       const m = member as { kind?: unknown } | null | undefined;
-      const what = typeof m?.kind === "string" ? JSON.stringify(m.kind) : typeof m === "object" && m !== null ? `with the keys ${Object.keys(m).join(", ")}` : String(m);
-      throw new Error(`the adapter does not know the model member ${what}: update the adapter`);
+      const quoted = (x: unknown): string => JSON.stringify(String(x).slice(0, 80));
+      const what = typeof m?.kind === "string" ? quoted(m.kind) : typeof member === "string" ? quoted(member) : typeof m === "object" && m !== null ? `with the keys ${quoted(Object.keys(m).join(", ")).slice(1, -1)}` : String(m).slice(0, 80);
+      const error = Object.assign(new Error(`the adapter does not know the model member ${what}`), { fix: "update the adapter" });
+      missed?.push(error);
+      throw error;
     },
     twinsOf,
     checks: (model) => checks(own(model)),
