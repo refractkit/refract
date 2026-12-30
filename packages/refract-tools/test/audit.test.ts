@@ -163,6 +163,15 @@ describe("refract audit", () => {
     expect(r.out).toMatch(/^#ffffff on #808080 {2}3\.94:1 /m);
   });
 
+  it("a component that styles a part and not its root is measured on the part's own background, or skipped without one", () => {
+    const theme = (css: Record<string, string>) => JSON.stringify({ format: 2, colors: { ink: "#111111" }, components: { card: { parts: { title: { css } } } } });
+    const own = run(project({ "theme.json": theme({ color: "#9ca3af", background: "#f3f4f6" }) }));
+    expect(own.code).toBe(1);
+    expect(own.out).toMatch(/^#9ca3af on #f3f4f6 {2}2\.30:1 .*— card\.title, 1 context/m);
+    const none = run(project({ "theme.json": theme({ color: "#111111" }) }));
+    expect(none.code).toBe(0);
+  });
+
   it("a translucent layer with nothing opaque under it is not measurable: counted, not guessed", () => {
     const theme = JSON.stringify({ format: 2, colors: { white: "#ffffff" }, components: { card: { parts: { root: { css: { color: ref("colors.white"), background: "rgba(0, 0, 0, 0.5)" } } } } } });
     const dir = project({ "theme.json": theme });

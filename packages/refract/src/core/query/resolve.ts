@@ -141,7 +141,7 @@ export function rulesOf(model: ThemeModel, part: string): Rule[] {
   if (rs === undefined) throw new Error(`no part "${part}" in this model; name it qualified (\`button.root\`), as parts(model) lists them`);
   return rs;
 }
-const hasPart = (model: ThemeModel, q: string): boolean => { try { rulesOf(model, q); return true; } catch { return false; } };
+export const hasPart = (model: ThemeModel, q: string): boolean => { try { rulesOf(model, q); return true; } catch { return false; } };
 const mixinRules = (model: ThemeModel, path: string) => model.rules.filter((m) => m.owner.kind === "mixin" && m.owner.path === path);
 const isPlain = (c: Condition) => Object.keys(c).length === 0;
 

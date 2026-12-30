@@ -519,7 +519,7 @@ export default {
 <!-- level: team personas=3,4 -->
 ## An app over a published system
 
-A design system ships its raw theme as `./raw`, and an app extends it. The app below writes two things: a colour, and one declaration of one part of the system's button. The button keeps the rest, and no `refract.config.ts` is needed. A theme your consumers extend is a published package: its `./raw` export is the parent they write `extends` against ([A child theme](https://github.com/refractkit/refract/blob/main/MIGRATING.md#a-child-theme) shows one coming from 0.1).
+A design system ships its raw theme as `./raw`, and an app extends it. The app below writes two things: a colour, and one declaration of one part of the system's button. The button keeps the rest. The prefix is not part of a raw theme: set the system's own in the app's config (`prefix: "acme"`), or the build takes one from the app's name and prints `.shop-button` where the system's markup says `acme-button`. A theme your consumers extend is a published package: its `./raw` export is the parent they write `extends` against ([A child theme](https://github.com/refractkit/refract/blob/main/MIGRATING.md#a-child-theme) shows one coming from 0.1).
 
 ```ts theme
 import { ref, contrast } from "@refractkit/core";

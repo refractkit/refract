@@ -8,7 +8,7 @@ import { apcaLc, rgbOf, wcagRatio } from "../colour/contrast.js";
 import type { Rgb } from "../colour/contrast.js";
 import type { Source, ThemeModel } from "../model/types.js";
 import { backgroundOf, colourOf, parts } from "./library.js";
-import { contexts, resolve, withRoot } from "./resolve.js";
+import { contexts, hasPart, resolve, withRoot } from "./resolve.js";
 import type { PartContext, PartFacts } from "./resolve.js";
 
 /** One measured pairing. Colours as `#rrggbb` (as printed); `background.part` is the part whose layer is opaque (the checked part or an ancestor). @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
@@ -79,7 +79,7 @@ function rootVariants(model: ThemeModel, root: string): PartFacts[] {
 /** The checks of one part over its contexts (all of them, or the ones given); a non-root part's contexts are crossed with its root's paint variants. */
 export function checksOf(model: ThemeModel, part: string, list: readonly PartContext[] = contexts(model, part), skip?: (s: Skipped) => void): ColourCheck[] {
   const root = `${part.split(".")[0]}.root`;
-  const variants = part === root ? [] : rootVariants(model, root);
+  const variants = part === root || !hasPart(model, root) ? [] : rootVariants(model, root);
   const out: ColourCheck[] = [];
   const seen = new Set<string>();
   for (const c of list) {
