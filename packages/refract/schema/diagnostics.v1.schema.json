@@ -354,7 +354,7 @@
                   "families"
                 ],
                 "additionalProperties": false,
-                "description": "Present when the instance prints utility classes: how many and the raw bytes of their layers, plain and prefixed apart, per family; shared is the layer and at-rule blocks around the rules, so the families and shared add up to raw."
+                "description": "Present when the instance prints utility classes: how many and the raw bytes of their layers, plain and prefixed apart, per family; shared is everything in those layers outside the class rules: the layer and at-rule lines and the whitespace between rules, which is most of it in a pretty sheet. The families and shared add up to raw."
               }
             },
             "required": [

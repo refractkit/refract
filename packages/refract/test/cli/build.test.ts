@@ -45,7 +45,7 @@ describe("1. refract build", () => {
     const theme = JSON.stringify({ format: 2, colors: { ink: "#336699" }, layout: { spacing: { md: 8 } }, utilities: { spacing: true, colors: true } });
     const r = await run(project({ "refract.config.json": CONFIG, "theme.json": theme, "package.json": '{"name":"@acme/app"}' }), "build");
     expect(r.code).toBe(0);
-    expect(r.out).toMatch(/^css utilities: \d+ classes, \d+\.\d kB, \d+\.\d kB gzip, largest family (colors|spacing)$/m);
+    expect(r.out).toMatch(/^css utilities: \d+ classes, \d+\.\d kB, \d+\.\d kB gzip, largest family (colors|spacing) \(\d+\.\d kB, \d+ of \d+ classes prefixed\)$/m);
   });
   it("writes refract/theme.css with the colour and the spacing variables; exit 0; timed", async () => {
     const dir = project({ "refract.config.json": CONFIG, "theme.json": THEME, "package.json": '{"name":"@acme/app"}' });

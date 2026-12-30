@@ -135,7 +135,8 @@ prints the changed files per output with the build summary.
 
 <a id="rule-build-summary"></a>
 The summary has a line for each fact the build found: a padded mode, a live tree, a brand, an island, the derivations
-module and its size; then the CSS size per instance, the browser floor, the token types file, the `wrote` line, a
+module and its size; then the CSS size per instance, with a second line when it prints
+[utility classes](../theme/utilities.md#the-utilities-key) (their count and bytes, and the family with the most bytes with how many of its classes carry a prefix, as in `css utilities: 873 classes, 73.1 kB, 5.8 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)`, printed under the `css:` line), the browser floor, the token types file, the `wrote` line, a
 pointer to the variable names, and the counts. This is the line form, what a pipe or a CI log gets; a terminal gets
 [the form below](#rule-output-forms), with the same facts.
 
@@ -159,6 +160,8 @@ variable names: npx refract check --list=variables (or "tokens" in ./refract/man
 and stderr both) they print a header, one row per output, the messages as blocks and one closing line. Anywhere else
 (a pipe, a file, a CI log) they print the line form above, byte for byte what earlier runs printed. `--json` is never
 affected. `FORCE_COLOR` set to anything but `0` or `false` asks for the terminal form without a terminal.
+A CSS output that prints utility classes has a `Utilities` row under its `CSS` row, such as
+`Utilities    873 classes, 73.1 kB, 5.8 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)`.
 
 ```txt
 refract 0.2.0 build  theme.ts → ./refract  (no config file: defaults)
@@ -700,7 +703,9 @@ run that stops on a usage error (exit 2) or an internal error (exit 70) has no `
 For `check` and `build`, `result.summary` is the build summary as `{ themes: [{ theme, … }] }`: an array in config
 order, one shape for one theme or many, a theme that failed to build left out. Each entry holds `modes`, `live`,
 `brands`, `scopes`, `derivations` (when the build printed one), `floor` and, for a CSS instance with tokens left out,
-`trimmed`. A `check --json` of the theme above, trimmed (`…` marks what is left out):
+`trimmed`. An entry of `css` whose instance prints utility classes has `utilities` too: what
+[`diagnostics.json`](../adapters/every-build.md#rule-file-diagnostics) holds for it (`classes`, `raw`, `plain`, `prefixed`,
+`shared`, `families`) and `gzip`, the compressed bytes of the utility layers. A `check --json` of the theme above, trimmed (`…` marks what is left out):
 
 ```json
 {

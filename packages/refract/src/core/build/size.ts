@@ -23,8 +23,8 @@ export interface CssSummary {
   raw: number;
   gzip?: number;
   brotli?: number;
-  /** When the instance prints utility classes: how many, their layers' raw bytes (and gzip when counted), and the family with the most bytes. */
-  utilities?: { classes: number; raw: number; gzip?: number; largest: string };
+  /** When the instance prints utility classes: the report's `utilities` for it, and the gzip bytes of the utility layers when counted. */
+  utilities?: UtilityReport & { gzip?: number };
 }
 /** Utility classes and the raw bytes of their rules. */
 export interface UtilityCount {
@@ -77,7 +77,7 @@ interface Block {
   children: Block[];
 }
 
-const RUN = /[^"'/{};]+/y;
+const RUN = /.[^"'/{};]*/sy;
 
 /** The blocks of a CSS text: each with its head (the text before `{`, comments left out), its place, and the blocks inside it. A string and a comment are skipped whole. */
 function parse(text: string): Block[] {
@@ -117,9 +117,9 @@ function parse(text: string): Block[] {
         i++;
         from = i;
       } else {
-        // the run up to the next character that means something, taken in one piece (a lone `/` is a run of its own)
+        // this character and the run up to the next one that means something, taken in one piece
         RUN.lastIndex = i;
-        let run = RUN.exec(text)?.[0] ?? c;
+        let run = RUN.exec(text)![0];
         i += run.length;
         if (head === "") {
           run = run.trimStart();
@@ -204,32 +204,23 @@ const split = (): UtilitySplit => ({ plain: { classes: 0, raw: 0 }, prefixed: { 
 /** A class in a selector, escapes kept: how a utility's `owner.selector` is written. */
 const CLASS = /\.(\\.|[^\s.,:()[\\])+/g;
 
-/** The model's utility rules, and where each one's selector sits in the list. */
-interface Utilities {
-  rules: Rule[];
-  at: Map<string, number>;
-}
-
 /** Adds the utility layers' blocks to `u`: each rule goes to the family its class belongs to (`of`, by selector), a class counted the first time it is seen. */
-function utilityRows(text: string, ascii: boolean, b: Block, of: Utilities, u: UtilityReport, seen: boolean[]): void {
+function utilityRows(text: string, b: Block, of: ReadonlyMap<string, Rule>, u: UtilityReport, seen: Set<Rule>): void {
   if (b.children.length > 0) {
-    for (const c of b.children) utilityRows(text, ascii, c, of, u, seen);
+    for (const c of b.children) utilityRows(text, c, of, u, seen);
     return;
   }
-  let i: number | undefined;
-  let m: RegExpExecArray | null;
-  CLASS.lastIndex = 0;
-  while (i === undefined && (m = CLASS.exec(b.head))) i = of.at.get(m[0]);
-  if (i === undefined) return;
-  const rule = of.rules[i]!;
+  const name = b.head.match(CLASS)?.find((x) => of.has(x));
+  if (name === undefined) return;
+  const rule = of.get(name)!;
   const kind = Object.keys(rule.condition)[0] === undefined ? "plain" : "prefixed";
   // one character is one byte in an ASCII sheet: a theme has thousands of these rules
-  const row = (u.families[rule.owner.path] ??= split())[kind];
-  const raw = ascii ? b.end - b.start : bytes(text.slice(b.start, b.end)).length;
+  const row = (u.families[rule.owner.path.slice("utilities.".length)] ??= split())[kind];
+  const raw = bytes(text.slice(b.start, b.end)).length;
   row.raw += raw;
   u[kind].raw += raw;
-  if (!seen[i]) {
-    seen[i] = true;
+  if (!seen.has(rule)) {
+    seen.add(rule);
     row.classes++;
     u[kind].classes++;
     u.classes++;
@@ -237,7 +228,7 @@ function utilityRows(text: string, ascii: boolean, b: Block, of: Utilities, u: U
 }
 
 interface Sized {
-  utilities?: CssSummary["utilities"];
+  utilityText: string;
   size: InstanceSize;
   rank: Cost[];
   gzip?: number;
@@ -245,9 +236,9 @@ interface Sized {
 }
 
 /** The sized files of one instance: its `.css` texts, measured. */
-function instanceSize(files: Readonly<Record<string, string | Uint8Array>>, counters: Counters, of: Utilities): Sized | undefined {
+function instanceSize(files: Readonly<Record<string, string | Uint8Array>>, counters: Counters, of: ReadonlyMap<string, Rule>): Sized | undefined {
   const u: UtilityReport = { classes: 0, raw: 0, ...split(), shared: { raw: 0 }, families: {} };
-  const seen: boolean[] = [];
+  const seen = new Set<Rule>();
   let utilityText = "";
   const out: InstanceSize = { files: {}, layers: {}, components: {}, total: { rules: 0, raw: 0 }, tokens: [] };
   const layerText = new Map<string, { raw: number; rules: number }>();
@@ -276,16 +267,16 @@ function instanceSize(files: Readonly<Record<string, string | Uint8Array>>, coun
       if (isComponent) rank.push({ name: `component ${path.slice("components/".length, -".css".length)}`, kind: "parts", raw: m.raw });
     }
     let inBlocks = 0;
-    const ascii = m.raw === contents.length;
     for (const b of blocks) {
       const layer = b.head.startsWith("@layer ") ? b.head.slice(7).trim() : "(unlayered)";
       const raw = bytes(contents.slice(b.start, b.end)).length;
       inBlocks += raw;
       add(layerText, layer, raw, rulesIn(b));
-      if (of.rules[0] && layer.endsWith(".utilities")) {
+      // utility classes are only in theme.css (a brand prints no file, an island's file holds no rules), so these figures cover the files of the main sheet's line
+      if (layer.endsWith(".utilities")) {
         u.raw += raw;
-        if (counters.gzip) utilityText += contents.slice(b.start, b.end);
-        utilityRows(contents, ascii, b, of, u, seen);
+        utilityText += contents.slice(b.start, b.end);
+        utilityRows(contents, b, of, u, seen);
       }
       if (layer === "refract.tokens" || layer.startsWith("refract.scopes")) tokenBlocks(path, contents, b.children, [], out.tokens);
       // a component file's blocks are ranked as one component; the main sheet's layers one by one
@@ -296,18 +287,11 @@ function instanceSize(files: Readonly<Record<string, string | Uint8Array>>, coun
   if (Object.keys(out.files).length === 0) return undefined;
   for (const [layer, v] of layerText) out.layers[layer] = { rules: v.rules, raw: v.raw };
   if (main !== undefined) out.total = main;
-  let utilities: CssSummary["utilities"];
-  if (u.classes > 0) {
+  if (u.classes) {
     u.shared.raw = u.raw - u.plain.raw - u.prefixed.raw;
-    // by name, so the order the theme lists the families in does not show
-    u.families = Object.fromEntries(Object.keys(u.families).sort().map((n) => [n.slice("utilities.".length), u.families[n]!]));
     out.utilities = u;
-    const weight = (n: string): number => u.families[n]!.plain.raw + u.families[n]!.prefixed.raw;
-    const largest = Object.keys(u.families).reduce((a, b) => (weight(b) > weight(a) ? b : a));
-    const g = counted(counters.gzip, utilityText);
-    utilities = { classes: u.classes, raw: u.raw, ...(g !== undefined && { gzip: g }), largest };
   }
-  return { size: out, rank, ...(utilities && { utilities }), ...(gzip !== undefined && { gzip }), ...(brotli !== undefined && { brotli }) };
+  return { size: out, rank, utilityText, ...(gzip !== undefined && { gzip }), ...(brotli !== undefined && { brotli }) };
 }
 
 /** The size report of a build: the instances' CSS, the tokens layer's alternatives exceptions. `undefined` when no instance printed a CSS file. */
@@ -315,14 +299,14 @@ export function sizeReport(outputs: Readonly<Record<string, Readonly<Record<stri
   const instances: Record<string, InstanceSize> = {};
   const css: CssSummary[] = [];
   const rank: Record<string, Cost[]> = {};
-  const of: Utilities = { rules: model.rules.filter((r) => r.owner.kind === "utility"), at: new Map() };
-  of.rules.forEach((r, i) => of.at.set(r.owner.selector!, i));
+  const of = new Map<string, Rule>();
+  for (const r of model.rules) if (r.owner.kind === "utility") of.set(r.owner.selector!, r);
   for (const [name, files] of Object.entries(outputs)) {
     const s = instanceSize(files, counters, of);
     if (s === undefined) continue;
     instances[name] = s.size;
     rank[name] = s.rank;
-    css.push({ instance: name, rules: s.size.total.rules, raw: s.size.total.raw, ...(s.gzip !== undefined && { gzip: s.gzip }), ...(s.brotli !== undefined && { brotli: s.brotli }), ...(s.utilities && { utilities: s.utilities }) });
+    css.push({ instance: name, rules: s.size.total.rules, raw: s.size.total.raw, ...(s.gzip !== undefined && { gzip: s.gzip }), ...(s.brotli !== undefined && { brotli: s.brotli }), ...(s.size.utilities && { utilities: { ...s.size.utilities, gzip: counted(counters.gzip, s.utilityText)! } }) });
   }
   if (css.length === 0) return undefined;
   const count = (c: Context) => (m: string): number => {

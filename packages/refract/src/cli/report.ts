@@ -29,8 +29,12 @@ function cssText(c: CssSummary, files: string[]): string {
   return `${sheet === undefined ? "css" : basename(sheet)}  ${parts.join(" · ")}`;
 }
 
-/** The text form of an instance's utility classes: `873 classes, 62.3 kB, 5.8 kB gzip, largest family colors`. */
-export const utilitiesText = (u: NonNullable<CssSummary["utilities"]>): string => `${plural(u.classes, "class").replace(/classs$/, "classes")}, ${kB(u.raw)}${u.gzip !== undefined ? `, ${kB(u.gzip)} gzip` : ""}, largest family ${u.largest}`;
+/** The text form of an instance's utility classes, with what to cut: the family with the most bytes and how many of its classes carry a prefix. `873 classes, 73.1 kB, 5.8 kB gzip, largest family colors (52.8 kB, 396 of 594 classes prefixed)` */
+export function utilitiesText(u: NonNullable<CssSummary["utilities"]>): string {
+  const weight = (f: NonNullable<CssSummary["utilities"]>["families"][string]): number => f.plain.raw + f.prefixed.raw;
+  const [name, f] = Object.entries(u.families).sort(([a, x], [b, y]) => weight(y) - weight(x) || (a < b ? -1 : 1))[0]!;
+  return `${plural(u.classes, "class", "classes")}, ${kB(u.raw)}${u.gzip !== undefined ? `, ${kB(u.gzip)} gzip` : ""}, largest family ${name} (${kB(weight(f))}, ${f.prefixed.classes} of ${plural(f.plain.classes + f.prefixed.classes, "class", "classes")} prefixed)`;
+}
 
 /** The floor in the line form's words, as a sentence a newcomer reads: `works in Chrome 111 · Safari 15.4 (range media) · Firefox 113`. */
 function floorText(f: NonNullable<BuildSummary["floor"]>): string {

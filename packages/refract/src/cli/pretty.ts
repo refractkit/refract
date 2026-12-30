@@ -68,7 +68,7 @@ const mark = (s: Style, k: keyof typeof MARK_COLOUR | undefined): string => {
   return paint(s, MARK_COLOUR[k], t) + " ".repeat(markWidth(s) - t.length);
 };
 
-export const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? "" : "s"}`;
+export const plural = (n: number, w: string, many = `${w}s`): string => `${n} ${n === 1 ? w : many}`;
 export const kB = (n: number): string => `${(n / 1000).toFixed(1)} kB`;
 
 /** Splits on spaces, but a backticked span stays one word. */
