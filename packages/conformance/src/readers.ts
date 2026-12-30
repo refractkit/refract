@@ -158,6 +158,13 @@ const conditions = (selector: string): Cond[] | undefined => {
   rest = rest.replace(/:root/g, "").trim();
   return rest === "" ? out : undefined;
 };
+/** An island's copy of a mode block: the island's attribute, then the block's selector. */
+const ISLAND = /^\[data-[\w]+-brand="([^"]*)"\] :where\((.*)\)$/;
+/** A selector that should set tokens and can't be read: no form known here, and no class (a part's own rules are not the token layer's). */
+const unreadable = (selector: string): boolean => {
+  const inner = ISLAND.exec(selector.trim())?.[2] ?? selector;
+  return conditions(inner) === undefined && !selector.replace(/"[^"]*"/g, "").includes(".");
+};
 export interface CssOptions {
   /** How a mode value is selected: the attribute blocks (`[data-<prefix>-<mode>="<value>"]`, default) or the binding's media feature (`@media (prefers-color-scheme: <value>)`). */
   via?: "attribute" | "media";
@@ -172,6 +179,7 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
   // a declaration under `@media`: its widths (the alternatives of the query, nested blocks intersected) and its other features (a mode's media). A declaration under `@container` is not a token's (tokens take breakpoints only) and is not read.
   const decls: { sel: string; media: string[]; spans: Span[]; d: Decl }[] = [];
   const problems = new Set<string>();
+  const tokenNames = new Set(Object.keys(env.kinds).map((p) => env.variableName(p)));
   let order = 0;
   const walk = (node: Container<ChildNode>, layer: number, media: string[], spans: Span[]): void => {
     node.each((n) => {
@@ -187,7 +195,10 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
         n.each((c) => {
           if (c.type !== "decl" || !c.prop.startsWith("--")) return;
           // each selector of a list matches on its own, with its own specificity
-          for (const sel of n.selectors) decls.push({ sel, media, spans, d: { prop: c.prop, value: c.value, layer, spec: specificity(sel), order } });
+          for (const sel of n.selectors) {
+            if (tokenNames.has(c.prop) && unreadable(sel)) problems.add(`the selector ${sel}`);
+            decls.push({ sel, media, spans, d: { prop: c.prop, value: c.value, layer, spec: specificity(sel), order } });
+          }
           order++;
         });
       }
@@ -214,7 +225,7 @@ export const readCssVariables = (files: Files, env: ReadEnv, opts: CssOptions = 
     levels.forEach((l, i) => { for (const a of levels.slice(0, i)) { const v = a.attrs.get("brand"); if (v !== undefined) l.above.add(v); } });
     const holds = (c: Cond, el: El): boolean => (c.value === undefined ? el.attrs.has(c.attr) : el.attrs.get(c.attr) === c.value) !== c.negate;
     const matches = (sel: string, el: El): boolean => {
-      const brand = /^\[data-[\w]+-brand="([^"]*)"\] :where\((.*)\)$/.exec(sel.trim());
+      const brand = ISLAND.exec(sel.trim());
       if (brand !== null) { const c = conditions(brand[2]!); return el.above.has(brand[1]!) && c !== undefined && c.every((x) => holds(x, el)); }
       if (sel.includes(":root") && !el.root) return false;
       const c = conditions(sel);

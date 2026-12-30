@@ -208,6 +208,26 @@ instance. An undeclared code with a level prints as given; the conformance suite
 The model is a frozen copy: it never holds the caller's objects, and the helpers on `core` are the recommended way to
 read it. A helper called with a model it did not build throws.
 
+## A brand's own file
+
+<a id="rule-call-islands"></a>
+With `brands: "island"`, or a brand with [`route: "island"`](../../reference/values.md#values-brands-route), `print` gets a call for that brand, with its name in `ctx.brand`. Its file declares the tokens the brand changes under `[data-<prefix>-brand="<name>"]`, the attribute `core.modeAttributeName("brand", { prefix })` spells. Which tokens those are is in `model.scope`, which is [experimental](#rule-contract-experimental): `changed` lists them and the tokens that read them, `depth` picks the layer.
+
+```ts
+import type { ThemeModel } from "@refractkit/core/adapter";
+
+// `line` writes one token's declaration, as `tokenLine` does on the page of rules
+export const brandFile = (model: ThemeModel, brand: string, attribute: string, line: (path: string) => string[]): string => {
+  const changed = model.scope?.changed ?? [];
+  const moded = changed.find((path) => model.tokens.find((t) => t.path === path)?.vary?.length);
+  if (moded !== undefined) throw new Error(`the brand ${brand} changes ${moded}, which has a value for each mode, and this function writes one value`);
+  const lines = changed.flatMap(line).join("\n    ");
+  return `@layer refract.scopes.d${model.scope?.depth ?? 1} {\n  [${attribute}="${brand}"] {\n    ${lines}\n  }\n}\n`;
+};
+```
+
+A token with a value for each mode needs mode blocks under the brand's attribute too, and the function stops at one. Name the file from the brand (`scopes/<name>.css`), and add it to `exports` and to `markup`'s `scopes`.
+
 ## Reading the model
 
 <a id="rule-model-values"></a>

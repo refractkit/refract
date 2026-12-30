@@ -31,4 +31,18 @@ describe("readCssVariables", () => {
   it("without its comma the toggle is invalid, so the other fallback is used too", () => {
     expect(ink(toggled("var(--_)"), { theme: "light" })).toBe("#000000 #ffffff");
   });
+
+  it("reads an on/off selector as Refract writes it", () => {
+    const css = `:root { --x-colors-ink: #000000; }
+[data-x-theme]:not(:where([data-x-theme="false"])) { --x-colors-ink: #ffffff; }`;
+    expect(ink(css, { theme: "dark" })).toBe("#ffffff");
+  });
+
+  it("names a token selector it can't read in problems(), and leaves a part's own rules alone", () => {
+    const css = `:root { --x-colors-ink: #000000; }
+[data-x-theme]:not([data-x-theme="false"]) { --x-colors-ink: #ffffff; }
+.x-card:where([data-x-theme="dark"]) { --x-colors-ink: #ffffff; }
+:where(.x-card) { --x-colors-ink: #ffffff; }`;
+    expect(readCssVariables({ "theme.css": css }, env).problems?.()).toEqual(['the selector [data-x-theme]:not([data-x-theme="false"])']);
+  });
 });
