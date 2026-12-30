@@ -57,10 +57,11 @@ describe("109a. the rows", () => {
   it("rows with no short are atoms by full path; core's kind-only rows have no domain", () => {
     for (const p of ["animationDuration", "animationDelay", "animationTimingFunction", "animationName", "backgroundImage", "transitionProperty"]) expect(e(p).shorts, p).toEqual([]);
     expect(e("backgroundImage")).toMatchObject({ kind: "gradient", list: true, domains: ["effects.gradient"] });
-    for (const p of ["flexBasis", "blockSize", "minInlineSize", "marginBlockStart", "borderBlockEndWidth", "borderStartStartRadius", "textIndent", "scrollMarginInlineEnd", "scrollPaddingTop"]) {
+    for (const p of ["blockSize", "inlineSize", "columnWidth"]) {
       expect(e(p), p).toMatchObject({ owner: "core", kind: "length", shorts: [] });
       expect(e(p).domains).toBeUndefined();
     }
+    expect(["flexBasis", "marginBlockStart", "borderStartStartRadius", "textIndent"].map((p) => e(p).owner)).toEqual(["layout", "layout", "borders", "typography"]);
     expect(["flexGrow", "flexShrink", "order"].map((p) => e(p).kind)).toEqual(["number", "number", "number"]);
   });
   it("the list set is P15's, and the number rule's sets agree with the kinds (Q560, Q629)", () => {
@@ -109,7 +110,8 @@ function checkCatalogue(subsystems: readonly Subsystem[]): string[] {
     for (const [short2, b, y] of uses.slice(i + 1)) {
       if (short !== short2) continue;
       if ([...x.properties].sort().join() === [...y.properties].sort().join()) out.push(`the short "${short}" is listed twice for ${x.properties.join(", ")}: by ${who(a)} and by ${who(b)}`);
-      else if (x.domains.length === 0 || y.domains.length === 0 || x.domains.some((d) => y.domains.some((f) => overlap(d, f))))
+      // one pair is let through: `decoration-2` is a thickness, a number no token names, and `decoration-ink` a colour; the colour's domain has nothing to meet
+      else if (!(short === "decoration" && a.property === "textDecorationThickness" && b.property === "textDecorationColor" && x.domains.length === 0 && a.bare) && (x.domains.length === 0 || y.domains.length === 0 || x.domains.some((d) => y.domains.some((f) => overlap(d, f)))))
         out.push(`the short "${short}" is the short of both ${who(a)} and ${who(b)}, and they read the same domain`);
     }
   for (const [short, e] of uses.map(([n, e]) => [n, e] as const)) {
@@ -184,7 +186,7 @@ describe("109a. the override-string resolver (Q692)", () => {
   });
   it("an unknown name names the domain it looked in; a property with no domain, or none listed", () => {
     expect(resolveOverride(cat, "padding", "xl", has)).toEqual({ error: expect.stringMatching(/"xl" is not a token of layout\.spacing, the default domain of padding/) });
-    expect(resolveOverride(cat, "textIndent", "lg", has)).toEqual({ error: "textIndent has no default domain: write the token's full path" });
+    expect(resolveOverride(cat, "columnWidth", "lg", has)).toEqual({ error: "columnWidth has no default domain: write the token's full path" });
     expect(resolveOverride(cat, "bogus", "lg", has)).toEqual({ error: '"bogus" is not a CSS property the catalogue lists' });
   });
   it("a property whose shorts read different domains (filter) takes full paths only", () => {

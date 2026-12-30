@@ -36,19 +36,12 @@ export const CORE_CATALOGUE: Readonly<Record<string, CatalogueEntry>> = {
   flex: SELF("flex-1=1_1_0% flex-auto=1_1_auto flex-none=none", { family: "layout" }),
   flexGrow: SELF("grow=1", { kind: "number", family: "layout" }),
   flexShrink: SELF("shrink-0=0", { kind: "number", family: "layout" }),
-  order: { kind: "number" },
   alignItems: SELF("items-start=flex-start items-end=flex-end items-center=center items-baseline=baseline items-stretch=stretch", { family: "layout" }),
   justifyContent: SELF("justify-start=flex-start justify-end=flex-end justify-center=center justify-between=space-between justify-around=space-around justify-evenly=space-evenly", { family: "layout" }),
   alignSelf: SELF("self-auto=auto self-start=flex-start self-end=flex-end self-center=center self-stretch=stretch", { family: "layout" }),
   visibility: SELF("visible invisible=hidden collapse", { family: "layout" }),
   objectFit: SELF("object-contain=contain object-cover=cover object-fill=fill object-none=none object-scale-down=scale-down", { family: "layout" }),
-  // colour longhands: kind-only (a colour token, no domain)
-  ...rows("borderTopColor borderRightColor borderBottomColor borderLeftColor borderInlineColor borderBlockColor borderBlockStartColor borderBlockEndColor borderInlineStartColor borderInlineEndColor columnRuleColor textEmphasisColor", { kind: "colour" }),
-  ...rows(
-    "flexBasis blockSize inlineSize minBlockSize maxBlockSize minInlineSize maxInlineSize marginBlockStart marginBlockEnd paddingBlockStart paddingBlockEnd insetBlockStart insetBlockEnd " +
-      "borderBlockStartWidth borderBlockEndWidth borderInlineStartWidth borderInlineEndWidth borderStartStartRadius borderStartEndRadius borderEndStartRadius borderEndEndRadius " +
-      "textIndent textUnderlineOffset textDecorationThickness columnWidth " +
-      ["scrollMargin", "scrollPadding"].map((p) => ["", "Top", "Right", "Bottom", "Left", "Block", "BlockStart", "BlockEnd", "Inline", "InlineStart", "InlineEnd"].map((s) => p + s).join(" ")).join(" "),
-    LENGTH,
-  ),
+  // colour and length longhands: kind-only (a token by its kind, no domain, no name)
+  ...rows("columnRuleColor textEmphasisColor", { kind: "colour" }),
+  ...rows("blockSize inlineSize columnWidth", LENGTH),
 };

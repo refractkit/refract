@@ -179,7 +179,7 @@ describe("negatives (Q1028)", () => {
   it("a short whose entry takes no negative, or a keyword (bracketed too), is an error naming what was written", () => {
     const p = problem("-p-md");
     expect(p.problem).toBe('"-p-md": padding takes no negative');
-    expect(p.fix).toBe("negatives are for bottom, end, inset, inset-x, inset-y, left, m, mb, me, ml, mr, ms, mt, mx, my, outline-offset, right, start, top, tracking, z");
+    expect(p.fix).toBe("negatives are for bottom, end, indent, inset, inset-be, inset-bs, inset-x, inset-y, left, m, mb, mbe, mbs, me, ml, mr, ms, mt, mx, my, order, outline-offset, right, scroll-m, scroll-mb, scroll-mbe, scroll-mbs, scroll-me, scroll-ml, scroll-mr, scroll-ms, scroll-mt, scroll-mx, scroll-my, start, top, tracking, underline-offset, z");
     expect(problem("-m-auto").problem).toBe('"-m-auto": "auto" is a keyword, which has no negative');
     expect(problem("-mt-[auto]").problem).toBe('"-mt-[auto]": "auto" is a keyword, which has no negative');
     expect(problem("-flex").problem).toBe('"-flex": display takes no negative');

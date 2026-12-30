@@ -47,6 +47,9 @@ export const typography = defineSubsystem({
     fontStyle: { ...font, keywords: kw("italic not-italic=normal") },
     textDecorationLine: { ...font, keywords: kw("underline overline line-through no-underline=none") },
     whiteSpace: { ...font, keywords: kw("whitespace-normal=normal whitespace-nowrap=nowrap whitespace-pre=pre whitespace-pre-line=pre-line whitespace-pre-wrap=pre-wrap whitespace-break-spaces=break-spaces") },
+    textIndent: { ...font, kind: "length", shorts: ["indent"], domains: ["layout.spacing"], negative: true },
+    textUnderlineOffset: { ...font, kind: "length", shorts: ["underline-offset"], keywords: kw("auto"), negative: true, bare: "px" },
+    textDecorationThickness: { ...font, kind: "length", shorts: [{ short: "decoration", root: true }], keywords: kw("auto from-font"), bare: "px", bareRange: { min: 0 } },
     textDecorationColor: { ...colourRow(["colors"]), shorts: ["decoration"] },
   },
   kinds: {

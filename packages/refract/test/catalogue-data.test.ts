@@ -105,7 +105,7 @@ describe("every family's properties are complete (M2.5.T1.S1 item 1)", () => {
   });
 });
 
-// ---- Tailwind 4.1, pinned by hand (Q421: "short names follow Tailwind v4 where it has one"). The pin is 4.1: 4.2's logical names are in TAILWIND_4_2 below, as notes (nothing renames now).
+// ---- Tailwind v4, pinned by hand (Q421: "short names follow Tailwind v4 where it has one"). `start` and `end` keep 4.1's names (4.2 writes `inset-s`, `inset-e`): a short never renames.
 
 /** CSS property → its Tailwind 4.1 short(s) of that one property. Every catalogue short of one property must be here, and every property here must have exactly these. */
 const TAILWIND: Record<string, string | string[]> = {
@@ -124,6 +124,17 @@ const TAILWIND: Record<string, string | string[]> = {
   opacity: "opacity",
   transitionDuration: "duration", transitionDelay: "delay", transitionTimingFunction: "ease", animation: "animate",
   cursor: "cursor", userSelect: "select", pointerEvents: "pointer-events",
+  flexBasis: "basis", order: "order", textIndent: "indent", textUnderlineOffset: "underline-offset", textDecorationThickness: "decoration",
+  borderTopColor: "border-t", borderRightColor: "border-r", borderBottomColor: "border-b", borderLeftColor: "border-l", borderInlineColor: "border-x", borderBlockColor: "border-y",
+  borderInlineStartColor: "border-s", borderInlineEndColor: "border-e", borderBlockStartColor: "border-bs", borderBlockEndColor: "border-be",
+  borderInlineStartWidth: "border-s", borderInlineEndWidth: "border-e", borderBlockStartWidth: "border-bs", borderBlockEndWidth: "border-be",
+  borderStartStartRadius: "rounded-ss", borderStartEndRadius: "rounded-se", borderEndEndRadius: "rounded-ee", borderEndStartRadius: "rounded-es",
+  marginBlockStart: "mbs", marginBlockEnd: "mbe", paddingBlockStart: "pbs", paddingBlockEnd: "pbe", insetBlockStart: "inset-bs", insetBlockEnd: "inset-be",
+  minInlineSize: "min-inline", maxInlineSize: "max-inline", minBlockSize: "min-block", maxBlockSize: "max-block",
+  scrollMargin: "scroll-m", scrollMarginInline: "scroll-mx", scrollMarginBlock: "scroll-my", scrollMarginTop: "scroll-mt", scrollMarginRight: "scroll-mr", scrollMarginBottom: "scroll-mb", scrollMarginLeft: "scroll-ml",
+  scrollMarginInlineStart: "scroll-ms", scrollMarginInlineEnd: "scroll-me", scrollMarginBlockStart: "scroll-mbs", scrollMarginBlockEnd: "scroll-mbe",
+  scrollPadding: "scroll-p", scrollPaddingInline: "scroll-px", scrollPaddingBlock: "scroll-py", scrollPaddingTop: "scroll-pt", scrollPaddingRight: "scroll-pr", scrollPaddingBottom: "scroll-pb", scrollPaddingLeft: "scroll-pl",
+  scrollPaddingInlineStart: "scroll-ps", scrollPaddingInlineEnd: "scroll-pe", scrollPaddingBlockStart: "scroll-pbs", scrollPaddingBlockEnd: "scroll-pbe",
 };
 /** Tailwind 4.1's shorts that set several properties: short → the properties. */
 const TAILWIND_COMPOUND: Record<string, string[]> = {
@@ -132,6 +143,8 @@ const TAILWIND_COMPOUND: Record<string, string[]> = {
   "rounded-r": ["borderTopRightRadius", "borderBottomRightRadius"],
   "rounded-b": ["borderBottomLeftRadius", "borderBottomRightRadius"],
   "rounded-l": ["borderTopLeftRadius", "borderBottomLeftRadius"],
+  "rounded-s": ["borderStartStartRadius", "borderEndStartRadius"],
+  "rounded-e": ["borderStartEndRadius", "borderEndEndRadius"],
 };
 /** Properties whose keywords are Tailwind's whole class names under Tailwind's prefix (`items-center`): no short, as in Tailwind's markup, where a bare short would be a class of another property (`flex`). */
 const TAILWIND_KEYWORD_PREFIX: Record<string, string> = {
@@ -140,32 +153,15 @@ const TAILWIND_KEYWORD_PREFIX: Record<string, string> = {
 };
 /** Properties of a family Tailwind names by bare keywords only (`block`, `uppercase`, `italic`): no short in Tailwind either. */
 const TAILWIND_BARE: readonly string[] = ["display", "position", "visibility", "textTransform", "fontStyle", "textDecorationLine"];
-/** Properties the catalogue lists with no short, which Tailwind v4 does name: a gap the catalogue has not closed (M2.5.T4's logical and compound rows, Q371). Moving one into TAILWIND is how it closes. */
+/** Properties the catalogue lists with no short, which Tailwind v4 does name. `inline` and `block` wait: a `layout.sizes` token at the domain's root would print the bare class `block` or `inline`, which `display` has. */
 const TAILWIND_NOT_YET: Record<string, string> = {
-  flexBasis: "basis", order: "order", textIndent: "indent", textUnderlineOffset: "underline-offset", textDecorationThickness: "decoration", transitionProperty: "transition", columnWidth: "columns", backgroundImage: "bg",
-  borderTopColor: "border-t", borderRightColor: "border-r", borderBottomColor: "border-b", borderLeftColor: "border-l", borderInlineColor: "border-x", borderBlockColor: "border-y",
-  borderInlineStartColor: "border-s", borderInlineEndColor: "border-e", borderInlineStartWidth: "border-s", borderInlineEndWidth: "border-e",
-  borderStartStartRadius: "rounded-ss", borderStartEndRadius: "rounded-se", borderEndEndRadius: "rounded-ee", borderEndStartRadius: "rounded-es",
-  scrollMargin: "scroll-m", scrollMarginInline: "scroll-mx", scrollMarginBlock: "scroll-my", scrollMarginTop: "scroll-mt", scrollMarginRight: "scroll-mr", scrollMarginBottom: "scroll-mb", scrollMarginLeft: "scroll-ml",
-  scrollMarginInlineStart: "scroll-ms", scrollMarginInlineEnd: "scroll-me",
-  scrollPadding: "scroll-p", scrollPaddingInline: "scroll-px", scrollPaddingBlock: "scroll-py", scrollPaddingTop: "scroll-pt", scrollPaddingRight: "scroll-pr", scrollPaddingBottom: "scroll-pb", scrollPaddingLeft: "scroll-pl",
-  scrollPaddingInlineStart: "scroll-ps", scrollPaddingInlineEnd: "scroll-pe",
+  blockSize: "block", inlineSize: "inline", transitionProperty: "transition", columnWidth: "columns", backgroundImage: "bg",
 };
 
 /** Properties whose short is Refract's own, and the same word as a Tailwind class of another property: `transition` reads a named transition token and sets the shorthand, where Tailwind's `transition` sets transition-property (and a default duration and easing). */
 const OWN_SAME_WORD: Record<string, string> = { transition: "transition" };
 /** Properties Tailwind 4.1 has no utility for: no short in Tailwind either. */
 const TAILWIND_NONE: readonly string[] = ["animationDelay", "animationDuration", "animationName", "animationTimingFunction", "columnRuleColor", "textEmphasisColor"];
-/**
- * Tailwind 4.2's logical names (believed, to verify against 4.2 before closing: nothing renames now). Not pinned; the properties have no short here. `insetInlineStart`/`insetInlineEnd`
- * are pinned above as 4.1's `start`/`end`, which 4.2 is believed to rename `inset-s`/`inset-e`: a rename of a catalogue short would be a listed change (docs: the catalogue is the contract).
- */
-const TAILWIND_4_2: Record<string, string> = {
-  blockSize: "block", inlineSize: "inline", minBlockSize: "min-block", maxBlockSize: "max-block", minInlineSize: "min-inline", maxInlineSize: "max-inline",
-  insetBlockStart: "inset-bs", insetBlockEnd: "inset-be", marginBlockStart: "mbs", marginBlockEnd: "mbe", paddingBlockStart: "pbs", paddingBlockEnd: "pbe",
-  borderBlockStartWidth: "border-bs", borderBlockEndWidth: "border-be", borderBlockStartColor: "border-bs", borderBlockEndColor: "border-be",
-  scrollMarginBlockStart: "scroll-mbs", scrollMarginBlockEnd: "scroll-mbe", scrollPaddingBlockStart: "scroll-pbs", scrollPaddingBlockEnd: "scroll-pbe",
-};
 /** Utilities Tailwind 4.1 and the model have, which the catalogue lists no row or short for yet (known gaps, M2.5.T4): the filter functions with no token kind, and `truncate` (a keyword of `textOverflow`, which no subsystem lists). Closing one removes it here. */
 const KNOWN_GAPS: readonly string[] = ["brightness", "contrast", "grayscale", "saturate", "truncate"];
 
@@ -202,11 +198,10 @@ function tailwindFaults(d: CatalogueData): string[] {
     }
   for (const [p, w] of Object.entries(OWN_SAME_WORD)) if (own(p).join() !== w) out.push(`${p}: its own short ${w} is missing from the catalogue`);
   for (const p of TAILWIND_NONE) if (d.properties[p] === undefined || d.properties[p]!.shorts.length > 0) out.push(`${p}: Tailwind has no utility for it, the catalogue ${d.properties[p] ? "has a short" : "does not list it"}`);
-  for (const p of Object.keys(TAILWIND_4_2)) if (d.properties[p] === undefined || (d.properties[p]!.shorts.length > 0 && TAILWIND[p] === undefined)) out.push(`${p}: a 4.2 note, but the catalogue ${d.properties[p] ? "names it" : "does not list it"}: pin it`);
   for (const g of KNOWN_GAPS) if (Object.values(d.properties).some((e) => e.shorts.some((x) => x.short === g) || g in e.keywords)) out.push(`${g}: listed as a known gap, but the catalogue has it: remove it from KNOWN_GAPS`);
   // and every property has its Tailwind status written (named, not yet, 4.2 note, own word, or Tailwind has none)
-  const written = new Set([...Object.keys(TAILWIND), ...Object.keys(TAILWIND_KEYWORD_PREFIX), ...TAILWIND_BARE, ...Object.keys(TAILWIND_NOT_YET), ...Object.keys(OWN_SAME_WORD), ...TAILWIND_NONE, ...Object.keys(TAILWIND_4_2)]);
-  for (const p of Object.keys(d.properties)) if (!written.has(p)) out.push(`${p}: no Tailwind status written (named, not yet, a 4.2 note, own word, or none)`);
+  const written = new Set([...Object.keys(TAILWIND), ...Object.keys(TAILWIND_KEYWORD_PREFIX), ...TAILWIND_BARE, ...Object.keys(TAILWIND_NOT_YET), ...Object.keys(OWN_SAME_WORD), ...TAILWIND_NONE]);
+  for (const p of Object.keys(d.properties)) if (!written.has(p)) out.push(`${p}: no Tailwind status written (named, not yet, own word, or none)`);
   return out;
 }
 
@@ -225,7 +220,7 @@ describe("short names pinned against Tailwind 4.1 (M2.5.T1.S1 item 3)", () => {
     expect(tailwindFaults(missing as unknown as CatalogueData)).toEqual(["accentColor: Tailwind names it accent, the catalogue does not list it"]);
     const unwritten = structuredClone(d) as unknown as { properties: Record<string, unknown> };
     unwritten.properties["madeUpProperty"] = d.properties["columnWidth"];
-    expect(tailwindFaults(unwritten as unknown as CatalogueData)).toEqual(["madeUpProperty: no Tailwind status written (named, not yet, a 4.2 note, own word, or none)"]);
+    expect(tailwindFaults(unwritten as unknown as CatalogueData)).toEqual(["madeUpProperty: no Tailwind status written (named, not yet, own word, or none)"]);
   });
   it("the known gaps are not in the catalogue yet", () => {
     expect(KNOWN_GAPS).toHaveLength(5);

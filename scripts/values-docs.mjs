@@ -441,7 +441,7 @@ function applyBlock(catalogue) {
     for (const sh of e.shorts) {
       const kw = Object.keys(sh.keywords ?? {});
       const extra = [...(e.negative ? ["a leading `-`"] : []), ...(e.bare ? [bareText(e)] : []), ...kw.map(code)].join(", ");
-      reads.push({ owner: e.owner, short: sh.short, props: sh.properties.map((p) => code(p)).join(" and "), reads: sh.domains.length > 0 ? sh.domains.map(code).join(" or ") : "no token: keywords only", extra });
+      reads.push({ owner: e.owner, short: sh.short, props: sh.properties.map((p) => code(p)).join(" and "), reads: sh.domains.length > 0 ? sh.domains.map(code).join(" or ") : e.bare ? "no token: a number or a keyword" : "no token: keywords only", extra });
     }
     if (e.shorts.length === 0 && e.keywords && Object.keys(e.keywords).length > 0) for (const k of names(e.keywords)) words.push({ owner: e.owner, word: k.split("=")[0], prints: `${code(e.property)}: ${code(k.includes("=") ? k.slice(k.indexOf("=") + 1) : k)}` });
   }

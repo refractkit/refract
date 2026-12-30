@@ -1059,6 +1059,10 @@ A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spaci
 | `ml-…` | `marginLeft` | `layout.spacing` | a leading `-`, `auto` |
 | `ms-…` | `marginInlineStart` | `layout.spacing` | a leading `-`, `auto` |
 | `me-…` | `marginInlineEnd` | `layout.spacing` | a leading `-`, `auto` |
+| `pbs-…` | `paddingBlockStart` | `layout.spacing` |  |
+| `pbe-…` | `paddingBlockEnd` | `layout.spacing` |  |
+| `mbs-…` | `marginBlockStart` | `layout.spacing` | a leading `-`, `auto` |
+| `mbe-…` | `marginBlockEnd` | `layout.spacing` | a leading `-`, `auto` |
 | `inset-…` | `inset` | `layout.spacing` | a leading `-`, `auto` |
 | `inset-x-…` | `insetInline` | `layout.spacing` | a leading `-`, `auto` |
 | `inset-y-…` | `insetBlock` | `layout.spacing` | a leading `-`, `auto` |
@@ -1068,6 +1072,30 @@ A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spaci
 | `left-…` | `left` | `layout.spacing` | a leading `-`, `auto` |
 | `start-…` | `insetInlineStart` | `layout.spacing` | a leading `-`, `auto` |
 | `end-…` | `insetInlineEnd` | `layout.spacing` | a leading `-`, `auto` |
+| `inset-bs-…` | `insetBlockStart` | `layout.spacing` | a leading `-`, `auto` |
+| `inset-be-…` | `insetBlockEnd` | `layout.spacing` | a leading `-`, `auto` |
+| `scroll-m-…` | `scrollMargin` | `layout.spacing` | a leading `-` |
+| `scroll-mx-…` | `scrollMarginInline` | `layout.spacing` | a leading `-` |
+| `scroll-my-…` | `scrollMarginBlock` | `layout.spacing` | a leading `-` |
+| `scroll-mt-…` | `scrollMarginTop` | `layout.spacing` | a leading `-` |
+| `scroll-mr-…` | `scrollMarginRight` | `layout.spacing` | a leading `-` |
+| `scroll-mb-…` | `scrollMarginBottom` | `layout.spacing` | a leading `-` |
+| `scroll-ml-…` | `scrollMarginLeft` | `layout.spacing` | a leading `-` |
+| `scroll-ms-…` | `scrollMarginInlineStart` | `layout.spacing` | a leading `-` |
+| `scroll-me-…` | `scrollMarginInlineEnd` | `layout.spacing` | a leading `-` |
+| `scroll-mbs-…` | `scrollMarginBlockStart` | `layout.spacing` | a leading `-` |
+| `scroll-mbe-…` | `scrollMarginBlockEnd` | `layout.spacing` | a leading `-` |
+| `scroll-p-…` | `scrollPadding` | `layout.spacing` |  |
+| `scroll-px-…` | `scrollPaddingInline` | `layout.spacing` |  |
+| `scroll-py-…` | `scrollPaddingBlock` | `layout.spacing` |  |
+| `scroll-pt-…` | `scrollPaddingTop` | `layout.spacing` |  |
+| `scroll-pr-…` | `scrollPaddingRight` | `layout.spacing` |  |
+| `scroll-pb-…` | `scrollPaddingBottom` | `layout.spacing` |  |
+| `scroll-pl-…` | `scrollPaddingLeft` | `layout.spacing` |  |
+| `scroll-ps-…` | `scrollPaddingInlineStart` | `layout.spacing` |  |
+| `scroll-pe-…` | `scrollPaddingInlineEnd` | `layout.spacing` |  |
+| `scroll-pbs-…` | `scrollPaddingBlockStart` | `layout.spacing` |  |
+| `scroll-pbe-…` | `scrollPaddingBlockEnd` | `layout.spacing` |  |
 | `w-…` | `width` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `auto`, `1-2`, `1-3`, `2-3`, `1-4`, `3-4`, `screen` |
 | `size-…` | `width` and `height` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `auto` |
 | `h-…` | `height` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `auto`, `screen` |
@@ -1075,12 +1103,21 @@ A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spaci
 | `max-w-…` | `maxWidth` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `none`, `screen` |
 | `min-h-…` | `minHeight` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `auto`, `screen` |
 | `max-h-…` | `maxHeight` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `none`, `screen` |
+| `min-inline-…` | `minInlineSize` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `auto`, `screen` |
+| `max-inline-…` | `maxInlineSize` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `none`, `screen` |
+| `min-block-…` | `minBlockSize` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `auto`, `screen` |
+| `max-block-…` | `maxBlockSize` | `layout.sizes` or `layout.spacing` | `full`, `min`, `max`, `fit`, `none`, `screen` |
+| `basis-…` | `flexBasis` | `layout.sizes` or `layout.spacing` | `auto`, `full`, `1-2`, `1-3`, `2-3`, `1-4`, `3-4` |
+| `order-…` | `order` | no token: a number or a keyword | a leading `-`, a bare number (as it is, whole), `first`, `last` |
 | `aspect-…` | `aspectRatio` | `layout.aspectRatio` | `auto`, `square`, `video` |
 | `text-…` | `fontSize` | `typography.fontSize` |  |
 | `font-…` | `fontFamily` | `typography.fontFamily` |  |
 | `font-…` | `fontWeight` | `typography.fontWeight` | a bare number (as it is, whole, 1 to 1000) |
 | `leading-…` | `lineHeight` | `typography.lineHeight` |  |
 | `tracking-…` | `letterSpacing` | `typography.letterSpacing` | a leading `-` |
+| `indent-…` | `textIndent` | `layout.spacing` | a leading `-` |
+| `underline-offset-…` | `textUnderlineOffset` | no token: a number or a keyword | a leading `-`, a bare number (px), `auto` |
+| `decoration-…` | `textDecorationThickness` | no token: a number or a keyword | a bare number (px, 0 or more), `auto`, `from-font` |
 | `decoration-…` | `textDecorationColor` | `colors` | `current`, `transparent`, `inherit` |
 | `text-…` | `color` | `colors` | `current`, `transparent`, `inherit` |
 | `bg-…` | `backgroundColor` | `colors` | `current`, `transparent`, `inherit` |
@@ -1097,6 +1134,20 @@ A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spaci
 | `border-l-…` | `borderLeftWidth` | `borders.width` | a bare number (px, 0 or more) |
 | `border-x-…` | `borderInlineWidth` | `borders.width` | a bare number (px, 0 or more) |
 | `border-y-…` | `borderBlockWidth` | `borders.width` | a bare number (px, 0 or more) |
+| `border-s-…` | `borderInlineStartWidth` | `borders.width` | a bare number (px, 0 or more) |
+| `border-e-…` | `borderInlineEndWidth` | `borders.width` | a bare number (px, 0 or more) |
+| `border-bs-…` | `borderBlockStartWidth` | `borders.width` | a bare number (px, 0 or more) |
+| `border-be-…` | `borderBlockEndWidth` | `borders.width` | a bare number (px, 0 or more) |
+| `border-t-…` | `borderTopColor` | `colors` | `current`, `transparent`, `inherit` |
+| `border-r-…` | `borderRightColor` | `colors` | `current`, `transparent`, `inherit` |
+| `border-b-…` | `borderBottomColor` | `colors` | `current`, `transparent`, `inherit` |
+| `border-l-…` | `borderLeftColor` | `colors` | `current`, `transparent`, `inherit` |
+| `border-x-…` | `borderInlineColor` | `colors` | `current`, `transparent`, `inherit` |
+| `border-y-…` | `borderBlockColor` | `colors` | `current`, `transparent`, `inherit` |
+| `border-s-…` | `borderInlineStartColor` | `colors` | `current`, `transparent`, `inherit` |
+| `border-e-…` | `borderInlineEndColor` | `colors` | `current`, `transparent`, `inherit` |
+| `border-bs-…` | `borderBlockStartColor` | `colors` | `current`, `transparent`, `inherit` |
+| `border-be-…` | `borderBlockEndColor` | `colors` | `current`, `transparent`, `inherit` |
 | `outline-…` | `outlineWidth` | `borders.width` | a bare number (px, 0 or more) |
 | `outline-offset-…` | `outlineOffset` | `borders.offset` | a leading `-`, a bare number (px) |
 | `rounded-…` | `borderRadius` | `borders.radius` | `none`, `full` |
@@ -1106,6 +1157,12 @@ A word is the short, a `-`, then the name of a token (`p-sm` reads `layout.spaci
 | `rounded-tr-…` | `borderTopRightRadius` | `borders.radius` | `none`, `full` |
 | `rounded-r-…` | `borderTopRightRadius` and `borderBottomRightRadius` | `borders.radius` | `none`, `full` |
 | `rounded-br-…` | `borderBottomRightRadius` | `borders.radius` | `none`, `full` |
+| `rounded-ss-…` | `borderStartStartRadius` | `borders.radius` | `none`, `full` |
+| `rounded-s-…` | `borderStartStartRadius` and `borderEndStartRadius` | `borders.radius` | `none`, `full` |
+| `rounded-se-…` | `borderStartEndRadius` | `borders.radius` | `none`, `full` |
+| `rounded-e-…` | `borderStartEndRadius` and `borderEndEndRadius` | `borders.radius` | `none`, `full` |
+| `rounded-es-…` | `borderEndStartRadius` | `borders.radius` | `none`, `full` |
+| `rounded-ee-…` | `borderEndEndRadius` | `borders.radius` | `none`, `full` |
 | `rounded-bl-…` | `borderBottomLeftRadius` | `borders.radius` | `none`, `full` |
 | `rounded-b-…` | `borderBottomLeftRadius` and `borderBottomRightRadius` | `borders.radius` | `none`, `full` |
 | `shadow-…` | `boxShadow` | `effects.shadow` | `none` |

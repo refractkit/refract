@@ -151,7 +151,8 @@ describe("utilityName: the root of a short several properties share (the catalog
     const by = new Map<string, string[]>();
     for (const [p, e] of Object.entries(catalogue.properties)) for (const s of e.shorts) by.set(s.short, [...(by.get(s.short) ?? []), `${p}${s.root ? "*" : ""}`]);
     const shared = [...by].filter(([, ps]) => ps.length > 1);
-    expect(shared.map(([s]) => s).sort()).toEqual(["border", "font", "outline", "text"]);
+    const sides = ["b", "be", "bs", "e", "l", "r", "s", "t", "x", "y"].map((k) => `border-${k}`);
+    expect(shared.map(([s]) => s).sort()).toEqual(["border", ...sides, "decoration", "font", "outline", "text"]);
     for (const [s, ps] of shared) expect(ps.filter((x) => x.endsWith("*")), s).toHaveLength(1);
   });
   it("a short of one property keeps the bare short (p, rounded), and the owner needs no rename when a property joins", () => {
@@ -310,8 +311,8 @@ describe("adding a token renames nothing (ADR 0007 decision 4)", () => {
 
 describe("the worked example's tokens, every family listed: names, no error", () => {
   it.each([
-    ["the worked example", golden("theme", "theme.ts"), 1693, ["df-p-md", "df-flex", "df-rounded-full", "df-w-full"]],
-    ["the extras shapes (brands, utilities)", golden("extras", "theme", "shapes.ts"), 239, ["df-flex", "df-w-full"]],
+    ["the worked example", golden("theme", "theme.ts"), 1931, ["df-p-md", "df-flex", "df-rounded-full", "df-w-full"]],
+    ["the extras shapes (brands, utilities)", golden("extras", "theme", "shapes.ts"), 289, ["df-flex", "df-w-full"]],
   ])("%s", async (_, file, COUNT, samples) => {
     const theme = (await import(pathToFileURL(file).href)).default as Record<string, unknown>;
     const r = await build({ ...theme, utilities: Object.fromEntries(FAMILIES.map((f) => [f, true])) }, { prefix: "df" });

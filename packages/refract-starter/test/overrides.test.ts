@@ -17,13 +17,17 @@ const dir = mkdtempSync(join(tmpdir(), "refract-starter-overrides-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("the starter's utility classes as overrides", () => {
-  it.each([["utilities: true", true, 843], ["every family", EVERY, 2506]])("%s: each class is reached, or sets two properties at once", async (label, utilities, count) => {
+  it.each([["utilities: true", true, 843], ["every family", EVERY, 2681]])("%s: each class is reached, or sets two properties at once", async (label, utilities, count) => {
     const r = await build({ ...starter, utilities, components: { button: { css: { padding: 8 } } } } as never, { prefix: "df", adapters: [{ use: "css" }] } as never, { adapters: { css } } as never);
     const out = join(dir, String(count));
     for (const [path, text] of Object.entries(r.outputs["css"] as Record<string, string>)) {
       mkdirSync(dirname(join(out, path)), { recursive: true });
       writeFileSync(join(out, path), text);
     }
+    // the helper's types take the side and corner properties of a listed family, and no property of a family the theme does not list
+    const types = (r.outputs["css"] as Record<string, string>)["components/button.d.ts"]! + Object.entries(r.outputs["css"] as Record<string, string>).filter(([p]) => p.startsWith("utilities/") && p.endsWith(".d.ts")).map(([, t]) => t).join("");
+    for (const p of ["borderStartStartRadius", "borderInlineStartWidth"]) expect(types.includes(p), `${label}: ${p}`).toBe(utilities !== true);
+    expect(types).not.toContain("scrollMarginTop");
     const warn = vi.spyOn(console, "warn");
     const button = ((await import(pathToFileURL(join(out, "components", "button.js")).href)) as { default: Helper }).default;
     const reached = new Set<string>();
@@ -38,7 +42,7 @@ describe("the starter's utility classes as overrides", () => {
     expect([...reached].filter((c) => !classes.has(c))).toEqual([]);
     // not reached: `size-` (width and height) and the corner pairs, one property each in an override
     const left = rules.filter((x) => !reached.has(x.owner.name!));
-    expect([...new Set(left.map((x) => /^df-(size|rounded-[tblr])(?:-|$)/.exec(x.owner.name!)?.[1]))].sort()).toEqual(utilities === true ? [] : ["rounded-b", "rounded-l", "rounded-r", "rounded-t", "size"]);
+    expect([...new Set(left.map((x) => /^df-(size|rounded-[tblrse])(?:-|$)/.exec(x.owner.name!)?.[1]))].sort()).toEqual(utilities === true ? [] : ["rounded-b", "rounded-e", "rounded-l", "rounded-r", "rounded-s", "rounded-t", "size"]);
     for (const x of left) expect(x.declarations).toHaveLength(2);
   });
 });
