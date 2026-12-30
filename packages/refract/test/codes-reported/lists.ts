@@ -68,6 +68,7 @@ export const NAMED: Readonly<Record<string, readonly string[]>> = {
   "refract/test/shape-check.test.ts": ["shape.not-json"],
   "refract/test/subsystem-hooks.test.ts": ["build.hook-failed", "build.no-generator"],
   "refract/test/token-trimming.test.ts": ["cli.content-unknown-var", "config.tokens-keep-unmatched", "config.tokens-used-without-scan"],
+  "refract/test/utility-unprintable.test.ts": ["value.utility-unprintable"],
 };
 
 /** Declared and reported nowhere, with what would have to happen for each to print. The list only shrinks: an entry that is reported after all fails the test. */

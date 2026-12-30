@@ -78,7 +78,7 @@ const unwrap = (n: AnyNode): AnyNode => {
  * What the kind says of a token read by a `css` property (`KindSpec.readBy`), for the token's value and each mode's: the problems, each with the mode it is under. A reference value is followed to its token, its
  * own mode cells too (the labels join); a chain of more than 8 hops is told, not cut silently.
  */
-function readProblems(t: Token, property: string, byPath: ReadonlyMap<string, Token>, readBy: (value: unknown, property: string) => readonly { problem: string; fix: string }[]): { problem: string; fix: string }[] {
+export function readProblems(t: Token, property: string, byPath: ReadonlyMap<string, Token>, readBy: (value: unknown, property: string) => readonly { problem: string; fix: string }[]): { problem: string; fix: string }[] {
   const out: { problem: string; fix: string }[] = [];
   const visit = (tok: Token, label: string, depth: number): void => {
     const cells: [Expr, string][] = [[tok.value, label], ...tok.overrides.map((o): [Expr, string] => [o.value, `${label} under ${modeLabel(o.condition.mode as Record<string, unknown> | undefined)}`])];

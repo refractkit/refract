@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 309 codes: 232 of the core and 77 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 310 codes: 233 of the core and 77 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -47,7 +47,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | [name](#name-names) | Names | 8 |
 | [condition](#condition-conditions) | Conditions | 10 |
 | [cascade](#cascade-which-rule-wins) | Which rule wins | 13 |
-| [value](#value-values-and-functions) | Values and functions | 29 |
+| [value](#value-values-and-functions) | Values and functions | 30 |
 | [merge](#merge-child-themes) | Child themes | 17 |
 | [build](#build-the-build-of-a-whole-theme) | The build of a whole theme | 49 |
 | [adapter](#adapter-adapters) | Adapters | 8 |
@@ -171,6 +171,7 @@ Generated from the library's code registry and the tools' sources. A `+fix` mark
 | <a id="value.far-seed"></a>`value.far-seed` | warning or note | a seed for a mode or brand is far from the lightness of the step it replaces | write `ladder: { anchor: … }` for the step the seed should be | [colors](../theme/colors.md#control-the-steps) |
 | <a id="value.shadow-pair"></a>`value.shadow-pair` | warning | a shadow written as two layers that differ only in colour (a list draws both) | write a colour pair or a `theme` table | [effects](../theme/effects.md#name-a-shadow-for-its-use-and-darken-it-in-dark) |
 | <a id="value.unprintable"></a>`value.unprintable` | error | a property reads a shadow or gradient in a place it cannot be printed (a shadow with a spread in a `filter`) | read a shadow without that field, or write the declaration by hand | [effects](../theme/effects.md) |
+| <a id="value.utility-unprintable"></a>`value.utility-unprintable` | note | a utility family has a token whose property cannot print it (a list of shadows under `filter`), so that class is not made | nothing to do; or read a shadow of one layer, or leave the token out with the family's `exclude` | [utilities](../theme/utilities.md) |
 | <a id="value.animation-default-missing"></a>`value.animation-default-missing` | error | an animation names no `duration` and `animation.duration` has no `base` | write a `duration` on the animation or a `base` on the group | [animation](../theme/animation.md#write-keyframes-and-an-animation) |
 | <a id="value.contrast-near-tie"></a>`value.contrast-near-tie` | note | two candidates of `contrast` read almost equally well | nothing, or choose the pick yourself | [functions](../reference/functions.md#contrast) |
 | <a id="value.contrast-low"></a>`value.contrast-low` | note | no candidate of `contrast` reaches the target ratio | add a candidate that reaches it, or change the background | [functions](../reference/functions.md#contrast) |

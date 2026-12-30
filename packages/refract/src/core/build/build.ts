@@ -69,7 +69,7 @@ import { catalogueOf, checkRegistry, CORE_SUBSYSTEM } from "../registry.js";
 import { catalogueData } from "../catalogue-data.js";
 import { tokenValues } from "../names/css-text.js";
 import { utilityNames } from "../names/utility.js";
-import { utilityRules } from "../model/utilities.js";
+import { printableNames, utilityRules } from "../model/utilities.js";
 import { checkUtilityPrefixes } from "../names/prefixes.js";
 import { applyIndex, kindReads } from "../apply.js";
 import type { ApplyEnv } from "../apply.js";
@@ -1087,7 +1087,13 @@ const rulesStage: StageFn = (s) => {
     }
   }
   // the utilities (ADR 0007 decision 6): one rule per class, after every other rule, ranked among themselves (M2.5.T1.S3)
-  const utility = named === undefined ? [] : utilityRules(u, named.names, catalogue, s.context!, s.config?.prefix ?? "");
+  let utility: Rule[] = [];
+  if (named !== undefined) {
+    // a property that can't print its token (a list of shadows under filter) has no class for it: one note per family
+    const { names, left } = printableNames(named.names, [["", s.tokens!], ...s.brands.map((b) => [b.name, b.tokens ?? []] as const)], catalogueOf(s.grammars.subsystems).readBy);
+    emit(s, left.map((x) => msg("value.utility-unprintable", u === true ? "utilities" : `utilities.${x.family}`, x.problem, x.fix)));
+    utility = utilityRules(u, names, catalogue, s.context!, s.config?.prefix ?? "");
+  }
   s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules, ...globalVaried.rules, ...utility] };
   return "stub";
 };

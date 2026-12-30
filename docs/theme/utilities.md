@@ -326,6 +326,10 @@ These two prefixes read an element around the class, for markup you write by han
 - **A group's own element does not match**, only what is below it. The mark is an attribute with no value, `<a data-acme-group>`; it is not a component's part, so a part named `group` is something else, and no mode can be named `group`.
 - **Not there:** named groups, a `peer-` prefix, a prefix for an on/off mode that is off, and a prefix for a [brand](brands.md) (change a token in the brand). Stacked prefixes such as `dark:hover:` come with the scan of your content, in a later 0.2 release.
 
+### A token a property can't print
+
+A family makes no class where the property can't print the token's value, in any mode or brand: a shadow of several layers has no `drop-shadow-` class (`filter` takes one `drop-shadow()`), and a shadow with a spread or `inset: true` has neither a `drop-shadow-` nor a `text-shadow-` class. Its `shadow-` class stays. The build says it once per family, in the note `value.utility-unprintable`.
+
 ### The catalogue is the contract
 
 Every name above comes from one table, the catalogue: for each CSS property its short name (`p`, `bg`, `rounded`), its keywords (`flex`, `w-full`), the token domains it reads in order (the first is the one whose tokens need no path: `p-md` reads `layout.spacing.md`) and its family. The package publishes it as data, [`@refractkit/core/catalogue.json`](https://unpkg.com/@refractkit/core/schema/catalogue.v1.json) (put `@<version>` after `core` in the link for the version you installed; `import catalogue from "@refractkit/core/catalogue.json" with { type: "json" }`, typed by `CatalogueData` of `@refractkit/core/query`, with no cast). It is the contract: with it and your theme, any tool derives the same utility names the build does.

@@ -15,7 +15,9 @@ import type { OrderContext } from "./order.js";
 import { placeOf } from "./places.js";
 import { cssExpr } from "./tokens.js";
 import { BANDS, GROUP_PART } from "./types.js";
-import type { Condition, Context, Declaration, Expr, Rule } from "./types.js";
+import type { Condition, Context, Declaration, Expr, Rule, Token } from "./types.js";
+import type { Catalogue } from "../catalogue.js";
+import { readProblems } from "./validate-refs.js";
 
 type Dict = Record<string, unknown>;
 const css = (text: string): Expr => ({ kind: "literal", value: { kind: "css", text } });
@@ -157,6 +159,30 @@ const cmpRank = (a: readonly number[], b: readonly number[]): number => {
   for (let i = 0; i < a.length && i < b.length; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
   return a.length - b.length;
 };
+
+/**
+ * No class for a property that can't print its token (`KindSpec.readBy`, the check a part's `css` gets): for the token's value and each mode's, in the theme and in each brand (`sets`: the theme's tokens,
+ * then each brand's under its name; the brands share the classes). `left`: per family, what has no class and why, in the check's words.
+ */
+export function printableNames(names: readonly UtilityNameEntry[], sets: readonly (readonly [brand: string, tokens: readonly Token[]])[], readBy: Catalogue["readBy"]): { names: UtilityNameEntry[]; left: { family: string; problem: string; fix: string }[] } {
+  const maps = sets.map(([brand, tokens]) => [brand, new Map(tokens.map((t) => [t.path, t]))] as const);
+  /** Family → property and why → the tokens; and the fixes. */
+  const out: Record<string, [Record<string, Set<string>>, Set<string>]> = {};
+  const kept = names.filter(
+    (e) =>
+      !maps.some(([brand, byPath]) => {
+        const t = byPath.get(e.token!);
+        const read = t && readBy[t.kind];
+        const found = read ? readProblems(t, e.property, byPath, read) : [];
+        if (!found[0]) return false;
+        const [whys, fixes] = (out[e.family] ??= [{}, new Set()]);
+        (whys[`${e.property}\0${found.map((p) => p.problem).join("; ")}${brand && ` (brand ${brand})`}`] ??= new Set()).add(e.token!);
+        for (const p of found) fixes.add(p.fix);
+        return true;
+      }),
+  );
+  return { names: kept, left: Object.entries(out).map(([family, [whys, fixes]]) => ({ family, problem: Object.entries(whys).map(([w, tokens]) => `no ${w.replace("\0", ` class for ${[...tokens].join(", ")}: `)}`).join(". "), fix: [...fixes].join("; ") })) };
+}
 
 /**
  * The utility rules of a theme's `utilities` (`true` or family → `true` | settings): `names` is `utilityNames`' list (the value names each family prints); every name becomes one rule
