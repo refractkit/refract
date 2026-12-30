@@ -6,12 +6,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { CODES } from "../../refract/src/core/messages/codes.ts";
 import { scanReports } from "@theme-registry/theme-fixtures/report-codes";
 
 type Declared = Record<string, { level: string; doc?: string }>;
 const HERE = fileURLToPath(new URL("..", import.meta.url));
 const CORE = fileURLToPath(new URL("../../refract", import.meta.url));
+/** The `import.` codes of core's registry, read from its text (a package's test imports no source of another). */
+const CORE_CODES = [...readFileSync(join(CORE, "src", "core", "messages", "codes.ts"), "utf8").matchAll(/^ {2}"(import\.[a-z-]+)": code\(/gm)].map((m) => m[1]!);
 const declared = (JSON.parse(readFileSync(join(HERE, "package.json"), "utf8")) as { refract: { importers: { codes: Declared }[] } }).refract.importers[0]!.codes;
 
 /** A literal that looks like a code and is not reported: the mark of a token already reported as `import.value-unread`. */
@@ -23,7 +24,7 @@ describe("the codes dtcg-import declares", () => {
   it("are the codes its sources report, none built from parts", () => {
     expect(found.built).toEqual([]);
     // a code of core the package reports as well (`import.missing-file`) is core's to declare
-    const own = (c: string) => !Object.hasOwn(CODES, c);
+    const own = (c: string) => !CORE_CODES.includes(c);
     expect([...new Set(found.sites.map((s) => s.code))].filter(own).sort()).toEqual(names);
     expect([...new Set(found.literals)].filter((c) => own(c) && !NOT_CODES.includes(c)).sort()).toEqual(names);
   });
@@ -32,7 +33,8 @@ describe("the codes dtcg-import declares", () => {
     for (const c of names) expect([c, at(c)]).toEqual([c, [declared[c]!.level]]);
   });
   it("leave core's codes to core", () => {
-    expect(names.filter((c) => Object.hasOwn(CODES, c))).toEqual([]);
+    expect(names.filter((c) => CORE_CODES.includes(c))).toEqual([]);
+    expect(CORE_CODES).toContain("import.missing-file"); // the text was read
   });
 });
 
