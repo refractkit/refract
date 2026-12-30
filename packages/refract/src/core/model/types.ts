@@ -839,6 +839,8 @@ export interface DerivationCell {
   readonly chain: readonly string[];
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly colour: ColourValue;
+  /** How the colour is made in this cell, when not as the entry says: a mode's own function, arguments, source or pin (a `chain` of no steps is a reference, a `pin` a colour that reads nothing). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly own?: Omit<DerivationLadderStep, "cells"> | Omit<DerivationColourPin, "cells"> | Omit<DerivationApplied, "cells"> | Omit<DerivationChain, "cells">;
 }
 /** One function of a chain: its name and arguments as data (an opacity, `adjust`'s dials, `[candidate token paths, method]` or `[candidate token paths, method, background token paths]` for `contrast`; `[null]` when a candidate is a literal). */
 export interface DerivationStep {
@@ -871,7 +873,8 @@ export interface DerivationLadderStep extends DerivationResolvedBase {
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly pin?: true;
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
-  readonly anchor?: true;
+  /** `true` marks the seed taken as a step; a number is the anchor a mode's entry writes, in a cell. */
+  readonly anchor?: true | number;
 }
 /** A ladder step pinned to a plain colour: it stays that colour whatever the seed becomes (`retheme` does not move it). */
 export interface DerivationColourPin extends DerivationResolvedBase {
@@ -922,14 +925,14 @@ export interface DerivationScale {
   readonly unit: string | null;
   /** Px per rem, when the unit is `rem`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly px?: number;
-  /** The decimal places the steps are rounded to (a length scale: the written one or the curve's default). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  /** The decimal places the steps are rounded to (a length scale: the written one or the curve's default; a time or an opacity: its kind's). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly precision?: number;
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly steps: Readonly<Record<string, number>>;
   /** The pins as written in the base, step → literal; a pinned step is fixed under `retheme`. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly at?: Readonly<Record<string, number | string>>;
-  /** The mode cells whose pins differ from the base's: the mode combination, and every pin that holds there (the base's with the entry's merged over). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
-  readonly cells?: readonly { readonly modes: Readonly<Record<string, string>>; readonly at: Readonly<Record<string, number | string>> }[];
+  /** The mode cells that change the scale, each with only what it changes: the mode combination, the base's number (`value`, in px for a length), the ratio, the steps, the curve, the precision, and `at`, every pin that holds there (the base's with the entry's merged over), always there. The cell with the most modes comes first. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  readonly cells?: readonly { readonly modes: Readonly<Record<string, string>>; readonly value?: number; readonly curve?: "modular" | "multiples"; readonly ratio?: number; readonly steps?: Readonly<Record<string, number>>; readonly precision?: number; readonly at: Readonly<Record<string, number | string>> }[];
 }
 /** What a token is to `retheme`: where it comes from (`seed`, `scale`), how it prints (`form`) and the modes its printed declaration depends on. */
 export interface DerivationToken {
@@ -959,7 +962,7 @@ export interface Derivations {
   readonly seeds: Readonly<Record<string, DerivationSeed>>;
   /** Every token, in the model's order. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly tokens: Readonly<Record<string, DerivationToken>>;
-  /** Every resolved colour that is not a seed. @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+  /** Every resolved colour that is not a seed, and each colour worked out inside a structured value (`effects.shadow.md#0`, the first its text holds). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly resolved: Readonly<Record<string, DerivationResolved>>;
   /** @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
   readonly ladders: Readonly<Record<string, DerivationLadder>>;

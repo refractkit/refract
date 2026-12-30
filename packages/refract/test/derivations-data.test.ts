@@ -190,3 +190,65 @@ describe("a brand's own model in the data", () => {
     expect(island.d.brands).toBeUndefined();
   });
 });
+
+describe("what a mode changes in how a value is made", () => {
+  const alpha = (path: string, a: number): R => ({ ref: path, modifiers: [{ alpha: a }] });
+  const modes = { theme: ["light", "dark"], density: ["roomy", "compact"] };
+  const colors = { ink: "#1a1a2e", paper: "#ffffff" };
+  const cellIn = (cells: readonly R[], mode: string, value: string): R => cells.find((c) => c["modes"]?.[mode] === value)!;
+
+  it("another function, source or argument in a mode is in the cell's own; a token that is derived in one mode only keeps its form", async () => {
+    const { d } = await run({ modes, colors: { ...colors, soft: { base: alpha("colors.ink", 0.1), modes: { theme: { dark: alpha("colors.paper", 0.3) } } }, part: { base: "#abcdef", modes: { theme: { dark: alpha("colors.ink", 0.4) } } }, back: { base: alpha("colors.ink", 0.4), modes: { theme: { dark: { ref: "colors.paper" } } } } } });
+    const soft = d.resolved["colors.soft"]!;
+    expect(soft).toMatchObject({ fn: "alpha", source: "colors.ink", args: [0.1] });
+    expect(cellIn(soft.cells, "theme", "light")).not.toHaveProperty("own");
+    expect(cellIn(soft.cells, "theme", "dark")).toMatchObject({ chain: ["colors.paper"], own: { fn: "alpha", source: "colors.paper", args: [0.3] } });
+    expect(d.tokens["colors.part"]).toMatchObject({ form: "seed", seed: "colors.part.base" });
+    expect(cellIn(d.resolved["colors.part"]!.cells, "theme", "dark")["own"]).toEqual({ fn: "alpha", source: "colors.ink", args: [0.4] });
+    expect(cellIn(d.resolved["colors.back"]!.cells, "theme", "dark")["own"]).toEqual({ fn: "chain", source: "colors.paper", steps: [] });
+  });
+  it("a ladder's pins and anchor in a mode are its steps' own there", async () => {
+    const { d } = await run({ modes, colors: { brand: { base: "oklch(50% 0.15 250)", ladder: true, modes: { theme: { dark: { base: "oklch(80% 0.1 250)", ladder: { anchor: 200, at: { 900: { l: 20 }, 800: "#f0f0ff" } } } } } } } });
+    const dark = (step: number): R => cellIn(d.resolved[`colors.brand.${step}`]!.cells, "theme", "dark")["own"] as R;
+    expect(dark(900)).toMatchObject({ l: 0.2, pin: true });
+    expect(dark(800)).toMatchObject({ pin: "#f0f0ff" });
+    expect(dark(200)).toMatchObject({ label: 200, anchor: 200 });
+    expect(dark(300)).toMatchObject({ label: 300, anchor: 200 });
+  });
+  it("a colour worked out inside a shadow has an entry of its own, by its place in the text; a reference there has none", async () => {
+    const layer = (color: unknown): R => ({ offsetX: 0, offsetY: 1, blur: 2, color });
+    const { d } = await run({ modes, colors, effects: { shadow: { md: { base: [layer(alpha("colors.ink", 0.1)), layer(alpha("colors.paper", 0.2))], modes: { theme: { dark: layer(alpha("colors.ink", 0.5)) } } }, plain: layer({ ref: "colors.ink" }) } } });
+    expect(Object.keys(d.resolved)).toEqual(["effects.shadow.md#0", "effects.shadow.md#1"]);
+    expect(d.resolved["effects.shadow.md#1"]).toMatchObject({ fn: "alpha", source: "colors.paper", args: [0.2] });
+    expect(cellIn(d.resolved["effects.shadow.md#0"]!.cells, "theme", "dark")["own"]).toEqual({ fn: "alpha", source: "colors.ink", args: [0.5] });
+    expect(d.functions.map((f) => f.name)).toContain("alpha");
+  });
+  it("a scale's cell holds what the mode changes, and the pins that hold there", async () => {
+    const { d } = await run({ modes, layout: { spacing: { base: 10, scale: { ratio: 1.25 }, modes: { density: { compact: { base: 8, scale: { ratio: 1.1, at: { lg: 9 } } } } } }, gutters: { base: 4, scale: { sm: 2, md: 4 }, modes: { density: { compact: { scale: { md: 3 } } } } }, sizes: { base: 4, scale: { sm: 2 }, modes: { theme: { dark: 5 } } } } });
+    expect(d.scales["layout.spacing"]!.cells).toEqual([{ modes: { density: "compact" }, value: 8, ratio: 1.1, at: { lg: 9 } }]);
+    expect(d.scales["layout.gutters"]!.cells).toEqual([{ modes: { density: "compact" }, steps: { sm: 2, md: 3 }, at: {} }]);
+    expect(d.scales["layout.sizes"]!.cells).toEqual([{ modes: { theme: "dark" }, value: 5, at: {} }]);
+  });
+  it("a time or an opacity scale says the places its steps are rounded to; a scale over a reference has its token's unit", async () => {
+    const { d } = await run({ animation: { duration: { base: 200, scale: { fast: 0.333 } } }, effects: { opacity: { base: 0.8, scale: { half: 0.333 } } }, layout: { sizes: { base: 4 }, spacing: { base: { ref: "layout.sizes" }, scale: { ratio: 1.5 } } } });
+    expect(d.scales["animation.duration"]).toMatchObject({ unit: "ms", precision: 0 });
+    expect(d.scales["effects.opacity"]).toMatchObject({ unit: null, precision: 2 });
+    expect(d.scales["layout.spacing"]).toMatchObject({ unit: "px", precision: 0 });
+  });
+  it("a length written with a unit of its own is text, with the unit a plain number gets", async () => {
+    const { d } = await run({ layout: { sizes: { full: "100%", wide: "20rem", side: "12px" } } });
+    expect(d.seeds["layout.sizes.full"]).toEqual({ token: "layout.sizes.full", value: "100%", unit: "px" });
+    expect(d.seeds["layout.sizes.wide"]).toEqual({ token: "layout.sizes.wide", value: "20rem", unit: "px" });
+    expect(d.seeds["layout.sizes.side"]).toEqual({ token: "layout.sizes.side", px: 12, unit: "px" });
+  });
+  it("a scale whose pins are all taken away has none: the data of the scale written without them", async () => {
+    const scale = (at?: R): R => ({ layout: { spacing: { base: 10, scale: { ratio: 1.25, ...(at !== undefined && { at }) } } } });
+    const plain = (await run(scale())).d;
+    expect((await run(scale({}))).d.scales).toEqual(plain.scales);
+    expect(plain.scales["layout.spacing"]).not.toHaveProperty("at");
+    // a child that takes both of a parent's pins away
+    const child = await run({ extends: { format: 2, ...scale({ sm: 9, lg: 20 }) }, layout: { spacing: { scale: { at: { sm: null, lg: null } } } } });
+    expect(child.d.scales).toEqual(plain.scales);
+    expect(child.d.resolved).toEqual(plain.resolved);
+  });
+});

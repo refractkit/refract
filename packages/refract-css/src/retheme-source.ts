@@ -82,22 +82,19 @@ function retheme(seeds, options, page) {
   };
   const round = (n, places) => Math.round(n * Math.pow(10, places)) / Math.pow(10, places) || 0;
   const rootPx = data.rootSize;
+  const lengthText = (px, unit) => (unit === "rem" ? digits(round(px / rootPx, 4) || px / rootPx) + unit : digits(px) + (unit || ""));
 
   // ---- the seeds: which token each is, and what the caller wrote -----------------------------------------------------------------
   const tokenOfSeed = {};
-  for (const p in T) if (T[p].seed !== undefined) tokenOfSeed[T[p].seed] = p;
-  for (const k in SD) if (tokenOfSeed[k] === undefined && SD[k].token !== null) tokenOfSeed[k] = SD[k].token;
-  // a live scale's ratio is a token of its own (the scale's path and .ratio), which carries no seed path in the data
-  for (const s in SC) if (SC[s].ratio !== undefined && T[s + ".ratio"] !== undefined) tokenOfSeed[SC[s].ratio] = s + ".ratio";
+  for (const p in T) if (T[p].seed) tokenOfSeed[T[p].seed] = p;
+  for (const k in SD) if (!tokenOfSeed[k] && SD[k].token) tokenOfSeed[k] = SD[k].token;
   const isColour = (k) => SD[k].unit === undefined && typeof SD[k].value === "string";
-  const hasModes = (k) => tokenOfSeed[k] !== undefined && T[tokenOfSeed[k]].dep.length > 0;
+  const hasModes = (k) => T[tokenOfSeed[k]]?.dep.length > 0;
   // the mode a seed's token varies by (its mode declarations), and what the two sides of a pair are named
   const modeNameOf = (k) => T[tokenOfSeed[k]].dep[0];
   const modeOf = (k) => MODES[modeNameOf(k)];
-  const sideNames = (k) => {
-    const m = modeOf(k);
-    return m.default + ", " + m.values.filter((v) => v !== m.default).join(", ");
-  };
+  // a mode's values, the default first
+  const valuesOf = (m) => [m.default, ...m.values.filter((v) => v !== m.default)];
   const nearPaths = (p) => {
     const have = Object.keys(SD).map((k) => k.replace(/\.(base|ratio)$/, ""));
     const near = have.filter((q) => q.includes(p) || p.includes(q) || q.split(".").pop() === p.split(".").pop()).slice(0, 3);
@@ -113,12 +110,10 @@ function retheme(seeds, options, page) {
       }
     } else flat.push([p, v]);
   };
-  if (seeds !== undefined && seeds !== null) walk(seeds, "");
+  if (seeds != null) walk(seeds, "");
 
   const moved = {};
-  for (const entry of flat) {
-    const p = entry[0];
-    const v = entry[1];
+  for (const [p, v] of flat) {
     //#plain
     const k = [p, p + ".base", p + ".ratio"].find((x) => Object.hasOwn(SD, x));
     //#end
@@ -127,14 +122,14 @@ function retheme(seeds, options, page) {
     const k = keyIn(SD);
     if (k === undefined) {
       const only = Object.keys(brands).filter((b) => keyIn(brands[b].seeds));
-      if (only.length) fail('"' + p + '" is a seed only in a brand: pass brand: "' + only.join('" or "') + '"');
+      if (only[0]) fail('"' + p + '" is a seed only in a brand: pass brand: "' + only.join('" or "') + '"');
     }
     const q = tokenOfSeed[k];
     if (brand) {
-      // a page's call: the seeds the brand writes itself keep the brand's values
-      if (page && (own.seeds?.[k] || own.tokens?.[q])) continue;
+      // a page's call: the seeds the brand writes itself keep the brand's values (of a seed with modes, the cells it writes: movedAt)
+      if (page && !T[q]?.dep.length && (own.seeds?.[k] || own.tokens?.[q])) continue;
       // the brand points this token at another: the call gives it a value again, over the theme's own entry
-      if (q !== undefined && T[q].seed === undefined && T[q].scale === undefined) {
+      if (!page && q && !T[q].seed && !T[q].scale) {
         T[q] = data.tokens[q];
         delete R[q];
       }
@@ -142,9 +137,9 @@ function retheme(seeds, options, page) {
     //#end
     if (k === undefined) fail('"' + p + '" is not a seed of this theme' + nearPaths(p) + ': only a literal token or a scale\'s base or ratio moves at runtime: ' + EXTENDS);
     const pair = Array.isArray(v) ? v : undefined;
-    if (pair !== undefined) {
+    if (pair) {
       if (!hasModes(k)) fail('"' + p + '" has one value here, not a pair: ' + EXTENDS);
-      if (pair.length !== 2) fail('"' + p + '" takes a pair of two values, [' + sideNames(k) + ']');
+      if (pair.length !== 2) fail('"' + p + '" takes a pair of two values, [' + valuesOf(modeOf(k)).join(", ") + ']');
       if (modeOf(k).values.length !== 2) fail('"' + p + '" varies by ' + modeOf(k).values.length + " values, not two: " + EXTENDS);
     }
     const one = (x) => {
@@ -174,12 +169,14 @@ function retheme(seeds, options, page) {
         if (k.endsWith(".ratio") && n <= 1) fail('"' + p + '" takes a ratio above 1');
         return n;
       }
+      // a length in a unit of its own (100%): a plain number is one in the slot's unit
+      if (typeof x === "number" && SD[k].unit) return lengthText(x, SD[k].unit);
       if (typeof x !== "string") fail('"' + p + '" takes text, not ' + JSON.stringify(x));
       if (/[;{}<\n\r]/.test(x)) fail('"' + p + '" cannot hold ; { } < or a line break: ' + JSON.stringify(x));
       return x;
     };
     // a pair is [the mode's default value, its other value]; one value replaces both sides, as a child theme does (Q841)
-    moved[k] = pair !== undefined ? { light: one(pair[0]), dark: one(pair[1]) } : { light: one(v), dark: hasModes(k) ? one(v) : undefined };
+    moved[k] = (pair || [v]).map(one);
   }
   //#plain
   if (!Object.keys(moved).length) return { css: "", vars: {} };
@@ -191,143 +188,144 @@ function retheme(seeds, options, page) {
   // ---- what changes: the tokens of the moved seeds, the steps of their scales, and everything that reads them ------------------
   const readers = {};
   const reads = (from, to) => (readers[from] ||= []).push(to);
-  const depsOf = (p) => {
-    const r = R[p];
-    if (typeof r.pin === "string") return []; // pinned to a plain colour: it stays
-    const list = [r.source];
-    for (const c of r.cells) if (c.scope === undefined) list.push(...c.chain);
-    for (const s of r.steps || [r]) if (s.fn === "contrast" && Array.isArray(s.args[0])) list.push(...s.args[0], ...(s.args[2] || []));
-    return list;
-  };
-  for (const p in T) for (const d of T[p].decls) if (d.scope === undefined && d.refs !== undefined) for (const r of d.refs) reads(r, p);
-  for (const p in R) for (const dep of depsOf(p)) reads(dep, p);
+  // how a colour is made in a cell: as the entry says, or the cell's own way
+  const ways = (r) => [r, ...r.cells.flatMap((c) => c.own || [])];
+  for (const p in T) {
+    for (const d of T[p].decls) if (d.scope === undefined) for (const r of d.refs || []) reads(r, p);
+    if (T[p].scale) reads(T[p].scale, p);
+  }
+  for (const p in R) {
+    // a colour inside a value (path#n) moves the token that holds it
+    reads(p, p.split("#")[0]);
+    for (const r of ways(R[p])) {
+      reads(r.source, p);
+      for (const s of r.steps || [r]) if (s.fn === "contrast" && s.args[0]) for (const q of s.args[0].concat(s.args[2] || [])) reads(q, p);
+    }
+  }
   const changed = new Set();
   const queue = [];
   const touch = (p) => {
-    if (T[p] !== undefined && !changed.has(p)) {
+    if (!changed.has(p)) {
       changed.add(p);
       queue.push(p);
     }
   };
-  for (const k in moved) if (tokenOfSeed[k] !== undefined) touch(tokenOfSeed[k]);
-  for (const s in SC) if (moved[SC[s].base] !== undefined || moved[SC[s].ratio] !== undefined) for (const p in T) if (T[p].scale === s) touch(p);
+  for (const k in moved) if (tokenOfSeed[k]) touch(tokenOfSeed[k]);
+  for (const p in T) if (moved[SC[T[p].scale]?.ratio]) touch(p);
   //#brands
   for (const p in page) touch(p);
   //#end
   while (queue.length) for (const q of readers[queue.shift()] || []) touch(q);
 
   // ---- values: a colour in one cell (the modes it is read under), from the moved seeds through the same functions the build runs ----
-  const isSeed = (t) => t.form === "seed" && t.seed !== undefined;
-  const modeDefault = (m) => MODES[m].default;
   const memo = {};
-  const keyOf = (p, cm) => p + JSON.stringify(Object.entries(cm).sort());
   // which side of a pair a cell reads: the mode's default value is the first, any other the second (Q843: the mode's own values, not a name)
-  const inCell = (m, cm) => cm[m] ?? modeDefault(m);
-  const sideOf = (p, cm) => {
-    const m = modeNameOf(T[p].seed);
-    return inCell(m, cm) === modeDefault(m) ? "light" : "dark";
+  const inCell = (m, cm) => cm[m] ?? MODES[m].default;
+  /** What the caller wrote for a seed, in one cell: a pair resolves its side per cell (Q852). */
+  const movedAt = (k, cm) => {
+    const m = moved[k];
+    //#brands
+    const q = tokenOfSeed[k];
+    if (page && q && textAt(T[q], cm) !== textAt(data.tokens[q], cm)) return;
+    //#end
+    return m && m[m[1] !== undefined && inCell(modeNameOf(k), cm) !== modeOf(k).default ? 1 : 0];
   };
-  const cellFor = (r, cm) => {
-    const own = r.cells.filter((c) => c.scope === undefined);
-    for (const c of own) if (c.modes !== undefined && Object.keys(c.modes).every((m) => inCell(m, cm) === c.modes[m])) return c;
-    return own.find((c) => c.modes === undefined) || own[0];
+  // the cell that holds in a combination of modes: the data puts the one with the most modes first and the base's last
+  const cellFor = (r, cm) => r.cells?.find((c) => !c.scope && Object.entries(c.modes || {}).every(([m, v]) => inCell(m, cm) === v));
+  // a ladder's anchor and row: as built, but for one over another colour (free: the labels its anchor may be), which is defined where that colour is and picks them again from the new one
+  const ladderOf = (s) => {
+    const l = LADDERS[s];
+    if (!l.free || !changed.has(s)) return l;
+    const c = colourAt(s, {});
+    const row = c.c < 0.05 ? "neutral" : "";
+    const gap = (label) => round(Math.abs(functions.ladderLightness(label, 50, 97.5, row) - c.l), 9);
+    const anchor = l.free.reduce((a, b) => (gap(b) > gap(a) ? a : b));
+    return { row, anchor, to: anchor !== l.anchor };
   };
-  // the colour a cell of a derived colour starts from, in the modes the cell holds for
-  //#plain
-  const sourceOf = (cell) => colourAt(cell.chain.at(-1), cell.modes || {});
-  //#end
-  //#brands
-  // in a brand a call may give a value to a token the brand points at another, so the chain ends there and the combination asked for is the one to read
-  const sourceOf = (cell, cm) => colourAt(cell.chain.find((q) => moved[T[q].seed]) || cell.chain.at(-1), cm);
-  //#end
+  const anchorOf = (r) => (r.anchor > 1 ? r.anchor : ladderOf(r.source).anchor);
   // a table step takes the curve's lightness for its cell's seed, as the build does (Q839)
-  const curveAt = (r, src) => functions.ladderLightness(r.label, LADDERS[r.source].anchor, src.l * 100, LADDERS[r.source].row === "neutral");
+  const curveAt = (r, src) => functions.ladderLightness(r.label, anchorOf(r), src.l * 100, ladderOf(r.source).row === "neutral");
   const colourAt = (p, cm) => {
-    const key = keyOf(p, cm);
-    if (memo[key] === undefined) memo[key] = colourIn(p, cm);
-    return memo[key];
+    const key = p + JSON.stringify(Object.entries(cm).sort());
+    return (memo[key] ||= colourIn(p, cm));
   };
-  // the colour of a printed text: a plain reference is the colour of the token it names
+  // the token a printed text is a plain reference to
+  const refOf = (text) => Object.keys(T).find((p) => text === "var(" + T[p].variable + ")");
   const read = (text, cm) => {
-    const q = /^var\((--[^,()]+)\)$/.exec(text);
-    const c = q ? colourAt(Object.keys(T).find((p) => T[p].variable === q[1]), cm) : colourOf(text);
-    if (c === undefined) fail("cannot read the colour " + text);
-    return c;
+    const q = refOf(text);
+    const c = q ? colourAt(q, cm) : colourOf(text);
+    return c || fail("cannot read the colour " + text);
   };
   const colourIn = (p, cm) => {
-    const t = T[p];
-    if (isSeed(t)) {
-      const m = moved[t.seed];
-      return m !== undefined ? (m.dark !== undefined && sideOf(p, cm) === "dark" ? m.dark : m.light) : read(textAt(t, cm), cm);
-    }
-    if (R[p] !== undefined) {
-      const r = R[p];
-      const cell = cellFor(r, cm);
+    const m = movedAt(T[p]?.seed, cm);
+    if (m) return m;
+    const cell = R[p] && cellFor(R[p], cm);
+    if (cell) {
+      const r = cell.own || R[p];
       //#plain
-      if (!changed.has(p)) return read(cell.value);
+      if (typeof r.pin === "string" || !changed.has(p)) return read(cell.value);
       //#end
       //#brands
       // a brand's data holds no derived value (it follows from the brand's seeds), but for a step nothing can compute
-      if (typeof r.pin === "string" || !changed.has(p) && (!brand || (r.steps || [r]).some((s) => (s.args || []).includes(null)))) return read(cell.value);
+      if (typeof r.pin === "string" || !changed.has(p) && (!brand || /null/.test(JSON.stringify(r.args || r.steps)))) return read(cell.value);
       //#end
-      //#plain
-      const cmc = cell.modes || {};
-      //#end
-      //#brands
-      const cmc = cm;
-      //#end
-      const src = sourceOf(cell, cm);
+      const src = colourAt(r.source, cm);
       if (r.fn === "ladder") {
-        if (r.anchor === true) return normalize(src, true);
-        // a linear or pinned step has a lightness of its own
-        return normalize(functions.ladder(src, r.l ?? curveAt(r, src), r.c, r.h));
+        // a linear or pinned step has a lightness of its own; a table's anchor is the seed
+        if (r.l === undefined && r.label === anchorOf(r)) return normalize(src, true);
+        return normalize(functions.ladder(src, r.l ?? curveAt(r, src), r.c ?? 1, r.h || 0));
       }
       const steps = r.steps || [r];
       let c = src;
       for (const s of steps) {
-        if (s.args.some((a) => a === null)) fail(p + " has a " + s.fn + " step with a non-number argument: " + EXTENDS);
+        if (s.args.includes(null)) fail(p + " has a " + s.fn + " step with a non-number argument: " + EXTENDS);
         if (s.fn === "contrast") {
-          const list = s.args[0].map((q) => colourAt(q, cmc));
-          c = list[functions.contrast([c, ...(s.args[2] || []).map((q) => colourAt(q, cmc))], list, s.args[1]).index];
+          const list = s.args[0].map((q) => colourAt(q, cm));
+          c = list[functions.contrast([c, ...(s.args[2] || []).map((q) => colourAt(q, cm))], list, s.args[1]).index];
         } else c = functions[s.fn](c, ...s.args);
       }
       return r.fn === "contrast" ? c : normalize(c);
     }
-    return read(textAt(t, cm), cm);
-  };
-  const hueOf = (h) => {
-    const r = round(h, 4);
-    return r >= 360 ? round(r - 360, 4) : r < 0 ? round(r + 360, 4) : r;
+    return read(textAt(T[p], cm), cm);
   };
   const spell = (colour) => {
     const c = normalize(colour, true);
     const l = round(c.l, 4);
     const ch = l <= 0 || l >= 1 ? 0 : round(c.c, 4);
     const a = round(c.alpha, 4);
-    return "oklch(" + l + " " + ch + " " + (ch === 0 ? 0 : hueOf(c.h)) + (a >= 1 ? "" : " / " + a) + ")";
+    return "oklch(" + l + " " + ch + " " + (ch === 0 ? 0 : round((round(c.h, 4) + 360) % 360, 4)) + (a >= 1 ? "" : " / " + a) + ")";
   };
-  const lengthText = (px, unit) => (unit === "rem" ? digits(round(px / rootPx, 4) || px / rootPx) + unit : digits(px) + (unit || ""));
-  const sv = (k) => (SD[k].px ?? SD[k].value);
-  // a seed's text in one cell: a pair on a moded length, number or text seed resolves its side per cell, as a colour does (Q852)
-  const seedText = (k, p, cm) => {
-    const m = moved[k];
-    const v = m !== undefined ? (m.dark !== undefined && p !== undefined && sideOf(p, cm) === "dark" ? m.dark : m.light) : sv(k);
-    return SD[k].px !== undefined || typeof SD[k].value === "number" ? lengthText(v, SD[k].unit) : String(v);
+  const seedText = (k, cm) => {
+    const v = movedAt(k, cm) ?? SD[k].px ?? SD[k].value;
+    return typeof v === "number" ? lengthText(v, SD[k].unit) : String(v);
   };
-  const cur = (k) => (moved[k] !== undefined ? moved[k].light : sv(k));
-  const baseOf = (sc) => cur(sc.base);
-  const stepText = (p) => {
-    const s = T[p].scale;
+  // the number a scale grows from in a cell: the seed's, or the one a reference leads to
+  const baseOf = (s, cm) => {
+    const px = (p) => {
+      const x = valueAt(p, cm);
+      const q = refOf(x);
+      return q ? px(q) : parseFloat(x) * (/rem$/.test(x) ? rootPx : 1);
+    };
     const sc = SC[s];
+    const n = movedAt(sc.base, cm) ?? (refOf(textAt(T[s], cm)) ? px(s) : cellFor(sc, cm)?.value ?? SD[sc.base].px ?? SD[sc.base].value);
+    if (!(n > -Infinity)) fail(s + " grows from a value it cannot read: " + EXTENDS);
+    return n;
+  };
+  const stepText = (p, cm) => {
+    const s = T[p].scale;
+    const sc = { ...SC[s], ...cellFor(SC[s], cm) };
     const name = p.slice(s.length + 1);
+    const base = baseOf(s, cm);
+    // a mode's own ratio stays, as in a child theme
+    const ratio = typeof sc.ratio === "number" ? sc.ratio : movedAt(sc.ratio, cm) ?? SD[sc.ratio]?.value;
     // a live scale's own tokens: the ratio, and the unitless px the rounded steps read
-    if (name === "ratio") return digits(cur(sc.ratio));
-    if (name === "px") return digits(baseOf(sc));
+    if (name === "ratio") return digits(ratio);
+    if (name === "px") return digits(base);
     const precision = sc.precision ?? 10;
-    return lengthText(sc.curve === "modular" ? functions.modular(baseOf(sc), cur(sc.ratio), sc.steps[name], precision) : functions.multiples(baseOf(sc), sc.steps[name], precision), sc.unit);
+    return lengthText(sc.curve === "modular" ? functions.modular(base, ratio, sc.steps[name], precision) : functions.multiples(base, sc.steps[name], precision), sc.unit);
   };
   const depOf = (t) => Object.keys(MODES).filter((m) => t.dep.includes(m));
-  const toggleOf = (m, v) => MODES[m].toggles.find((t) => t[0] === v)[1];
+  const of = (list, v) => list.find((x) => x[0] === v)[1];
   /** The leg of a toggle expression var(--t-a, X) var(--t-b, Y) that a toggle name opens: X, with the brackets balanced. */
   const leg = (text, name) => {
     const at = text.indexOf("var(" + name + ", ");
@@ -344,18 +342,11 @@ function retheme(seeds, options, page) {
   const textAt = (t, cm) => {
     const D = depOf(t);
     const list = t.decls.filter((d) => d.scope === undefined && d.bind !== true);
-    let d = list.find((x) => x.mode === undefined);
-    let first;
-    for (const m of D) {
-      const hit = list.find((x) => x.mode === m && x.modeValue === inCell(m, cm));
-      if (hit !== undefined) {
-        d = hit;
-        first = m;
-        break;
-      }
-    }
+    let d;
+    const first = D.find((m) => (d = list.find((x) => x.mode === m && x.modeValue === inCell(m, cm))));
+    d ||= list.find((x) => x.mode === undefined);
     let text = d.text ?? d.value;
-    for (const m of D) if (m !== first) text = leg(text, toggleOf(m, inCell(m, cm)));
+    for (const m of D) if (m !== first) text = leg(text, of(MODES[m].toggles, inCell(m, cm)));
     return text;
   };
   //#brands
@@ -368,34 +359,33 @@ function retheme(seeds, options, page) {
     //#brands
     if (asTheme) return textAt(data.tokens[p], cm);
     //#end
-    if (t.form === "expression") return textAt(t, cm);
-    // a step a scale pins in some cell has cells: the text there, or none where it follows the seed
-    if (t.scale !== undefined) return (t.cells && cellFor(t, cm).v) || stepText(p);
+    // a step a scale pins in some cell has cells: the text there, or none where it follows the seed; a value that holds worked-out colours: its text, cut where they stand
+    const v = cellFor(t, cm)?.v;
+    if (v) return [].concat(v).map((x, i) => (i % 2 ? spell(colourAt(x, cm)) : x)).join("");
+    const printed = textAt(t, cm);
+    const m = movedAt(t.seed, cm);
+    if (m !== undefined) return isColour(t.seed) ? spell(m) : seedText(t.seed, cm);
     //#brands
-    // a page's call reads a seed the brand writes itself: as printed (one length, number or text is in the seed's own entry)
-    if (isSeed(t) && !moved[t.seed] && (isColour(t.seed) || t.dep.length)) return textAt(t, cm);
+    // a page's call reads a seed the brand writes itself: one length, number or text is in the seed's own entry
+    if (t.seed && !isColour(t.seed) && !t.dep.length) return seedText(t.seed, cm);
     //#end
-    if (isSeed(t) && !isColour(t.seed)) return seedText(t.seed, p, cm);
-    if (R[p] !== undefined) {
-      // a live colour tree is printed as an expression the browser recomputes from the seed's variable: re-declared as printed; a table step's lightness depends on the seed's, so it is the one number written again
-      const printed = textAt(t, cm);
-      if (/^(?:oklch\(from |var\()/.test(printed)) {
-        const r = R[p];
-        if (r.fn !== "ladder" || r.l !== undefined || r.anchor === true) return printed;
-        const lightness = digits(round(curveAt(r, sourceOf(cellFor(r, cm), cm)) * 100, 4)) + "%";
-        const text = printed.replace(/^(oklch\(from \S+ )[\d.]+%/, "$1" + lightness);
-        if (text === printed && !printed.includes(" " + lightness + " ")) fail(p + " has no lightness to move: " + EXTENDS);
-        return text;
-      }
+    if (t.scale && t.form !== "expression") return stepText(p, cm);
+    // a colour the build worked out; a live one is printed as an expression the browser recomputes from the seed's variable, but for a table step's lightness, which depends on the seed's and is written again
+    const cell = R[p] && cellFor(R[p], cm);
+    const r = cell && (cell.own || R[p]);
+    const step = r && r.fn === "ladder" && r.l === undefined && r.pin === undefined;
+    if (cell && /^oklch\([\d.]/.test(printed) || step && ladderOf(r.source).to) return spell(colourAt(p, cm));
+    if (step) {
+      const lightness = digits(round(curveAt(r, colourAt(r.source, cm)) * 100, 4)) + "%";
+      return printed.replace(/^(oklch\(from \S+ )[\d.]+%/, "$1" + lightness);
     }
-    if (R[p] !== undefined || (isSeed(t))) return spell(colourAt(p, cm));
-    return textAt(t, cm);
+    return printed;
   };
   /** The token over the modes in rest, the rest fixed in cm: a toggle expression in the registry's order (ADR 0003 decision 4), the plain value when every leg is the same (the island file's rule, Q840). */
   const toggled = (p, rest, cm) => {
     if (!rest.length) return valueAt(p, cm);
     const m = rest[0];
-    const legs = MODES[m].toggles.map((t) => [t[1], toggled(p, rest.slice(1), Object.assign({}, cm, { [m]: t[0] }))]);
+    const legs = MODES[m].toggles.map((t) => [t[1], toggled(p, rest.slice(1), { ...cm, [m]: t[0] })]);
     return legs.every((l) => l[1] === legs[0][1]) ? legs[0][1] : legs.map((l) => "var(" + l[0] + ", " + l[1] + ")").join(" ");
   };
 
@@ -481,14 +471,14 @@ function retheme(seeds, options, page) {
   //#end
   for (const m of Object.keys(MODES)) {
     const info = MODES[m];
-    for (const v of [info.default, ...info.values.filter((x) => x !== info.default)]) {
+    for (const v of valuesOf(info)) {
       const block = copies[m]?.[v];
       //#plain
-      if (block !== undefined) out.push(rule(inside(info.selectors.find((x) => x[0] === v)[1]), block));
+      if (block) out.push(rule(inside(of(info.selectors, v)), block));
       //#end
       //#brands
       if (block?.length) {
-        const s = info.selectors.find((x) => x[0] === v)[1];
+        const s = of(info.selectors, v);
         out.push(rule(inside(s), block));
         if (start === part) part.push(rule(near(sel, main, attr + "]:not(" + main + ")" + classes(), ":where(" + s + ")"), block));
       }
@@ -512,13 +502,14 @@ function retheme(seeds, options, page) {
   //#end
   const vars = {};
   for (const k in moved) {
-    const t = T[tokenOfSeed[k]];
-    if (SD[k].live === true && t !== undefined && !t.off && !t.dep.length) vars[t.variable] = isColour(k) ? spell(moved[k].light) : seedText(k);
+    // a live scale's ratio is a token beside its steps
+    const t = T[tokenOfSeed[k] ?? k.replace(".scale.", ".")];
+    if (SD[k].live && t && !t.off && !t.dep.length) vars[t.variable] = isColour(k) ? spell(moved[k][0]) : seedText(k, {});
   }
   // a live length scale's base also moves the unitless px token its rounded steps read (Q842)
   for (const s in SC) {
-    const px = T[s + ".px"];
-    if (moved[SC[s].base] !== undefined && SD[SC[s].base].live === true && px !== undefined && !px.off) vars[px.variable] = digits(baseOf(SC[s]));
+    const t = T[s + ".px"];
+    if (moved[SC[s].base] && SD[SC[s].base].live && t && !t.off && !t.dep.length) vars[t.variable] = digits(baseOf(s, {}));
   }
   //#plain
   return { css: out.length ? "@layer " + data.layer + " {\n" + out.join("\n\n") + "\n}\n" : "", vars };

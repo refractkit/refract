@@ -16,6 +16,23 @@ const withPair = async (): Promise<R> => {
   const { alpha, contrast, ref } = (await load("types", "builders.ts")) as R;
   return { ...base, colors: { ...base["colors"], edge: { base: ["#336699", "#99ccff"], soft: alpha("colors.edge", 0.5), on: contrast("colors.edge", [ref("colors.white"), ref("colors.neutral.900")]), line: ref("colors.edge.soft") } } };
 };
+const light = { theme: { values: ["light", "dark"], bind: { dark: "(prefers-color-scheme: dark)" }, scheme: { light: "light", dark: "dark" } } };
+/** Values a mode makes another way: another opacity and source, a ladder with a pin of its own there, a shadow with a colour worked out inside, a scale with another ratio. */
+const otherInMode = async (): Promise<R> => {
+  const { alpha } = (await load("types", "builders.ts")) as R;
+  const shadow = (color: unknown): R => ({ offsetX: 0, offsetY: 1, blur: 2, color });
+  return {
+    ...small(
+      {
+        paper: "#ffffff",
+        brand: { base: "oklch(50% 0.15 250)", ladder: true, modes: { theme: { dark: { base: "oklch(70% 0.12 250)", ladder: { at: { 100: { l: 20, c: 0.6 } } } } } } },
+        soft: { base: alpha("colors.brand", 0.1), modes: { theme: { dark: alpha("colors.brand", 0.4) } } },
+        part: { base: "#abcdef", modes: { theme: { dark: alpha("colors.brand", 0.5) } } },
+      },
+      { modes: light, effects: { shadow: { md: { base: shadow(alpha("colors.brand", 0.1)), modes: { theme: { dark: shadow(alpha("colors.brand", 0.6)) } } } } }, layout: { spacing: { base: 10, scale: { ratio: 1.25 }, modes: { theme: { dark: { scale: { ratio: 1.1 } } } } } } },
+    ),
+  };
+};
 const small = (colors: R, extra: R = {}): R => ({ format: 2, colors: { ink: "#111111", ...colors }, ...extra });
 
 interface Case {
@@ -33,6 +50,8 @@ const CASES: Case[] = [
   { name: "a live colour ladder (the engine computes the oklch(from …) steps)", parent: async () => small({ brand: { base: "oklch(50% 0.15 250)", live: true, ladder: true } }), seeds: { colors: { brand: { base: "oklch(80% 0.1 100)" } } } },
   { name: "a live length scale: the base and the ratio", parent: async () => small({}, { typography: { fontSize: { base: 16, live: true, scale: { ratio: 1.25 } } } }), seeds: { typography: { fontSize: { base: 18, scale: { ratio: 1.333 } } } } },
 ];
+
+CASES.push({ name: "values a mode makes another way: functions, a ladder's pin, a shadow's colour, a scale's ratio", parent: otherInMode, seeds: { colors: { brand: { base: ["oklch(55% 0.18 20)", "oklch(75% 0.1 20)"] } }, layout: { spacing: { base: 12 } } } });
 
 interface Mode {
   attribute: string;

@@ -43,8 +43,11 @@ export interface ScaleForm {
 }
 /** The pins as written: a step set to `null` is unpinned (a mode entry or a child that takes a parent's pin away). */
 type AtWritten = Readonly<Record<string, number | string | null>>;
-/** The pins without the steps set to `null`. */
-const livePins = (at: AtWritten): Readonly<Record<string, number | string>> => Object.fromEntries(Object.entries(at).filter((e): e is [string, number | string] => e[1] !== null));
+/** A form with its pins but the steps set to `null`; a scale whose every pin is taken away has none, as one written without `at`. */
+const withPins = ({ at: _written, ...form }: ScaleForm, at: AtWritten = {}): ScaleForm => {
+  const live = Object.entries(at).filter((e): e is [string, number | string] => e[1] !== null);
+  return live.length > 0 ? { ...form, at: Object.fromEntries(live) } : form;
+};
 
 /** A named ratio or a number as a number; undefined for anything else. */
 export function ratioOf(v: unknown): number | undefined {
@@ -74,7 +77,7 @@ export function scaleForm(data: unknown): ScaleForm | undefined {
   if (!isObj(data)) return undefined;
   if (!hasParams(data)) return { curve: "multiples", factors: { ...(data as Record<string, number>) } };
   const f = fields(data, data["curve"] === "multiples" || data["curve"] === "modular" ? data["curve"] : "factors" in data ? "multiples" : "modular"); // a `null` pin has nothing to take away on its own
-  return f.at === undefined ? f : { ...f, at: livePins(f.at as AtWritten) };
+  return withPins(f, f.at);
 }
 
 /**
@@ -103,10 +106,10 @@ export function mergeScale(parent: ScaleForm, data: unknown): ScaleForm | typeof
   const curve = data["curve"] === "multiples" || data["curve"] === "modular" ? data["curve"] : "factors" in data ? "multiples" : parent.curve;
   const child = fields(data, curve);
   // the pins merge step by step over the parent's, in either case
-  const at = parent.at !== undefined || child.at !== undefined ? { at: livePins({ ...parent.at, ...child.at } as AtWritten) } : {};
-  if (curve === parent.curve) return { ...parent, ...child, ...at };
+  const at = { ...parent.at, ...child.at };
+  if (curve === parent.curve) return withPins({ ...parent, ...child }, at);
   // the curve changes: the parent's own parameters of the other curve go, the shared `precision` and the pins stay
-  return { ...child, ...(child.precision === undefined && parent.precision !== undefined && { precision: parent.precision }), ...at };
+  return withPins({ ...child, ...(child.precision === undefined && parent.precision !== undefined && { precision: parent.precision }) }, at);
 }
 
 /** One step of a scale: a modular step's exponent (the ratio's power) or a multiples step's factor. */

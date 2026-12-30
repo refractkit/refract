@@ -294,12 +294,14 @@ as the fix. It returns `{ css, vars }`: `css` is an `@layer refract.scopes.runti
 by default), which must load after `theme.css`, and `vars` holds the seeds marked `live: true`, for an inline `style`.
 In a theme with brands, the seeds are the theme's: every brand reads what a build gives with the new seeds in the theme,
 except a brand with its own file.
-A seed the brand writes itself keeps the brand's value, also when the brand is on `<html>`; the others move. To move a
+A seed the brand writes itself keeps the brand's value, also when the brand is on `<html>`; the others move. Of a seed with a
+value for each mode, that is each mode value the brand writes: a dark value it leaves to the theme moves with the theme's. To move a
 brand's own seed, name the brand in [`brand`](#rule-retheme-brand). The result grows with the brands: each one that reads
 other values adds about 0.6 kB of CSS for a ladder of ten steps (under 0.1 kB compressed), and about 0.1 ms.
 "What a build gives" is what a child theme or a brand with these seeds gives: a [ladder](../../theme/colors.md) keeps its colour on the
 step the theme put it on, so `brand-700` stays the brand colour if it was. The same colour written in the theme itself may take
-another step, and the shades around it differ.
+another step, and the shades around it differ. A ladder over another colour (`base: ref("colors.seed")`) has no colour of its own to
+keep: when that colour moves, the step nearest its lightness takes it, as in a child theme.
 
 ```ts
 import { retheme } from "@refract-theme/derivations";

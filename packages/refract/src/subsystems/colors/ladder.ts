@@ -9,7 +9,7 @@ import { pairOf } from "../../core/grammar/values.js";
 import { normalizeColour, parseColour } from "../../core/colour/index.js";
 import type { ColourValue } from "../../core/colour/index.js";
 import { oklchText } from "../../core/colour/text.js";
-import { LADDER_TABLE_SOURCE } from "../../core/colour/ladder-table.js";
+import { LADDER_TABLE_SOURCE, TAPER } from "../../core/colour/ladder-table.js";
 import { BASE_KINDS } from "../../core/kinds.js";
 import { message } from "../../core/messages/index.js";
 import type { Expr, Override, Token } from "../../core/model/types.js";
@@ -252,8 +252,6 @@ const TABLE: Readonly<Record<number, number>> = FROM_TEXT.LADDER_TABLE;
 /** A seed with chroma below this uses the darker end. */
 const NEUTRAL_BELOW = 0.05;
 const NEUTRAL_END: Readonly<Record<number, number>> = FROM_TEXT.LADDER_NEUTRAL_END;
-/** The share of the seed's chroma the light end keeps (probe `TAPER`); the other labels keep all of it. */
-const TAPER: Readonly<Record<number, number>> = { 50: 0.3, 100: 0.5, 200: 0.75 };
 type Row = Readonly<Record<number, number>>;
 const rowOf = (chroma: number): Row => (chroma < NEUTRAL_BELOW ? { ...TABLE, ...NEUTRAL_END } : TABLE);
 const places = (n: number, d: number): number => Math.round(n * 10 ** d) / 10 ** d;

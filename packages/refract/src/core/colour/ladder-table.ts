@@ -12,3 +12,5 @@ function ladderLightness(label, anchor, lightness, neutral) {
   const row = neutral ? Object.assign({}, LADDER_TABLE, LADDER_NEUTRAL_END) : LADDER_TABLE;
   return +(Math.round(tableLightness(label, anchor, lightness, row) * 1e4) / 1e6).toFixed(10);
 }`;
+/** The share of the seed's chroma the light end of a table ladder keeps (probe `TAPER`); the other labels keep all of it. */
+export const TAPER: Readonly<Record<number, number>> = { 50: 0.3, 100: 0.5, 200: 0.75 };

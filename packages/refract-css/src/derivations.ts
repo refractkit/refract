@@ -1,27 +1,30 @@
 // The derivation data in the shape the derivations module holds (ADR 0008 decision 6, Q261), written from core's neutral data (`model.derivations`): names through `core.variableName`, printed forms as the sheets print
 // them (the declarations `tokenBlock` and `scopeBlock` plan, so the data cannot say what the CSS does not), colours spelled as `oklch()`, layer names as the CSS layers. The golden is
 // `packages/theme-fixtures/golden/expected/css-only/derivations.json`.
-import type { Core, DerivationResolved, DerivationScale, DerivationSeed, PrintContext, ThemeModel } from "@refractkit/core/adapter";
+import type { Core, DerivationResolved, DerivationScale, DerivationSeed, EntryValue, Expr, PrintContext, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
 import { layerNames } from "./layers.js";
 import { hashOf } from "./printed-hash.js";
 import { PRINTED_MIN } from "./printed-min.js";
 import { RETHEME_APPLY_BRANDS_SOURCE, RETHEME_APPLY_SOURCE } from "./retheme-apply-source.js";
 import { RETHEME_BRANDS_SOURCE, RETHEME_SOURCE } from "./retheme-source.js";
-import { modeSelector, scopeBlock, tokenBlock, varNames } from "./tokens.js";
+import type { Names } from "./expression.js";
+import { declarationValue, modeSelector, nameFormOf, scopeBlock, seedUnitOf, tokenBlock, varNames } from "./tokens.js";
 import type { Block, DeclRecord } from "./tokens.js";
 
 type Json = Record<string, unknown>;
 
-/** A pin as the text the sheet prints for it (a number of px is `20px`, in a rem slot `1.25rem`), so `retheme` writes a pinned step as it is. */
-/** A step's cells where a scale pins it: the cells whose pin differs from the base's (no `v`: it follows the seed there), then the base's own. */
+/** A step's cells where a scale pins it: each mode entry of the scale (no `v`: the step follows the seed there), then the base's own. */
 function pinCells(path: string, scale: string | undefined, scales: Readonly<Record<string, DerivationScale>>, rootSize: number): Json {
   const sc = scale === undefined ? undefined : scales[scale];
-  if (sc === undefined || (sc.at === undefined && sc.cells === undefined)) return {};
+  if (sc === undefined) return {};
   const step = path.slice(scale!.length + 1);
   const text = (v: number | string | undefined): Json => (v === undefined ? {} : { v: pinText(v, sc.unit, rootSize) });
-  const own = (sc.cells ?? []).filter((c) => c.at[step] !== sc.at?.[step]);
-  return own.length === 0 && sc.at?.[step] === undefined ? {} : { cells: [...own.map((c) => ({ modes: c.modes, ...text(c.at[step]) })), text(sc.at?.[step])] };
+  const base = sc.at?.[step];
+  const cells = (sc.cells ?? []).map((c) => ({ modes: c.modes, pin: (c.at ?? sc.at)?.[step] }));
+  if (base === undefined && cells.every((c) => c.pin === undefined)) return {};
+  return { cells: [...(cells.some((c) => c.pin !== base) ? cells.map((c) => ({ modes: c.modes, ...text(c.pin) })) : []), text(base)] };
 }
+/** A pin as the text the sheet prints for it (a number of px is `20px`, in a rem slot `1.25rem`), so `retheme` writes a pinned step as it is. */
 const pinText = (v: number | string, unit: string | null, rootSize: number): string =>
   typeof v === "string" ? v : unit === "rem" ? `${Math.round((v / rootSize) * 1e4) / 1e4 || v / rootSize}rem` : unit === "px" || unit === "ms" ? `${v}${unit}` : String(v);
 
@@ -51,8 +54,107 @@ function atDefaultBrand(text: string, toggles: readonly string[]): string {
 }
 const brandToggles = (model: ThemeModel, core: Core, prefix: string, generated: ReadonlySet<string>): string[] => [...generated].flatMap((m) => ((model.context.modes[m] as { values?: readonly string[] }).values ?? []).map((v) => core.toggleName(m, v, { prefix })));
 
+type Combo = Readonly<Record<string, string | boolean>>;
+/**
+ * The cells of a structured value that holds worked-out colours (a shadow's `alpha(…)`), by path: the text in each combination of its modes, cut where a colour stands, `[text, entry, text, …]` with the entry's key in `resolved`
+ * (`effects.shadow.md#0`). The text is the printer's own: each such colour is printed as a variable that marks its place.
+ */
+function foldCells(model: ThemeModel, core: Core, ctx: PrintContext, resolved: Readonly<Record<string, DerivationResolved>>, generated: ReadonlySet<string>, root: ThemeModel = model): ReadonlyMap<string, readonly { modes?: Combo; v: string[] }[]> {
+  const out = new Map<string, { modes?: Combo; v: string[] }[]>();
+  let n: Names | undefined;
+  for (const t of model.tokens) {
+    if (resolved[`${t.path}#0`] === undefined) continue;
+    n ??= { core, prefix: ctx.prefix, rootSize: ctx.rootSize, seedUnit: (path) => seedUnitOf(model, core, path), nameForm: nameFormOf(core.values(model)), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
+    const combos: (Combo | undefined)[] = (t.vary ?? []).length > 0 && t.cells !== undefined ? t.cells.map((c) => c.modes) : [undefined];
+    const cells = combos.map((modes) => ({ ...(modes !== undefined && { modes }), v: declarationValue(marked(core.entryAt(model, t.path, modes ?? {})!), n!).split(/var\(--#(\d+)\)/).map((x, i) => (i % 2 === 1 ? `${t.path}#${x}` : x)) }));
+    const own = atBrandDefault(cells, generated, root);
+    out.set(t.path, own.every((c) => c.v.join("\0") === own[0]!.v.join("\0")) ? [{ v: own[0]!.v }] : own);
+  }
+  return out;
+}
+/** The entry with each worked-out colour as `var(--#<n>)`, counted as core counts them. */
+function marked(e: ValueEntry): ValueEntry {
+  let count = 0;
+  const fields: Record<string, "resolved" | "expression"> = { ...e.fields };
+  const go = (x: Expr, value: unknown, top: boolean): Expr => {
+    if (x.kind === "derive" && x.fn !== "join" && (value as { kind?: string } | undefined)?.kind === "color") return { kind: "var", name: `--#${count++}` };
+    if (x.kind !== "struct") return top || value === undefined || x.kind !== "literal" ? x : { kind: "literal", value: value as EntryValue as never };
+    return {
+      ...x,
+      layers: x.layers.map((l, i) =>
+        Object.fromEntries(
+          Object.entries(l).map(([k, f]) => {
+            if (top && e.fields?.[k] !== "resolved") return [k, f];
+            const before = count;
+            const made = go(f, (value as { value?: Record<string, unknown>[] } | undefined)?.value?.[i]?.[k], false);
+            if (top && count > before) fields[k] = "expression";
+            return [k, made];
+          }),
+        ),
+      ),
+    };
+  };
+  return e.derivation === undefined ? e : { ...e, derivation: go(e.derivation, e.value, true), fields };
+}
+/** The scales as the data holds them: a cell of the generated brand mode is the brand's, the default brand's is the theme's. */
+const scalesOf = (scales: Readonly<Record<string, DerivationScale>>, generated: ReadonlySet<string>, model: ThemeModel): Record<string, DerivationScale> =>
+  Object.fromEntries(
+    Object.entries(scales).map(([p, { cells, ...x }]) => {
+      const own = atBrandDefault(cells ?? [], generated, model);
+      return [p, { ...x, ...(own.length > 0 && { cells: own }) }];
+    }),
+  );
+/** A scale without the pins of its cells that are the base's. */
+const withoutSamePins = ({ cells, ...x }: DerivationScale): Json => ({ ...x, ...(cells !== undefined && { cells: cells.map(({ at, ...c }) => ({ ...c, ...(JSON.stringify(at) !== JSON.stringify(x.at ?? {}) && { at }) })) }) });
+/** The cells that hold at the default brand, without the brand in their modes. */
+function atBrandDefault<C extends { modes?: Combo }>(cells: readonly C[], generated: ReadonlySet<string>, model: ThemeModel): C[] {
+  return cells.flatMap((c) => {
+    const brandIn = Object.keys(c.modes ?? {}).find((m) => generated.has(m));
+    if (brandIn === undefined) return [c];
+    if (c.modes![brandIn] !== (model.context.modes[brandIn] as { default?: string }).default) return [];
+    const { modes, ...rest } = c;
+    const left = Object.entries(modes!).filter(([m]) => m !== brandIn);
+    return [{ ...rest, ...(left.length > 0 && { modes: Object.fromEntries(left) }) } as C];
+  });
+}
+/** A printed text that holds a colour worked out from another (a number, or a live step's own lightness): a mode's block that repeats it is stale once the seed moves. */
+const WORKED_OUT = /oklch\((?:[\d.]|from \S+ [\d.]+%)/;
+
+/**
+ * The labels a table ladder's anchor is picked from each time its source changes: a ladder over a reference or a derived colour is defined where the source is, so a child theme that changes the source picks the step nearest the new lightness (and the row of the
+ * table by the new chroma). A ladder with a seed of its own keeps the anchor a child names (`anchorFrom`), and an anchor written in the theme is the only choice.
+ */
+function freeLabels(model: ThemeModel, path: string, ladder: { curve: string; labels: readonly number[]; at: Readonly<Record<string, unknown>>; anchor?: number }): readonly number[] | undefined {
+  const t = model.tokens.find((x) => x.path === path);
+  if (ladder.curve !== "table" || ladder.anchor === undefined || t === undefined || model.derivations!.tokens[path]?.seed !== undefined) return undefined;
+  const data = t.generators?.find((g) => g.key === "ladder")?.data as { anchor?: unknown; anchorFrom?: unknown } | undefined;
+  if (data?.anchorFrom !== undefined) return undefined;
+  if (typeof data?.anchor === "number") return [ladder.anchor];
+  // a harmony's member takes its source's
+  const parent = model.tokens.find((x) => x.generators?.some((g) => g.key === "harmony" && g.source === t.source));
+  if (parent !== undefined) return parent.path in model.derivations!.ladders ? (freeLabels(model, parent.path, model.derivations!.ladders[parent.path]!) ?? [ladder.anchor]) : [ladder.anchor];
+  const open = ladder.labels.filter((l) => !(String(l) in ladder.at));
+  return open.length > 0 ? open : ladder.labels;
+}
+/** The ladders as the data holds them. */
+const laddersOf = (model: ThemeModel, ladders: NonNullable<ThemeModel["derivations"]>["ladders"]): Record<string, Json> =>
+  Object.fromEntries(
+    Object.entries(ladders).map(([p, l]) => {
+      const free = freeLabels(model, p, l);
+      return [p, { ...l, ...(free !== undefined && { free }) }];
+    }),
+  );
+
+/** Whether an entry's colour is computed again in a mode's block (`["theme","dark"]`; the root's: ""): it reads a source there. */
+function madeIn(r: DerivationResolved | undefined, k: string, model: ThemeModel): boolean {
+  const [mode, value] = k === "" ? [] : (JSON.parse(k) as [string, string | boolean]);
+  const cells = (r?.cells ?? []).filter((c) => c.scope === undefined && (mode !== undefined ? c.modes?.[mode] === value : Object.entries(c.modes ?? {}).every(([m, v]) => v === ((model.context.modes[m] as { default?: string | boolean } | undefined)?.default ?? false))));
+  return cells.length > 0 && cells.every((c) => !isFixed(c.own ?? r!));
+}
+
 /** A step no function can compute again: a ladder step pinned to a plain colour, or a chain with an argument the data cannot hold. Its printed value is data; any other derived value follows from the seeds. */
-const isFixed = (r: DerivationResolved): boolean => ("pin" in r && typeof r.pin === "string") || ("steps" in r ? r.steps : "args" in r ? [r] : []).some((s) => s.args.includes(null));
+type Way = DerivationResolved | NonNullable<DerivationResolved["cells"][number]["own"]>;
+const isFixed = (r: Way): boolean => ("pin" in r && typeof r.pin === "string") || ("steps" in r ? r.steps : "args" in r ? [r] : []).some((s) => s.args.includes(null));
 /** A live colour's printed text: an expression the browser computes. */
 const LIVE = /^(?:oklch\(from |var\()/;
 
@@ -63,6 +165,9 @@ const LIVE = /^(?:oklch\(from |var\()/;
 function brandsData(model: ThemeModel, core: Core, ctx: PrintContext, full: Block, refsOf: (text: string) => string[], generated: ReadonlySet<string>): Json {
   const d = model.derivations!;
   const out: Json = {};
+  const rootFolds = foldCells(model, core, ctx, d.resolved, generated);
+  const rootLadders = laddersOf(model, d.ladders);
+  const rootScales = scalesOf(d.scales, generated, model);
   const info = [...generated].map((m) => model.context.modes[m]!)[0];
   const toggles = brandToggles(model, core, ctx.prefix, generated);
   const selectors = info?.kind === "values" ? info.selectors : undefined;
@@ -76,6 +181,8 @@ function brandsData(model: ThemeModel, core: Core, ctx: PrintContext, full: Bloc
     const seeds: Json = {};
     const tokens: Json = {};
     const resolved: Json = {};
+    const folds = foldCells(own, core, ctx, b.resolved, generated, model);
+    const ownScales = scalesOf(b.scales, generated, model);
     for (const [path, t] of Object.entries(b.tokens)) {
       const root = d.tokens[path];
       const was = full.decls.get(path)?.filter((x) => x.mode === undefined || !generated.has(x.mode));
@@ -89,16 +196,18 @@ function brandsData(model: ThemeModel, core: Core, ctx: PrintContext, full: Bloc
       const r = b.resolved[path];
       const seed = t.seed === undefined ? undefined : keyOf.get(t.seed)!;
       const colour = tokenOf.get(path)!.kind === "color";
-      const follows = r !== undefined ? !isFixed(r) && ![...text.values(), ...rootText.values()].some((x) => LIVE.test(x)) : t.scale !== undefined && t.form !== "expression" ? true : seed !== undefined && !colour && cells.length === 1;
-      const sameText = follows ? true : cells.every((k) => at(text, k) === at(rootText, k));
+      const follows = folds.has(path) && rootFolds.has(path) ? true : r !== undefined ? !isFixed(r) && ![...text.values(), ...rootText.values()].some((x) => LIVE.test(x)) : t.scale !== undefined && t.form !== "expression" ? true : seed !== undefined && !colour && cells.length === 1;
+      // a colour made by functions in one mode only follows there
+      const derivedAt = (k: string): boolean => [r, d.resolved[path]].every((x) => madeIn(x, k, model)) && [text, rootText].every((m) => /^oklch\([\d.]/.test(at(m, k)));
+      const sameText = follows ? true : cells.every((k) => at(text, k) === at(rootText, k) || derivedAt(k));
       const dep = t.dep.filter((m) => !generated.has(m));
       const rootDep = root.dep.filter((m) => !generated.has(m));
       // the modes whose blocks must hold the token when a seed moves: the ones it varies by with no declaration in the sheet, and, for a value (an expression's text stays), the ones the sheet declares it for
       const printed = new Set(was.flatMap((x) => (x.mode === undefined || x.bind === true ? [] : [x.mode])));
-      const vary = Object.keys(model.context.modes).filter((m) => !generated.has(m) && !dep.includes(m) && (printed.has(m) ? t.form !== "expression" : (tokenOf.get(path)!.vary ?? []).includes(m)));
+      const vary = Object.keys(model.context.modes).filter((m) => !generated.has(m) && !dep.includes(m) && (printed.has(m) ? t.form !== "expression" || r !== undefined || folds.has(path) : (tokenOf.get(path)!.vary ?? []).includes(m)));
       const rootVary = (model.tokens.find((x) => x.path === path)!.vary ?? []).filter((m) => !generated.has(m) && !root.dep.includes(m) && !printed.has(m));
-      const pins = pinCells(path, t.scale, b.scales, ctx.rootSize);
-      const same = JSON.stringify([t.form, seed, dep, vary, t.scale, pins]) === JSON.stringify([root.form, root.seed, rootDep, rootVary, root.scale, pinCells(path, root.scale, d.scales, ctx.rootSize)]);
+      const pins = folds.has(path) ? { cells: folds.get(path)! } : pinCells(path, t.scale, ownScales, ctx.rootSize);
+      const same = JSON.stringify([t.form, seed, dep, vary, t.scale, pins]) === JSON.stringify([root.form, root.seed, rootDep, rootVary, root.scale, rootFolds.has(path) ? { cells: rootFolds.get(path)! } : pinCells(path, root.scale, rootScales, ctx.rootSize)]);
       if (!same || !sameText)
         tokens[path] = {
           form: t.form,
@@ -115,20 +224,15 @@ function brandsData(model: ThemeModel, core: Core, ctx: PrintContext, full: Bloc
               return { ...(t.form === "expression" ? { text: x, refs: refsOf(x) } : { value: x }), ...(mode !== undefined && { mode, modeValue: value }) };
             }),
         };
-      const rr = d.resolved[path];
-      const strip = (x: DerivationResolved | undefined): Json | undefined => {
-        if (x === undefined) return undefined;
-        const { cells: list, ...rest } = x;
-        const plain = list.flatMap((c) => {
-          if (c.scope !== undefined) return [];
-          const brandIn = Object.keys(c.modes ?? {}).find((m) => generated.has(m));
-          if (brandIn !== undefined && c.modes![brandIn] !== (model.context.modes[brandIn] as { default?: string }).default) return [];
-          const modes = Object.fromEntries(Object.entries(c.modes ?? {}).filter(([m]) => m !== brandIn));
-          return [{ ...(Object.keys(modes).length > 0 && { modes }), chain: [...c.chain], ...(isFixed(x) && { value: core.spell(c.colour, "oklch") }) }];
-        });
-        return { ...rest, cells: plain };
-      };
-      const [nowR, wasR] = [strip(r), strip(rr)];
+    }
+    const strip = (x: DerivationResolved | undefined): Json | undefined => {
+      if (x === undefined) return undefined;
+      const { cells, ...rest } = x;
+      return { ...rest, cells: atBrandDefault(cells, generated, model).flatMap(({ scope, colour, ...c }) => (scope !== undefined ? [] : [{ ...c, ...(isFixed(c.own ?? x) && { value: core.spell(colour, "oklch") }) }])) };
+    };
+    for (const path of new Set([...Object.keys(b.resolved), ...Object.keys(d.resolved)])) {
+      if (d.tokens[path.split("#")[0]!] === undefined) continue;
+      const [nowR, wasR] = [strip(b.resolved[path]), strip(d.resolved[path])];
       if (JSON.stringify(nowR) !== JSON.stringify(wasR)) resolved[path] = nowR ?? null;
     }
     for (const [k, s] of Object.entries(b.seeds)) {
@@ -138,9 +242,19 @@ function brandsData(model: ThemeModel, core: Core, ctx: PrintContext, full: Bloc
       const isColour = s.unit === undefined;
       if (was === undefined || (isColour ? was.unit !== undefined : JSON.stringify(s) !== JSON.stringify(was))) seeds[key] = s;
     }
-    const ladders = Object.fromEntries(Object.entries(b.ladders).flatMap(([p, l]) => (l.anchor === d.ladders[p]?.anchor && l.row === d.ladders[p]?.row ? [] : [[p, { ...(l.anchor !== undefined && { anchor: l.anchor }), ...(l.row !== undefined && { row: l.row }) }]])));
-    const scaleOf = ({ at: _at, cells: _cells, ...x }: DerivationScale): Json => ({ ...x, base: keyOf.get(x.base) ?? x.base });
-    const scales = Object.fromEntries(Object.entries(b.scales).flatMap(([p, x]) => (d.scales[p] !== undefined && JSON.stringify(scaleOf(x)) === JSON.stringify(scaleOf(d.scales[p]!)) ? [] : [[p, scaleOf(x)]])));
+    const laddered = ({ anchor, row, free }: Json): Json => Object.fromEntries(Object.entries({ anchor, row, free }).filter(([, v]) => v !== undefined));
+    const ladders = Object.fromEntries(
+      Object.entries(laddersOf(own, b.ladders)).flatMap(([p, l]) => {
+        const now = laddered(l);
+        return rootLadders[p] !== undefined && JSON.stringify(now) === JSON.stringify(laddered(rootLadders[p])) ? [] : [[p, now]];
+      }),
+    );
+    // the pins are in the steps' own cells
+    const scaleOf = ({ at: _at, cells, ...x }: DerivationScale): Json => {
+      const left = (cells ?? []).map(({ at: _pins, ...c }) => c);
+      return { ...x, base: keyOf.get(x.base) ?? x.base, ...(left.some((c) => Object.keys(c).length > 1) && { cells: left }) };
+    };
+    const scales = Object.fromEntries(Object.entries(ownScales).flatMap(([p, x]) => (rootScales[p] !== undefined && JSON.stringify(scaleOf(x)) === JSON.stringify(scaleOf(rootScales[p]!)) ? [] : [[p, scaleOf(x)]])));
     const selector = selectors?.[name];
     out[name] = Object.fromEntries(Object.entries({ selector, seeds, tokens, resolved, ladders, scales }).filter(([, v]) => v !== undefined && (typeof v === "string" || Object.keys(v).length > 0)));
   }
@@ -192,9 +306,13 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
   const pathOf = new Map(model.tokens.map((t) => [name(t.path), t.path] as const));
   const refsOf = (text: string): string[] => [...new Set(varNames(text).flatMap((v) => pathOf.get(v) ?? []))];
 
+  const folds = foldCells(model, core, ctx, d.resolved, generated);
+  const scales = scalesOf(d.scales, generated, model);
   const tokenModes = new Map(model.tokens.map((t) => [t.path, t.vary ?? []] as const));
-  // the modes a token varies by, in the model, that its printed declaration does not depend on (an alias of a moded token) and that no printed declaration of it is for: the sheet leaves it out of that mode's blocks (Q1376), so `retheme` writes it there
-  const extra = (path: string, decls: readonly DeclRecord[]): string[] => (tokenModes.get(path) ?? []).filter((m) => !d.tokens[path]!.dep.includes(m) && !decls.some((r) => r.mode === m && r.scope === undefined && r.bind !== true));
+  // the modes a token varies by, in the model, that its printed declaration does not depend on (an alias of a moded token) and that no printed declaration of it is for: the sheet leaves it out of that mode's blocks (Q1376), so `retheme` writes it there;
+  // and the modes whose blocks repeat a colour worked out from a seed, which would keep the old one
+  const stale = (path: string, decls: readonly DeclRecord[]): boolean => (d.resolved[path] !== undefined || folds.has(path)) && decls.some((r) => WORKED_OUT.test(r.value));
+  const extra = (path: string, decls: readonly DeclRecord[]): string[] => (tokenModes.get(path) ?? []).filter((m) => !generated.has(m) && !d.tokens[path]!.dep.includes(m) && (stale(path, decls) || !decls.some((r) => r.mode === m && r.scope === undefined && r.bind !== true)));
   const tokens: Json = {};
   for (const [path, t] of Object.entries(d.tokens)) {
     // `full` plans every token, `block` the printed ones (`tokens: used` trims the sheet, not the data: `retheme` works out a token the sheet leaves out and writes only the printed ones, Q1034)
@@ -212,7 +330,7 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
       dep: t.dep.filter((m) => !generated.has(m)),
       ...(extra(path, own).length > 0 && { vary: extra(path, own) }),
       ...(t.scale !== undefined && { scale: t.scale }),
-      ...pinCells(path, t.scale, d.scales, ctx.rootSize),
+      ...(folds.has(path) ? { cells: folds.get(path)! } : pinCells(path, t.scale, scales, ctx.rootSize)),
       decls: records.map((r) => ({
         ...(t.form === "expression" ? { text: printed(r.value), refs: refsOf(printed(r.value)) } : { value: printed(r.value) }),
         ...(r.mode !== undefined && { mode: r.mode, modeValue: r.modeValue }),
@@ -225,17 +343,10 @@ export function derivationData(model: ThemeModel, core: Core, ctx: PrintContext,
   for (const [path, r] of Object.entries(d.resolved)) {
     const { cells, ...rest } = r;
     // a cell at a brand value other than the default is the brand's; the default brand's is the root's with the brand left out
-    const kept = cells.flatMap((c) => {
-      const brandIn = c.modes === undefined ? undefined : Object.keys(c.modes).find((m) => generated.has(m));
-      if (brandIn === undefined) return [c];
-      if (c.modes![brandIn] !== (model.context.modes[brandIn] as { default?: string }).default) return [];
-      const rest2 = Object.fromEntries(Object.entries(c.modes!).filter(([m]) => m !== brandIn));
-      return [{ ...c, modes: Object.keys(rest2).length === 0 ? undefined : rest2 }];
-    });
-    resolved[path] = { ...rest, cells: kept.map((c) => ({ ...(c.scope !== undefined && { scope: c.scope }), ...(c.modes !== undefined && { modes: c.modes }), chain: [...c.chain], value: core.spell(c.colour, "oklch") })) };
+    resolved[path] = { ...rest, cells: atBrandDefault(cells, generated, model).map((c) => ({ ...(c.scope !== undefined && { scope: c.scope }), ...(c.modes !== undefined && { modes: c.modes }), chain: [...c.chain], value: core.spell(c.colour, "oklch"), ...(c.own !== undefined && { own: c.own }) })) };
   }
   return {
-    data: { prefix, layer: layerNames(1).find((n) => /^refract\.scopes\.runtime$/.test(n))!, rootSize: ctx.rootSize, modes, ...(brand !== undefined && { brand, brands: brandsData(model, core, ctx, full, refsOf, generated) }), scopes, seeds: d.seeds, tokens, resolved, ladders: d.ladders, scales: d.scales },
+    data: { prefix, layer: layerNames(1).find((n) => /^refract\.scopes\.runtime$/.test(n))!, rootSize: ctx.rootSize, modes, ...(brand !== undefined && { brand, brands: brandsData(model, core, ctx, full, refsOf, generated) }), scopes, seeds: d.seeds, tokens, resolved, ladders: laddersOf(model, d.ladders), scales: Object.fromEntries(Object.entries(scales).map(([p, x]) => [p, withoutSamePins(x)])) },
     functions: d.functions.map((f) => f.name),
   };
 }
@@ -282,23 +393,24 @@ const SIGNATURES: Readonly<Record<string, string>> = {
 
 /** The shape of `data`, written once for the `.d.ts`: what the entries hold, as the data prints them. */
 const DATA_TYPES = (brands: boolean): readonly string[] => [
-  "export interface Cell { scope?: string; modes?: Record<string, string | boolean>; chain: string[]; value: string }",
+  "export interface Cell { scope?: string; modes?: Record<string, string | boolean>; chain: string[]; value: string; own?: { fn: string; source: string; [key: string]: unknown } }",
   "export interface Step { fn: string; args: unknown[] }",
   "interface ResolvedBase { source: string; cells: Cell[] }",
+  "/** A cell's `own`: how the colour is made there, when not as the entry says. */",
   "export type Resolved =",
-  '  | (ResolvedBase & { fn: "ladder"; label?: number; l?: number; c?: number; h?: number; pin?: true; anchor?: true })',
+  '  | (ResolvedBase & { fn: "ladder"; label?: number; l?: number; c?: number; h?: number; pin?: true; anchor?: true | number })',
   '  | (ResolvedBase & { fn: "ladder"; pin: string })',
   "  | (ResolvedBase & { fn: string; args: unknown[] })",
   '  | (ResolvedBase & { fn: "chain"; steps: Step[] });',
   "export interface Seed { token: string | null; value?: string | number; px?: number; unit?: string | null; live?: true }",
   'export interface Decl { text?: string; refs?: string[]; value?: string; mode?: string; modeValue?: string | boolean; bind?: true; scope?: string }',
-  "/** `off`: the sheet leaves this token out (tokens: used). retheme works it out and never writes it. */",
-  'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; vary?: string[]; scale?: string; cells?: { modes?: Record<string, string>; v?: string }[]; off?: true; brand?: true; decls: Decl[] }',
-  'export interface Scale { curve: string; base: string; ratio?: string; unit: string | null; px?: number; precision?: number; steps: Record<string, number>; at?: Record<string, number | string>; cells?: { modes: Record<string, string>; at: Record<string, number | string> }[] }',
+  "/** `cells`: the text in each combination of modes, where a scale pins a step or a structured value holds worked-out colours ([text, the colour's key in `resolved`, text, …]). `off`: the sheet leaves this token out (tokens: used). retheme works it out and never writes it. */",
+  'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: string; dep: string[]; vary?: string[]; scale?: string; cells?: { modes?: Record<string, string>; v?: string | string[] }[]; off?: true; brand?: true; decls: Decl[] }',
+  'export interface Scale { curve: string; base: string; ratio?: string; unit: string | null; px?: number; precision?: number; steps: Record<string, number>; at?: Record<string, number | string>; cells?: { modes: Record<string, string>; value?: number; curve?: string; ratio?: number; steps?: Record<string, number>; precision?: number; at?: Record<string, number | string> }[] }',
   ...(brands
     ? [
         "/** What a brand changes: an entry replaces the theme's of the same key (null: the brand does not derive that colour); a value that follows from the brand's seeds is not held. */",
-        "export interface BrandData { selector?: string; seeds?: Record<string, Seed>; tokens?: Record<string, Partial<TokenData>>; resolved?: Record<string, { fn: string; source: string; cells: (Omit<Cell, \"value\"> & { value?: string })[] } | null>; ladders?: Record<string, { anchor?: number; row?: \"chromatic\" | \"neutral\" }>; scales?: Record<string, Scale> }",
+        "export interface BrandData { selector?: string; seeds?: Record<string, Seed>; tokens?: Record<string, Partial<TokenData>>; resolved?: Record<string, { fn: string; source: string; cells: (Omit<Cell, \"value\"> & { value?: string })[] } | null>; ladders?: Record<string, { anchor?: number; row?: \"chromatic\" | \"neutral\"; free?: number[] }>; scales?: Record<string, Scale> }",
       ]
     : []),
   "export interface Data {",
@@ -312,7 +424,7 @@ const DATA_TYPES = (brands: boolean): readonly string[] => [
   "  seeds: Record<string, Seed>;",
   "  tokens: Record<string, TokenData>;",
   "  resolved: Record<string, Resolved>;",
-  "  ladders: Record<string, { curve: string; labels: number[]; at: Record<string, unknown>; anchor?: number; row?: \"chromatic\" | \"neutral\" }>;",
+  "  ladders: Record<string, { curve: string; labels: number[]; at: Record<string, unknown>; anchor?: number; row?: \"chromatic\" | \"neutral\"; free?: number[] }>;",
   "  scales: Record<string, Scale>;",
   "}",
 ];
@@ -337,7 +449,7 @@ export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintConte
   };
   const seedType = (k: string): string => {
     const s = seedOf(k);
-    const one = s.unit === undefined && typeof s.value === "string" ? "string" : s.px !== undefined || typeof s.value === "number" ? "number | string" : "string";
+    const one = s.unit === undefined && typeof s.value === "string" ? "string" : s.px !== undefined || typeof s.value === "number" || (typeof s.value === "string" && s.unit !== null) ? "number | string" : "string";
     return hasTable(k) ? `${one} | [${one}, ${one}]` : one;
   };
   const brandData = (made.data.brands ?? {}) as Record<string, { seeds?: Readonly<Record<string, DerivationSeed>> }>;

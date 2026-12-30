@@ -1,0 +1,154 @@
+// The rule of `retheme` (ADR 0003 decision 9): every token it prints has the value a child theme with the same seeds gives, in every mode; with `brand`, the value the theme with the seeds written in the brand gives. Each seed of the worked example, of the starter theme and of
+// the themes in retheme-fixtures.ts is moved once, a seed that varies by a mode of two values also as a pair, and all the seeds of a theme together. There is no list of exceptions.
+import { pathToFileURL } from "node:url";
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
+import { golden } from "@theme-registry/theme-fixtures";
+import { css } from "../src/index.ts";
+import { agree, combos, trees, written } from "./brand-oracle.ts";
+import type { R } from "./brand-oracle.ts";
+import { parseSheets, resolve } from "./cascade.ts";
+import type { El } from "./cascade.ts";
+import { loadModule } from "./load-module.ts";
+import { BRANDS, FIXTURES } from "./retheme-fixtures.ts";
+
+const load = async (url: string): Promise<R> => (await import(/* @vite-ignore */ url)) as R;
+const THEMES: Record<string, () => Promise<R>> = {
+  "the worked example": async () => (await load(pathToFileURL(golden("theme", "theme.ts")).href))["default"] as R,
+  "the starter theme": async () => (await load(new URL("../../refract-starter/src/index.ts", import.meta.url).href))["starter"] as R,
+  ...Object.fromEntries(Object.entries(FIXTURES).map(([name, t]) => [name, async () => ({ format: 2, ...t })])),
+};
+
+/** The files of a build, or its first error. */
+const tryBuild = async (theme: R): Promise<Record<string, string> | string> => {
+  const r = await build(theme as never, { prefix: "df", adapters: ["css"] } as never, { adapters: { css } } as never);
+  const error = r.messages.find((m) => m.level === "error");
+  return error !== undefined ? `${error.code} ${error.path}: ${error.problem}` : (r.outputs["css"] as Record<string, string>);
+};
+/** The first of the raw themes that builds: a mode table nests in the order the theme wrote it. */
+const childFiles = async (themes: readonly R[]): Promise<Record<string, string>> => {
+  let last: unknown;
+  for (const t of themes) {
+    last = await tryBuild(t);
+    if (typeof last !== "string") return last as Record<string, string>;
+  }
+  throw new Error(String(last));
+};
+
+const nest = (path: string, v: unknown): R => path.split(".").reduceRight<unknown>((o, k) => ({ [k]: o }), v) as R;
+const merge = (a: R, b: R): R => {
+  const o = { ...a };
+  for (const [k, v] of Object.entries(b)) o[k] = o[k] !== undefined && typeof o[k] === "object" && typeof v === "object" && !Array.isArray(v) ? merge(o[k] as R, v as R) : v;
+  return o;
+};
+
+interface Move {
+  name: string;
+  seeds: R;
+  /** The child's raw values, in each order its mode tables may nest. */
+  child: R[];
+}
+/** A new value of a seed by its kind: `[one, another]`. */
+function valuesFor(k: string, s: R): [unknown, unknown] {
+  const n = (s["px"] ?? s["value"]) as number | string;
+  if (s["unit"] === undefined) return ["#cc3366", "#ffaacc"];
+  if (k.endsWith(".ratio")) return [Number(n) + 0.07, Number(n) + 0.2];
+  if (typeof n === "number") return n <= 1 ? [+(n * 0.8).toFixed(3) || 0.3, 0.6] : k.includes("fontWeight") ? [n === 600 ? 700 : 600, 500] : [n + 2, n + 5];
+  if (typeof s["unit"] === "string") return [33, "44%"];
+  if (k.startsWith("borders.style")) return ["dashed", "dotted"];
+  return k.includes("easing") ? ["ease-in", "ease-out"] : ["Georgia, serif", "Arial, serif"];
+}
+/** The calls for each seed of a theme (or, with `view`, of a brand), and what a child writes for each: a value replaces a seed in every mode, so a child writes each cell of its table. */
+function movesOf(data: R, view: R = data): Move[] {
+  const out: Move[] = [];
+  const all: Move = { name: "all the seeds together", seeds: {}, child: [{}, {}] };
+  for (const [k, s] of Object.entries(view["seeds"] as R)) {
+    const token = data["tokens"][s["token"]] as R | undefined;
+    const dep = Object.keys(data["modes"]).filter((m) => (token?.["dep"] as string[] | undefined)?.includes(m));
+    const valuesOf = (m: string): (string | boolean)[] => data["modes"][m].values.filter((x: unknown) => x !== data["modes"][m].default);
+    const cells = (list: string[], v: unknown, side: (m: string, x: unknown) => unknown): unknown =>
+      list.length === 0 ? v : { base: v, modes: Object.fromEntries(list.map((m, i) => [m, Object.fromEntries(valuesOf(m).map((x) => [String(x), cells(list.slice(i + 1), side(m, v), side)]))])) };
+    const child = (v: unknown, side: (m: string, x: unknown) => unknown): R[] => [dep, [...dep].reverse()].map((list) => nest(list.length > 0 ? k.replace(/\.base$/, "") : k, cells(list, v, side)));
+    const [a, b] = valuesFor(k, s as R);
+    const one: Move = { name: k, seeds: nest(k, a), child: child(a, (_, x) => x) };
+    out.push(one);
+    all.seeds = merge(all.seeds, one.seeds);
+    all.child = all.child.map((c, i) => merge(c, one.child[i]!));
+    const main = token?.["dep"]?.[0] as string | undefined;
+    if (main !== undefined && valuesOf(main).length === 1) out.push({ name: `${k}, a pair`, seeds: nest(k, [a, b]), child: child(a, (m, x) => (m === main ? b : x)) });
+  }
+  return out.length > 1 && view === data ? [...out, all] : out;
+}
+
+const tokensOf = (files: Record<string, string>): string => files["theme.css"]!.slice(0, files["theme.css"]!.indexOf("\n}\n", files["theme.css"]!.indexOf("@layer refract.tokens {")) + 3);
+/** At most `n` of a list, spread over it. */
+const some = <T,>(list: T[], n: number): T[] => list.filter((_, i) => i % Math.ceil(list.length / n) === 0);
+/** Where the elements that set the modes stand: on the root, below it, split over two, under a section with the other values. */
+function sections(attrs: Record<string, string>, other: Record<string, string>): El[][] {
+  const e = Object.entries(attrs);
+  const half = Math.ceil(e.length / 2);
+  const [a, b] = [Object.fromEntries(e.slice(0, half)), Object.fromEntries(e.slice(half))];
+  return [[{}, attrs], [attrs], [{}, a, b], [{}, b, a], [attrs, {}], [{}, other, attrs], [other, attrs], [{}, attrs, other]].map((chain) => chain.map((x) => ({ attrs: x })));
+}
+/** A live step's lightness is computed from the seed at the precision the sheet prints it: the same colour to 0.01 of a percent. */
+const alike = (a: string | undefined, b: string | undefined): boolean => {
+  const [x, y] = [a, b].map((t) => t?.split(/([\d.]+)(?=%)/) ?? []);
+  return agree(a, b) || (x!.length === 3 && y!.length === 3 && x![0] === y![0] && x![2] === y![2] && Math.abs(+x![1]! - +y![1]!) <= 0.01);
+};
+/** Every token a page shows after the call, against the child's sheet. */
+function wrong(data: R, before: string, patch: string, child: string, chains: (attrs: Record<string, string>, other: Record<string, string>) => El[][], limit: number): string[] {
+  const [after, want] = [parseSheets(before, patch), parseSheets(child)];
+  const list = combos(data["modes"]);
+  const out: string[] = [];
+  for (const c of some(list, limit))
+    for (const chain of chains(c.attrs, list[list.length - 1]!.attrs)) {
+      const [g, w] = [resolve(after, chain, { media: c.media }), resolve(want, chain, { media: c.media })];
+      for (const [p, t] of Object.entries(data["tokens"] as R)) if (!alike(g.get(t.variable), w.get(t.variable))) out.push(`${p} (${c.name}): ${g.get(t.variable)}, a child theme has ${w.get(t.variable)}`);
+    }
+  return out;
+}
+
+/** A brand's own value of a seed that the theme writes once (the token's modes are another setting's, a scale's ratio). */
+const ownSeed = (data: R, brand: string, name: string): boolean => {
+  const k = name.replace(/, a pair$/, "");
+  const own = data["brands"][brand].seeds?.[k] as R | undefined;
+  return own !== undefined && new Set(data["tokens"][own["token"]]?.decls.map((d: R) => d["value"])).size === 1;
+};
+
+describe("retheme gives what a child theme with the same seeds gives, token by token, mode by mode", () => {
+  it.each(Object.keys(THEMES))("%s", { timeout: 60_000 }, async (name) => {
+    const theme = await THEMES[name]!();
+    const files = await childFiles([theme]);
+    const mod = await loadModule(files);
+    const data = mod["data"] as R;
+    let moved = 0;
+    for (const m of movesOf(data)) {
+      const child = await childFiles(m.child.map((raw) => ({ format: 2, extends: theme, ...raw })));
+      expect(wrong(data, tokensOf(files), mod["retheme"](m.seeds).css as string, tokensOf(child), sections, 8).slice(0, 4), m.name).toEqual([]);
+      moved++;
+    }
+    expect(moved).toBeGreaterThan(0);
+  });
+});
+
+describe("in a theme with brands: the brand's call is the theme with the seed in the brand, the page's a child theme's, inside the brands too", () => {
+  it.each(Object.keys(BRANDS))("%s…", { timeout: 60_000 }, async (start) => {
+    const [, fixture] = Object.entries(FIXTURES).find(([n]) => n.startsWith(start))!;
+    const theme: R = { format: 2, ...fixture, brands: BRANDS[start] };
+    const files = await childFiles([theme]);
+    const mod = await loadModule(files);
+    const data = mod["data"] as R;
+    const names = Object.keys(data["brands"]);
+    const chains = (brand: string) => (attrs: Record<string, string>): El[][] => trees(brand, names.filter((b) => b !== brand).slice(0, 1), attrs).map((t) => t.chain);
+    for (const brand of [undefined, names[0]!]) {
+      const view: R = brand === undefined ? data : { ...data, seeds: { ...data["seeds"], ...data["brands"][brand].seeds } };
+      for (const m of movesOf(data, view)) {
+        // a seed the brand writes itself keeps the brand's value on the page's call, in every mode the theme has no value of its own for (the child here writes one for each)
+        if (brand === undefined && names.some((b) => (m.name.startsWith("all ") ? Object.keys(data["seeds"]) : [m.name]).some((k) => ownSeed(data, b, k)))) continue;
+        const child = await childFiles(m.child.map((raw) => (brand === undefined ? { format: 2, extends: theme, ...raw } : { ...theme, brands: { ...theme["brands"], [brand]: written(theme["brands"][brand], raw) } })));
+        const patch = mod["retheme"](m.seeds, brand === undefined ? undefined : { brand }).css as string;
+        expect(wrong(data, tokensOf(files), patch, tokensOf(child), chains(brand ?? names[0]!), 3).slice(0, 4), `${m.name}, ${brand ?? "the page"}`).toEqual([]);
+      }
+    }
+  });
+});
