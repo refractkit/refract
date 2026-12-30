@@ -45,6 +45,14 @@ describe("a brand shows what the child theme shows", () => {
     const at = (attrs: Record<string, string>) => shown(raw, "--df-sizes-s", { brand: "acme", attrs, route: "island" });
     expect([await at({}), await at(compact)]).toEqual(["10px", "38px"]);
   });
+  it("an island says a token made from a changed one where the theme's has another value at a width, though their values without a width are the same", async () => {
+    const colors = { paper: "#ffffff", night: "#111111", sea: { base: "#e0e0e0", at: { md: "#333333" }, modes: { theme: { dark: "#dddddd" } } }, fill: ref("colors.sea"), on: ref("colors.fill", { contrast: [ref("colors.paper"), ref("colors.night")] }) };
+    const raw = { modes: theme, breakpoints, colors, brands: { acme: { colors: { fill: "#eeeeee" } } } };
+    const on = async (brand: string | undefined, width: number) => shown(raw, "--df-color-on", { ...(brand && { brand }), attrs: { "data-df-theme": "light" }, width, route: "island" });
+    const [night, paper] = [await on(undefined, 0), await on(undefined, 768)];
+    expect(night).not.toBe(paper);
+    expect([await on("acme", 0), await on("acme", 768)]).toEqual([night, night]);
+  });
 });
 
 describe("a theme alone", () => {

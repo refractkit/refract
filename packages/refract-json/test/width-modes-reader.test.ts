@@ -6,7 +6,7 @@ import type { Core, ThemeModel } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
 import { dtcgShape, slotValue } from "@refractkit/dtcg"; // eslint-disable-line no-restricted-imports -- the shapes the values are printed in
 import { BRANDS_OF, FORMS_OF } from "@theme-registry/theme-fixtures/width-modes";
-import { randomBrands } from "@theme-registry/theme-fixtures/random-theme";
+import { randomAlike, randomBrands } from "@theme-registry/theme-fixtures/random-theme";
 import { json } from "../src/index.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -54,12 +54,12 @@ describe("theme.json read by the function in the docs", () => {
       expect([bad.length, bad.slice(0, 5)]).toEqual([0, []]);
     }
   });
-  it("random themes with random brands", { timeout: 60_000 }, async () => {
+  it.each([["every form", randomBrands], ["few colours", randomAlike]] as const)("random themes with random brands: %s", { timeout: 60_000 }, async (_, random) => {
     let read = 0;
     for (let seed = 1; seed <= 25; seed++) {
-      const { theme, brands } = randomBrands(seed);
+      const { theme, brands } = random(seed);
       const raw = { ...theme, brands };
-      // the build refuses a random theme now and then (two widths that tie): there is no file to read
+      // the build refuses a random theme now and then, for a reason brand-random.test.ts of the CSS adapter lists: there is no file to read
       const { messages } = await build(raw as never, { prefix: "df", adapters: ["json"] } as never, { adapters: { json } } as never);
       if (messages.some((m) => m.level === "error")) continue;
       read++;

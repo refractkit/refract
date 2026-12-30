@@ -4,10 +4,11 @@ import { BRAND_MODE } from "../model/brand-name.js";
 import { pickOverride } from "../model/pick-override.js";
 import { rangePx } from "../model/range-px.js";
 import type { Context, Computed, ScopeCopy, ScopeInfo, ThemeModel, Token } from "../model/types.js";
-import type { Core, ValueEntry } from "../output/adapter.js";
+import type { Core, ValueEntry, WhenValue } from "../output/adapter.js";
 
 type Mode = string | boolean;
 type Combo = Readonly<Record<string, Mode>>;
+type Said = (t: Token, combo: Combo, px: number) => WhenValue | undefined;
 type At = (path: string, modes?: Combo, width?: number) => Computed | undefined;
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -29,7 +30,7 @@ export const blockValues = (context: Context, m: string): readonly Mode[] => {
  * What an entry prints: the derivation for an expression, the value for a resolved one; a structured value per field (the shadow over a changed colour prints the reference, so the field's resolved value is not what it says).
  * Two entries with the same key print the same text under the same variable names.
  */
-function printedKey(e: ValueEntry | undefined): string {
+function printedKey(e: ValueEntry | WhenValue | undefined): string {
   if (e === undefined) return "";
   const d = e.derivation;
   if (d !== undefined && d.kind === "struct") {
@@ -106,15 +107,32 @@ export function islandScope(core: Core, input: IslandInput): ScopeInfo {
   const changed = island.model.tokens.filter((t) => set.has(t.path)).map((t) => t.path);
   // 3. the copies: each mode a changed token varies by, per value, the tokens whose text there differs from the main sheet's
   const copies: ScopeCopy[] = [];
-  /** Whether the theme's token has a width's value in the mode where the island's has none: the island says its value there, whatever the texts without a width are. */
+  /** What a sheet says at a width for a token under a combination: of its `when` entries that hold, the one with the most modes, then the last; none where a value of a mode beats them. */
+  const [theirs, own] = [parent, island].map(({ model }) => {
+    const entries = new Map(core.values(model).map((e) => [e.path, e.when.filter((w) => w.condition.kind === "at")] as const));
+    return (t: Token, combo: Combo, px: number): WhenValue | undefined => {
+      let most = Object.keys(pickOverride(t, (m) => combo[m]).override?.condition.mode ?? {}).length;
+      let best: WhenValue | undefined;
+      for (const w of entries.get(t.path) ?? []) {
+        const { min = 0, max = Infinity } = w.condition;
+        const named = Object.entries(w.combo ?? {});
+        if (min <= px && px < max && named.length >= most && named.every(([m, v]) => combo[m] === v)) [best, most] = [w, named.length];
+      }
+      return best;
+    };
+  }) as [Said, Said];
+  /**
+   * Whether the main sheet says a width's value for the token in the mode where the island says none (`when`: its own widths and those of what it reads), and another than the island's: the island says its value there, whatever the
+   * texts without a width are.
+   */
   const covered = (t: Token, p: Token, mode: string, value: Mode): boolean =>
-    p.overrides.some((o) => o.condition.at) &&
-    combosOf(island.model.context, modes(t).filter((m) => m !== mode)).some((c) =>
-      edges.some((px) => {
-        const [theirs, own] = [p, t].map((x) => pickOverride(x, (m) => ({ ...c, [mode]: value })[m], { px, range: (r) => rangePx(r, parent.model.context) }).override?.condition.at);
-        return theirs !== undefined && own === undefined;
-      }),
-    );
+    combosOf(island.model.context, modes(p).filter((m) => m !== mode)).some((c) => {
+      const combo: Combo = { ...c, [mode]: value, [BRAND_MODE]: input.resets?.value ?? "default" };
+      return edges.some((px) => {
+        const wide = theirs(p, combo, px);
+        return wide !== undefined && own(t, combo, px) === undefined && printedKey(wide) !== printedKey(core.entryAt(island.model, t.path, combo));
+      });
+    });
   const registry = Object.entries(island.model.context.modes).sort((a, b) => a[1].order - b[1].order).map(([n]) => n);
   for (const mode of registry) {
     if (mode === BRAND_MODE) continue;

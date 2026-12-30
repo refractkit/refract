@@ -1,4 +1,4 @@
-// Random themes, and random brands for them: a brand is a child theme on part of the page, so what it shows is compared with a build of the child theme (brand-random.test.ts and retheme-random.test.ts of the CSS adapter, brand-reader.test.ts of the JSON adapter). The same seed gives the same theme.
+// Random themes, and random brands for them: a brand is a child theme on part of the page, so what it shows is compared with a build of the child theme (brand-random.test.ts and retheme-random.test.ts of the CSS adapter, width-modes-reader.test.ts of the JSON adapter). The same seed gives the same theme.
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- raw themes, read as data
 
 const ref = (path: string, ...modifiers: R[]): R => ({ ref: path, ...(modifiers.length > 0 && { modifiers }) });
@@ -156,4 +156,43 @@ export function randomBrands(seed: number): { theme: R; brands: Record<string, R
     if (writes.length > 0) brands[name] = writes.reduce(merge, {});
   }
   return { theme, brands: Object.keys(brands).length > 0 ? brands : { acme: { layout: { sizes: { s0: 31 } } } }, modes };
+}
+
+/**
+ * A random theme and brands of few colours, so a brand often writes the value the theme has, and a contrast pick made from a changed colour often gives the same one: three breakpoints, two modes and their pairs, a token that reads another.
+ */
+export function randomAlike(seed: number): { theme: R; brands: Record<string, R>; modes: Record<string, (string | boolean)[]> } {
+  const { chance, pick } = randomOf(seed ^ 0x51ed270b);
+  const value = (): unknown => pick(["#e0e0e0", "#333333", "#eeeeee", "#202020"]);
+  const names = ["sm", "md", "lg"];
+  const modes: Record<string, string[]> = { density: ["roomy", "compact"], ...(chance(0.5) && { tone: ["calm", "loud"] }) };
+  const widths = (): R => {
+    if (chance(0.5)) return {};
+    const at = Object.fromEntries(names.filter(() => chance(0.5)).map((b) => [b, value()]));
+    return chance(0.7) ? (Object.keys(at).length > 0 ? { at } : {}) : { when: [{ if: { at: pick([{ max: "sm" }, { max: "md" }, { max: "lg" }, { min: "sm", max: "md" }, { min: "sm", max: "lg" }, { min: "md", max: "lg" }]) }, value: value() }] };
+  };
+  /** `p`: how often an entry has a value without a width. An empty entry is left out. */
+  const entry = (p: number): R => {
+    const e = { ...(chance(p) && { base: value() }), ...widths() };
+    return Object.keys(e).length > 0 ? e : { base: value() };
+  };
+  /** The entries of the modes; where two modes have some, their pair has one too. */
+  const cells = (p: number, use: (m: string) => boolean, pair: boolean): R => {
+    const [one, two] = [use("density"), use("tone")];
+    return { ...(one && { density: { compact: { ...entry(p), ...(pair && two && { modes: { tone: { loud: entry(p) } } }) } } }), ...(two && { tone: { loud: entry(p) } }) };
+  };
+  const form = (): R => {
+    const m = cells(0.8, (n) => n in modes && chance(0.6), true);
+    return { base: value(), ...widths(), ...(Object.keys(m).length > 0 && { modes: m }) };
+  };
+  const [paper, night] = [ref("colors.paper"), ref("colors.night")];
+  const [a, b] = [form(), form()];
+  const theme: R = { format: 2, modes, breakpoints: { sm: 480, md: 768, lg: 1024 }, colors: { paper: "#ffffff", night: "#111111", a, b, x: ref("colors.a"), on: ref("colors.x", { contrast: [paper, night] }), on2: ref("colors.b", { contrast: [night, paper] }), soft: ref("colors.x", { alpha: 0.5 }) } };
+  const over = (t: R): R => {
+    const m = cells(0.6, (n) => (t["modes"] as R | undefined)?.[n] !== undefined && chance(0.5), true);
+    const o = { ...(chance(0.5) && { base: value() }), ...widths(), ...(Object.keys(m).length > 0 && { modes: m }) };
+    return Object.keys(o).length > 0 ? o : { base: value() };
+  };
+  const brand = (): R => ({ colors: { a: over(a), ...(chance(0.5) && { b: over(b) }), ...(chance(0.3) && { x: chance(0.5) ? value() : ref("colors.b") }) } });
+  return { theme, brands: { acme: brand(), ...(chance(0.4) && { zed: brand() }) }, modes };
 }

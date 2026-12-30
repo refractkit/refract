@@ -1,7 +1,7 @@
 // Random brands (theme-fixtures/random-theme.ts), each against a build of the child theme it stands for, `{ extends: theme, ...brand }`: on the page, by both routes, and in the model. For brand-random.test.ts.
 import type { Core, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
-import { randomBrands } from "@theme-registry/theme-fixtures/random-theme";
+import { randomAlike, randomBrands } from "@theme-registry/theme-fixtures/random-theme";
 import { css } from "../src/index.ts";
 import { combos } from "./brand-oracle.ts";
 import type { R } from "./brand-oracle.ts";
@@ -31,8 +31,9 @@ function saidAt(b: Built, path: string, values: R, width: number): R | undefined
 
 export interface Compared { seen: number; wrong: string[]; theme: R }
 /** The routes a seed is read by: `both`, or one of them, turn about. */
-export async function compareBrands(seed: number, both = false): Promise<Compared> {
-  const { theme, brands } = randomBrands(seed);
+export async function compareBrands(seed: number, both = false, random: typeof randomBrands | typeof randomAlike = randomBrands): Promise<Compared> {
+  const { theme, brands } = random(seed);
+  const widths = [0, ...Object.values(theme["breakpoints"] as Record<string, number>)];
   const names = Object.keys(brands);
   const own = await made(theme);
   const sides = new Map<string, Built>([["default", own]]);
@@ -58,7 +59,7 @@ export async function compareBrands(seed: number, both = false): Promise<Compare
         ...(route === "island" ? [] : [[n, [b(names[1 - i] ?? "default"), b(n), el(c.attrs)]], ["default", [b(n), b("default"), el(c.attrs)]], ["default", [el(c.attrs), b(n), b("default")]]] as [string, El[]][]),
       ]);
       const trees: [string, El[]][] = [["default", [el(c.attrs)]], ["default", [el(other), el(c.attrs)]], ...inBrand];
-      for (const width of [0, 768, 1024])
+      for (const width of widths)
         for (const [side, chain] of trees) {
           const env = { media: c.media, width };
           const [have, want] = [resolve(page.sheet, chain, env), resolve(sides.get(side)!.sheet, chain.map(({ attrs: { "data-df-brand": _, ...attrs } }) => ({ attrs })), env)];
@@ -74,7 +75,7 @@ export async function compareBrands(seed: number, both = false): Promise<Compare
     const fulls = Object.entries(info).reduce<R[]>((all, [m, i]) => all.flatMap((q) => (i.kind === "values" ? i.values : [true, false]).map((v) => ({ ...q, [m]: v }))), [{}]);
     for (const [side, plain] of sides)
       for (const values of fulls)
-        for (const width of [0, 768, 1024])
+        for (const width of widths)
           for (const { path } of own.model.tokens) {
             out.seen++;
             const at = { ...values, brand: side };

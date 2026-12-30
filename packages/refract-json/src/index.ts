@@ -17,6 +17,8 @@ const spanOf = (model: ThemeModel, a: { min?: string; max?: string; only?: strin
   return [px(a.min) ?? (only >= 0 ? bps[only]!.px : 0), px(a.max) ?? (only >= 0 && only + 1 < bps.length ? bps[only + 1]!.px : Infinity)];
 };
 const modeKey = (m: object | undefined): string => JSON.stringify(Object.entries(m ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)));
+/** The mode the build makes of the brands of a theme. */
+const BRAND = "brand";
 /** `responsive` in the order the entries apply: wide to narrow (lower min first, then higher max), the last one that holds wins (as CSS's sorted media blocks); a container entry keeps its place. */
 const byWidth = <T extends { condition: { at?: { min?: string; max?: string; only?: string } } }>(model: ThemeModel, list: T[]): T[] => {
   const slots = list.flatMap((x, i) => (x.condition.at === undefined ? [] : [i]));
@@ -38,6 +40,36 @@ const entryFor = (model: ThemeModel, list: readonly Wide[], combo: Combo, px: nu
     if (lo <= px && px < hi && n >= most) [best, most] = [x, n];
   }
   return best;
+};
+/**
+ * `responsive` without the entries a brand can do without: for every combination and width where one is the entry a reader takes (`entryFor`), the entry it would take in its place says the same. `places`: every combination at every width
+ * where something starts or ends, with what is read there when no entry holds.
+ */
+const needed = (model: ThemeModel, list: readonly Wide[], places: readonly { m: Combo; px: number; listed: boolean; base: string }[], held: (x: Wide) => string): Wide[] => {
+  const left = new Set(list);
+  const texts = new Map(list.map((x) => [x, held(x)] as const));
+  const spans = new Map(list.map((x) => [x, spanOf(model, x.condition.at)] as const));
+  // at each place, the entries that hold, the one a reader takes first
+  const taken = new Map<Wide, { rank: Wide[]; base: string }[]>(list.map((x) => [x, []]));
+  for (const { m, px, listed, base } of places) {
+    const rank = list.flatMap((x, i) => {
+      const [lo, hi] = spans.get(x)!;
+      const n = x.condition.at !== undefined && lo <= px && px < hi ? namedIn(x.condition.mode, m) : -1;
+      return n >= (listed ? 1 : 0) ? [{ x, n, i }] : [];
+    }).sort((a, b) => b.n - a.n || b.i - a.i).map(({ x }) => x);
+    for (const x of rank) taken.get(x)!.push({ rank, base });
+  }
+  for (const x of list) {
+    if (x.condition.at === undefined || x.condition.mode?.[BRAND] === undefined) continue;
+    left.delete(x);
+    const same = taken.get(x)!.every(({ rank, base }) => {
+      const now = rank.find((y) => y === x || left.has(y));
+      const next = rank.find((y) => left.has(y));
+      return now !== x || (next === undefined ? base : texts.get(next)) === texts.get(x);
+    });
+    if (!same) left.add(x);
+  }
+  return list.filter((x) => left.has(x));
 };
 const NON_LITERAL = new Set(["ref", "local", "external", "var"]);
 /** An expression as data, literal leaves bare. */
@@ -293,6 +325,7 @@ export const json = defineAdapter({
           else g.in.push(m);
         }
         if (wide !== undefined) {
+          const branded = vary.includes(BRAND);
           const held = (x: Record<string, Json>): string => JSON.stringify([x["value"], x["unknown"], x["var"]]);
           const at = (m: Combo, px?: number): Record<string, Json> => {
             const v = core.valueAt(model, t.path, m, px === undefined ? undefined : { width: px });
@@ -301,10 +334,13 @@ export const json = defineAdapter({
             const name = plainVar(e, tokenOf);
             return { unknown: unknowable(core, e, tokenOf)?.kind ?? "keyword", ...(name !== undefined && { var: name }) };
           };
+          const readAt = (list: readonly Wide[], m: Combo, px: number): string => held(entryFor(model, list, m, px, listed.has(m)) ?? at(m));
           const edges = [...new Set([0, ...wide.flatMap((x) => (x.condition.at === undefined ? [] : spanOf(model, x.condition.at))), ...t.when.flatMap((w) => (w.condition.kind === "at" ? [w.condition.min ?? 0, w.condition.max ?? Infinity] : []))])].filter((x) => x < Infinity).sort((x, y) => x - y);
           // A list can't tell a value written for a mode's default value, or for another that equals the base, from the base itself, and an entry as written has one value for its whole range though the token it refers to may change in it: where the reader's rule gives another value than the token has, each combination says its value at each width instead.
-          if (edges.some((px) => all.some((m) => held(entryFor(model, wide, m, px, listed.has(m)) ?? at(m)) !== held(at(m, px))))) {
-            const said = all.flatMap((m) => {
+          if (edges.some((px) => all.some((m) => readAt(wide, m, px) !== held(at(m, px))))) {
+            // with a brand, only the combinations read wrong say theirs: a brand is one more mode, and most of its combinations are right
+            const wrong = branded ? all.filter((m) => edges.some((px) => readAt(wide, m, px) !== held(at(m, px)))) : all;
+            const said = wrong.flatMap((m) => {
               const own: { lo: number; hi: number; value: Record<string, Json> }[] = [];
               edges.forEach((lo, i) => {
                 const [value, hi, last] = [at(m, lo), edges[i + 1] ?? Infinity, own[own.length - 1]];
@@ -313,11 +349,18 @@ export const json = defineAdapter({
               });
               // the value below the first width is the combination's own, which `value` or `values` has
               return own.flatMap(({ lo, hi, value }): Wide[] => {
-                const from = lo === 0 && held(value) === held(at(m)) ? edges[1]! : lo;
+                // beside the entries as written, a combination says the value it has without a width too: one of them would show there
+                const from = branded ? lo : lo === 0 && held(value) === held(at(m)) ? edges[1]! : lo;
                 return from >= hi ? [] : [{ condition: { ...(vary.length > 0 && { mode: m }), at: { ...(from > 0 && { min: bound(from) }), ...(hi < Infinity && { max: bound(hi) }) } }, ...value }];
               });
             });
-            entry["responsive"] = byWidth(model, [...wide.filter((x) => x.condition.at === undefined), ...said]);
+            entry["responsive"] = byWidth(model, [...wide.filter((x) => branded || x.condition.at === undefined), ...said]);
+          }
+          if (branded) {
+            const places = all.flatMap((m) => edges.map((px) => ({ m, px, listed: listed.has(m), base: held(at(m)) })));
+            const list = needed(model, entry["responsive"] as Wide[], places, held);
+            if (list.length > 0) entry["responsive"] = list;
+            else delete entry["responsive"];
           }
         }
         if (withModes && groups.size > 0) entry["values"] = [...groups.values()].map((g) => ({ ...g.cell, in: g.in }));

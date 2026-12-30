@@ -63,11 +63,13 @@ it("a scale step in a theme with brands has its seed's width inside a mode", asy
   };
   const r = await build(theme as never, { prefix: "df", adapters: [{ use: "json", modes: true }] } as never, { adapters: { json } });
   expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
-  const list = JSON.parse(r.outputs["json"]!["theme.json"] as string).tokens["layout.gutters.sm"].responsive as { condition: { mode?: Record<string, string>; at: { min?: string } }; value: { value: number } }[];
+  const token = JSON.parse(r.outputs["json"]!["theme.json"] as string).tokens["layout.gutters.sm"] as { value: { value: number }; values: { in: Record<string, string>[]; value: { value: number } }[]; responsive: { condition: { mode?: Record<string, string>; at: { min?: string } }; value: { value: number } }[] };
   const at = (modes: Record<string, string>, held: string[]): number => {
-    const keys = (x: (typeof list)[number]): number => Object.keys(x.condition.mode ?? {}).length;
-    const holds = list.filter((x) => held.includes(x.condition.at.min ?? "") && Object.entries(x.condition.mode ?? {}).every(([m, v]) => modes[m] === v));
-    return holds.reduce((a, x) => (keys(x) >= keys(a) ? x : a)).value.value;
+    const keys = (x: (typeof token.responsive)[number]): number => Object.keys(x.condition.mode ?? {}).length;
+    // where no entry holds, or only one that names no mode, the value of `values` stays (docs/adapters/json.md)
+    const cell = token.values.find((v) => v.in.some((c) => Object.entries(c).every(([m, x]) => modes[m] === x)));
+    const holds = token.responsive.filter((x) => cell === undefined || keys(x) > 0).filter((x) => held.includes(x.condition.at.min ?? "") && Object.entries(x.condition.mode ?? {}).every(([m, v]) => modes[m] === v));
+    return (holds.length > 0 ? holds.reduce((a, x) => (keys(x) >= keys(a) ? x : a)) : (cell ?? token)).value.value;
   };
   for (const brand of ["default", "acme"]) {
     expect(at({ density: "compact", brand }, ["md"])).toBe(7);
