@@ -535,7 +535,7 @@ describe("the corpus: every example and golden theme", () => {
     expect(skipped.sort()).toEqual(SKIPPED);
     expect(checked).toBeGreaterThan(sources.length / 2);
   });
-});
+}, 60_000); // the whole corpus is built: 3 s alone, past the default 5 s on a busy machine
 
 // Not a test: run with UPDATE_GOLDEN=1 to write the golden from the printer (then check it by hand against step 159 §1).
 if (process.env["UPDATE_GOLDEN"] === "1")
