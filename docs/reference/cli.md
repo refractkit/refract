@@ -373,13 +373,40 @@ For a TypeScript theme the edits are placed with the `typescript` package (an op
 
 For `utilities`, a family's line has its count and, after a build that scanned your files, how many of them your files use and the CSS bytes printed. A property's line has what its classes start with, their values, the prefixes they stand under and how many are used:
 
+The starter's, for an app that uses some of them:
+
 ```txt
 utilities
   spacing  279 classes, 9 used, 0.5 kB printed
+    m-  xs sm md lg xl 2xl 3xl 4xl auto   also: -m m -m-…
     p-  xs sm md lg xl 2xl 3xl 4xl   also: p   3 used
+    gap-  xs sm md lg xl 2xl 3xl 4xl x y   also: gap
+    mx-  xs sm md lg xl 2xl 3xl 4xl auto   also: -mx mx -mx-…
+    my-  xs sm md lg xl 2xl 3xl 4xl auto   also: -my my -my-…
+    px-  xs sm md lg xl 2xl 3xl 4xl   also: px
+    py-  xs sm md lg xl 2xl 3xl 4xl   also: py   1 used
+    gap-x-  xs sm md lg xl 2xl 3xl 4xl
+    gap-y-  xs sm md lg xl 2xl 3xl 4xl
+    mb-  xs sm md lg xl 2xl 3xl 4xl auto   also: -mb mb -mb-…
+    me-  xs sm md lg xl 2xl 3xl 4xl auto   also: -me me -me-…
+    ml-  xs sm md lg xl 2xl 3xl 4xl auto   also: -ml ml -ml-…
+    mr-  xs sm md lg xl 2xl 3xl 4xl auto   also: -mr mr -mr-…
+    ms-  xs sm md lg xl 2xl 3xl 4xl auto   also: -ms ms -ms-…
+    mt-  xs sm md lg xl 2xl 3xl 4xl auto   also: -mt mt -mt-…   5 used
+    pb-  xs sm md lg xl 2xl 3xl 4xl   also: pb
+    pe-  xs sm md lg xl 2xl 3xl 4xl   also: pe
+    pl-  xs sm md lg xl 2xl 3xl 4xl   also: pl
+    pr-  xs sm md lg xl 2xl 3xl 4xl   also: pr
+    ps-  xs sm md lg xl 2xl 3xl 4xl   also: ps
+    pt-  xs sm md lg xl 2xl 3xl 4xl   also: pt
+  colors  594 classes, 8 used, 0.6 kB printed
+    border-  accent accent-hover accent-on accent-pressed accent-subtle accent-subtle-hover and 60 more   under: hover, focus-visible   1 used
+    bg-  accent accent-hover accent-on accent-pressed accent-subtle accent-subtle-hover accent-subtle-pressed and 59 more   under: hover, focus-visible   3 used
+    text-  accent accent-hover accent-on accent-pressed accent-subtle accent-subtle-hover and 60 more   under: hover, focus-visible   4 used
+  names one by one: refract check --list=utilities <start>, such as p-
 ```
 
-The path is the start of a class without the theme's prefix or the conditions (`p-`, `bg-brand`); each class is then listed with its declaration. `--json` has `utilities: [{ family, classes: [{ name, css, used? }], used?, bytes? }]`, the classes the path picks or all of them.
+A long line is cut: `and 60 more`. The path is the start of a class without the theme's prefix or the conditions (`p-`, `bg-brand`); each class is then listed with its declaration, and `m-` lists `-m-` too. Write a start that begins with a dash as `--list=utilities=-m-`. `--json` has `utilities: [{ family, classes: [{ name, css, used? }], used?, bytes? }]`, the classes the path picks or all of them (`bytes` only without a path).
 
 ```txt
 modes

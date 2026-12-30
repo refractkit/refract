@@ -60,11 +60,13 @@ function follow(fix: string, name: string, theme: R, text: string): { theme: R; 
     cls = written[1]!;
     file = text.split(name).join(cls);
   } else {
-    let rest = fix.replace(/ in the theme [\w-]+$/, "");
-    if (rest.startsWith("list the families in place of utilities: true, then ")) {
-      rest = rest.slice("list the families in place of utilities: true, then ".length);
-      t["utilities"] = { spacing: {}, colors: { states: ["hover", "focusVisible"] } };
-    }
+    const rest = fix.replace(/ in the theme [\w-]+$/, "");
+    const value = (source: string): R => new Function(`return (${source})`)() as R;
+    const whole = /^write utilities: (\{.*\}) in place of utilities: true$/.exec(rest);
+    const family = /^write utilities\.(\w+) as (\{.*\}) in place of true$/.exec(rest);
+    if (whole !== null) t["utilities"] = value(whole[1]!);
+    else if (family !== null) t["utilities"][family[1]!] = value(family[2]!);
+    else
     for (const step of rest.split(/ and (?=add |remove )/)) {
       const add = /^add "([^"]+)" to utilities\.(\w+)\.([\w.]+)$/.exec(step);
       const remove = /^remove (.+) from utilities\.(\w+)\.exclude$/.exec(step);
@@ -121,7 +123,9 @@ describe("each fix, followed", () => {
     await followed("x-hover:md:p-lg", `write "x-md:hover:p-lg"`, themed({ spacing: { at: ["md"], states: ["hover"] } }));
     await followed("x-md:hover:p-lg", `add "hover" to utilities.spacing.states`);
     await followed("x-md:hover:text-ink", `add "md" to utilities.colors.at`);
-    await followed("x-hover:p-lg", `list the families in place of utilities: true, then add "hover" to utilities.spacing.states`, themed(true));
+    await followed("x-hover:p-lg", `write utilities: { spacing: { states: ["hover"] }, colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] } } in place of utilities: true`, themed(true));
+    await followed("x-hover:p-lg", `write utilities.spacing as { states: ["hover"] } in place of true`, themed({ spacing: true, colors: true }));
+    await followed("x-md:hover:bg-ink", `write utilities.colors as { at: ["md"], states: ["hover"] } in place of true`, themed({ colors: true }));
   });
   it("a token that include or exclude leaves out", async () => {
     await followed("x-bg-rare", `remove "rare" from utilities.colors.exclude`);
@@ -130,25 +134,85 @@ describe("each fix, followed", () => {
     await followed("x-bg-rare", `add "colors.rare" to utilities.colors.include.tokens`, themed({ colors: { include: { tokens: ["ink"] } } }));
     await followed("x-text-ink", `add "text" to utilities.colors.include.properties`, themed({ colors: { include: { properties: ["bg"] } } }));
   });
-  it("a name built from parts: written whole, or kept", async () => {
-    for (const text of ['const c = "x-p-" + size;', "const c = `x-p-${size}`;", "const c = cx(`x-p-${size}`);"]) expect(await fixes(text), text).toEqual(["x-p- = a name built from parts is not found: write the names whole, or list them in utilities.keep"]);
-    expect(await fixes(`const sizes = ["x-p-sm", "x-p-md"]; const c = \`x-p-\${size}\``)).toEqual([]);
-    expect(await reported({ "src/A.tsx": `const c = "x-p-" + size;`, "src/B.tsx": `"x-p-md"` })).toEqual([]);
-    expect(await reported({ "src/A.tsx": `const c = "x-p-" + size;` }, { theme: themed({ ...THEME.utilities, keep: ["p-lg"] }) })).toEqual([]);
-    expect(await fixes(`const c = "x-bg-" + tone;`, { theme: themed({ ...THEME.utilities, keep: ["p-lg"] }) })).toHaveLength(1);
+  it("the object a fix writes for utilities: true makes the classes true does", async () => {
+    const classes = async (utilities: unknown) => {
+      const { dir } = await run({}, { theme: themed(utilities) });
+      return [...new Set(readFileSync(join(dir, "refract", "theme.css"), "utf8").match(/\.x-(?:\\.|[\w-])+/g))].sort();
+    };
+    expect(await classes({ spacing: {}, colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] } })).toEqual(await classes(true));
+  });
+  it("a name built from parts: written whole, kept, or defined", async () => {
+    const fix = `x-p- = a name built from parts is not found: write the names whole, or list them in utilities.keep without the theme prefix, as "p-sm"`;
+    for (const text of ['<p className={"x-p-" + size} />', "<p className={`x-p-${size}`} />", "cx(`x-p-${size}`)"]) expect(await fixes(text), text).toEqual([fix]);
+    expect(await fixes(`const sizes = ["x-p-sm", "x-p-md"]; cn(\`x-p-\${size}\`)`)).toEqual([]);
+    expect(await reported({ "src/A.tsx": `cn("x-p-" + size)`, "src/B.tsx": `"x-p-md"` })).toEqual([]);
+    expect(await reported({ "src/A.tsx": `cn("x-p-" + size)`, "src/a.css": `.x-p-own { margin: 0 }` })).toEqual([]);
+    expect(await reported({ "src/A.tsx": `cn("x-p-" + size)` }, { theme: themed({ ...THEME.utilities, keep: ["p-lg"] }) })).toEqual([]);
+    expect(await fixes(`cn("x-bg-" + tone)`, { theme: themed({ ...THEME.utilities, keep: ["p-lg"] }) })).toHaveLength(1);
+    // the name the fix gives is one `keep` takes
+    const kept = await run({ "src/A.tsx": `cn("x-p-" + size)` }, { theme: themed({ ...THEME.utilities, keep: ["p-sm"] }) });
+    expect(kept.r.messages.filter((m) => m.level !== "note")).toEqual([]);
+  });
+  it("a typo of more than one class names up to three; a capital letter names its lower-case class", async () => {
+    expect(await fixes(`<p className="x-p-smd x-p-ms x-P-sm x-bg-Ink" />`)).toEqual([`x-P-sm = write "x-p-sm"`, `x-bg-Ink = write "x-bg-ink"`, `x-p-ms = write "x-p-sm" or "x-p-md"`, `x-p-smd = write "x-p-sm" or "x-p-md"`].sort((a, b) => (a.split(" ")[0]! < b.split(" ")[0]! ? -1 : 1)));
+    for (const name of ["x-p-sm", "x-p-md"]) await run({ "src/A.tsx": `<p className="${name}" />` }).then(({ got }) => expect(got).toEqual([]));
   });
 });
 
 describe("what is not reported", () => {
+  it("only what stands where a class does", async () => {
+    const reportedFix = [`x-p-smm = write "x-p-sm"`];
+    const places = [
+      `<p className="x-p-smm" />`,
+      `<p class='x-p-smm'>a</p>`,
+      `<p className={on ? "x-p-smm" : ""} />`,
+      `<p className={\`a \${on ? "x-p-smm" : ""}\`} />`,
+      `<div :class="['x-p-smm', { 'y': on }]">`,
+      `<p class:list={["x-p-smm", { y: on }]}>it's</p>`,
+      `<p [class]="'x-p-smm'" />`,
+      `<p>Don't</p><p className="x-p-smm" title='a'>`,
+      `h("p", { class: "x-p-smm" })`,
+      `el.className = "x-p-smm";`,
+      `clsx("x-p-smm")`,
+      `cn(a(), "x-p-smm")`,
+      `cx({ "x-p-smm": on })`,
+      `classnames(["x-p-smm"])`,
+      `classNames("x-p-smm")`,
+      `twMerge(a, "x-p-smm")`,
+      `twJoin("x-p-smm")`,
+      `cva("y", { variants: { size: { lg: "x-p-smm" } } })`,
+      `tv({ base: "x-p-smm" })`,
+      `el.classList.add("x-p-smm")`,
+      `el.classList.remove("x-p-smm")`,
+      `el.classList.toggle("x-p-smm")`,
+      `el.classList.replace("y", "x-p-smm")`,
+      `el.classList.contains("x-p-smm")`,
+      `el.innerHTML = '<p class="x-p-smm">';`,
+      `.y { @apply x-p-smm; }`,
+    ];
+    for (const text of places) expect(await fixes(text), text).toEqual(reportedFix);
+    const elsewhere = [
+      `const a = "x-p-smm";`,
+      `const c = \`x-p-\${size}\`; const d = "x-p-" + size;`,
+      `<p>Write x-p-smm here, it's "x-p-smm"</p>`,
+      `<p>Don't write x-p-smm here, it's wrong</p>`,
+      `<code>x-p-smm</code>`,
+      `document.querySelector("x-p-smm"); el.closest('.x-p-smm'); el.matches("[class='x-p-smm']")`,
+      `throw new Error("x-p-smm"); t("x-p-smm"); localStorage.getItem("x-p-smm")`,
+      `<p id="x-p-smm" data-testid="x-p-smm" aria-label="x-p-smm" />`,
+      `cn(a); const b = "x-p-smm";`,
+      `it("x-p-smm", () => expect(el).toHaveClass("x-p-smm"));`,
+      `export default { argTypes: { pad: { options: ["x-p-smm"] } } }`,
+    ];
+    for (const text of elsewhere) expect(await fixes(text), text).toEqual([]);
+  });
   it("a name that is not clearly a utility of the theme with a fix that works", async () => {
     const quiet = [
       `<p className="x-p-sm x-md:p-lg x-hover:text-brand x-button x-panel x-page x-flexx x-text-editor x-bg-image x-text--large x-p-header x-text-icon x-p--x x-text-field x-w-sm x-p-auto x-gap-px x-p-none x-text--lg x--p-sm x-text__lg" />`,
       // two of one kind can't stack, a range has no way to be listed, a mode value is written one way
       `<p className="x-md:lg:p-sm x-roomy:compact:p-sm x-max-md:p-sm x-only-md:p-sm x-theme=dark:bg-ink x-md-to-lg:p-sm x-aria-pressed:p-sm x-first-child:p-sm" />`,
-      `<p id="x-p-smm" data-testid="x-p-xxl" aria-labelledby="x-bg-bran" key={\`x-p-\${i}\`} />; import x from "x-bg-bran"; document.getElementById("x-p-" + n)`,
-      `// x-p-smm\n/* x-bg-bran */\n<!-- x-p-smm -->\nconst a = "--x-p-smm var(--x-p-smm) @acme/x-p-smm x_p-md";`,
-      `const queue = "x-text-job"; const s = "x-p-sm:hover"; const t = "x-p-xxl";`,
-      `<p>Write x-p-smm here</p>`,
+      `// <p className="x-p-smm" />\n/* cn("x-bg-bran") */\n<!-- class="x-p-smm" -->\nconst a = cn("--x-p-smm var(--x-p-smm) @acme/x-p-smm x_p-md");`,
+      `cn("x-p-sm:hover")`,
       `<p className="x-p-own x-p-smm" />; const css = \`.x-p-own { margin: 0 } .x-p-smm {}\``,
     ];
     for (const text of quiet) expect(await fixes(text), text).toEqual([]);
@@ -164,6 +228,7 @@ describe("what is not reported", () => {
     const none = "no token or keyword has that name: write a class of the theme (refract check --list=utilities lists them)";
     expect(await fixes(`<p className="x-p-xxl x-p-2xl x-p-none x-p-4 x-p-1.5" />`)).toEqual(["x-p-xxl", "x-p-2xl", "x-p-4", "x-p-1.5"].sort().map((n) => `${n} = ${none}`));
     expect(await fixes(`const a = "x-p-xxl x-p-4 x-p-m";`)).toEqual([]);
+    expect(await fixes(`cn("x-p-xxl")`)).toHaveLength(1);
   });
   it("several themes: the classes of all of them", async () => {
     const other = { ...THEME, components: { tag: { css: { color: { ref: "colors.ink" } } } }, layout: { spacing: { huge: 64 } } };
@@ -187,7 +252,7 @@ describe("the message", () => {
   });
   it("is found beside long class lists, in a template over lines, after comment marks inside strings, and beside components with short names", async () => {
     const long = Array.from({ length: 80 }, () => "x-p-sm x-bg-ink").join(" ");
-    for (const text of [`<p className="${long} x-p-smm" />`, `<p className={cx(a, "${long}", "x-p-smm")} />`, "const c = `\n  x-p-sm\n  x-p-smm\n`;", `<p className="\n x-p-smm\n" />`, `const u = "http://x/*y"; const c = "x-p-smm"; const d = "*/";`, `const u = "//"; const c = 'x-p-smm';`, `el.innerHTML = '<p class="x-p-smm">';`, `<div :class="{ 'x-p-smm': on }" />`])
+    for (const text of [`<p className="${long} x-p-smm" />`, `<p className={cx(a, "${long}", "x-p-smm")} />`, "cn(`\n  x-p-sm\n  x-p-smm\n`)", `<p className="\n x-p-smm\n" />`, `const u = "http://x/*y"; cn("x-p-smm"); const d = "*/";`, `const u = "//"; cn('x-p-smm')`, `<p>see (below</p>)\n<p className={"x-p-smm"} />`])
       expect(await fixes(text), text).toEqual([`x-p-smm = write "x-p-sm"`]);
     const short = themed(THEME.utilities, { components: { p: { css: { color: { ref: "colors.ink" } } }, bg: { parts: { root: { css: { color: { ref: "colors.ink" } } }, label: { css: { color: { ref: "colors.ink" } } } } } } });
     expect(await fixes(`<p className="x-p x-bg x-bg-label x-p-smm x-bg-bran" />`, { theme: short })).toEqual([`x-bg-bran = write "x-bg-brand"`, `x-p-smm = write "x-p-sm"`].sort());
@@ -208,7 +273,13 @@ describe("with no prefix", () => {
     const o = { prefix: "", theme };
     expect(await fixes(`<p className="p-sm bg-bran" />`, o)).toEqual([`bg-bran = write "bg-brand"`]);
     expect(await fixes(`<p className="p-sm p-smm bg-inx p-4 p-xxl gap-8 bg-red-500" />; const a = "bg-bran";`, o)).toEqual([]);
+    expect(await fixes(`<p className="p-sm bg-Brand" />`, o)).toEqual([`bg-Brand = write "bg-brand"`]);
     expect(await fixes(`<p className="bg-bran" />`, o)).toEqual([]);
+  });
+  it("a class the files define is the app's, in a stylesheet with no class list too", async () => {
+    const use = { "src/A.tsx": `<p className="p-sm bg-bran" />` };
+    for (const sheet of [`.bg-bran { color: blue }`, `.bg { &-bran { color: blue } }`]) expect(await reported({ ...use, "src/a.scss": sheet }, { prefix: "", theme }), sheet).toEqual([]);
+    expect(await reported(use, { prefix: "", theme })).toHaveLength(1);
   });
   // the names another utility framework writes (its v4 class list over its default theme), beside the starter theme
   const names = readFileSync(join(PKG, "test", "fixtures", "other-utility-classes.txt"), "utf8").trim().split("\n");
@@ -233,7 +304,8 @@ describe("with no prefix", () => {
     const numbers = got.filter((x) => x.endsWith(none)).map((x) => x.slice(0, -none.length));
     expect(numbers.filter((n) => !/-(?:\d+(?:\.\d+)?|\d*x*[sl]|md)$/.test(n))).toEqual([]);
     expect(numbers).toContain("tw-gap-4");
-    expect(got.filter((x) => !x.endsWith(none))).toEqual(["bg-black", "text-white"].map((c) => `tw-dark:${c} = list the families in place of utilities: true, then add "dark" to utilities.colors.modes`));
+    const dark = `write utilities: { spacing: {}, colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"], modes: ["dark"] } } in place of utilities: true`;
+    expect(got.filter((x) => !x.endsWith(none))).toEqual(["bg-black", "text-white"].map((c) => `tw-dark:${c} = ${dark}`));
   });
 });
 
@@ -251,7 +323,46 @@ describe("check --list=utilities", () => {
     expect(some).toContain("\n    x-md:p-md  padding: var(--x-spacing-md)\n");
     expect(some).not.toContain("x-bg-ink");
     expect(cli(dir, "--list=utilities", "nothing-")).toContain("no class starts with nothing-");
+    // a filter that starts with a dash is written with the section; the negatives stand with their property
+    for (const out of [cli(dir, "--list=utilities=-m-"), cli(dir, "--list=utilities", "m-")]) expect(out).toContain("\n    x--m-sm  margin: calc(");
+    expect(cli(dir, "--list=utilities=-m-")).not.toContain("\n    x-m-sm  ");
+    const names = [...some.matchAll(/^ {4}(x-p-\w+) /gm)].map((x) => x[1]);
+    expect(names).toEqual(["x-p-sm", "x-p-md", "x-p-lg", "x-p-xl"]);
+    expect(some).not.toMatch(/spacing {2}.*kB/);
     const list = (JSON.parse(cli(dir, "--list=utilities", "p-", "--json")) as R).result.list.themes[0].utilities;
     expect(list[0].classes).toContainEqual({ name: "x-p-sm", css: "padding: var(--x-spacing-sm)", used: true });
+  });
+});
+
+describe("check --list=utilities, more", () => {
+  const cli = (dir: string, ...args: string[]): string => execFileSync("node", [join(PKG, "dist", "cli", "bin.cjs"), "check", ...args], { cwd: dir, encoding: "utf8" });
+  it("lists and counts a stack a file writes", () => {
+    const theme = themed({ spacing: { at: ["md"], states: ["hover"] } });
+    const dir = project({ "src/A.tsx": `<p className="x-md:hover:p-sm x-p-sm" />` }, { theme });
+    const text = cli(dir, "--list=utilities", "p-sm");
+    expect(text).toContain("\n    x-md:hover:p-sm  padding: var(--x-spacing-sm)  used\n");
+    expect(text).toMatch(/spacing {2}\d+ classes, 2 used/);
+  });
+  it("cuts a long line and says how many are left out", () => {
+    const colors = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`tone${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`, "#123456"]));
+    const text = cli(project({}, { theme: themed({ colors: true }, { colors: { ...colors, ink: "#000" } }) }), "--list=utilities");
+    const line = text.split("\n").find((l) => l.startsWith("    bg-"))!;
+    expect(line).toMatch(/ and \d+ more/);
+    expect(line.length).toBeLessThanOrEqual(170);
+  });
+});
+
+describe("cost", () => {
+  it("reads a file as often for ten names as for one", async () => {
+    const reads = async (names: string): Promise<number> => {
+      const dir = project({ "src/A.tsx": `<p className="${names}" />` });
+      const counter = join(dir, "count.cjs");
+      writeFileSync(counter, `const fs = require("node:fs"); const read = fs.readFileSync; let n = 0; fs.readFileSync = function (f, ...a) { if (String(f).endsWith("A.tsx")) n++; return read.call(this, f, ...a); }; require("node:module").syncBuiltinESMExports(); process.on("exit", () => fs.writeFileSync(${JSON.stringify(join(dir, "reads"))}, String(n)));`);
+      execFileSync("node", ["--require", counter, join(PKG, "dist", "cli", "bin.cjs"), "build"], { cwd: dir, stdio: "ignore" });
+      return Number(readFileSync(join(dir, "reads"), "utf8"));
+    };
+    const one = await reads("x-p-smm");
+    expect(one).toBeGreaterThan(0);
+    expect(await reads(Array.from({ length: 10 }, (_, i) => `x-p-${i + 1}`).join(" "))).toBe(one);
   });
 });

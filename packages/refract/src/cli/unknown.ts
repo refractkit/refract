@@ -6,7 +6,7 @@ import type { UtilityFacts } from "../build.js";
 const LISTED = 10;
 export interface UnknownInput {
   themes: readonly { name: string; facts: UtilityFacts }[];
-  written: { uses: readonly { name: string; file: string }[]; defined: ReadonlySet<string>; roots: ReadonlySet<string>; places: (file: string, name: string) => readonly Place[] };
+  written: { uses: readonly { name: string; file: string }[]; defined: ReadonlySet<string>; roots: ReadonlySet<string>; places: (file: string) => ReadonlyMap<string, readonly Place[]> };
   /** The classes of the themes that are no utility (components and their parts, as the manifests name them) and the classes in the themes' own files. */
   own: ReadonlySet<string>;
 }
@@ -23,20 +23,38 @@ export function unknownFiles({ themes, written, own }: UnknownInput): UnknownFil
   const { lead } = themes[0]!.facts;
   if (lead === "" && !themes.some((t) => t.facts.used)) return [];
   const made = new Set(themes.flatMap((t) => [...t.facts.made]));
-  const check = judge(themes, new Set(written.uses.map((u) => u.name)));
-  const files = new Map<string, UnknownFile["names"]>();
+  const check = judge(themes, new Set(written.uses.map((u) => u.name)), written.defined);
+  const roots = [...written.roots];
+  /** What to say of a name, worked out once. */
+  const said = new Map<string, string | null>();
+  const say = (name: string, built: boolean): string | undefined => {
+    const key = built ? `${name} +` : name;
+    let fix = said.get(key);
+    if (fix === undefined) said.set(key, (fix = check(name.slice(lead.length), built) ?? null));
+    return fix ?? undefined;
+  };
+  /** The names of each file that something could be said of. */
+  const suspects = new Map<string, string[]>();
   for (const { name, file } of written.uses) {
-    if (!name.startsWith(lead) || made.has(name) || own.has(name) || written.defined.has(name) || [...written.roots].some((r) => name.startsWith(r))) continue;
-    const value = name.slice(lead.length);
-    // judged first as if in a class position, the widest reading: the file is read again only for a name that could be reported
-    if (check(value, { line: 0, inClass: true }) === undefined && check(value, { line: 0, built: true }) === undefined) continue;
-    for (const place of written.places(file, name)) {
-      const fix = check(value, place);
-      if (fix === undefined) continue;
-      let names = files.get(file);
-      if (names === undefined) files.set(file, (names = []));
-      names.push({ name, line: place.line, fix });
-      break;
+    if (!name.startsWith(lead) || made.has(name) || own.has(name) || written.defined.has(name) || roots.some((r) => name.startsWith(r))) continue;
+    if (say(name, false) === undefined && say(name, true) === undefined) continue;
+    let list = suspects.get(file);
+    if (list === undefined) suspects.set(file, (list = []));
+    list.push(name);
+  }
+  const files = new Map<string, UnknownFile["names"]>();
+  for (const [file, list] of suspects) {
+    // the file is read once more, whatever the number of its names
+    const places = written.places(file);
+    for (const name of list) {
+      for (const place of places.get(name) ?? []) {
+        const fix = say(name, place.built === true);
+        if (fix === undefined) continue;
+        let names = files.get(file);
+        if (names === undefined) files.set(file, (names = []));
+        names.push({ name, line: place.line, fix });
+        break;
+      }
     }
   }
   return [...files].map(([file, names]) => {
@@ -48,12 +66,9 @@ export function unknownFiles({ themes, written, own }: UnknownInput): UnknownFil
   });
 }
 
-/** A place a file writes a name where a class could be written. */
+/** Where a file writes a name as a class: its line, and whether it is the start of a name built from parts (`"x-p-" + size`). */
 export interface Place {
   line: number;
-  /** In a `class`, a class-list call or `@apply`; else only in a string of code. */
-  inClass?: boolean;
-  /** The start of a name built from parts (`"x-p-" + size`). */
   built?: boolean;
 }
 
@@ -68,29 +83,33 @@ export const nameIn = (lead: string): RegExp => {
 };
 export const trimName = (s: string): string => s.replace(/[.:]+$/, "");
 
-// ---- where a file writes a name
+// ---- where a file writes a class
 
 /**
- * A comment, or a string: the comments' markers inside a string open none. A quoted string ends on its line, but an attribute's value and a template literal go over several.
+ * A comment, or a string: the comments' markers inside a string open none. A quoted string ends on its line, but an attribute's value and a template literal go over several. A `'` after a letter is an
+ * apostrophe of a text, not the start of a string.
  */
-const TOKEN = /\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(?<![:\\])\/\/[^\n]*|(?<==\s{0,8})(?:"[^"]*"|'[^']*')|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`|@apply\s[^;{}\n]*/g;
-/** The code before a string that makes it a class list. */
-const CLASS_BEFORE = /(?:\bclass(?:Name)?\s*[=:]\s*|\bclass(?:Name)?\s*=\s*\{[^{}]*|\b(?:clsx|cn|cx|classnames|classNames|twMerge)\([^()]*|\bclassList\.(?:add|toggle|replace)\([^()]*)$/;
-/** The same inside a string that holds markup. */
-const CLASS_INSIDE = /\bclass(?:Name)?=\\?["'][^"'<>]*$/;
-/** An attribute, a property or an import whose value is no class, whatever it looks like. */
-const OTHER_BEFORE = /(?:(?:\b(?:id|name|key|href|src|for|htmlFor|type|role|title|alt|slot|is|testId|testid)|(?<![\w-])(?:data|aria)-[\w-]+)\s*[=:]\s*\{?\s*|\b(?:from|import)\s*\(?\s*|\b(?:require|getElementById|getByTestId|createElement|define)\(\s*)$/;
-/** How much of the code before a string is read: the strings in it are emptied first, so their length does not count. */
-const BACK = 2000;
+const TOKEN = /\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(?<![:\\])\/\/[^\n]*|(?<==\s{0,8})(?:"[^"]*"|'[^']*')|"(?:\\.|[^"\\\n])*"|(?<![\p{L}\p{N}])'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`|@apply\s[^;{}\n]*/gu;
+/** The code before a value that makes it a class: a `class` or `className` attribute or property (`:class`, `class:list`, `[class]`, `[ngClass]` too). */
+const ATTRIBUTE = /(?:(?<![\w$-])class(?:Name)?(?::list)?|\[(?:class|ngClass)\])\s*(?:\+?=|:)\s*$/;
+/** The code before a `(` that makes its arguments classes. */
+const CALL = /(?:(?<![\w$.])(?:clsx|cn|cx|classnames|classNames|twMerge|twJoin|cva|tv)|\bclassList\.(?:add|remove|toggle|replace|contains))\s*$/;
+/** A `class` attribute of a tag written inside a string. */
+const MARKUP = /<[a-zA-Z][^<>]*?(?<![\w-])class(?:Name)?=\\?["']([^"'<>\\]*)/g;
+/** How much of the code before a string or a bracket is read. */
+const BACK = 80;
 
 /**
- * Where a file writes `name` as a class could be written: in a string of code, or after `@apply`. In a stylesheet only `@apply` counts. An attribute that takes no class (`id`, `data-…`) and an import are none.
+ * The names a file writes as classes, each with its first place (and the first as the start of a built name): in a `class` or `className` attribute or its expression, in a class-list call (nested
+ * calls and objects too) and after `@apply`. A string anywhere else, and the text of a page, are none. One pass over the file, with the brackets counted; no parser.
  */
-export function placesOf(file: string, text: string, lead: string, name: string): Place[] {
-  const out: Place[] = [];
+export function classPlaces(file: string, text: string, lead: string): Map<string, Place[]> {
+  const out = new Map<string, Place[]>();
   const sheet = SHEET.test(file);
   const names = nameIn(lead);
-  /** The code so far, with the strings emptied and the comments gone. */
+  /** For each open bracket, whether what stands in it is a class. */
+  const open: { bracket: string; classes: boolean }[] = [];
+  /** The end of the code so far, with the strings emptied and the comments gone. */
   let before = "";
   let from = 0;
   let line = 1;
@@ -99,26 +118,44 @@ export function placesOf(file: string, text: string, lead: string, name: string)
     for (; counted < i; counted++) if (text.charCodeAt(counted) === 10) line++;
     return line;
   };
+  const code = (to: number): void => {
+    const piece = before + text.slice(from, to);
+    for (let i = before.length; i < piece.length; i++) {
+      const c = piece[i]!;
+      if (c === "(" || c === "{" || c === "[") {
+        const context = piece.slice(Math.max(0, i - BACK), i);
+        open.push({ bracket: c, classes: open[open.length - 1]?.classes === true || ATTRIBUTE.test(context) || (c === "(" && CALL.test(context)) });
+      } else if (c === ")" || c === "}" || c === "]") {
+        const bracket = c === ")" ? "(" : c === "}" ? "{" : "[";
+        let n = open.length - 1;
+        while (n >= 0 && open[n]!.bracket !== bracket) n--;
+        if (n >= 0) open.length = n;
+      }
+    }
+    before = piece.slice(-BACK);
+  };
+  const find = (body: string, start: number, after: number): void => {
+    for (const x of body.matchAll(names)) {
+      const name = trimName(x[0]);
+      const end = x.index + x[0].length;
+      // built from parts: `"x-p-" + size`, `x-p-${size}`
+      const built = x[0].endsWith("-") && (body.startsWith("${", end) || (end === body.length && /^\s*\+/.test(text.slice(after, after + 8))));
+      let places = out.get(name);
+      if (places === undefined) out.set(name, (places = []));
+      if (!places.some((p) => (p.built === true) === built)) places.push({ line: lineAt(start + x.index), ...(built && { built }) });
+    }
+  };
   for (const m of text.matchAll(TOKEN)) {
-    before = (before + text.slice(from, m.index)).slice(-BACK);
-    from = m.index + m[0].length;
+    const at = m.index;
     const apply = m[0].startsWith("@apply");
     const quote = m[0][0]!;
+    code(at);
+    from = at + m[0].length;
     if (!apply && quote !== '"' && quote !== "'" && quote !== "`") continue;
-    const body = apply ? m[0].slice(6) : m[0].slice(1, -1);
-    const start = m.index + (apply ? 6 : 1);
-    const inClass = apply || CLASS_BEFORE.test(before);
-    const other = !apply && OTHER_BEFORE.test(before);
-    before += apply ? "@apply" : `${quote}${quote}`;
-    if ((sheet && !apply) || other) continue;
-    for (const x of body.matchAll(names)) {
-      if (trimName(x[0]) !== name) continue;
-      const rest = body.slice(x.index + x[0].length);
-      // built from parts: `"x-p-" + size`, `x-p-${size}`
-      const built = x[0].endsWith("-") && (rest.startsWith("${") || (rest === "" && /^\s*\+/.test(text.slice(from, from + 8))));
-      const here = inClass || CLASS_INSIDE.test(body.slice(0, x.index));
-      out.push({ line: lineAt(start + x.index), ...(here && { inClass: true }), ...(built && { built }) });
-    }
+    const classes = apply || (!sheet && (open[open.length - 1]?.classes === true || ATTRIBUTE.test(before)));
+    before = (before + (apply ? "@apply" : `${quote}${quote}`)).slice(-BACK);
+    if (classes) find(apply ? m[0].slice(6) : m[0].slice(1, -1), at + (apply ? 6 : 1), from);
+    else if (!sheet && m[0].includes("class")) for (const tag of m[0].matchAll(MARKUP)) find(tag[1]!, at + tag.index + tag[0].length - tag[1]!.length, from);
   }
   return out;
 }
@@ -172,8 +209,30 @@ export const headOf = (e: Entry): string | undefined => {
 };
 const covers = (entry: string, path: string): boolean => `.${path}.`.includes(`.${entry}.`);
 
-/** The names one file writes, and the judgment of a name (bare, without the theme prefix) at a place: what to do about it, or nothing. */
-export function judge(themes: readonly { name: string; facts: UtilityFacts }[], written: ReadonlySet<string>): (name: string, place: Place) => string | undefined {
+/** A scale's steps from small to large (`xs sm md lg xl 2xl`), the rest by name after them. */
+const stepRank = (v: string): number => {
+  const i = ["3xs", "2xs", "xxs", "xs", "sm", "md", "lg", "xl", "xxl"].indexOf(v);
+  const n = /^(\d+)xl$/.exec(v);
+  return i >= 0 ? i : n === null ? 100 : 10 + Number(n[1]);
+};
+export const byStep = (a: string, b: string): number => stepRank(a) - stepRank(b) || a.localeCompare(b, "en", { numeric: true });
+/** By the last part of each, the step of a scale: `p-sm` before `p-md`. */
+const bySize = (a: string, b: string): number => byStep(a.slice(a.lastIndexOf("-") + 1), b.slice(b.lastIndexOf("-") + 1));
+
+/** The starter set as `utilities: true` stands for it, written out (ADR 0007 decision 8). */
+const STARTER: Record<string, Record<string, unknown>> = { spacing: {}, colors: { include: { properties: ["bg", "text", "border"] }, states: ["hover", "focusVisible"] } };
+/** A value as a theme file writes it. */
+const source = (v: unknown): string => {
+  if (Array.isArray(v)) return `[${v.map(source).join(", ")}]`;
+  if (typeof v !== "object" || v === null) return JSON.stringify(v);
+  const entries = Object.entries(v).map(([k, x]) => `${k}: ${source(x)}`);
+  return entries.length === 0 ? "{}" : `{ ${entries.join(", ")} }`;
+};
+/** `"a"`, `"a" or "b"`, `"a", "b" or "c"`. */
+const either = (words: readonly string[]): string => (words.length === 1 ? words[0]! : `${words.slice(0, -1).join(", ")} or ${words[words.length - 1]!}`);
+
+/** The judgment of a name (bare, without the theme prefix) that a file writes as a class: what to do about it, or nothing. */
+export function judge(themes: readonly { name: string; facts: UtilityFacts }[], written: ReadonlySet<string>, defined: ReadonlySet<string>): (name: string, built: boolean) => string | undefined {
   const lead = themes[0]!.facts.lead;
   const bare = new Set(themes.flatMap((t) => [...t.facts.made].map((x) => x.slice(lead.length))));
   const kept = themes.flatMap((t) => [...(t.facts.keep?.names ?? [])]);
@@ -215,7 +274,12 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     return word === "rtl" || word === "ltr" ? "dir" : undefined;
   };
   const where = (i: number): string => (themes.length > 1 ? ` in the theme ${themes[i]!.name}` : "");
-  const write = (x: string): string => `write ${q(lead + x)}`;
+  /** The classes a typo may be of, up to three. */
+  const write = (...x: string[]): string => `write ${either(x.slice(0, 3).map((n) => q(lead + n)))}`;
+  const classes = [...bare].map((x) => {
+    const i = x.lastIndexOf(":");
+    return { x, pre: x.slice(0, i + 1), v: x.slice(i + 1) };
+  });
   const stackOf = (name: string): string | undefined => {
     for (const t of themes) {
       const s = t.facts.read(name);
@@ -252,33 +316,42 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
   /** `x` is a typo of a class `v`: not of one that is a property's bare short (`gap-x`), nor of another property's. */
   // nor the writing of a BEM modifier (`text--lg`); a negative is a typo only under a head a negative has
   const typo = (x: string, v: string): boolean => !heads.has(`${v}-`) && !/.(?:--|__)/.test(x) && (x.startsWith("-") ? startOf(x) : (startOf(x) ?? startOf(v))) === startOf(v);
-  return (name, place) => {
+  return (name, built) => {
     const pres = name.split(":");
     const value = pres.pop()!;
     const head = [...heads].find((h) => value.startsWith(h));
-    if (place.built === true) {
-      // silent when a whole class with the same start is written somewhere, or kept
-      if (lead === "" || !name.endsWith("-") || head === undefined || !pres.every((p) => single(p) !== undefined) || ![...bare].some((x) => x.startsWith(name))) return undefined;
+    if (built) {
+      // silent when a whole class with the same start is written somewhere, kept, or defined by the files
+      if (lead === "" || !name.endsWith("-") || head === undefined || !pres.every((p) => single(p) !== undefined)) return undefined;
+      const example = classes
+        .filter((c) => c.x.startsWith(name))
+        .map((c) => c.x)
+        .sort(bySize)[0];
       const stem = lead + name;
-      if (kept.some((x) => x.startsWith(stem)) || [...written].some((x) => x.startsWith(stem) && bare.has(x.slice(lead.length)))) return undefined;
-      return "a name built from parts is not found: write the names whole, or list them in utilities.keep";
+      if (example === undefined || kept.some((x) => x.startsWith(stem)) || [...written].some((x) => x.startsWith(stem) && bare.has(x.slice(lead.length))) || [...defined].some((x) => x.startsWith(stem))) return undefined;
+      return `a name built from parts is not found: write the names whole, or list them in utilities.keep without the theme prefix, as ${q(example)}`;
     }
     const stack = stackOf(name);
     if (bare.has(name) || stack === name) return undefined;
     // another state or selector after a class (`x-p-lg:hover`) is that class
     if (pres.length > 0 && bare.has(name.slice(0, name.lastIndexOf(":")))) return undefined;
     const known = pres.every((p) => single(p) !== undefined);
+    const lower = name.toLowerCase();
     if (lead === "") {
       // beside any other library: only a typo of a token's name, of four letters or more
-      if (place.inClass !== true || head === undefined || any(value)) return undefined;
-      const at = pres.length > 0 ? `${pres.join(":")}:` : "";
+      if (head === undefined || any(value)) return undefined;
+      const at = name.slice(0, name.length - value.length);
       const w = value.slice(head.length);
+      const found: string[] = [];
       for (const [v, { entry }] of byValue) {
         const token = v.slice(head.length);
-        if (entry.token !== undefined && v.startsWith(head) && /^[a-z]{4,}$/i.test(token) && oneEdit(w, token) && !apart(w, token) && bare.has(at + v) && typo(value, v)) return write(at + v);
+        if (entry.token !== undefined && v.startsWith(head) && /^[a-z]{4,}$/i.test(token) && oneEdit(w, token) && !apart(w, token) && bare.has(at + v) && typo(value, v)) found.push(at + v);
       }
-      return undefined;
+      if (found.length === 0) return undefined;
+      return found.includes(lower) ? write(lower) : write(...found.sort(bySize));
     }
+    // a capital letter typed in a class
+    if (bare.has(lower)) return write(lower);
     if (stack !== undefined) return write(stack);
     const made = byValue.get(value);
     if (made !== undefined && bare.has(value) && pres.length > 0 && known) {
@@ -287,23 +360,29 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
       // two prefixes of one kind never stack, and with all of them listed there is nothing to add
       if (new Set(pres).size < pres.length || new Set(kinds).size < kinds.length || missing.length === 0) return undefined;
       const f = made.entry.family;
-      const adds = missing.map((p) => {
+      const adds: Record<string, string[]> = {};
+      for (const p of missing) {
         const [key, word] = single(p)!;
-        return `add ${q(key === "modes" ? (p.endsWith("=on") ? p.slice(0, -3) : p) : word)} to utilities.${f}.${key}`;
-      });
-      const whole = themes[made.theme]!.facts.settings === true ? "list the families in place of utilities: true, then " : "";
-      return `${whole}${adds.join(" and ")}${where(made.theme)}`;
+        (adds[key] ??= []).push(key === "modes" ? (p.endsWith("=on") ? p.slice(0, -3) : p) : word);
+      }
+      const settings = themes[made.theme]!.facts.settings as true | Record<string, unknown>;
+      if (settings === true) {
+        const family: Record<string, unknown> = { ...STARTER[f] };
+        for (const [key, words] of Object.entries(adds)) family[key] = [...((family[key] as string[] | undefined) ?? []), ...words];
+        return `write utilities: ${source({ ...STARTER, [f]: family })} in place of utilities: true${where(made.theme)}`;
+      }
+      if (settings[f] === true) return `write utilities.${f} as ${source(adds)} in place of true${where(made.theme)}`;
+      return `${Object.entries(adds)
+        .flatMap(([key, words]) => words.map((word) => `add ${q(word)} to utilities.${f}.${key}`))
+        .join(" and ")}${where(made.theme)}`;
     }
     // a utility the catalogue knows is no typo
     if (!bare.has(value) && any(value)) return leftOut(value, pres);
-    for (const x of bare) {
-      const i = x.lastIndexOf(":");
-      const v = x.slice(i + 1);
-      const same = x.slice(0, i + 1) === name.slice(0, name.length - value.length);
-      // a typo in the value, or (under a prefix that is none) in the prefixes
-      if (known ? same && oneEdit(value, v) && !apart(value, v) && typo(value, v) : v === value && oneEdit(name, x)) return write(x);
-    }
-    if (place.inClass === true && known && head !== undefined && !bare.has(value)) {
+    const under = name.slice(0, name.length - value.length);
+    // a typo in the value, or (under a prefix that is none) in the prefixes
+    const found = classes.filter(({ x, pre, v }) => (known ? pre === under && oneEdit(value, v) && !apart(value, v) && typo(value, v) : v === value && oneEdit(name, x))).map((c) => c.x);
+    if (found.length > 0) return write(...found.sort(bySize));
+    if (known && head !== undefined && !bare.has(value)) {
       const rest = value.slice(head.length);
       if (STEP.test(rest) || NUMBER.test(rest)) return "no token or keyword has that name: write a class of the theme (refract check --list=utilities lists them)";
     }

@@ -431,7 +431,12 @@ function buildFlags(args: readonly string[]): BuildFlags | string {
     else if (a === "--list") f.list = true;
     else if (a.startsWith("--list=")) {
       f.list = true;
-      const picked = a.slice("--list=".length).split(",").filter((n) => n !== "");
+      // `--list=utilities=-m-`: a start of a class that begins with a dash can't stand as an argument of its own
+      const picked = a
+        .slice("--list=".length)
+        .split(",")
+        .filter((n) => n !== "")
+        .map((n) => (n.startsWith("utilities=") ? ((f.prefix ??= n.slice("utilities=".length)), "utilities") : n));
       const bad = picked.find((n) => !(SECTIONS as readonly string[]).includes(n));
       if (picked.length === 0 || bad !== undefined) return `--list takes ${SECTIONS.join(", ")} (a comma list): ${bad === undefined ? "none given" : `${bad} is not one`}`;
       f.sections = SECTIONS.filter((n) => picked.includes(n));

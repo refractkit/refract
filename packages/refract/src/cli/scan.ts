@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { closeSync, existsSync, globSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
 import { matchesGlob, relative, resolve } from "node:path";
 import type { ScanText } from "../build.js";
-import { nameIn, nestedRoots, NOT_CODE, placesOf, trimName } from "./unknown.js";
+import { classPlaces, nameIn, nestedRoots, NOT_CODE, trimName } from "./unknown.js";
 import type { Place } from "./unknown.js";
 
 export interface Scan {
@@ -187,13 +187,14 @@ const trimJoins = (s: string): string => s.replace(/^[.:/=@]+/, "").replace(/(?<
 
 // ---- the names that may be meant as utility classes
 
-/** The names a file writes that could be utility classes, each once, the classes its own selectors define and those it nests under (with no prefix, every word of a file that has a class position). */
+/** The names a file writes that could be utility classes, each once, the classes its own selectors define and those it nests under. With no prefix, the names are those of a file that has a class position. */
 function namesOf(file: string, text: string, lead: string): Pick<FileText, "names" | "defined" | "roots"> {
-  if (NOT_CODE.test(file) || (lead === "" ? !/class|@apply/.test(text) : !text.includes(lead))) return { names: [], defined: [], roots: [] };
+  if (NOT_CODE.test(file) || !text.includes(lead)) return { names: [], defined: [], roots: [] };
   const defined: string[] = [];
   const selector = new RegExp(`\\.${escape(lead)}(?:[\\p{L}\\p{N}_-]|\\\\.)*`, "gu");
   for (const m of text.match(selector) ?? []) defined.push(m.slice(1).replace(/\\(.)/g, "$1"));
-  return { names: [...new Set((text.match(nameIn(lead)) ?? []).map(trimName))], defined, roots: /&[-_]/.test(text) ? nestedRoots(text, lead) : [] };
+  const writes = lead !== "" || /class|@apply|\b(?:clsx|cn|cx|twMerge|twJoin|cva|tv)\(/i.test(text);
+  return { names: writes ? [...new Set((text.match(nameIn(lead)) ?? []).map(trimName))] : [], defined, roots: /&[-_]/.test(text) ? nestedRoots(text, lead) : [] };
 }
 
 /**
@@ -241,7 +242,8 @@ export interface Written {
   uses: readonly { name: string; file: string }[];
   defined: ReadonlySet<string>;
   roots: ReadonlySet<string>;
-  places: (file: string, name: string) => Place[];
+  /** The names one file writes as classes (the file is read for it). */
+  places: (file: string) => Map<string, Place[]>;
 }
 
 /**
@@ -285,7 +287,7 @@ export function scanText(dir: string, read: Scan["read"], prefix: string, o: { o
     imports ||= o.isOutput !== undefined && found.imports.some((spec) => o.isOutput!(spec, file));
   }
   const holds = (s: string, ...sets: ReadonlySet<string>[]): boolean => s.length > LONGEST || !SEARCHABLE.test(s) || sets.some((x) => x.has(s));
-  return { files: read.length, classes, themeClasses, imports, written: { uses, defined, roots, places: (file, name) => placesOf(file, readFileSync(resolve(dir, file), "utf8"), lead, name) }, has: (name) => holds(name, classes, themeClasses), word: (text) => holds(trimJoins(text), words) };
+  return { files: read.length, classes, themeClasses, imports, written: { uses, defined, roots, places: (file) => classPlaces(file, readFileSync(resolve(dir, file), "utf8"), lead) }, has: (name) => holds(name, classes, themeClasses), word: (text) => holds(trimJoins(text), words) };
 }
 
 /** The files the written globs name (relative to `dir`, `..` allowed), and the globs that matched none; `!` entries are returned as matchers. */
