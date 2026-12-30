@@ -975,7 +975,7 @@ Keys: `refract check --list`.
 | `"breakpoints"` | each breakpoint with its width, smallest first; only when asked for by name |
 | `"containers"` | each container size with its width in px, smallest first; only when asked for by name |
 | `"trimmed"` | the tokens a `tokens: "used"` instance left out; only when asked for by name |
-| `"utilities"` | the utility classes the theme makes, by family, with which are used and the bytes; only when asked for by name |
+| `"utilities"` | the utility classes the theme makes, by family and property, with which are used and the bytes; the path argument lists those that start so, such as p-; only when asked for by name |
 
 **Default:** every section but `breakpoints`, `containers`, `trimmed` and `utilities`.
 

@@ -8,7 +8,7 @@ import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:z
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build, mergeIncludes, packageFiles, parseJson } from "../build.js";
-import type { BuildResult, Locator, ScanText } from "../build.js";
+import type { BuildResult, Locator, ScanText, UtilityFacts } from "../build.js";
 import { checkConfig, CONFIG_DEFAULTS, resolveConfig } from "../config.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
 import { coreClaims, importerCodes, importers, packageDir } from "./commands.js";
@@ -23,6 +23,7 @@ import { judged, makeNearest, merged, printedOf } from "./nearest.js";
 import { runnerOf } from "./init.js";
 import { mediaFix, readsInMediaQuery, STYLE_FILE, unknownVariables } from "./check.js";
 import { contentGlobs, projectFolders, scanAll, scanText } from "./scan.js";
+import { unknownFiles } from "./unknown.js";
 import type { Scan, ScanCache } from "./scan.js";
 import type { Sources } from "./watch.js";
 import type { ThemeModel } from "../query.js";
@@ -485,6 +486,10 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
   let scanNote = "";
   /** What a theme with utilities asks of the scanned files, read once for all of them. */
   let text: (() => ScanText) | undefined;
+  /** What each theme with `utilities` told of its classes, for judging the names the files write once all are built. */
+  const facts: { name: string; facts: UtilityFacts }[] = [];
+  let building = "";
+  let classWords: (() => ReturnType<typeof scanText> | undefined) | undefined;
   /** The scan's two lines when a theme's classes were found in files that read no variable. */
   let foundClasses: (() => void) | undefined;
   if (o.modelOnly !== true && (rc.contentDefault || rc.content.length > 0) && rc.adapters.some((a) => a.tokens === "used")) {
@@ -512,9 +517,12 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
           own: [...withJsonParents(themeFiles), ...rc.themes.flatMap((t, i) => expandIncludes(cwd, t.include, outFolders, i, { quiet: true, leave: sourceFiles }).files)],
           isOutput: outputImport(cwd, rc),
           cache,
-          // with several themes a name of one is none of another: nothing is reported then
-          report: rc.themes.filter((t) => t.kind === "unscoped").length === 1,
         }));
+    if (read > 0) {
+      const words = text!;
+      text = () => ({ ...words(), report: (f) => void (facts.some((x) => x.name === building) || facts.push({ name: building, facts: f })) });
+      classWords = () => once as ReturnType<typeof scanText> | undefined;
+    }
     if (scan.vars.length === 0) scan = { ...scan, files: 0 };
     scanNote = `content scan: ${lister}, ${plural(scan.files, "file")}`;
     const written = rc.contentDefault ? "" : ` + ${plural(rc.content.length, "glob")}`;
@@ -591,6 +599,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     return done;
   };
   for (const t of built) {
+    building = t.name;
     const pre = await prepare(t);
     if (pre === undefined) {
       unloaded.push(t);
@@ -728,6 +737,21 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     if (result.summary !== undefined) summaries.push({ theme: t.name, ...(includes.length > 0 && { includes }), ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), ...(result.summary.trimmed !== undefined && { trimmed: result.summary.trimmed }), ...(result.summary.classes !== undefined && { classes: result.summary.classes }), ...(result.summary.floor !== undefined && { floor: result.summary.floor }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
   if (summaries.some((x) => x.trimmed !== undefined)) foundClasses?.();
+  // a name in the app's files that starts as a utility class does and is none, judged against every theme's classes: nothing is said unless all of them built
+  const read = facts.length > 0 ? classWords?.() : undefined;
+  const names = read?.written;
+  if (names !== undefined && results.length === rc.themes.filter((t) => t.kind === "unscoped").length && results.every((x) => x.result.model !== undefined)) {
+    const own = new Set(read!.themeClasses);
+    const walk = (v: unknown, key: string): void => {
+      if (typeof v === "string") {
+        if (key === "anchor" || key === "className" || key === "class") for (const c of v.split(" ")) own.add(c);
+      } else if (typeof v === "object" && v !== null) for (const [k, x] of Object.entries(v)) walk(x, k);
+    };
+    for (const { result } of results) if (typeof result.files["manifest.json"] === "string") walk(JSON.parse(result.files["manifest.json"]), "");
+    // the theme's `messages` map may turn it off or make it an error; `--strict` leaves it
+    const level = rc.themes.find((t) => t.name === facts[0]!.name)?.messages?.["value.utility-class-unknown"] ?? "warning";
+    if (level !== "off") for (const x of unknownFiles({ themes: facts, written: names, own })) messages.push({ code: "value.utility-class-unknown", level, path: "utilities", theme: facts[0]!.name, ...x });
+  }
   // the variable names an app reads (step 201, Q1108): judged once, after every theme is built, against the names all of them print. A theme that did not build prints names nobody knows, so nothing is judged then.
   if (o.modelOnly !== true && built.length > 0 && ((scan !== undefined && scan.files > 0) || o.appCss === true)) {
     const stopped = [...unloaded, ...results.filter((x) => x.result.model === undefined).map((x) => x.theme)].map((t) => t.name);

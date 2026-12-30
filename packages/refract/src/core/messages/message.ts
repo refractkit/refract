@@ -43,6 +43,8 @@ export interface Message {
   file?: string;
   line?: number;
   col?: number;
+  /** Every name a message about several is about, with its line and its own fix. */
+  names?: readonly { name: string; line: number; fix: string }[];
 }
 
 /**

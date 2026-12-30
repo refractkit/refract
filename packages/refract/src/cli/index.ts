@@ -147,7 +147,7 @@ options for build and check:
   --soft       (build only) a missing theme or a build with errors prints its messages as warnings and exits 0; for the prepare script
   --fix        (check only) apply the mechanical fixes the messages carry to the theme files, then check; a suggestion is never applied
   --dry-run    (with --fix) print the changes and write nothing
-  --list       (check only) after the check, list what the theme defines: modes, seeds, every token with its value per mode, the colours mapped into sRGB, the variable names an app may read (variables); --list=trimmed names the tokens a "used" build left out; --list=breakpoints and --list=containers give their widths; --list=utilities names the utility classes by family, and which are used; --list=tokens,mapped picks sections; an optional path prefix limits the tokens: refract check --list colors.accent
+  --list       (check only) after the check, list what the theme defines: modes, seeds, every token with its value per mode, the colours mapped into sRGB, the variable names an app may read (variables); --list=trimmed names the tokens a "used" build left out; --list=breakpoints and --list=containers give their widths; --list=utilities sums up the utility classes by family and property (--list=utilities p- names those that start so); --list=tokens,mapped picks sections; an optional path prefix limits the tokens: refract check --list colors.accent
   --help       this text
   --version    the version
 
@@ -1023,17 +1023,17 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   if (ctx.project === true) {
     const would = checked.map((c) => (c.files === undefined ? `checked ${c.out}/ (the build stopped: folder findings only; nothing written)` : `checked ${plural(c.files, "file")} for ${c.out}/ (nothing written)`));
     // `--list` (step 193c, `list.ts`): what the models define, after the messages and the summary
-    const lists = flags.list ? results.flatMap((x) => listTheme(x.theme.name, x.result, flags.sections, flags.prefix) ?? []) : undefined;
+    const lists = flags.list ? results.flatMap((x) => listTheme(x.theme.name, x.result, flags.sections, flags.prefix, rc.prefix) ?? []) : undefined;
     const total = checked.reduce((n, c) => n + (c.files ?? 0), 0);
     const rows = [...checked.map((c) => (c.files === undefined ? { mark: "warn" as const, label: "Checked", text: `${c.out}/ (the build stopped: folder findings only)` } : { mark: "ok" as const, label: "Checked", text: `${plural(c.files, "file")} for ${c.out}/` })), { label: "Scanned", text: plural(scanned, ".scss/.sass file") }, ...(contentLine === undefined ? [] : [{ label: "Content", text: contentLine.replace(/^content: /, "") }])];
-    const raw = [...(ctx.fix?.lines ?? []), ...(lists === undefined ? [] : listLines(lists))];
+    const raw = [...(ctx.fix?.lines ?? []), ...(lists === undefined ? [] : listLines(lists, flags.prefix))];
     const rep = view({ command: "check", done: checked.some((c) => c.files === undefined) ? "checked the theme" : `checked ${plural(total, "file")}`, doneNote: "nothing written", failedTail: "nothing written" });
     if (rep !== undefined) {
       const last = rep.groups[rep.groups.length - 1];
       if (last !== undefined && !rep.multiTheme) rep.groups[rep.groups.length - 1] = { ...last, rows: [...last.rows, ...rows], raw };
       else rep.groups.push({ rows, raw });
     }
-    return finish(r, code, messages, { summary: { themes: summaries }, scanned, ...(contentLine !== undefined && { content: contentLine }), ...ctx.fix?.result, ...(lists !== undefined && { list: { themes: lists satisfies ThemeList[] } }) }, [...(ctx.fix?.lines ?? []), ...padded, ...would, `scanned ${scanned} .scss/.sass file${scanned === 1 ? "" : "s"}`, ...(contentLine === undefined ? [] : [contentLine]), ...(lists === undefined ? [] : listLines(lists))].join("\n"), rep);
+    return finish(r, code, messages, { summary: { themes: summaries }, scanned, ...(contentLine !== undefined && { content: contentLine }), ...ctx.fix?.result, ...(lists !== undefined && { list: { themes: lists.map((l) => (l.utilities === undefined ? l : { ...l, utilities: l.utilities.map(({ lines: _lines, ...f }) => f) })) satisfies ThemeList[] | object[] } }) }, [...(ctx.fix?.lines ?? []), ...padded, ...would, `scanned ${scanned} .scss/.sass file${scanned === 1 ? "" : "s"}`, ...(contentLine === undefined ? [] : [contentLine]), ...(lists === undefined ? [] : listLines(lists, flags.prefix))].join("\n"), rep);
   }
   if (ctx.check === true) {
     const rep = view({ command: "build --check", done: "output is up to date", doneNote: "nothing written", failedTail: "nothing written (--check)" });

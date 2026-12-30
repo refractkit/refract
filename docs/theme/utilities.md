@@ -305,7 +305,7 @@ The build line counts them: `utility classes: 16 of 873 printed`. Until a file h
 3. Add the file to [`content`](build-config.md) in `refract.config.ts`: `content: ["../ui/src", "node_modules/@acme/ui/dist"]`. The build does not read a sibling package, `node_modules`, a file git ignores or one over 1 MB by itself.
 4. Print them all: set [`tokens: "all"`](../reference/values.md#values-adapters-tokens) on the CSS adapter, or `content: []`.
 
-The build also warns, once a file, about a name that starts as a utility of the theme does and is none, such as a typo, `acme-hover:md:p-lg` in the wrong order or `"acme-p-" + size` (`value.utility-class-unknown`); it stays silent when in doubt, so it does not catch every mistake. `refract check --list=utilities` lists the classes the theme makes and which your files use.
+The build also warns, once a file, about a name that starts as a utility of the theme does and is none, such as a typo, `acme-hover:md:p-lg` in the wrong order or `"acme-p-" + size` (`value.utility-class-unknown`). It stays silent when in doubt, so it does not catch every mistake; with `prefix: ""` it reports only a typo of a token's name of four letters or more, in a class list. Turn it off or make it an error with `messages: { "value.utility-class-unknown": "off" }` or `"error"` in the config; `--strict` leaves it a warning. `refract check --list=utilities` lists the classes the theme makes and which your files use.
 
 `keep` only adds classes, and a [child theme](child-themes.md)'s list adds to its parent's. A name in it that is no class is the warning `value.utility-keep-unknown`.
 

@@ -26,8 +26,9 @@
 //    `tokens: [{ path, name, value, kind, live?, modes?: [{ when, value, kind }], at?: [{ when, value, kind }] }]` (`name` is the variable, null when none; an `at` entry's `when` holds the width range
 //    as text under `at` (`container.<name>` for a container) and the modes of its cell); `mapped: [{ path, when, value, kind, sources: [] }]`. A prefix that matches nothing adds `unmatched: { prefix, nearest? }`.
 //    `kind` is the model's kind of the value (`color`, `length`, `number`, `string`, `shadow`, ...); `value` is its display text.
-//      `utilities`  (asked for by name) the utility classes the theme makes (those `utilities` lists and `keep` names), by family; when the build scanned the files, each family's `used` count and `used` on a class that
-//                printed. `bytes`: the CSS the family's printed classes take. `--json`: `utilities: [{ family, classes: [{ name, used? }], used?, bytes? }]`.
+//      `utilities`  (asked for by name) the utility classes the theme makes (those `utilities` lists and `keep` names): a line a family (count, `used` and `bytes` of the printed CSS when the build scanned the files), under it
+//                a line a property (values, the prefixes they stand under). The path argument is the start of a class (`p-`): those classes are listed one by one, each with its declaration.
+//                `--json`: `utilities: [{ family, classes: [{ name, css, used? }], used?, bytes? }]`.
 // The cli reaches core only through the public entries (import-direction C34): `./query` gives `mappedTokens` and `colourHex`. A theme whose build stopped has no model and no entry here; nothing is written.
 import type { BuildResult } from "../build.js";
 import { colourHex, mappedTokens, tokenCells, valueAt } from "../query.js";
@@ -95,11 +96,14 @@ export interface ListedWidth {
 }
 export interface ListedFamily {
   family: string;
-  classes: { name: string; used?: boolean }[];
+  /** Each class with its declarations. */
+  classes: { name: string; css: string; used?: boolean }[];
   /** How many printed; absent without a scan. */
   used?: number;
   /** The bytes of the family's printed CSS; absent when no CSS instance prints it. */
   bytes?: number;
+  /** A line a property: what its classes start with, the values, the prefixes they stand under and how many printed. Not in `--json`, which has the classes. */
+  lines: { head: string; values: string[]; also: string[]; under: string[]; used?: number }[];
 }
 export interface ThemeList {
   theme: string;
@@ -214,7 +218,8 @@ function nearestPath(paths: readonly string[], prefix: string): string | undefin
 const keepPath = (path: string, prefix: string | undefined): boolean => prefix === undefined || path === prefix || path.startsWith(`${prefix}.`);
 
 /** The list of one theme's model, or undefined when the build stopped before one. `prefix` keeps the tokens and mapped entries at or under it (whole segments). */
-export function listTheme(theme: string, result: BuildResult, sections: readonly Section[], prefix?: string): ThemeList | undefined {
+/** `themePrefix`: what the classes start with, before the dash. */
+export function listTheme(theme: string, result: BuildResult, sections: readonly Section[], prefix?: string, themePrefix = ""): ThemeList | undefined {
   const model = result.model;
   if (model === undefined) return undefined;
   const want = new Set(sections);
@@ -345,37 +350,129 @@ export function listTheme(theme: string, result: BuildResult, sections: readonly
   if (want.has("containers")) out.containers = model.context.containers.flatMap((c) => Object.entries(c.sizes).map(([size, l]) => ({ name: `${c.name}.${size}`, width: round4(l.value) })));
   // the tokens a `tokens: "used"` instance left out of its sheet (the build summary's `trimmed`)
   if (want.has("trimmed")) out.trimmed = (result.summary?.trimmed ?? []).flatMap((r) => r.tokens.filter((p) => keepPath(p, prefix)).map((path) => ({ instance: r.instance, path })));
-  if (want.has("utilities")) out.utilities = utilitiesOf(model, result);
+  if (want.has("utilities")) {
+    out.utilities = utilitiesOf(model, result, vars, prefix, themePrefix === "" ? "" : `${themePrefix}-`);
+    if (prefix !== undefined && out.utilities.length === 0) out.unmatched ??= { prefix };
+  }
   return out;
 }
 
 /** A class in a selector, escapes kept. */
 const CLASS = /\.(?:\\.|[^\s.,:()[\\{}>+~;])+/g;
-function utilitiesOf(model: Model, result: BuildResult): ListedFamily[] {
+/** A declaration's value as CSS writes it, as far as the model knows it. */
+function cssText(e: Expr, vars: ReadonlyMap<string, string>): string {
+  if (e.kind === "ref") return vars.has(e.path) ? `var(${vars.get(e.path)!})` : e.path;
+  if (e.kind === "derive" && e.fn === "join") return e.args.map((x) => cssText(x, vars)).join("");
+  return exprText(e);
+}
+const kebabCase = (s: string): string => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+/** What a class starts with (`p-`, `bg-`, `-mt-`) and the value after it, by what it sets; a keyword class with no short is its own value. */
+function headOf(name: string, property: string): [head: string, value: string] {
+  const dash = name.startsWith("-") ? 1 : 0;
+  const short = /^[a-z]+(?:-[xy]|-[trblse])?-/.exec(name.slice(dash));
+  return short === null ? [kebabCase(property), name] : [name.slice(0, dash + short[0].length), name.slice(dash + short[0].length)];
+}
+
+interface Line {
+  values: Set<string>;
+  also: Set<string>;
+  under: Set<string>;
+  used: number;
+}
+/** The class a short makes alone (`p`, `-m`) and the negatives (`-m-`) go on the short's own line. */
+function merge(heads: Map<string, Line>): void {
+  const into = (from: Line, to: Line, also: readonly string[]): void => {
+    for (const x of also) to.also.add(x);
+    for (const x of from.under) to.under.add(x);
+  };
+  for (const [head, line] of heads) {
+    if (head.endsWith("-")) continue;
+    for (const v of line.values) {
+      const to = heads.get(`${v.replace(/^-/, "")}-`);
+      if (to === undefined) continue;
+      into(line, to, [v]);
+      line.values.delete(v);
+    }
+    // the printed ones of a moved class are counted with the line it left, when all of them moved
+    if (line.values.size === 0) heads.delete(head);
+  }
+  for (const [head, line] of heads) {
+    const to = head.startsWith("-") ? heads.get(head.slice(1)) : undefined;
+    if (to === undefined) continue;
+    into(line, to, [`${head}…`, ...line.also]);
+    to.used += line.used;
+    heads.delete(head);
+  }
+}
+/** A scale's steps from small to large (`xs sm md lg xl 2xl`), the rest by name after them. */
+const stepRank = (v: string): number => {
+  const i = ["3xs", "2xs", "xxs", "xs", "sm", "md", "lg", "xl", "xxl"].indexOf(v);
+  const n = /^(\d+)xl$/.exec(v);
+  return i >= 0 ? i : n === null ? 100 : 10 + Number(n[1]);
+};
+const byStep = (a: string, b: string): number => stepRank(a) - stepRank(b) || a.localeCompare(b, "en", { numeric: true });
+
+/** `filter`: only the classes whose name starts with it (`p-`), with the theme prefix or without, under any prefix. */
+function utilitiesOf(model: Model, result: BuildResult, vars: ReadonlyMap<string, string>, filter: string | undefined, lead: string): ListedFamily[] {
   const sheet = result.summary?.css?.find((x) => x.utilities !== undefined);
   // the scan chose the classes of an instance that trims: what its sheet has is what is used
   const scan = result.summary?.classes?.find((x) => x.noneIn === undefined);
   const text = scan === undefined ? undefined : result.outputs[scan.instance]?.["theme.css"];
   const printed = typeof text === "string" ? new Set(text.match(CLASS) ?? []) : undefined;
-  const families = new Map<string, Map<string, string>>();
+  const families = new Map<string, Map<string, Model["rules"][number]>>();
   for (const r of model.rules) {
     if (r.owner.kind !== "utility") continue;
     const family = r.owner.path.slice("utilities.".length) || "utilities";
     let names = families.get(family);
     if (names === undefined) families.set(family, (names = new Map()));
-    names.set(r.owner.name!, r.owner.selector!);
+    names.set(r.owner.name!, r);
   }
-  return [...families].map(([family, names]) => {
-    const classes = [...names].map(([name, selector]) => ({ name, ...(printed !== undefined && { used: printed.has(selector) }) }));
+  return [...families].flatMap(([family, rules]) => {
+    const heads = new Map<string, Line>();
+    const classes = [...rules].flatMap(([name, r]) => {
+      // `df-md:p-lg`: the theme prefix, the conditions, the value
+      const selector = r.owner.selector!;
+      const parts = name.slice(lead.length).split(":");
+      const value = parts.pop()!;
+      if (filter !== undefined && !value.startsWith(filter) && !name.startsWith(filter) && !name.slice(lead.length).startsWith(filter)) return [];
+      const used = printed?.has(selector);
+      const [head, rest] = headOf(value, r.declarations[0]!.property);
+      let line = heads.get(head);
+      if (line === undefined) heads.set(head, (line = { values: new Set(), also: new Set(), under: new Set(), used: 0 }));
+      line.values.add(rest);
+      if (parts.length > 0) line.under.add(parts.join(":"));
+      if (used === true) line.used++;
+      return [{ name, css: r.declarations.map((d) => `${kebabCase(d.property)}: ${cssText(d.value, vars)}`).join("; "), ...(used !== undefined && { used }) }];
+    });
+    if (classes.length === 0) return [];
+    merge(heads);
     const size = sheet?.utilities?.families[family];
-    return { family, classes, ...(printed !== undefined && { used: classes.filter((c) => c.used === true).length }), ...(sheet !== undefined && { bytes: size === undefined ? 0 : size.plain.raw + size.prefixed.raw }) };
+    return [{
+      family,
+      classes,
+      ...(printed !== undefined && { used: classes.filter((c) => c.used === true).length }),
+      ...(sheet !== undefined && { bytes: size === undefined ? 0 : size.plain.raw + size.prefixed.raw }),
+      lines: [...heads].map(([head, x]) => ({ head, values: [...x.values].sort(byStep), also: [...x.also], under: [...x.under], ...(printed !== undefined && { used: x.used }) })),
+    }];
   });
+}
+
+/** The values of a line, a ladder's steps as one (`brand-{50,100,200}`). */
+function valuesText(values: readonly string[]): string {
+  const steps = new Map<string, string[]>();
+  for (const v of values) {
+    const m = /^(.+-)(\d+)$/.exec(v);
+    const key = m === null ? v : m[1]!;
+    if (!steps.has(key)) steps.set(key, []);
+    if (m !== null) steps.get(key)!.push(m[2]!);
+  }
+  return [...steps].map(([k, n]) => (n.length === 0 ? k : n.length === 1 ? `${k}${n[0]!}` : `${k}{${n.sort((a, b) => Number(a) - Number(b)).join(",")}}`)).join(" ");
 }
 
 const tag = (path: string, when: When): string => (Object.keys(when).length === 0 ? path : `${path}[${Object.entries(when).map(([k, v]) => `${k}=${String(v)}`).join(",")}]`);
 
 /** The text of the lists: one block per theme, headers prefixed with the theme's name when there are several. */
-export function listLines(lists: readonly ThemeList[]): string[] {
+export function listLines(lists: readonly ThemeList[], filter?: string): string[] {
   const lines: string[] = [];
   for (const l of lists) {
     const head = (section: string): string => (lists.length > 1 ? `${l.theme}: ${section}` : section);
@@ -424,9 +521,12 @@ export function listLines(lists: readonly ThemeList[]): string[] {
       lines.push(head("utilities"));
       for (const f of l.utilities) {
         lines.push(`  ${f.family}  ${f.classes.length} class${f.classes.length === 1 ? "" : "es"}${f.used === undefined ? "" : `, ${f.used} used`}${f.bytes === undefined ? "" : `, ${(f.bytes / 1000).toFixed(1)} kB${f.used === undefined ? "" : " printed"}`}`);
-        for (const c of f.classes) lines.push(`    ${c.name}${c.used === true ? "  used" : ""}`);
+        // one by one only when asked for some of them
+        if (filter !== undefined) for (const c of f.classes) lines.push(`    ${c.name}  ${c.css}${c.used === true ? "  used" : ""}`);
+        else for (const x of f.lines) lines.push(`    ${x.head}  ${valuesText(x.values)}${x.also.length === 0 ? "" : `   also: ${x.also.join(" ")}`}${x.under.length === 0 ? "" : `   under: ${x.under.join(", ")}`}${x.used === undefined || x.used === 0 ? "" : `   ${x.used} used`}`);
       }
-      if (l.utilities.length === 0) lines.push("  none: the theme lists no utilities");
+      if (l.utilities.length === 0) lines.push(filter === undefined ? "  none: the theme lists no utilities" : `  no class starts with ${filter}`);
+      else if (filter === undefined) lines.push("  names one by one: refract check --list=utilities <start>, such as p-");
     }
   }
   return lines;

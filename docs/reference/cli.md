@@ -367,9 +367,19 @@ For a TypeScript theme the edits are placed with the `typescript` package (an op
 | `breakpoints` | each breakpoint with its width, smallest first: as written, with its px beside a rem or em width; only by name, `--list=breakpoints` |
 | `containers` | each container size as `card.md`, with its width in px, smallest first; only by name, `--list=containers` |
 | `trimmed` | the tokens a `tokens: "used"` build left out of the CSS; only by name, `--list=trimmed` |
-| `utilities` | the utility classes the theme makes, by family, with their count; after a build that scanned your files, `used` on each class it prints, and the CSS bytes of those; only by name, `--list=utilities` |
+| `utilities` | the utility classes the theme makes: a line a family and a line a property; with a start of a class as the path, `--list=utilities p-`, those classes one by one; only by name |
 
-`--json` lists `breakpoints` and `containers` as `[{ name, width }]`. A bare `--list` lists all sections but `breakpoints`, `containers` and `trimmed`. With `--json` the sections are in `result.list.themes[]`, one entry per theme (`modes`, `seeds`, `tokens`, … as picked).
+`--json` lists `breakpoints` and `containers` as `[{ name, width }]`. A bare `--list` lists all sections but `breakpoints`, `containers`, `trimmed` and `utilities`. With `--json` the sections are in `result.list.themes[]`, one entry per theme (`modes`, `seeds`, `tokens`, … as picked).
+
+For `utilities`, a family's line has its count and, after a build that scanned your files, how many of them your files use and the CSS bytes printed. A property's line has what its classes start with, their values, the prefixes they stand under and how many are used:
+
+```txt
+utilities
+  spacing  279 classes, 9 used, 0.5 kB printed
+    p-  xs sm md lg xl 2xl 3xl 4xl   also: p   3 used
+```
+
+The path is the start of a class without the theme's prefix or the conditions (`p-`, `bg-brand`); each class is then listed with its declaration. `--json` has `utilities: [{ family, classes: [{ name, css, used? }], used?, bytes? }]`, the classes the path picks or all of them.
 
 ```txt
 modes

@@ -13,7 +13,9 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, globSync, openSync, readdirSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
 import { matchesGlob, relative, resolve } from "node:path";
-import type { ClassUse, ScanText } from "../build.js";
+import type { ScanText } from "../build.js";
+import { nameIn, nestedRoots, NOT_CODE, placesOf, trimName } from "./unknown.js";
+import type { Place } from "./unknown.js";
 
 export interface Scan {
   /** How many files were read. */
@@ -163,9 +165,10 @@ interface FileText {
   classes: string[];
   /** What the file imports, as written. */
   imports: string[];
-  /** The names that may be meant as utility classes (see `namesOf`), and the classes the file defines itself. */
+  /** The names that may be meant as utility classes (see `namesOf`), the classes the file defines itself and those it nests under. */
   names: string[];
   defined: string[];
+  roots: string[];
 }
 /** A file whose words are no override: styles, prose and pictures. A page is one too, unless it has a script. The classes in it count all the same. */
 const NO_OVERRIDES = /\.(?:css|scss|sass|less|styl|md|txt|svg)$/i;
@@ -182,61 +185,15 @@ const SEARCHABLE = /^[\p{L}\p{N}_\-.:/=@]+$/u;
 const JOIN = /[.:/=@]/;
 const trimJoins = (s: string): string => s.replace(/^[.:/=@]+/, "").replace(/(?<![.:/=@])[.:/=@]+$/, "");
 
-// ---- the places a utility class is written, for reporting a name that is none
+// ---- the names that may be meant as utility classes
 
-/** Files whose names are not read for this: prose and data. */
-const NOT_CODE = /\.(?:md|mdx|txt|svg|json|jsonc|ya?ml|toml|snap)$/i;
-const SHEET = /\.(?:css|scss|sass|less|styl)$/i;
-/** The text before a name that puts it in a class position: a `class` or `className` attribute (or its expression), a class-list call, `@apply`. */
-const CLASS_AT = /(?:\bclass(?:Name)?\s*=\s*(?:"[^"]*|'[^']*|`[^`$]*|\{[^{}]*["'`][^"'`]*)|\b(?:clsx|cn|cx|classnames|classNames|twMerge)\([^()]*["'`][^"'`]*|\bclassList\.(?:add|toggle|replace)\([^()]*["'][^"']*|@apply\s[^;{}\n]*)$/;
-/** The text before a name in a string of code. */
-const STRING_AT = /["'`][\w\-:./@=[\] ]*$/;
-/** An attribute, a property or an import whose value is no class, whatever it looks like. */
-const OTHER_AT = /(?:(?:\b(?:id|name|key|href|src|for|htmlFor|type|role|title|alt|slot|is|testId|testid)|(?<![\w-])(?:data|aria)-[\w-]+)\s*[=:]\s*\{?\s*["'`][^"'`]*|\b(?:from|import)\s*\(?\s*["'][^"']*|\b(?:require|getElementById|getByTestId|createElement|define)\(\s*["'`][^"'`]*)$/;
-const BACK = 300;
-
-/** A file's code with each comment blanked to its line breaks, so the lines stay. */
-const codeOf = (text: string): string => (/\/[*/]|<!--/.test(text) ? text.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|^[ \t]*\/\/.*$/gm, (m) => m.replace(/[^\n]+/g, "")) : text);
-/** A name that stands alone between spaces or quotes and starts with `lead`. The literal comes first, so a file is searched for it and not tried at every character. */
-const nameIn = (lead: string): RegExp => {
-  const start = lead === "" ? "(?<![^\\s\"'`])" : `${escape(lead)}(?<![^\\s"'\`]${escape(lead)})`;
-  return new RegExp(`${start}[^\\s"'\`<>{}(),;\\\\$]+(?=$|[\\s"'\`;]|\\$\\{)`, "gm");
-};
-const trimName = (s: string): string => s.replace(/[.:]+$/, "");
-
-/** The names a file writes that could be utility classes, each once, and the classes its own selectors define (with no prefix, every word of a file that has a class position). */
-function namesOf(file: string, text: string, lead: string): Pick<FileText, "names" | "defined"> {
-  if (NOT_CODE.test(file) || (lead === "" ? !/class|@apply/.test(text) : !text.includes(lead))) return { names: [], defined: [] };
-  const code = codeOf(text);
+/** The names a file writes that could be utility classes, each once, the classes its own selectors define and those it nests under (with no prefix, every word of a file that has a class position). */
+function namesOf(file: string, text: string, lead: string): Pick<FileText, "names" | "defined" | "roots"> {
+  if (NOT_CODE.test(file) || (lead === "" ? !/class|@apply/.test(text) : !text.includes(lead))) return { names: [], defined: [], roots: [] };
   const defined: string[] = [];
   const selector = new RegExp(`\\.${escape(lead)}(?:[\\p{L}\\p{N}_-]|\\\\.)*`, "gu");
-  for (const m of code.match(selector) ?? []) defined.push(m.slice(1).replace(/\\(.)/g, "$1"));
-  return { names: [...new Set((code.match(nameIn(lead)) ?? []).map(trimName))], defined };
-}
-
-/**
- * Where a file writes `name` as a class could be written: in a class position, or in a string of code. In a stylesheet only `@apply` counts, and with no prefix only a class position. An attribute that takes
- * no class (`id`, `data-…`) and an import are none. Asked only for a name that is no class.
- */
-function placesOf(file: string, text: string, lead: string, name: string): ClassUse[] {
-  const out: ClassUse[] = [];
-  const code = codeOf(text);
-  const sheet = SHEET.test(file);
-  let line = 1;
-  let at = 0;
-  for (const m of code.matchAll(nameIn(lead))) {
-    if (trimName(m[0]) !== name) continue;
-    const end = m.index + m[0].length;
-    const before = code.slice(Math.max(0, m.index - BACK), m.index);
-    const inClass = CLASS_AT.test(before);
-    if (!inClass && (sheet || lead === "" || !STRING_AT.test(before))) continue;
-    if (OTHER_AT.test(before)) continue;
-    for (; at < m.index; at++) if (code.charCodeAt(at) === 10) line++;
-    // built from parts: `"x-p-" + size`, `x-p-${size}`
-    const built = m[0].endsWith("-") && /^(?:\$\{|["'`]\s*\+)/.test(code.slice(end, end + 8));
-    out.push({ line, ...(inClass && { inClass }), ...(built && { built }) });
-  }
-  return out;
+  for (const m of text.match(selector) ?? []) defined.push(m.slice(1).replace(/\\(.)/g, "$1"));
+  return { names: [...new Set((text.match(nameIn(lead)) ?? []).map(trimName))], defined, roots: /&[-_]/.test(text) ? nestedRoots(text, lead) : [] };
 }
 
 /**
@@ -279,18 +236,27 @@ export function textOf(file: string, text: string, lead: string): FileText {
   return { words: noOverrides(file, text) ? [] : [...words], classes: [...classes], imports: [...new Set([...liveText(file, text).matchAll(IMPORT)].map((m) => m[1]!))], ...namesOf(file, text, lead) };
 }
 
+/** The names the files write that could be utility classes, and where. */
+export interface Written {
+  uses: readonly { name: string; file: string }[];
+  defined: ReadonlySet<string>;
+  roots: ReadonlySet<string>;
+  places: (file: string, name: string) => Place[];
+}
+
 /**
  * What the files of a scan hold beside the variable names (`ScanText`): read a second time, only when a theme has utilities. In a watch run a file the scan did not read again is not read here either.
  * `own`: the theme's files (it, what it extends, its include files), scanned or not: their properties and values are theme data, no overrides, so only a class written in one counts.
  * `isOutput`: whether a path a file imports is in the theme's output.
  */
-export function scanText(dir: string, read: Scan["read"], prefix: string, o: { own?: readonly string[]; isOutput?: (spec: string, file: string) => boolean; cache?: ScanCache | undefined; report?: boolean } = {}): ScanText {
+export function scanText(dir: string, read: Scan["read"], prefix: string, o: { own?: readonly string[]; isOutput?: (spec: string, file: string) => boolean; cache?: ScanCache | undefined } = {}): ScanText & { written: Written } {
   const words = new Set<string>();
   const classes = new Set<string>();
   const themeClasses = new Set<string>();
   let imports = false;
   const uses: { name: string; file: string }[] = [];
   const defined = new Set<string>();
+  const roots = new Set<string>();
   const lead = prefix === "" ? "" : `${prefix}-`;
   const textIn = (abs: string): FileText | undefined => {
     const entry = o.cache?.get(`${prefix}\0${abs}`);
@@ -315,10 +281,11 @@ export function scanText(dir: string, read: Scan["read"], prefix: string, o: { o
     for (const c of found.classes) classes.add(c);
     for (const name of found.names) uses.push({ name, file });
     for (const c of found.defined) defined.add(c);
+    for (const c of found.roots) roots.add(c);
     imports ||= o.isOutput !== undefined && found.imports.some((spec) => o.isOutput!(spec, file));
   }
   const holds = (s: string, ...sets: ReadonlySet<string>[]): boolean => s.length > LONGEST || !SEARCHABLE.test(s) || sets.some((x) => x.has(s));
-  return { files: read.length, classes, themeClasses, imports, ...(o.report !== false && { uses, defined, places: (file: string, name: string) => placesOf(file, readFileSync(resolve(dir, file), "utf8"), lead, name) }), has: (name) => holds(name, classes, themeClasses), word: (text) => holds(trimJoins(text), words) };
+  return { files: read.length, classes, themeClasses, imports, written: { uses, defined, roots, places: (file, name) => placesOf(file, readFileSync(resolve(dir, file), "utf8"), lead, name) }, has: (name) => holds(name, classes, themeClasses), word: (text) => holds(trimJoins(text), words) };
 }
 
 /** The files the written globs name (relative to `dir`, `..` allowed), and the globs that matched none; `!` entries are returned as matchers. */
