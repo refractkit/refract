@@ -43,7 +43,7 @@ export interface ReportInput {
   shades?: string;
   /** The lines of "Next steps" (a migrated build config): plain lines, no checkboxes. */
   next?: readonly string[];
-  /** The line that leads a theme with utilities: 0.2.0 prints none of its classes yet. */
+  /** The line that leads a theme with utilities: how many of 0.1's classes it has, and what the markup needs. */
   headline?: string;
   /** The theme's 0.1 colour utility classes read the dropped tones (they are listed under utilities.colors). */
   tonesReadByUtilities?: boolean;

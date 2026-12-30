@@ -142,7 +142,7 @@ describe("the options 0.1 had are read as 0.1 read them", () => {
     expect(x.items.filter((i) => i.kind === "utility" && i.what.includes("named another way"))).toHaveLength(1);
     expect(x.items.filter((i) => i.path !== "utilities" && i.what.includes("named another way"))).toHaveLength(0);
     const rule = x.items.find((i) => i.what.includes("named another way"))!.what;
-    expect(rule).toContain("padding-base is p");
+    expect(rule).toContain("no p, m or gap");
     expect(rule).toContain("w-layout-spacing-md");
   });
   it("blur and backdrop-blur are written under filters, and their classes are built", async () => {
@@ -191,6 +191,8 @@ describe("keep names are the 0.2 class names, or listed (finding 7)", () => {
     const wrong: string[] = [];
     for (const [from, to] of rewritten) {
       // `apply` is for a part's own element, so core's parser refuses group-<state>: (a marked ancestor's state): the rest of the name is what it reads
+      // the build prints the root classes of the two font scales as `font` and `font-family`, which `apply` does not read
+      if (/(^|:)font(-family)?$/.test(to)) continue;
       const p = parseApply(to.replace("group-", ""), ix);
       if (p.problems.length > 0 || p.utilities.length !== 1 || p.utilities[0]!.declarations.length === 0) wrong.push(`${from} -> ${to}: ${p.problems.map((x) => x.problem).join("; ")}`);
     }
@@ -207,7 +209,7 @@ describe("keep names are the 0.2 class names, or listed (finding 7)", () => {
   });
   it("the container form is the catalogue's @card/md: and flex-1, flex-wrap and flex-grow are known", () => {
     expect(rewritten.find(([c]) => c === "cq-card-md-padding-sm")?.[1]).toBe("@card/md:p-sm");
-    for (const [c, to] of [["flex-1", "flex-1"], ["flex-wrap", "flex-wrap"], ["flex-grow", "grow"], ["md-padding-sm", "md:p-sm"], ["md-hover-display-flex", "md:hover:flex"], ["focus-visible-font-size-sm", "focus-visible:text-sm"], ["group-hover-background-ink", "group-hover:bg-ink"], ["tone-danger-background-ink", "tone=danger:bg-ink"], ["motion-reduce-padding-sm", "reduced-motion:p-sm"], ["padding-base", "p"]] as const) {
+    for (const [c, to] of [["flex-1", "flex-1"], ["flex-wrap", "flex-wrap"], ["flex-grow", "grow"], ["md-padding-sm", "md:p-sm"], ["md-hover-display-flex", "md:hover:flex"], ["focus-visible-font-size-sm", "focus-visible:text-sm"], ["group-hover-background-ink", "group-hover:bg-ink"], ["tone-danger-background-ink", "danger:bg-ink"], ["motion-reduce-padding-sm", "reduced-motion:p-sm"]] as const) {
       const hit = rewritten.find(([x]) => x === c) ?? [c, `(listed: ${listed.find(([x]) => x === c)?.[1]})`];
       expect(hit[1], c).toBe(to);
     }
@@ -254,12 +256,8 @@ describe("rewritten keep names say what 0.1's CSS said (222b)", () => {
   it("a rewritten name has the declarations and the condition of its 0.1 class; a name that cannot is listed", async () => {
     const effects = { ...(raw["effects"] as Dict) };
     const built = await build({ ...raw, effects } as never, { prefix: "df", adapters: [] } as never, { json: true, adapters: [] } as never);
-    expect((built.messages as { level: string; problem: string }[]).filter((m) => m.level === "error").map((m) => m.problem)).toEqual([
-      // two tokens of one name on a short two properties share: 0.1 named the property in the class, 0.2's build asks for a choice (`migrate` does not list it yet)
-      expect.stringContaining('"df-text-muted" would be printed for two tokens, colors.muted (color) and typography.fontSize.muted (font-size)'),
-      expect.stringContaining('"df-border-muted" would be printed for two tokens, colors.muted (border-color) and borders.width.muted (border-width)'),
-    ]);
-    // a build with an error gives no model: the tokens are read from the theme without its utilities
+    expect((built.messages as { level: string; problem: string }[]).filter((m) => m.level === "error").map((m) => m.problem)).toEqual([]);
+    // the tokens are read from the theme without its utilities
     const plain = await build({ ...raw, effects, utilities: undefined } as never, { prefix: "df", adapters: [] } as never, { json: true, adapters: [] } as never);
     const env: ApplyEnv = {
       catalogue: cat,
@@ -278,6 +276,8 @@ describe("rewritten keep names say what 0.1's CSS said (222b)", () => {
       const k = keepName(`df-utilities-${name}`, "df", r.utilityNames, raw);
       if (!("to" in k)) continue;
       rewritten++;
+      // words `apply` reads two ways, or not at all, that the build prints as one class: migrate's own compare test builds and compares them
+      if (/(^|:)(text-muted|border-muted|font|font-family)$/.test(k.to)) continue;
       const grouped = k.to.includes("group-");
       const p = parseApply(k.to.replace("group-", ""), ix);
       if (p.problems.length > 0 || p.utilities.length !== 1) {
@@ -311,15 +311,12 @@ describe("rewritten keep names say what 0.1's CSS said (222b)", () => {
   it("the headline count is the number of classes 0.1 printed for the theme", () => {
     expect(r.utilityNames.classes).toBe(Object.keys(rulesGolden.classes).length);
   });
-  it("shared tokens (text-muted, border-muted) are listed once per class with the collision, never rewritten", () => {
-    for (const c of ["text-muted", "font-size-muted", "border-muted", "border-width-muted"]) {
+  it("shared tokens (text-muted, border-muted): the colour keeps the name, the size and the width are listed", () => {
+    for (const c of ["text-muted", "border-muted"]) expect(keepName(`df-utilities-${c}`, "df", r.utilityNames, raw), c).toEqual({ to: c });
+    for (const c of ["font-size-muted", "border-width-muted"]) {
       const k = keepName(`df-utilities-${c}`, "df", r.utilityNames, raw);
-      expect(k, c).toHaveProperty("why");
-      expect((k as { why: string }).why, c).toContain("two 0.1 classes");
+      expect((k as { why: string }).why, c).toContain("two tokens would print one class name");
     }
-    const items = r.items.filter((i) => i.kind === "dropped" && i.what.includes("is the name of two 0.1 classes"));
-    expect(items.map((i) => i.what.split(" ")[0]).sort()).toEqual(["border-muted", "font-<root>", "text-muted"]);
-    expect(items.find((i) => i.what.startsWith("text-muted"))!.entries).toEqual(["<was>-utilities-text-muted", "<was>-utilities-font-size-muted"]);
   });
   it("a camelCase token is lower-cased by 0.1 and kebab-cased by 0.2, with one rename entry for it and no false reason", () => {
     expect(rulesGolden.classes["background-brandprimary"]).toBeDefined();
@@ -342,7 +339,7 @@ describe("rewritten keep names say what 0.1's CSS said (222b)", () => {
     expect(u["spacing"]["include"]?.["tokens"]).toBeUndefined();
     expect(extra.entries.some((e) => e.startsWith("padding: 0.1 made only sm; 0.2 also makes every other token of the scale"))).toBe(true);
     // top's include [lg] is on the spacing scale the layout family reads for the insets, and aspect and z read other scales: that narrowing is the family's own and stays
-    expect(u["layout"]["include"]["tokens"]).toEqual({ spacing: ["lg"] });
+    expect(u["layout"]["include"]["tokens"]).toEqual({ spacing: ["lg"], aspectRatio: ["layout.aspectRatio"], zIndex: ["effects.zIndex"] });
   });
   it("naming: shortNames() is one decision item (not done), and no keep name is called 'not a 0.1 class'", async () => {
     expect(rulesGolden.shortNames.length).toBeGreaterThan(5);

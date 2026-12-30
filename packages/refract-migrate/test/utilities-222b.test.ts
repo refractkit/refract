@@ -17,11 +17,13 @@ const T: Dict = {
 
 describe("a theme with utilities leads with the count (R-IN-8)", () => {
   const r = migrate(T);
-  it("the headline says 0.2.0 prints none of the N classes, and the report starts with it", () => {
-    expect(r.headline).toMatch(/^0\.2\.0 prints none of its \d+ utility classes yet/);
+  it("the headline says how many 0.1 classes have a 0.2 class and what the markup needs, and the report starts with it", () => {
+    expect(r.headline).toMatch(/^\d+ of \d+ 0\.1 utility classes have a 0\.2 class in the migrated theme \(\d+ have none, listed with why\)/);
+    expect(r.headline).toContain("utilities.keep");
+    expect(r.headline).toContain("migrate-classes.json");
     expect(r.report.split("\n")[2]).toBe(r.headline);
     // spacing: (p, m, ..) one scale of three tokens (base, sm, none) -> counted by the table
-    expect(r.utilityNames.classes).toBeGreaterThan(100);
+    expect(r.utilityNames.old.length).toBeGreaterThan(100);
   });
   it("a theme with no utilities has none", () => {
     expect(migrate({ colors: { ink: "#111111" } }).headline).toBeUndefined();

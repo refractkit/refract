@@ -3,6 +3,8 @@
 import { componentsOf, draftAxes } from "./axes.js";
 import { deriveAxes } from "./parent-axes.js";
 import { followRenames, renameReservedComponents } from "./output-names.js";
+import { listMixins } from "./passes/mixin-classes.js";
+import { settleNames, tellClasses } from "./passes/utilities.js";
 import { PASSES } from "./passes/index.js";
 import { clone, formatPath, isObj } from "./path.js";
 import { orderItems, renderReport } from "./report.js";
@@ -144,7 +146,7 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
   for (const [name, entry] of Object.entries(options.axes ?? {})) if (!(name in axes)) axes[name] = entry;
 
   const winners: WinnerPlan[] = [];
-  const utilityNames: UtilityNames = { states: {}, breakpoints: [], containers: {}, classes: 0, exact: true };
+  const utilityNames: UtilityNames = { states: {}, breakpoints: [], containers: {}, old: [], classes: 0, bases: {}, excluded: {}, mapped: 0, lost: {}, exact: true };
   const axisClasses: AxisClass[] = [];
   const ctx: Ctx = {
     old,
@@ -273,13 +275,17 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
   // a component or part named like a name the SCSS or styled-components output spells itself is renamed, with a report line (step 104). It runs after the passes because the part names are theirs to make (an axis, a modifier), so the rename follows what the passes recorded instead
   // the passes recorded the old names (call-site classes, winner plans, report paths, 0.1 lines): they follow the rename
   const lines: ReportItem[] = [];
-  const renamed = renameReservedComponents(ordered, (i) => lines.push(i));
+  // two utility classes with one name leave one token out, and a component or a part named like a class is renamed with the reserved ones: the written theme builds
+  const made = settleNames(ordered, utilityNames);
+  const renamed = renameReservedComponents(ordered, (i) => lines.push(i), made);
   followRenames(renamed, { axisClasses, winners, items });
   for (const k of [...origin.keys()]) {
     const to = renamed.path(k);
     if (to !== k) origin.set(to, origin.get(k)!);
   }
   items.push(...lines);
+  listMixins(ordered, made);
+  tellClasses(ordered, utilityNames, (i) => ctx.item(i));
 
   // 0.1's colour utility classes read the named tones 0.2 does not write: those classes are lost, and the report says so (step 222b)
   const colourUtils = isObj(old["utilities"]) && isObj((old["utilities"] as Dict)["colors"]) ? ((old["utilities"] as Dict)["colors"] as Dict) : (old["utilities"] as Dict | undefined)?.["colors"] === true ? {} : undefined;
@@ -293,7 +299,9 @@ export function migrateWith(passes: readonly Pass[], raw01: unknown, options: Mi
       ctx.item({ kind: "dropped", path: "utilities.colors", what: "colour classes 0.1 made for named tones 0.2 does not write are lost (0.2 writes a tone only where a token, part or element reads it)", fix: "write the tone again (--keep-tones, or by hand) and add the class by hand in a part, or use the palette's base", entries: dropped.flatMap((d) => d.names.map((n) => n.split(":")[0]!.trim()).flatMap((tone) => chosen.map((f) => `${was}-utilities-${f}-${d.token.replace(/^colors\./, "").split(".").map((x) => x.toLowerCase()).join("-")}-${tone}`))) });
     }
   }
-  const headline = utilityNames.classes > 0 && isObj(next["utilities"]) ? `0.2.0 prints none of its ${utilityNames.exact ? "" : "about "}${utilityNames.classes} utility classes yet: the utilities block is written and checked, and the build skips it with a warning until the release that prints them` : undefined;
+  const total = utilityNames.old.length;
+  const about = utilityNames.exact ? "" : "about ";
+  const headline = total > 0 && isObj(ordered["utilities"]) ? `${utilityNames.mapped} of ${about}${total} 0.1 utility classes have a 0.2 class in the migrated theme (${total - utilityNames.mapped} have none, listed with why). An app build prints only the classes its files write in the new spelling: change your markup (--scan writes migrate-classes.json, old name to new) or the class is gone; name the classes built at run time in utilities.keep` : undefined;
   const file = options.file;
   const shades = options.shadesFollowModes === true ? `yes (${options.shadesSource ?? "flag"})` : "no (0.1's default)";
   const sorted = orderItems(items);

@@ -94,14 +94,24 @@ export interface AxisClass {
   /** The 0.2 part the attribute sits on (after any rename). */
   part: string;
 }
-/** What the utilities pass learned that `keep` names need: each state's 0.2 name, the theme's breakpoints and containers, and how many classes 0.1 made. */
+/** What the utilities pass learned that `keep` names need: each state's 0.2 name, the theme's breakpoints and containers, and the classes 0.1 made with what became of each. */
 export interface UtilityNames {
   states: Record<string, UtilityState>;
   breakpoints: string[];
   containers: Record<string, string[]>;
-  /** The classes 0.1 printed for the block (counted by the table: an estimate for a palette's generated tones). */
+  /** The classes 0.1 printed for the block, without `<prefix>-utilities-` (read by the table: an estimate for a palette's generated tones). */
+  old: string[];
+  /** Each of `old` without its conditions (`md-hover-padding-sm` -> `padding-sm`). */
+  bases: Record<string, string>;
+  /** How many classes 0.1 made (the length of `old`). */
   classes: number;
-  /** Whether `classes` is exact (a palette with its own tones or a ladder makes classes the table cannot count). */
+  /** The tokens left out of a family so no two classes have one name (`fontSize:muted` -> why). */
+  excluded: Record<string, string>;
+  /** How many of `old` have a 0.2 class in the written theme. */
+  mapped: number;
+  /** The others, by why they have none. */
+  lost: Record<string, string[]>;
+  /** Whether `old` is exact (a palette with its own tones or a ladder makes classes the table cannot count). */
   exact: boolean;
 }
 

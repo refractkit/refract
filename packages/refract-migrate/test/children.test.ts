@@ -313,9 +313,9 @@ describe("4. utilities (Q1233)", () => {
     const states = (r.raw as Dict)["states"] as Dict;
     expect(Object.keys(states).sort()).toEqual(["busy", "stateOpen"]);
     // each cut state is one dropped item for the theme, with the 0.1 class names per category (222b)
-    expect(r.items.filter((i) => i.kind === "dropped" && i.what.includes("peer-focus"))).toHaveLength(1);
-    expect(r.items.filter((i) => i.kind === "dropped" && i.what.includes("motion-safe"))).toHaveLength(1);
-    expect(r.items.find((i) => i.kind === "dropped" && i.what.includes("peer-focus"))!.entries).toEqual(["spacing: <was>-utilities-peer-focus-<family>-<value>"]);
+    expect(r.items.filter((i) => i.kind === "dropped" && i.what.startsWith("the state peer-focus"))).toHaveLength(1);
+    expect(r.items.filter((i) => i.kind === "dropped" && i.what.startsWith("the state motion-safe"))).toHaveLength(1);
+    expect(r.items.find((i) => i.kind === "dropped" && i.what.startsWith("the state peer-focus"))!.entries).toEqual(["spacing: <was>-utilities-peer-focus-<family>-<value>"]);
   });
 
   it("the class names are one rule with every family's name; no effects class is dropped; stack and the hover/md order are listed once", () => {

@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { NO_CLASS, componentHelper, scanText } from "./call-sites.js";
 import type { ScanNames } from "./call-sites.js";
+import { mixinMoves } from "./passes/mixin-classes.js";
 import { keepName } from "./passes/utilities.js";
 import { byText } from "./path.js";
 import type { AxisClass, Dict, ReportItem, UtilityNames } from "./types.js";
@@ -164,6 +165,8 @@ export function scan(i: ScanInput): ScanResult {
   const classRe = new RegExp(String.raw`(?<![\w$-])${esc(lead)}(${CLASS_SUBS})-([A-Za-z0-9_-]*)`, "g");
   const varRe = new RegExp(String.raw`(?<![\w-])(--|\$)${esc(lead)}((?:${VAR_SUBS})-[A-Za-z0-9_-]*)`, "g");
   const anyRe = /(?<![\w$])[\w${}.-]*?(-(?:utilities|components)-)[\w-]*/g;
+  // the class that marks a group for the `group-` utility classes: an attribute in 0.2
+  const groupRe = lead !== "" && Object.keys(i.utilityNames.states).some((s) => s.startsWith("group-")) ? new RegExp(String.raw`(?<![\w$-])${esc(lead)}group(?![\w$-])`, "g") : undefined;
   const places = new Map<string, string[]>();
   const vplaces = new Map<string, string[]>();
   const built = new Map<string, string[]>();
@@ -202,6 +205,7 @@ export function scan(i: ScanInput): ScanResult {
           const key = `*${m[1]!}*`;
           built.set(key, [...(built.get(key) ?? []), `${name}:${k + 1}`]);
         }
+        for (const m of groupRe === undefined ? [] : l.matchAll(groupRe)) places.set(m[0], [...(places.get(m[0]) ?? []), `${name}:${k + 1}`]);
         for (const m of l.matchAll(varRe)) {
           const rest = l.slice(m.index! + m[0].length);
           const runtime = m[2]!.endsWith("-") || rest.startsWith("${");
@@ -225,13 +229,24 @@ export function scan(i: ScanInput): ScanResult {
   };
   const man = i.manifest;
   const componentKey = (g: string): string | undefined => Object.keys(man?.components ?? {}).find((k) => k.toLowerCase() === g.toLowerCase());
+  const moves = mixinMoves(i.raw);
   for (const cls of [...places.keys()].sort(byText)) {
     const at = places.get(cls)!;
+    if (cls === `${lead}group`) {
+      const attr = `data-${[i.prefix, "group"].filter((x) => x !== "").join("-")}`;
+      put(cls, attr, `the 0.1 class ${cls} marks a group: 0.2 reads the attribute ${attr}`, `write ${attr} on the element in place of the class`, at);
+      continue;
+    }
+    const mixin = moves.get(cls.slice(lead.length).toLowerCase());
+    if (mixin !== undefined) {
+      put(cls, full(mixin), `the 0.1 recipe class ${cls} is ${full(mixin)} in 0.2: the mixin printed as a class (utilities.mixins)`, `write ${full(mixin)} where it stands`, at);
+      continue;
+    }
     const sub = new RegExp(`^${esc(lead)}(${CLASS_SUBS})-(.*)$`).exec(cls)!;
     if (sub[1] === "utilities") {
       const r = keepName(cls, i.was, i.utilityNames, i.raw);
       if ("to" in r) put(cls, full(r.to), `the 0.1 utility class ${cls} is ${full(r.to)} in 0.2`, `write ${full(r.to)} where it stands (migrate-classes.json maps every class found, for a codemod)`, at);
-      else put(cls, null, `the 0.1 utility class ${cls} has no 0.2 class the written theme prints: ${r.why}`, "write the css in a part, or add the family the class needs to the theme's utilities, then use its class", at);
+      else put(cls, null, `the 0.1 utility class ${cls} has no 0.2 class the written theme prints: ${r.why}`, "take the class out of the markup, or write what it did: another class, or css on a part", at);
     } else if (sub[1] === "cq") {
       const key = Object.keys(man?.containers ?? {}).find((k) => k.toLowerCase() === sub[2]!.toLowerCase());
       if (key !== undefined) put(cls, man!.containers[key]!, `the 0.1 container class ${cls} is ${man!.containers[key]!} in 0.2`, `write ${man!.containers[key]!} where it stands`, at);
@@ -274,7 +289,7 @@ export function scan(i: ScanInput): ScanResult {
   }
   for (const cls of [...built.keys()].sort(byText)) {
     const what = cls.startsWith("*") ? `a class is built at run time with ${cls.slice(1, -1)} in it` : `a ${cls.startsWith("-") || cls.startsWith("$") ? "variable" : "class"} is built at run time from ${cls.slice(0, -1)}`;
-    put(cls, null, `${what}: migrate cannot tell which 0.1 names it makes, and it is not listed as one`, "find the names it makes (the markup's own list, or the values the variable takes) and write their 0.2 names; migrate-classes.json maps the literal start to null", built.get(cls)!, cls.startsWith("--") || cls.startsWith("$") ? "variables" : "classes");
+    put(cls, null, `${what}: migrate cannot tell which 0.1 names it makes, and it is not listed as one`, "find the names it makes (the markup's own list, or the values the variable takes) and write their 0.2 names; a utility class built at run time also goes in utilities.keep; migrate-classes.json maps the literal start to null", built.get(cls)!, cls.startsWith("--") || cls.startsWith("$") ? "variables" : "classes");
   }
   if (i.customNaming)
     items.push({ kind: "call-site", path: "classes", source: {}, what: "the classes in the scanned files were not listed: a target names its classes with naming, so migrate cannot tell which names are 0.1's classes", fix: "read the old names from the markup or the printed CSS: 0.2's names are the catalogue's (migrate-classes.json is written empty)", entries: [] });

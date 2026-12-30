@@ -311,7 +311,7 @@ describe("3. What was converted: the closing table (Q1237, Q1285)", () => {
     expect(read(a, "migrate-report.md")).toBe(read(b, "migrate-report.md"));
   });
 
-  it("states and pseudo-elements are counted in the written theme, units are named, utilities say 0.2.0 prints none, call sites and files get rows", () => {
+  it("states and pseudo-elements are counted in the written theme, units are named, utilities say what the markup needs, call sites and files get rows", () => {
     const rows = coverage({
       raw: { components: { button: { parts: { root: { states: { hover: {}, disabled: {} }, pseudo: { before: {} } } } } }, utilities: { spacing: {} } },
       rewrites: { extends: 1, utilities: 3, swap: 2, breakpoints: 4, "structure-ref": 5 },
@@ -333,7 +333,7 @@ describe("3. What was converted: the closing table (Q1237, Q1285)", () => {
     expect(by["structures"]).toMatchObject({ converted: 5, cut: ["layout.container.gutter"] });
     expect(by["child themes"]!.converted).toBe(2);
     expect(by["utilities"]).toMatchObject({ converted: 3, cut: ["utilities.colors"] });
-    expect(by["utilities"]!.note).toContain("0.2.0 does not print the classes yet");
+    expect(by["utilities"]!.note).toContain("an app build prints only the classes its files write");
     expect(by["globals"]).toMatchObject({ converted: 0, unbuilt: ["globals"] });
     // an adapter instance written commented out is not built yet, and not counted as converted
     expect(by["adapter instances"]).toMatchObject({ converted: 1, unbuilt: ["config.adapters[1] (react-native)"] });
@@ -542,8 +542,8 @@ describe("5. a 0.1 project: imports resolved against the output folders, receive
     expect(map["dt-components-buttons-primary"]).toBe("dt-buttons-primary");
     expect(map["dt-components-buttons-secondary"]).toBe("dt-buttons-secondary");
     expect(map["dt-layout-container"]).toBe("dt-container");
-    expect(map["dt-colors-solid-brand"]).toBeNull();
-    expect(items.find((i) => i.path === "classes.dt-colors-solid-brand")!.what).toContain("no class in 0.2");
+    // a subsystem recipe's class is the mixin's class (utilities.mixins)
+    expect(map["dt-colors-solid-brand"]).toBe("dt-colors-solid-brand");
     // the utility classes: the written config's prefix, then the name, like the report's own utility item
     expect(map["dt-utilities-padding-md"]).toBe("dt-p-md");
     expect(map["dt-utilities-md-padding-sm"]).toBe("dt-md:p-sm");
@@ -618,7 +618,7 @@ describe("4. every fixture: the unmigrated items it keeps, and why", () => {
     "config/scope-object-parent.config.ts": ["extends"],
   };
   /** Snapshots and case lists of the tests (0.1's own printed output, rule tables): data a test reads, not inputs of migrate. */
-  const DATA = ["children-0.1.json", "children-cases.json", "components.axes.json", "golden-0.1.json", "layout-0.1.json", "layout-keys.json", "media-0.1.json", "winners-0.1.json", "winners-cases.json"];
+  const DATA = ["children-0.1.json", "children-cases.json", "components.axes.json", "golden-0.1.json", "layout-0.1.json", "layout-keys.json", "utilities-golden-rules-0.1.json", "media-0.1.json", "winners-0.1.json", "winners-cases.json"];
   const THEMES = readdirSync(FIX).filter((f) => /\.(json|cjs)$/.test(f) && !DATA.includes(f));
   const CONFIGS = readdirSync(join(FIX, "config")).filter((f) => f.endsWith(".config.ts") && f !== "media-unit.config.ts");
 

@@ -51,7 +51,7 @@ describe("4. the headline is on stdout once", () => {
     let stdout = "";
     const code = await runMigrate([`${FIX}/children/utilities.json`, "--out", join(out, "theme.json")], { cwd: out, stdout: { write: (t) => (stdout += t) }, stderr: { write: () => undefined } });
     expect(code).toBe(0);
-    const head = /0\.2\.0 prints none of its/g;
+    const head = /0\.1 utility classes have a 0\.2 class/g;
     expect(stdout.match(head)?.length).toBe(1);
     // the report keeps its own copy, and the line after the headline on stdout is the summary
     expect(readFileSync(join(out, "migrate-report.md"), "utf8").match(head)?.length).toBe(1);

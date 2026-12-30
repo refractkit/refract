@@ -530,6 +530,8 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
   let manifestFacts: ManifestFacts | undefined;
   /** The v1 file's generated tokens the written theme's rules do not make (undefined: not known, the theme has no model). */
   let generatedGone: string[] | undefined;
+  /** The rules of the written theme as built (none while it has an error). */
+  let builtRules: { owner?: { kind?: string; name?: string } }[] | undefined;
   const setManifest = (b: { files?: Record<string, unknown> }): void => {
     const t = b.files?.["manifest.json"];
     if (typeof t !== "string") return;
@@ -624,6 +626,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
       model = last.model;
       setManifest(last as never);
     }
+    builtRules = (model as { rules?: typeof builtRules } | undefined)?.rules;
     if (v1 !== undefined) {
       // which generated tokens the written theme's rules make: the model of the written theme, or (while it has errors) of its tokens alone
       let tokenModel = model as { tokens?: { path: string }[] } | undefined;
@@ -801,8 +804,11 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
   const coloursAll: ColourChange[] = [...result.colours, ...kids.flatMap((k) => k.colours.map((c) => ({ ...c, token: `${c.token} (${k.file})` })))];
   const ordered = orderItems(items);
   const callsListed = ordered.filter((x) => x.kind === "call-site" && true).length;
+  // how many utility classes the migrated theme has: the trial build's, a theme with errors has none
+  const made = new Set((builtRules ?? []).flatMap((r) => (r.owner?.kind === "utility" && r.owner.name !== undefined ? [r.owner.name] : [])));
+  const headline = result.headline === undefined || made.size === 0 ? result.headline : `The migrated theme has ${made.size} utility classes. ${result.headline}`;
   const rows = coverage({ old: loaded.data, raw, rewrites: rewritesAll, items: ordered, ...(kids.length > 0 && { children: kids.length }), ...(configFacts !== undefined && { config: configFacts }), ...(loaded.child === true && { child: true }), ...(scanned !== undefined && { scan: { files: scanned.files, listed: callsListed } }), renamed: ordered.filter((x) => x.kind === "rename" && x.path.endsWith(".files")).reduce((n, x) => n + x.entries.filter(realRename).length, 0) });
-  const { text: report, summary: reportSummary } = renderReportParts({ file: named, items: ordered, scan: scanned === undefined ? false : { files: scanned.files, hits: scanned.hits, empty: scanned.empty }, coverage: rows, colours: coloursAll, rewrites: rewritesAll, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped, shades: result.shades, next, ...(result.headline !== undefined && { headline: result.headline }), ...(result.tonesReadByUtilities === true && { tonesReadByUtilities: true }) });
+  const { text: report, summary: reportSummary } = renderReportParts({ file: named, items: ordered, scan: scanned === undefined ? false : { files: scanned.files, hits: scanned.hits, empty: scanned.empty }, coverage: rows, colours: coloursAll, rewrites: rewritesAll, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped, shades: result.shades, next, ...(headline !== undefined && { headline }), ...(result.tonesReadByUtilities === true && { tonesReadByUtilities: true }) });
   const text = themeText(raw, format, format === "ts" ? corePackage() : "");
   const written: string[] = [];
   const files: (readonly [string, string, string])[] = [[outPath, out, text], ...kids.map((k) => [k.outPath, k.out, k.text] as const), [reportPath, reportShown, report], ...(configText === undefined ? [] : [[configPath, configShown, configText] as const]), ...(scanned === undefined ? [] : [[classesPath, shownPath(o.cwd, classesPath), `${JSON.stringify({ classes: scanned.classes, variables: scanned.variables }, null, 2)}\n`] as const])];
@@ -818,7 +824,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
   if (!inside(realpathSync(projectRoot(o.cwd)), realpathSync(dirname(outPath)))) messages.push({ code: "migrate.outside-project", level: "note", path: "", problem: `${out} is outside the project folder (${shownPath(o.cwd, projectRoot(o.cwd))})`, file: out });
   // a theme core could not check is not "0 errors": the first line says so and the run exits 1
   const unchecked = childParent?.checked === false;
-  const lines = [...(unchecked ? [`the written theme was not checked: its parent is not a 0.2 theme core can read here (see the report)`] : []), ...(result.headline !== undefined ? [result.headline] : []), `wrote ${out} (${Buffer.byteLength(text)} bytes)${kids.map((k) => `, ${k.out}`).join("")} and ${reportShown}${configText === undefined ? "" : ` and ${configShown}`}${scanned === undefined ? "" : ` and ${shownPath(o.cwd, classesPath)}`} from ${shown}`, ...(removedClasses ? [`removed ${shownPath(o.cwd, classesPath)} from an earlier run (this run scanned nothing)`] : []), reportSummary];
+  const lines = [...(unchecked ? [`the written theme was not checked: its parent is not a 0.2 theme core can read here (see the report)`] : []), ...(headline !== undefined ? [headline] : []), `wrote ${out} (${Buffer.byteLength(text)} bytes)${kids.map((k) => `, ${k.out}`).join("")} and ${reportShown}${configText === undefined ? "" : ` and ${configShown}`}${scanned === undefined ? "" : ` and ${shownPath(o.cwd, classesPath)}`} from ${shown}`, ...(removedClasses ? [`removed ${shownPath(o.cwd, classesPath)} from an earlier run (this run scanned nothing)`] : []), reportSummary];
   const errorsIn = (f: string): boolean => messages.some((m) => m.level === "error" && m.file === f);
   if (errorsIn(out)) lines.push(`the written theme has check errors: see ${reportShown}`);
   for (const k of kids) if (errorsIn(k.out)) lines.push(`the written child theme ${k.out} has check errors: see ${reportShown}`);

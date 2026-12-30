@@ -4,7 +4,8 @@
 //    `false` to leave one out) is `include.properties` (the catalogue's short name, or the CSS property where a short has a hyphen); a category's or a family's `include` / `exclude` are 0.2's token narrowing.
 //  - `states` is sorted by what each name is: a state (`hover`, `focus-visible` as `focusVisible`), an aria or data state (the alias 220a writes, `group-<alias>` for a group form), an `env` (`print`, `rtl`, `ltr`, `motion-reduce` as
 //    `reduced-motion`), or a registry mode value (`modes`). `peer-` and `motion-safe` are cut and listed. `breakpoints` is `at`, `containers` is `containers`, `stack` is the scan (0.2 prints a stacked class when the content
-//    scan finds it or `keep` names it) and is listed. The block is accepted by 0.2.0 and skipped with a warning (`build.not-yet`), which the report shows as a check line.
+//    scan finds it or `keep` names it) and is listed. Every class 0.1 made is listed (`oldNames`) and read against the written block (`keepName`): it has a 0.2 class, or a reason.
+//  - Two classes with one name are settled here (`settleNames`): the second token leaves its family, so the written theme builds.
 //  - The class names change (`<prefix>-utilities-padding-md` is `<prefix>-p-md`), so each category is one `utility` item with the names, and so is each thing 0.2 cannot say per 0.1 family.
 import { ARIA_ATTRIBUTE_STATE } from "@refractkit/core/build";
 import { isObj } from "../path.js";
@@ -40,6 +41,39 @@ const sided = (cat: string, name: string, shorts: string): Row[] =>
   ["", "-x", "-y", "-top", "-right", "-bottom", "-left", "-start", "-end"].map((sfx, i) => tok(cat, `${name}${sfx}`, "spacing", shorts.split(",")[i]!, shorts.split(",")[i]!, "spacing"));
 const SCREEN = "its screen is 100vh in 0.2 (0.1: 100dvh), so the class is as tall as the large viewport on a phone with a collapsing address bar";
 
+const SIZE_WORDS = ["full", "screen", "auto", "min", "max", "fit"];
+const AUTO_ROWS = ["margin", "margin-x", "margin-y", "margin-top", "margin-right", "margin-bottom", "margin-left", "margin-start", "margin-end", "inset", "inset-x", "inset-y", "top", "right", "bottom", "left", "inset-start", "inset-end"];
+/** The keyword classes 0.1 made beside the tokens of a family (only with `keywords: true`). 0.2 writes the same word after its own stem. */
+const OLD_WORDS: Readonly<Record<string, readonly string[]>> = {
+  ...Object.fromEntries(AUTO_ROWS.map((r) => [r, ["auto"]])),
+  w: [...SIZE_WORDS, "1-2", "1-3", "2-3", "1-4", "3-4"],
+  h: SIZE_WORDS,
+  "min-w": SIZE_WORDS,
+  "max-w": SIZE_WORDS,
+  "min-h": SIZE_WORDS,
+  "max-h": SIZE_WORDS,
+  transition: ["none"],
+};
+const COLOUR_WORDS = ["current", "inherit", "transparent"];
+/** The keyword classes 0.2 makes beside the tokens of a row (a token of one of these names meets it). Read against the published catalogue by a test. */
+export const NEW_WORDS: Readonly<Record<string, readonly string[]>> = {
+  ...Object.fromEntries(AUTO_ROWS.map((r) => [r, ["auto"]])),
+  background: COLOUR_WORDS,
+  text: COLOUR_WORDS,
+  border: COLOUR_WORDS,
+  rounded: ["full", "none"],
+  shadow: ["none"],
+  z: ["auto"],
+  aspect: ["auto", "square", "video"],
+  transition: ["none"],
+  w: [...SIZE_WORDS, "1-2", "1-3", "2-3", "1-4", "3-4"],
+  h: SIZE_WORDS,
+  "min-w": SIZE_WORDS,
+  "max-w": ["full", "screen", "min", "max", "fit", "none"],
+  "min-h": SIZE_WORDS,
+  "max-h": ["full", "screen", "min", "max", "fit", "none"],
+};
+
 /** The 0.1 catalogue as 0.2 owns it, in 0.1's own order (core's catalogue is the truth: `test/utilities-catalogue.test.ts` reads every row against it). */
 export const ROWS: readonly Row[] = [
   ...sided("spacing", "padding", "p,px,py,pt,pr,pb,pl,ps,pe"),
@@ -69,7 +103,7 @@ export const ROWS: readonly Row[] = [
   kws("typography", "font-style", "typography", "fontStyle", same("", "italic", "not-italic")),
   kws("typography", "white-space", "typography", "whiteSpace", same("whitespace-", "normal", "nowrap", "pre", "pre-line", "pre-wrap", "break-spaces")),
   tok("borders", "rounded", "radii", "rounded", "rounded", "radius"),
-  tok("borders", "border-width", "borders", "border", "border", "width"),
+  tok("borders", "border-width", "borders", "border", "border", "width", { note: "border-width: the class also sets border-style: solid (0.1 set the width only), so a border shows where nothing set a style" }),
   tok("effects", "shadow", "shadows", "shadow", "shadow", "shadow"),
   tok("effects", "opacity", "opacity", "opacity", "opacity", "opacity"),
   tok("effects", "z", "layout", "z", "z", "zIndex"),
@@ -178,7 +212,8 @@ function oldScaleNames(old: Dict, slot: string, withTones = true): string[] {
       for (const k of Object.keys(variants ?? {})) add([...path, k.toLowerCase()], false);
       return;
     }
-    for (const [k, v] of Object.entries(n)) walk(v, [...path, k.toLowerCase()]);
+    // a domain's recipes are no tokens
+    for (const [k, v] of Object.entries(n)) if (path.length > 0 || k !== "recipes") walk(v, [...path, k.toLowerCase()]);
   };
   walk(node, []);
   if (slot === "spacing" && !out.includes("none")) out.push("none");
@@ -202,45 +237,42 @@ function camelTokens(old: Dict, slot: string): { token: string; was: string; now
   return out;
 }
 
-/** How many classes 0.1 printed for a category: each family's tokens and keywords, once plain and once per state, breakpoint (and state with it when stacked) and container size. */
-function countCategory(old: Dict, o: Dict, fams: unknown, rows: readonly Row[]): number {
-  const bps = Object.entries(isObj(old["breakpoints"]) ? (old["breakpoints"] as Dict) : DEFAULT_BREAKPOINTS).filter(([, w]) => w !== 0).length;
-  const sizes = isObj(old["containers"]) ? Object.values(old["containers"] as Dict).reduce<number>((n, c) => n + (isObj(c) && isObj(c["sizes"]) ? Object.keys(c["sizes"] as Dict).length : 0), 0) : 0;
+/** A 0.1 class of a category, without `<prefix>-utilities-`: the condition prefix (`md-hover-`, or none) and the bare class (`padding-sm`). */
+interface OldClass {
+  prefix: string;
+  base: string;
+}
+
+/** The classes 0.1 printed for a category: each family's tokens and keywords, once plain and once per state, breakpoint (and state with it when stacked) and container size. */
+function classesOf(old: Dict, o: Dict, fams: unknown, rows: readonly Row[]): OldClass[] {
+  const bps = Object.entries(isObj(old["breakpoints"]) ? (old["breakpoints"] as Dict) : DEFAULT_BREAKPOINTS).filter(([, w]) => w !== 0).map(([n]) => n);
+  const sizes = isObj(old["containers"]) ? Object.entries(old["containers"] as Dict).flatMap(([c, d]) => (isObj(d) && isObj(d["sizes"]) ? Object.keys(d["sizes"] as Dict).map((z) => `cq-${c}-${z}`) : [])) : [];
   const own = (name: string): Dict => (isObj(fams) && isObj((fams as Dict)[name]) ? ((fams as Dict)[name] as Dict) : {});
   const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
   const inc = strs(o["include"]);
   const exc = strs(o["exclude"]);
   const hit = (list: string[], n: string): boolean => list.some((p) => { const e = p.split(".").map((x) => x.toLowerCase()).join("-"); return n === e || n.startsWith(`${e}-`); });
-  let total = 0;
+  const out: OldClass[] = [];
   for (const r of rows) {
     const f = own(r.name);
-    let base: number;
-    if (r.words !== undefined) {
-      const fi = strs(f["include"]);
-      const fe = strs(f["exclude"]);
-      base = Object.keys(r.words).filter((k) => (fi.length === 0 || fi.includes(k)) && !fe.includes(k)).length;
-    }
+    const fi = strs(f["include"]);
+    const fe = strs(f["exclude"]);
+    const word = (k: string): boolean => (fi.length === 0 || fi.includes(k)) && !fe.includes(k);
+    let names: string[];
+    if (r.words !== undefined) names = Object.keys(r.words).filter(word);
     else {
-      const names = new Set((r.cat === "sizing" ? ["sizes", "spacing"] : [r.slot!]).flatMap((sl) => oldScaleNames(old, sl)));
-      const fi = strs(f["include"]);
-      const fe = strs(f["exclude"]);
-      base = [...names].filter((n) => (inc.length === 0 || hit(inc, n)) && (fi.length === 0 || hit(fi, n)) && !hit(exc, n) && !hit(fe, n)).length;
-      // a family's own include or exclude names its keywords too (auto)
-      if (o["keywords"] === true) {
-        const total = r.name.startsWith("margin") || AUTO_INSETS.includes(r.name) ? 1 : (KEYWORD_COUNT[r.name] ?? 0);
-        base += fi.length > 0 || fe.length > 0 ? (r.name.startsWith("margin") || AUTO_INSETS.includes(r.name) ? (fi.length === 0 || fi.includes("auto")) && !fe.includes("auto") ? 1 : 0 : total) : total;
-      }
+      const tokens = new Set((r.cat === "sizing" ? ["sizes", "spacing"] : [r.slot!]).flatMap((sl) => oldScaleNames(old, sl)));
+      names = [...tokens].filter((n) => (inc.length === 0 || hit(inc, n)) && (fi.length === 0 || hit(fi, n)) && !hit(exc, n) && !hit(fe, n));
+      if (o["keywords"] === true) names = [...new Set([...names, ...(OLD_WORDS[r.name] ?? []).filter(word)])];
     }
-    const sts = Array.isArray(f["states"]) ? (f["states"] as unknown[]).length : strs(o["states"]).length;
+    const states = (Array.isArray(f["states"]) ? strs(f["states"]) : strs(o["states"])).map((s) => s.replace(/[^A-Za-z0-9-]/g, "-"));
     const on = (key: string): boolean => (f[key] !== undefined ? f[key] === true || (Array.isArray(f[key]) && (f[key] as unknown[]).length > 0) : o[key] === true || (Array.isArray(o[key]) && (o[key] as unknown[]).includes(r.name)));
-    const b = on("breakpoints") ? bps : 0;
-    total += base * (1 + sts + b + (o["stack"] === true ? b * sts : 0) + (on("containers") ? sizes : 0));
+    const b = on("breakpoints") ? bps : [];
+    const prefixes = ["", ...states, ...b, ...(o["stack"] === true ? b.flatMap((bp) => states.map((st) => `${bp}-${st}`)) : []), ...(on("containers") ? sizes : [])];
+    for (const p of prefixes) for (const n of names) out.push({ prefix: p === "" ? "" : `${p}-`, base: `${r.name}-${n}` });
   }
-  return total;
+  return out;
 }
-const AUTO_INSETS = ["inset", "inset-x", "inset-y", "top", "right", "bottom", "left", "inset-start", "inset-end"];
-const KEYWORD_COUNT: Record<string, number> = { w: 11, h: 6, "min-w": 6, "max-w": 6, "min-h": 6, "max-h": 6, transition: 1 };
-
 /** Writes the 0.2 `utilities` block, claiming 0.1's. Called by the components pass, which owns the alias book (an alias is declared once in the theme). */
 export function migrateUtilities(ctx: Ctx, book: AliasBook): void {
   const u = ctx.old["utilities"];
@@ -360,7 +392,12 @@ export function migrateUtilities(ctx: Ctx, book: AliasBook): void {
     const picked = rows.filter((r) => selected.has(r.name));
     const flags: string[] = [];
 
-    ctx.utilityNames.classes += countCategory(ctx.old, o, fams, picked);
+    for (const c of classesOf(ctx.old, o, fams, picked)) {
+      const name = `${c.prefix}${c.base}`;
+      if (!(name in ctx.utilityNames.bases)) ctx.utilityNames.old.push(name);
+      ctx.utilityNames.bases[name] = c.base;
+    }
+    ctx.utilityNames.classes = ctx.utilityNames.old.length;
     for (const r of picked) {
       pickedRows.add(r.name);
       if (r.slot !== undefined) for (const sl of r.fam === "sizing" ? ["sizes", "spacing"] : [r.slot]) pickedSlots.add(sl);
@@ -468,7 +505,7 @@ export function migrateUtilities(ctx: Ctx, book: AliasBook): void {
     const lost = picked.flatMap((r) => (r.gone ?? []).map((c) => `${OLD}${(r.words !== undefined ? r.name : r.name)}-${r.words !== undefined ? Object.keys(r.words).find((k) => r.words![k] === c)! : c.slice((r.stem ?? "").length + 1)} → (no class: 0.2's ${r.prop} has no ${c})`));
     if (lost.length > 0) item(cat, `${cat}: classes 0.1 made that 0.2 does not`, "use a part with the css for them, or the nearest keyword", lost, "dropped");
     const changed = picked.filter((r) => r.note !== undefined).map((r) => r.note!);
-    if (changed.length > 0) item(cat, `${cat}: a keyword class has another value`, "check what the page needs: the class is kept, its value is not 0.1's", changed);
+    if (changed.length > 0) item(cat, `${cat}: a class is kept and prints otherwise than 0.1's`, "check what the page needs", changed);
     // 0.1 made `auto`, `full`, `none` ... only with keywords: true; 0.2 makes a family's keywords with it
     if (o["keywords"] !== true && ["spacing", "sizing", "motion"].includes(cat) && picked.length > 0)
       flags.push("0.1 made the keyword classes (m-auto, w-full, transition-none, ...) only with keywords: true: 0.2 makes them with the family");
@@ -489,6 +526,8 @@ export function migrateUtilities(ctx: Ctx, book: AliasBook): void {
     if (e.containers) spec["containers"] = true;
     if (e.modes.size > 0) spec["modes"] = [...e.modes];
     const inc: Dict = {};
+    /** Every token of a slot, by its full path: a keyed list leaves out the tokens of a slot it does not name. */
+    const domainOf = (slot: string): string => (slot === "colors" ? "colors" : [Object.entries(ctx.old).find(([k, v]) => k !== "utilities" && isObj(v) && slot in v)?.[0], slot].filter(Boolean).join("."));
     const whole = WHOLE.has(fam) && ROWS.filter((r) => r.fam === fam).every((r) => e.props.includes(r.prop));
     if (!whole) inc["properties"] = e.props;
     // a family of one scale takes its tokens as a list, a family of several keys them by scale (utilities/11)
@@ -504,7 +543,7 @@ export function migrateUtilities(ctx: Ctx, book: AliasBook): void {
         extra.push(`${x.row}: 0.1 made only ${x.include.join(", ")}; 0.2 also makes ${all ? union.filter((t) => !x.include!.includes(t)).join(", ") : "every other token of the scale"}`);
       }
     }
-    if (tokensOut.size > 0) inc["tokens"] = slotsOf(fam).length > 1 ? Object.fromEntries([...tokensOut].map(([k, v]) => [k, v])) : [...new Set([...tokensOut.values()].flat())];
+    if (tokensOut.size > 0) inc["tokens"] = slotsOf(fam).length > 1 ? Object.fromEntries([...[...e.narrow].filter(([, rows]) => rows.some((x) => x.include === undefined)).map(([slot]): [string, string[]] => [slot, [domainOf(slot)]]), ...tokensOut]) : [...new Set([...tokensOut.values()].flat())];
     if (Object.keys(inc).length > 0) spec["include"] = inc;
     const exs = e.excludes.map((x) => x.exclude);
     const exOut = exs.length === 0 ? [] : exs[0]!.filter((t) => exs.every((l) => l.includes(t)));
@@ -529,14 +568,6 @@ export function migrateUtilities(ctx: Ctx, book: AliasBook): void {
   ctx.rewrite("utilities", Object.keys(block).length);
 
   // the naming rule, once: every family's class is <prefix>-<short>-<value> (ADR 0007 decision 4), and what differs from it is the category's item above
-  // a token both scales of a shared stem have is one 0.2 name for two 0.1 classes (text-muted: a colour and a size): listed, one item per stem and token
-  for (const [stem, pair] of Object.entries(COLLIDING)) {
-    const a = oldScaleNames(ctx.old, pair[0]!, false);
-    const b = new Set(oldScaleNames(ctx.old, pair[1]!, false));
-    const rows = ROWS.filter((r) => r.stem === stem && r.slot !== undefined && pair.includes(r.slot) && pickedRows.has(r.name));
-    if (rows.length === 0) continue;
-    for (const w of a.filter((x) => b.has(x))) item(undefined, `${stem}-${w === "base" ? "<root>" : w} is the name of two 0.1 classes (the ${pair.join(" and the ")} scales both have ${w}) and 0.2 refuses it`, "write the css in a part, or rename one token", rows.map((r) => `${OLD}${r.name}${w === "base" ? "" : `-${w}`}`), "dropped");
-  }
   if (pickedSlots.has("colors")) {
     const own = (n: unknown): boolean => isObj(n) && Object.entries(n).some(([k, v]) => ["ladder", "steps", "light", "lighter", "dark", "darker", "tones"].includes(k) || own(v));
     if (own(ctx.old["colors"])) ctx.utilityNames.exact = false;
@@ -555,11 +586,18 @@ export function migrateUtilities(ctx: Ctx, book: AliasBook): void {
   for (const k of prefixes) if (PREFIX[k] !== undefined) rule.push(PREFIX[k]!);
   item(
     undefined,
-    "the utility classes are named another way in 0.2: <prefix>-<short>-<value> (<prefix>-p-md for <was>-utilities-padding-md), with no utilities- in the name, the condition prefixes in front joined by \":\" (md:hover:p-md), a token at the root of its scale with no value part (padding-base is p), a keyword with the name the catalogue gives it (hidden, flex-row, w-full), and a token that is not in the property's own scale by its full path (w-layout-spacing-md for a spacing token, where the sizes scale has none of that name)",
+    "the utility classes are named another way in 0.2: <prefix>-<short>-<value> (<prefix>-p-md for <was>-utilities-padding-md), with no utilities- in the name, the condition prefixes in front joined by \":\" (md:hover:p-md), a token at the root of its scale with no value part (rounded-base is rounded; the base spacing value has no class: no p, m or gap), a keyword with the name the catalogue gives it (hidden, flex-row, w-full), and a token that is not in the property's own scale by its full path (w-layout-spacing-md for a spacing token, where the sizes scale has none of that name)",
     "change the class names in the markup and the styles: the catalogue's names are the ones to write; `keep` is already rewritten",
     [...new Set(rule)].sort(),
   );
   for (const [st, c] of cutStates) item(undefined, `the state ${c.st} is cut`, "write the base and the state's own rule in a part instead", c.cats.map((x) => `${x}: ${OLD}${st}-<family>-<value>`), "dropped");
+  const matches: string[] = [];
+  const states = new Set([...out.values()].flatMap((f) => [...f.states]));
+  if (states.has("hover")) matches.push("hover: holds only on a device that hovers");
+  if (states.has("disabled")) matches.push("disabled: matches aria-disabled too");
+  if ([...states].some((x) => x.startsWith("group-"))) matches.push('group-: the marked element is <element data-<prefix>-group>, not class="<was>-group": change the markup');
+  if ([...out.values()].some((f) => f.modes.size > 0)) matches.push("a mode prefix reads the attribute data-<prefix>-<mode> (data-<prefix>-theme for light and dark), not data-<mode>");
+  if (matches.length > 0) item(undefined, "a prefix of a utility class matches differently in 0.2", "change the markup that sets the attribute or the class, and check the states you rely on", matches);
   if (stateRenames.size > 0) item(undefined, "states are written as 0.2 names them", "none: the classes carry these prefixes", [...stateRenames].sort().map((n) => `state ${n}`), "utility");
   if (stackCats.length > 0)
     item(undefined, `stack: true (${stackCats.join(", ")}) made every breakpoint and state together as a class of its own (md-hover-background-accent); 0.2 has no such setting: a class with two prefixes (md:hover:bg-accent) prints when the build's content scan finds it or utilities.keep names it`, "name the stacked classes you use in utilities.keep, or let the content scan find them", stackCats.map((c) => `${c}: stack: true`));
@@ -571,38 +609,109 @@ export function migrateUtilities(ctx: Ctx, book: AliasBook): void {
 const kebabOf = (s: string): string => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 const LEAFLESS = new Set(["modes", "unit", "steps", "ladder", "ref", "value", "tones", "when", "curve", "variants", "type", "format"]);
 
-/** The class words a scale of the written theme makes: `base` for the scale's own value, a token's path joined by `-`. A palette's generated tones are not in the written theme, so their classes are not words. */
-function scaleWords(raw: Dict, slot: string): Map<string, string> {
-  // 0.1's class word (the token's segments lower-cased, joined by "-") -> 0.2's (kebab-cased)
-  const words = new Map<string, string>();
-  const node = slot === "colors" ? raw["colors"] : Object.entries(raw).filter(([k]) => k !== "utilities").map(([, v]) => (isObj(v) ? v[slot] : undefined)).find((v) => v !== undefined);
+export type KeepResult = { to: string } | { why: string };
+
+/** A token of the written theme in one slot: 0.2's word for it, its path as written (`["typography", "fontSize", "muted"]`), and its value. */
+interface Token {
+  now: string;
+  path: string[];
+  value: unknown;
+}
+/** The tokens of a slot of the written theme by 0.1's class word (the token's segments lower-cased, joined by "-"; `base` for the scale's own value). A palette's generated tones are not in the written theme, so their classes are not words. */
+function scaleTokens(raw: Dict, slot: string): Map<string, Token> {
+  const words = new Map<string, Token>();
+  const domain = slot === "colors" ? "colors" : Object.entries(raw).find(([k, v]) => k !== "utilities" && isObj(v) && slot in v)?.[0];
+  if (domain === undefined) return words;
+  const node = slot === "colors" ? raw["colors"] : (raw[domain] as Dict)[slot];
   if (node === undefined) return words;
-  const walk = (n: unknown, path: [string, string][]): void => {
-    const was = path.map((x) => x[0]).join("-");
-    const now = path.map((x) => x[1]).join("-");
-    if (path.length > 0) words.set(was, now);
+  const root = slot === "colors" ? ["colors"] : [domain, slot];
+  const walk = (n: unknown, path: string[]): void => {
+    const was = path.map((x) => x.toLowerCase()).join("-");
+    const at = (v: unknown): Token => ({ now: path.map(kebabOf).join("-"), path: [...root, ...path], value: v });
+    if (path.length > 0) words.set(was, at(n));
     if (!isObj(n)) return;
     for (const [k, v] of Object.entries(n)) {
       if (LEAFLESS.has(k) || k.startsWith("$")) continue;
-      if (k === "base") words.set(path.length === 0 ? "base" : was, path.length === 0 ? "base" : now);
-      else walk(v, [...path, [k.toLowerCase(), kebabOf(k)]]);
+      if (k === "base") words.set(path.length === 0 ? "base" : was, path.length === 0 ? { now: "base", path: root, value: v } : at(v));
+      else walk(v, [...path, k]);
     }
   };
   walk(node, []);
-  if (!isObj(node)) words.set("base", "base");
-  if (slot !== "colors" && isObj(node) && "base" in node) words.set("base", "base");
+  if (!isObj(node)) words.set("base", { now: "base", path: root, value: node });
   return words;
 }
 
-/** Stems two 0.1 families share, with the slots of the scales they read: a token both scales have is one 0.2 name for two 0.1 classes. */
-const COLLIDING: Record<string, string[]> = { text: ["colors", "fontSize"], border: ["colors", "width"], font: ["fontWeight", "fontFamily"] };
-
-export type KeepResult = { to: string } | { why: string };
+const slotsOfRow = (r: Row): string[] => (r.cat === "sizing" ? ["sizes", "spacing"] : [r.slot!]);
+/** Whether a token list of the written block (`include.tokens`, `exclude`) covers a token: a name inside the family's domain (`ink`), or a full path (`typography.fontSize.muted`). */
+function covers(list: readonly string[], word: string, t: Token): boolean {
+  const low = (s: string): string => s.split(".").map((x) => x.toLowerCase()).join("-");
+  const full = low(t.path.join("."));
+  return list.some((e) => { const x = low(e); return word === x || word.startsWith(`${x}-`) || full === x || full.startsWith(`${x}-`); });
+}
+/** The token list of a family for one slot, when the block narrows it. */
+function included(spec: Dict, slot: string): string[] | undefined {
+  const inc = isObj(spec["include"]) ? (spec["include"] as Dict)["tokens"] : undefined;
+  const l = Array.isArray(inc) ? inc : isObj(inc) ? (inc as Dict)[slot] : undefined;
+  return Array.isArray(l) ? (l as string[]) : undefined;
+}
+/** The class of the scale's own value: the stem, except where another property owns it. */
+const rootClass = (r: Row): string => (r.name === "font-family" ? "font-family" : r.stem!);
+/** The scale's own value in the spacing family makes no class. */
+const noRoot = (r: Row, word: string): boolean => r.fam === "spacing" && word === "base";
 
 /**
- * A 0.1 class name in the `keep` list (`<prefix>-utilities-md-hover-padding-sm`) as 0.2 names it (`md:hover:p-sm`), or why it has no 0.2 class (`why`, listed in the report). `was` is the 0.1 class prefix. A name is rewritten
- * only when the written block can make it: the family is written with that property, its states, environments, modes, breakpoints and containers are listed, and the token is one the written theme has (a peer state, a keyword 0.2 lacks
- * and a palette tone 0.2 does not write are listed). `names` is what the utilities pass learned (each 0.1 state's 0.2 name, the breakpoints and the containers); `raw` is the written theme.
+ * Two classes the written block would print under one name (the colour `muted` and the font size `muted` are both `text-muted`), or a token named like a keyword: the later token leaves its family (`exclude`),
+ * the colour before the font size or the width, the weight before the font family, and a keyword before a token. Changes `raw.utilities`, records why in `names.excluded`, and returns every class name the families make.
+ */
+export function settleNames(raw: Dict, names: UtilityNames): Set<string> {
+  const block = isObj(raw["utilities"]) ? (raw["utilities"] as Dict) : {};
+  const written = (r: Row): boolean => {
+    const spec = block[r.fam];
+    const props = isObj(spec) && isObj(spec["include"]) ? (spec["include"] as Dict)["properties"] : undefined;
+    return spec !== undefined && spec !== null && (!Array.isArray(props) || props.includes(r.prop));
+  };
+  const rows = ROWS.filter(written);
+  /** A class name and who has it: a keyword (`""`), or a token by its full path. */
+  const held = new Map<string, string>();
+  for (const r of rows) {
+    if (r.words !== undefined) for (const c of Object.values(r.words)) if (!(r.gone ?? []).includes(c)) held.set(c, "");
+    for (const k of NEW_WORDS[r.name] ?? []) held.set(`${r.stem}-${k}`, "");
+  }
+  for (const r of rows) {
+    if (r.stem === undefined) continue;
+    const slots = slotsOfRow(r);
+    for (const slot of slots) {
+      // a token outside the property's own scale is named by its full path, which nothing else has
+      if (slot !== slots[0]) continue;
+      for (const [word, t] of scaleTokens(raw, slot)) {
+        const spec: Dict = isObj(block[r.fam]) ? (block[r.fam] as Dict) : {};
+        const only = included(spec, slot);
+        const ex = Array.isArray(spec["exclude"]) ? (spec["exclude"] as string[]) : [];
+        if (noRoot(r, word) || (only !== undefined && !covers(only, word, t)) || covers(ex, word, t)) continue;
+        const cls = word === "base" ? rootClass(r) : `${r.stem}-${t.now}`;
+        const path = t.path.join(".");
+        const has = held.get(cls);
+        if (has === undefined || has === path) {
+          held.set(cls, path);
+          continue;
+        }
+        block[r.fam] = { ...spec, exclude: [...ex, path] };
+        names.excluded[`${slot}:${word}`] =
+          has === ""
+            ? "0.2 has a keyword class of the same name, so the token is left out of the family (rename the token to have its class)"
+            : `two tokens would print one class name: the ${has.split(".").slice(0, -1).join(".")} token keeps it, and the ${slot} one is left out of utilities.${r.fam} (rename one token to have both)`;
+      }
+    }
+  }
+  return new Set(held.keys());
+}
+
+const TONE = /(^|-)(light|lighter|dark|darker)$/;
+
+/**
+ * A 0.1 class name (`<prefix>-utilities-md-hover-padding-sm`) as 0.2 names it (`md:hover:p-sm`), or why it has no 0.2 class (`why`, one wording for every class with the same reason). `was` is the 0.1 class prefix. A name is rewritten
+ * only when the written block can make it: the family is written with that property, its states, environments, modes, breakpoints and containers are listed, and the token is one the written theme has. `names` is what the utilities pass
+ * learned (each 0.1 state's 0.2 name, the breakpoints and the containers, the tokens left out of a family); `raw` is the written theme.
  */
 export function keepName(name: string, was: string, names: UtilityNames | undefined, raw: Dict): KeepResult {
   const lead = was === "" ? "" : `${was}-`;
@@ -619,7 +728,7 @@ export function keepName(name: string, was: string, names: UtilityNames | undefi
     const same = named.filter((r) => r.name.length === longest);
     const wordOf = (r: Row): string => (rest === r.name ? "" : rest.slice(r.name.length + 1));
     const row = same.find((r) => r.words !== undefined && wordOf(r) in r.words) ?? same[0]!;
-    const word = rest === row.name ? "" : rest.slice(row.name.length + 1);
+    const word = wordOf(row);
     const prefixes: string[] = [];
     let conds = segs.slice(0, i);
     if (conds.length > 0 && bps.includes(conds[0]!)) {
@@ -631,44 +740,59 @@ export function keepName(name: string, was: string, names: UtilityNames | undefi
     if (cq >= 0) {
       const tail = conds.slice(cq + 1).join("-");
       for (const [c, sizes] of Object.entries(names?.containers ?? {})) for (const sz of sizes) if (tail === `${c}-${sz}`) container = `@${c}/${sz}`;
-      if (container === undefined) return { why: `${tail} is no container and size of the theme` };
+      if (container === undefined) return { why: "the class names no container and size of the theme" };
       conds = conds.slice(0, cq);
     }
     const state = conds.join("-");
+    // the condition first: a class under a cut state has no 0.2 class whatever its family and token
+    let condition: { list: "states" | "env" | "modes"; name: string } | undefined;
+    if (state !== "") {
+      if (state.startsWith("peer-") || state.startsWith("group-peer-")) return { why: "peer variants are not in 0.2" };
+      // a class name has no "." or "=": tone.danger is tone-danger, data-state=open is data-state-open
+      const st = Object.entries(names?.states ?? {}).find(([k]) => k.replace(/[^A-Za-z0-9-]/g, "-") === state)?.[1];
+      if (st === undefined) return { why: "its state is none the written block lists" };
+      if ("cut" in st) return { why: st.cut };
+      condition = { list: st.to, name: st.name };
+    }
     // the family and the property
     const spec = block[row.fam];
     if (spec === undefined) return { why: `the ${row.fam} family is not written in utilities` };
     const sp: Dict = isObj(spec) ? spec : {};
     const props = isObj(sp["include"]) && Array.isArray((sp["include"] as Dict)["properties"]) ? ((sp["include"] as Dict)["properties"] as unknown[]) : undefined;
-    if (props !== undefined && !props.includes(row.prop)) return { why: `${row.name} is not in the written ${row.fam} family's properties` };
+    if (props !== undefined && !props.includes(row.prop)) return { why: `its property is not in the written ${row.fam} family's properties` };
     // the class
-    let cls: string | undefined;
+    let cls: string;
+    const gone = "0.2 has no such class for the keyword";
     if (row.words !== undefined) {
-      const hit = Object.entries(row.words).find(([k]) => k === word);
-      if (hit !== undefined && (row.gone ?? []).includes(hit[1])) return { why: `0.1 made ${hit[1]}; 0.2 has no such class` };
-      cls = hit?.[1];
-      if (cls === undefined) return { why: `${word === "" ? row.name : `${row.name}-${word}`} is no class 0.1 made for ${row.name}` };
+      const hit = row.words[word];
+      if (hit === undefined) return { why: "0.1 made no class of that name" };
+      if ((row.gone ?? []).includes(hit)) return { why: gone };
+      cls = hit;
     } else {
       const w = word === "" ? "base" : word;
-      const slots = row.fam === "sizing" ? ["sizes", "spacing"] : [row.slot!];
-      const inc = isObj(sp["include"]) ? (sp["include"] as Dict)["tokens"] : undefined;
+      const slots = slotsOfRow(row);
       const ex = Array.isArray(sp["exclude"]) ? (sp["exclude"] as string[]) : [];
-      const under = (list: string[]): boolean => list.some((t) => { const e = t.split(".").map((x) => x.toLowerCase()).join("-"); return w === e || w.startsWith(`${e}-`); });
-      const hit = slots.find((sl) => {
-        if (!scaleWords(raw, sl).has(w)) return false;
-        const l = Array.isArray(inc) ? (inc as string[]) : isObj(inc) ? (inc as Dict)[sl] : undefined;
-        return (!Array.isArray(l) || under(l as string[])) && !under(ex);
+      const found = slots.map((sl) => [sl, scaleTokens(raw, sl).get(w)] as const).filter((x): x is readonly [string, Token] => x[1] !== undefined);
+      const hit = found.find(([sl, t]) => {
+        const only = included(sp, sl);
+        return (only === undefined || covers(only, w, t)) && !covers(ex, w, t);
       });
-      if (hit === undefined) return { why: `the token ${w} of ${slots.join("/")} is not one the written theme has (a palette's generated tones are not written, or the include and exclude leave it out)` };
-      // two 0.1 classes with one 0.2 name (text-muted for a colour and a size): core refuses the name, so neither is rewritten
-      const pair = COLLIDING[row.stem ?? ""];
-      if (pair !== undefined && pair.every((sl) => scaleWords(raw, sl).has(w))) return { why: `${row.stem}-${w} is the name of two 0.1 classes (the ${pair.join(" and the ")} scales both have ${w}) and 0.2 refuses it: write the css in a part, or rename a token` };
-      const now = scaleWords(raw, hit).get(w)!;
-      // a scale outside the family's own domain (the spacing token of a width) is named by its full path (ADR 0007 decision 4, value rule 3)
-      if (hit !== slots[0]) {
-        const domain = Object.entries(raw).find(([k, v]) => k !== "utilities" && isObj(v) && hit in v)?.[0];
-        cls = `${row.stem}-${[domain, hit].filter((x) => x !== undefined).map((x) => kebabOf(x!)).join("-")}${w === "base" ? "" : `-${now}`}`;
-      } else cls = w === "base" ? row.stem : `${row.stem}-${now}`;
+      if (hit === undefined) {
+        if ((OLD_WORDS[row.name] ?? []).includes(w)) {
+          if ((row.gone ?? []).includes(`${row.stem}-${w}`)) return { why: gone };
+          cls = `${row.stem}-${w}`;
+        } else {
+          const out = found.map(([sl]) => names?.excluded[`${sl}:${w}`]).find((x) => x !== undefined);
+          if (out !== undefined) return { why: out };
+          if (slots[0] === "colors" && TONE.test(w)) return { why: "the generated tones (light, lighter, dark, darker) are not written in 0.2 (--keep-tones writes them)" };
+          return { why: found.length === 0 ? "the written theme has no such token" : "the include and exclude of the written family leave the token out" };
+        }
+      } else {
+        const [slot, t] = hit;
+        if (noRoot(row, w)) return { why: "the base spacing value has no class (no p, m or gap): write a step (p-md) in the markup, or apply the bare word on a part" };
+        // a scale outside the family's own domain (the spacing token of a width) is named by its full path (ADR 0007 decision 4, value rule 3)
+        cls = slot !== slots[0] ? [row.stem, ...t.path.map(kebabOf)].join("-") : w === "base" ? rootClass(row) : `${row.stem}-${t.now}`;
+      }
     }
     // the conditions: each is listed on the family
     if (prefixes.length > 0 && sp["at"] !== true) return { why: `${row.fam} has no breakpoint classes (at is not written)` };
@@ -676,17 +800,36 @@ export function keepName(name: string, was: string, names: UtilityNames | undefi
       if (sp["containers"] !== true) return { why: `${row.fam} has no container classes (containers is not written)` };
       prefixes.push(container);
     }
-    if (state !== "") {
-      if (state.startsWith("peer-") || state.startsWith("group-peer-")) return { why: `${state}: peer variants are not in 0.2` };
-      // a class name has no "." or "=": tone.danger is tone-danger, data-state=open is data-state-open
-      const st = Object.entries(names?.states ?? {}).find(([k]) => k.replace(/[.=]/g, "-") === state)?.[1];
-      if (st === undefined) return { why: `the state ${state} is none the written block lists` };
-      if ("cut" in st) return { why: st.cut };
-      const listed = sp[st.to === "states" ? "states" : st.to === "env" ? "env" : "modes"];
-      if (!Array.isArray(listed) || !listed.includes(st.name)) return { why: `${row.fam} does not list ${st.name}` };
-      prefixes.splice(prefixes.length > 0 && bps.includes(prefixes[0]!) ? 1 : 0, 0, st.to === "states" ? kebabOf(st.name) : st.name);
+    if (condition !== undefined) {
+      const listed = sp[condition.list];
+      if (!Array.isArray(listed) || !listed.includes(condition.name)) return { why: `${row.fam} does not list ${condition.name}` };
+      // a mode value prints bare when nothing else has its name
+      const shown = condition.list === "states" ? kebabOf(condition.name) : condition.name.slice(condition.name.indexOf("=") + 1);
+      prefixes.splice(prefixes.length > 0 && bps.includes(prefixes[0]!) ? 1 : 0, 0, shown);
     }
     return { to: [...prefixes, cls].join(":") };
   }
   return { why: "no family of 0.1's utilities has this name" };
+}
+
+/** Reads every class 0.1 made against the written theme: how many have a 0.2 class, and one item for each reason the others have none, naming them all. */
+export function tellClasses(raw: Dict, names: UtilityNames, add: (i: { kind: "dropped"; path: string; from: string[]; what: string; fix: string; entries: string[] }) => void): void {
+  if (!isObj(raw["utilities"])) return;
+  for (const n of names.old) {
+    const k = keepName(`utilities-${n}`, "", names, raw);
+    if ("to" in k) names.mapped++;
+    else (names.lost[k.why] ??= []).push(n);
+  }
+  for (const [why, lost] of Object.entries(names.lost)) {
+    // the names with the same prefixes on one line, so a long list stays readable and complete
+    const prefixes = new Map<string, string[]>();
+    for (const n of lost) {
+      const base = names.bases[n]!;
+      prefixes.set(base, [...(prefixes.get(base) ?? []), n.slice(0, n.length - base.length)]);
+    }
+    const lines = new Map<string, string[]>();
+    for (const [base, p] of prefixes) lines.set(p.join(","), [...(lines.get(p.join(",")) ?? []), base]);
+    const group = (list: string[]): string => (list.length === 1 ? list[0]! : `{${list.join(",")}}`);
+    add({ kind: "dropped", path: "utilities", from: ["utilities"], what: `${lost.length} 0.1 utility ${lost.length === 1 ? "class has" : "classes have"} no 0.2 class: ${why}`, fix: "take the class out of the markup, or write what it did: another class, or css on a part", entries: [...lines].map(([p, bases]) => `${OLD}${group(p.split(","))}${group(bases)}`) });
+  }
 }
