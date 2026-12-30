@@ -12,6 +12,8 @@ import { oklchText } from "../../core/colour/text.js";
 import { LADDER_TABLE_SOURCE, TAPER } from "../../core/colour/ladder-table.js";
 import { BASE_KINDS } from "../../core/kinds.js";
 import { message } from "../../core/messages/index.js";
+import { cover, covers } from "./cover.js";
+import type { Combo, Places, Said } from "./cover.js";
 import { pickOverride } from "../../core/model/pick-override.js";
 import type { AtWidth } from "../../core/model/pick-override.js";
 import { rangePx } from "../../core/model/range-px.js";
@@ -433,8 +435,6 @@ interface LadderCell {
   readonly source: string;
   readonly place: StepPlace;
   readonly skip: boolean;
-  /** The cell that would apply here without this one. */
-  readonly was?: Omit<LadderCell, "o">;
 }
 /** One place a ladder's steps hold besides the token's own: a mode value of the token, or of the token its seed refers to. */
 interface InCell {
@@ -444,11 +444,13 @@ interface InCell {
   readonly inherited?: "ladder" | "plain";
 }
 
+/** What a step is made from at one place: the settings of the entry of the seed token that applies there, and the seed's colour there. */
+type Region = Omit<LadderCell, "o" | "skip">;
 /**
- * The ladder's cells hold one lightness of the seed each, and the seed's colour can change where no cell does: at a width or in a mode of a token that a cell's value (or a seed made by a function) reads. Every combination
- * of the modes and width ranges of the tokens read is checked against the cell that applies there (`pickOverride`), and one that has another lightness or other settings is a cell of its own.
+ * The written cells hold one lightness of the seed each, and the seed's colour can change where no cell does: at a width or in a mode of a token that a cell's value (or a seed made by a function) reads. Every place where it
+ * can change (a combination of the modes of the tokens read, a width range between two of their edges), with what a step is made from there; places alike share one object. Undefined where nothing can differ from the cells.
  */
-function missingCells(from: GeneratorSeed, context: HookContext, cells: readonly LadderCell[], base: Omit<LadderCell, "o">): LadderCell[] {
+function regionsOf(from: GeneratorSeed, context: HookContext, cells: readonly LadderCell[], base: Region, table: boolean): (Places & { rows: (Region | undefined)[][] }) | undefined {
   const read = [from.token as Pick<Token, "path" | "value" | "overrides">];
   const follow = (e: Expr): void => {
     if (e.kind === "derive") e.args.forEach(follow);
@@ -456,38 +458,27 @@ function missingCells(from: GeneratorSeed, context: HookContext, cells: readonly
     if (t && !read.some((x) => x.path === t.path)) read.push(t);
   };
   for (const t of read) [t.value, ...t.overrides.map((o) => o.value)].forEach(follow);
-  if (read.slice(1).every((t) => t.overrides.length === 0)) return [];
   const conditions = read.flatMap((t) => t.overrides.map((o) => o.condition));
+  if (conditions.length < 2 && read.length < 2) return undefined;
   const range: AtWidth["range"] = (at) => rangePx(at, context);
   const edges = [...new Set([0, ...conditions.flatMap((c) => (c.at && range(c.at)) ?? [])])].filter((x) => x < Infinity).sort((a, b) => a - b);
-  const name = (px: number): string => context.breakpoints.find((b) => b.px === px)?.name ?? `${px}px`;
-  const combos = [...new Set(conditions.flatMap((c) => Object.keys(c.mode ?? {})))].reduce<Record<string, string | boolean>[]>((list, m) => {
+  const combos = [...new Set(conditions.flatMap((c) => Object.keys(c.mode ?? {})))].reduce<Combo[]>((list, m) => {
     const info = context.modes[m];
     return list.flatMap((c) => (info?.kind === "values" ? info.values : [false, true]).map((v) => ({ ...c, [m]: v })));
   }, [{}]);
-  const conditioned = cells.filter((c) => !c.skip).map((cell) => ({ condition: cell.o.condition, cell }));
-  return combos.flatMap((mode) =>
-    edges.flatMap((px, i): LadderCell[] => {
-      const width: AtWidth = { px, range };
-      const own = pickOverride(from.token, (m) => mode[m], width).override;
-      const mine = cells.find((c) => c.o === own) ?? base;
-      const was = pickOverride({ overrides: conditioned }, (m) => mode[m], width).override?.cell ?? base;
-      const colour = seedColour(own?.value ?? from.token.value, from, 0, { mode }, width);
-      if (!colour || (was.d === mine.d && was.place.anchor === mine.place.anchor && Math.abs(colour.l * 100 - was.place.lightness!) < 1e-9)) return [];
-      const at = { ...(px > 0 && { min: name(px) }), ...(edges[i + 1] !== undefined && { max: name(edges[i + 1]!) }) };
-      const on = Object.fromEntries(Object.entries(mode).filter((e): e is [string, string | true] => e[1] !== false));
-      const condition = { ...(Object.keys(on).length > 0 && { mode: on }), ...(Object.keys(at).length > 0 && { at }) };
-      return [{ o: { condition, source: mine.source }, d: mine.d, source: mine.source, place: { ...mine.place, lightness: colour.l * 100 }, skip: false, was }];
+  const known = new Map<LadderCell | undefined, Map<number | undefined, Region>>();
+  const rows = combos.map((mode) =>
+    edges.map((px) => {
+      const own = pickOverride(from.token, (m) => mode[m], { px, range }).override;
+      const cell = own && cells.find((c) => c.o === own);
+      const l = table ? seedColour(own?.value ?? from.token.value, from, 0, { mode }, { px, range })?.l : undefined;
+      if (table && l === undefined) return undefined;
+      const { d, source, place } = cell ?? base;
+      const of = known.get(cell) ?? known.set(cell, new Map()).get(cell)!;
+      return of.get(l) ?? of.set(l, { d, source, place: l === undefined ? place : { ...place, lightness: l * 100 } }).get(l)!;
     }),
   );
-}
-/** Whether leaving out the entry `b` would let `a` apply in its place: both can hold, and `b` wins where they do (`first`: `a` is written before `b`, which decides a tie). */
-function hides(a: Override["condition"], b: Override["condition"], range: AtWidth["range"], first: boolean): boolean {
-  const of = (c: Override["condition"]) => ({ keys: Object.keys(c.mode ?? {}).length, w: (c.at && range(c.at)) ?? ([0, Infinity] as const) });
-  const [x, y] = [of(a), of(b)];
-  if (Object.entries(a.mode ?? {}).some(([m, v]) => b.mode?.[m] !== undefined && b.mode[m] !== v) || Math.max(x.w[0], y.w[0]) >= Math.min(x.w[1], y.w[1])) return false;
-  const order = y.keys - x.keys || y.w[0] - x.w[0] || x.w[1] - y.w[1];
-  return order > 0 || (order === 0 && !first);
+  return { combos, edges, range, name: (px) => context.breakpoints.find((b) => b.px === px)?.name ?? `${px}px`, rows };
 }
 
 /**
@@ -614,27 +605,29 @@ export const expandLadder =
       if (curve === "table" && colour && k !== undefined && !member && inherited !== "ladder") farSeed(colour, k, inherited === undefined ? source : where, "note", "in this mode's entry (modes.<mode>.<value>.ladder)");
       return { o, d, source, place: placeOf(d, colour, k), skip: curve === "table" && !colour };
     });
-    const atBase = { d: base, source: where, place: ownPlace, skip: false };
-    // again until none is missing: a cell where an on/off mode is off can't name it, so it can take a place where the mode is on
-    for (let more = curve === "table" && own ? 3 : 0; more > 0; more--) {
-      const found = missingCells(from, context, cells, atBase);
-      cells.push(...found);
-      if (found.length === 0) break;
-    }
+    const regions = curve === "table" && !own ? undefined : regionsOf(from, context, cells, { d: base, source: where, place: ownPlace }, curve === "table");
     const made: Token[] = [];
     for (const label of labels) {
       const value = stepOf(label, base, where, ownPlace);
       if (!value) continue;
       const text = JSON.stringify(value);
-      const at = (c: Omit<LadderCell, "o">): Expr | undefined => (c.skip || !labelsOf(c.d).includes(label) ? undefined : stepOf(label, c.d, c.source, c.place));
-      const all = cells.flatMap((c) => {
-        const e = at(c);
-        // a cell worked out for the seed's sake says nothing where the step is the one it would hide
-        return e && !(c.was && JSON.stringify(e) === JSON.stringify(at(c.was) ?? value)) ? [{ condition: c.o.condition, value: e, source: c.source }] : [];
+      const at = (c: Region): Said | undefined => {
+        const e = labelsOf(c.d).includes(label) ? stepOf(label, c.d, c.source, c.place) : undefined;
+        return e && { value: e, text: JSON.stringify(e), source: c.source };
+      };
+      let overrides: Override[] = cells.flatMap((c) => {
+        const e = c.skip ? undefined : at(c);
+        return e && e.text !== text ? [{ condition: c.o.condition, value: e.value, source: e.source }] : [];
       });
-      // an entry equal to the base is left out, but where another one would apply in its place
-      const says = all.map((o) => JSON.stringify(o.value) !== text);
-      const overrides: Override[] = all.filter((o, i) => says[i] || all.some((x, j) => says[j] && hides(x.condition, o.condition, px, j < i)));
+      if (regions) {
+        const said = new Map([...new Set(regions.rows.flat())].map((r) => [r, r && at(r)] as const));
+        const rows = regions.rows.map((row) => row.map((r) => said.get(r)));
+        if (!covers(overrides, text, rows, regions)) {
+          // a container entry is no place of the evaluator's: kept as written
+          overrides = [...overrides.filter((o) => o.condition.container !== undefined), ...cover(text, rows, regions)];
+          if (!covers(overrides, text, rows, regions)) throw new Error(`the entries of ${seed}.${label} do not give the value its seed has in every mode and at every width`);
+        }
+      }
       made.push({ path: `${seed}.${label}`, kind: from.token.kind, value, overrides, source: where, rawPath: where });
     }
     return made;

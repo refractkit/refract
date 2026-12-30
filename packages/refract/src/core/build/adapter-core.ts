@@ -171,11 +171,14 @@ function entryOf(model: ThemeModel, t: Token, css: boolean, byPath: ReadonlyMap<
     if (condition === undefined) return [];
     const combo = { ...o.condition.mode } as Combo;
     // a width entry that reads something carries its value under every combination of the modes it depends on when they differ (its value at the defaults alone would be wrong under the others)
+    let first: ReturnType<typeof there> | undefined;
     if (o.condition.at !== undefined && refsOf(o.value).length > 0) {
       const made = fullsOf(combo).map((c) => there({ ...combo, ...c }, range(o.condition.at as Range)?.[0] ?? 0)).filter((m) => m.override === o);
       if (made.some((m) => text(m.says) !== text(made[0]!.says))) return made.map((m) => ({ condition, combo: m.combo, ...m.says }));
+      // the same wherever it applies, which can be under none of the defaults: its value there, not at the defaults
+      first = made[0];
     }
-    return [{ condition, ...(Object.keys(combo).length > 0 && { combo }), ...says(o.computed, o) }];
+    return [{ condition, ...(Object.keys(combo).length > 0 && { combo }), ...(first?.says ?? says(o.computed, o)) }];
   });
   // the widths of what it reads that it has no entry of its own for: its value there, read at the width (the entry of its own that applies there gives the expression and form)
   const wide = wideOf(model, byPath);

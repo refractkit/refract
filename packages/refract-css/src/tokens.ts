@@ -276,16 +276,19 @@ interface Window {
 }
 /** A token's breakpoint values (`at` is the shorthand of the `when` entries), each as a declaration; the media text is the parts' for an `at`. A value core can't spell throws as the token's own does. */
 function windowsOf(e: ValueEntry, model: ThemeModel, n: Names, name: string, readable: boolean): Window[] {
-  const list = e.when.flatMap((w) => {
+  const all = e.when.flatMap((w) => {
     const c = w.condition;
     const range = c.kind === "at" ? mediaOf(model, c.min, c.max) : undefined;
     if (c.kind !== "at" || range === undefined) return [];
-    // the width of a token it reads, printed as an expression (`var(--x)`): the variable it reads changes at that width itself, a rule here would only repeat it
-    if (w.via !== undefined && (w.print ?? "resolved") === "expression") return [];
     const text = declarationValue(whenEntry(e, w), n);
     const note = readable && EXPRESSION.test(text) ? readableNote(resolvedText(whenEntry(e, { ...w, derivation: undefined, print: "resolved" }), n) ?? text, text) : "";
-    return [{ lo: c.min ?? 0, hi: c.max ?? Infinity, media: range, ...(w.combo && { combo: w.combo }), value: text, decl: `${name}: ${text};${note}` }];
+    return [{ lo: c.min ?? 0, hi: c.max ?? Infinity, media: range, ...(w.combo && { combo: w.combo }), value: text, decl: `${name}: ${text};${note}`, repeats: w.via !== undefined && (w.print ?? "resolved") === "expression" }];
   });
+  // `repeats`: the width of a token it reads, printed as an expression (`var(--x)`): the variable it reads changes at that width itself, a rule here would only repeat it. It is said where another value of the token is said at some of those widths, which would show in its place.
+  const meet = (a: (typeof all)[number], b: (typeof all)[number]): boolean => a.lo < b.hi && b.lo < a.hi && Object.entries(a.combo ?? {}).every(([m, v]) => (b.combo?.[m] ?? v) === v);
+  const said = new Set(all.filter((w) => !w.repeats));
+  for (const x of said) for (const w of all) if (!said.has(w) && meet(w, x)) said.add(w); // a Set visits what is added on the way
+  const list = all.filter((w) => said.has(w)).map(({ repeats: _, ...w }): Window => w);
   // a declaration that depends on no mode has one text per width: core gives an entry per combination when what it reads varies, and each is the same `var()`
   return e.modes.length > 0 ? list : [...new Map(list.map(({ combo: _, ...w }) => [`${w.lo}|${w.hi}`, w] as const)).values()];
 }
@@ -339,6 +342,28 @@ function spansOf(list: readonly Window[], model: ThemeModel): Span[] {
     for (const s of before) add(Math.max(s.lo, w.lo), Math.min(s.hi, w.hi));
   }
   return [...out.values()];
+}
+/** A range to print a token in, and the range its text is read at. */
+type Said = Span & { of: Span };
+/**
+ * The ranges to print a token at, in the order they print (the last that holds wins): its own, without one that says what the range around it says; or, where those cross and it takes fewer, one from each width where its text changes and up.
+ * `says` is the token's whole text at a range, `base` its text without a width.
+ */
+function saidOnce(spans: readonly Span[], model: ThemeModel, says: (s: Span) => string, base?: string): Said[] {
+  const own: Said[] = [];
+  for (const s of [...spans].sort((a, b) => a.lo - b.lo || b.hi - a.hi)) {
+    const before = [...own].reverse().find((x) => x.lo < s.hi && s.lo < x.hi);
+    if (before === undefined ? says(s) === base : before.lo <= s.lo && s.hi <= before.hi && says(before) === says(s)) continue;
+    own.push({ ...s, of: s });
+  }
+  const edges = [...new Set([0, ...own.flatMap((s) => [s.lo, s.hi])])].filter((x) => x < Infinity).sort((a, b) => a - b);
+  if (own.length < edges.length) return own;
+  const between = (lo: number, hi = Infinity): Span => ({ lo, hi, media: mediaOf(model, lo > 0 ? lo : undefined, hi < Infinity ? hi : undefined)! });
+  const cells = edges.map((lo, i) => between(lo, edges[i + 1]));
+  const changes = cells.filter((s, i) => i === 0 || says(s) !== says(cells[i - 1]!));
+  // a range from 0 px needs an end: without one it is every width, which no media query says (the token's own ranges say it in parts)
+  const up = changes.flatMap((of, i): Said[] => (of.lo > 0 ? [{ ...between(of.lo), of }] : says(of) === base || !own.some((s) => s.lo === 0) ? [] : [{ ...between(0, changes[i + 1]?.lo), of }]));
+  return up.length < own.length && up.every((s) => s.lo > 0 || s.hi < Infinity) ? up : own;
 }
 /**
  * The windows the cascade reads for a combination of a token's modes, best first: the entry with the most mode keys wins, and at equal keys an entry with a width (a cell's own `at`, or a top-level one) beats one without, the
@@ -416,7 +441,9 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     }
     if (wanted !== undefined && !wanted.has(e.path)) continue;
     try {
-      const rootValue = declarationValue(e, n);
+      let rootValue = declarationValue(e, n);
+      // where a mode's default value has a cell, the default combination's entry: a page with no attribute shows what the default values' attributes show
+      if (t.overrides.some(({ condition: c }) => c.at === undefined && c.container === undefined && Object.entries(c.mode ?? {}).every(([m, v]) => defaultOf(model.context.modes[m]!) === v))) rootValue = declarationValue(core.entryAt(model, e.path) ?? e, n);
       const root: Decl = { text: `${name(e.path)}: ${rootValue};${note(e.path, undefined, rootValue, false)}`, value: rootValue, reads: new Set() };
       const blocks = new Map<string, Decl>();
       for (const mode of ordered) {
@@ -551,34 +578,46 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   // a token that depends on more than one mode: each of its windows prints as the base does, every block in the base's order inside the `@media`, each declaration a toggle expression over the other modes whose legs are
   // the cascade's value at that width. Every element then finds a rule of its own combination in the last matching window block (a rule per window and selector cannot: they tie at (0,1,0), and a compound
   // selector needs the attributes on one element).
-  const wide = [...plan].filter(([path, p]) => multi(path) && p.windows.length > 0).map(([path, p]) => [path, { ...p, spans: spansOf(p.windows, model) }] as const);
+  const modesIn = (path: string): ModeRef[] => ordered.filter((m) => (tokenOf.get(path)!.vary ?? []).includes(m.name));
+  const texts = new Map<string, Map<string, string>>(); // a token and a range -> its text at the root ("") and under each mode value
+  const textsAt = (path: string, windows: readonly Window[], span: Span): Map<string, string> => {
+    const id = `${path}\0${span.media}`;
+    const known = texts.get(id);
+    if (known !== undefined) return known;
+    const made = new Map<string, string>();
+    texts.set(id, made);
+    const t = tokenOf.get(path)!;
+    const dep = ordered.filter((m) => (t.dep ?? []).includes(m.name));
+    const leaf = (c: Combo): string =>
+      legOf(t, windows, model, span, c, () => {
+        const at = core.entryAt(model, path, c);
+        if (at === undefined) throw new NotYet("a value core cannot give under a combination of modes");
+        return declarationValue(at, n);
+      });
+    try {
+      made.set("", leaf(Object.fromEntries(dep.map((m) => [m.name, defaultOf(m.info)]))));
+      for (const m of modesIn(path)) for (const v of blockValues(m.info)) made.set(key(m.name, v), toggleExpression(core, prefix, dep.filter((x) => x !== m), { [m.name]: v }, leaf));
+    } catch (err) {
+      if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
+      notYet.push({ entry: entries.find((x) => x.path === path)!, why: err.message, noForm: err instanceof NoForm });
+    }
+    return made;
+  };
+  const wide = [...plan].filter(([path, p]) => multi(path) && p.windows.length > 0).map(([path, p]) => {
+    const base = JSON.stringify([["", p.root.value], ...modesIn(path).flatMap((m) => blockValues(m.info).map((v) => [key(m.name, v), p.blocks.get(key(m.name, v))?.value]))]);
+    return [path, { ...p, spans: saidOnce(spansOf(p.windows, model), model, (s) => JSON.stringify([...textsAt(path, p.windows, s)]), base) }] as const;
+  });
   const spans = new Map<string, Span>();
   for (const [, p] of wide) for (const w of p.spans) spans.set(w.media, w);
   for (const span of [...spans.values()].sort((a, b) => a.lo - b.lo || b.hi - a.hi)) {
     const here = wide.filter(([, p]) => p.spans.some((w) => w.media === span.media));
-    const decl = (path: string, p: (typeof here)[number][1], mode: ModeRef | undefined, value: Mode | undefined): string[] => {
-      const t = tokenOf.get(path)!;
-      const e = entries.find((x) => x.path === path)!;
-      try {
-        const dep = ordered.filter((m) => (t.dep ?? []).includes(m.name));
-        const others = dep.filter((m) => m.name !== mode?.name);
-        const leaf = (c: Combo): string =>
-          legOf(t, p.windows, model, span, c, () => {
-            const at = core.entryAt(model, path, c);
-            if (at === undefined) throw new NotYet("a value core cannot give under a combination of modes");
-            return declarationValue(at, n);
-          });
-        const text = mode === undefined ? leaf(Object.fromEntries(dep.map((m) => [m.name, defaultOf(m.info)]))) : toggleExpression(core, prefix, others, { [mode.name]: value! }, leaf);
-        return [`${name(path)}: ${text};`];
-      } catch (err) {
-        if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
-        notYet.push({ entry: e, why: err.message, noForm: err instanceof NoForm });
-        return [];
-      }
+    const decl = (path: string, p: (typeof here)[number][1], id: string): string[] => {
+      const text = textsAt(path, p.windows, p.spans.find((w) => w.media === span.media)!.of).get(id);
+      return text === undefined ? [] : [`${name(path)}: ${text};`];
     };
-    const declsOf = (mode: ModeRef, value: Mode): string[] => here.flatMap(([path, p]) => ((tokenOf.get(path)!.vary ?? []).includes(mode.name) ? decl(path, p, mode, value) : []));
+    const declsOf = (mode: ModeRef, value: Mode): string[] => here.flatMap(([path, p]) => decl(path, p, key(mode.name, value)));
     const items: { sel: string | readonly string[]; decls: string[]; bind?: string }[] = [];
-    const base = here.flatMap(([path, p]) => decl(path, p, undefined, undefined));
+    const base = here.flatMap(([path, p]) => decl(path, p, ""));
     if (base.length > 0) items.push({ sel: ":root", decls: base });
     for (const mode of ordered)
       for (const value of blockValues(mode.info)) {
@@ -739,20 +778,19 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     const dep = ordered.filter((m) => (t.dep ?? []).includes(m.name));
     const var_ = core.variableName(path, { prefix });
     try {
-      for (const span of spansOf(list, model)) {
-        const text = (mode?: ModeRef, value?: Mode): string =>
-          toggleExpression(core, prefix, dep.filter((m) => m.name !== mode?.name), mode === undefined ? {} : { [mode.name]: value! }, (combo) =>
-            legOf(t, list, model, span, combo, () => {
-              const at = core.entryAt(model, path, combo);
-              if (at === undefined) throw new NotYet("a value core cannot give under a combination of modes");
-              return declarationValue(at, n);
-            }),
-          );
-        wide.push({ lo: span.lo, hi: span.hi, media: span.media, value: "", decl: `${var_}: ${text()};` });
-        for (const m of ordered)
-          if (m.info.generated !== true && ((t.vary ?? []).includes(m.name) || dep.includes(m)))
-            for (const v of blockValues(m.info)) wide.push({ lo: span.lo, hi: span.hi, media: span.media, combo: { [m.name]: v }, value: "", decl: `${var_}: ${text(m, v)};` });
-      }
+      const text = (span: Span, mode?: ModeRef, value?: Mode): string =>
+        toggleExpression(core, prefix, dep.filter((m) => m.name !== mode?.name), mode === undefined ? {} : { [mode.name]: value! }, (combo) =>
+          legOf(t, list, model, span, combo, () => {
+            const at = core.entryAt(model, path, combo);
+            if (at === undefined) throw new NotYet("a value core cannot give under a combination of modes");
+            return declarationValue(at, n);
+          }),
+        );
+      const under = ordered.filter((m) => m.info.generated !== true && ((t.vary ?? []).includes(m.name) || dep.includes(m))).flatMap((m) => blockValues(m.info).map((v) => ({ m, v })));
+      const said = new Map<string, { combo?: Combo; value: string }[]>();
+      const at = (s: Span) => said.get(s.media) ?? said.set(s.media, [{ value: text(s) }, ...under.map(({ m, v }) => ({ combo: { [m.name]: v }, value: text(s, m, v) }))]).get(s.media)!;
+      for (const { of, ...span } of saidOnce(spansOf(list, model), model, (s) => JSON.stringify(at(s))))
+        for (const { combo, value } of at(of)) wide.push({ ...span, ...(combo && { combo }), value: "", decl: `${var_}: ${value};` });
     } catch (err) {
       if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
       notYet.push({ entry: entryOf.get(path)!, why: err.message, noForm: err instanceof NoForm });

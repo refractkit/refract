@@ -264,3 +264,138 @@ describe("in a theme with brands: at the default brand, in a brand, in a section
     expect([f.page.length, f.page.slice(0, 4)]).toEqual([0, []]);
   });
 });
+
+/** A random theme and its values: sizes, colours and ladders in two or three modes, each with `at`, a range, references to the tokens before it, and cells of a mode's default value. The same seed gives the same theme. */
+function randomTheme(seed: number): { theme: R; tokens: { path: string; form: R }[]; modes: Record<string, (string | boolean)[]> } {
+  let state = seed;
+  // mulberry32: neighbouring seeds give unrelated themes
+  const next = (): number => {
+    let t = (state = (state + 0x6d2b79f5) | 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const chance = (p: number): boolean => next() < p;
+  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(next() * xs.length)]!;
+  const modes: Record<string, (string | boolean)[]> = { density: ["roomy", "compact"], tone: chance(0.2) ? ["calm", "loud", "quiet"] : ["calm", "loud"], ...(chance(0.25) && { dim: [false, true] }) };
+  /** A token form: `value` makes a value; every pair of modes with cells has a cell of its own, nested in the first. */
+  const form = (value: () => unknown, extra: R = {}): R => {
+    const used = Object.keys(modes).filter(() => chance(0.55)).map((m): [string, (string | boolean)[]] => {
+      const values = modes[m]!.filter((v) => v !== false && chance(0.65));
+      return [m, values.length > 0 ? values : [true, "compact", "loud"].filter((v) => modes[m]!.includes(v))];
+    });
+    const widths = (): R => (chance(0.45) ? {} : chance(0.75) ? { at: Object.fromEntries(["md", "lg"].filter(() => chance(0.6)).map((b) => [b, value()])) } : { when: [{ if: { at: pick([{ max: "md" }, { max: "lg" }, { min: "md", max: "lg" }]) }, value: value() }] });
+    const cell = (rest: typeof used, top: boolean): R => {
+      const w = widths();
+      const has = Object.values(w).some((x) => Object.keys(x as R).length > 0);
+      const nested = Object.fromEntries(rest.map(([m, values], i) => [m, Object.fromEntries(values.map((v) => [String(v), cell(rest.slice(i + 1), false)]))]));
+      return { ...((top || !has || chance(0.75)) && { base: value() }), ...(top && extra), ...(has && w), ...(rest.length > 0 && { modes: nested }) };
+    };
+    return cell(used, true);
+  };
+  // chroma above 0.05: the table's row for a near-grey seed is read where the palette is defined, which a flat theme can't say
+  const colour = (): string => `oklch(${pick([32, 48, 56, 70, 84])}% 0.12 ${pick([20, 140, 250])})`;
+  const readsBefore = <T,>(group: string, names: string[], i: number, own: () => T, change?: () => R) => (): unknown => (i > 0 && chance(0.4) ? { ref: `${group}.${names[Math.floor(next() * i)]}`, ...(change && chance(0.35) && { modifiers: [change()] }) } : own());
+  const sizes = ["s0", "s1", "s2"], colours = ["c0", "c1"], ladders = ["l0", "l1"];
+  const made = {
+    sizes: Object.fromEntries(sizes.map((n, i) => [n, form(readsBefore("layout.sizes", sizes, i, () => pick([4, 8, 8, 12, 16]), () => ({ multiply: 2 })))])),
+    colors: {
+      ...Object.fromEntries(colours.map((n, i) => [n, form(readsBefore("colors", colours, i, colour))])),
+      ...Object.fromEntries(ladders.map((n) => [n, form(readsBefore("colors", colours, colours.length, colour, () => ({ shift: 0 })), { ladder: { anchor: pick([300, 500, 700]), labels: [100, 300, 500, 700] } })])),
+    },
+  };
+  const theme = { modes: Object.fromEntries(Object.entries(modes).map(([m, v]) => [m, v.filter((x) => x !== false)])), breakpoints: { md: 768, lg: 1024 }, layout: { sizes: made.sizes }, colors: made.colors };
+  const tokens = [...sizes.map((n) => ({ path: `layout.sizes.${n}`, form: made.sizes[n]! })), ...[...colours, ...ladders].map((n) => ({ path: `colors.${n}`, form: made.colors[n]! }))];
+  return { theme, tokens, modes };
+}
+/** What a token form says at one place, by the rule for the winner: the most modes, then the narrower width, then the first written. */
+function saysAt(form: R, values: Record<string, unknown>, px: number): unknown {
+  const bps = { md: 768, lg: 1024 };
+  let best: { keys: number; r: [number, number]; v: unknown } | undefined;
+  const read = (f: R, keys: number): void => {
+    const list: { r: [number, number]; v: unknown }[] = [
+      ...("base" in f ? [{ r: [0, Infinity] as [number, number], v: f["base"] }] : []),
+      ...Object.entries((f["at"] ?? {}) as R).map(([k, v]) => ({ r: rangeOf(k, bps), v })),
+      ...((f["when"] ?? []) as R[]).map((w) => ({ r: rangeOf(w["if"]["at"], bps), v: w["value"] })),
+    ];
+    for (const { r, v } of list) {
+      if (px < r[0] || px >= r[1]) continue;
+      if (best === undefined || keys > best.keys || (keys === best.keys && (r[0] > best.r[0] || (r[0] === best.r[0] && r[1] < best.r[1])))) best = { keys, r, v };
+    }
+    for (const [m, table] of Object.entries((f["modes"] ?? {}) as R)) for (const [v, e] of Object.entries(table as R)) if (String(values[m]) === v) read(e as R, keys + 1);
+  };
+  read(form, 0);
+  return best!.v;
+}
+/** The page and the model of a random theme against one flat theme, which has each token once per place (a combination and a width), its references to the tokens of the same place. */
+async function compareRandom(seed: number): Promise<{ seen: number; wrong: string[]; theme: R }> {
+  const { theme, tokens, modes } = randomTheme(seed);
+  const defaults = Object.fromEntries(Object.entries(modes).map(([m, v]) => [m, v[0]!]));
+  const attribute = (m: string): string => `data-df-${m}`;
+  const info = Object.fromEntries(Object.entries(modes).map(([m, values]) => [m, { attribute: attribute(m), values, default: values[0] }]));
+  const page = await made({ ...theme, components: partsFor(info) });
+  const all = combosOf(info);
+  const other = all[all.length - 1]!.attrs;
+  const widths = [0, 768, 1024];
+  const placeOf = (values: Record<string, unknown>, px: number): string => `${Object.keys(modes).map((m) => String(values[m] ?? defaults[m])).join("-")}-${px}`;
+  // the page with no attribute, then a few combinations that differ from theme to theme
+  const chosen = [all[0]!, ...all.filter((_, i) => i > 0 && (i + seed) % Math.ceil(all.length / 2) === 0)];
+  const flat: R = { layout: { sizes: {} }, colors: {} };
+  const renamed = (v: unknown, at: string): unknown => (isObj(v) && typeof v["ref"] === "string" ? { ...v, ref: `${v["ref"]}-${at}` } : v);
+  for (const c of chosen) for (const px of widths) for (const t of tokens) {
+    const at = placeOf(c.values, px);
+    const ladder = t.form["ladder"];
+    const v = renamed(saysAt(t.form, { ...defaults, ...c.values }, px), at);
+    const [, name] = /([^.]+)$/.exec(t.path)!;
+    (t.path.startsWith("colors") ? flat["colors"] : flat["layout"]["sizes"])[`${name}-${at}`] = ladder === undefined ? v : { base: v, ladder };
+  }
+  const want = await made(flat);
+  const wants = resolve(want.sheet, [{ attrs: {} }], { media: [], width: 0 });
+  const variable = (b: Built, path: string): string => b.core.variableName(path, { prefix: "df" });
+  const paths = page.model.tokens.map((t) => t.path).filter((p) => tokens.some((t) => p === t.path || p.startsWith(`${t.path}.`)));
+  const wrong: string[] = [];
+  let seen = 0;
+  for (const c of chosen) {
+    // the element itself, then half of the other places: the next theme has the other half
+    const trees = [...chainsOf(c.attrs, other), ...partTrees(info, c.attrs, other)].filter((_, i) => i === 0 || (i + seed) % 2 === 0);
+    for (const px of widths) {
+      const at = placeOf(c.values, px);
+      const values = { ...defaults, ...c.values };
+      const says = paths.map((p) => {
+        const [, seedPath, step = ""] = /^(colors\.\w+|layout\.sizes\.\w+)(\.\w+)?$/.exec(p)!;
+        const same = `${seedPath}-${at}${step}`;
+        seen++;
+        const [x, y] = [textOf(page.core, page.core.valueAt(page.model, p, values, { width: px }) as R | undefined), textOf(want.core, want.core.valueAt(want.model, same, {}) as R | undefined)];
+        if (y === undefined || !agree(x, y)) wrong.push(`${p} (${c.name}, ${px}px): the model has ${x}, wanted ${y}`);
+        const z = textOf(page.core, saidAt(page, p, values, px));
+        if (z !== undefined && !agree(z, y)) wrong.push(`${p} (${c.name}, ${px}px): core.values() says ${z}, wanted ${y}`);
+        return { p, v: variable(page, p), text: wants.get(variable(want, same)) };
+      });
+      for (const [i, tree] of trees.entries()) {
+        const have = resolve(page.sheet, tree, { media: [], width: px });
+        for (const { p, v, text } of says) {
+          seen++;
+          if (text === undefined || !agree(have.get(v), text)) wrong.push(`${p} (${c.name}, ${px}px, tree ${i}): ${have.get(v)}, wanted ${text}`);
+        }
+      }
+    }
+  }
+  return { seen, wrong, theme };
+}
+// RANDOM_THEMES and RANDOM_SEED run more of them, or one again: RANDOM_THEMES=1 RANDOM_SEED=<the seed a failure names>
+describe("random themes have the values of the same theme written flat", () => {
+  const count = Number(process.env["RANDOM_THEMES"] ?? 200), first = Number(process.env["RANDOM_SEED"] ?? 1);
+  it(`${count} themes from seed ${first}`, { timeout: 600_000 }, async () => {
+    let seen = 0, wrong = 0;
+    const failed: string[] = [];
+    for (let seed = first; seed < first + count; seed++) {
+      const r = await compareRandom(seed).catch((err: unknown) => { throw new Error(`seed ${seed}: ${String(err)}`); });
+      seen += r.seen;
+      wrong += r.wrong.length;
+      if (r.wrong.length > 0 && failed.length < 3) failed.push(`seed ${seed}: ${r.wrong.length} wrong, first ${r.wrong[0]}\n${JSON.stringify(r.theme)}`);
+    }
+    if (process.env["RANDOM_THEMES"] !== undefined) console.log(`${count} themes from seed ${first}: ${seen} values, ${wrong} wrong`);
+    expect(seen).toBeGreaterThan(count * 100);
+    expect([wrong, ...failed]).toEqual([0]);
+  });
+});

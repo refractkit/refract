@@ -73,6 +73,28 @@ export const FORMS_OF: Record<string, R> = {
     },
   },
   "a ladder whose mode value equals the base": { modes: D, breakpoints: BP, colors: { ink: { base: "oklch(50% 0.15 250)", ladder: true, at: { md: "oklch(80% 0.1 20)" }, modes: { density: { compact: "oklch(50% 0.15 250)" } } }, same: { base: "oklch(50% 0.15 250)", ladder: true, at: { md: "oklch(80% 0.1 20)", lg: "oklch(50% 0.1 90)" } } } },
+  "a ladder whose mode value refers to a token beside one with its own width in that mode": {
+    modes: D,
+    breakpoints: BP,
+    colors: {
+      g: { base: "oklch(50% 0.12 250)", at: { lg: "oklch(84% 0.12 20)" }, modes: { density: { compact: { base: "oklch(70% 0.12 20)", at: { lg: "oklch(84% 0.12 250)" } } } } },
+      h: { base: "oklch(50% 0.12 140)", at: { lg: "oklch(30% 0.12 140)" } },
+      a: { base: ref("colors.g"), ladder: { anchor: 500 }, modes: { density: { compact: ref("colors.h") } } },
+    },
+  },
+  "a value for the mode's default over a base that is a reference, and a range beside what it reads": {
+    modes: { ...D, tone: ["calm", "loud"] },
+    breakpoints: BP,
+    layout: {
+      sizes: {
+        s: { base: 16, at: { md: 12 }, modes: { tone: { loud: { at: { md: 16, lg: 12 } } } } },
+        plain: 20,
+        t: { base: ref("layout.sizes.s"), modes: { density: { roomy: { base: 8, at: { lg: 9 } } } } },
+        u: { base: ref("layout.sizes.s"), modes: { density: { roomy: 8 } } },
+        w: { base: ref("layout.sizes.s"), modes: { density: { roomy: { base: ref("layout.sizes.plain"), when: [{ if: { at: { max: "lg" } }, value: ref("layout.sizes.s", { multiply: 2 }) }] } } } },
+      },
+    },
+  },
   "a mode value that equals the base": {
     modes: D,
     breakpoints: BP,
@@ -120,6 +142,8 @@ export const BRANDS_OF: Record<string, Record<string, R>> = {
   "two modes": { acme: { layout: { spacing: { base: 20 } } } },
   "a width whose value refers to a token that changes at a wider one": { acme: { layout: { sizes: { other: 3 } } }, zed: { layout: { sizes: { box: 30 } } }, high: { layout: { gutters: 18, spacing: 18 } } },
   "a ladder whose width or mode value reads a token with values of its own": { acme: { colors: { grade: "oklch(40% 0.1 120)" } }, zed: { colors: { early: { at: { sm: "oklch(75% 0.1 300)" } } } } },
+  "a ladder whose mode value refers to a token beside one with its own width in that mode": { acme: { colors: { h: "oklch(40% 0.12 120)" } } },
+  "a value for the mode's default over a base that is a reference, and a range beside what it reads": { acme: { layout: { sizes: { s: 30, plain: 40 } } } },
   "a mode value that equals the base": { acme: { layout: { sizes: { a: 30, b: { at: { lg: 40 } } } }, colors: { paper: "#0000cc" } }, zed: { layout: { sizes: { e: { base: 16, modes: { density: { compact: 16 } } } }, spacing: 20 } } },
   "a mode value that equals the base, two modes": { acme: { layout: { sizes: { a: 30, d: 16 } } } },
 };
