@@ -162,6 +162,8 @@ function readFiles(dir: string, list: readonly Listed[], prefix: string, unmatch
 
 interface FileText {
   words: string[];
+  /** The words that every time stand before `:` or `=` and a literal (`padding: 8`), and those literals. */
+  literals: ReadonlyMap<string, readonly string[]>;
   classes: string[];
   /** What the file imports, as written. */
   imports: string[];
@@ -170,8 +172,8 @@ interface FileText {
   defined: string[];
   roots: string[];
 }
-/** A file whose words are no override: styles, prose, pictures and the token types the build writes (every step of the theme is in them). A page is one too, unless it has a script. The classes in it count all the same. */
-const NO_OVERRIDES = /\.(?:css|scss|sass|less|styl|md|txt|svg|tokens\.d\.ts)$/i;
+/** A file whose words are no override: styles, prose, data, pictures and the token types the build writes (every step of the theme is in them). A page is one too, unless it has a script. The classes in it count all the same. */
+const NO_OVERRIDES = /\.(?:css|scss|sass|less|styl|md|txt|jsonc?|svg|tokens\.d\.ts)$/i;
 const noOverrides = (file: string, text: string): boolean => NO_OVERRIDES.test(file) || (/\.html$/i.test(file) && !/<script/i.test(text));
 /** An import of any kind (`import`, `export … from`, `require(`, `@import`, `@use`, `<link href`, `<script src`); the capture is the path as written. */
 const IMPORT = /(?:@(?:import|use|forward)\b|\bimport\b|\bfrom\b|\bhref\s*=|\bsrc\s*=|\brequire\s*\()[^\n;"'`]*["'`(]([^"'`()\s]+)/g;
@@ -184,6 +186,76 @@ const TEXT_RUN = /[\p{L}\p{N}_\-.:/=@]+/gu;
 const SEARCHABLE = /^[\p{L}\p{N}_\-.:/=@]+$/u;
 const JOIN = /[.:/=@]/;
 const trimJoins = (s: string): string => s.replace(/^[.:/=@]+/, "").replace(/(?<![.:/=@])[.:/=@]+$/, "");
+
+// ---- a name and the literal after it
+
+/** A `:` or `=` and what may be a literal after it: rarer than the names, so a file is searched for it and the name is read backwards. */
+const SIGN = /[:=]\s*(?=["'\d.+{-]|(?:true|false|null|undefined)\b)/g;
+/** What stands before a name that is a member (`o.padding =`) or a bound attribute (`:padding=`, `[padding]=`), whose string is code; and any other name character. */
+const NOT_A_NAME = /[^\0-\x7f]|[\w$.?:@#\\[*-]/;
+const STRING = /"([^"\\\n]*)"|'([^'\\\n]*)'/y;
+const WORD = /(?:true|false|null|undefined)\b/y;
+/** A number of a language or of a stylesheet (`8`, `.5rem`, `100%`, `2xl`). */
+const FIGURE = /[+-]?(?:\d\w*(?:\.\d\w*)?|\.\d\w*)%?/y;
+const PURE = /^[+-]?(?:0[xob]\w+|[\d_.]+(?:e\d+)?n?)$/i;
+const BLANK = /(?:\s+|\/\*[^]*?\*\/|\/\/[^\n]*)/y;
+const match = (re: RegExp, text: string, at: number): RegExpExecArray | null => ((re.lastIndex = at), re.exec(text));
+/** Past the spaces and the comments. */
+const past = (text: string, at: number): number => {
+  for (let m; (m = match(BLANK, text, at)) !== null; ) at += m[0].length;
+  return at;
+};
+/** The literal at `at`, when nothing after it could make another value of it (`"l" + x`, `8 ? a : b`): else undefined. `attribute`: right after a `=`, as markup writes it. */
+function literalAt(text: string, at: number, attribute: boolean): string | undefined {
+  if (text[at] === "{") {
+    const start = past(text, at + 1);
+    const m = match(STRING, text, start) ?? match(WORD, text, start) ?? match(FIGURE, text, start);
+    return attribute && m !== null && text[past(text, start + m[0].length)] === "}" ? (m[1] ?? m[2] ?? m[0]) : undefined;
+  }
+  const string = match(STRING, text, at);
+  const m = string ?? match(WORD, text, at) ?? match(FIGURE, text, at);
+  if (m === null) return undefined;
+  const value = m[1] ?? m[2] ?? m[0];
+  const end = at + m[0].length;
+  // a template's hole is code
+  if (string !== null && /[{}$`]|<%/.test(value)) return undefined;
+  // a unit makes it a stylesheet's, whatever follows
+  if (string === null && /^[+\-.\d]/.test(value) && !PURE.test(value)) return /[\w.$/-]/.test(text[end] ?? "") ? undefined : value;
+  const next = past(text, end);
+  const rest = text[next] ?? "";
+  if (rest === "" || /[,;})\]`]/.test(rest) || (next > end && /[\w"']/.test(rest))) return value;
+  if (attribute && string !== null && (/[>{:@#\w]/.test(rest) || text.startsWith("/>", next))) return value;
+  return text.startsWith("!important", next) ? value : undefined;
+}
+/** How often each name stands before a literal, and the literals, as an override may spell them (`.5` is the token `0.5`, or `0-5`). */
+function literalsOf(text: string): Map<string, { count: number; values: Set<string> }> {
+  const out = new Map<string, { count: number; values: Set<string> }>();
+  for (const m of text.matchAll(SIGN)) {
+    let end = m.index;
+    while (end > 0 && /\s/.test(text[end - 1]!)) end--;
+    const quote = /["']/.exec(text[end - 1] ?? "")?.[0];
+    if (quote !== undefined) end--;
+    let start = end;
+    while (start > 0 && /[A-Za-z]/.test(text[start - 1]!)) start--;
+    if (start === end || !/[a-z]/.test(text[start]!)) continue;
+    const name = text.slice(start, end);
+    if (quote !== undefined && text[--start] !== quote) continue;
+    if (start > 0 && NOT_A_NAME.test(text[start - 1]!)) continue;
+    let i = start - 1;
+    while (i >= 0 && /\s/.test(text[i]!)) i--;
+    const before = text[i] ?? "";
+    // a quoted name is a key only at the start of an entry (`a ? "padding" : 8` is a value)
+    if (quote === undefined ? /[?.:[&|]/.test(before) : !/[{,]/.test(before)) continue;
+    const value = literalAt(text, m.index + m[0].length, m[0] === "=" && end === m.index);
+    if (value === undefined) continue;
+    let own = out.get(name);
+    if (own === undefined) out.set(name, (own = { count: 0, values: new Set() }));
+    own.count++;
+    const number = PURE.test(value) ? String(Number(value.replace(/_|n$/g, ""))) : value;
+    for (const v of [value, number]) own.values.add(v).add(v.replace(/\./g, "-"));
+  }
+  return out;
+}
 
 // ---- the names that may be meant as utility classes
 
@@ -205,13 +277,20 @@ function namesOf(file: string, text: string, lead: string): Pick<FileText, "name
 export function textOf(file: string, text: string, lead: string): FileText {
   const words = new Set<string>();
   const classes = new Set<string>();
+  /** The names before a literal in the text being read, less one for each time they are met. */
+  let named: ReturnType<typeof literalsOf> = new Map();
+  const word = (s: string): void => {
+    words.add(s);
+    const own = named.get(s);
+    if (own !== undefined) own.count--;
+  };
   const add = (run: string): void => {
     if (!JOIN.test(run)) {
-      words.add(run);
+      word(run);
       if (run.startsWith(lead)) classes.add(run);
       return;
     }
-    for (const piece of run.split(JOIN)) if (piece !== "") words.add(piece);
+    for (const piece of run.split(JOIN)) if (piece !== "") word(piece);
     for (let i = 0, n = 0; n >= 0; i += n + 1) {
       if (run.length - i <= LONGEST) {
         const word = `${/^\.\d/.test(run.slice(i)) ? "0." : ""}${trimJoins(run.slice(i))}`; // `gap: .5` is the token `0.5`
@@ -227,16 +306,28 @@ export function textOf(file: string, text: string, lead: string): FileText {
       for (let j = i + 1; j <= end; j++) if (j === run.length || JOIN.test(run[j]!)) classes.add(run.slice(i, j));
     }
   };
+  let literals = new Map<string, string[]>();
+  const quiet = noOverrides(file, text);
   const collect = (t: string): void => {
+    const first = words.size === 0;
+    const met = new Set(quiet ? [] : words);
+    named = quiet ? named : literalsOf(t);
     // eslint-disable-next-line no-control-regex
     for (const run of t.match(RUN) ?? []) for (const part of /^[\x00-\x7f]*$/.test(run) ? [run] : (run.match(TEXT_RUN) ?? [])) add(part);
+    // read again without the escapes: a name open in either reading is open
+    literals = new Map([...named].filter(([name, x]) => x.count === 0 && (first || literals.has(name) || !met.has(name))).map(([name, x]) => [name, [...x.values]]));
   };
   collect(text);
   // an escape in a string or a selector: `"\nacme-p-lg"`, `.acme-md\:p-lg`
   if (text.includes("\\")) collect(text.replace(/\\+[nrtfv]/g, " ").replace(/\\+/g, ""));
-  return { words: noOverrides(file, text) ? [] : [...words], classes: [...classes], imports: [...new Set([...liveText(file, text).matchAll(IMPORT)].map((m) => m[1]!))], ...namesOf(file, text, lead) };
+  return { words: quiet ? [] : [...words], literals, classes: [...classes], imports: [...new Set([...liveText(file, text).matchAll(IMPORT)].map((m) => m[1]!))], ...namesOf(file, text, lead) };
 }
 
+/** A utility family's properties and what they take, as the manifest has them. */
+export interface OverrideTable {
+  properties: Readonly<Record<string, string>>;
+  values: readonly { properties: readonly string[]; values: readonly string[] }[];
+}
 /** The names the files write that could be utility classes, and where. */
 export interface Written {
   uses: readonly { name: string; file: string }[];
@@ -251,10 +342,13 @@ export interface Written {
  * `own`: the theme's files (it, what it extends, its include files), scanned or not: their properties and values are theme data, no overrides, so only a class written in one counts.
  * `isOutput`: whether a path a file imports is in the theme's output. `prefixed`: only the names that start with the prefix are asked for, so a file without one is left out.
  */
-export function scanText(dir: string, read: Scan["read"], prefix: string, o: { own?: readonly string[]; isOutput?: (spec: string, file: string) => boolean; cache?: ScanCache | undefined; prefixed?: boolean } = {}): ScanText & { written: Written } {
+export function scanText(dir: string, read: Scan["read"], prefix: string, o: { own?: readonly string[]; isOutput?: (spec: string, file: string) => boolean; cache?: ScanCache | undefined; prefixed?: boolean } = {}): ScanText & { written: Written; causeOf: (family: OverrideTable) => string | undefined } {
+  /** The words, and those that no file writes but before a literal, with the literals. */
   const words = new Set<string>();
+  const literals = new Map<string, Set<string>>();
   const classes = new Set<string>();
   const themeClasses = new Set<string>();
+  const texts: [file: string, text: FileText][] = [];
   let imports = false;
   const uses: { name: string; file: string }[] = [];
   const defined = new Set<string>();
@@ -281,15 +375,46 @@ export function scanText(dir: string, read: Scan["read"], prefix: string, o: { o
     if (own.size > 0 && own.has(real(abs))) continue;
     const found = textIn(abs);
     if (found === undefined) continue;
-    for (const w of found.words) words.add(w);
+    texts.push([file, found]);
+    for (const w of found.words) if (!found.literals.has(w)) words.add(w);
+    for (const [w, values] of found.literals) {
+      let all = literals.get(w);
+      if (all === undefined) literals.set(w, (all = new Set()));
+      for (const v of values) all.add(v);
+    }
     for (const c of found.classes) classes.add(c);
     for (const name of found.names) uses.push({ name, file });
     for (const c of found.defined) defined.add(c);
     for (const c of found.roots) roots.add(c);
     imports ||= o.isOutput !== undefined && found.imports.some((spec) => o.isOutput!(spec, file));
   }
-  const holds = (s: string, ...sets: ReadonlySet<string>[]): boolean => s.length > LONGEST || !SEARCHABLE.test(s) || sets.some((x) => x.has(s));
-  return { files: read.length, classes, themeClasses, imports, written: { uses, defined, roots, places: (file) => classPlaces(file, readFileSync(resolve(dir, file), "utf8"), lead) }, has: (name) => holds(name, classes, themeClasses), word: (text) => holds(trimJoins(text), words) };
+  /** One place that says the files override a property of the family: a file with the property and a value of it (`src/App.tsx: padding, lg`), or one file for each, or the property beside a class of it. */
+  const causeOf = ({ properties, values }: OverrideTable): string | undefined => {
+    const words = texts.map(([file, t]) => ({ file, words: new Set(t.words), literals: t.literals }));
+    let apart: string | undefined;
+    for (const set of values)
+      for (const p of set.properties) {
+        const takes = (v: string): boolean => set.values.includes(v);
+        const may = words.filter((x) => x.words.has(p) && (!x.literals.has(p) || x.literals.get(p)!.some(takes)));
+        for (const x of may) {
+          const value = x.literals.get(p)?.find(takes) ?? set.values.find((v) => x.words.has(v));
+          if (value !== undefined) return `${x.file}: ${p}, ${value}`;
+        }
+        if (may.length === 0 || apart !== undefined) continue;
+        for (const x of words) {
+          const value = set.values.find((v) => x.words.has(v));
+          if (value !== undefined) {
+            apart = `${may[0]!.file}: ${p}; ${x.file}: ${value}`;
+            break;
+          }
+        }
+        const start = new RegExp(`^${escape(lead)}(?:.*:)?-?${escape(properties[p]!)}(?:-|$)`);
+        if (apart === undefined && [...classes, ...themeClasses].some((c) => start.test(c))) apart = `${may[0]!.file}: ${p}`;
+      }
+    return apart;
+  };
+  const holds = (s: string, ...sets: { has(s: string): boolean }[]): boolean => s.length > LONGEST || !SEARCHABLE.test(s) || sets.some((x) => x.has(s));
+  return { files: read.length, classes, themeClasses, imports, causeOf, written: { uses, defined, roots, places: (file) => classPlaces(file, readFileSync(resolve(dir, file), "utf8"), lead) }, has: (name) => holds(name, classes, themeClasses), word: (text) => holds(trimJoins(text), words, literals), literals: (text) => (words.has(text) ? undefined : literals.get(text)) };
 }
 
 /** The files the written globs name (relative to `dir`, `..` allowed), and the globs that matched none; `!` entries are returned as matchers. */

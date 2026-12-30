@@ -66,7 +66,7 @@ import { nameConfigFile } from "./config.js";
 import type { InitHooks } from "./init.js";
 import { countMessages, kB, NOTE_CAP, detectStyle, plural, renderMessages, renderReport, renderWatchEvent, renderWatching, renderWatchStart } from "./pretty.js";
 import type { Chunk, Report, Style, WatchEvent } from "./pretty.js";
-import { classText, countsClasses, groupsOf, trimText, utilitiesText } from "./report.js";
+import { classText, countsClasses, groupsOf, overridesText, trimText, utilitiesText } from "./report.js";
 import type { ThemeFacts } from "./report.js";
 import { runWatch } from "./watch.js";
 import type { Sources, WatchDeps } from "./watch.js";
@@ -1031,14 +1031,20 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     const lists = flags.list ? results.flatMap((x) => listTheme(x.theme.name, x.result, flags.sections, flags.prefix, rc.prefix) ?? []) : undefined;
     const total = checked.reduce((n, c) => n + (c.files ?? 0), 0);
     const rows = [...checked.map((c) => (c.files === undefined ? { mark: "warn" as const, label: "Checked", text: `${c.out}/ (the build stopped: folder findings only)` } : { mark: "ok" as const, label: "Checked", text: `${plural(c.files, "file")} for ${c.out}/` })), { label: "Scanned", text: plural(scanned, ".scss/.sass file") }, ...(contentLine === undefined ? [] : [{ label: "Content", text: contentLine.replace(/^content: /, "") }])];
-    const raw = [...(ctx.fix?.lines ?? []), ...(lists === undefined ? [] : listLines(lists, flags.prefix))];
+    // which families the component helpers carry override code for: a line for each theme
+    const carried = new Map((lists ?? []).flatMap((l) => {
+      const o = l.utilities === undefined || flags.prefix !== undefined ? undefined : project.helperOverrides(results.find((x) => x.theme.name === l.theme)!.result);
+      return o === undefined ? [] : [[l.theme, o] as const];
+    }));
+    const listed = lists === undefined ? [] : [...listLines(lists, flags.prefix), ...[...carried].map(([theme, o]) => `  ${carried.size > 1 ? `${theme}: ` : ""}${overridesText(o)}`)];
+    const raw = [...(ctx.fix?.lines ?? []), ...listed];
     const rep = view({ command: "check", done: checked.some((c) => c.files === undefined) ? "checked the theme" : `checked ${plural(total, "file")}`, doneNote: "nothing written", failedTail: "nothing written" });
     if (rep !== undefined) {
       const last = rep.groups[rep.groups.length - 1];
       if (last !== undefined && !rep.multiTheme) rep.groups[rep.groups.length - 1] = { ...last, rows: [...last.rows, ...rows], raw };
       else rep.groups.push({ rows, raw });
     }
-    return finish(r, code, messages, { summary: { themes: summaries }, scanned, ...(contentLine !== undefined && { content: contentLine }), ...ctx.fix?.result, ...(lists !== undefined && { list: { themes: lists.map((l) => (l.utilities === undefined ? l : { ...l, utilities: l.utilities.map(({ lines: _lines, ...f }) => f) })) satisfies ThemeList[] | object[] } }) }, [...(ctx.fix?.lines ?? []), ...padded, ...would, `scanned ${scanned} .scss/.sass file${scanned === 1 ? "" : "s"}`, ...(contentLine === undefined ? [] : [contentLine]), ...(lists === undefined ? [] : listLines(lists, flags.prefix))].join("\n"), rep);
+    return finish(r, code, messages, { summary: { themes: summaries }, scanned, ...(contentLine !== undefined && { content: contentLine }), ...ctx.fix?.result, ...(lists !== undefined && { list: { themes: lists.map((l) => (l.utilities === undefined ? l : { ...l, ...(carried.has(l.theme) && { overrides: carried.get(l.theme) }), utilities: l.utilities.map(({ lines: _lines, ...f }) => f) })) satisfies ThemeList[] | object[] } }) }, [...(ctx.fix?.lines ?? []), ...padded, ...would, `scanned ${scanned} .scss/.sass file${scanned === 1 ? "" : "s"}`, ...(contentLine === undefined ? [] : [contentLine]), ...listed].join("\n"), rep);
   }
   if (ctx.check === true) {
     const rep = view({ command: "build --check", done: "output is up to date", doneNote: "nothing written", failedTail: "nothing written (--check)" });

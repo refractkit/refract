@@ -209,7 +209,7 @@ function runtimeTypes(registry: Record<string, Mode>, families: readonly string[
     "  readonly anchor: string;",
     "  readonly className: string;",
     "  readonly attributes: readonly string[];",
-    "  /** What the part varies by state or axis (the override warning's input): filled in development, empty in a production bundle. */",
+    `  /** What the part varies by state or axis (the override warning's input): filled in development, empty in a production bundle.${some ? " Lists in a build without override code." : ""} */`,
     `  readonly varies: Readonly<Record<string, ${some ? "Varies | " : ""}readonly string[]>>;`,
     "}",
     "/** An instance part: no props; its class is typed for the child it sits on. */",

@@ -16,6 +16,7 @@ import { bare } from "../model/paint.js";
 import { placeOf, textOptions } from "../model/places.js";
 import type { Condition, Context, Within } from "../model/types.js";
 import { familiesOf, prefixesOf } from "../model/utilities.js";
+import type { ScanText } from "./utilities.js";
 
 /** Properties that take the same values under the same conditions. */
 export interface OverrideSet {
@@ -43,18 +44,22 @@ const joined = (f: OverrideFamily, property: string, value: string): string => {
 };
 
 /**
- * The classes of a family (bare: `p-lg`, `hover:p-lg`) an override may name when only some words are written: its property, its value and, for a class under a condition, that condition, each as an override writes it (`word`).
+ * The classes of a family (bare: `p-lg`, `hover:p-lg`) an override may name when only some words are written: its property, its value and, for a class under a condition, that condition, each as an override writes it.
+ * A property that only ever stands before a literal it doesn't take (`padding: 8`) is none. `properties`: those that may be overridden.
  */
-export function overriddenClasses(f: OverrideFamily, word: (text: string) => boolean): Set<string> {
+export function overriddenClasses(f: OverrideFamily, text: Pick<ScanText, "word" | "literals">): { classes: Set<string>; properties: string[] } {
   const out = new Set<string>();
+  const may: string[] = [];
+  const word = (x: string): boolean => text.word(x);
   for (const set of f.values) {
-    const properties = set.properties.filter(word);
+    const properties = set.properties.filter((p) => word(p) && [...(text.literals?.(p) ?? set.values)].some((v) => set.values.includes(v)));
     if (properties.length === 0) continue;
+    may.push(...properties);
     const prefixes = set.conditions.filter(word).map((c) => `${f.exceptions[`${c}:`] ?? c}:`);
     // a value written alone may be negated in code (`-gutter`)
     for (const value of set.values.filter((v) => word(v) || (v.startsWith("-") && word(v.slice(1))))) for (const p of properties) for (const pre of ["", ...prefixes]) out.add(pre + joined(f, p, value));
   }
-  return out;
+  return { classes: out, properties: may };
 }
 
 /** What a property's classes start with, and the domain whose tokens are written by their path inside it. A property with two shorts of its own (`filter`: `blur`, `drop-shadow`) has no such domain: its tokens take their full path. */

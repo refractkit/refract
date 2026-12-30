@@ -25,11 +25,15 @@ afterEach(() => {
 const spy = () => vi.spyOn(console, "warn").mockImplementation((m: string) => void warnings.push(m));
 
 const terser = terserPlugin as unknown as () => Plugin; // the plugin's CJS default under NodeNext
+const bundle = async (dir: string): Promise<string> => {
+  const b = await rollup({ input: join(dir, "components", "button.js"), plugins: [{ name: "define", transform: (code: string) => code.replaceAll("process.env.NODE_ENV", '"production"') }, terser()] });
+  return (await b.generate({ format: "es" })).output[0].code;
+};
 /** `words`: what the scanned files hold, with a class of the theme beside them; absent: no scan. */
 const run = (theme: R, config: R = {}, words?: string[]) =>
   build(structuredClone(theme) as never, { prefix: "df", adapters: [{ use: "css" }], ...config } as never, {
     adapters: { css },
-    ...(words !== undefined && { packageJson: { name: "app" }, scan: { files: 1, vars: [], text: () => ({ files: 1, classes: new Set(["df-button"]), has: (n: string) => n === "df-button", word: (w: string) => words.includes(w) }) } }),
+    ...(words !== undefined && { packageJson: { name: "app" }, scan: { files: 1, vars: [], text: () => ({ files: 1, classes: new Set(["df-button"]), has: (n: string) => n === "df-button" || words.includes(n), word: (w: string) => words.includes(w) }) } }),
   } as never);
 /** The build's files on disk, its button from the module and from the manifest's data, and the class names of its utility rules. */
 const made = async (theme: R, config: R = {}, words?: string[]) => {
@@ -208,15 +212,19 @@ describe("an override is a utility class after the part's own", () => {
 });
 
 describe("a build whose scan finds no override of a family", () => {
-  const said = (what: string, cls: string): string => `[refract] button.root: this build has no code for the override ${what}, since the scan found none of its family. If that stays after the next build, add "${cls}" to utilities.keep in the theme`;
+  const said = (what: string, cls: string, kind = "code"): string => `[refract] button.root: this build has no ${kind} for ${what}, since no file it read shows it; if that stays, add "${cls}" to utilities.keep, or the file to content`;
   it("carries none of it: in development the helper names the class to keep, from the module and from the manifest alike", async () => {
     const none = await made(THEME, {}, []);
     const some = await made(THEME, {}, ["width", "full"]);
     expect(none.files["_runtime.js"]).not.toContain("overrideClasses");
     spy();
-    for (const b of [none.button, none.data]) {
+    const again = await made(THEME, {}, []);
+    for (const b of [none.button, again.data]) {
       expect(b({ kind: "soft" }, { padding: "lg", color: { base: "ink", hover: "brand-600" }, gap: undefined, instance: "x" })).toEqual({ className: "df-button x", "data-df-button-kind": "soft" });
       expect(warnings.splice(0)).toEqual([said('padding: "lg"', "p-lg"), said('color: "ink"', "text-ink"), said('color: "brand-600"', "hover:text-brand-600")]);
+      // once for a property and value, however often it is called
+      for (let i = 0; i < 50; i++) b({ kind: "soft" }, { padding: "lg", color: { base: "ink", hover: "brand-600" } });
+      expect(warnings).toEqual([]);
       b({}, { padding: "huge" });
       b({}, { color: { focusVisible: "ink" } });
       b({}, { borderRadius: "md" });
@@ -231,6 +239,26 @@ describe("a build whose scan finds no override of a family", () => {
     expect(warnings.splice(0).join()).toContain('list "radii"');
     // from the manifest every family is there
     expect((some.data as unknown as (p: R, o: R) => R)({}, { width: "full", padding: "lg" })["className"]).toBe("df-button df-w-full df-p-lg");
+    // whose class has no rule in this build: said too
+    expect(warnings.splice(0)).toEqual([said('padding: "lg"', "p-lg", "class")]);
+  });
+  it("a value the build printed no class for, beside one it did: development says so, and a production bundle has no byte for it", async () => {
+    const theme = { ...THEME, utilities: { ...THEME["utilities"], keep: ["p-lg"] } };
+    const kept = await made(theme, {}, []);
+    spy();
+    kept.button({}, { padding: "lg" });
+    expect(warnings).toEqual([]);
+    expect(kept.button({}, { padding: "md" }).className).toBe("df-button df-p-md");
+    expect(warnings.splice(0)).toEqual([said('padding: "md"', "p-md", "class")]);
+    kept.button({}, { padding: "huge" });
+    expect(warnings.splice(0)).toHaveLength(1);
+    // where every class prints there is nothing to say
+    const all = await made(theme);
+    all.button({}, { padding: "md" });
+    expect(warnings).toEqual([]);
+    const only = { ...theme, utilities: { spacing: THEME["utilities"].spacing, keep: ["p-lg"] } };
+    const [a, b] = await Promise.all([made(only, {}, []), made(only)]);
+    expect(await bundle(a.dir)).toBe(await bundle(b.dir));
   });
   it("the class the message names is one keep takes, and then the override works", async () => {
     const kept = await made({ ...THEME, utilities: { ...THEME["utilities"], keep: ["hover:text-brand-600"] } }, {}, []);
@@ -247,10 +275,6 @@ describe("a build whose scan finds no override of a family", () => {
     expect(none.button({}, { padding: "lg" }).className).toBe("df-button");
     expect(warnings).toEqual([]);
     expect(none.files["components/button.js"]).toBe(plain.files["components/button.js"]);
-    const bundle = async (dir: string): Promise<string> => {
-      const b = await rollup({ input: join(dir, "components", "button.js"), plugins: [{ name: "define", transform: (code: string) => code.replaceAll("process.env.NODE_ENV", '"production"') }, terser()] });
-      return (await b.generate({ format: "es" })).output[0].code;
-    };
     expect(await bundle(none.dir)).toBe(await bundle(plain.dir));
   });
   it("apply writes and clears as before", async () => {

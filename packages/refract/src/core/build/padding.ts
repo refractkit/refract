@@ -53,6 +53,8 @@ export interface ClassReport {
   kept: number;
   total: number;
   noneIn?: number;
+  /** The utility families the component helpers carry override code for. Absent when every class prints: they carry all. */
+  overrides?: readonly string[];
 }
 
 /** One island's report (its file's data: `ThemeModel.scope` holds the rest). */

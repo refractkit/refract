@@ -30,7 +30,7 @@ const themed = (utilities: R): R => ({ ...THEME, utilities: { ...THEME.utilities
 const classesIn = (sheet: string): string[] => [...new Set([...sheet.matchAll(/\.x-((?:[\w-]|\\.)+)/g)].map((m) => m[1]!.replace(/\\(.)/g, "$1")).filter((c) => c !== "button"))];
 const textFrom = (text: string, lead = "x-"): ScanText => {
   const t = textOf("a.tsx", text, lead);
-  return { files: 1, classes: new Set(t.classes), has: (n) => t.classes.includes(n), word: (w) => t.words.includes(w) };
+  return { files: 1, classes: new Set(t.classes), has: (n) => t.classes.includes(n), word: (w) => t.words.includes(w), literals: (w) => t.literals.get(w) };
 };
 const run = async (text: string | undefined, o: { theme?: R; config?: R; files?: number; vars?: string[] } = {}) => {
   const scan = text === undefined ? {} : { scan: { files: o.files ?? 1, vars: o.vars ?? [], text: () => textFrom(text) } };
@@ -55,6 +55,47 @@ describe("the text of a file", () => {
     expect(words(`{ margin: "layout.spacing.md", "@card/md": "-md", "data-state=open": 1 }`)).toEqual(expect.arrayContaining(["layout.spacing.md", "card/md", "-md", "data-state=open"]));
     expect(words("kind-lg paddings")).not.toEqual(expect.arrayContaining(["lg"]));
     expect(words("kind-lg paddings")).not.toContain("padding");
+  });
+});
+
+describe("a property and the literal after it", () => {
+  // the theme of these takes sm, md, lg, full and 50; what stands in each form is asked of `padding` or `opacity`
+  const theme = { ...THEME, effects: { opacity: { 50: 0.5, base: 1 } }, utilities: { ...THEME.utilities, opacity: true } };
+  const carried = async (text: string): Promise<string[]> => {
+    const js = (await run(`"x-button"; const size = "lg";\n${text}`, { theme })).r.outputs["css"]!["components/button.js"] as string;
+    return [...js.matchAll(/^import _(\w+) from/gm)].map((m) => m[1]!);
+  };
+  it.each([
+    "{ padding: 8 }", "{ padding: 8px }", `{ padding: "8px 12px" }`, `{ 'padding': '8px' }`, `{"padding":8,"x":1}`, `<A padding="inherit" />`, `<A padding="8px" {...rest}>`, "<A padding={4} />", `<A padding={"8px"}>`, "{ padding: 0 }",
+    "padding: 0;", "padding: 0 auto;", "padding: 0 !important;", "padding: 8px ${x};", "padding: .5rem 1rem;", "{ padding: 0.5, a }", "{ padding: -8 }", `style="padding: 8px"`, "a{padding:8px}", "{ padding: null }", "{ padding: undefined, a: 1 }",
+    "const padding = 4;", "const padding = 4\nconst b = 1", `{ padding: "8px" as const }`, "{ padding: 8 /* a */, b }", "{ padding: 8 // a\n}", `{ padding: "var(--x-spacing-lg)" }`, `{ padding: "x-lg" }`, "f`padding: 8px`", "{\n  // a\n  padding: 8,\n}", "{ padding: 1_000 }",
+  ])("no override: %s", async (text) => expect(await carried(text)).toEqual([]));
+  it.each([
+    `{ padding: "lg" }`, `{ 'padding': 'lg' }`, `<A padding="lg" />`, `<A padding={"lg"} />`, "{ padding: size }", "{ padding: size.lg }", "{ padding: `lg` }", "<A padding=`8`>", "{ padding: f(8) }", `{ padding: a ? "lg" : 8 }`, `{ padding: 8 ? "lg" : 8 }`,
+    `{ padding: 8 > a ? "lg" : 8 }`, `{ padding: "8px" || size }`, `{ padding: "l" + "g" }`, `{ padding: "8,lg".split(",")[1] }`, `{ padding: 8 / 2 }`, "{ padding }", "{ padding, a }", "({ padding = 8 }) => button({}, { padding })", `o.padding = "8px"`, "o.padding = 8",
+    `["padding"]`, `o["padding"] = 8`, "{ [padding]: 8 }", `o[a ? "padding" : "margin"] = size`, `o[a ? "padding"\n : 8]`, "padding", "f(padding)", "{ padding: { md: size } }", "{ padding: [8, size] }", "{ padding: (8, size) }", "padding += 8", `padding == "8px" ? 1 : 2`,
+    "(padding) => 8", "padding >= 8", "padding?: 8", `:padding="8"`, `[padding]="8"`, `v-bind:padding="s"`, `padding="{s}"`, `padding="{{ s }}"`, `padding="<%= s %>"`, `padding="\${s}"`, "padding=${s}", `padding=${"{"}s}`, `.padding="8"`, `@padding="8"`,
+    `"{\\"padding\\":\\"lg\\"}"`, "type P = { padding: Size }", `type P = { padding: 8 | "lg" }`, "type P = { padding?: string }", "padding: lg", `{ "padding": s }`, "{ padding: 8 } + { padding: s }", "{ padding: 8%s }", "padding: 8${s}", "padding: 8px${s}", "paddingé: 8, padding", `{ padding: "-lg", margin: "-lg" }`,
+  ])("may be one: %s", async (text) => expect(await carried(text)).toContain("spacing"));
+  it("a number the property takes counts, as a number, a string and under another spelling", async () => {
+    for (const x of ["opacity: 50", `opacity="50"`, "opacity={50}", "opacity: 50;"]) expect(await carried(`{ ${x} }`), x).toEqual(["opacity"]);
+    for (const x of ["opacity: 0.5", `opacity="0.5"`, "opacity: 500", "opacity: 50%"]) expect(await carried(`{ ${x} }`), x).toEqual([]);
+  });
+  it("one file's literal closes nothing another file writes; the classes go by the same rule", async () => {
+    const scan = (...texts: string[]) => {
+      const dir = project(Object.fromEntries([`"x-button"`, `const size = "lg"`, ...texts].map((t, i) => [`src/${i}.tsx`, t])));
+      return buildFiles({ cwd: dir }).then(() => [classesIn(out(dir)).filter((c) => !c.includes(":")), /utilities\/spacing/.test(out(dir, "components/button.js"))] as const);
+    };
+    expect(await scan("{ padding: 8 }")).toEqual([[], false]);
+    for (const texts of [["{ padding: 8 }", "{ padding }"], ["{ padding }", "{ padding: 8 }"]]) expect(await scan(...texts)).toEqual([["p-lg"], true]);
+  });
+  it("a class in the markup carries the code beside an override of its property with a value nobody can see, and alone doesn't", async () => {
+    expect(await carried(`"x-px-sm"; button({}, { paddingInline: fromApi })`)).toEqual(["spacing"]);
+    expect(await carried(`"x-md:px-sm"; button({}, { paddingInline: fromApi })`)).toEqual(["spacing"]);
+    const bare = async (text: string): Promise<boolean> => /utilities\/spacing/.test((await run(`"x-button"; ${text}`)).r.outputs["css"]!["components/button.js"] as string);
+    expect(await bare(`"x-px-sm"; button({}, { paddingInline: fromApi })`)).toBe(true);
+    expect(await bare(`button({}, { paddingInline: fromApi })`)).toBe(false);
+    for (const x of ["", "{ paddingInline: 8 }", "{ marginInline: fromApi }"]) expect(await bare(`"x-px-sm"; ${x}`), x).toBe(false);
   });
 });
 
@@ -150,7 +191,7 @@ describe("core with a scan given", () => {
     expect(new Set(child.classes)).toEqual(new Set(["m-xl", "p-lg"]));
   });
   it("9. the summary has how many of how many", async () => {
-    expect((await run(`"x-p-lg x-md:hover:bg-brand"`)).r.summary!.classes).toEqual([{ instance: "css", kept: 2, total: ALL.length + 1 }]);
+    expect((await run(`"x-p-lg x-md:hover:bg-brand"`)).r.summary!.classes).toEqual([{ instance: "css", kept: 2, total: ALL.length + 1, overrides: [] }]);
     expect((await run(undefined, { theme: themed({ keep: ["p-lg"] }) })).r.summary!.classes).toBeUndefined();
     expect((await run(undefined)).r.summary!.classes).toBeUndefined();
   });
@@ -258,7 +299,7 @@ describe("the CLI on files on disk", () => {
     expect(classes.length).toBeLessThan(30);
     expect(out(dir)).not.toContain("--x-color-rare");
     const summary = JSON.stringify(r.result);
-    expect(summary).toContain(`"classes":[{"instance":"css","kept":${classes.length},"total":${ALL.length + 1}}]`);
+    expect(summary).toContain(`"classes":[{"instance":"css","kept":${classes.length},"total":${ALL.length + 1},"overrides":["spacing"]}]`);
   });
   it("1. an app that names nothing of the theme, content: [] and a published theme print every class", async () => {
     const files = { "src/App.tsx": `export const A = () => <p>a</p>;` };
@@ -337,13 +378,13 @@ describe("the CLI on files on disk", () => {
     expect(r.messages.filter((m) => m.code === "config.tokens-used-without-scan").map((m) => m.problem)).toEqual(['tokens: "used" is set on css and no scanned file reads a variable of the theme by name: every token is printed']);
     expect(classesIn(out(dir))).toEqual(["p-lg"]);
   });
-  it("3e. styles, prose, pictures and a page with no script write no override; every other file may, and a class counts in all", async () => {
+  it("3e. styles, prose, data, pictures and a page with no script write no override; every other file may, and a class counts in all", async () => {
     const over = `padding "lg"`;
     const app = `import "@refract-theme/theme.css";`;
     for (const [f, text, found] of [
       ...["a.css", "a.scss", "a.sass", "a.less", "a.styl", "a.md", "a.txt", "a.svg", "a.html"].map((x) => [x, over, false] as const),
       ["b.html", `<script>${over}</script>`, true] as const,
-      ...["a.mdx", "a.json", "a.vue", "a.svelte", "a.astro", "a.php", "a.whatever", "Makefile"].map((x) => [x, over, true] as const),
+      ...["a.mdx", "a.vue", "a.svelte", "a.astro", "a.php", "a.whatever", "Makefile"].map((x) => [x, over, true] as const),
     ]) {
       const dir = project({ "src/A.tsx": app, [`src/${f}`]: `${text} x-m-sm` });
       await buildFiles({ cwd: dir });

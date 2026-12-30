@@ -215,6 +215,34 @@ for (const bundler of ["webpack", "turbopack"] as const) {
   });
 }
 
+describe("@refractkit/next e2e: next dev and the first override", () => {
+  it("a page that writes its first override is served with the class: the helper has got the code for it", async () => {
+    const theme = { ...(JSON.parse(THEME(4)) as object), layout: { spacing: { sm: 8, lg: 24 } }, utilities: { spacing: true }, components: { button: { css: { display: "flex" } } } };
+    const dir = app(JSON.stringify(theme));
+    const page = (call: string): string => `import button from "../refract/components/button.js";\nexport default function Page() {\n  return <button {...${call}}>scratch</button>;\n}\n`;
+    // `.e2e/` is git-ignored, so the scan of the whole project would skip the app: `content` names its files
+    writeFileSync(join(dir, "refract.config.json"), JSON.stringify({ themes: ["./theme.json"], adapters: ["css"], content: ["./app/**/*.js"] }));
+    writeFileSync(join(dir, "app", "page.js"), page("button({})"));
+    const port = await freePort();
+    const r = next(dir, ["dev", "--turbopack", "-p", String(port), "-H", "127.0.0.1"]);
+    const html = async (): Promise<string> => (await fetch(`http://127.0.0.1:${port}/`)).text();
+    const helper = (): string => readFileSync(join(dir, "refract", "components", "button.js"), "utf8");
+    try {
+      await waitFor("first build", () => (/Ready in/.test(r.output()) && existsSync(join(dir, "refract", "theme.css"))) || r.child.exitCode !== null);
+      expect(await html(), r.output()).toContain('class="scratch-button"');
+      expect(helper()).not.toContain("utilities/spacing");
+      writeFileSync(join(dir, "app", "page.js"), page('button({}, { padding: "lg" })'));
+      await waitFor("the helper's code", () => helper().includes("utilities/spacing"));
+      // Turbopack sees the new helper a moment after it is written
+      let got = await html();
+      for (const until = Date.now() + 20000; !got.includes("scratch-p-lg") && Date.now() < until; got = await html()) await new Promise((done) => setTimeout(done, 100));
+      expect(got, r.output()).toContain('class="scratch-button scratch-p-lg"');
+    } finally {
+      await stop(r);
+    }
+  });
+});
+
 describe("@refractkit/next e2e: next build", () => {
   it("passes on a valid theme and fails on an invalid one with the messages", async () => {
     const ok = app(THEME(4));

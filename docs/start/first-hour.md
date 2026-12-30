@@ -604,9 +604,9 @@ export const Save = () => <button {...button({ kind: "soft" }, { paddingInline: 
 {"className":"acme-button acme-px-lg","data-acme-button-kind":"soft"}
 ```
 
-It wins over the padding of the button. The CSS holds only the classes your files use, from the first build after
-`init --starter` on (about 20 kB, 3 kB gzipped), and the helper loads the code for overrides (0.5 kB gzipped) only once
-a file writes one.
+It wins over the padding of the button. Once a file loads `theme.css`, a line `init --starter` adds to
+your app, the CSS holds only the classes your files use (about 20 kB, 3 kB gzipped; all of them are 94 kB, 9 kB
+gzipped). The helper loads the code for overrides (0.5 kB gzipped) only once the words of one are in your files.
 `utilities: { radii: true }` in your theme adds a family, `utilities: null` leaves all out ([Utilities](../theme/utilities.md)).
 
 ### Change a seed

@@ -5,7 +5,7 @@ import type { BuildSummary, ClassReport, CssSummary, TrimReport } from "../build
 import type { ResolvedConfig, ResolvedTheme } from "../config.js";
 import { kB, plural } from "./pretty.js";
 import type { Group, Row } from "./pretty.js";
-
+import type { HelperOverrides } from "./project.js";
 
 /** What one theme built: its summary, the files each output produced, and the token types files. */
 export interface ThemeFacts {
@@ -87,6 +87,10 @@ export function groupsOf(rc: ResolvedConfig, facts: ThemeFacts[], arrow: string)
   const groups = facts.map((f) => ({ ...(multiTheme && { title: f.theme.name, where: whereOf(f.theme, arrow) }), rows: themeRows(rc, f) }));
   return { headline: multiTheme ? `${facts.length} themes` : facts[0] === undefined ? "" : whereOf(facts[0].theme, arrow), groups, multiTheme };
 }
+
+/** `check --list=utilities`: which families the component helpers carry override code for, each with one place that caused it. */
+export const overridesText = (o: HelperOverrides): string =>
+  `override code in the component helpers: ${"all" in o ? "every family, since every class prints" : o.families.length === 0 ? "none, since no file overrides a property of a listed family" : o.families.map((x) => `${x.family} (${x.cause})`).join(", ")}`;
 
 /** Whether an instance's classes have a line: some print and others don't, or all print and the line says why. Who uses none is told nothing. */
 export const countsClasses = (c: ClassReport): boolean => (c.kept > 0 && c.kept < c.total) || c.noneIn !== undefined;

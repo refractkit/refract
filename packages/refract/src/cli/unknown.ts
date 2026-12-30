@@ -4,8 +4,16 @@ import type { UtilityFacts } from "../build.js";
 
 /** How many names one message lists. */
 const LISTED = 10;
+/** A built theme: `file`, where its `utilities` go, as a message names it; `json`: a theme written as data; `none`: its own `utilities: null`. */
+export interface JudgedTheme {
+  name: string;
+  facts: UtilityFacts;
+  file?: string;
+  json?: boolean;
+  none?: boolean;
+}
 export interface UnknownInput {
-  themes: readonly { name: string; facts: UtilityFacts }[];
+  themes: readonly JudgedTheme[];
   written: { uses: readonly { name: string; file: string }[]; defined: ReadonlySet<string>; roots: ReadonlySet<string>; places: (file: string) => ReadonlyMap<string, readonly Place[]> };
   /** The classes of the themes that are no utility (components and their parts, as the manifests name them) and the classes in the themes' own files. */
   own: ReadonlySet<string>;
@@ -21,6 +29,7 @@ export interface UnknownFile {
 interface Said {
   fix: string;
   family?: string;
+  theme?: JudgedTheme;
 }
 
 /** What to say of each file that writes such a name, the names in the order of their lines; then of each family that no theme lists, once for all files. */
@@ -52,6 +61,7 @@ export function unknownFiles({ themes, written, own }: UnknownInput): UnknownFil
   }
   const files = new Map<string, UnknownFile["names"]>();
   const families = new Map<string, UnknownFile["names"]>();
+  const themeOf = new Map<string, JudgedTheme | undefined>();
   // the file is read once more, whatever the number of its names
   const read = [...suspects].map(([file, list]) => [file, list, written.places(file)] as const);
   for (const [, list, places] of read) for (const name of list) if (places.get(name)?.some((p) => p.built !== true)) together.add(name.slice(lead.length));
@@ -62,6 +72,7 @@ export function unknownFiles({ themes, written, own }: UnknownInput): UnknownFil
         const x = say(name, place.built === true);
         if (x === undefined) continue;
         const [group, key] = x.family === undefined ? [files, file] : [families, x.family];
+        if (x.family !== undefined) themeOf.set(key, x.theme);
         let names = group.get(key);
         if (names === undefined) group.set(key, (names = []));
         // of a family, a name's first place is enough
@@ -83,7 +94,7 @@ export function unknownFiles({ themes, written, own }: UnknownInput): UnknownFil
   });
   const ofFamilies = [...families].sort(([a], [b]) => (a < b ? -1 : 1)).map(([family, names]) => {
     const [{ file, line, fix }] = names as [UnknownFile["names"][number]];
-    return { file: file!, line, problem: `the theme's utilities don't list the family ${family}, so ${names.length === 1 ? "this class does" : "these classes do"} nothing: ${list(names)}`, fix, names };
+    return { file: file!, line, problem: `${themeOf.get(family)?.file === undefined ? "the theme's utilities" : `the utilities of ${themeOf.get(family)!.file}`} don't list the family ${family}, so ${names.length === 1 ? "this class does" : "these classes do"} nothing: ${list(names)}`, fix, names };
   });
   return [...inFiles, ...ofFamilies];
 }
@@ -247,6 +258,13 @@ const source = (v: unknown): string => {
   const entries = Object.entries(v).map(([k, x]) => `${k}: ${source(x)}`);
   return entries.length === 0 ? "{}" : `{ ${entries.join(", ")} }`;
 };
+/** The same in a JSON file. */
+const data = (v: unknown): string => {
+  if (Array.isArray(v)) return `[${v.map(data).join(", ")}]`;
+  if (typeof v !== "object" || v === null) return JSON.stringify(v);
+  const entries = Object.entries(v).map(([k, x]) => `${q(k)}: ${data(x)}`);
+  return entries.length === 0 ? "{}" : `{ ${entries.join(", ")} }`;
+};
 type Dict = Record<string, unknown>;
 const isDict = (v: unknown): v is Dict => typeof v === "object" && v !== null && !Array.isArray(v);
 /** A family's settings, `include` as `{ properties, tokens }`. */
@@ -272,7 +290,7 @@ const either = (words: readonly string[]): string => (words.length === 1 ? words
 
 /** The judgment of a name (bare, without the theme prefix) that a file writes as a class: what to do about it, or nothing. */
 // `together`: the names the files write as classes, once they are known: what several of them need of one family is one fix
-export function judge(themes: readonly { name: string; facts: UtilityFacts }[], written: ReadonlySet<string>, defined: ReadonlySet<string>, together: ReadonlySet<string>): (name: string, built: boolean) => Said | undefined {
+export function judge(themes: readonly JudgedTheme[], written: ReadonlySet<string>, defined: ReadonlySet<string>, together: ReadonlySet<string>): (name: string, built: boolean) => Said | undefined {
   const lead = themes[0]!.facts.lead;
   const bare = new Set(themes.flatMap((t) => [...t.facts.made].map((x) => x.slice(lead.length))));
   const kept = themes.flatMap((t) => [...(t.facts.keep?.names ?? [])]);
@@ -362,15 +380,15 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     return (settings === true ? starter : settings) as Dict;
   };
   /**
-   * What a class of a family the theme doesn't list needs: the family, with its prefixes. In a theme with no utility class at all a single word (`acme-flex`, `acme-hidden`) is as likely a class of the app's own,
-   * so there only a name of two words or more, or one with a prefix, is said (`acme-w-lg`, `acme-items-center`).
+   * What a class of a family the theme doesn't list needs: the family, with its prefixes. A single word (`acme-flex`, `acme-hidden`) is as likely a class of the app's own, so only a name of two words or more, or one
+   * with a prefix, is said (`acme-w-full`, `acme-items-center`, `acme-md:flex`).
    */
   const absent = (value: string, pres: readonly string[]): Need | undefined => {
     const lists = wordsFor(pres, () => false);
-    if (lists === undefined) return undefined;
-    for (const [theme, t] of themes.entries()) {
+    if (lists === undefined || (pres.length === 0 && !value.includes("-"))) return undefined;
+    for (const theme of themes.keys()) {
       const family = every(theme).get(value)?.family;
-      if (family === undefined || (listsOf(theme)[family] ?? undefined) !== undefined || (t.facts.made.size === 0 && pres.length === 0 && !value.includes("-"))) continue;
+      if (family === undefined || (listsOf(theme)[family] ?? undefined) !== undefined) continue;
       return { theme, family, absent: true, lists };
     }
     return undefined;
@@ -446,6 +464,28 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
     if (writes === true) return `write ${at} as ${whole} in place of true${end}`;
     return some ? `write ${at} as ${whole}${end}` : `write utilities: { ${f}: ${whole} }${end}`;
   };
+  /** The same for the families no list has: one value for `utilities` that is right for every message, as the theme's file is written. */
+  const familyFix = (need: Need): string => {
+    const { facts, json, none } = themes[need.theme]!;
+    const { starter, own, parent, settings } = facts;
+    const more: Dict = {};
+    wanted(need); // works out what the other names need
+    for (const n of [...(needs ?? []), need].filter((x) => x.absent && x.theme === need.theme).sort((a, b) => (a.family < b.family ? -1 : 1))) {
+      const { want, lists } = wanted(n);
+      more[n.family] = lists.length === 0 ? true : want;
+    }
+    const text = json === true ? data : source;
+    const key = (k: string): string => (json === true ? q(k) : k);
+    const mine = own ?? settings;
+    if (mine === true || none === true) {
+      const all = { ...listsOf(need.theme), ...more };
+      const theirs = (parent === true ? starter : (parent ?? {})) as Dict;
+      const value = own === undefined ? all : over(Object.fromEntries(Object.entries(theirs).map(([k, v]) => [k, isDict(v) ? familyOf(v) : v])), all);
+      return `write ${key("utilities")}: ${text(value)} in place of ${key("utilities")}: ${none === true ? "null" : "true"}${where(need.theme)}`;
+    }
+    const some = isDict(mine) && Object.keys(mine).length > 0;
+    return `${some ? `add ${key(need.family)}: ${text(more[need.family])} to utilities` : `write ${key("utilities")}: ${text(more)}`}${where(need.theme)}`;
+  };
   /** What a name of any property starts with, in the themes or not: a name that starts as one is no typo of another property's. */
   let shorts: string[] | undefined;
   const startOf = (value: string): string | undefined => {
@@ -516,6 +556,6 @@ export function judge(themes: readonly { name: string; facts: UtilityFacts }[], 
   return (name, built) => {
     const x = fixFor(name, built);
     if (x === undefined) return undefined;
-    return typeof x === "string" ? { fix: x } : { fix: fixOf(x), ...(x.absent && { family: `${x.family}${where(x.theme)}` }) };
+    return typeof x === "string" ? { fix: x } : x.absent ? { fix: familyFix(x), family: `${x.family}${where(x.theme)}`, theme: themes[x.theme]! } : { fix: fixOf(x) };
   };
 }

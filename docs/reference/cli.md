@@ -404,9 +404,12 @@ utilities
     bg-  accent accent-hover accent-on accent-pressed accent-subtle accent-subtle-hover accent-subtle-pressed and 59 more   under: hover, focus-visible   3 used
     text-  accent accent-hover accent-on accent-pressed accent-subtle accent-subtle-hover and 60 more   under: hover, focus-visible   4 used
   names one by one: refract check --list=utilities <start>, such as p-
+  override code in the component helpers: spacing (src/App.tsx: paddingInline, lg)
 ```
 
-A long line is cut: `and 60 more`. The path is the start of a class without the theme's prefix or the conditions (`p-`, `bg-brand`); each class is then listed with its declaration, and `m-` lists `-m-` too. A mixin's class is found by its name after the domain as well (`control` finds `colors-control`); in `--json` its `css` has the declarations with no condition, and `when` the others: `[{ condition: "hover", css }]`. Write a start that begins with a dash as `--list=utilities=-m-`. `--json` has `utilities: [{ family, classes: [{ name, css, when?, used? }], used?, bytes? }]`, the classes the path picks or all of them (`bytes` only without a path).
+The last line says which families' [overrides](../theme/utilities.md) the component helpers carry code for, and one place in your files that caused each.
+
+A long line is cut: `and 60 more`. The path is the start of a class without the theme's prefix or the conditions (`p-`, `bg-brand`); each class is then listed with its declaration, and `m-` lists `-m-` too. A mixin's class is found by its name after the domain as well (`control` finds `colors-control`); in `--json` its `css` has the declarations with no condition, and `when` the others: `[{ condition: "hover", css }]`. Write a start that begins with a dash as `--list=utilities=-m-`. `--json` has `utilities: [{ family, classes: [{ name, css, when?, used? }], used?, bytes? }]` and `overrides: { families: [{ family, cause }] }` (`{ all: true }` when every class prints), the classes the path picks or all of them (`bytes` only without a path).
 
 ```txt
 modes

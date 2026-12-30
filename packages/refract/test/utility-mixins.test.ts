@@ -203,7 +203,7 @@ describe("what prints, and the counts", () => {
     const { r, classes } = await app(`"x-colors-control x-p-sm"`);
     expect(classes).toEqual(["colors-control", "p-sm"]);
     const all = new Set(r.model!.rules.flatMap((x) => (x.owner.kind === "utility" ? [x.owner.name] : [])));
-    expect(r.summary!.classes).toEqual([{ instance: "css", kept: 2, total: all.size }]);
+    expect(r.summary!.classes).toEqual([{ instance: "css", kept: 2, total: all.size, overrides: [] }]);
     expect((r.outputs["css"]!["theme.css"] as string)).toContain(".x-colors-control:where(:hover)");
     const kept = await app(`"x-p-sm"`, theme({ keep: ["colors-tone-loud"] }));
     expect(kept.classes).toEqual(["colors-tone-loud", "p-sm"]);

@@ -8,7 +8,7 @@ import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:z
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build, mergeIncludes, packageFiles, parseJson } from "../build.js";
-import type { BuildResult, Locator, ScanText, UtilityFacts } from "../build.js";
+import type { BuildResult, Locator, ReportedFacts, ScanText } from "../build.js";
 import { checkConfig, CONFIG_DEFAULTS, resolveConfig } from "../config.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
 import { coreClaims, importerCodes, importers, packageDir } from "./commands.js";
@@ -24,7 +24,8 @@ import { runnerOf } from "./init.js";
 import { mediaFix, readsInMediaQuery, STYLE_FILE, unknownVariables } from "./check.js";
 import { contentGlobs, projectFolders, scanAll, scanText } from "./scan.js";
 import { unknownFiles } from "./unknown.js";
-import type { Scan, ScanCache } from "./scan.js";
+import type { JudgedTheme } from "./unknown.js";
+import type { OverrideTable, Scan, ScanCache } from "./scan.js";
 import type { Sources } from "./watch.js";
 import type { ThemeModel } from "../query.js";
 import type { ThemeSummary } from "./index.js";
@@ -371,6 +372,8 @@ export interface LoadOptions {
   onModel?: (e: { theme: ResolvedTheme; rc: ResolvedConfig; model: ThemeModel; messages: readonly Message[]; dir: string }) => void;
 }
 export type Stop = { stop: { code: number; messages: Message[] } };
+/** `all`: every class prints, so every family is carried. */
+export type HelperOverrides = { all: true } | { families: { family: string; cause: string }[] };
 export interface LoadedThemes {
   messages: Message[];
   seen: Set<string>;
@@ -384,6 +387,8 @@ export interface LoadedThemes {
   packageJson: { name?: string } | undefined;
   contentLine: string | undefined;
   scanNote: string;
+  /** Which utility families a theme's component helpers carry override code for, and one place in the files that caused each; undefined: the theme has no utilities, or no helpers. */
+  helperOverrides: (result: BuildResult) => HelperOverrides | undefined;
   /** `modelOnly` with a `theme` that no theme entry has. */
   unknownTheme: boolean;
   /** Under `adapters: []`: each built theme's declarations of `@refract-theme/…`, the `.d.ts` files the default css instance would write into its folder, by theme name. A theme with none (no css adapter installed) has no entry. */
@@ -486,10 +491,10 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
   let scanNote = "";
   /** What a theme with utilities asks of the scanned files, read once for all of them. */
   let text: (() => ScanText) | undefined;
-  let report: ((facts: UtilityFacts) => void) | undefined;
+  let report: ((facts: ReportedFacts) => void) | undefined;
   /** What each theme told of its classes, or of those it could list, for judging the names the files write once all are built. */
-  const facts: { name: string; facts: UtilityFacts }[] = [];
-  let building = "";
+  const facts: JudgedTheme[] = [];
+  let building: Omit<JudgedTheme, "facts"> = { name: "" };
   let classWords: (() => ReturnType<typeof scanText>) | undefined;
   if (o.modelOnly !== true && (rc.contentDefault || rc.content.length > 0) && rc.adapters.some((a) => a.tokens === "used")) {
     // the build's own output is never scanned: an old theme.css holds every variable
@@ -519,7 +524,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
           prefixed,
         });
       text = () => (once ??= textIn(false));
-      report = (f) => void (facts.some((x) => x.name === building) || facts.push({ name: building, facts: f }));
+      report = (f) => void (facts.some((x) => x.name === building.name) || facts.push({ ...building, facts: { names: [], read: () => undefined, ...f, settings: f.settings ?? {} } }));
       // no theme has utilities: only the names with the prefix are read
       classWords = () => once ?? textIn(true);
     }
@@ -595,8 +600,9 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     return done;
   };
   for (const t of built) {
-    building = t.name;
     const pre = await prepare(t);
+    const own = pre?.src;
+    building = { name: t.name, ...(own?.file !== undefined && { file: relative(cwd, resolve(cwd, own.file)).split(sep).join("/"), json: own.json }), none: isRecord(own?.raw) && own.raw["utilities"] === null };
     if (pre === undefined) {
       unloaded.push(t);
       continue;
@@ -783,7 +789,14 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       }
     }
   }
-  return { messages, seen, rc, only, built, results, unloaded, summaries, packageJson, contentLine, scanNote, declarations, dir: loaded.file !== undefined ? dirname(loaded.file) : cwd, unknownTheme: o.modelOnly === true && o.theme !== undefined && !rc.themes.some((t) => t.name === o.theme) };
+  const helperOverrides = (result: BuildResult): HelperOverrides | undefined => {
+    const text = result.files["manifest.json"];
+    const tables = typeof text === "string" ? (JSON.parse(text) as { utilities?: Record<string, OverrideTable> }).utilities ?? {} : {};
+    if (!Object.values(tables).some((x) => x.properties !== undefined)) return undefined;
+    const carried = result.summary?.classes?.find((x) => x.overrides !== undefined)?.overrides;
+    return carried === undefined ? { all: true } : { families: carried.map((family) => ({ family, cause: read?.causeOf(tables[family]!) ?? "utilities.keep" })) };
+  };
+  return { messages, seen, rc, only, built, results, unloaded, summaries, packageJson, contentLine, scanNote, helperOverrides, declarations, dir: loaded.file !== undefined ? dirname(loaded.file) : cwd, unknownTheme: o.modelOnly === true && o.theme !== undefined && !rc.themes.some((t) => t.name === o.theme) };
 }
 
 /** One theme of `loadProject`: its model (absent when it did not load or build) and the messages that name it. */

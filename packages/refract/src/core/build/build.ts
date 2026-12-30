@@ -73,7 +73,7 @@ import { kebab } from "../names/kebab.js";
 import { prefixesOf, printableNames, stackReader, utilityRules } from "../model/utilities.js";
 import { landed, mixinRules } from "../model/mixin-classes.js";
 import { keepOf, usedClasses } from "./utilities.js";
-import type { ScanText, ThemeUtilities, UtilityFacts } from "./utilities.js";
+import type { ScanText, ThemeUtilities, ReportedFacts } from "./utilities.js";
 import { checkUtilityPrefixes, conditionPrefix, PREFIX_ENV, prefixNamespace } from "../names/prefixes.js";
 import { applyIndex, kindReads } from "../apply.js";
 import type { ApplyEnv } from "../apply.js";
@@ -192,7 +192,7 @@ export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "prof
      */
     text?: () => ScanText;
     /** Told what the theme makes and could list, so the names in the files that are no class of it can be reported; absent: none are. */
-    report?: (facts: UtilityFacts) => void;
+    report?: (facts: ReportedFacts) => void;
   };
   /**
    * The codes the installed importers declare (their package.json's `refract.importers[].codes`), by code with the declaring package: the config's `messages` may set them. The adapters' own `codes` are read from the adapters.
@@ -243,7 +243,7 @@ interface State {
   /** The theme's utility classes, for printing only some of them; absent without `utilities`. */
   utilities?: ThemeUtilities;
   /** What a theme without `utilities` could list, for the report of names that are no class; absent with no prefix, where a class is any word. */
-  couldList?: Omit<UtilityFacts, "made" | "used">;
+  couldList?: Omit<ReportedFacts, "made" | "used">;
   /** The paths `apply` wrote, for pointing a later message back at the utility. */
   applyOrigins?: Expanded["origins"];
   /** The build summary, computed once by the values stage (F7). */
@@ -1163,8 +1163,8 @@ const rulesStage: StageFn = (s) => {
       });
     };
     const could = { lead, all: () => namesOf(Object.fromEntries(catalogue.families.map((x) => [x, true])), printableOf().keep).names, settings: u, starter: STARTER_SET, ...(hasExtends(s.input) && { own: s.input["utilities"] ?? {}, parent: s.stages![s.stages!.length - 2]?.["utilities"] }), prefixes, members: ns.members ?? {} };
-    if (named === undefined) s.couldList = { ...could, settings: {}, names: [], read: () => undefined };
-    else {
+    s.couldList = could;
+    if (named !== undefined) {
       const { names } = named;
       const rules: ThemeUtilities["rules"] = (stacks) => utilityRules(u, names, catalogue, context, prefix, stacks, mixins?.layers);
       const read = stackReader(u, names, catalogue, context);
@@ -1236,6 +1236,8 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   let usedOnce: ReturnType<typeof usedClasses> | undefined;
   const used = (): typeof usedOnce => (s.utilities === undefined || s.options.scan?.text === undefined ? undefined : (usedOnce ??= usedClasses(s.utilities, made, s.options.scan.text(), classesOf(s.merged!))));
   const classReports: ClassReport[] = [];
+  /** The utility classes (bare) that have a rule where the scan chose them. */
+  let withRule: string[] | undefined;
   /** The rules a CSS instance prints when the scan chooses its utility classes, `noneIn` when it found nothing of the theme (all of them print); undefined: the model's rules. */
   const classRules = (instance: ResolvedInstance): { rules: readonly Rule[]; noneIn?: number } | undefined => {
     if (s.utilities === undefined || instance.tokens !== "used" || skipOf(instance.options).has("utilities")) return undefined;
@@ -1245,6 +1247,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
     if (s.options.scan!.files === 0 && !found.found) return { rules: s.model!.rules, noneIn: s.options.scan!.text!().files };
     const keep = s.utilities.keep;
     const names = new Set([...found.names, ...(keep?.names ?? [])]);
+    withRule = [...names].map((x) => x.slice(s.utilities!.lead.length)).sort();
     const { stacks } = found;
     s.scanned ??= stacks.length === 0 ? s.model!.rules : [...s.model!.rules.filter((r) => r.owner.kind !== "utility"), ...frozenCopy(s.utilities.rules([...(keep?.stacks ?? []), ...stacks]))];
     return { rules: Object.freeze(s.scanned.filter((r) => r.owner.kind !== "utility" || names.has(r.owner.name!))) };
@@ -1317,7 +1320,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
         const count = (rules: readonly Rule[]): number => new Set(rules.flatMap((r) => r.owner.kind === "utility" ? [r.owner.name] : [])).size;
         const kept = count(classes.rules);
         const total = count(s.scanned ?? s.model!.rules);
-        classReports[i] = { instance: instance.name, kept, total, ...(classes.noneIn !== undefined && { noneIn: classes.noneIn }) };
+        classReports[i] = { instance: instance.name, kept, total, ...(classes.noneIn !== undefined ? { noneIn: classes.noneIn } : { overrides: used()!.families }) };
       }
       if (trim !== undefined && result.files !== undefined) {
         const left = s.model!.tokens.filter((t) => !trim.has(t.path)).map((t) => t.path);
@@ -1358,9 +1361,10 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   };
   // the override code goes with the classes: where the scan chose them, the helpers carry a family only when an override of it was found
   const overrides = Object.entries(s.overrides ?? {});
-  const chosen = classSide && classReports[config.adapters.indexOf(classSide.instance)];
-  const carried = overrides.map(([f]) => f).filter((f) => !chosen || chosen.noneIn !== undefined || used()!.families.has(f));
-  if (classSide !== undefined) shared("_runtime.js", runtimeSource(overrides.length > 0 ? familyProperties(catalogueData(s.grammars.subsystems)) : undefined, overrides.flatMap(([f, x]) => (carried.includes(f) ? [] : [x])), carried.length === 0));
+  const chosen = classSide && classReports[config.adapters.indexOf(classSide.instance)]?.overrides;
+  const isLeft = ([f]: (typeof overrides)[number]): boolean => chosen !== undefined && !chosen.includes(f);
+  const carried = overrides.filter((x) => !isLeft(x)).map(([f]) => f);
+  if (classSide !== undefined) shared("_runtime.js", runtimeSource(overrides.length > 0 ? familyProperties(catalogueData(s.grammars.subsystems)) : undefined, overrides.filter(isLeft).map(([, x]) => x), carried.length === 0, chosen && withRule));
   // two instances never write one file (ADR 0010 decision 11, Q936): checked over the whole list as written, in written order. The later of two that meet fails alone; an instance that failed
   // owns nothing, and an instance is checked whole before it owns any of its files. A path that is another's folder meets it too (a file cannot also be a folder).
   const taken: { key: string; target: string; i: number }[] = [];
