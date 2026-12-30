@@ -76,15 +76,18 @@ const unwrap = (n: AnyNode): AnyNode => {
 
 /**
  * What the kind says of a token read by a `css` property (`KindSpec.readBy`), for the token's value and each mode's: the problems, each with the mode it is under. A reference value is followed to its token, its
- * own mode cells too (the labels join); a chain of more than 8 hops is told, not cut silently.
+ * own mode cells too (the labels join); a chain of more than 8 hops is told, not cut silently, unless `follow` asks to read on (a utility class: a long chain is no reason to leave one out).
  */
-export function readProblems(t: Token, property: string, byPath: ReadonlyMap<string, Token>, readBy: (value: unknown, property: string) => readonly { problem: string; fix: string }[]): { problem: string; fix: string }[] {
+export function readProblems(t: Token, property: string, byPath: ReadonlyMap<string, Token>, readBy: (value: unknown, property: string) => readonly { problem: string; fix: string }[], follow?: boolean): { problem: string; fix: string }[] {
   const out: { problem: string; fix: string }[] = [];
+  // `follow` reads each token once: references that go round, or meet again under each mode, end
+  const seen = new Set<string>();
   const visit = (tok: Token, label: string, depth: number): void => {
+    if (follow && seen.size === seen.add(tok.path).size) return;
     const cells: [Expr, string][] = [[tok.value, label], ...tok.overrides.map((o): [Expr, string] => [o.value, `${label} under ${modeLabel(o.condition.mode as Record<string, unknown> | undefined)}`])];
     for (const [cell, at] of cells) {
       if (cell.kind !== "ref") out.push(...readBy(cell, property).map((p) => ({ problem: `${p.problem}${at}`, fix: p.fix })));
-      else if (depth >= 8) out.push({ problem: `it reads through more than 8 references${at}, so its layers are not read`, fix: "shorten the chain of references" });
+      else if (!follow && depth >= 8) out.push({ problem: `it reads through more than 8 references${at}, so its layers are not read`, fix: "shorten the chain of references" });
       else if (byPath.has(cell.path)) visit(byPath.get(cell.path)!, at, depth + 1);
     }
   };

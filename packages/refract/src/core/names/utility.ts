@@ -230,9 +230,9 @@ const keyedCovers = (map: Readonly<Record<string, readonly string[]>>, path: str
 /**
  * Every utility name the theme's families print (no conditions), and every pair of them with one name (an error naming both, nothing renamed). `utilities` is the theme's
  * `utilities` value (`true`, or family → `true` | `null` | settings); a family prints each property of its family (`include.properties`: by short or CSS name) × its keywords and the tokens of its
- * default domains (`include.tokens` / `exclude` narrow them), and the negative of each token where the entry takes one. `tokens` is every token path of the theme.
+ * default domains (`include.tokens` / `exclude` narrow them), and the negative of each token where the entry takes one. `tokens` is every token path of the theme. `keep` says which token classes are made: a name it refuses never exists, so it clashes with nothing.
  */
-export function utilityNames(utilities: unknown, catalogue: CatalogueData, tokens: readonly string[], o: UtilityNameOptions & { readonly values?: ReadonlyMap<string, string> } = {}): { names: UtilityNameEntry[]; clashes: UtilityClash[] } {
+export function utilityNames(utilities: unknown, catalogue: CatalogueData, tokens: readonly string[], o: UtilityNameOptions & { readonly values?: ReadonlyMap<string, string>; readonly keep?: (name: string, property: string, token: string, family: string) => boolean } = {}): { names: UtilityNameEntry[]; clashes: UtilityClash[] } {
   const families: [string, UtilityFamilyNames][] =
     utilities === true
       ? catalogue.starter.map((f) => [f, STARTER_SETTINGS[f] ?? {}])
@@ -266,7 +266,7 @@ export function utilityNames(utilities: unknown, catalogue: CatalogueData, token
           if (cfg.exclude?.some((e) => covers(e, path, domains))) continue;
           for (const negative of r.entry.negative === true ? [false, true] : [false]) {
             const n = nameRow(r, { token: path, negative }, (p) => set.has(p), o) as UtilityName;
-            names.push({ ...n, family, token: path, ...(negative && { negative: true as const }) });
+            if (o.keep?.(n.name, n.property, path, family) !== false) names.push({ ...n, family, token: path, ...(negative && { negative: true as const }) });
           }
         }
       }

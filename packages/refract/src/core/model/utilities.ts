@@ -161,27 +161,34 @@ const cmpRank = (a: readonly number[], b: readonly number[]): number => {
 };
 
 /**
- * No class for a property that can't print its token (`KindSpec.readBy`, the check a part's `css` gets): for the token's value and each mode's, in the theme and in each brand (`sets`: the theme's tokens,
- * then each brand's under its name; the brands share the classes). `left`: per family, what has no class and why, in the check's words.
+ * Which classes `utilityNames` makes (`keep`), and what the build says of the others (`left`, per family). No class for a property that can't print the token (`KindSpec.readBy`, the check a part's `css`
+ * gets), by its value and each mode's, in the theme or in any brand (`sets`: the theme's tokens first, then each brand's under its name; the brands share the classes). None either, and nothing said, for
+ * the numbers a live scale makes beside its steps (`ratio`, `px`): a property that reads them would get a bare number, and the author wrote neither.
  */
-export function printableNames(names: readonly UtilityNameEntry[], sets: readonly (readonly [brand: string, tokens: readonly Token[]])[], readBy: Catalogue["readBy"]): { names: UtilityNameEntry[]; left: { family: string; problem: string; fix: string }[] } {
+export function printableNames(sets: readonly (readonly [brand: string, tokens: readonly Token[]])[], readBy: Catalogue["readBy"]) {
   const maps = sets.map(([brand, tokens]) => [brand, new Map(tokens.map((t) => [t.path, t]))] as const);
-  /** Family → property and why → the tokens; and the fixes. */
-  const out: Record<string, [Record<string, Set<string>>, Set<string>]> = {};
-  const kept = names.filter(
-    (e) =>
-      !maps.some(([brand, byPath]) => {
-        const t = byPath.get(e.token!);
-        const read = t && readBy[t.kind];
-        const found = read ? readProblems(t, e.property, byPath, read) : [];
-        if (!found[0]) return false;
-        const [whys, fixes] = (out[e.family] ??= [{}, new Set()]);
-        (whys[`${e.property}\0${found.map((p) => p.problem).join("; ")}${brand && ` (brand ${brand})`}`] ??= new Set()).add(e.token!);
-        for (const p of found) fixes.add(p.fix);
-        return true;
-      }),
-  );
-  return { names: kept, left: Object.entries(out).map(([family, [whys, fixes]]) => ({ family, problem: Object.entries(whys).map(([w, tokens]) => `no ${w.replace("\0", ` class for ${[...tokens].join(", ")}: `)}`).join(". "), fix: [...fixes].join("; ") })) };
+  /** Family → why → the classes. */
+  const out: Record<string, Record<string, string[]>> = {};
+  const keep = (name: string, property: string, path: string, family: string): boolean => {
+    /** What the check says → who has it: `""` the theme (a brand that has what the theme has is not named), else the brands. */
+    const found: Record<string, string[]> = {};
+    for (const [brand, byPath] of maps) {
+      const t = byPath.get(path);
+      if (t?.live && t.source !== t.path && /\.(ratio|px)$/.test(path)) return false;
+      const read = t && readBy[t.kind];
+      if (!read) continue;
+      const text = readProblems(t, property, byPath, read, true).map((p) => p.problem).join("; ");
+      if (text && found[text]?.[0] !== "") (found[text] ??= []).push(brand);
+    }
+    const why = Object.entries(found)
+      .map(([text, brands]) => text + (brands[0] ? ` (brand ${brands.join(", ")})` : ""))
+      .join("; ");
+    if (!why) return true;
+    (((out[family] ??= {})[`for ${path}: ${why}`]) ??= []).push(name);
+    return false;
+  };
+  const left = (): [family: string, problem: string][] => Object.entries(out).map(([family, whys]) => [family, Object.entries(whys).map(([why, classes]) => `no class ${classes.join(", ")} ${why}`).join(". ")]);
+  return { keep, left };
 }
 
 /**

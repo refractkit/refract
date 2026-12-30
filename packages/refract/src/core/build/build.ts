@@ -980,9 +980,12 @@ const rulesStage: StageFn = (s) => {
   const catalogue = catalogueData(s.grammars.subsystems);
   let named: ReturnType<typeof utilityNames> | undefined;
   if (u === true || (isPlain(u) && Object.keys(u).length > 0)) {
+    // a property that can't print its token (a list of shadows under filter) has no class for it
+    const printable = printableNames([["", s.tokens ?? []], ...s.brands.map((b) => [b.name, b.tokens ?? []] as const)], catalogueOf(s.grammars.subsystems).readBy);
     // two classes with one name are an error naming both (ADR 0007 decision 4, Q420), whichever adapters run: nothing is renamed
     // a brand changes values and may add a font family (nothing else), so its tokens are read too
-    named = utilityNames(u, catalogue, [...new Set([...(s.tokens ?? []), ...s.brands.flatMap((x) => x.tokens ?? [])].map((x) => x.path))], { prefix: s.config?.prefix ?? "", values: tokenValues(s.tokens ?? []) });
+    named = utilityNames(u, catalogue, [...new Set([...(s.tokens ?? []), ...s.brands.flatMap((x) => x.tokens ?? [])].map((x) => x.path))], { prefix: s.config?.prefix ?? "", values: tokenValues(s.tokens ?? []), keep: printable.keep });
+    for (const [family, problem] of printable.left()) found.push(msg("value.utility-unprintable", u === true ? "utilities" : `utilities.${family}`, problem, `change the token so that property prints it, or name the properties you want in utilities.${family}.include.properties`));
     for (const c of named.clashes) found.push(msg("name.clash", u === true ? "utilities" : `utilities.${c.second.family}`, c.problem, c.fix));
     // the condition prefixes share one namespace (ADR 0007 decision 4, ADR 0012 decision 2)
     for (const p of checkUtilityPrefixes(u, s.context!)) found.push(msg(p.code, p.path, p.problem, p.fix));
@@ -1087,13 +1090,7 @@ const rulesStage: StageFn = (s) => {
     }
   }
   // the utilities (ADR 0007 decision 6): one rule per class, after every other rule, ranked among themselves (M2.5.T1.S3)
-  let utility: Rule[] = [];
-  if (named !== undefined) {
-    // a property that can't print its token (a list of shadows under filter) has no class for it: one note per family
-    const { names, left } = printableNames(named.names, [["", s.tokens!], ...s.brands.map((b) => [b.name, b.tokens ?? []] as const)], catalogueOf(s.grammars.subsystems).readBy);
-    emit(s, left.map((x) => msg("value.utility-unprintable", u === true ? "utilities" : `utilities.${x.family}`, x.problem, x.fix)));
-    utility = utilityRules(u, names, catalogue, s.context!, s.config?.prefix ?? "");
-  }
+  const utility = named === undefined ? [] : utilityRules(u, named.names, catalogue, s.context!, s.config?.prefix ?? "");
   s.model = { version: VERSION, context: s.context!, tokens: s.tokens!, rules: [...structures.value, ...varied.rules, ...globalVaried.rules, ...utility] };
   return "stub";
 };
