@@ -37,6 +37,7 @@ export const NAMED: Readonly<Record<string, readonly string[]>> = {
   "refract/test/components-order.test.ts": ["cascade.axis-tie", "cascade.container-order"],
   "refract/test/config-resolve.test.ts": ["config.alias-with-link", "config.legacy-option", "config.prefix-fallback", "config.prefix-needed", "config.scoped-output", "config.shared-alias", "config.theme-name-needed"],
   "refract/test/config.test.ts": ["config.atomic-files", "config.message-code", "config.message-unknown", "config.two-files", "name.invalid", "shape.function-value", "shape.json-syntax"],
+  "refract/test/contract-level.test.ts": ["adapter.peer-clash", "adapter.unknown-capability"],
   "refract/test/css-number-units.test.ts": ["value.time-small", "value.unitless-var"],
   "refract/test/derivations-data.test.ts": ["build.derivation-source-missing"],
   "refract/test/floor-hook.test.ts": ["build.floor-failed"],
