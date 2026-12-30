@@ -14,7 +14,8 @@
 //    keeps a hash of every file when it first names it; an event whose file still has that hash is dropped (a rewrite of the same text, or an event from before the run that read it), and a
 //    file that differs from it when the run ends queues one more run, so an edit made during a build, before the watcher stood, is not lost.
 //  - an edit made while the watchers were being set up (a file changes, or a file or folder comes into a glob's folder) shows in the comparison of what each run read with what is there when it ends, and
-//    queues one more run; some systems report no event for a change made in the first moments after a watcher starts.
+//    queues one more run. Some systems report no event for a change made in the first moments after a watcher starts (macOS, longer on a busy machine), so a second after new watchers stand
+//    the files are compared once more, and the names in the newly watched folders.
 //  - changes are debounced (50 ms); a rebuild in flight queues one more, never two. Each run is told its number and the files that triggered it (`start` for the first).
 //  - each run prints `[refract]` lines (`index.ts`: the per-output counts and time, then the errors with the messages); one NDJSON envelope under `--json` (with `seq` and `trigger`), stdout
 //    carrying nothing else. A theme with an error keeps its last output (the CLI writes nothing of it) and the loop goes on.
@@ -41,6 +42,8 @@ const GLOB = /[*?[\]{}()!]/;
 /** The names core reads when it finds the config and the theme in a folder: watched even before they exist. */
 const CANDIDATES = ["refract.config.ts", "refract.config.js", "refract.config.json", "theme.ts", "theme.js", "theme.json"];
 export const DEBOUNCE_MS = 50;
+/** After new watchers stand, what is there is compared once more: a change made before a watcher reports is not lost. */
+export const RECHECK_MS = 1000;
 /** After the first SIGINT or SIGTERM a child that has not gone is killed. */
 export const KILL_AFTER_MS = 5000;
 
@@ -259,6 +262,9 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
   const pending = new Set<string>();
   let cancel: (() => void) | undefined;
   let cancelSync: (() => void) | undefined;
+  let cancelCheck: (() => void) | undefined;
+  /** The folders whose watcher is new since the last check, with the names each held when it started. */
+  const fresh = new Map<string, Set<string>>();
 
   const relevant = (dir: string, name: string | null): boolean | "git" => {
     if (name === null) return true;
@@ -308,6 +314,44 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
     watchers.get(key)?.close();
     watchers.delete(key);
   };
+  const namesIn = (dir: string): Set<string> => {
+    try {
+      return new Set(readdirSync(dir));
+    } catch {
+      return new Set();
+    }
+  };
+  const onEvent = (dir: string, name: string | null): void => {
+    const hit = relevant(dir, name);
+    // a watched folder that is gone (deleted, or moved): its watcher is dead; the folders are watched again after the run it triggers
+    if (!existsSync(dir)) {
+      drop(dir);
+      trigger();
+      return;
+    }
+    if (hit === "git" && name !== null) askGit(resolve(dir, name), name);
+    else if (hit) trigger(name === null ? undefined : resolve(dir, name));
+  };
+  /** The files the last run read that no longer hold what it read. */
+  const changed = (): string[] =>
+    [...sources.files].filter((f) => d.own?.(f) !== true && !(sources.fromScan.get(f) !== undefined && stampOf(f) === sources.fromScan.get(f)) && sources.hashes.get(f) !== hashOf(f));
+  const recheck = (): void => {
+    if (fresh.size === 0 || stopping) return;
+    cancelCheck?.();
+    cancelCheck = d.timer(() => {
+      cancelCheck = undefined;
+      if (stopping) return;
+      // a run in flight reads the files anew; the check follows it
+      if (current !== undefined) return;
+      const dirs = [...fresh];
+      fresh.clear();
+      for (const f of changed()) trigger(f);
+      for (const [dir, before] of dirs) {
+        const now = namesIn(dir);
+        for (const n of new Set([...before, ...now])) if (before.has(n) !== now.has(n)) onEvent(dir, n);
+      }
+    }, RECHECK_MS);
+  };
   const sync = (): void => {
     const want = new Map<string, boolean>();
     const add = (dir: string): void => {
@@ -325,30 +369,25 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
     for (const key of [...watchers.keys()]) if (!want.has(key)) drop(key);
     for (const dir of want.keys()) {
       if (watchers.has(dir)) continue;
+      const names = namesIn(dir);
       const w = d.watch(
         dir,
-        (name) => {
-          const hit = relevant(dir, name);
-          // a watched folder that is gone (deleted, or moved): its watcher is dead; the folders are watched again after the run it triggers
-          if (!existsSync(dir)) {
-            drop(dir);
-            trigger();
-            return;
-          }
-          if (hit === "git" && name !== null) askGit(resolve(dir, name), name);
-          else if (hit) trigger(name === null ? undefined : resolve(dir, name));
-        },
+        (name) => onEvent(dir, name),
         (e) => {
           d.warn?.(`watching ${relative(d.cwd, dir) || "."} failed: ${e.message}; watching it again shortly`);
           drop(dir);
           if (!stopping && cancelSync === undefined)
             cancelSync = d.timer(() => {
               cancelSync = undefined;
-              if (!stopping) sync();
+              if (stopping) return;
+              sync();
+              recheck();
             }, 500);
         },
       );
-      if (w !== undefined) watchers.set(dir, w);
+      if (w === undefined) continue;
+      watchers.set(dir, w);
+      fresh.set(dir, names);
     }
   };
   async function run(): Promise<void> {
@@ -369,9 +408,7 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
         if (!stopping) sync();
         if (seq === 1) d.started?.(sources);
         // a file edited while the run was reading it, before its watcher stood (the first run's), is not lost: it queues one more run
-        for (const f of sources.files) {
-          if (d.own?.(f)) continue;
-          if ((sources.fromScan.get(f) !== undefined && stampOf(f) === sources.fromScan.get(f)) || sources.hashes.get(f) === hashOf(f)) continue;
+        for (const f of changed()) {
           queued = true;
           pending.add(same(f));
         }
@@ -387,6 +424,7 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
     } finally {
       inflight = undefined;
       current = undefined;
+      recheck();
     }
   }
 
@@ -397,6 +435,7 @@ export async function watchLoop(d: LoopDeps): Promise<void> {
   stopping = true;
   cancel?.();
   cancelSync?.();
+  cancelCheck?.();
   if (current !== undefined) await current;
   for (const w of watchers.values()) w.close();
   watchers.clear();

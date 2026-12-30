@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { main } from "../../src/cli/index";
-import { ownOutput, watchLoop } from "../../src/cli/watch";
+import { ownOutput, RECHECK_MS, watchLoop } from "../../src/cli/watch";
 import type { LoopDeps, Sources, Watcher } from "../../src/cli/watch";
 
 const PKG = fileURLToPath(new URL("../..", import.meta.url));
@@ -1029,6 +1029,8 @@ describe("5. watchLoop with a fake watcher and a manual timer", () => {
   const harness = (cwd: string, read: (s: Sources, n: number) => void | Promise<void>) => {
     const events = new Map<string, (name: string | null) => void>();
     const timers: (() => void)[] = [];
+    /** The second look after new watchers, apart from the debounce. */
+    const checks: (() => void)[] = [];
     let runs = 0;
     let stop!: () => void;
     const stopped = new Promise<void>((r) => (stop = r));
@@ -1042,9 +1044,10 @@ describe("5. watchLoop with a fake watcher and a manual timer", () => {
         events.set(dir, onEvent);
         return { close: () => void events.delete(dir) };
       },
-      timer: (fn) => {
-        timers.push(fn);
-        return () => void timers.splice(timers.indexOf(fn), 1);
+      timer: (fn, ms) => {
+        const list = ms === RECHECK_MS ? checks : timers;
+        list.push(fn);
+        return () => void (list.includes(fn) && list.splice(list.indexOf(fn), 1));
       },
       stop: stopped,
       fatal: (e) => {
@@ -1055,6 +1058,7 @@ describe("5. watchLoop with a fake watcher and a manual timer", () => {
     return {
       events,
       timers,
+      checks,
       runs: () => runs,
       ready: () => new Promise((r) => setImmediate(r)),
       end: async () => {
@@ -1063,6 +1067,37 @@ describe("5. watchLoop with a fake watcher and a manual timer", () => {
       },
     };
   };
+
+  it("finds an edit and a new file whose event a new watcher did not report, once, a moment after it started", async () => {
+    const cwd = project({ "theme.json": "0", "src/a.txt": "0" });
+    const h = harness(cwd, (s) => {
+      s.file(join(cwd, "theme.json"));
+      s.includeEntries(cwd, ["src/*.txt"]);
+    });
+    await h.ready();
+    expect(h.checks).toHaveLength(1);
+    writeFileSync(join(cwd, "theme.json"), "1");
+    writeFileSync(join(cwd, "src", "b.txt"), "0"); // no event for either
+    expect(h.timers).toHaveLength(0);
+    h.checks.shift()!();
+    expect(h.timers).toHaveLength(1);
+    h.timers.shift()!();
+    await h.ready();
+    expect(h.runs()).toBe(2);
+    // the watchers stand: no further look
+    expect(h.checks).toHaveLength(0);
+    await h.end();
+  });
+
+  it("the second look starts no run when nothing changed", async () => {
+    const cwd = project({ "theme.json": "0" });
+    const h = harness(cwd, (s) => s.file(join(cwd, "theme.json")));
+    await h.ready();
+    h.checks.shift()!();
+    expect(h.timers).toHaveLength(0);
+    expect(h.runs()).toBe(1);
+    await h.end();
+  });
 
   it("debounces events into one run, queues one run behind one in flight, ignores unwatched names", async () => {
     const cwd = project({ "theme.json": "0" });
@@ -1188,8 +1223,8 @@ describe("5. watchLoop with a fake watcher and a manual timer", () => {
         onError = err;
         return { close: () => undefined };
       },
-      timer: (fn) => {
-        timers.push(fn);
+      timer: (fn, ms) => {
+        if (ms !== RECHECK_MS) timers.push(fn);
         return () => undefined;
       },
       stop: stopped,
