@@ -2,7 +2,7 @@
 // declaration), the budget, and goal 6's three standing facts in one place. Read from the printed text, so it holds for an adapter that prints CSS the way the CSS adapter does (top-level `@layer name { … }` blocks, a leading
 // `@layer a, b;` statement); nothing here reads application files. What `diagnostics.json` holds is rules and raw bytes only: deterministic, so a committed `./refract` does not churn. The compressed sizes (gzip, brotli) are
 // worked out for each instance's main sheet from the counters the caller passes (core takes no node built-in; the CLI pins gzip level 9 and brotli quality 11) and go to `summary.css`, never to the file.
-import type { Context, ThemeModel } from "../model/types.js";
+import type { Context, Rule, ThemeModel } from "../model/types.js";
 import type { BuildSummary } from "./padding.js";
 import { MAX_ALTERNATIVES, worstAlternatives } from "./values.js";
 
@@ -23,6 +23,23 @@ export interface CssSummary {
   raw: number;
   gzip?: number;
   brotli?: number;
+  /** When the instance prints utility classes: how many, their layers' raw bytes (and gzip when counted), and the family with the most bytes. */
+  utilities?: { classes: number; raw: number; gzip?: number; largest: string };
+}
+/** Utility classes and the raw bytes of their rules. */
+export interface UtilityCount {
+  classes: number;
+  raw: number;
+}
+/** Plain classes (`p-md`) and prefixed ones (`hover:bg-ink`, `lg:p-md`) apart. */
+export interface UtilitySplit {
+  plain: UtilityCount;
+  prefixed: UtilityCount;
+}
+/** What the utility layers hold: `raw` is their bytes, which the families' rows and `shared` (the layer and at-rule blocks around the rules) add up to. */
+export interface UtilityReport extends UtilitySplit, UtilityCount {
+  shared: { raw: number };
+  families: Record<string, UtilitySplit>;
 }
 export interface TokenBlock {
   file: string;
@@ -42,6 +59,8 @@ export interface InstanceSize {
   total: Measure;
   /** The blocks of the `refract.tokens` layer and of the islands' `refract.scopes.dN` layers, in print order, in every file. */
   tokens: TokenBlock[];
+  /** Present only when the instance prints utility classes. */
+  utilities?: UtilityReport;
 }
 export interface SizeReport {
   instances: Record<string, InstanceSize>;
@@ -57,6 +76,8 @@ interface Block {
   end: number;
   children: Block[];
 }
+
+const RUN = /[^"'/{};]+/y;
 
 /** The blocks of a CSS text: each with its head (the text before `{`, comments left out), its place, and the blocks inside it. A string and a comment are skipped whole. */
 function parse(text: string): Block[] {
@@ -96,9 +117,15 @@ function parse(text: string): Block[] {
         i++;
         from = i;
       } else {
-        if (head === "" && /\s/.test(c)) from = i + 1;
-        else head += c;
-        i++;
+        // the run up to the next character that means something, taken in one piece (a lone `/` is a run of its own)
+        RUN.lastIndex = i;
+        let run = RUN.exec(text)?.[0] ?? c;
+        i += run.length;
+        if (head === "") {
+          run = run.trimStart();
+          from = i - run.length;
+        }
+        head += run;
       }
     }
     return out;
@@ -173,7 +200,44 @@ export interface Cost {
   kind: "tokens" | "parts" | "other";
   raw: number;
 }
+const split = (): UtilitySplit => ({ plain: { classes: 0, raw: 0 }, prefixed: { classes: 0, raw: 0 } });
+/** A class in a selector, escapes kept: how a utility's `owner.selector` is written. */
+const CLASS = /\.(\\.|[^\s.,:()[\\])+/g;
+
+/** The model's utility rules, and where each one's selector sits in the list. */
+interface Utilities {
+  rules: Rule[];
+  at: Map<string, number>;
+}
+
+/** Adds the utility layers' blocks to `u`: each rule goes to the family its class belongs to (`of`, by selector), a class counted the first time it is seen. */
+function utilityRows(text: string, ascii: boolean, b: Block, of: Utilities, u: UtilityReport, seen: boolean[]): void {
+  if (b.children.length > 0) {
+    for (const c of b.children) utilityRows(text, ascii, c, of, u, seen);
+    return;
+  }
+  let i: number | undefined;
+  let m: RegExpExecArray | null;
+  CLASS.lastIndex = 0;
+  while (i === undefined && (m = CLASS.exec(b.head))) i = of.at.get(m[0]);
+  if (i === undefined) return;
+  const rule = of.rules[i]!;
+  const kind = Object.keys(rule.condition)[0] === undefined ? "plain" : "prefixed";
+  // one character is one byte in an ASCII sheet: a theme has thousands of these rules
+  const row = (u.families[rule.owner.path] ??= split())[kind];
+  const raw = ascii ? b.end - b.start : bytes(text.slice(b.start, b.end)).length;
+  row.raw += raw;
+  u[kind].raw += raw;
+  if (!seen[i]) {
+    seen[i] = true;
+    row.classes++;
+    u[kind].classes++;
+    u.classes++;
+  }
+}
+
 interface Sized {
+  utilities?: CssSummary["utilities"];
   size: InstanceSize;
   rank: Cost[];
   gzip?: number;
@@ -181,7 +245,10 @@ interface Sized {
 }
 
 /** The sized files of one instance: its `.css` texts, measured. */
-function instanceSize(files: Readonly<Record<string, string | Uint8Array>>, counters: Counters): Sized | undefined {
+function instanceSize(files: Readonly<Record<string, string | Uint8Array>>, counters: Counters, of: Utilities): Sized | undefined {
+  const u: UtilityReport = { classes: 0, raw: 0, ...split(), shared: { raw: 0 }, families: {} };
+  const seen: boolean[] = [];
+  let utilityText = "";
   const out: InstanceSize = { files: {}, layers: {}, components: {}, total: { rules: 0, raw: 0 }, tokens: [] };
   const layerText = new Map<string, { raw: number; rules: number }>();
   const rank: Cost[] = [];
@@ -209,11 +276,17 @@ function instanceSize(files: Readonly<Record<string, string | Uint8Array>>, coun
       if (isComponent) rank.push({ name: `component ${path.slice("components/".length, -".css".length)}`, kind: "parts", raw: m.raw });
     }
     let inBlocks = 0;
+    const ascii = m.raw === contents.length;
     for (const b of blocks) {
       const layer = b.head.startsWith("@layer ") ? b.head.slice(7).trim() : "(unlayered)";
       const raw = bytes(contents.slice(b.start, b.end)).length;
       inBlocks += raw;
       add(layerText, layer, raw, rulesIn(b));
+      if (of.rules[0] && layer.endsWith(".utilities")) {
+        u.raw += raw;
+        if (counters.gzip) utilityText += contents.slice(b.start, b.end);
+        utilityRows(contents, ascii, b, of, u, seen);
+      }
       if (layer === "refract.tokens" || layer.startsWith("refract.scopes")) tokenBlocks(path, contents, b.children, [], out.tokens);
       // a component file's blocks are ranked as one component; the main sheet's layers one by one
       if (path === "theme.css") rank.push({ name: `layer ${layer}`, kind: layer === "refract.tokens" ? "tokens" : layer.endsWith(".parts") ? "parts" : "other", raw });
@@ -223,7 +296,18 @@ function instanceSize(files: Readonly<Record<string, string | Uint8Array>>, coun
   if (Object.keys(out.files).length === 0) return undefined;
   for (const [layer, v] of layerText) out.layers[layer] = { rules: v.rules, raw: v.raw };
   if (main !== undefined) out.total = main;
-  return { size: out, rank, ...(gzip !== undefined && { gzip }), ...(brotli !== undefined && { brotli }) };
+  let utilities: CssSummary["utilities"];
+  if (u.classes > 0) {
+    u.shared.raw = u.raw - u.plain.raw - u.prefixed.raw;
+    // by name, so the order the theme lists the families in does not show
+    u.families = Object.fromEntries(Object.keys(u.families).sort().map((n) => [n.slice("utilities.".length), u.families[n]!]));
+    out.utilities = u;
+    const weight = (n: string): number => u.families[n]!.plain.raw + u.families[n]!.prefixed.raw;
+    const largest = Object.keys(u.families).reduce((a, b) => (weight(b) > weight(a) ? b : a));
+    const g = counted(counters.gzip, utilityText);
+    utilities = { classes: u.classes, raw: u.raw, ...(g !== undefined && { gzip: g }), largest };
+  }
+  return { size: out, rank, ...(utilities && { utilities }), ...(gzip !== undefined && { gzip }), ...(brotli !== undefined && { brotli }) };
 }
 
 /** The size report of a build: the instances' CSS, the tokens layer's alternatives exceptions. `undefined` when no instance printed a CSS file. */
@@ -231,12 +315,14 @@ export function sizeReport(outputs: Readonly<Record<string, Readonly<Record<stri
   const instances: Record<string, InstanceSize> = {};
   const css: CssSummary[] = [];
   const rank: Record<string, Cost[]> = {};
+  const of: Utilities = { rules: model.rules.filter((r) => r.owner.kind === "utility"), at: new Map() };
+  of.rules.forEach((r, i) => of.at.set(r.owner.selector!, i));
   for (const [name, files] of Object.entries(outputs)) {
-    const s = instanceSize(files, counters);
+    const s = instanceSize(files, counters, of);
     if (s === undefined) continue;
     instances[name] = s.size;
     rank[name] = s.rank;
-    css.push({ instance: name, rules: s.size.total.rules, raw: s.size.total.raw, ...(s.gzip !== undefined && { gzip: s.gzip }), ...(s.brotli !== undefined && { brotli: s.brotli }) });
+    css.push({ instance: name, rules: s.size.total.rules, raw: s.size.total.raw, ...(s.gzip !== undefined && { gzip: s.gzip }), ...(s.brotli !== undefined && { brotli: s.brotli }), ...(s.utilities && { utilities: s.utilities }) });
   }
   if (css.length === 0) return undefined;
   const count = (c: Context) => (m: string): number => {

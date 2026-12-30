@@ -66,7 +66,7 @@ import { nameConfigFile } from "./config.js";
 import type { InitHooks } from "./init.js";
 import { countMessages, kB, NOTE_CAP, detectStyle, plural, renderMessages, renderReport, renderWatchEvent, renderWatching, renderWatchStart } from "./pretty.js";
 import type { Chunk, Report, Style, WatchEvent } from "./pretty.js";
-import { groupsOf, trimText } from "./report.js";
+import { groupsOf, trimText, utilitiesText } from "./report.js";
 import type { ThemeFacts } from "./report.js";
 import { runWatch } from "./watch.js";
 import type { Sources, WatchDeps } from "./watch.js";
@@ -287,7 +287,7 @@ function floorLines(summary: BuildSummary, prefix = ""): string[] {
 /** The text form of each CSS instance's main sheet: `css: 26.1 kB, 3.3 kB gzip, 2.8 kB brotli, 45 rules`. */
 const cssLine = (c: CssSummary): string => `${c.instance}: ${kB(c.raw)}${c.gzip !== undefined ? `, ${kB(c.gzip)} gzip` : ""}${c.brotli !== undefined ? `, ${kB(c.brotli)} brotli` : ""}, ${plural(c.rules, "rule")}`;
 function cssLines(summary: BuildSummary, prefix = ""): string[] {
-  return (summary.css ?? []).map((c) => `${prefix}${cssLine(c)}`);
+  return (summary.css ?? []).flatMap((c) => [`${prefix}${cssLine(c)}`, ...(c.utilities === undefined ? [] : [`${prefix}${c.instance} utilities: ${utilitiesText(c.utilities)}`])]);
 }
 
 /** The text form of the trimmed tokens: `tokens: 11 of 17 printed (6 unread; content scan: git, 83 files; …)`, one line per instance that left some out (the instance is named when it is not `css`). */

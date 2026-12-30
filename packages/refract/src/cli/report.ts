@@ -29,6 +29,9 @@ function cssText(c: CssSummary, files: string[]): string {
   return `${sheet === undefined ? "css" : basename(sheet)}  ${parts.join(" · ")}`;
 }
 
+/** The text form of an instance's utility classes: `873 classes, 62.3 kB, 5.8 kB gzip, largest family colors`. */
+export const utilitiesText = (u: NonNullable<CssSummary["utilities"]>): string => `${plural(u.classes, "class").replace(/classs$/, "classes")}, ${kB(u.raw)}${u.gzip !== undefined ? `, ${kB(u.gzip)} gzip` : ""}, largest family ${u.largest}`;
+
 /** The floor in the line form's words, as a sentence a newcomer reads: `works in Chrome 111 · Safari 15.4 (range media) · Firefox 113`. */
 function floorText(f: NonNullable<BuildSummary["floor"]>): string {
   const one = (name: string, b: "chrome" | "safari" | "firefox"): string => `${name} ${f[b]}${f.by[b] === "base" ? "" : ` (${f.by[b]})`}`;
@@ -46,6 +49,7 @@ export function themeRows(rc: ResolvedConfig, f: ThemeFacts): Row[] {
     if (files === undefined || files.length === 0 || !a.themes.includes(f.theme.name)) continue;
     const c = css.find((x) => x.instance === a.name);
     rows.push({ mark: "ok", label: labelOf(a.name), text: c !== undefined ? cssText(c, files) : plural(files.length, "file") });
+    if (c?.utilities !== undefined) rows.push({ label: "Utilities", text: utilitiesText(c.utilities) });
     if (c !== undefined && !floored && s?.floor !== undefined) {
       rows.push({ label: "Browsers", text: floorText(s.floor), dim: true });
       floored = true;

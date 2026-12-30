@@ -245,6 +245,116 @@
                   "additionalProperties": false
                 },
                 "description": "The blocks of the refract.tokens layer and of the islands' refract.scopes.dN layers in print order: the root, binding blocks, each mode value, each island."
+              },
+              "utilities": {
+                "type": "object",
+                "properties": {
+                  "classes": {
+                    "type": "integer"
+                  },
+                  "raw": {
+                    "type": "integer"
+                  },
+                  "plain": {
+                    "type": "object",
+                    "properties": {
+                      "classes": {
+                        "type": "integer"
+                      },
+                      "raw": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "classes",
+                      "raw"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "prefixed": {
+                    "type": "object",
+                    "properties": {
+                      "classes": {
+                        "type": "integer"
+                      },
+                      "raw": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "classes",
+                      "raw"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "shared": {
+                    "type": "object",
+                    "properties": {
+                      "raw": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "raw"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "families": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "plain": {
+                          "type": "object",
+                          "properties": {
+                            "classes": {
+                              "type": "integer"
+                            },
+                            "raw": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "classes",
+                            "raw"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "prefixed": {
+                          "type": "object",
+                          "properties": {
+                            "classes": {
+                              "type": "integer"
+                            },
+                            "raw": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "classes",
+                            "raw"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "plain",
+                        "prefixed"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "classes",
+                  "raw",
+                  "plain",
+                  "prefixed",
+                  "shared",
+                  "families"
+                ],
+                "additionalProperties": false,
+                "description": "Present when the instance prints utility classes: how many and the raw bytes of their layers, plain and prefixed apart, per family; shared is the layer and at-rule blocks around the rules, so the families and shared add up to raw."
               }
             },
             "required": [
