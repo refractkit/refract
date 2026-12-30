@@ -1,5 +1,34 @@
 # @refractkit/core
 
+## 0.2.4
+
+### Patch Changes
+
+- 6586b1f: `refract audit` no longer stops with an internal error on a component that styles a part and not its root. The part is measured on its own background, or left out when nothing opaque is known under it.
+- de93db8: An adapter can say that it belongs to the CSS family: `capabilities: { family: "css" }`. When several members build one theme, the first in the config writes the files they share: the helpers, `_runtime.js`, the manifest's class names and, with `ctx.first`, `derivations.js`. The CSS adapter says so, which needs the core of this release: update them together. Its output is the same.
+- 7ba9921: Output interface frozen. What an adapter is written against (`@refractkit/core/adapter` and `@refractkit/core/options`) is now contract level 1: its stable exports and members change only in a minor release (0.3.0, say) with a migration note. A few parts stay marked `@experimental` until the adapter that needs them ships: the part queries, the `contract` hook, the scoped-theme data, what follows from how CSS works, the build's message types, the option builder's own workings, the derivation data, the browser floor, `ctx.raw`, `ctx.layers` and the queries for tools. The adapter contract lists them.
+
+  New for adapter authors:
+
+  - `api`: the contract level the adapter is written for (absent is 1). A level this core does not know fails the instance.
+  - `peers`: the packages the printed files import, with their version ranges. The manifest lists the versions every instance accepts; an instance that leaves none fails (`adapter.peer-clash`), and a wrong package name or range fails the instance that gives it.
+  - `core.unknown(node)`: for the default branch of a `switch` over a model union. It throws, the message names the member, and the instance fails even when the adapter catches the error.
+  - A capability with a value of the wrong kind (`utilities: "yes"`) fails the instance and names the key.
+  - A capability key this core does not know is a note (`adapter.unknown-capability`) instead of being ignored silently.
+  - `contract` gets the print context as its third argument, as `exports` and `markup` do.
+  - `defaults` is typed by the adapter's options schema.
+  - The `FontFormat`, `Level`, `CodeDeclarations` and `OptionsOf` types are exported from `./adapter`.
+  - `LengthValue`, `NumberValue` and `StringValue` are the model's own typed values.
+
+- 07aaf7c: `core.values()` lists every mode a token's value changes in, also when it changes only through a token it reads: an alias of a colour with a dark value now has its dark value in `modes`. An adapter that prints values left those out and showed the light value in dark mode. An adapter that prints references (`var()`) can read `dep` of the model's token: the modes in which the printed text changes. The conformance suite asks for the new entries, and for every combination of modes at every width: a reader answers with the value the files give there (before, the entry for exactly that range was enough). The output of the CSS, JSON and DTCG adapters is the same.
+
+  Also in the values an adapter gets:
+
+  - `modes` and `when` read together give the token's value at any mode and width; a mode's value that beats a width entry was missing from `when`.
+  - `alias`, `derivation` and `print` are those that hold at the default modes, as `value`.
+  - `EntryValue` is a closed union: checking `kind` gives the exact type.
+  - `core.valueAt` and `core.entryAt` throw on a mode, or a value of a mode, that the theme doesn't have.
+
 ## 0.2.3
 
 In short:

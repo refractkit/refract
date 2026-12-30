@@ -1,5 +1,11 @@
 # @refractkit/json
 
+## 0.2.3
+
+### Patch Changes
+
+- 376d6fa: Works with the fuller list of width values that core gives an adapter from this release on, so `theme.json` stays the same. Update it together with core: the version before would repeat a mode's value under `responsive`.
+
 ## 0.2.2
 
 ### Patch Changes
