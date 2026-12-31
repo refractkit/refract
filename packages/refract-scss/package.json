@@ -1,8 +1,7 @@
 {
   "name": "@refractkit/scss",
   "version": "0.2.0",
-  "private": true,
-  "description": "The SCSS output adapter for @refractkit/core (0.2, not released yet): a Sass module with a theme entry and an API entry, written against the output interface.",
+  "description": "The SCSS output adapter for @refractkit/core: your theme as a Sass module, with variables, functions, mixins and the stylesheet itself.",
   "keywords": [
     "refract",
     "design-tokens",

@@ -1,5 +1,15 @@
 # @refractkit/core
 
+## 0.2.5
+
+### Patch Changes
+
+- 547d5ea: `refract check` finds `$unlayered: true` includes by the name the SCSS mixins have (`df.button`, without the prefix).
+- c0e6711: For adapter authors: a `ValueEntry` now carries `dep`, the modes the token's own printed text changes in, and `core.combos(model, modes)` lists every combination of those modes' values.
+- 6d19d2b: `refract init --adapter scss` (alone or with `css`) wires an app: the Sass load path, `@use "refract/scss/theme";` in the root stylesheet (the theme is loaded once, so no `theme.css` import then), and `sass` when the project has no compiler.
+- 2af2ec4: An `scss` instance takes the `derivations` option, as a `css` one does.
+- 48af722: A config that lists `scss` without `@refractkit/scss` installed says which package to install; it said the adapter was not built yet.
+
 ## 0.2.4
 
 ### Patch Changes

@@ -53,7 +53,7 @@ to a styled button.
 | --- | --- | --- |
 | `@refractkit/core` | core and the `refract` command; its output interface (`/adapter`) is frozen from 0.2.4 | 0.2.0 |
 | `@refractkit/css` | CSS adapter | 0.2.0 |
-| `@refractkit/scss` | SCSS adapter | 0.2 |
+| `@refractkit/scss` | SCSS adapter | 0.2.5 |
 | `@refractkit/json` | JSON adapter | 0.2.0, experimental through 0.2.x |
 | `@refractkit/conformance` | the test suite for an adapter of your own | 0.2.4, experimental through 0.2.x |
 | `@refractkit/dtcg` | DTCG adapter | 0.2.0, experimental through 0.2.x |

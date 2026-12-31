@@ -1,5 +1,12 @@
 # @refractkit/css
 
+## 0.2.4
+
+### Patch Changes
+
+- 28c7ec1: The code that prints selectors, layers and values is now shared inside the repository with the coming SCSS adapter, and still bundled in this package. The output is the same.
+- a289425: An island whose name has capitals (`promoBanner`) applies: its file's selector and the derivations module now have the attribute value that `scope()` and the manifest give, `data-<prefix>-brand="promo-banner"`. It was printed as `promoBanner`, which nothing set.
+
 ## 0.2.3
 
 ### Patch Changes
