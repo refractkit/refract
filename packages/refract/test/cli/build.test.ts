@@ -394,6 +394,7 @@ describe("6. review fixes (Q768-Q773)", () => {
     expect(r.code).toBe(0);
     expect(JSON.parse(readFileSync(join(dir, "gen", "package.json"), "utf8"))).toEqual({ name: "mine", main: "x.js" });
     expect(envelope(r.out)["messages"].some((m: { code: string; fix: string }) => m.code === "build.package-json-kept" && m.fix.includes('"type": "module"'))).toBe(true);
+    expect(envelope(r.out)["messages"].some((m: { code: string; fix: string }) => m.code === "build.package-json-kept" && m.fix.includes('"sideEffects": ["**/*.css", "**/*.scss"]'))).toBe(true);
     // the build's own package.json is rewritten without a note, and one that already says type module needs none
     const own = project({ "refract.config.json": JSON.stringify({ adapters: ["css"] }), "theme.json": THEME, "package.json": '{"name":"app"}' });
     expect((await run(own, "build")).code).toBe(0);

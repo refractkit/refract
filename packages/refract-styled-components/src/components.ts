@@ -280,14 +280,16 @@ export function componentModules(model: ThemeModel, core: Core, ctx: PrintContex
   const typed = `${globalExport}${some && shown !== "" ? `export type { ${shown} } from "./_part.js";\n` : ""}${modules.map((m) => `export * from "./${m.name}.js";\n`).join("")}${joined(parts, core, false)}`;
   // The values are named: Next's Turbopack follows `export { X } from` to the one module a page uses, and takes every client module behind an `export *` on a server page
   const two = joined(parts, core, true);
-  const named = (type: boolean): string =>
+  // JavaScript has no type to join a value with, so it names every part; and a part called `props` (`DialogProps`) brings its type of that name with the value
+  const named = (type: boolean, joins = two): string =>
     components
       .map((component) => {
-        const names = parts.filter((p) => p.component === component).map((p) => (type ? `${p.name}Props` : p.name)).filter((n) => !two.includes(`const ${n} =`));
+        const values = parts.filter((p) => p.component === component).map((p) => p.name);
+        const names = (type ? values.map((n) => `${n}Props`).filter((n) => !values.includes(n)) : values).filter((n) => !joins.includes(`const ${n} =`));
         return names.length === 0 ? "" : `export ${type ? "type " : ""}{ ${names.join(", ")} } from "./components/${core.kebab(component)}.js";\n`;
       })
       .join("");
   const source = `${globalExport}${some && shown !== "" ? `export type { ${shown} } from "./_part.js";\n` : ""}${named(false)}${named(true)}${two}`;
-  const barrel: Module = { name: "components", module: `${note(BARREL_NOTE)}${ts ? source : `${globalExport}${named(false)}`}`, dts: typed };
+  const barrel: Module = { name: "components", module: `${note(BARREL_NOTE)}${ts ? source : `${globalExport}${named(false, "")}`}`, dts: typed };
   return [shared, barrel, ...modules];
 }

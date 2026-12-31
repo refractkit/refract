@@ -190,7 +190,7 @@ describe("the declarations are the module's values", () => {
           join(app.root, "check.ts"),
           `import type { DefaultTheme } from "styled-components";
 import type { ProviderTheme, Theme, Vars } from "${PACKAGE}/styled";
-import "${PACKAGE}/styled/default-theme";
+import type {} from "${PACKAGE}/styled/default-theme";
 const vars = ${literal(m["vars"])} as const;
 const theme = ${literal(m["theme"])} as const;
 const provider = { ...theme, vars };
@@ -259,8 +259,23 @@ describe("a name the index already has is an error", () => {
       const use = ["styled", "styled-ts/styled"].map((path, i) => `import { ButtonProps as V${i}, PartComponent as P${i} } from "${PACKAGE}/${path}";\nimport type { ButtonProps as T${i}, PartComponent as C${i} } from "${PACKAGE}/${path}";\nexport const t${i}: T${i} = { instance: undefined };\nexport const c${i}: C${i}<"div", object> = V${i};\nexport const p${i} = <><V${i} /><P${i} /></>;\n`).join("");
       writeFileSync(join(app.root, "use.tsx"), use);
       for (const options of [{ module: "NodeNext", moduleResolution: "NodeNext" }, { module: "ESNext", moduleResolution: "Bundler" }]) expect(typecheck(app.root, ["use.tsx"], options)).toEqual([]);
+      // the types say each is a value, so the JavaScript has it
+      const got = app.node("names.mjs", `import * as s from "${PACKAGE}/styled";\nprocess.stdout.write([s.Button, s.ButtonProps, s.PartComponent].map((x) => x?.displayName).join());\n`);
+      expect([got.stderr, got.stdout]).toEqual(["", "Button,ButtonProps,PartComponent"]);
     } finally {
       app.remove();
+    }
+  });
+  it("a part called props beside its component's own props type", async () => {
+    for (const js of [true, false]) {
+      const list = [{ use: "styled-components", js }];
+      const app = appOf(await run(list, { format: 2, components: { dialog: { parts: { root: part, props: part } } } }), list);
+      try {
+        writeFileSync(join(app.root, "use.tsx"), `import { Dialog, DialogProps } from "${PACKAGE}/styled";\nimport type { DialogProps as T, DialogPropsProps } from "${PACKAGE}/styled";\nexport const t: T = { instance: undefined };\nexport const u: DialogPropsProps = {};\nexport const p = <><Dialog /><DialogProps /></>;\n`);
+        expect(typecheck(app.root, ["use.tsx"], { module: "ESNext", moduleResolution: "Bundler" }), String(js)).toEqual([]);
+      } finally {
+        app.remove();
+      }
     }
   });
 });
@@ -286,7 +301,7 @@ describe("default-theme under an include that matches the theme's folder", () =>
     return spawnSync(process.execPath, [createRequire(import.meta.url).resolve("typescript/bin/tsc"), "-p", "tsconfig.json"], { cwd: root, encoding: "utf8" }).stdout;
   };
   const page = (token: string, from?: string): string => `import { styled } from "styled-components";
-${from === undefined ? "" : `import "./${from}/styled/default-theme";\n`}export const Note = styled.p\`
+${from === undefined ? "" : `import type {} from "./${from}/styled/default-theme";\n`}export const Note = styled.p\`
   color: \${(p) => p.theme.vars.colors.${token}};
 \`;
 `;

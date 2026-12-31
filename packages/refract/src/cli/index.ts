@@ -490,13 +490,16 @@ function keepOwnPackageJson(cwd: string, dir: string, theme: ResolvedTheme, file
   const file = join(dir, "package.json");
   if (!existsSync(file)) return;
   delete files["package.json"];
-  let typed = false;
+  let own: { type?: unknown; sideEffects?: unknown } = {};
   try {
-    typed = (JSON.parse(readFileSync(file, "utf8")) as { type?: unknown }).type === "module";
+    own = JSON.parse(readFileSync(file, "utf8")) as typeof own;
   } catch {
     // not JSON: left as it is too
   }
-  if (!typed) messages.push({ code: "build.package-json-kept", level: "note", path: "", problem: `${relative(cwd, file).split(sep).join("/") || "package.json"} is yours and says no "type": "module", so Node may warn when it loads the .js files here`, fix: 'add "type": "module" to it, or write out: a folder of its own' });
+  const note = (key: string, value: string, why: string): number =>
+    messages.push({ code: "build.package-json-kept", level: "note", path: "", problem: `${relative(cwd, file).split(sep).join("/") || "package.json"} is yours and says no "${key}", so ${why}`, fix: `add "${key}": ${value} to it, or write out: a folder of its own` });
+  if (own?.type !== "module") note("type", '"module"', "Node may warn when it loads the .js files here");
+  if (own?.sideEffects === undefined) note("sideEffects", '["**/*.css", "**/*.scss"]', "a bundler may keep the modules a page doesn't use");
 }
 const readLedger = (dir: string): Set<string> => {
   try {
