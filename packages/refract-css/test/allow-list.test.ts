@@ -12,7 +12,7 @@ import type { Core, ThemeModel } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
-import { PREFIXED } from "../src/parts.ts";
+import { PREFIXED } from "@refractkit/css-print";
 
 
 /** At-rules the printer may write. `@scope` is not here (ADR 0003 decision 8: Firefox 146); `@starting-style` (Firefox 129 is above the floor of 128), `@view-transition` and the like are outside the floors. */

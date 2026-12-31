@@ -5,7 +5,7 @@
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { FLOOR_BASE, FLOOR_FEATURES } from "@refractkit/css";
-import { PREFIXED } from "../../refract-css/src/parts.ts";
+import { PREFIXED } from "../../css-print/src/parts.ts";
 
 const req = createRequire(import.meta.url);
 const viaBrowserslist = createRequire(createRequire(req.resolve("cssnano")).resolve("browserslist"));

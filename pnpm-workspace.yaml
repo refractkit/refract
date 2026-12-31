@@ -1,5 +1,6 @@
 # pnpm workspace root, next/0.2 (clean room).
 # Members: the 0.2 core, the private fixtures package, the private toy adapter (the output interface's test)
+# the private printing code the CSS-family adapters bundle (@refractkit/css-print)
 # the adapter conformance suite (@refractkit/conformance), the Vite plugin (@refractkit/vite) and the Next plugin (@refractkit/next).
 # Left out of the next/0.2 workspace until their 0.2 subtask brings them back (each folder keeps package.json,
 # README, CHANGELOG, LICENSE; its 0.1 source is in legacy/<package>-0.1/; checklist in legacy/README.md):
@@ -13,6 +14,7 @@
 packages:
   - "packages/refract"
   - "packages/theme-fixtures"
+  - "packages/css-print"
   - "packages/refract-css"
   - "packages/refract-json"
   - "packages/refract-scss"

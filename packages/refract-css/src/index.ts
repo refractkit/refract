@@ -3,35 +3,35 @@
 // (`defineAdapter`, `core.values()`), no private hooks (ADR 0010 decision 10).
 import { defineAdapter, FIRST_PARTY_KINDS, kebab } from "@refractkit/core/adapter";
 import type { Core, File, PrintContext, ThemeModel } from "@refractkit/core/adapter";
-import { layerStatement } from "./layers.js";
-import { derivationsModule } from "./derivations.js";
-import { scopeBlock, tokenBlock } from "./tokens.js";
-import { ruleBlocks } from "./rules.js";
-import { classMapOf } from "./strategy.js";
-import { partDeclarations } from "./parts.js";
-import type { Names } from "./expression.js";
-import { bannerComment } from "./minify.js";
+import { layerStatement } from "@refractkit/css-print";
+import { derivationsModule } from "@refractkit/css-print";
+import { scopeBlock, tokenBlock } from "@refractkit/css-print";
+import { ruleBlocks } from "@refractkit/css-print";
+import { classMapOf } from "@refractkit/css-print";
+import { partDeclarations } from "@refractkit/css-print";
+import type { Names } from "@refractkit/css-print";
+import { bannerComment } from "@refractkit/css-print";
 import { cssDataFile } from "./css-data.js";
-import { floorOf } from "./floor.js";
-import { fontsFile } from "./fonts.js";
+import { floorOf } from "@refractkit/css-print";
+import { fontsFile } from "@refractkit/css-print";
 
-export { fontsFile } from "./fonts.js";
+export { fontsFile } from "@refractkit/css-print";
 
-export { cssPropertyName } from "./css-names.js";
-export { exprText } from "./expression.js";
-export { EXPRESSION } from "./tokens.js";
-export { layerNames, layerStatement } from "./layers.js";
-export { derivationData, derivationsModule } from "./derivations.js";
-export { scopeBlock, tokenBlock } from "./tokens.js";
-export { checkLayers, classMapOf, layerOf, strategyResult } from "./strategy.js";
-export type { Feature as FloorFeature } from "./floor.js";
-export { BASE as FLOOR_BASE, FEATURES as FLOOR_FEATURES, floorOf } from "./floor.js";
-export { PREFIXED } from "./parts.js";
-export { forcedColorsFixes } from "./forced-colors.js";
-export type { Fix } from "./forced-colors.js";
-export { selector } from "./selectors.js";
-export type { PrintedSelector, SelectorOptions } from "./selectors.js";
-export type { StrategyContext, StrategyResult, StrategyRule } from "./strategy.js";
+export { cssPropertyName } from "@refractkit/css-print";
+export { exprText } from "@refractkit/css-print";
+export { EXPRESSION } from "@refractkit/css-print";
+export { layerNames, layerStatement } from "@refractkit/css-print";
+export { derivationData, derivationsModule } from "@refractkit/css-print";
+export { scopeBlock, tokenBlock } from "@refractkit/css-print";
+export { checkLayers, classMapOf, layerOf, strategyResult } from "@refractkit/css-print";
+export type { Feature as FloorFeature } from "@refractkit/css-print";
+export { BASE as FLOOR_BASE, FEATURES as FLOOR_FEATURES, floorOf } from "@refractkit/css-print";
+export { PREFIXED } from "@refractkit/css-print";
+export { forcedColorsFixes } from "@refractkit/css-print";
+export type { Fix } from "@refractkit/css-print";
+export { selector } from "@refractkit/css-print";
+export type { PrintedSelector, SelectorOptions } from "@refractkit/css-print";
+export type { StrategyContext, StrategyResult, StrategyRule } from "@refractkit/css-print";
 
 /** The kinds this adapter prints: every first-party kind has a CSS form: a transition, an animation and a gradient print as their shorthand, a keyframes token as an `@keyframes` block (a kind with no form would fail the instance by the capability check, naming it; `skip` accepts the gap). */
 /** Every first-party token kind has a CSS form (a token of a kind core adds is printed, not refused). */

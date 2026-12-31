@@ -121,6 +121,24 @@ importers:
         specifier: ^4.1.10
         version: 4.1.10(@types/node@24.13.3)(vite@8.1.5(@types/node@24.13.3)(esbuild@0.28.2)(sass@1.109.0)(terser@5.49.0))
 
+  packages/css-print:
+    devDependencies:
+      '@refractkit/core':
+        specifier: workspace:^
+        version: link:../refract
+      '@rollup/plugin-terser':
+        specifier: ^0.4.4
+        version: 0.4.4(rollup@3.30.0)
+      '@types/node':
+        specifier: ^24
+        version: 24.13.3
+      rimraf:
+        specifier: ^5.0.5
+        version: 5.0.10
+      typescript:
+        specifier: ^5.4.2
+        version: 5.9.3
+
   packages/next:
     devDependencies:
       '@refractkit/core':
@@ -210,6 +228,9 @@ importers:
       '@refractkit/core':
         specifier: workspace:^
         version: link:../refract
+      '@refractkit/css-print':
+        specifier: workspace:*
+        version: link:../css-print
       '@rollup/plugin-terser':
         specifier: ^0.4.4
         version: 0.4.4(rollup@3.30.0)

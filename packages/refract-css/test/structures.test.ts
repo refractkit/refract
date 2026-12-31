@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
-import { printStructuralRule, structureAnchor } from "../src/selectors.ts";
+import { printStructuralRule, structureAnchor } from "@refractkit/css-print";
 
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

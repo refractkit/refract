@@ -24,7 +24,9 @@ const nodeBan = {
   },
 };
 
-const ADAPTERS = ["refract-css", "refract-scss", "refract-styled-components", "refract-json", "refract-dtcg"];
+// `css-print` (private) is held to the adapters' rule; the CSS-family adapters, and only they, may also import it.
+const CSS_FAMILY = ["refract-css", "refract-scss", "refract-styled-components"];
+const ADAPTERS = ["css-print", "refract-css", "refract-scss", "refract-styled-components", "refract-json", "refract-dtcg"];
 const TOOLS = ["refract-tools", "refract-migrate", "refract-starter", "refract-dtcg-import", "refract-mcp", "refract-figma", "create-refract-theme"];
 const pkgGlob = (names, dir) => names.map((n) => `packages/${n}/${dir}/**/*.ts`);
 const ADAPTER_MSG = "An adapter imports `@refractkit/core/adapter` (the output interface and naming helpers) and `@refractkit/core/options` (its options schema) only: no root, no deep path, no other package.";
@@ -41,8 +43,10 @@ const packageBlocks = [
   { files: pkgGlob(["refract-json"], "src"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(false, ["dtcg"]) }] } },
   // Adapter tests may also use the core root (to build a theme to print).
   { files: pkgGlob(ADAPTERS, "test"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(true) }] } },
-  // The SCSS tests run it beside the real CSS adapter and over the conformance fixtures, by package name (dev dependencies; its `src` imports neither).
-  { files: pkgGlob(["refract-scss"], "test"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(true, ["css", "conformance"]) }] } },
+  { files: pkgGlob(CSS_FAMILY, "src"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(false, ["css-print"]) }] } },
+  { files: pkgGlob(CSS_FAMILY, "test"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(true, ["css-print"]) }] } },
+  // The SCSS tests also run it beside the real CSS adapter and over the conformance fixtures, by package name (dev dependencies; its `src` imports neither).
+  { files: pkgGlob(["refract-scss"], "test"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(true, ["css-print", "css", "conformance"]) }] } },
   { files: [...pkgGlob(TOOLS, "src"), ...pkgGlob(TOOLS, "test")], rules: { "no-restricted-imports": ["error", { patterns: [
     rx("^@refractkit/(?!core/(adapter|node|query|slots\\.json)$)[^/]+/", TOOL_MSG),
   ] }] } },
@@ -57,6 +61,11 @@ const packageBlocks = [
 // The DTCG importer checks a pin by building the pinned theme and comparing its model with the unpinned import's (step 211b, Q1164): it may use core's `/build` too.
 packageBlocks.push({ files: pkgGlob(["refract-dtcg-import", "refract-migrate"], "src"), rules: { "no-restricted-imports": ["error", { patterns: [
   rx("^@refractkit/(?!core/(adapter|build|config|node|query|slots\\.json)$)[^/]+/", TOOL_MSG),
+] }] } });
+// The private printing package is bundled by the CSS family's builds only: anywhere else the import would stay in the published code and name a package nobody can install.
+// (A rule of its own name, so it adds to the blocks above and replaces none. The other adapters are already held to core above.)
+packageBlocks.push({ files: ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts"], ignores: [...pkgGlob(ADAPTERS, "src"), ...pkgGlob(ADAPTERS, "test")], rules: { "@typescript-eslint/no-restricted-imports": ["error", { patterns: [
+  rx("^@refractkit/css-print(/|$)", "Only the CSS-family adapters import `@refractkit/css-print`: it is private, and only their builds bundle it."),
 ] }] } });
 const boundaries = [nodeBan, ...packageBlocks];
 

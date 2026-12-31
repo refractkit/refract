@@ -50,6 +50,13 @@ that peers on it to `1.0.0`, and each needs a release of its own. Through 0.x re
 features in the CHANGELOG. An adapter's own `minor` is free: no package peers on it (a `dtcg` minor still patch-bumps `json` and `dtcg-import`, which depend on it). The first minor of core is a
 planned, joint release (each adapter is released with it). Once core is 1.0 the guard is a no-op.
 
+## Code the adapters bundle
+
+`packages/css-print` is private: the CSS-family adapters bundle it, so a change there reaches users only in a release of those adapters.
+
+- A changeset names the adapters, never `@refractkit/css-print` (the guard fails on a private package).
+- `pnpm release` stops when `css-print/src` differs from the release tag of a bundling package that is still at that version. It needs the release tags in the clone.
+
 ## `baseBranch`
 
 `.changeset/config.json` has `"baseBranch": "next/0.2"` while that branch lives, so `changeset status` compares against it.

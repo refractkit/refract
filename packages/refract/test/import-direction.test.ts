@@ -120,7 +120,7 @@ describe("import direction, part A: the real tree", () => {
     expect(violations).toEqual([]);
   });
   it("no relative import in an adapter or tool package leaves the package", () => {
-    const pkgs = readdirSync(path.join(root, "packages")).filter((d) => /^(refract-|create-refract)/.test(d));
+    const pkgs = readdirSync(path.join(root, "packages")).filter((d) => /^(refract-|create-refract|css-print)/.test(d));
     const violations = pkgs.flatMap((p) => {
       const pkgDir = path.join(root, "packages", p);
       return [...walk(path.join(pkgDir, "src")), ...walk(path.join(pkgDir, "test"))].flatMap((f) =>
@@ -275,6 +275,13 @@ describe("lint: adapter and tool packages", () => {
     [A, "@refractkit/core/kit", true],
     [A, "@refractkit/core/dist/index.esm.js", true],
     [A, "@refractkit/json", true],
+    [A, "@refractkit/css-print", false],
+    ["packages/refract-scss/src/x.ts", "@refractkit/css-print", false],
+    ["packages/refract-styled-components/src/x.ts", "@refractkit/css", true],
+    ["packages/refract-json/src/x.ts", "@refractkit/css-print", true],
+    ["packages/css-print/src/x.ts", "@refractkit/core/adapter", false],
+    ["packages/css-print/src/x.ts", "@refractkit/core", true],
+    ["packages/css-print/src/x.ts", "@refractkit/css", true],
     ["packages/refract-css/test/x.test.ts", "@refractkit/core", false],
     ["packages/refract-css/test/x.test.ts", "@refractkit/core/adapter", false],
     ["packages/refract-css/test/x.test.ts", "@refractkit/core/kit", true],
@@ -288,5 +295,8 @@ describe("lint: adapter and tool packages", () => {
     ["packages/create-refract-theme/src/x.ts", "@refractkit/core/kit", true],
   ])("%s imports %s", async (file, spec, fires) => {
     expect(await ruleIds(file, imp(spec))).toEqual(fires ? ["no-restricted-imports"] : []);
+  });
+  it.each([T, "packages/refract/src/core/a.ts"])("%s can't import the private printing package", async (file) => {
+    expect(await ruleIds(file, imp("@refractkit/css-print"))).toEqual(["@typescript-eslint/no-restricted-imports"]);
   });
 });

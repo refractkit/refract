@@ -9,8 +9,8 @@ import { defineAdapter } from "@refractkit/core/adapter";
 import type { Core, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
-import { selector } from "../src/selectors.ts";
-import { checkLayers, layerOf, printOrder, strategyResult } from "../src/strategy.ts";
+import { selector } from "@refractkit/css-print";
+import { checkLayers, layerOf, printOrder, strategyResult } from "@refractkit/css-print";
 
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

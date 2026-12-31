@@ -62,8 +62,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "gen:printed": "node scripts/gen-printed-min.mjs",
-    "build": "node scripts/gen-printed-min.mjs --check && rimraf dist && rollup -c && node ../../scripts/gen-dcts.mjs",
+    "build": "rimraf dist && rollup -c && node ../../scripts/ship-shared-types.mjs && node ../../scripts/gen-dcts.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "clean": "rimraf dist",
     "test": "vitest run"
@@ -75,6 +74,7 @@
     "@rollup/plugin-terser": "^0.4.4",
     "@rollup/plugin-typescript": "^11.1.6",
     "@refractkit/core": "workspace:^",
+    "@refractkit/css-print": "workspace:*",
     "@theme-registry/theme-fixtures": "workspace:^",
     "@types/node": "^24",
     "postcss": "^8.5.35",
