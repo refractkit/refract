@@ -199,7 +199,7 @@ describe("one process builds and watches (ADR 0006 decision 3)", () => {
     delete process.env[markerName(dir)];
     stub.report = () => report([output(dir, { lib: ">=1" })]);
     await withRefract({}, { cwd: dir })(DEV, { defaultConfig: {} });
-    expect(JSON.parse(process.env[markerName(dir)]!)).toEqual({ pid: process.pid, root: dir, mode: "dev", peers: ["lib"] });
+    expect(JSON.parse(process.env[markerName(dir)]!)).toEqual({ pid: process.pid, root: dir, mode: "dev", peers: ["lib"], folders: [join(dir, "refract")] });
     expect(stub.watches).toBe(1);
   });
 

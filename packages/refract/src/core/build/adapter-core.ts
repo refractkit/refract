@@ -52,8 +52,13 @@ function shaped(t: Token, c: Computed | undefined, css: boolean, rootSize: numbe
   if (v.kind === "number" && t.kind === "time") return { kind: "time", value: v.value as number, unit: "ms" } as EntryValue;
   if (t.kind === "easing" && (v.kind === "css" || v.kind === "string") && EASING.test(String(v.text ?? v.value).trim())) return { kind: "easing", value: String(v.text ?? v.value).trim() } as EntryValue;
   if (css) return c as EntryValue;
-  // the timing function of a transition's or an animation's layer is an easing there too: a curve is no text the adapter can't know, and a keyword has the easing token's kind
-  const layers = (t.kind === "transition" || t.kind === "animation") && Array.isArray(v.value) ? { ...c, value: v.value.map((l: { timingFunction?: { value?: unknown; text?: string } }) => { const f = l.timingFunction, text = String(f?.text ?? f?.value).trim(); return EASING.test(text) ? { ...l, timingFunction: { kind: "easing", value: text } } : l; }) } : c;
+  // a layer's timing function is an easing there too: a curve is no text the adapter can't know, and a keyword has the easing token's kind
+  const eased = (l: { timingFunction?: { value?: unknown; text?: string } } | string | number | null): unknown => {
+    const f = typeof l === "object" ? l?.timingFunction : undefined;
+    const text = String(f?.text ?? f?.value).trim();
+    return f !== undefined && EASING.test(text) ? { ...(l as object), timingFunction: { kind: "easing", value: text } } : l;
+  };
+  const layers = Array.isArray(v.value) ? { ...c, value: v.value.map(eased) } : c;
   return hasCss(layers) ? undefined : (layers as EntryValue);
 }
 

@@ -24,7 +24,7 @@
 //  - under Vitest (`process.env.VITEST`) it builds once and never watches; an invalid theme throws with the messages;
 //  - a core outside the range this plugin was built against is an error naming both versions.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { NextConfig } from "next";
@@ -313,6 +313,28 @@ class RefractWebpackPlugin {
   }
 }
 
+const isReact = (request: string): boolean => NEXT_OWNS.some((n) => request === n || request.startsWith(`${n}/`));
+/**
+ * React for the theme's modules (`Scope` and the layout components import it). Next owns the choice, so it is no alias: an import of it from an output folder is looked up as if the app's folder had written it, and
+ * Next's own rules follow. Without it a theme outside the app, with a React installed beside it, would bring that one.
+ */
+class AppReactPlugin {
+  private readonly from: string[];
+  constructor(private readonly root: string, folders: readonly string[]) {
+    this.from = [...new Set(folders.flatMap((f) => (existsSync(f) ? [resolve(f), realpathSync(f)] : [resolve(f)])))];
+  }
+  apply(compiler: { hooks: { normalModuleFactory: { tap(n: string, f: (nmf: ModuleFactory) => void): void } } }): void {
+    compiler.hooks.normalModuleFactory.tap("refract", (nmf) =>
+      nmf.hooks.beforeResolve.tap("refract", (data) => {
+        if (isReact(data.request) && this.from.some((f) => data.context === f || data.context.startsWith(f + sep))) data.context = this.root;
+      }),
+    );
+  }
+}
+interface ModuleFactory {
+  hooks: { beforeResolve: { tap(n: string, f: (data: { request: string; context: string }) => void): void } };
+}
+
 // ---- the aliases ----
 /** The folder of an installed package, found from the app's folder up (the copy the app resolves). */
 function installedAt(root: string, name: string): string | undefined {
@@ -342,7 +364,7 @@ type Hook = (config: unknown, options: { dev?: boolean; isServer?: boolean; dir?
 type Cfg = NextConfig & { transpilePackages?: string[]; serverExternalPackages?: string[]; turbopack?: { resolveAlias?: Record<string, unknown>; [k: string]: unknown }; webpack?: Hook | null };
 
 /** The user's config with the aliases and the webpack plugin added; keys the user already has stay. */
-function merge(user: NextConfig, root: string, peers: string[], entry: Entry | undefined): NextConfig {
+function merge(user: NextConfig, root: string, peers: string[], folders: string[], entry: Entry | undefined): NextConfig {
   const u = user as Cfg;
   const alias = aliasesFor(root, peers);
   const resolveAlias: Record<string, unknown> = { ...(u.turbopack?.resolveAlias ?? {}) };
@@ -361,6 +383,7 @@ function merge(user: NextConfig, root: string, peers: string[], entry: Entry | u
       for (const [k, v] of Object.entries(alias.webpack)) if (!(k in obj)) obj[k] = v;
       cfg.resolve.alias = obj;
     }
+    if (folders.length > 0) (cfg.plugins ??= []).push(new AppReactPlugin(root, folders));
     // the overlay shows an error of the client compilation; the server ones would show it twice
     if (entry !== undefined && entry.mode === "dev" && options.dev === true && options.isServer !== true) (cfg.plugins ??= []).push(new RefractWebpackPlugin(entry));
     return cfg;
@@ -393,8 +416,8 @@ export function withRefract(nextConfig: NextConfigInput = {}, options: RefractOp
     const marker = process.env[markerName(root)];
     if (marker !== undefined && !registry.has(root)) {
       try {
-        const m = JSON.parse(marker) as { pid: number; root: string; mode: string; peers: string[] };
-        if (m.pid !== process.pid && m.root === root && m.mode === mode && alive(m.pid)) return merge(user, root, m.peers, undefined);
+        const m = JSON.parse(marker) as { pid: number; root: string; mode: string; peers: string[]; folders: string[] };
+        if (m.pid !== process.pid && m.root === root && m.mode === mode && alive(m.pid)) return merge(user, root, m.peers, m.folders, undefined);
       } catch {
         // an unreadable marker is no marker
       }
@@ -403,9 +426,9 @@ export function withRefract(nextConfig: NextConfigInput = {}, options: RefractOp
     const entry = start(root, mode, options.only);
     const first = await entry.ready;
     const peers = aliasable(first.peers);
-    process.env[markerName(root)] = JSON.stringify({ pid: process.pid, root, mode, peers });
+    process.env[markerName(root)] = JSON.stringify({ pid: process.pid, root, mode, peers, folders: first.folders });
     // `next build` and Vitest stop on an invalid theme; the dev server starts, shows the messages and recovers on the next valid save
     if (mode !== "dev" && !first.ok) throw invalid(first);
-    return merge(user, root, peers, entry);
+    return merge(user, root, peers, first.folders, entry);
   };
 }
