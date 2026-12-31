@@ -73,6 +73,7 @@
     "@refractkit/css-print": "workspace:*",
     "@rollup/plugin-terser": "^0.4.4",
     "@rollup/plugin-typescript": "^11.1.6",
+    "@theme-registry/theme-fixtures": "workspace:^",
     "@types/node": "^24",
     "rimraf": "^5.0.5",
     "rollup": "^3.29.4",

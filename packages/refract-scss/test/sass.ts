@@ -42,3 +42,27 @@ export async function compile(files: Readonly<Record<string, string | Uint8Array
     rmSync(dir, { recursive: true, force: true });
   }
 }
+
+const MANY = fileURLToPath(new URL("./compile-many.cjs", import.meta.url));
+
+/** Many entries of one folder of files, compiled by one process. `stderr` is what the process itself wrote there. */
+export async function compileMany(files: Readonly<Record<string, string>>, entries: readonly string[], version: Version): Promise<{ results: { css: string; said: string }[]; stderr: string }> {
+  const dir = mkdtempSync(join(tmpdir(), "refract-sass-"));
+  try {
+    for (const [path, contents] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), contents);
+    }
+    return await new Promise((done, fail) => {
+      const child = spawn(process.execPath, [MANY, VERSIONS[version], ...entries.map((e) => join(dir, e))]);
+      let out = "";
+      let stderr = "";
+      child.stdout.setEncoding("utf8").on("data", (d) => (out += d));
+      child.stderr.on("data", (d) => (stderr += d));
+      child.on("error", fail);
+      child.on("close", (code) => (code === 0 ? done({ results: JSON.parse(out), stderr }) : fail(new Error(stderr))));
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}

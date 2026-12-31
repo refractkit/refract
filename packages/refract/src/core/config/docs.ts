@@ -51,7 +51,7 @@ const ADAPTER: Record<string, string> = {
   readable: "Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Default: false (on in `refract dev`, `refract build --watch` and the dev server of the Vite and Next plugins, for a css or scss instance that does not set it). Never printed with minify.",
   shadow: "Print a sheet for shadow roots: inherit (no root defaults) or isolated (rooted at :host).",
   js: "styled-components: print JavaScript with .d.ts files (default) or TypeScript sources (false).",
-  derivations: "css: print derivations.js (the theme's derivation data and functions, for retheme) from the first css instance. Default: true; false turns it off.",
+  derivations: "css, scss: print derivations.js (the theme's derivation data and functions, for retheme) from the first instance of the two. Default: true; false turns it off.",
   partial: "dtcg: for a child theme (extends), write only the tokens the child set, for a tool that reads them on top of the parent's export. Default: false (the merged theme).",
   profile: "dtcg: add Refract's profile (`com.refractkit.profile`) to the files, so an import gives back the same raw theme (generators, derivations, combinations, the registry, the owners). Default: false (plain DTCG 2025.10).",
   meta: "json: print each token's kind, description, extensions, source, alias and derivation beside its value. Default: false (the value only).",

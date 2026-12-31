@@ -11,7 +11,9 @@ const THEME: R = {
   colors: { ink: "#111111" },
   components: { button: { parts: { root: { css: { color: { ref: "colors.ink" } } }, icon: { css: { color: { ref: "colors.ink" } } } } } },
 };
-const FILES = ["scss/_api.scss", "scss/_guard.scss", "scss/_theme.scss", "scss/_tokens.scss"];
+/** The files every theme gets; `THEME` adds its tokens' block and its component's partial. */
+const EVERY = ["scss/_api.scss", "scss/_guard.scss", "scss/_layers.scss", "scss/_theme.scss", "scss/_tokens.scss"];
+const FILES = [...EVERY, "scss/_root.scss", "scss/components/_button.scss"].sort();
 /** A build with the adapter supplied under its name, as the command line supplies an installed one. */
 const run = async (adapters: R[], theme: R = THEME, more: R = {}): Promise<R> => (await build(theme as never, { prefix: "df", ...more, adapters } as never, { adapters: { scss } } as never)) as R;
 const errors = (r: R): R[] => r.messages.filter((m: R) => m.level === "error");
@@ -27,7 +29,7 @@ describe("the adapter", () => {
     const r = await run([{ use: "scss" }]);
     expect(errors(r)).toEqual([]);
     expect(own(r.outputs.scss)).toEqual(FILES);
-    expect(JSON.parse(r.files["manifest.json"]).outputs.scss).toMatchObject({ subpath: "./scss/theme", subpaths: ["./scss/theme", "./scss/api"] });
+    expect(JSON.parse(r.files["manifest.json"]).outputs.scss).toMatchObject({ subpath: "./scss/theme", subpaths: ["./scss/theme", "./scss/api", "./scss/components/*"] });
   });
   it("takes no option of its own yet", async () => {
     const r = await run([{ use: "scss", readable: true }]);
@@ -63,6 +65,6 @@ describe("the conformance fixtures", async () => {
       const r = await run([{ use: "scss" }], f.theme, f.themes === undefined ? {} : { themes: f.themes });
       expect(errors(r)).toEqual([]);
       const files = Object.values(r.outputs as Record<string, R>).flatMap(own);
-      expect([...new Set(files)].sort()).toEqual(FILES);
+      expect(files).toEqual(expect.arrayContaining(EVERY));
     });
 });

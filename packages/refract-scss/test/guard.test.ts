@@ -34,9 +34,10 @@ describe("the version guard", () => {
     }
   });
   for (const version of PASSING)
-    it(`both entries compile on ${version} to nothing, with nothing on stderr`, async () => {
+    it(`both entries compile on ${version} with nothing on stderr, the API to nothing`, async () => {
       const files = await printed();
-      for (const e of ENTRIES) expect(await compile(files, e, version), e).toEqual({ ok: true, css: "", stderr: "" });
+      expect(await compile(files, "scss/_theme.scss", version)).toMatchObject({ ok: true, stderr: "" });
+      expect(await compile(files, "scss/_api.scss", version)).toEqual({ ok: true, css: "", stderr: "" });
     });
 });
 
@@ -44,7 +45,7 @@ describe("banner", () => {
   it("one that is a comment already is kept; one that only starts and ends like a comment can't add a rule", async () => {
     expect((await printed({ banner: "/* done */" }))["scss/_theme.scss"]).toMatch(/^\/\* done \*\/\n/);
     const r = await compile(await printed({ banner: "/* a */ .x{y:z} /* b */" }), "scss/_theme.scss", "2.x");
-    expect(r.css.replace(/\/\*[\s\S]*?\*\//g, "").trim()).toBe("");
+    expect(r.css.replace(/\/\*[\s\S]*?\*\//g, "")).not.toContain("y:");
   });
   const banner = "Acme #{1 + 1} */ theme\nsecond line";
   it("reaches the theme's CSS, unevaluated, and nothing of it the API's", async () => {

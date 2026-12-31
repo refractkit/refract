@@ -43,7 +43,7 @@ const FAMILY = ["files", "values", "sourceMap", "forcedColors", "readable"] as c
  */
 export const ADAPTER_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   css: [...EVERY, ...FAMILY, "shadow", "prefix", "derivations", "tokens"],
-  scss: [...EVERY, ...FAMILY],
+  scss: [...EVERY, ...FAMILY, "derivations"],
   "styled-components": [...EVERY, "js", "forcedColors"],
   json: [...EVERY, "meta", "modes"],
   dtcg: [...EVERY, "partial", "profile"],
