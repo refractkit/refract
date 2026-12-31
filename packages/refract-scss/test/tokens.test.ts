@@ -208,7 +208,11 @@ describe.each(ALL.map((f) => [f.name, f] as const))("%s", (_name, f) => {
     for (const [name, values] of want) {
       const mine = new Map(scoped.filter(([k]) => k.startsWith(`${name}|`)).map(([k, x]) => [pathOf(k.slice(name.length + 1), paths), x]));
       expect([...mine.keys()].sort(), name).toEqual([...values.keys()].sort());
-      for (const [p, e] of values) againstEntry(mine.get(p)!.v, e, b.core);
+      for (const [p, e] of values) {
+        const text = mine.get(p)!.v;
+        // a kind the test can't spell itself is at least another text than the theme's
+        if (!againstEntry(text, e, b.core)) expect(text, `${name} ${p}`).not.toBe(statics.get(p)?.v);
+      }
     }
     expect(scoped.every(([k]) => want.has(k.split("|")[0]!))).toBe(true);
   });
@@ -247,7 +251,28 @@ describe("_tokens.scss", () => {
     const b = await built(ALL.find((f) => f.name === "external")!.theme);
     const notes = b.r.messages.filter((m: R) => m.code === "scss.unknown-value");
     expect(notes.map((m: R) => [m.level, m.path])).toEqual([["note", "colors.ext"]]);
-    expect(notes[0].problem).toContain("colors.ext, colors.v,");
+    const list = /the value of (.*), so \$tokens-static/.exec(notes[0].problem)![1]!.split(", ");
+    const left = b.core.values(b.model).filter((e) => e.kind !== "keyframes" && !known(e)).map((e) => e.path);
+    expect(list).toEqual(left);
+  });
+  it.each(VERSIONS)("what only an island has or can't know: a variable for its font family, null for the unknown value, on Sass %s", async (version) => {
+    const theme = { format: 2, colors: { accent: "#0a0b0c", red: "#ff0000" }, typography: { fontFamily: { base: "serif" } } };
+    const isle = { format: 2, extends: theme, colors: { accent: { var: "--host" } }, typography: { fontFamily: { brandy: "Brandy, serif" } } };
+    const b = await built(theme, [{ name: "main", theme }, { name: "isle", theme: isle, route: "island" }] as never);
+    const got = await read(b.files, version);
+    expect(b.files["scss/_tokens.scss"]).toContain("$font-brandy: var(--df-font-brandy);");
+    expect(b.r.outputs.css["scopes/isle.css"]).toContain("--df-font-brandy:");
+    expect(got.get("tokens|typography|fontFamily|brandy")!.v).toBe("var(--df-font-brandy)");
+    expect([got.get("static|typography|fontFamily|base")!.v, got.has("static|typography|fontFamily|brandy")]).toEqual(["serif", false]);
+    expect(got.get("scope|isle|typography|fontFamily|brandy")!.v).toBe("Brandy, serif");
+    const out = await compile({ ...b.files, "scss/p.scss": `@use "sass:map"; @use "sass:meta"; @use "api" as df; $c: map.get(df.$scopes-static, "isle", "colors"); x { has: map.has-key($c, "accent"); v: meta.inspect(map.get($c, "accent")); }` }, "scss/p.scss", version);
+    expect(out.css.replace(/\s+/g, " ")).toContain("has: true; v: null;");
+    expect(b.r.messages.find((m: R) => m.code === "scss.unknown-value").problem).toContain("the value of colors.accent (in isle),");
+  });
+  it.each(VERSIONS)("a number with more than ten decimals still divides on Sass %s", async (version) => {
+    const b = await built({ format: 2, layout: { sizes: { third: "0.333333333333rem" } } });
+    const out = await compile({ ...b.files, "scss/p.scss": '@use "sass:map"; @use "sass:math"; @use "api" as df; x { v: math.div(map.get(df.$tokens-static, "layout", "sizes", "third"), 3); }' }, "scss/p.scss", version);
+    expect([out.stderr, out.css.includes("v: 0.1111111111rem")]).toEqual(["", true]);
   });
 });
 
@@ -259,6 +284,6 @@ describe("names, with scss alone", () => {
     expect(got[0]!.problem + JSON.stringify(got[0]!.sources)).toMatch(/brand_600/);
   });
   it("core refuses a child written base beside its parent's own value", async () => {
-    expect((await errors({ accent: { base: { base: "#000000", hover: "#111111" } } })).length).toBeGreaterThan(0);
+    expect((await errors({ accent: { base: { base: "#000000", hover: "#111111" } } })).map((m) => m.code)).toContain("shape.no-branch");
   });
 });

@@ -34,7 +34,7 @@ export const scssAdapter = defineAdapter({
         code: "scss.unknown-value",
         path: first.entry.source,
         problem: `the build can't know the value of ${list.join(", ")}, so $tokens-static and $scopes-static leave ${list.length === 1 ? "it" : "them"} out ($tokens and the variables keep ${list.length === 1 ? "it" : "them"})`,
-        fix: "write a literal, a reference or a derivation of known values if a stylesheet needs the value at build time",
+        fix: "nothing to do unless a stylesheet needs the value at build time: then give the token a value of its own, not one the page decides (`currentColor`, a host's variable, a `calc()` over either)",
         sources: tokens.unknown.map(({ entry }) => ({ path: entry.source })),
       });
     }
