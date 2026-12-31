@@ -2,13 +2,13 @@
 // presets. A fragment is the CSS as a plain string, so the module imports nothing of styled-components. Every selector is the shared printer's: where an axis is fixed, the one it prints for the condition without it.
 import { className } from "@refractkit/core/adapter";
 import type { Core, PrintContext, ThemeModel } from "@refractkit/core/adapter";
-import { declarationLine, layerNames, nameFormOf, piecesOfPart, seedUnitOf, selectorOnRule, typographyPresets } from "@refractkit/css-print";
+import { axesAsked, declarationLine, nameFormOf, piecesOfPart, seedUnitOf, selectorOnRule, typographyPresets, withoutRootAxes } from "@refractkit/css-print";
 import type { RulePiece } from "@refractkit/css-print";
 import { cutByStylis, safeSelector } from "./stylis.js";
 import { PROCESS } from "./version.js";
 
 const HEAD = `// The theme's styles for your own styled components: \`styled.a\`\${buttonStyles.root({ kind: "soft" })}\`\`. Each call gives CSS as a string. No directive, and no import of styled-components.\n`;
-const OPTIONS_DOC = "/** `unlayered: true` prints the rules outside the theme's layers: they then beat every layered rule, also the theme's disabled and forced-colors ones. */\n";
+const OPTIONS_DOC = "/** `unlayered: true` prints the rules outside the theme's layers: they then beat every layered rule, also the theme's disabled and forced-colors ones, and your own plain declarations beside the fragment: put those in `&& { … }`. */\n";
 
 // In `text`, the axes a call fixes pick the rule's selector (`fixed`, a bit each), and a rule of another value is left out.
 const runtime = (ts: boolean): string => {
@@ -18,15 +18,16 @@ type Given = Readonly<Record<string, string | boolean | null | undefined>> | nul
 `)}const unknown = (fn${t(": string")}, what${t(": string")}, name${t(": unknown")}, known${t(": readonly string[]")})${t(": void")} => {
   let dev = false;
   try { dev = process.env.NODE_ENV !== "production"; } catch {}
-  if (dev && !known.includes(String(name))) throw new Error(\`\${fn}: unknown \${what} "\${name}": this theme has \${known.map((k) => \`"\${k}"\`).join(", ") || "none"}\`);
+  if (dev && !known.includes(String(name))) throw new Error(\`\${fn}: unknown \${what} "\${name}": this theme has \${known.map((k) => \`"\${k}"\`).join(", ") || "none here"}\`);
 };
+const own = (of${t(": object")}, name${t(": string")})${t(": boolean")} => Object.prototype.hasOwnProperty.call(of, name);
 const text = (rules${t(": readonly Rule[]")}, given${t(": NonNullable<Given>")}, options${t("?: FragmentOptions | null")})${t(": string")} => {
   const unlayered = options?.unlayered === true;
   let css = "";
   let open${t(": readonly string[]")} = [];
   for (const [layer, at, axes, on, lines] of rules) {
     let fixed = 0;
-    if (axes.some(([axis, value], i) => given[axis] != null && ((fixed |= 1 << i), String(given[axis]) !== value))) continue;
+    if (axes.some(([axis, value], i) => own(given, axis) && given[axis] != null && ((fixed |= 1 << i), String(given[axis]) !== value))) continue;
     const under = unlayered ? at : [\`@layer \${layer}\`, ...at];
     let same = 0;
     while (same < open.length && open[same] === under[same]) same++;
@@ -53,7 +54,7 @@ const presetOf = (ts: boolean): string => {
   const t = (type: string): string => (ts ? type : "");
   return `const presets = ${t("<Name extends string>")}(fn${t(": string")}, all${t(": Readonly<Record<string, string>>")})${t(": ((name: Name, options?: FragmentOptions | null) => string)")} => (name, options) => {
   unknown(fn, "preset", name, Object.keys(all));
-  return all[name] === undefined ? "" : text([["refract.base.parts", [], [], ["&"], all[name]]], {}, options);
+  return own(all, name) ? text([["refract.base.parts", [], [], ["&"], all[name]${t("!")}]], {}, options) : "";
 };
 `;
 };
@@ -62,31 +63,29 @@ const FRAGMENT_DOC = `/** A part's styles as CSS. An axis you give is fixed to t
 const FRAGMENT = `export type Fragment<Axes extends object> = (axes?: Axes | null, options?: FragmentOptions | null) => string;\n`;
 
 /** The module's text, and its declarations. `parts` are the qualified names of the theme's parts, instance parts too. */
-export function fragmentsModule(model: ThemeModel, core: Core, ctx: PrintContext, deepest: number, ts: boolean, pieces: readonly RulePiece[], parts: readonly string[]): { module: string; dts: string } {
+export function fragmentsModule(model: ThemeModel, core: Core, ctx: PrintContext, ts: boolean, pieces: readonly RulePiece[], parts: readonly string[]): { module: string; dts: string } {
   const { prefix } = ctx;
   const { context } = model;
   const min = ctx.minify === true;
   const note = (text: string): string => (min ? "" : text);
-  const layers = layerNames(deepest);
   const json = (x: unknown): string => JSON.stringify(x);
 
   const one = (qualified: string): { key: string; call: string; type: string; doc: string } => {
     const component = qualified.slice(0, qualified.indexOf("."));
     const part = qualified.slice(component.length + 1);
     const info = context.axes[`components.${component}`] ?? {};
-    // in the statement's order, as the component prints them: the runtime then opens each layer once
-    const mine = piecesOfPart(pieces, component, part)
-      .map((m, i) => ({ ...m, i }))
-      .sort((a, b) => layers.indexOf(a.piece.layer) - layers.indexOf(b.piece.layer) || a.i - b.i);
-    // the root takes every axis of the component; another part those it reads on itself
-    const read = new Set(mine.flatMap((m) => Object.keys(m.part.condition.axis ?? {})));
+    // they come in the order of the layers, so the runtime opens each layer once
+    const mine = piecesOfPart(pieces, component, part);
+    // the root takes every axis of the component; another part those its rules ask for, on itself or on the root
+    const read = new Set(mine.flatMap((m) => axesAsked(m.part).map(([a]) => a)));
     const axes = Object.keys(info).filter((a) => part === "root" || read.has(a));
     const valuesOf = (a: string): string[] => (info[a]!.values.length === 1 && info[a]!.values[0] === true ? ["true", "false"] : info[a]!.values.map(String));
     const rules = mine.map(({ piece, part: p }) => {
-      const own = Object.entries(p.condition.axis ?? {}).map(([a, v]) => [a, String(v)] as const);
+      const own = axesAsked(p);
       // a selector for each set of axes a call can fix, by its bits
       const on = Array.from({ length: 1 << own.length }, (_, bits) => {
-        const selector = selectorOnRule(piece, p, own.filter((_x, i) => (bits & (1 << i)) !== 0).map(([a]) => a), context, prefix);
+        const fixed = own.filter((_x, i) => (bits & (1 << i)) !== 0).map(([a]) => a);
+        const selector = selectorOnRule(piece, withoutRootAxes(p, fixed), fixed, context, prefix);
         if (selector === undefined) throw new Error(`styled-components: the rule ${piece.source} has no selector under ${piece.wrappers.join(" ")} in the fragment of ${qualified}`);
         return selector.map((s) => `&${safeSelector(s.slice(1))}`).join(",");
       });
@@ -99,11 +98,12 @@ export function fragmentsModule(model: ThemeModel, core: Core, ctx: PrintContext
     const modes = [...new Set(model.rules.filter((r) => r.owner.path === `components.${component}` && r.owner.kind === "part" && (r.part ?? "root") === part).flatMap((r) => Object.entries(r.sets ?? {}).map(([m, v]) => `\`${core.modeAttributeName(m, { prefix })}="${typeof v === "string" ? core.kebab(v) : String(v)}"\``)))];
     const doc = [
       `The styles of ${cls(qualified)}.${mine.length === 0 ? " This part has no rules of its own." : ""}`,
+      ...(axes.length === 0 ? [] : [`Axes: ${axes.map((a) => `${a}${info[a]!.default === undefined ? "" : ` (default ${String(info[a]!.default)})`}`).join(", ")}.${part === "root" ? "" : ` Give what you gave the root's fragment.`}`]),
       ...(others === "" ? [] : [`Some rules look at another element, which needs its class: ${others}.`]),
       ...(followers === "" ? [] : [`${followers} look${followers.includes(",") ? "" : "s"} at this part by its class: keep ${cls(qualified)} on your element there.`]),
       ...(modes.length === 0 ? [] : [`The class also sets a mode for what is inside; a fragment can't, so write the attribute: ${modes.join(", ")}.`]),
     ].join(" ");
-    const type = `Fragment<{ ${axes.map((a) => `${json(a)}?: ${valuesOf(a).map((v) => (info[a]!.values.length === 1 && info[a]!.values[0] === true ? v : json(v))).join(" | ")} | null | undefined`).join("; ")} }>`;
+    const type = axes.length === 0 ? "Fragment<Record<string, never>>" : `Fragment<{ ${axes.map((a) => `${json(a)}?: ${valuesOf(a).map((v) => (info[a]!.values.length === 1 && info[a]!.values[0] === true ? v : json(v))).join(" | ")} | null | undefined`).join("; ")} }>`;
     const name = `${core.camel(component)}Styles.${core.camel(part)}()`;
     return { key: core.camel(part), type, doc, call: `/*#__PURE__*/ part${ts ? `<${type.slice("Fragment<".length, -1)}>` : ""}(${json(name)}, ${json(Object.fromEntries(axes.map((a) => [a, valuesOf(a)])))}, [${rules.map((r) => (min ? r : `\n    ${r}`)).join(",")}${min || rules.length === 0 ? "" : ",\n  "}])` };
   };

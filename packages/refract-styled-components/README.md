@@ -40,7 +40,13 @@ const Title = styled.h2`${mixins.typography("heading")}`;
 ```
 
 An axis you give is fixed to that value; one you leave out follows the element's attribute, as on the class. The rules
-stay in the theme's layers, so your own declarations win; `buttonStyles.root(null, { unlayered: true })` takes them out.
+stay in the theme's layers, so your own declarations win; `buttonStyles.root(null, { unlayered: true })` takes them out, and then your own go in
+`&& { … }` to win. A child part takes the axes it reads too: give `buttonStyles.icon({ kind: "soft" })` what you gave the
+root.
+
+A fragment goes where declarations go: in a component's or a `css` template, in `&:hover { … }`, `.child { … }` or
+`@media`, and inside a rule of `createGlobalStyle`. It can't stand at the top of `createGlobalStyle` or in
+`&::before { … }`, and `styled.a(fragment)` without a template prints nothing.
 
 The printed modules need styled-components 6.4.0 or later (an older one is an error when they load) and React 18 or
 later. Option: `js` (default `true`); with `js: false` the modules are TypeScript sources.

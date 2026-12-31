@@ -26,7 +26,7 @@ export function frame(model: ThemeModel, core: Core, ctx: PrintContext): Printed
   const ext = ts ? "ts" : "js";
   const { pieces, global } = printed(model, core, ctx, deepest);
   const components = componentsModule(model, core, ctx, deepest, ts, pieces, global);
-  const fragments = fragmentsModule(model, core, ctx, deepest, ts, pieces, partNames(model, core, ctx));
+  const fragments = fragmentsModule(model, core, ctx, ts, pieces, partNames(model, core, ctx));
   // the font faces are a file of their own, as fonts.css is: inside a runtime style block they would be loaded again on every injection
   const fonts = fontsFile(model, min);
   const faces = fonts === undefined ? [] : [file("fonts.css", fonts)];
