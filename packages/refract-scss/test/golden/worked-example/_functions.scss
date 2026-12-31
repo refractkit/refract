@@ -1,0 +1,324 @@
+@use "sass:list";
+@use "sass:map";
+@use "sass:math";
+@use "sass:meta";
+@use "sass:string";
+@use "errors";
+@use "maps";
+@use "tokens";
+
+$_names: (
+  "color-neutral": "colors.neutral",
+  "color-neutral-50": "colors.neutral.50",
+  "color-neutral-100": "colors.neutral.100",
+  "color-neutral-200": "colors.neutral.200",
+  "color-neutral-300": "colors.neutral.300",
+  "color-neutral-400": "colors.neutral.400",
+  "color-neutral-500": "colors.neutral.500",
+  "color-neutral-600": "colors.neutral.600",
+  "color-neutral-700": "colors.neutral.700",
+  "color-neutral-750": "colors.neutral.750",
+  "color-neutral-800": "colors.neutral.800",
+  "color-neutral-900": "colors.neutral.900",
+  "color-neutral-ink-6": "colors.neutral.ink-6",
+  "color-neutral-ink-10": "colors.neutral.ink-10",
+  "color-violet": "colors.violet",
+  "color-violet-50": "colors.violet.50",
+  "color-violet-100": "colors.violet.100",
+  "color-violet-200": "colors.violet.200",
+  "color-violet-300": "colors.violet.300",
+  "color-violet-400": "colors.violet.400",
+  "color-violet-500": "colors.violet.500",
+  "color-violet-600": "colors.violet.600",
+  "color-violet-700": "colors.violet.700",
+  "color-violet-750": "colors.violet.750",
+  "color-violet-800": "colors.violet.800",
+  "color-violet-900": "colors.violet.900",
+  "color-blue": "colors.blue",
+  "color-blue-50": "colors.blue.50",
+  "color-blue-100": "colors.blue.100",
+  "color-blue-200": "colors.blue.200",
+  "color-blue-300": "colors.blue.300",
+  "color-blue-400": "colors.blue.400",
+  "color-blue-500": "colors.blue.500",
+  "color-blue-600": "colors.blue.600",
+  "color-blue-700": "colors.blue.700",
+  "color-blue-800": "colors.blue.800",
+  "color-blue-900": "colors.blue.900",
+  "color-blue-950": "colors.blue.950",
+  "color-red": "colors.red",
+  "color-red-50": "colors.red.50",
+  "color-red-100": "colors.red.100",
+  "color-red-200": "colors.red.200",
+  "color-red-300": "colors.red.300",
+  "color-red-400": "colors.red.400",
+  "color-red-500": "colors.red.500",
+  "color-red-600": "colors.red.600",
+  "color-red-700": "colors.red.700",
+  "color-red-800": "colors.red.800",
+  "color-red-900": "colors.red.900",
+  "color-red-950": "colors.red.950",
+  "color-white": "colors.white",
+  "color-accent": "colors.accent",
+  "color-accent-hover": "colors.accent.hover",
+  "color-accent-pressed": "colors.accent.pressed",
+  "color-accent-subtle": "colors.accent.subtle",
+  "color-accent-subtle-hover": "colors.accent.subtle-hover",
+  "color-accent-subtle-pressed": "colors.accent.subtle-pressed",
+  "color-accent-text": "colors.accent.text",
+  "color-accent-on": "colors.accent.on",
+  "color-danger": "colors.danger",
+  "color-danger-hover": "colors.danger.hover",
+  "color-danger-pressed": "colors.danger.pressed",
+  "color-danger-subtle": "colors.danger.subtle",
+  "color-danger-subtle-hover": "colors.danger.subtle-hover",
+  "color-danger-subtle-pressed": "colors.danger.subtle-pressed",
+  "color-danger-text": "colors.danger.text",
+  "color-danger-on": "colors.danger.on",
+  "color-surface": "colors.surface",
+  "color-surface-raised": "colors.surface.raised",
+  "color-surface-inverse": "colors.surface.inverse",
+  "color-surface-inverse-hover": "colors.surface.inverse-hover",
+  "color-surface-inverse-pressed": "colors.surface.inverse-pressed",
+  "color-text": "colors.text",
+  "color-text-secondary": "colors.text.secondary",
+  "color-border": "colors.border",
+  "color-focus": "colors.focus",
+  "color-tone": "colors.tone",
+  "color-tone-fill-hover": "colors.tone.fill-hover",
+  "color-tone-fill-pressed": "colors.tone.fill-pressed",
+  "color-tone-on-fill": "colors.tone.on-fill",
+  "color-tone-tint": "colors.tone.tint",
+  "color-tone-tint-hover": "colors.tone.tint-hover",
+  "color-tone-tint-pressed": "colors.tone.tint-pressed",
+  "color-tone-text": "colors.tone.text",
+  "color-tone-line": "colors.tone.line",
+  "font": "typography.fontFamily",
+  "font-mono": "typography.fontFamily.mono",
+  "font-weight": "typography.fontWeight",
+  "font-weight-medium": "typography.fontWeight.medium",
+  "font-weight-semibold": "typography.fontWeight.semibold",
+  "leading": "typography.lineHeight",
+  "leading-snug": "typography.lineHeight.snug",
+  "text": "typography.fontSize",
+  "text-xs": "typography.fontSize.xs",
+  "text-sm": "typography.fontSize.sm",
+  "text-md": "typography.fontSize.md",
+  "text-lg": "typography.fontSize.lg",
+  "text-xl": "typography.fontSize.xl",
+  "text-2xl": "typography.fontSize.2xl",
+  "text-control": "typography.fontSize.control",
+  "spacing": "layout.spacing",
+  "spacing-2xs": "layout.spacing.2xs",
+  "spacing-xs": "layout.spacing.xs",
+  "spacing-sm": "layout.spacing.sm",
+  "spacing-md": "layout.spacing.md",
+  "spacing-lg": "layout.spacing.lg",
+  "spacing-xl": "layout.spacing.xl",
+  "spacing-2xl": "layout.spacing.2xl",
+  "spacing-control-x": "layout.spacing.control-x",
+  "spacing-control-y": "layout.spacing.control-y",
+  "spacing-control-gap": "layout.spacing.control-gap",
+  "sizes": "layout.sizes",
+  "sizes-control-sm": "layout.sizes.control-sm",
+  "sizes-control-md": "layout.sizes.control-md",
+  "sizes-control-lg": "layout.sizes.control-lg",
+  "sizes-control": "layout.sizes.control",
+  "radius": "borders.radius",
+  "radius-sm": "borders.radius.sm",
+  "radius-md": "borders.radius.md",
+  "radius-lg": "borders.radius.lg",
+  "radius-full": "borders.radius.full",
+  "radius-control": "borders.radius.control",
+  "border-width": "borders.width",
+  "border-width-thin": "borders.width.thin",
+  "border-width-thick": "borders.width.thick",
+  "opacity": "effects.opacity",
+  "opacity-disabled": "effects.opacity.disabled",
+  "shadow": "effects.shadow",
+  "shadow-sm": "effects.shadow.sm",
+  "shadow-focus": "effects.shadow.focus",
+  "duration": "animation.duration",
+  "duration-fast": "animation.duration.fast",
+  "ease": "animation.easing"
+);
+$_unknown-in-scope: ();
+
+/// The variable of a token, `var(--…)`, for a name built at compile time: its path ("colors.brand.600") or its variable's name ("color-brand-600"). A group with a value of its own gives that value.
+@function token($name) {
+  @return _find("token()", $name, _path("token()", $name));
+}
+
+/// The literal value of a token at the default modes, for build-time maths only; `$scope` reads an island's or a brand's. It does not follow modes, scopes or `retheme`.
+@function value($name, $scope: null) {
+  $scoped: null;
+  @if $scope != null {
+    $scoped: "#{$scope}";
+    @if not map.has-key(tokens.$scopes-static, $scoped) {
+      $_: errors.unknown("value()", "scope", $scoped, map.keys(tokens.$scopes-static));
+    }
+  }
+  $path: _path("value()", $name);
+  $var: _find("value()", $name, $path);
+  @if $scoped != null {
+    @if map.has-key($_unknown-in-scope, $scoped) {
+      @if list.index(map.get($_unknown-in-scope, $scoped), _own($path)) { @return _no-value($name, $var, " in the scope \"#{$scoped}\""); }
+    }
+    $own: _look(map.get(tokens.$scopes-static, $scoped), $path);
+    @if $own != null { @return $own; }
+  }
+  $value: _look(tokens.$tokens-static, $path);
+  @if $value == null { @return _no-value($name, $var, ""); }
+  @return $value;
+}
+
+/// The colour with its alpha replaced by `$a` (a number or a percentage), as relative colour: Chrome 131, Safari 18, Firefox 133.
+@function alpha($color, $a) {
+  $ok: false;
+  @if meta.type-of($a) == "number" { $ok: math.is-unitless($a) or math.unit($a) == "%"; }
+  @if not $ok { @error string.unquote("alpha(): the alpha #{meta.inspect($a)} is no number or percentage; write 0.2 or 20%."); }
+  @return string.unquote("oklch(from #{$color} l c h / #{$a})");
+}
+
+/// `$pct` of `$a` mixed into `$b`, as `color-mix()` in oklch: Chrome 111, Safari 16.2, Firefox 113.
+@function mix($a, $b, $pct) {
+  $ok: false;
+  @if meta.type-of($pct) == "number" { $ok: math.unit($pct) == "%"; }
+  @if not $ok { @error string.unquote("mix(): #{meta.inspect($pct)} is no percentage; write 30%."); }
+  @return string.unquote("color-mix(in oklch, #{$a} #{$pct}, #{$b})");
+}
+
+/// The name the theme's `@keyframes` block is printed under.
+@function keyframe($name) {
+  $key: "#{$name}";
+  @if not map.has-key(maps.$keyframes, $key) {
+    $_: errors.unknown("keyframe()", "keyframes", $key, map.keys(maps.$keyframes));
+  }
+  @return string.unquote(map.get(maps.$keyframes, $key));
+}
+
+// The path a name stands for: a path as written, a variable's name ("-" and "_" alike) by the table.
+@function _path($fn, $name) {
+  $text: "#{$name}";
+  @if string.index($text, ".") { @return $text; }
+  $key: _hyphens($text);
+  @if map.has-key($_names, $key) { @return map.get($_names, $key); }
+  @if map.has-key(tokens.$tokens, $text) { @return $text; }
+  @return _no-variable($fn, $text, $key);
+}
+
+// The variable at a path of $tokens; an error that says where the path stops.
+@function _find($fn, $written, $path) {
+  $node: tokens.$tokens;
+  $seen: "";
+  $rest: $path;
+  @while $rest != null {
+    $i: string.index($rest, ".");
+    $key: $rest;
+    $rest: null;
+    @if $i {
+      $rest: string.slice($key, $i + 1);
+      $key: string.slice($key, 1, $i - 1);
+    }
+    @if meta.type-of($node) != "map" {
+      @if $seen == "" { @return errors.unknown($fn, "token", $written, ()); }
+      @error string.unquote("#{$fn}: unknown token \"#{$written}\" (a token path): \"#{$seen}\" is a token with nothing under it.");
+    }
+    @if not map.has-key($node, $key) {
+      $lead: "this theme has";
+      @if $seen != "" { $lead: "\"#{$seen}\" has"; }
+      @return errors.unknown($fn, "token", $written, map.keys($node), $lead);
+    }
+    $node: map.get($node, $key);
+    @if $seen != "" { $seen: "#{$seen}."; }
+    $seen: "#{$seen}#{$key}";
+  }
+  @if meta.type-of($node) == "map" {
+    @if not map.has-key($node, "base") {
+      @error string.unquote("#{$fn}: \"#{$written}\" is a group with no value of its own; \"#{$seen}\" has #{errors.names(map.keys($node))}.");
+    }
+    @return map.get($node, "base");
+  }
+  @return $node;
+}
+
+// The value at a path of a static tree, or null.
+@function _look($tree, $path) {
+  $node: $tree;
+  $rest: $path;
+  @while $rest != null {
+    $i: string.index($rest, ".");
+    $key: $rest;
+    $rest: null;
+    @if $i {
+      $rest: string.slice($key, $i + 1);
+      $key: string.slice($key, 1, $i - 1);
+    }
+    @if meta.type-of($node) != "map" { @return null; }
+    @if not map.has-key($node, $key) { @return null; }
+    $node: map.get($node, $key);
+  }
+  @if meta.type-of($node) == "map" { @return map.get($node, "base"); }
+  @return $node;
+}
+
+// The token's own path: a parent's value may be asked for as "….base".
+@function _own($path) {
+  $end: string.length($path) - 4;
+  @if $end > 1 {
+    @if string.slice($path, $end) == ".base" { @return string.slice($path, 1, $end - 1); }
+  }
+  @return $path;
+}
+
+@function _no-value($written, $var, $where) {
+  @error string.unquote("value(): the build can't know the value of \"#{$written}\"#{$where}; use the variable, #{$var}.");
+}
+
+@function _hyphens($text) {
+  $out: $text;
+  $i: string.index($out, "_");
+  @while $i {
+    $out: string.slice($out, 1, $i - 1) + "-" + string.slice($out, $i + 1);
+    $i: string.index($out, "_");
+  }
+  @return $out;
+}
+
+// An unknown variable name: the words that may follow the longest start of it that some variable has.
+@function _no-variable($fn, $written, $key) {
+  $start: "";
+  $rest: $key;
+  @while $rest != null {
+    $i: string.index($rest, "-");
+    $word: $rest;
+    $next: null;
+    @if $i {
+      $word: string.slice($rest, 1, $i - 1);
+      $next: string.slice($rest, $i + 1);
+    }
+    $rest: null;
+    @if list.length(_words("#{$start}#{$word}-")) > 0 {
+      $start: "#{$start}#{$word}-";
+      $rest: $next;
+    }
+  }
+  $lead: "the theme's variables start with";
+  @if $start != "" { $lead: "after \"#{$start}\" the theme's variables go on with"; }
+  @return errors.unknown($fn, "token variable", $written, _words($start), $lead);
+}
+
+@function _words($start) {
+  $out: ();
+  @each $name, $path in $_names {
+    $begins: $start == "";
+    @if not $begins { $begins: string.index($name, $start) == 1; }
+    @if $begins {
+      $word: string.slice($name, string.length($start) + 1);
+      $i: string.index($word, "-");
+      @if $i { $word: string.slice($word, 1, $i - 1); }
+      @if not list.index($out, $word) { $out: list.append($out, $word, comma); }
+    }
+  }
+  @return $out;
+}

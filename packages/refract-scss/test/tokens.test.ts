@@ -39,6 +39,7 @@ async function built(theme: R, themes?: Fixture["themes"]): Promise<Built> {
 
 // every variable, and every map walked to its leaves, each printed in an ordinary property
 const PROBE = `@use "sass:color";
+@use "sass:map";
 @use "sass:meta";
 @use "api" as df;
 
@@ -54,7 +55,7 @@ const PROBE = `@use "sass:color";
 }
 $all: meta.module-variables("df");
 @each $name, $value in $all {
-  @if $name != "tokens" and $name != "tokens-static" and $name != "scopes-static" {
+  @if $name != "tokens" and $name != "tokens-static" and $name != "scopes-static" and not map.has-key(("breakpoints": 1, "queries": 1, "containers": 1, "modes": 1, "states": 1, "keyframes": 1, "typography": 1), $name) {
     x { k: "var|#{$name}"; v: $value; t: meta.type-of($value); }
   }
 }

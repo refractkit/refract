@@ -1,0 +1,149 @@
+// The theme's registry, to loop over (`@each $name, $width in $breakpoints`). Every query, selector, attribute and name is the one the CSS output prints.
+
+$breakpoints: ();
+
+$queries: (
+  "up": (),
+  "down": (),
+  "only": ()
+);
+
+$containers: ();
+
+$modes: (
+  "theme": (
+    "attribute": "data-df-theme",
+    "default": "light",
+    "values": ("light", "dark"),
+    "selectors": (
+      "light": "[data-df-theme=\"light\"]",
+      "dark": "[data-df-theme=\"dark\"]"
+    ),
+    "media": (
+      "dark": "(prefers-color-scheme: dark)"
+    ),
+    "unset": ":root:not(:where([data-df-theme]))"
+  ),
+  "tone": (
+    "attribute": "data-df-tone",
+    "default": "accent",
+    "values": ("accent", "neutral", "danger"),
+    "selectors": (
+      "accent": "[data-df-tone=\"accent\"]",
+      "neutral": "[data-df-tone=\"neutral\"]",
+      "danger": "[data-df-tone=\"danger\"]"
+    )
+  ),
+  "size": (
+    "attribute": "data-df-size",
+    "default": "md",
+    "values": ("sm", "md", "lg"),
+    "selectors": (
+      "sm": "[data-df-size=\"sm\"]",
+      "md": "[data-df-size=\"md\"]",
+      "lg": "[data-df-size=\"lg\"]"
+    )
+  )
+);
+
+$states: (
+  "first": (
+    "selector": ":first-child"
+  ),
+  "last": (
+    "selector": ":last-child"
+  ),
+  "only": (
+    "selector": ":only-child"
+  ),
+  "odd": (
+    "selector": ":nth-child(odd)"
+  ),
+  "even": (
+    "selector": ":nth-child(even)"
+  ),
+  "empty": (
+    "selector": ":empty"
+  ),
+  "link": (
+    "selector": ":any-link"
+  ),
+  "visited": (
+    "selector": ":visited"
+  ),
+  "target": (
+    "selector": ":target"
+  ),
+  "placeholder-shown": (
+    "selector": ":placeholder-shown"
+  ),
+  "required": (
+    "selector": ":required, [aria-required=\"true\"]"
+  ),
+  "optional": (
+    "selector": ":optional"
+  ),
+  "autofill": (
+    "selector": ":autofill"
+  ),
+  "hover": (
+    "selector": ":hover:not(:disabled, [disabled], [aria-disabled=\"true\"])",
+    "media": "(hover: hover)"
+  ),
+  "focus": (
+    "selector": ":focus"
+  ),
+  "focus-visible": (
+    "selector": ":focus-visible"
+  ),
+  "focus-within": (
+    "selector": ":focus-within"
+  ),
+  "active": (
+    "selector": ":active:not(:disabled, [disabled], [aria-disabled=\"true\"])"
+  ),
+  "current": (
+    "selector": "[aria-current]:not([aria-current=\"false\"])"
+  ),
+  "checked": (
+    "selector": ":checked, [aria-checked=\"true\"]"
+  ),
+  "indeterminate": (
+    "selector": ":indeterminate, [aria-checked=\"mixed\"]"
+  ),
+  "selected": (
+    "selector": "[aria-selected=\"true\"], option:checked"
+  ),
+  "expanded": (
+    "selector": "[aria-expanded=\"true\"]"
+  ),
+  "open": (
+    "selector": "[open], :popover-open"
+  ),
+  "pressed": (
+    "selector": "[aria-pressed=\"true\"]"
+  ),
+  "invalid": (
+    "selector": ":invalid, [aria-invalid]:not([aria-invalid=\"false\"])"
+  ),
+  "user-invalid": (
+    "selector": ":user-invalid"
+  ),
+  "read-only": (
+    "selector": "[readonly], [aria-readonly=\"true\"]"
+  ),
+  "disabled": (
+    "selector": ":disabled, [disabled], [aria-disabled=\"true\"]"
+  )
+);
+
+$keyframes: ();
+
+$typography: (
+  "control": (
+    "font-family": #{"var(--df-font)"},
+    "font-size": #{"var(--df-text-control)"},
+    "font-weight": #{"var(--df-font-weight-medium)"},
+    "line-height": #{"var(--df-leading-snug)"}
+  )
+);
