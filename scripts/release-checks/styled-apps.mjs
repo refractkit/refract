@@ -9,7 +9,7 @@
 // `--break workspace` leaves a `workspace:` range in the adapter's pack, `--break global` takes `<GlobalStyle />` out after `init`: each
 // must fail the cell. (A file missing from the package's `files` needs no switch: edit the package.json and run the cell.)
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { dirname, join, relative, sep } from "node:path";
 import { makePacks } from "../first-hour/packs.mjs";
@@ -251,6 +251,33 @@ function checkResolved(dir) {
     for (const name of refractImports(readFileSync(join(dir, "refract", f), "utf8"))) if (!declared.has(name)) throw new Error(`refract/${f} imports ${name}, which the app does not declare`);
 }
 
+/** Loads the installed adapter as ESM and as CommonJS, and type-checks a file that imports it each way with its own declarations checked too. */
+async function loads(at, bin, ts) {
+  const use = (how) => `${how}\nif (typeof a.default !== "object" && typeof a.default !== "function") throw new Error("no default export: " + Object.keys(a).join(", "));\n`;
+  writeFileSync(join(at, "load.mjs"), use(`import * as a from "${ADAPTER}";`));
+  writeFileSync(join(at, "load.cjs"), use(`const a = require("${ADAPTER}");`));
+  writeFileSync(join(at, "load-types.mts"), `import adapter from "${ADAPTER}";\nimport type { Adapter } from "@refractkit/core/adapter";\nexport const a: Adapter = adapter;\n`);
+  writeFileSync(join(at, "load-types.cts"), `import mod = require("${ADAPTER}");\nimport type { Adapter } from "@refractkit/core/adapter";\nexport const a: Adapter = mod.default;\n`);
+  for (const f of ["load.mjs", "load.cjs"]) await bin(`../${f}`, []);
+  await bin("typescript/bin/tsc", ["--noEmit", "--strict", "--skipLibCheck", "false", "--target", "es2022", "--module", "nodenext", "--types", "node", ...(ts >= 6 ? ["--ignoreConfig"] : []), "load-types.mts", "load-types.cts"]);
+  for (const f of ["load.mjs", "load.cjs", "load-types.mts", "load-types.cts"]) rmSync(join(at, f));
+}
+/** The packs are installed before `init`, so what it would fetch from npm is read from a dry run in an app that has nothing: the adapter, at a range its own version satisfies. */
+async function installLine(at, tgzFile, refract) {
+  const bare = mkdtempSync(join(dirname(at), "bare-"));
+  for (const f of ["package.json", "vite.config.ts", "tsconfig.json", "index.html"]) if (existsSync(join(at, f))) writeFileSync(join(bare, f), readFileSync(join(at, f), "utf8"));
+  const pkg = JSON.parse(readFileSync(join(bare, "package.json"), "utf8"));
+  for (const k of ["dependencies", "devDependencies"]) for (const n of Object.keys(pkg[k] ?? {})) if (n.startsWith("@refractkit/")) delete pkg[k][n];
+  writeFileSync(join(bare, "package.json"), json(pkg));
+  const said = await refract(["init", "--adapter", "styled-components", "--yes", "--dry-run", "--json"], bare);
+  const range = /@refractkit\/styled-components@\^(\d+)\.(\d+)\.(\d+)/.exec(said);
+  if (range === null) throw new Error(`init installs no ${ADAPTER} at a ^ range in an app that has nothing`);
+  const [major, minor, patch] = /-(\d+)\.(\d+)\.(\d+)\.tgz$/.exec(tgzFile).slice(1).map(Number);
+  const want = range.slice(1).map(Number);
+  if (want[0] !== major || want[1] !== minor || want[2] > patch) throw new Error(`init would install ${range[0]}, which version ${major}.${minor}.${patch} does not satisfy`);
+  return range[0];
+}
+
 // ---- the server HTML -------------------------------------------------------------------------------------------------------------------
 /** The style rules of a CSS text, each as "at-rules > selector {declarations}". */
 function cssRules(css) {
@@ -378,9 +405,10 @@ export async function styledApps(folder, { root, run, sh, refractBin, initEnv, b
   };
   const env = { NEXT_TELEMETRY_DISABLED: "1", FORCE_COLOR: "0", NO_COLOR: "1" };
   let tgz;
+  // pnpm packs a private package as any other, and npm would refuse to publish it: a finding, known until its first release
+  const findings = JSON.parse(readFileSync(join(root, "packages", "refract-styled-components", "package.json"), "utf8")).private === true ? ["styled-private"] : [];
   await timed("packs", () => {
     const releaseItems = [];
-    // the adapter is `"private": true` until its release; pnpm packs a private package as any other
     tgz = makePacks({ root, work: dir, packages: ["refract", "refract-styled-components", "vite", "next"], releaseItems });
   });
   await timed(`the pack of ${ADAPTER}`, () => `${checkAdapterPack(dir, tgz[ADAPTER], broken).files} files`);
@@ -411,6 +439,8 @@ export async function styledApps(folder, { root, run, sh, refractBin, initEnv, b
       put({ ...app.files, "package.json": json(app.pkg(packs)) });
       await sh("npm", ["install", "--no-audit", "--no-fund"], { cwd: at, env });
     });
+    await step("the adapter loads and its types hold", () => loads(at, bin, parseInt(VERSIONS.typescript[kind], 10)));
+    if (kind === "vite") await step("what init would install in a bare app", () => installLine(at, tgz[ADAPTER], (a, cwd) => sh(process.execPath, [refractBin(at), ...a], { cwd, env })));
     await step("init --adapter styled-components", async () => {
       const { changes } = initEnv(await sh(process.execPath, [refractBin(at), "init", "--adapter", "styled-components", "--yes", "--json"], { cwd: at, env }));
       if (!readFileSync(join(at, app.globalFile), "utf8").includes("<GlobalStyle />")) throw new Error(`${app.globalFile} renders no <GlobalStyle />`);
@@ -452,5 +482,5 @@ export async function styledApps(folder, { root, run, sh, refractBin, initEnv, b
     }
   }
   if (failed.length > 0) throw new Error(failed.join(" || "));
-  return notes;
+  return { notes, findings };
 }

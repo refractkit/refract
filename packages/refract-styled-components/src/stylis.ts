@@ -9,12 +9,13 @@ const ESCAPED = "\\26 ";
  * (the browsers of `of` are the base of the theme's CSS). styled-components has a plugin for it, which a server component can't be given.
  */
 const COUNTED = " of :where(:not(style))";
-const CHILD = /:(?:(first|last|only)-child(?![\w-])|(nth(?:-last)?-child)\(([^()]*)\))/y;
+const CHILD = /:(?:(first|last|only)-child(?![\w-])|(nth(?:-last)?-child)\(([^()]*)\))/iy;
 const childOf = ([all, end, nth, args]: readonly (string | undefined)[]): string => {
-  if (nth !== undefined) return / of /.test(args!) ? all! : `:${nth}(${args!}${COUNTED})`;
+  if (nth !== undefined) return /\sof\s/i.test(args!) ? all! : `:${nth.toLowerCase()}(${args!}${COUNTED})`;
   const first = `:nth-child(1${COUNTED})`;
   const last = `:nth-last-child(1${COUNTED})`;
-  return end === "first" ? first : end === "last" ? last : `${first}:where(${last})`;
+  const which = end!.toLowerCase();
+  return which === "first" ? first : which === "last" ? last : `${first}:where(${last})`;
 };
 
 /** A selector as stylis and a server component need it. No `-child` counts a `<style>`, and there is no `&` left: in a string or an escape it is the escape of the same character, and a bare one, which outside any rule is the root of the sheet at no specificity, is `:where(:scope)`. */

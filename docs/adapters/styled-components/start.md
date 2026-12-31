@@ -20,6 +20,7 @@ One thing is left in a new Vite or Next.js app. Its starter stylesheet styles `b
 Then give the theme a button. Replace `theme.ts` with this:
 
 ```ts theme
+import { ref } from "@refractkit/core";
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
@@ -30,8 +31,13 @@ export default {
     text: "#1f2937",
     surface: { base: "#ffffff", modes: { theme: { dark: "#111827" } } },
   },
-  typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
+  typography: { fontFamily: "system-ui, sans-serif", fontSize: { base: 16, scale: "major-third" } },
   layout: { spacing: { sm: 8, md: 16 }, columns: 12 },
+  globals: {
+    reset: true,
+    themeSurface: { color: ref("colors.text"), background: ref("colors.surface") },
+    elements: { body: { css: { fontFamily: ref("typography.fontFamily") } } },
+  },
   components: {
     button: {
       axes: {
@@ -53,7 +59,7 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-Each [axis](../../start/glossary.md#rule-glossary-axis) is a choice the component offers. Here `kind` is `solid` (the first value, so the default) or `soft`. [`element`](../../theme/components.md) is the tag a part renders; a part without one is a `div`. `apply` takes the theme's utility names, `css` takes plain declarations. The dark values follow the OS ([`bind`](../../reference/values.md#values-modes-bind)), and the icon moves while its button is [hovered](../../reference/values.md#values-states-as).
+[`globals`](../../theme/globals.md) puts the font and the colours on the page itself; without it only your components have them. The headings are sized from the [`scale`](../../reference/values.md#values-typography-fontSize-scale). Each [axis](../../start/glossary.md#rule-glossary-axis) is a choice the component offers. Here `kind` is `solid` (the first value, so the default) or `soft`. [`element`](../../theme/components.md) is the tag a part renders; a part without one is a `div`. `apply` takes the theme's utility names, `css` takes plain declarations. The dark values follow the OS ([`bind`](../../reference/values.md#values-modes-bind)), and the icon moves while its button is [hovered](../../reference/values.md#values-states-as).
 
 Run `npm run dev`. Saving `theme.ts` rebuilds the theme.
 
@@ -76,12 +82,7 @@ The build writes a `styled/` folder into `./refract/`. You import all of it from
 
 `init` renders `<GlobalStyle />` at your app's root. Without it the parts have no tokens.
 
-`GlobalStyle` holds the [utility classes](../../theme/utility-classes.md) your app's files use, and it is in every server response. A response with a style tag is larger than a page that links a stylesheet, which the browser caches. Measured on a large real theme, five components on the page and 49 utility classes in use:
-
-| Server response | raw | gzip |
-| --- | --- | --- |
-| with `GlobalStyle` | 219 kB | 15 kB |
-| without it (the styles come from `theme.css`) | 35 kB | 3 kB |
+`GlobalStyle` holds the [utility classes](../../theme/utility-classes.md) your app's files use, and it is in every server response. A page that links a stylesheet, which the browser caches, has a smaller response: on a large real theme with five components on the page, 3 kB (gzip) against 15 kB with `GlobalStyle`.
 
 Choose by what you have:
 
@@ -151,7 +152,7 @@ const Card = styled.article`
 export const Note = () => <Card>Saved.</Card>;
 ```
 
-The same breakpoints are also a prop of the layout components (`<Col md={{ span: 4 }}>`), a key of a responsive axis (`size={{ base: "sm", md: "lg" }}`) and a prefix of a utility class (`acme-md:p-md`).
+The same breakpoints are also a prop of the layout components (`<Col md={{ span: 4 }}>`), a key of a responsive axis (`size={{ base: "sm", md: "lg" }}`) and a prefix of a utility class (`acme-md:p-md`, when the theme [lists the family at that width](../../theme/utility-classes.md#switch-the-families-on)).
 
 A server component can use all of it: `vars`, the helpers and the parts.
 
@@ -192,9 +193,12 @@ Build the theme before the type check, in your `package.json`. The bundler plugi
 
 ```txt
 "scripts": {
-  "prebuild": "refract build"
+  "prebuild": "refract build",
+  "prepare": "refract build"
 }
 ```
+
+`prepare` runs after an install, so a fresh clone has the types. Add `/refract/` to `.gitignore`: the folder is built, not written.
 
 Without a plugin, run `refract build --watch` beside your dev server ([CLI](../../reference/cli.md)).
 
@@ -296,7 +300,7 @@ export const Page = () => (
 
 **After a theme edit, Next's dev server can order rules differently until you restart it.** Where a part and a structure class sit on one element (`<Button className="acme-stack-bar">`), the part wins on a fresh start. With Turbopack, after you save the theme the structure's rule can win, and reloading the page does not put it back: restart the dev server before you chase such a difference. Vite and `next dev --webpack` reload the page and keep the order. Production builds are not affected.
 
-**A `mode.*` block beats the plain declarations of a `styled(Button)` template, wherever it stands.** The template's plain declarations are written first, whatever order you write them in. Put both values in conditions, or neither:
+**A `mode.*` block beats the plain declarations of its template, wherever it stands.** The template's plain declarations are written first, whatever order you write them in. Put both values in conditions, or neither:
 
 ```tsx
 import { styled } from "styled-components";
@@ -307,6 +311,8 @@ const Save = styled(Button)`
   ${mode.theme.dark`color: #93c5fd;`}
 `;
 ```
+
+**In a server file, write `state.first`, not `&:first-child`.** styled-components puts a `<style>` before each component you define there, and `:first-child`, `:nth-child()` and `+` count it. The theme's states `first`, `last`, `only`, `odd` and `even` don't. With `theme.css` loaded too, `odd` and `even` on a theme part still count it.
 
 **A pseudo-element goes inside the helper.** A condition can't follow `::before`:
 
@@ -340,7 +346,7 @@ const Main = styled(Col)``;
 export const Content = () => <Main forwardedAs="main" span={{ base: 12, md: 8 }}>text</Main>;
 ```
 
-**An app with cascade layers of its own has to say where they stand against the theme's,** `refract`. Declare the order in an inline `<style>` that is first in `<head>`:
+**An app with cascade layers of its own has to say where they stand against the theme's,** `refract`. The later name wins: `@layer refract, app;` lets your layer beat the theme, and `@layer app, refract;`, which `init` suggests for a template's leftover rules, lets the theme beat them. Declare the order in an inline `<style>` that is first in `<head>`:
 
 ```txt
 <style>@layer refract, app;</style>
@@ -367,7 +373,7 @@ error TS2769: No overload matches this call.
 ### A breakpoint the theme doesn't have
 
 ```txt
-media.up(): unknown breakpoint "xl": this theme has "md".
+media.up(): unknown breakpoint "xl": this theme has "md"
 ```
 
 The helpers throw this in development, and the type check rejects the name before that.

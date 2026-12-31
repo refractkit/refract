@@ -302,7 +302,7 @@ media.between(): "lg" (1024px) is not below "sm" (640px); write the lower breakp
 
 `mode.<mode>.<value>` applies its block where the value is in force: the nearest element that sets the mode wins (itself, an ancestor, or a part that fixes it), exact for three setting elements inside one another, and the bound media query counts where nothing sets the mode. An on/off mode has `true` and `false` (`mode.highContrast.true`). Your selector keeps its weight.
 
-`state.<state>` is the theme's own selector at a real pseudo-class's weight: hover only where the device can hover, and not on a disabled element. Of two states written one after the other, the later wins. `first`, `last`, `only`, `odd` and `even` don't count a `<style>` element, as styled-components writes one before a component you define in a server file.
+`state.<state>` is the theme's own selector at a real pseudo-class's weight: hover only where the device can hover, and not on a disabled element. Of two states written one after the other, the later wins. `first`, `last`, `only`, `odd` and `even` don't count a `<style>` element, as styled-components writes one before a component you define in a server file (the plain selectors of `theme.css` do, if you load it too).
 
 ```tsx
 import { styled } from "styled-components";

@@ -24,10 +24,11 @@ describe("a selector that counts children", () => {
     expect(safeSelector(":first-child")).toBe(`:nth-child(1 ${COUNTED})`);
     expect(safeSelector(".a:where(:last-child, :hover)")).toBe(`.a:where(:nth-last-child(1 ${COUNTED}), :hover)`);
     expect(safeSelector(":only-child")).toBe(`:nth-child(1 ${COUNTED}):where(:nth-last-child(1 ${COUNTED}))`);
+    expect(safeSelector(":First-Child")).toBe(`:nth-child(1 ${COUNTED})`);
     expect(safeSelector(":nth-child(odd) > :nth-last-child(2n + 1)")).toBe(`:nth-child(odd ${COUNTED}) > :nth-last-child(2n + 1 ${COUNTED})`);
   });
   it("leaves a string, an escape, a class and a selector that names its siblings", () => {
-    for (const s of ['[title=":first-child"]', ".a\\:first-child", ".first-child", ":first-child-x", ":nth-child(2 of .a)", ":first-of-type"]) expect(safeSelector(s)).toBe(s);
+    for (const s of ['[title=":first-child"]', ".a\\:first-child", ".first-child", ":first-child-x", ":nth-child(2 of .a)", ":nth-child(2n+1 OF .a)", ":nth-child(2\tof .a)", ":first-of-type"]) expect(safeSelector(s)).toBe(s);
     expect(safeSelector(safeSelector(":only-child"))).toBe(safeSelector(":only-child"));
   });
   it("is in every module, and stylis keeps it", async () => {

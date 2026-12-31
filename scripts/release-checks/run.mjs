@@ -59,6 +59,7 @@ const fwd = (p) => p.replace(/\\/g, "/");
  *  - bun-file-copy:           Bun older than 1.5 copies a file: folder, so the app sees a rebuild only after the next `bun install`
  *  - deploy-files:            pnpm deploy drops the gitignored refract/ unless the app's `files` lists it
  *  - deploy-after-build-only: a build inside the deployed folder cannot reach the theme by its workspace path (nor a .ts in node_modules)
+ *  - styled-private:          the styled-components adapter can't be published yet; take the line out with its "private": true, at its first release
  *  - workspace-stub:          a workspace package with the stub installed resolves the stub, not the app's link
  */
 /** Whether the Bun of this machine links `link:` folders (1.5 or newer); the bun cell sets it. */
@@ -67,6 +68,7 @@ const EXPECTED = {
   bun: ["bun-file-copy"],
   "pnpm-deploy-legacy": ["deploy-files", "deploy-after-build-only"],
   "pnpm-peer-manifest": ["workspace-stub"],
+  "styled-apps": ["styled-private"],
 };
 class Skip extends Error {}
 class NotApplicable extends Skip {}
@@ -662,8 +664,8 @@ CELLS["pnpm-peer-manifest"] = async (dir) => {
 /** The styled-components output from packed packages, in a fresh Vite app and a fresh Next app (styled-apps.mjs). */
 CELLS["styled-apps"] = async (dir) => {
   const v = await need("npm");
-  const notes = await styledApps(dir, { root, run, sh, refractBin, initEnv, broken });
-  return { pm: `npm ${v}`, note: notes.join("; ") };
+  const { notes, findings } = await styledApps(dir, { root, run, sh, refractBin, initEnv, broken });
+  return { pm: `npm ${v}`, note: notes.join("; "), findings };
 };
 
 // ---- main -----------------------------------------------------------------------------------------------------------------------------
