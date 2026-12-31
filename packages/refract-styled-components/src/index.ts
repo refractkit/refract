@@ -1,4 +1,4 @@
-// The styled-components adapter (0.2, ADR 0010 decision 3): the `styled` module, printed against the output interface and the shared printing code. So far `GlobalStyle`, a component for each part, and the layer constant.
+// The styled-components adapter (0.2, ADR 0010 decision 3): the `styled` module, printed against the output interface and the shared printing code. So far `GlobalStyle`, a component for each part, its fragments, the token trees and the layer constant.
 import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import { bool, obj, opt } from "@refractkit/core/options";
 import { bannerComment, classMapOf, derivationsModule, tokenBlock } from "@refractkit/css-print";
@@ -15,6 +15,7 @@ export const styledComponentsAdapter = defineAdapter({
     "styled-components.fonts-base-doubled": { level: "warning" },
     "styled-components.library-element": { level: "warning" },
     "styled-components.no-form": { level: "warning" },
+    "styled-components.unknown-value": { level: "note" },
   },
   capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers", family: "css", strategies: ["composed"], rules: true, utilities: true, instanceParts: true, pseudoElements: true },
   // what the printed modules import, and will: the floor is the first 6.x that keeps a bare `&` inside `@media` and `@container` as the component's own class

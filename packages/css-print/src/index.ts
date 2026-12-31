@@ -21,3 +21,4 @@ export * from "./specificity.js";
 export * from "./strategy.js";
 export * from "./structured.js";
 export * from "./tokens.js";
+export * from "./value-trees.js";

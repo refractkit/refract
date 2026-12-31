@@ -1,10 +1,12 @@
-// The frame of the `styled` module: `_layers` (the layer-order statement, theme.css's text), `index` (server safe, no directive) and `components` (`"use client"`), as JavaScript with declarations, or
+// The frame of the `styled` module: `_layers` (the layer-order statement, theme.css's text), `index` (server safe, no directive), `tokens`, `default-theme`, `styles` and `components` (`"use client"`), as JavaScript with declarations, or
 // with `js: false` as the TypeScript sources.
 import type { Core, PrintContext, ThemeModel } from "@refractkit/core/adapter";
 import { fontsFile, layerStatement } from "@refractkit/css-print";
 import { componentsModule, partNames } from "./components.js";
 import { fragmentsModule } from "./fragments.js";
 import { printed } from "./global.js";
+import { reportNames } from "./names.js";
+import { treesModule } from "./trees.js";
 
 export interface Printed {
   path: string;
@@ -13,7 +15,13 @@ export interface Printed {
 
 const LAYERS_NOTE = "// The layer-order statement every component block and GlobalStyle starts with, the same text as theme.css's. No directive and no import.\n";
 const INDEX_NOTE = "// The server-safe entry: no directive. The components come from the client module.\n";
-const INDEX = 'export { LAYERS } from "./_layers.js";\nexport * from "./components.js";\nexport * from "./styles.js";\n';
+/** The index: the modules of `styled/`, and from the package's own modules `scope`, the portal helpers and each component's class helper (`theme` is not the main entry's). */
+function indexOf(core: Core, ctx: PrintContext, parts: readonly string[]): string {
+  // from this instance's `styled/` to the package's own folder
+  const up = "../".repeat(1 + (ctx.subpath ?? "").split("/").filter((s) => s !== "").length);
+  const helpers = [...new Set(parts.map((p) => p.slice(0, p.indexOf("."))))].map((c) => `export { default as ${core.camel(c)}Class } from "${up}components/${core.kebab(c)}.js";\n`);
+  return ['export { LAYERS } from "./_layers.js";\n', 'export * from "./components.js";\n', 'export * from "./styles.js";\n', 'export * from "./tokens.js";\n', `export { portalHost, portalProps, scope } from "${up}index.js";\n`, ...helpers].join("");
+}
 const LAYERS_DOC = "/** The layer-order statement every component block and GlobalStyle starts with. */\n";
 
 export function frame(model: ThemeModel, core: Core, ctx: PrintContext): Printed[] {
@@ -26,23 +34,31 @@ export function frame(model: ThemeModel, core: Core, ctx: PrintContext): Printed
   const ext = ts ? "ts" : "js";
   const { pieces, global } = printed(model, core, ctx, deepest);
   const components = componentsModule(model, core, ctx, deepest, ts, pieces, global);
-  const fragments = fragmentsModule(model, core, ctx, deepest, ts, pieces, partNames(model, core, ctx));
+  const parts = partNames(model, core, ctx);
+  const fragments = fragmentsModule(model, core, ctx, deepest, ts, pieces, parts);
+  const trees = treesModule(model, core, ctx, ts);
+  reportNames(core, ctx, parts, parts.filter((p) => model.context.instances?.[p] === undefined));
+  const index = indexOf(core, ctx, parts);
   // the font faces are a file of their own, as fonts.css is: inside a runtime style block they would be loaded again on every injection
   const fonts = fontsFile(model, min);
   const faces = fonts === undefined ? [] : [file("fonts.css", fonts)];
   const modules = [
     file(`_layers.${ext}`, `${note(LAYERS_NOTE)}${note(ts ? LAYERS_DOC : "")}export const LAYERS${ts ? ": string" : ""} = \`${statement}\`;\n`),
-    file(`index.${ext}`, `${note(INDEX_NOTE)}${INDEX}`),
+    file(`index.${ext}`, `${note(INDEX_NOTE)}${index}`),
     file(`components.${ext}`, components.module),
     file(`styles.${ext}`, fragments.module),
+    file(`tokens.${ext}`, trees.module),
+    file(`default-theme.${ext}`, trees.augment.module),
     ...faces,
   ];
   if (ts) return modules;
   return [
     ...modules,
     file("_layers.d.ts", `${note(LAYERS_DOC)}export declare const LAYERS: string;\n`),
-    file("index.d.ts", INDEX),
+    file("index.d.ts", index),
     file("components.d.ts", components.dts),
     file("styles.d.ts", fragments.dts),
+    file("tokens.d.ts", trees.dts),
+    file("default-theme.d.ts", trees.augment.dts),
   ];
 }

@@ -42,5 +42,34 @@ const Title = styled.h2`${mixins.typography("heading")}`;
 An axis you give is fixed to that value; one you leave out follows the element's attribute, as on the class. The rules
 stay in the theme's layers, so your own declarations win; `buttonStyles.root(null, { unlayered: true })` takes them out.
 
+The theme's tokens come from the same import, usable in a server component too, with `scope`, `portalProps`,
+`portalHost` and the class helpers (`buttonClass`):
+
+```jsx
+import { styled } from "styled-components";
+import { vars } from "refract/styled";
+
+const Card = styled.article`
+  padding: ${vars.layout.spacing.md};
+  background: ${vars.colors.surface.raised};
+`;
+```
+
+Use `vars`: each leaf is the token's `var(--…)`, so it follows modes, scopes and `retheme`. `theme` is the same tree with
+the literal values at the default modes (colours in hex or `rgb()`), for code that needs the value itself: it follows
+no mode, and `theme.scopes.<name>` holds what a brand or island changes. A token that is also a group has its own value
+under `base`.
+
+If your code reads `props.theme`, give `ThemeProvider` the ready `providerTheme` (`theme` with `vars` beside it) and
+import its type once. Code that imports `vars` needs no provider.
+
+```jsx
+import { ThemeProvider } from "styled-components";
+import { providerTheme } from "refract/styled";
+import "refract/styled/default-theme"; // types `props.theme`
+
+<ThemeProvider theme={providerTheme}>…</ThemeProvider>;
+```
+
 The printed modules need styled-components 6.4.0 or later (an older one is an error when they load) and React 18 or
 later. Option: `js` (default `true`); with `js: false` the modules are TypeScript sources.
