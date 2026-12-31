@@ -5,7 +5,7 @@ import { build } from "@refractkit/core/build";
 import { contrast, ref } from "@refractkit/core";
 import type { Core, ModeInfo } from "@refractkit/core/adapter";
 import { css } from "../src/index.ts";
-import { toggleExpression, tokenBlock } from "../src/tokens.ts";
+import { toggleExpression, tokenBlock } from "@refractkit/css-print";
 import { defineAdapter } from "@refractkit/core/adapter";
 import type { ThemeModel } from "@refractkit/core/adapter";
 import { mkdtempSync, writeFileSync } from "node:fs";

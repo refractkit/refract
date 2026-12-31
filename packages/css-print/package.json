@@ -1,0 +1,29 @@
+{
+  "name": "@refractkit/css-print",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The CSS printing code shared by the CSS-family adapters. Never published: each adapter's build bundles it.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "rimraf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "clean": "rimraf dist"
+  },
+  "peerDependencies": {
+    "@refractkit/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@refractkit/core": "workspace:^",
+    "@types/node": "^24",
+    "rimraf": "^5.0.5",
+    "typescript": "^5.4.2"
+  }
+}

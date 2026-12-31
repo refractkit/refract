@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
 import type { Condition, Rule } from "@refractkit/core/adapter";
-import { containerDeclaration, containerRules, printPartRule } from "../src/selectors.ts";
+import { containerDeclaration, containerRules, printPartRule } from "@refractkit/css-print";
 
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

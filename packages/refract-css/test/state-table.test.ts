@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
 import type { Condition, Rule } from "@refractkit/core/adapter";
 import { CORE_STATE_MEMBERS } from "@refractkit/core/adapter";
-import { printGlobalRule, printPartRule } from "../src/selectors.ts";
+import { printGlobalRule, printPartRule } from "@refractkit/css-print";
 
 
 /** The ADR's table, row for row (notes/adr-0.2/0004-components.md, decision 7): state to its members. A row naming several states with "the pseudo-class" lists each one's pseudo-class here. */

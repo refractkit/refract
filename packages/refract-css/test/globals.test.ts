@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
 import type { Rule } from "@refractkit/core/adapter";
-import { printGlobalRule, printPartRule, type PrintedSelector } from "../src/selectors.ts";
+import { printGlobalRule, printPartRule, type PrintedSelector } from "@refractkit/css-print";
 
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

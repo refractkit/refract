@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
 import { canonCss, golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
-import { layerStatement } from "../src/layers.ts";
-import { specificityOf } from "../src/specificity.ts";
+import { layerStatement } from "@refractkit/css-print";
+import { specificityOf } from "@refractkit/css-print";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const worked = async (): Promise<R> => (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
