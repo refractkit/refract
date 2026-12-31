@@ -437,7 +437,7 @@ function dataOf(model: ThemeModel, core: Core, ctx: PrintContext, block: Block, 
   const scopes: Json = {};
   for (const s of model.scopes ?? []) {
     if (s.model === undefined || s.changed.length === 0) continue;
-    scopes[s.name] = { attribute: core.modeAttributeName("brand", { prefix }), value: s.name, depth: s.depth };
+    scopes[s.name] = { attribute: core.modeAttributeName("brand", { prefix }), value: core.kebab(s.name), depth: s.depth };
   }
   const folds = foldCells(model, core, ctx, d.resolved, generated);
   const bases = baseTexts(model, core, ctx);

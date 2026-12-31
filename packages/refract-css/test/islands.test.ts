@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
 import { canonCss, golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
+import { loadModule } from "./load-module.js";
 import { layerStatement } from "@refractkit/css-print";
 import { specificityOf } from "@refractkit/css-print";
 
@@ -38,6 +39,16 @@ describe("scopes/blue.css against the golden's (the worked example's island)", (
     expect(want.filter(M1_T5)).toHaveLength(2); // `color` and `background-color` of the themeSurface rule: printed since step 165
     expect(got).toEqual(want);
     expect(got.length).toBeGreaterThan(20);
+  });
+  it("a name with capitals is one value everywhere: the selector, the manifest and the derivations module", async () => {
+    const theme = await worked();
+    const r = await buildWith(theme, [{ name: "diffract", theme }, { name: "promoBanner", theme: await blue(), route: "island" }]);
+    const f = files(r);
+    expect(f["scopes/promo-banner.css"]).toContain('[data-df-brand="promo-banner"] {');
+    expect(Object.values(f).join("\n")).not.toContain('brand="promoBanner"');
+    expect(JSON.parse(r.files["manifest.json"] as string).scopes.promoBanner.attributes).toEqual({ "data-df-brand": "promo-banner" });
+    const scopes = ((await loadModule(f)) as R)["data"].scopes;
+    expect(scopes.promoBanner.value).toBe("promo-banner");
   });
   it("the layer statement is the golden's, in the island file and in theme.css alike", async () => {
     const f = files(await built());

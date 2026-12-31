@@ -712,7 +712,7 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   const entryOf = new Map(core.values(model).map((e) => [e.path, e] as const));
   const notYet: Block["notYet"] = [];
   const attr = core.modeAttributeName("brand", { prefix });
-  const own = assertTokenSelector(`[${attr}="${scope.name}"]`);
+  const own = assertTokenSelector(`[${attr}="${core.kebab(scope.name)}"]`);
   const decl = (path: string, mode?: { name: string; value: Mode }): { text: string; value: string } | undefined => {
     const e = entryOf.get(path);
     const t = tokenOf.get(path);
