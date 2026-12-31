@@ -14,8 +14,14 @@ export interface Sheet {
   rules: Rule[];
 }
 
-const space = (s: string): string => s.replace(/\s+/g, " ").trim();
-const slash = (s: string): string => s.replace(/ ?\/ ?/g, "/");
+/** A change to what stands outside strings: a string is compared as written. */
+const outside = (s: string, change: (text: string) => string): string =>
+  s
+    .split(/("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')/)
+    .map((x, i) => (i % 2 === 1 ? x : change(x)))
+    .join("");
+const space = (s: string): string => outside(s, (x) => x.replace(/\s+/g, " ")).trim();
+const slash = (s: string): string => outside(s, (x) => x.replace(/ ?\/ ?/g, "/"));
 
 /**
  * The sheet's rules. What Sass may write differently from the CSS adapter is made the same, and nothing else: white space, the quotes of attribute selectors, nested media queries (one `and` list),

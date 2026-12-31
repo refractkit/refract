@@ -17,9 +17,15 @@ function items(selector: string): string[] {
 }
 /** Without the white space and quotes each writer chooses for itself. A space before `:` stays: `& :where(…)` is another selector than `&:where(…)`. */
 export const plain = (s: string): string => s.replace(/"([\w-]+)"/g, "$1").replace(/\s*([,>+~])\s*/g, "$1").replace(/([:(])\s+/g, "$1").replace(/\s+\)/g, ")").replace(/\s+/g, " ").trim();
+/** A declaration as written, but for what stylis writes its own way outside strings: no space after a comma or before `!important`. */
+export const declared = (s: string): string =>
+  s
+    .split(/("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')/)
+    .map((x, i) => (i % 2 === 1 ? x : x.replace(/,\s+/g, ",").replace(/\s+!important/g, "!important")))
+    .join("");
 /** One line per selector item, in order: the layer, the at-rules, the selector, the declarations. */
 export const linesOf = (sheet: Sheet): { item: string; line: (selector: string) => string }[] =>
-  sheet.rules.flatMap((r) => items(r.selector).map((item) => ({ item, line: (s: string) => plain(`${r.layer} | ${r.wrappers.join(" ")} | ${s} | ${r.declarations.map((d) => d.join(":")).join(";")}`) })));
+  sheet.rules.flatMap((r) => items(r.selector).map((item) => ({ item, line: (s: string) => `${plain(`${r.layer} | ${r.wrappers.join(" ")} | ${s} |`)} ${r.declarations.map((d) => declared(d.join(":"))).join(";")}` })));
 
 /** A theme.css part selector as the component writes it on `&`: the relation to another element goes behind the part. */
 export function onPart(item: string, anchor: string): string | undefined {

@@ -22,3 +22,23 @@ export function safeSelector(selector: string): string {
   }
   return out;
 }
+
+/**
+ * Does a declaration hold `//` outside a string and brackets? CSS keeps it (in a custom property: `--src: https://x.example`), stylis reads a comment to the end of the line, or of the whole minified sheet,
+ * and no spelling of the two characters survives it.
+ */
+export function cutByStylis(text: string): boolean {
+  let quote = "";
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (c === "\\") i++;
+    else if (quote !== "") quote = c === quote ? "" : quote;
+    else if (c === '"' || c === "'") quote = c;
+    else if (c === "(" || c === "[") depth++;
+    else if (c === ")" || c === "]") depth--;
+    else if (c === "/" && text[i + 1] === "*") i = Math.max(text.indexOf("*/", i + 2), i) + 1;
+    else if (c === "/" && text[i + 1] === "/" && depth === 0) return true;
+  }
+  return false;
+}

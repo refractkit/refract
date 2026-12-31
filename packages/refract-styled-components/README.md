@@ -2,7 +2,8 @@
 
 The styled-components output adapter for [`@refractkit/core`](https://refractkit.com). Not released yet: it prints a
 styled component for each part of the theme's components, and `GlobalStyle` with everything else of the theme (tokens,
-modes, keyframes, reset, globals, structures, utilities), so a page needs no CSS file.
+modes, keyframes, reset, globals, structures, utilities), so a page needs no CSS file but the
+theme's own font faces, if it has any (below).
 
 In `refract.config.ts`:
 

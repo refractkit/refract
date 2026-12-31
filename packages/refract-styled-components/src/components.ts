@@ -97,21 +97,22 @@ const partJs = `const part = (name, tag, helperOf, css) => {
 `;
 // `GlobalStyle` is a call for the same reason a part is, and its CSS is one string: nothing in it is read when the module loads, so an unused one is dropped.
 const GLOBAL_NOTE = `// The theme's global styles: the tokens and their modes, keyframes, reset, globals, structures, utilities and instance parts. Render it once, at the root.\n`;
+const FACES = " The font faces are not in it: import `styled/fonts.css` too.";
 const globalJs = `const globalStyle = (css) => {
   const Global = (ns.createGlobalStyle ?? ns.default.createGlobalStyle)([css]);
   Global.displayName = "GlobalStyle";
   return Global;
 };
 `;
-const globalTs = `type Global = (css: string[]) => ComponentType<Record<never, never>>;
-const globalStyle = (css: string): ComponentType<Record<never, never>> => {
+const globalTs = `type Global = (css: string[]) => (() => ReactElement | null) & { displayName?: string };
+const globalStyle = (css: string): (() => ReactElement | null) => {
   const make = (ns as unknown as { createGlobalStyle?: Global }).createGlobalStyle ?? (ns.default as unknown as { createGlobalStyle: Global }).createGlobalStyle;
   const Global = make([css]);
   Global.displayName = "GlobalStyle";
   return Global;
 };
 `;
-const GLOBAL_DOC = "/** The theme's global styles, a component with no props: render it once, at the root. */\n";
+const globalDoc = (faces: boolean): string => `/** The theme's global styles, a component with no props: render it once, at the root.${faces ? FACES : ""} */\n`;
 const TYPES = `/** The props of a part's element, with the part's own axes. */
 export type PartComponent<Tag extends string, Axes extends object> = IStyledComponent<"web", Omit<Tag extends ElementType ? ComponentPropsWithRef<Tag> : ComponentPropsWithRef<"div">, keyof Axes> & Axes>;
 `;
@@ -142,7 +143,7 @@ export function componentsModule(model: ThemeModel, core: Core, ctx: PrintContex
   const of = (p: Part): string => `${helper(p.component)}.${core.camel(p.part)}`;
   const head = `${note("// The global styles and the components, one for each part. A module of its own, because it alone carries the directive.\n")}`;
   const types = 'import type { ComponentPropsWithRef, ElementType } from "react";\nimport type { IStyledComponent } from "styled-components";\n';
-  const globalTypes = 'import type { ComponentType } from "react";\n';
+  const globalTypes = 'import type { ReactElement } from "react";\n';
   const props = (p: Part): string => `Omit<NonNullable<Parameters<typeof ${of(p)}>[0]>, "className">`;
   const propsType = (p: Part): string => `export type ${p.name}Props = ${props(p)};\n`;
   const some = parts.length > 0;
@@ -154,14 +155,14 @@ export function componentsModule(model: ThemeModel, core: Core, ctx: PrintContex
     some ? 'import { LAYERS } from "./_layers.js";\n' : "",
     `\n${versionCheck(ts, note)}`,
     // before the components: styled-components orders its style rules by definition, and a part wins a tie with a structure or a container's anchor by coming later
-    `\n${note(GLOBAL_NOTE)}${ts ? globalTs : globalJs}\nexport const GlobalStyle = /*#__PURE__*/ globalStyle(\`${literal(global)}\`);\n`,
+    `\n${note(model.context.fontFaces.length > 0 ? GLOBAL_NOTE.replace(/\n$/, `${FACES}\n`) : GLOBAL_NOTE)}${ts ? globalTs : globalJs}\nexport const GlobalStyle = /*#__PURE__*/ globalStyle(\`${literal(global)}\`);\n`,
     some ? `\nconst styled = ${ts ? "(ns.default.default ?? ns.default) as Styled" : "ns.default.default ?? ns.default"};\n${ts ? TYPES + partTs.replace("const part =", () => `${note(PART_NOTE)}const part =`) : note(PART_NOTE) + partJs}` : "",
     ...parts.map((p) => `\n${ts ? propsType(p) : ""}export const ${p.name} = /*#__PURE__*/ part("${p.name}", "${p.tag}", () => ${of(p)}, \`${literal(p.css)}\`);\n`),
   ].join("");
   const dts = [
     globalTypes,
     some ? `${types}${helpers}` : "",
-    `\n${note(GLOBAL_DOC)}export declare const GlobalStyle: ComponentType<Record<never, never>>;\n`,
+    `\n${note(globalDoc(model.context.fontFaces.length > 0))}export declare const GlobalStyle: () => ReactElement | null;\n`,
     some ? `\n${note("/** The props of a part's element, with the part's own axes. */\n")}${TYPES.slice(TYPES.indexOf("\n") + 1)}` : "",
     ...parts.map((p) => `\n${propsType(p)}export declare const ${p.name}: PartComponent<"${p.tag}", ${p.name}Props>;\n`),
   ].join("");

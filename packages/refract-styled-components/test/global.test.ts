@@ -15,7 +15,7 @@ import { errors, run } from "./built.js";
 import type { R } from "./built.js";
 import { appOf, PACKAGE, render } from "./render.js";
 import { safeSelector } from "../src/stylis.js";
-import { linesOf, MORE, onPart, plain } from "./sheets.js";
+import { declared, linesOf, MORE, onPart, plain } from "./sheets.js";
 import { typecheck } from "./tsc.js";
 
 const ON = [{ use: css }, { use: "styled-components" }];
@@ -46,6 +46,7 @@ const AWKWARD: R = {
       "a &": { css: { order: 3 } },
       ".a\\& b": { css: { order: 4 } },
       'a[title="&  // }"]': { css: { order: 5 } },
+      q: { css: { content: '"x"', width: "calc(1px + 2px)" }, pseudo: { before: { css: { content: '"c,   d"' } } } },
       "p > a, li + li": { css: { content: '"\\201C \\\\ /* c */ //x"', backgroundImage: "url(//cdn.example/x.png?a=1;b=2)", width: "calc(100% - (2px * 3)) !important", color: "revert-layer" } },
     },
   },
@@ -75,9 +76,6 @@ const build = async (c: Case, adapters: R[] = ON): Promise<R> => {
   expect(errors(r), c.name).toEqual([]);
   return r;
 };
-
-/** A line of a sheet, without what stylis writes its own way: no space after a comma of a value or before `!important`. */
-const same = (line: string): string => line.replace(/,\s+/g, ",").replace(/\s+!important/g, "!important");
 
 const componentsOf = (r: R): string[] => [...(r.outputs.styled["styled/components.js"] as string).matchAll(/^export const (\w+) = \/\*#__PURE__\*\/ part\(/gm)].map((m) => m[1]!);
 const all = (names: readonly string[]): string => names.map((n) => `h(styled.${n}, { key: "${n}" })`).join(", ");
@@ -115,8 +113,8 @@ function compare(r: R, got: Sheet, html: string): void {
     });
     expect(mine.filter((x) => x.item.startsWith(`.${hash}`)).map((x) => x.line(`&${x.item.slice(hash.length + 1)}`)), anchor).toEqual(expected);
   }
-  const global = mine.filter((x) => !ofPart(x.item)).map((x) => ({ layer: x.layer, line: same(x.line(x.item)) }));
-  expect(sorted(global)).toEqual(sorted(theirs.flatMap((x, i) => (claimed.has(i) ? [] : [{ layer: x.layer, line: same(x.line(x.item)) }]))));
+  const global = mine.filter((x) => !ofPart(x.item)).map((x) => ({ layer: x.layer, line: x.line(x.item) }));
+  expect(sorted(global)).toEqual(sorted(theirs.flatMap((x, i) => (claimed.has(i) ? [] : [{ layer: x.layer, line: x.line(x.item) }]))));
   // inside a layer the global rules stand before the components', as in theme.css: a part wins a tie with a structure or a container's anchor
   for (const list of [mine.map((x) => ({ ...x, part: ofPart(x.item) })), theirs.map((x, i) => ({ ...x, part: claimed.has(i) }))])
     for (const layer of new Set(list.map((x) => x.layer))) {
@@ -180,6 +178,27 @@ it("keeps the theme's own `&` as written in meaning, in strings and alone", asyn
   }
 });
 
+it("leaves out a declaration styled-components would cut at its `//`, says so, and keeps everything else", async () => {
+  const slashes: R = {
+    format: 2,
+    colors: { ink: "#111111" },
+    components: { button: { parts: { root: { css: { display: "block" } } } }, card: { css: { gridArea: "1//2", order: 4 } }, rail: { parts: { root: { css: { display: "block" } }, item: { instance: "button", vars: { src: "https://example.com/b" }, css: { order: 2 } } } } },
+  };
+  for (const minify of [false, true]) {
+    const r = await build({ name: "slashes", theme: slashes }, [{ use: "styled-components", minify }]);
+    expect(r.messages.filter((m: R) => m.code === "styled-components.no-form").map((m: R) => m.path).sort()).toEqual(["components.card", "components.rail.parts.item"]);
+    const app = appOf(r, [{ use: "styled-components", minify }]);
+    try {
+      const { css: got, text } = render(app, everything(r));
+      expect(text).not.toMatch(/https|grid-area/);
+      expect(text).toContain("--df-color-ink");
+      for (const order of ["2", "4"]) expect(got.rules.some((x) => x.declarations.some((d) => d.join(":").replace(/\s/g, "") === `order:${order}`)), order).toBe(true);
+    } finally {
+      app.remove();
+    }
+  }
+});
+
 it("minified gives the rules of the plain one", async () => {
   for (const c of ["every condition", "awkward", "the worked example with a brand island"].map(named)) {
     const sheet = async (minify: boolean): Promise<string[]> => {
@@ -190,7 +209,7 @@ it("minified gives the rules of the plain one", async () => {
         // a hash class differs with the block's text, so only its place is compared
         const hashes = [...render(app, everything(r)).html.matchAll(/class="[\w-]+ (\w+)"/g)].map((m) => m[1]!);
         const unhashed = (l: string): string => hashes.reduce((t, h) => t.split(`.${h}`).join("&"), l);
-        return byLayer(got.rules).map((x) => same(plain(unhashed(`${x.layer}|${x.wrappers.join(" ")}|${x.selector}|${x.declarations.map((d) => d.join(":")).join(";")}`))));
+        return byLayer(got.rules).map((x) => declared(plain(unhashed(`${x.layer}|${x.wrappers.join(" ")}|${x.selector}|${x.declarations.map((d) => d.join(":")).join(";")}`))));
       } finally {
         app.remove();
       }
