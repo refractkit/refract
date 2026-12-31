@@ -306,7 +306,7 @@ export function sizeReport(outputs: Readonly<Record<string, Readonly<Record<stri
     if (s === undefined) continue;
     instances[name] = s.size;
     rank[name] = s.rank;
-    css.push({ instance: name, rules: s.size.total.rules, raw: s.size.total.raw, ...(s.gzip !== undefined && { gzip: s.gzip }), ...(s.brotli !== undefined && { brotli: s.brotli }), ...(s.size.utilities && { utilities: { ...s.size.utilities, gzip: counted(counters.gzip, s.utilityText)! } }) });
+    if (s.size.total.raw > 0) css.push({ instance: name, rules: s.size.total.rules, raw: s.size.total.raw, ...(s.gzip !== undefined && { gzip: s.gzip }), ...(s.brotli !== undefined && { brotli: s.brotli }), ...(s.size.utilities && { utilities: { ...s.size.utilities, gzip: counted(counters.gzip, s.utilityText)! } }) });
   }
   if (css.length === 0) return undefined;
   const count = (c: Context) => (m: string): number => {

@@ -45,6 +45,12 @@ describe("the utility classes in GlobalStyle", () => {
     expect((await run(scanOf([], [], 0))).styled).toEqual(all);
     expect((await run(scanOf(["x-p-lg"]), { themes: [{ name: "main", theme: "./t.ts", package: "@acme/theme" }] })).styled).toEqual(all);
   });
+  it("a font file is no stylesheet of the theme: the build's summary has no size line for it", async () => {
+    const theme = { ...THEME, typography: { fontFaces: { Inter: [{ src: "/inter.woff2", weight: 400 }] } } };
+    const { r } = await run({}, {}, theme);
+    expect(Object.keys(r.outputs["styled"]!).filter((p) => p.endsWith(".css"))).toEqual(["styled/fonts.css"]);
+    expect(r.summary?.css?.map((c) => c.instance)).toEqual(["css"]);
+  });
   it("every token prints whatever the files read", async () => {
     const scan = { scan: { ...(scanOf(["x-button"]) as { scan: object }).scan, vars: ["--x-color-ink"] } };
     const r = await run(scan);

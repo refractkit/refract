@@ -212,7 +212,7 @@ A condition holds when each of its keys does:
 | `axis`, `mode`, `data`, `aria` | names of your theme or of attributes, each with its value |
 | `at` | the viewport: `min` (from), `max` (below) or `only`, as breakpoint names |
 | `container` | the same bounds, under a container's name |
-| `env` | what the user's system says, every one of a list: `"reduced-motion"`, `{ "dir": "rtl" }` |
+| `env` | what the user's system says, every one of a list: `"reduced-motion"`, `{ "dir": "rtl" }` ([the values](../reference/values.md#values-colors-mixins-when-if-env-dir)) |
 | `within`, `has` | a `part` around this one, or inside it, and its own `state`, `axis`, `aria` |
 | `pseudo` | the pseudo-element the rule styles |
 
