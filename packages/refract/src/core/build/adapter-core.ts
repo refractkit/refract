@@ -261,6 +261,7 @@ function entryWith(t: Token, value: EntryValue | undefined, modes: readonly Mode
     kind: t.kind,
     ...valueProp(value),
     modes,
+    ...(t.dep !== undefined && { dep: t.dep }),
     when,
     ...(expr.kind === "ref" && { alias: expr.path }),
     ...(carried(expr, value) && { derivation: expr }),
@@ -357,6 +358,12 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
       const entry = entryWith(t, shaped(t, readerOf(m)(path, modes), css, m.context.rootSize), [], [], override);
       memo.set(key, entry);
       return entry;
+    },
+    combos: (model, modes) => {
+      const m = own(model);
+      known(m, Object.fromEntries(modes.map((x) => [x, ""])));
+      // a mode only the tokens list (a brand's own model) has no values here: it changes nothing
+      return combosOf(m.context, [...new Set(modes)].filter((x) => x in m.context.modes));
     },
     spell,
     segments,

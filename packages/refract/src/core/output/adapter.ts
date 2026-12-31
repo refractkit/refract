@@ -109,8 +109,13 @@ export interface ValueEntry {
   kind: string;
   /** The value at the defaults. Absent when it can't be known (core reported it already). */
   value?: EntryValue;
-  /** One per combination of the modes the value changes in, through what it reads too (the token's `vary`), never the full product; `combo` names only those modes. An adapter that prints a reference as a reference (`var()`) reads the shorter `Token.dep`: the modes the printed text changes in. */
+  /** One per combination of the modes the value changes in, through what it reads too (the token's `vary`), never the full product; `combo` names only those modes. An adapter that prints a reference as a reference (`var()`) reads the shorter `dep`. */
   modes: readonly ModeValue[];
+  /**
+   * The modes the token's own text changes in when every expression is printed as an expression (the model token's `dep`), as CSS does with `var()`: `print: "expression"`, and the `fields` marked so. An adapter that prints
+   * a resolved value for any of them reads `modes`. `core.combos` lists the combinations.
+   */
+  dep?: readonly string[];
   /**
    * Its width (and container) entries, each with its value at its width (what it reads, read there). `modes` and `when` together give the token's value anywhere: of the `when` entries that hold (the width, and the modes in `combo`), the one with the most modes wins,
    * then the last; when none holds, the entry in `modes`, then `value`. The `at` entries are ordered wide to narrow (lower min first, then higher max). An entry with `via` is not one the token writes: the width of a token it reads, or (`via` its own path) a mode's value that beats a width entry.
@@ -254,6 +259,8 @@ export interface Core {
   valueAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>, options?: { width?: number }): EntryValue | undefined;
   /** A token's entry under any combination of modes (as in `valueAt`; its `modes` and `when` are empty): the value there, and the form, derivation and fields of the entry that applies (the most mode keys among those whose modes hold). Throws on a model the build did not make. */
   entryAt(model: ThemeModel, path: string, modes?: Readonly<Record<string, string | boolean>>): ValueEntry | undefined;
+  /** Every combination of the given modes' values, the last mode varying fastest (an on/off mode gives `false`, `true`); `[{}]` for none. A mode named twice counts once; a mode the theme does not have throws, as in `valueAt`, but `brand` on a brand's own model is left out (it changes nothing there). */
+  combos(model: ThemeModel, modes: readonly string[]): Readonly<Record<string, string | boolean>>[];
   /** The leaf of a part rule's `Varying` under a full mode combination: a value, the variable it falls back to, or unlisted. */
   varyingAt(v: Varying, combo: Readonly<Record<string, string | boolean>>): VaryingLeaf;
   /** A part's entries in order (`resolve ≡ merge(filter(entries))`); `part` qualified (`button.root`). @experimental Experimental until the React Native adapter: a 0.2.x patch may change it, with a changelog note. */

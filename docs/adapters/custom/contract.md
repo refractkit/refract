@@ -6,7 +6,7 @@ The reference for writing an adapter: the one entry of core an adapter imports, 
 Look a key up here instead of reading the source of the adapters Refract ships; [Write an adapter](write-an-adapter.md) builds one from nothing.
 
 <a id="rule-contract-freeze"></a>
-The contract is **frozen** as contract level 1. A stable export or member changes or goes only in a minor `0.x` release with a migration note (`0.3.0`, say), never in a patch; a new export or an optional field may arrive in any release. A few parts stay experimental: they are marked `@experimental` in the types, and a `0.2.x` patch may change them, with a changelog note ([the list](#rule-contract-experimental)).
+The contract is **frozen** as contract level 1. A stable export or member changes or goes only in a minor `0.x` release with a migration note (`0.3.0`, say), never in a patch; a new export, a new member of `core` or an optional field may arrive in any release. A few parts stay experimental: they are marked `@experimental` in the types, and a `0.2.x` patch may change them, with a changelog note ([the list](#rule-contract-experimental)).
 
 <a id="rule-contract-experimental"></a>
 These stay experimental:
@@ -240,6 +240,17 @@ the default modes, as `value`. `core.valueAt` and `core.entryAt` read one token 
 doesn't have throws. Checking a value's `kind` gives its exact type. A value core cannot know (over `{ external }` or `{ var }`) has no `value`, and core has
 already reported it; [print its name all the same](write-an-adapter.md#rule-contract-no-value).
 
+<a id="rule-model-dep"></a>
+`dep` is a shorter list for an adapter that prints **every** expression as an expression, as CSS does with `var()`: the modes the
+token's own text changes in. An alias of a themed colour prints the same `var()` in every theme, so its `dep` leaves the theme
+out. Use it only if you print each value with `print: "expression"`, and each of its `fields` marked `"expression"`, that way. If
+you print a resolved value for any of them (a shadow with its colour as a hex, say), use `modes`: with `dep` the shadow would
+keep its light colour in dark mode.
+
+`core.combos(model, entry.dep ?? [])` lists every combination of those modes, the last varying fastest (an on/off mode gives
+`false`, `true`; no mode gives `[{}]`), and `core.entryAt(model, entry.path, combo)` gives what is printed in each. Width entries are
+not part of that: they stay in `when`.
+
 `modes` and `when` give the token's value anywhere:
 
 1. Take the `when` entries that hold: the width is inside `condition` (`min` included, `max` not), and the modes in `combo` (if any) are the current ones.
@@ -393,12 +404,13 @@ For the theme of the [CLI page](../../reference/cli.md) it writes `rules.txt` (t
 ```
 
 <a id="rule-core-members"></a>
-`core` has 39 members. Tier 1 is what a token adapter needs; tier 2 what an adapter that prints rules adds. 
+`core` has 40 members. Tier 1 is what a token adapter needs; tier 2 what an adapter that prints rules adds. 
 
 | Member | Returns | Tier |
 | --- | --- | --- |
 | `values(model)` | one entry per token: path, value, per-mode values, aliases, derivation | 1 |
 | `valueAt(model, path, modes?, { width? })`, `entryAt(model, path, modes?)` | a token's value, or its whole entry, in any combination of modes; `valueAt` with `width` (px) at that viewport width (its `at` entries, what it reads read there) | 1 |
+| `combos(model, modes)` | every combination of the given modes' values, the last varying fastest; `[{}]` for none | 1 |
 | `spell(value, form)` | a colour as `"hex"`, `"rgb"` or `"oklch"` | 1 |
 | `tokenInfo(model, path)` | a token for a tool: source, values per combination, reads, dependents | 1 |
 | `parts(model)` | every part, qualified (`button.root`) | 2 |

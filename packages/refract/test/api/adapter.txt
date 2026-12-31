@@ -137,6 +137,7 @@ stable Core.camel | camel(_: string): string;
 stable Core.cascadeKey | cascadeKey(_: ThemeModel, _: Rule): readonly number[];
 experimental Core.checks | checks(_: ThemeModel): ColourCheck[];
 stable Core.className | className(_: string, _?: NameOptions): string;
+stable Core.combos | combos(_: ThemeModel, _: readonly string[]): Readonly<Record<string, boolean | string>>[];
 stable Core.componentVarName | componentVarName(_: string, _: string, _?: NameOptions): string;
 stable Core.compose | compose(_: ThemeModel): readonly Rule[];
 stable Core.conditionOf | conditionOf(_: ThemeModel, _: Rule): { key: string; condition: Condition; negatesDisabled: boolean; };
@@ -563,6 +564,7 @@ stable UnknownNode | interface UnknownNode extends NodeBase<unknown>
 experimental UnknownNode.tag | readonly tag: "unknown";
 stable ValueEntry | interface ValueEntry
 stable ValueEntry.alias | alias?: string;
+stable ValueEntry.dep | dep?: readonly string[];
 stable ValueEntry.derivation | derivation?: Expr;
 stable ValueEntry.description | description?: string;
 stable ValueEntry.extensions | extensions?: Readonly<Record<string, unknown>>;
