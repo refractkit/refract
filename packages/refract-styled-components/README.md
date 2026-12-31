@@ -2,7 +2,7 @@
 
 The styled-components output adapter for [`@refractkit/core`](https://refractkit.com). Not released yet: it prints a
 styled component for each part of the theme's components, and `GlobalStyle` with everything else of the theme (tokens,
-modes, keyframes, reset, globals, structures, utilities), so a page needs no CSS file but the
+modes, keyframes, reset, globals, structures, instance parts, utilities), so a page needs no CSS file but the
 theme's own font faces, if it has any (below).
 
 In `refract.config.ts`:
@@ -25,10 +25,11 @@ import { Button, ButtonIcon, GlobalStyle } from "refract/styled";
 A theme with font faces also prints them as a file: import `refract/styled/fonts.css` once. They are not in
 `GlobalStyle`, so a style injected at runtime never loads them again.
 
-Render `GlobalStyle` once, at the root.
+Render `GlobalStyle` once, at the root: `overrides` and `instance` (below) have their rules only there.
 
-A part takes its axes as props. To preset one, wrap the component (`(props) => <Button kind="soft" {...props} />`): the
-`attrs` of a `styled(Button)` run too late to reach it.
+A part takes its axes, `overrides` and `instance` as props. To preset one, wrap the component
+(`(props) => <Button kind="soft" {...props} overrides={{ padding: "md", ...props.overrides }} />`): the `attrs` of a
+`styled(Button)` run too late to reach it, and nothing warns. With `as={AnotherPart}` these props stay the outer part's.
 
 `overrides` sets CSS properties of the utility families the theme lists, by token name:
 `<Button overrides={{ paddingInline: "lg" }}>`. It beats the part's own value and leaves its disabled and state feedback.

@@ -96,9 +96,10 @@ const partOf = (ts: boolean): string => {
   alone(helper.anchor);
   const axes = Object.keys(${ts ? '(helper as unknown as Record<symbol, object>)[Symbol.for("refract.axes")]!' : 'helper[Symbol.for("refract.axes")]'});
   const own = [...axes, "overrides", "instance"];
+  const said = new Set${t("<string>")}();
   const instanceClass = (given${t(": unknown")})${t(": string | undefined")} => {
     if (given == null || Object.prototype.hasOwnProperty.call(instances, String(given))) return instances[String(given)];
-    try { if (process.env.NODE_ENV !== "production") console.warn(\`[refract] \${name}: unknown instance "\${given}" (known: \${Object.keys(instances).join(", ") || "none"})\`); } catch {}
+    try { if (process.env.NODE_ENV !== "production" && !said.has(String(given)) && said.add(String(given))) console.warn(\`[refract] \${name}: unknown instance "\${given}" (known: \${Object.keys(instances).join(", ") || "none"})\`); } catch {}
     return undefined;
   };
   const Part = styled(tag)
@@ -195,7 +196,7 @@ export function componentsModule(model: ThemeModel, core: Core, ctx: PrintContex
   };
   const props = (p: Part): string => {
     const names = instances(p).map(([n]) => JSON.stringify(n)).join(" | ");
-    return `Axes<typeof ${of(p)}> & { overrides?: Overrides<typeof ${of(p)}> | undefined${p.part === "root" ? `; instance?: ${names === "" ? "never" : names} | undefined` : ""} }`;
+    return `Axes<typeof ${of(p)}> & { /** CSS properties of the families the theme's utilities list, by token name; none listed, none taken. */ overrides?: Overrides<typeof ${of(p)}> | undefined${p.part === "root" ? `; /** The parent's part that sits on this component. */ instance?: ${names === "" ? "never" : names} | undefined` : ""} }`;
   };
   const propsType = (p: Part): string => `export type ${p.name}Props = ${props(p)};\n`;
   const some = parts.length > 0;

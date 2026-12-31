@@ -1,5 +1,5 @@
 // The `overrides` and `instance` props: the class names are the class helper's for the same arguments; in a browser they win and lose as in theme.css; the types.
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { build as esbuild } from "esbuild";
 import { chromium } from "playwright-core";
@@ -63,6 +63,30 @@ describe("the classes", async () => {
       expect(stderr).toContain('[refract] Button: unknown instance "rail.nope" (known: rail.item, rail.itemFilled)');
       expect(stderr).toContain('unknown instance "toString"');
     });
+    it("says an unknown instance once, however often it renders", () => {
+      const { stderr } = page('h("div", null, ...[1, 2, 3].map((key) => h(styled.Button, { key, instance: "rail.nope" })), h(styled.Button, { instance: "rail.gone" }))');
+      expect(stderr.match(/unknown instance "rail\.nope"/g)).toHaveLength(1);
+      expect(stderr.match(/unknown instance "rail\.gone"/g)).toHaveLength(1);
+    });
+    it("sees both props from a wrapper, not from an extension's attrs", () => {
+      const preset = '{ overrides: { padding: "lg" }, instance: "rail.item" }';
+      expect(classes(page(`h((props) => h(styled.Button, { ...${preset}, ...props }))`).html)[0]).toEqual(expect.arrayContaining(["df-p-lg", "df-rail-item"]));
+      expect(classes(page(`h(component(styled.Button).attrs(${preset})\`\`)`).html)).toEqual([["df-button"]]);
+    });
+    it("leaves out the helper's own classes, also several (atomic)", () => {
+      const file = join(app.folder, "components/button.js");
+      const source = readFileSync(file, "utf8");
+      const atomic = source.replace('className: "df-button"', 'className: "df-button _a1 _b2", anchor: "df-button"');
+      expect(atomic).not.toBe(source);
+      try {
+        writeFileSync(file, atomic);
+        const { html } = page('h(styled.Button, { overrides: { padding: "lg" }, instance: "rail.item" })');
+        expect(html).not.toMatch(/_a1|_b2/);
+        expect(new Set(classes(html)[0])).toEqual(new Set(["df-button", "df-p-lg", "df-rail-item"]));
+      } finally {
+        writeFileSync(file, source);
+      }
+    });
   });
 
 it("the browser floor counts a component with instance parts", async () => {
@@ -101,7 +125,10 @@ window.run = () => {
   }
 });
 
-const USE = `import { Button, ButtonIcon, Rail } from "${PACKAGE}/styled";
+const USE = `import button from "${PACKAGE}/components/button";
+import rail from "${PACKAGE}/components/rail";
+import { Button, ButtonIcon, Rail } from "${PACKAGE}/styled";
+export const helper = button.root({}, { instance: rail.item() });
 export const ok = [
   <Button overrides={{ padding: "lg", backgroundColor: { base: "ink", hover: "paper" } }} instance="rail.itemFilled" kind="soft" disabled onClick={(e) => e.currentTarget.form} />,
   <ButtonIcon overrides={{ paddingInline: { md: "lg" } }} />,
@@ -115,6 +142,8 @@ export const wrong = [
   <Button instance="rail.nope" />,
   // @ts-expect-error no instance part sits on the rail
   <Rail instance="rail.item" />,
+  // @ts-expect-error the instance is a prop of its own
+  <Button overrides={{ instance: rail.item() }} />,
   // @ts-expect-error only a root takes one
   <ButtonIcon instance="rail.item" />,
 ];
