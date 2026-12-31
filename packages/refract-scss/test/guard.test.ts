@@ -22,7 +22,7 @@ it("each alias is the compiler it says", () => {
 describe("the version guard", () => {
   it("both entries load it first", async () => {
     const files = await printed();
-    for (const e of ENTRIES) expect(files[e]!.split("\n")[0], e).toBe('@use "guard";');
+    for (const e of ENTRIES) expect(files[e]!.split("\n").find((l) => !l.startsWith("//")), e).toBe('@use "guard";');
   });
   it("both entries fail on 1.49.11 with the guard's text", async () => {
     const files = await printed();

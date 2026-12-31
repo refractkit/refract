@@ -1,143 +1,139 @@
-// The button's mixins (ADR 0010 decision 4): one per part, named by the part's anchor. Each writes the part's own rules
-// onto the app's selector (`&`), with states, axis values and conditions nested with `&`, inside the part's layers.
-// Nothing is emitted until one is included. `$unlayered: true` prints the same rules outside every layer, so they beat
-// the part's state and disabled rules and the env fix (goals 9 and 13).
-//
-// Relational rules (the icon's `within` read) select the anchor `.df-button`, so markup that needs them keeps that class.
+@use "../part";
 
-@mixin _in($layer, $unlayered) {
-  @if $unlayered {
-    @content;
-  } @else {
-    @layer #{$layer} {
-      @content;
+/// The rules of `.df-button` on your own selector, with its states and in its layers: `.a { @include df.button; }`.
+/// $kind: solid (the default), soft, outline. Left out, the attribute `data-df-button-kind` decides, as on the class.
+/// $position: none (the default), first, middle, last. Left out, the attribute `data-df-button-position` decides, as on the class.
+/// $unlayered: true prints the rules outside the layers: they then beat every layered rule, also the theme's disabled and forced-colors ones. Pass it inside a `@layer` of your own.
+/// `.df-button-icon` follows this part's states and attributes by its class: keep `df-button` on your element where the markup has it.
+@mixin button($kind: null, $position: null, $unlayered: false) {
+  $_: part.on("button()", &, true);
+  $kind: part.axis("button()", "kind", $kind, ("solid", "soft", "outline",));
+  $position: part.axis("button()", "position", $position, ("none", "first", "middle", "last",));
+  @include part.layer("refract.base.parts", $unlayered) {
+    & {
+      font-family: var(--df-font);
+      font-size: var(--df-text-control);
+      font-weight: var(--df-font-weight-medium);
+      line-height: var(--df-leading-snug);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--df-spacing-control-gap);
+      height: var(--df-sizes-control);
+      box-sizing: border-box;
+      position: relative;
+      padding-inline: var(--df-spacing-control-x);
+      border-radius: var(--df-radius-control);
+      border-width: var(--df-border-width-thin);
+      border-style: solid;
+      border-color: transparent;
+      background: var(--df-color-tone);
+      color: var(--df-color-tone-on-fill);
+      cursor: pointer;
+      -webkit-user-select: none;
+      user-select: none;
+      white-space: nowrap;
+      text-decoration: none;
+      transition-property: #{"background-color, color, box-shadow"};
+      transition-duration: var(--df-duration-fast);
+      transition-timing-function: var(--df-ease);
+    }
+    @if part.has($kind, "soft") {
+      #{part.pick($kind, "&:where([data-df-button-kind=\"soft\"])", "&")} {
+        background: var(--df-color-tone-tint);
+        color: var(--df-color-tone-text);
+      }
+    }
+    @if part.has($kind, "outline") {
+      #{part.pick($kind, "&:where([data-df-button-kind=\"outline\"])", "&")} {
+        background: transparent;
+        border-color: var(--df-color-tone-line);
+        color: var(--df-color-tone-text);
+      }
+    }
+    @if part.has($position, "first") {
+      #{part.pick($position, "&:where([data-df-button-position=\"first\"])", "&")} {
+        border-start-end-radius: 0;
+        border-end-end-radius: 0;
+      }
+    }
+    @if part.has($position, "middle") {
+      #{part.pick($position, "&:where([data-df-button-position=\"middle\"])", "&")} {
+        border-radius: 0;
+        margin-inline-start: #{"calc(-1 * var(--df-border-width-thin))"};
+      }
+    }
+    @if part.has($position, "last") {
+      #{part.pick($position, "&:where([data-df-button-position=\"last\"])", "&")} {
+        border-start-start-radius: 0;
+        border-end-start-radius: 0;
+        margin-inline-start: #{"calc(-1 * var(--df-border-width-thin))"};
+      }
     }
   }
-}
-
-@mixin df-button($unlayered: false) {
-  @include _in("refract.base.parts", $unlayered) {
-    font-family: var(--df-font);
-    font-size: var(--df-text-control);
-    font-weight: var(--df-font-weight-medium);
-    line-height: var(--df-leading-snug);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--df-spacing-control-gap);
-    height: var(--df-sizes-control);
-    box-sizing: border-box;
-    position: relative;
-    padding-inline: var(--df-spacing-control-x);
-    border-radius: var(--df-radius-control);
-    border-width: var(--df-border-width-thin);
-    border-style: solid;
-    border-color: transparent;
-    background: var(--df-color-tone);
-    color: var(--df-color-tone-on-fill);
-    cursor: pointer;
-    user-select: none;
-    white-space: nowrap;
-    text-decoration: none;
-    transition-property: #{"background-color, color, box-shadow"};
-    transition-duration: var(--df-duration-fast);
-    transition-timing-function: var(--df-ease);
-
-    &:where([data-df-button-kind="soft"]) {
-      background: var(--df-color-tone-tint);
-      color: var(--df-color-tone-text);
-    }
-
-    &:where([data-df-button-kind="outline"]) {
-      background: transparent;
-      border-color: var(--df-color-tone-line);
-      color: var(--df-color-tone-text);
-    }
-
-    &:where([data-df-button-position="first"]) {
-      border-start-end-radius: 0;
-      border-end-end-radius: 0;
-    }
-
-    &:where([data-df-button-position="middle"]) {
-      border-radius: 0;
-      margin-inline-start: #{"calc(-1 * var(--df-border-width-thin))"};
-    }
-
-    &:where([data-df-button-position="last"]) {
-      border-start-start-radius: 0;
-      border-end-start-radius: 0;
-      margin-inline-start: #{"calc(-1 * var(--df-border-width-thin))"};
-    }
-  }
-
-  @include _in("refract.interactive.parts", $unlayered) {
+  @include part.layer("refract.interactive.parts", $unlayered) {
     @media (hover: hover) {
       &:where(:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
         background: var(--df-color-tone-fill-hover);
       }
-    }
-
-    @media (hover: hover) {
-      &:where([data-df-button-kind="soft"]:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
-        background: var(--df-color-tone-tint-hover);
+      @if part.has($kind, "soft") {
+        #{part.pick($kind, "&:where([data-df-button-kind=\"soft\"]:hover:not(:disabled, [disabled], [aria-disabled=\"true\"]))", "&:where(:hover:not(:disabled, [disabled], [aria-disabled=\"true\"]))")} {
+          background: var(--df-color-tone-tint-hover);
+        }
+      }
+      @if part.has($kind, "outline") {
+        #{part.pick($kind, "&:where([data-df-button-kind=\"outline\"]:hover:not(:disabled, [disabled], [aria-disabled=\"true\"]))", "&:where(:hover:not(:disabled, [disabled], [aria-disabled=\"true\"]))")} {
+          background: var(--df-color-tone-tint);
+        }
       }
     }
-
-    @media (hover: hover) {
-      &:where([data-df-button-kind="outline"]:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
-        background: var(--df-color-tone-tint);
-      }
-    }
-
     &:where(:focus-visible) {
       outline: none;
       box-shadow: var(--df-shadow-focus);
       z-index: 1;
     }
-
     &:where(:active:not(:disabled, [disabled], [aria-disabled="true"])) {
       background: var(--df-color-tone-fill-pressed);
     }
-
-    &:where([data-df-button-kind="soft"]:active:not(:disabled, [disabled], [aria-disabled="true"])) {
-      background: var(--df-color-tone-tint-pressed);
+    @if part.has($kind, "soft") {
+      #{part.pick($kind, "&:where([data-df-button-kind=\"soft\"]:active:not(:disabled, [disabled], [aria-disabled=\"true\"]))", "&:where(:active:not(:disabled, [disabled], [aria-disabled=\"true\"]))")} {
+        background: var(--df-color-tone-tint-pressed);
+      }
     }
-
-    &:where([data-df-button-kind="outline"]:active:not(:disabled, [disabled], [aria-disabled="true"])) {
-      background: var(--df-color-tone-tint-hover);
+    @if part.has($kind, "outline") {
+      #{part.pick($kind, "&:where([data-df-button-kind=\"outline\"]:active:not(:disabled, [disabled], [aria-disabled=\"true\"]))", "&:where(:active:not(:disabled, [disabled], [aria-disabled=\"true\"]))")} {
+        background: var(--df-color-tone-tint-hover);
+      }
     }
   }
-
-  @include _in("refract.selected.parts", $unlayered) {
+  @include part.layer("refract.selected.parts", $unlayered) {
     &:where([aria-pressed="true"]) {
       background: var(--df-color-tone-fill-pressed);
     }
-
-    &:where([data-df-button-kind="soft"][aria-pressed="true"]) {
-      background: var(--df-color-tone);
-      color: var(--df-color-tone-on-fill);
+    @if part.has($kind, "soft") {
+      #{part.pick($kind, "&:where([data-df-button-kind=\"soft\"][aria-pressed=\"true\"])", "&:where([aria-pressed=\"true\"])")} {
+        background: var(--df-color-tone);
+        color: var(--df-color-tone-on-fill);
+      }
     }
-
-    &:where([data-df-button-kind="outline"][aria-pressed="true"]) {
-      background: var(--df-color-tone-tint-pressed);
+    @if part.has($kind, "outline") {
+      #{part.pick($kind, "&:where([data-df-button-kind=\"outline\"][aria-pressed=\"true\"])", "&:where([aria-pressed=\"true\"])")} {
+        background: var(--df-color-tone-tint-pressed);
+      }
     }
   }
-
-  @include _in("refract.invalid-disabled.parts", $unlayered) {
+  @include part.layer("refract.invalid-disabled.parts", $unlayered) {
     &:where(:disabled, [disabled], [aria-disabled="true"]) {
       opacity: var(--df-opacity-disabled);
       cursor: not-allowed;
     }
   }
-
-  @include _in("refract.env.parts", $unlayered) {
+  @include part.layer("refract.env.parts", $unlayered) {
     @media (prefers-reduced-motion: reduce) {
       & {
         transition-duration: 0ms;
       }
     }
-
     @media (forced-colors: active) {
       &:where(:focus-visible) {
         outline: #{"3px solid transparent"};
@@ -147,28 +143,30 @@
   }
 }
 
-@mixin df-button-icon($unlayered: false) {
-  @include _in("refract.base.parts", $unlayered) {
-    display: inline-flex;
-    flex-shrink: 0;
-    width: 1em;
-    height: 1em;
-    transition-property: transform;
-    transition-duration: var(--df-duration-fast);
-    transition-timing-function: var(--df-ease);
+/// The rules of `.df-button-icon` on your own selector, with its states and in its layers: `.a { @include df.button-icon; }`.
+/// $unlayered: true prints the rules outside the layers: they then beat every layered rule, also the theme's disabled and forced-colors ones. Pass it inside a `@layer` of your own.
+/// Some rules look at another element of the markup, which needs its class: `.df-button`. In a CSS module, write the include inside `:global { … }`, or the class is renamed.
+@mixin button-icon($unlayered: false) {
+  $_: part.on("button-icon()", &, true);
+  @include part.layer("refract.base.parts", $unlayered) {
+    & {
+      display: inline-flex;
+      flex-shrink: 0;
+      width: 1em;
+      height: 1em;
+      transition-property: transform;
+      transition-duration: var(--df-duration-fast);
+      transition-timing-function: var(--df-ease);
+    }
   }
-
-  @include _in("refract.interactive.parts", $unlayered) {
-    // the one `within` read: a direct child, a child through a non-button wrapper, or any descendant that is not
-    // already nested under a nearer button
+  @include part.layer("refract.interactive.parts", $unlayered) {
     @media (hover: hover) {
-      :where(.df-button:hover:not(:disabled, [disabled], [aria-disabled="true"])) & {
+      &:where(:where(.df-button:hover:not(:disabled, [disabled], [aria-disabled="true"])) *) {
         transform: #{"translateX(2px)"};
       }
     }
   }
-
-  @include _in("refract.env.parts", $unlayered) {
+  @include part.layer("refract.env.parts", $unlayered) {
     @media (prefers-reduced-motion: reduce) {
       & {
         transition-duration: 0ms;

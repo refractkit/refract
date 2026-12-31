@@ -39,6 +39,12 @@ describe("the adapter", () => {
       expect(names(r.outputs.scss)).toEqual(names(r.outputs.css));
     }
   });
+  it("says of `values` what the css adapter says", async () => {
+    for (const values of ["live", "baked", "no"]) {
+      const said = async (use: string): Promise<string[]> => (await run([{ use, values }])).messages.map((m: R) => `${m.level} ${m.code} ${m.problem}`.replaceAll("scss", "css"));
+      expect(await said("scss"), values).toEqual(await said("css"));
+    }
+  });
   it("takes only the css adapter's options", async () => {
     const r = await run([{ use: "scss", shadow: true }]);
     expect(errors(r).map((m) => [m.code, m.problem])).toEqual([["config.adapter-option", 'scss takes no option "shadow"']]);

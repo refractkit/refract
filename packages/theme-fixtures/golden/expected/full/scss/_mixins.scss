@@ -1,2 +1,2 @@
-// One mixin per part, emitting nothing until included (ADR 0010 decision 4). `mixins/_<name>.scss` per component.
 @forward "mixins/button";
+@forward "mixins/typography";

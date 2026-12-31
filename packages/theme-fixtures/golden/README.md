@@ -27,6 +27,10 @@ structures/              a third golden theme, layout structures (see below): sa
 harmony/                 a fourth golden theme, colour harmony and its clash case (see below)
 ```
 
+`expected/full/scss/` is not hand-written any more: it is what the SCSS adapter prints for `refract.config.ts` (its island and `forcedColors` as the config has them), every `.scss` file and no other.
+`packages/refract-scss/test/golden.test.ts` compares the files byte for byte, and compiles them with Dart Sass 1.50.0, 1.x and 2.x: `_theme.scss` is `full/theme.css`, `scopes/_blue.scss` is `full/scopes/blue.css`, and the button's mixins on its classes are the button's rules (per parsed rule). After a change of the printer, write the folder again and read the diff:
+`REFRACT_GOLDEN=write pnpm --filter @refractkit/scss exec vitest run golden.test`.
+
 The CSS-only variant differs from `full/` only in `manifest.json` (`peers: {}`, no `outputs.scss`/`outputs.styled`)
 and `package.json` (no scss/styled exports), and it drops `scss/` and `styled/`.
 

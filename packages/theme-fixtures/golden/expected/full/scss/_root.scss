@@ -1,6 +1,5 @@
 @use "layers";
 
-// The token custom properties: theme.css's refract.tokens layer.
 @layer refract.tokens {
   :root {
     --df-color-neutral: oklch(0.51 0.01 295);
@@ -141,6 +140,9 @@
     --df-tone-accent: initial;
     --df-tone-neutral: var(--_,);
     --df-tone-danger: var(--_,);
+    --df-size-sm: var(--_,);
+    --df-size-md: initial;
+    --df-size-lg: var(--_,);
     color-scheme: light;
   }
 
@@ -296,6 +298,9 @@
     --df-spacing-control-y: var(--df-spacing-xs);
     --df-sizes-control: var(--df-sizes-control-md);
     --df-radius-control: var(--df-radius-md);
+    --df-size-sm: var(--_,);
+    --df-size-md: initial;
+    --df-size-lg: var(--_,);
   }
 
   [data-df-size="sm"] {
@@ -304,6 +309,9 @@
     --df-spacing-control-y: var(--df-spacing-xs);
     --df-sizes-control: var(--df-sizes-control-sm);
     --df-radius-control: var(--df-radius-sm);
+    --df-size-sm: initial;
+    --df-size-md: var(--_,);
+    --df-size-lg: var(--_,);
     /* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */
     --df-_pad-size-1: 0;
   }
@@ -314,6 +322,9 @@
     --df-spacing-control-y: var(--df-spacing-sm);
     --df-sizes-control: var(--df-sizes-control-lg);
     --df-radius-control: var(--df-radius-md);
+    --df-size-sm: var(--_,);
+    --df-size-md: var(--_,);
+    --df-size-lg: initial;
     /* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */
     --df-_pad-size-1: 0;
     --df-_pad-size-2: 0;

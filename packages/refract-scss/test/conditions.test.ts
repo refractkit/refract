@@ -236,11 +236,3 @@ describe("nesting, selector lists and errors", () => {
     for (const results of errors) expect(message(results[i]!)).toContain(text);
   });
 });
-
-describe("the files", () => {
-  it("are the golden files for the worked example", async () => {
-    const b = BUILT[1]!;
-    await expect(b.files["scss/_media.scss"]).toMatchFileSnapshot("golden/worked-example/_media.scss");
-    await expect(b.files["scss/_conditions.scss"]).toMatchFileSnapshot("golden/worked-example/_conditions.scss");
-  });
-});

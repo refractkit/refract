@@ -15,11 +15,15 @@ import { mediaScss } from "./media.js";
 import { clashes, mixinFiles, partScss } from "./mixins.js";
 import { conditionsFile } from "./conditions.js";
 
+/** What each entry is for, at its top: the two files a user opens. */
+const THEME = '// The theme. Load it once, from the app\'s root stylesheet: @use "<this folder>/theme";\n// Other stylesheets load "<this folder>/api", which prints nothing.\n';
+const API = '// The theme\'s variables, maps, functions and mixins, for any stylesheet that needs them: @use "<this folder>/api" as df;\n// It prints nothing, so it can be loaded everywhere: .a { color: df.$color-…; @include df.<component>; }\n';
+
 export const scssAdapter = defineAdapter({
   name: "scss",
   api: 1,
   // the css adapter's; any other key is `config.adapter-option`
-  options: obj({ files: opt(oneOf(["single", "components"])), forcedColors: opt(bool()), readable: opt(bool()), derivations: opt(bool()) }),
+  options: obj({ files: opt(oneOf(["single", "components"])), values: opt(oneOf(["live", "baked"])), forcedColors: opt(bool()), readable: opt(bool()), derivations: opt(bool()) }),
   codes: {
     "scss.brand-selector": { level: "note" },
     "scss.fonts-base-doubled": { level: "warning" },
@@ -63,11 +67,11 @@ export const scssAdapter = defineAdapter({
     for (const { path, problem } of clashes(model, core)) ctx.report({ code: "name.clash", path, problem, fix: "rename one of them" });
     const mixins = mixinFiles(model, core, ctx.prefix, theme.pieces);
     return [
-      { path: "scss/_theme.scss", contents: `${loudBanner(ctx.banner)}${use}${theme.entry}` },
+      { path: "scss/_theme.scss", contents: `${loudBanner(ctx.banner)}${THEME}${use}${theme.entry}` },
       ...theme.files,
       ...derivations,
       // nothing this file loads may reach the CSS, so its banner is a silent comment
-      { path: "scss/_api.scss", contents: `${silent}${use}@forward "tokens";\n@forward "maps";\n@forward "functions";\n@forward "media";\n@forward "conditions";\n@forward "mixins";\n` },
+      { path: "scss/_api.scss", contents: `${silent}${API}${use}@forward "tokens";\n@forward "maps";\n@forward "functions";\n@forward "media";\n@forward "conditions";\n@forward "mixins";\n` },
       { path: "scss/_tokens.scss", contents: `${silent}${tokens.text}` },
       { path: "scss/_maps.scss", contents: `${silent}${mapsFile(model, core, ctx.prefix, ctx.rootSize, new Set(tokens.notPrinted.map((x) => x.entry.path)))}` },
       { path: "scss/_functions.scss", contents: `${silent}${functionsFile(model, core, tokens)}` },
@@ -83,7 +87,7 @@ export const scssAdapter = defineAdapter({
   // the manifest's class side (ADR 0005 decision 1): each part's class string, the css adapter's, and the partial of each island that prints one
   markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter((x) => x.changed.length > 0).map((x) => [x.name, `./scss/scopes/${kebab(x.name)}`])) }),
   floor: scssFloor,
-  defaults: { files: "single", forcedColors: false },
+  defaults: { files: "single", values: "live", forcedColors: false },
   // the partials the entries load are not subpaths; a component's partial is one, for a project that loads single components, and so are the font faces and the islands
   exports: (model, _core, ctx) => ({
     "./scss/theme": "scss/_theme.scss",

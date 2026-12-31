@@ -1,0 +1,19 @@
+@use "sass:map";
+@use "../errors";
+@use "../maps";
+@use "../part";
+
+/// A typography preset on your own selector: `.title { @include df.typography(heading); }` prints its declarations in the parts' base layer, so your own declarations and the theme's states win over them.
+/// What a preset has under a state, a mode or a width is not in it (`$typography` says what is).
+/// $unlayered: true prints them outside the layers: they then beat every layered rule.
+@mixin typography($name, $unlayered: false) {
+  $_: part.on("typography()", &, false);
+  @if not map.has-key(maps.$typography, "#{$name}") {
+    $_: errors.unknown("typography()", "preset", $name, map.keys(maps.$typography));
+  }
+  @include part.layer("refract.base.parts", $unlayered) {
+    & {
+      @each $property, $value in map.get(maps.$typography, "#{$name}") { #{$property}: $value; }
+    }
+  }
+}

@@ -1,0 +1,45 @@
+@use "errors";
+@use "sass:list";
+@use "sass:meta";
+@use "sass:string";
+
+/// The rules in their layer, or as they stand.
+@mixin layer($name, $unlayered) {
+  @if $unlayered != true and $unlayered != false { @error string.unquote("$unlayered is true or false, not #{meta.inspect($unlayered)}."); }
+  @if $unlayered {
+    @content;
+  } @else {
+    @layer #{$name} { @content; }
+  }
+}
+
+/// The rule the mixin is included in: there must be one, and nothing can follow a pseudo-element.
+@function on($fn, $rule, $conditions) {
+  @if not $rule { @error string.unquote("#{$fn}: there is no element at the top level; include it inside a rule: .a { @include df.#{string.slice($fn, 1, -3)}; }"); }
+  @if $conditions { @return errors.conditionable($fn, $rule); }
+  @return true;
+}
+
+/// An axis argument as text (`red`, `2` and `true` are values too), or null: the attribute decides.
+@function axis($fn, $axis, $value, $known) {
+  @if $value == null { @return null; }
+  @if not list.index($known, "#{$value}") {
+    // 010 is the number 10 to Sass, 1e3 is 1000
+    @if meta.type-of($value) == "number" {
+      @error string.unquote("#{$fn}: unknown value \"#{$value}\": \"#{$axis}\" has #{errors.names($known)}. Sass reads an unquoted number its own way; write the value in quotes.");
+    }
+    $_: errors.unknown($fn, "value", $value, $known, "\"#{$axis}\" has");
+  }
+  @return "#{$value}";
+}
+
+/// Whether the rules of a value are printed: always while the attribute decides.
+@function has($axis, $value) {
+  @return $axis == null or $axis == $value;
+}
+
+/// The selector while the attribute decides, or the one for a fixed value.
+@function pick($axis, $open, $fixed) {
+  @if $axis == null { @return $open; }
+  @return $fixed;
+}

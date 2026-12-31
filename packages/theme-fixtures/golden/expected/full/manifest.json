@@ -314,7 +314,7 @@
     "scss": {
       "adapter": "scss",
       "subpath": "./scss/theme",
-      "subpaths": ["./scss/theme", "./scss/api", "./scss/scopes/*", "./scss/components/*"],
+      "subpaths": ["./scss/theme", "./scss/api", "./scss/layers", "./scss/scopes/*", "./scss/components/*"],
       "options": { "files": "single", "values": "live", "forcedColors": true }
     },
     "styled": {

@@ -11,13 +11,14 @@ describe("compareJson on the goldens", () => {
     expect(r.diffs.map((d) => d.path).sort()).toEqual(["outputs.scss", "outputs.styled", "peers.react", 'peers["styled-components"]']);
   });
 
-  it("full vs css-only package.json: six missing exports", () => {
+  it("full vs css-only package.json: seven missing exports", () => {
     const r = compareJson(read("expected", "full", "package.json"), read("expected", "css-only", "package.json"));
     expect(r.diffs.every((d) => d.kind === "missing")).toBe(true);
     expect(r.diffs.map((d) => d.path).sort()).toEqual(
       [
         'exports["./scss/api"]',
         'exports["./scss/components/*"]',
+        'exports["./scss/layers"]',
         'exports["./scss/scopes/*"]',
         'exports["./scss/theme"]',
         'exports["./styled"]',

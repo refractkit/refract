@@ -1,6 +1,5 @@
 @use "../layers";
 
-// The blue island: scopes/blue.css's refract.scopes.d1 layer.
 @layer refract.scopes.d1 {
   [data-df-brand="blue"] {
     --df-color-accent: var(--df-color-blue-400);

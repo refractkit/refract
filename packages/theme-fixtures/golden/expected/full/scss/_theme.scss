@@ -1,10 +1,10 @@
-// The theme (ADR 0010 decision 4, question 178): loaded once, from the app's root stylesheet,
-// `@use "refract/scss/theme";`. It `@use`s the layer statement first, then the token custom properties,
-// the reset, the globals and every component partial, in theme.css's order. The theme has no structures, keyframes or
-// utilities, so there is no partial for them. `_api.scss` is the entry that emits nothing.
-@use "guard"; // Dart Sass 1.50.0 or later (question 231)
+// The theme. Load it once, from the app's root stylesheet: @use "<this folder>/theme";
+// Other stylesheets load "<this folder>/api", which prints nothing.
+@use "guard";
+// A brand island is a file of its own: add its line to the stylesheet of the pages that use it.
+//   @use "<this folder>/scopes/blue" as *;
 @use "layers";
 @use "root";
 @use "reset";
 @use "globals";
-@use "components/button";
+@use "components/button" as *;

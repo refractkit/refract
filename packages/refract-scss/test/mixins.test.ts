@@ -207,6 +207,5 @@ describe("what an include says", () => {
   });
   it("is the golden file", async () => {
     await expect(b.files["scss/mixins/_button.scss"]).toMatchFileSnapshot("golden/rich/_button.scss");
-    await expect((await built(ALL[0]!.theme)).files["scss/mixins/_button.scss"]).toMatchFileSnapshot("golden/worked-example/mixins/_button.scss");
   });
 });

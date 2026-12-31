@@ -110,14 +110,12 @@ const CASES: [name: string, statement: string, message: string, of?: "bare"][] =
 ];
 
 describe("the functions", () => {
-  let worked: Built;
   let b: Built;
   /** By version: the writes, the cases in order, then the island's three. */
   let results: Result[][];
   beforeAll(async () => {
     const [theme, bare, scoped] = [await built(THEME), await built({ format: 2, colors: { ink: "#000000" } }), await built(PARENT, ISLANDS as never)];
     b = theme;
-    worked = await built(ALL[0]!.theme);
     const cases = [
       { files: theme.files, body: WRITES },
       ...CASES.map(([, statement, , of]) => statementCase((of === "bare" ? bare : theme).files, statement)),
@@ -155,10 +153,6 @@ describe("the functions", () => {
       expect(message(nope!)).toBe('value(): unknown scope "nope": this theme has "isle".');
       expect(message(unknown!)).toBe('value(): the build can\'t know the value of "colors.extra" in the scope "isle"; use the variable, var(--df-color-extra).');
     }
-  });
-
-  it("is the golden file for the worked example", async () => {
-    await expect(worked.files["scss/_functions.scss"]).toMatchFileSnapshot("golden/worked-example/_functions.scss");
   });
 
   it.each(VERSIONS)("_api.scss has the token variables and core's closed list of members, and no other, on Sass %s", async (version) => {

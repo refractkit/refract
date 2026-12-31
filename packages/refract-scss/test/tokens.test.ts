@@ -219,10 +219,6 @@ describe.each(ALL.map((f) => [f.name, f] as const))("%s", (_name, f) => {
 });
 
 describe("_tokens.scss", () => {
-  it("is the golden file for the worked example", async () => {
-    const b = await built(ALL[0]!.theme);
-    await expect(b.files["scss/_tokens.scss"]).toMatchFileSnapshot("golden/worked-example/_tokens.scss");
-  });
   it.each(VERSIONS)("_api.scss emits nothing on Sass %s", async (version) => {
     const b = await built(ALL[0]!.theme);
     expect(await compile(b.files, "scss/_api.scss", version)).toEqual({ ok: true, css: "", stderr: "" });

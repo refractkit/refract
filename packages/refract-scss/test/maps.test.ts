@@ -161,10 +161,6 @@ describe.each(THEMES.map(([name], i) => [name, i] as const))("%s", (name, i) => 
 });
 
 describe("_maps.scss", () => {
-  it("is the golden file for the worked example", async () => {
-    const b = BUILT[0]!;
-    await expect(b.files["scss/_maps.scss"]).toMatchFileSnapshot("golden/worked-example/_maps.scss");
-  });
   it("a breakpoint of width 0 has the manifest's query, and a string keeps its #{", async () => {
     const b = await built({ format: 2, breakpoints: { xs: 0, md: 768 } });
     expect(b.files["scss/_maps.scss"]).toContain(`"xs": "${b.manifest.breakpoints.xs.query}"`);

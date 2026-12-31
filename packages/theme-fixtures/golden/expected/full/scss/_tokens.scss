@@ -1,146 +1,149 @@
-// M0.T9.S3 run 1: the token variables (ADR 0010 decision 4). `$df-<path>` is always `var(--df-<path>)`, so it never changes
-// form when a mode or scope touches its token. `$df-tokens` is the same as a nested map; `$df-tokens-static` holds the
-// literal values at the defaults (colours as hex or rgb() with alpha, ADR 0008 decision 3), for Sass colour functions.
-// Emits nothing.
+// The theme's tokens.
+// - A variable per token, always `var(--…)`: it follows modes, scopes and `retheme`. Use these first.
+// - $tokens: the same by the theme's own paths, to loop over.
+// - $tokens-static: the literal values at the default modes, for Sass's colour and number functions. They follow nothing. A token whose value the build can't know is left out.
+// - $scopes-static: what each island and brand changes of them; `null` is a value the build can't know.
+// Map keys are quoted strings, one for each step of the path; a token that is also a group has its own value under "base":
+//   map.get($tokens, "colors", "neutral", "50")
 
-$df-color-neutral: var(--df-color-neutral);
-$df-color-neutral-50: var(--df-color-neutral-50);
-$df-color-neutral-100: var(--df-color-neutral-100);
-$df-color-neutral-200: var(--df-color-neutral-200);
-$df-color-neutral-300: var(--df-color-neutral-300);
-$df-color-neutral-400: var(--df-color-neutral-400);
-$df-color-neutral-500: var(--df-color-neutral-500);
-$df-color-neutral-600: var(--df-color-neutral-600);
-$df-color-neutral-700: var(--df-color-neutral-700);
-$df-color-neutral-750: var(--df-color-neutral-750);
-$df-color-neutral-800: var(--df-color-neutral-800);
-$df-color-neutral-900: var(--df-color-neutral-900);
-$df-color-neutral-ink-6: var(--df-color-neutral-ink-6);
-$df-color-neutral-ink-10: var(--df-color-neutral-ink-10);
-$df-color-violet: var(--df-color-violet);
-$df-color-violet-50: var(--df-color-violet-50);
-$df-color-violet-100: var(--df-color-violet-100);
-$df-color-violet-200: var(--df-color-violet-200);
-$df-color-violet-300: var(--df-color-violet-300);
-$df-color-violet-400: var(--df-color-violet-400);
-$df-color-violet-500: var(--df-color-violet-500);
-$df-color-violet-600: var(--df-color-violet-600);
-$df-color-violet-700: var(--df-color-violet-700);
-$df-color-violet-750: var(--df-color-violet-750);
-$df-color-violet-800: var(--df-color-violet-800);
-$df-color-violet-900: var(--df-color-violet-900);
-$df-color-blue: var(--df-color-blue);
-$df-color-blue-50: var(--df-color-blue-50);
-$df-color-blue-100: var(--df-color-blue-100);
-$df-color-blue-200: var(--df-color-blue-200);
-$df-color-blue-300: var(--df-color-blue-300);
-$df-color-blue-400: var(--df-color-blue-400);
-$df-color-blue-500: var(--df-color-blue-500);
-$df-color-blue-600: var(--df-color-blue-600);
-$df-color-blue-700: var(--df-color-blue-700);
-$df-color-blue-800: var(--df-color-blue-800);
-$df-color-blue-900: var(--df-color-blue-900);
-$df-color-blue-950: var(--df-color-blue-950);
-$df-color-red: var(--df-color-red);
-$df-color-red-50: var(--df-color-red-50);
-$df-color-red-100: var(--df-color-red-100);
-$df-color-red-200: var(--df-color-red-200);
-$df-color-red-300: var(--df-color-red-300);
-$df-color-red-400: var(--df-color-red-400);
-$df-color-red-500: var(--df-color-red-500);
-$df-color-red-600: var(--df-color-red-600);
-$df-color-red-700: var(--df-color-red-700);
-$df-color-red-800: var(--df-color-red-800);
-$df-color-red-900: var(--df-color-red-900);
-$df-color-red-950: var(--df-color-red-950);
-$df-color-white: var(--df-color-white);
-$df-color-accent: var(--df-color-accent);
-$df-color-accent-hover: var(--df-color-accent-hover);
-$df-color-accent-pressed: var(--df-color-accent-pressed);
-$df-color-accent-subtle: var(--df-color-accent-subtle);
-$df-color-accent-subtle-hover: var(--df-color-accent-subtle-hover);
-$df-color-accent-subtle-pressed: var(--df-color-accent-subtle-pressed);
-$df-color-accent-text: var(--df-color-accent-text);
-$df-color-accent-on: var(--df-color-accent-on);
-$df-color-danger: var(--df-color-danger);
-$df-color-danger-hover: var(--df-color-danger-hover);
-$df-color-danger-pressed: var(--df-color-danger-pressed);
-$df-color-danger-subtle: var(--df-color-danger-subtle);
-$df-color-danger-subtle-hover: var(--df-color-danger-subtle-hover);
-$df-color-danger-subtle-pressed: var(--df-color-danger-subtle-pressed);
-$df-color-danger-text: var(--df-color-danger-text);
-$df-color-danger-on: var(--df-color-danger-on);
-$df-color-surface: var(--df-color-surface);
-$df-color-surface-raised: var(--df-color-surface-raised);
-$df-color-surface-inverse: var(--df-color-surface-inverse);
-$df-color-surface-inverse-hover: var(--df-color-surface-inverse-hover);
-$df-color-surface-inverse-pressed: var(--df-color-surface-inverse-pressed);
-$df-color-text: var(--df-color-text);
-$df-color-text-secondary: var(--df-color-text-secondary);
-$df-color-border: var(--df-color-border);
-$df-color-focus: var(--df-color-focus);
-$df-color-tone: var(--df-color-tone);
-$df-color-tone-fill-hover: var(--df-color-tone-fill-hover);
-$df-color-tone-fill-pressed: var(--df-color-tone-fill-pressed);
-$df-color-tone-on-fill: var(--df-color-tone-on-fill);
-$df-color-tone-tint: var(--df-color-tone-tint);
-$df-color-tone-tint-hover: var(--df-color-tone-tint-hover);
-$df-color-tone-tint-pressed: var(--df-color-tone-tint-pressed);
-$df-color-tone-text: var(--df-color-tone-text);
-$df-color-tone-line: var(--df-color-tone-line);
-$df-font: var(--df-font);
-$df-font-mono: var(--df-font-mono);
-$df-font-weight: var(--df-font-weight);
-$df-font-weight-medium: var(--df-font-weight-medium);
-$df-font-weight-semibold: var(--df-font-weight-semibold);
-$df-leading: var(--df-leading);
-$df-leading-snug: var(--df-leading-snug);
-$df-text: var(--df-text);
-$df-text-xs: var(--df-text-xs);
-$df-text-sm: var(--df-text-sm);
-$df-text-md: var(--df-text-md);
-$df-text-lg: var(--df-text-lg);
-$df-text-xl: var(--df-text-xl);
-$df-text-2xl: var(--df-text-2xl);
-$df-text-control: var(--df-text-control);
-$df-spacing: var(--df-spacing);
-$df-spacing-2xs: var(--df-spacing-2xs);
-$df-spacing-xs: var(--df-spacing-xs);
-$df-spacing-sm: var(--df-spacing-sm);
-$df-spacing-md: var(--df-spacing-md);
-$df-spacing-lg: var(--df-spacing-lg);
-$df-spacing-xl: var(--df-spacing-xl);
-$df-spacing-2xl: var(--df-spacing-2xl);
-$df-spacing-control-x: var(--df-spacing-control-x);
-$df-spacing-control-y: var(--df-spacing-control-y);
-$df-spacing-control-gap: var(--df-spacing-control-gap);
-$df-sizes: var(--df-sizes);
-$df-sizes-control-sm: var(--df-sizes-control-sm);
-$df-sizes-control-md: var(--df-sizes-control-md);
-$df-sizes-control-lg: var(--df-sizes-control-lg);
-$df-sizes-control: var(--df-sizes-control);
-$df-radius: var(--df-radius);
-$df-radius-sm: var(--df-radius-sm);
-$df-radius-md: var(--df-radius-md);
-$df-radius-lg: var(--df-radius-lg);
-$df-radius-full: var(--df-radius-full);
-$df-radius-control: var(--df-radius-control);
-$df-border-width: var(--df-border-width);
-$df-border-width-thin: var(--df-border-width-thin);
-$df-border-width-thick: var(--df-border-width-thick);
-$df-opacity: var(--df-opacity);
-$df-opacity-disabled: var(--df-opacity-disabled);
-$df-shadow: var(--df-shadow);
-$df-shadow-sm: var(--df-shadow-sm);
-$df-shadow-focus: var(--df-shadow-focus);
-$df-duration: var(--df-duration);
-$df-duration-fast: var(--df-duration-fast);
-$df-ease: var(--df-ease);
+$color-neutral: var(--df-color-neutral);
+$color-neutral-50: var(--df-color-neutral-50);
+$color-neutral-100: var(--df-color-neutral-100);
+$color-neutral-200: var(--df-color-neutral-200);
+$color-neutral-300: var(--df-color-neutral-300);
+$color-neutral-400: var(--df-color-neutral-400);
+$color-neutral-500: var(--df-color-neutral-500);
+$color-neutral-600: var(--df-color-neutral-600);
+$color-neutral-700: var(--df-color-neutral-700);
+$color-neutral-750: var(--df-color-neutral-750);
+$color-neutral-800: var(--df-color-neutral-800);
+$color-neutral-900: var(--df-color-neutral-900);
+$color-neutral-ink-6: var(--df-color-neutral-ink-6);
+$color-neutral-ink-10: var(--df-color-neutral-ink-10);
+$color-violet: var(--df-color-violet);
+$color-violet-50: var(--df-color-violet-50);
+$color-violet-100: var(--df-color-violet-100);
+$color-violet-200: var(--df-color-violet-200);
+$color-violet-300: var(--df-color-violet-300);
+$color-violet-400: var(--df-color-violet-400);
+$color-violet-500: var(--df-color-violet-500);
+$color-violet-600: var(--df-color-violet-600);
+$color-violet-700: var(--df-color-violet-700);
+$color-violet-750: var(--df-color-violet-750);
+$color-violet-800: var(--df-color-violet-800);
+$color-violet-900: var(--df-color-violet-900);
+$color-blue: var(--df-color-blue);
+$color-blue-50: var(--df-color-blue-50);
+$color-blue-100: var(--df-color-blue-100);
+$color-blue-200: var(--df-color-blue-200);
+$color-blue-300: var(--df-color-blue-300);
+$color-blue-400: var(--df-color-blue-400);
+$color-blue-500: var(--df-color-blue-500);
+$color-blue-600: var(--df-color-blue-600);
+$color-blue-700: var(--df-color-blue-700);
+$color-blue-800: var(--df-color-blue-800);
+$color-blue-900: var(--df-color-blue-900);
+$color-blue-950: var(--df-color-blue-950);
+$color-red: var(--df-color-red);
+$color-red-50: var(--df-color-red-50);
+$color-red-100: var(--df-color-red-100);
+$color-red-200: var(--df-color-red-200);
+$color-red-300: var(--df-color-red-300);
+$color-red-400: var(--df-color-red-400);
+$color-red-500: var(--df-color-red-500);
+$color-red-600: var(--df-color-red-600);
+$color-red-700: var(--df-color-red-700);
+$color-red-800: var(--df-color-red-800);
+$color-red-900: var(--df-color-red-900);
+$color-red-950: var(--df-color-red-950);
+$color-white: var(--df-color-white);
+$color-accent: var(--df-color-accent);
+$color-accent-hover: var(--df-color-accent-hover);
+$color-accent-pressed: var(--df-color-accent-pressed);
+$color-accent-subtle: var(--df-color-accent-subtle);
+$color-accent-subtle-hover: var(--df-color-accent-subtle-hover);
+$color-accent-subtle-pressed: var(--df-color-accent-subtle-pressed);
+$color-accent-text: var(--df-color-accent-text);
+$color-accent-on: var(--df-color-accent-on);
+$color-danger: var(--df-color-danger);
+$color-danger-hover: var(--df-color-danger-hover);
+$color-danger-pressed: var(--df-color-danger-pressed);
+$color-danger-subtle: var(--df-color-danger-subtle);
+$color-danger-subtle-hover: var(--df-color-danger-subtle-hover);
+$color-danger-subtle-pressed: var(--df-color-danger-subtle-pressed);
+$color-danger-text: var(--df-color-danger-text);
+$color-danger-on: var(--df-color-danger-on);
+$color-surface: var(--df-color-surface);
+$color-surface-raised: var(--df-color-surface-raised);
+$color-surface-inverse: var(--df-color-surface-inverse);
+$color-surface-inverse-hover: var(--df-color-surface-inverse-hover);
+$color-surface-inverse-pressed: var(--df-color-surface-inverse-pressed);
+$color-text: var(--df-color-text);
+$color-text-secondary: var(--df-color-text-secondary);
+$color-border: var(--df-color-border);
+$color-focus: var(--df-color-focus);
+$color-tone: var(--df-color-tone);
+$color-tone-fill-hover: var(--df-color-tone-fill-hover);
+$color-tone-fill-pressed: var(--df-color-tone-fill-pressed);
+$color-tone-on-fill: var(--df-color-tone-on-fill);
+$color-tone-tint: var(--df-color-tone-tint);
+$color-tone-tint-hover: var(--df-color-tone-tint-hover);
+$color-tone-tint-pressed: var(--df-color-tone-tint-pressed);
+$color-tone-text: var(--df-color-tone-text);
+$color-tone-line: var(--df-color-tone-line);
+$font: var(--df-font);
+$font-mono: var(--df-font-mono);
+$font-weight: var(--df-font-weight);
+$font-weight-medium: var(--df-font-weight-medium);
+$font-weight-semibold: var(--df-font-weight-semibold);
+$leading: var(--df-leading);
+$leading-snug: var(--df-leading-snug);
+$text: var(--df-text);
+$text-xs: var(--df-text-xs);
+$text-sm: var(--df-text-sm);
+$text-md: var(--df-text-md);
+$text-lg: var(--df-text-lg);
+$text-xl: var(--df-text-xl);
+$text-2xl: var(--df-text-2xl);
+$text-control: var(--df-text-control);
+$spacing: var(--df-spacing);
+$spacing-2xs: var(--df-spacing-2xs);
+$spacing-xs: var(--df-spacing-xs);
+$spacing-sm: var(--df-spacing-sm);
+$spacing-md: var(--df-spacing-md);
+$spacing-lg: var(--df-spacing-lg);
+$spacing-xl: var(--df-spacing-xl);
+$spacing-2xl: var(--df-spacing-2xl);
+$spacing-control-x: var(--df-spacing-control-x);
+$spacing-control-y: var(--df-spacing-control-y);
+$spacing-control-gap: var(--df-spacing-control-gap);
+$sizes: var(--df-sizes);
+$sizes-control-sm: var(--df-sizes-control-sm);
+$sizes-control-md: var(--df-sizes-control-md);
+$sizes-control-lg: var(--df-sizes-control-lg);
+$sizes-control: var(--df-sizes-control);
+$radius: var(--df-radius);
+$radius-sm: var(--df-radius-sm);
+$radius-md: var(--df-radius-md);
+$radius-lg: var(--df-radius-lg);
+$radius-full: var(--df-radius-full);
+$radius-control: var(--df-radius-control);
+$border-width: var(--df-border-width);
+$border-width-thin: var(--df-border-width-thin);
+$border-width-thick: var(--df-border-width-thick);
+$opacity: var(--df-opacity);
+$opacity-disabled: var(--df-opacity-disabled);
+$shadow: var(--df-shadow);
+$shadow-sm: var(--df-shadow-sm);
+$shadow-focus: var(--df-shadow-focus);
+$duration: var(--df-duration);
+$duration-fast: var(--df-duration-fast);
+$ease: var(--df-ease);
 
-$df-tokens: (
+$tokens: (
   "colors": (
     "neutral": (
-      "DEFAULT": var(--df-color-neutral),
+      "base": var(--df-color-neutral),
       "50": var(--df-color-neutral-50),
       "100": var(--df-color-neutral-100),
       "200": var(--df-color-neutral-200),
@@ -156,7 +159,7 @@ $df-tokens: (
       "ink-10": var(--df-color-neutral-ink-10)
     ),
     "violet": (
-      "DEFAULT": var(--df-color-violet),
+      "base": var(--df-color-violet),
       "50": var(--df-color-violet-50),
       "100": var(--df-color-violet-100),
       "200": var(--df-color-violet-200),
@@ -170,7 +173,7 @@ $df-tokens: (
       "900": var(--df-color-violet-900)
     ),
     "blue": (
-      "DEFAULT": var(--df-color-blue),
+      "base": var(--df-color-blue),
       "50": var(--df-color-blue-50),
       "100": var(--df-color-blue-100),
       "200": var(--df-color-blue-200),
@@ -184,7 +187,7 @@ $df-tokens: (
       "950": var(--df-color-blue-950)
     ),
     "red": (
-      "DEFAULT": var(--df-color-red),
+      "base": var(--df-color-red),
       "50": var(--df-color-red-50),
       "100": var(--df-color-red-100),
       "200": var(--df-color-red-200),
@@ -199,7 +202,7 @@ $df-tokens: (
     ),
     "white": var(--df-color-white),
     "accent": (
-      "DEFAULT": var(--df-color-accent),
+      "base": var(--df-color-accent),
       "hover": var(--df-color-accent-hover),
       "pressed": var(--df-color-accent-pressed),
       "subtle": var(--df-color-accent-subtle),
@@ -209,7 +212,7 @@ $df-tokens: (
       "on": var(--df-color-accent-on)
     ),
     "danger": (
-      "DEFAULT": var(--df-color-danger),
+      "base": var(--df-color-danger),
       "hover": var(--df-color-danger-hover),
       "pressed": var(--df-color-danger-pressed),
       "subtle": var(--df-color-danger-subtle),
@@ -219,20 +222,20 @@ $df-tokens: (
       "on": var(--df-color-danger-on)
     ),
     "surface": (
-      "DEFAULT": var(--df-color-surface),
+      "base": var(--df-color-surface),
       "raised": var(--df-color-surface-raised),
       "inverse": var(--df-color-surface-inverse),
       "inverse-hover": var(--df-color-surface-inverse-hover),
       "inverse-pressed": var(--df-color-surface-inverse-pressed)
     ),
     "text": (
-      "DEFAULT": var(--df-color-text),
+      "base": var(--df-color-text),
       "secondary": var(--df-color-text-secondary)
     ),
     "border": var(--df-color-border),
     "focus": var(--df-color-focus),
     "tone": (
-      "DEFAULT": var(--df-color-tone),
+      "base": var(--df-color-tone),
       "fill-hover": var(--df-color-tone-fill-hover),
       "fill-pressed": var(--df-color-tone-fill-pressed),
       "on-fill": var(--df-color-tone-on-fill),
@@ -245,20 +248,20 @@ $df-tokens: (
   ),
   "typography": (
     "fontFamily": (
-      "DEFAULT": var(--df-font),
+      "base": var(--df-font),
       "mono": var(--df-font-mono)
     ),
     "fontWeight": (
-      "DEFAULT": var(--df-font-weight),
+      "base": var(--df-font-weight),
       "medium": var(--df-font-weight-medium),
       "semibold": var(--df-font-weight-semibold)
     ),
     "lineHeight": (
-      "DEFAULT": var(--df-leading),
+      "base": var(--df-leading),
       "snug": var(--df-leading-snug)
     ),
     "fontSize": (
-      "DEFAULT": var(--df-text),
+      "base": var(--df-text),
       "xs": var(--df-text-xs),
       "sm": var(--df-text-sm),
       "md": var(--df-text-md),
@@ -270,7 +273,7 @@ $df-tokens: (
   ),
   "layout": (
     "spacing": (
-      "DEFAULT": var(--df-spacing),
+      "base": var(--df-spacing),
       "2xs": var(--df-spacing-2xs),
       "xs": var(--df-spacing-xs),
       "sm": var(--df-spacing-sm),
@@ -283,7 +286,7 @@ $df-tokens: (
       "control-gap": var(--df-spacing-control-gap)
     ),
     "sizes": (
-      "DEFAULT": var(--df-sizes),
+      "base": var(--df-sizes),
       "control-sm": var(--df-sizes-control-sm),
       "control-md": var(--df-sizes-control-md),
       "control-lg": var(--df-sizes-control-lg),
@@ -292,7 +295,7 @@ $df-tokens: (
   ),
   "borders": (
     "radius": (
-      "DEFAULT": var(--df-radius),
+      "base": var(--df-radius),
       "sm": var(--df-radius-sm),
       "md": var(--df-radius-md),
       "lg": var(--df-radius-lg),
@@ -300,35 +303,35 @@ $df-tokens: (
       "control": var(--df-radius-control)
     ),
     "width": (
-      "DEFAULT": var(--df-border-width),
+      "base": var(--df-border-width),
       "thin": var(--df-border-width-thin),
       "thick": var(--df-border-width-thick)
     )
   ),
   "effects": (
     "opacity": (
-      "DEFAULT": var(--df-opacity),
+      "base": var(--df-opacity),
       "disabled": var(--df-opacity-disabled)
     ),
     "shadow": (
-      "DEFAULT": var(--df-shadow),
+      "base": var(--df-shadow),
       "sm": var(--df-shadow-sm),
       "focus": var(--df-shadow-focus)
     )
   ),
   "animation": (
     "duration": (
-      "DEFAULT": var(--df-duration),
+      "base": var(--df-duration),
       "fast": var(--df-duration-fast)
     ),
     "easing": var(--df-ease)
   )
 );
 
-$df-tokens-static: (
+$tokens-static: (
   "colors": (
     "neutral": (
-      "DEFAULT": #66656b,
+      "base": #66656b,
       "50": #f4f2f9,
       "100": #e3e2e8,
       "200": #c9c8ce,
@@ -344,7 +347,7 @@ $df-tokens-static: (
       "ink-10": rgb(11 10 15 / 0.1)
     ),
     "violet": (
-      "DEFAULT": #814edf,
+      "base": #814edf,
       "50": #f4f1ff,
       "100": #e4deff,
       "200": #cdbdff,
@@ -358,7 +361,7 @@ $df-tokens-static: (
       "900": #100029
     ),
     "blue": (
-      "DEFAULT": #008cdd,
+      "base": #008cdd,
       "50": #f0f8ff,
       "100": #ddefff,
       "200": #b9deff,
@@ -372,7 +375,7 @@ $df-tokens-static: (
       "950": #001f36
     ),
     "red": (
-      "DEFAULT": #e03931,
+      "base": #e03931,
       "50": #fff4f2,
       "100": #ffe5e1,
       "200": #ffc8c0,
@@ -387,7 +390,7 @@ $df-tokens-static: (
     ),
     "white": #ffffff,
     "accent": (
-      "DEFAULT": #8d5bed,
+      "base": #8d5bed,
       "hover": #b193ff,
       "pressed": #cdbdff,
       "subtle": #e4deff,
@@ -397,7 +400,7 @@ $df-tokens-static: (
       "on": #0b0a0f
     ),
     "danger": (
-      "DEFAULT": #ff6557,
+      "base": #ff6557,
       "hover": #ffa195,
       "pressed": #ffc8c0,
       "subtle": #ffe5e1,
@@ -407,20 +410,20 @@ $df-tokens-static: (
       "on": #0b0a0f
     ),
     "surface": (
-      "DEFAULT": #f4f2f9,
+      "base": #f4f2f9,
       "raised": #ffffff,
       "inverse": #1f1e24,
       "inverse-hover": #36343a,
       "inverse-pressed": #48474d
     ),
     "text": (
-      "DEFAULT": #0b0a0f,
+      "base": #0b0a0f,
       "secondary": #48474d
     ),
     "border": #c9c8ce,
     "focus": #8d5bed,
     "tone": (
-      "DEFAULT": #8d5bed,
+      "base": #8d5bed,
       "fill-hover": #b193ff,
       "fill-pressed": #cdbdff,
       "on-fill": #0b0a0f,
@@ -433,20 +436,20 @@ $df-tokens-static: (
   ),
   "typography": (
     "fontFamily": (
-      "DEFAULT": "Inter, ui-sans-serif, system-ui, sans-serif",
-      "mono": "'JetBrains Mono', ui-monospace, monospace"
+      "base": #{"Inter, ui-sans-serif, system-ui, sans-serif"},
+      "mono": #{"'JetBrains Mono', ui-monospace, monospace"}
     ),
     "fontWeight": (
-      "DEFAULT": 400,
+      "base": 400,
       "medium": 500,
       "semibold": 600
     ),
     "lineHeight": (
-      "DEFAULT": 1.5,
+      "base": 1.5,
       "snug": 1.25
     ),
     "fontSize": (
-      "DEFAULT": 1rem,
+      "base": 1rem,
       "xs": 0.625rem,
       "sm": 0.8125rem,
       "md": 1rem,
@@ -458,7 +461,7 @@ $df-tokens-static: (
   ),
   "layout": (
     "spacing": (
-      "DEFAULT": 4px,
+      "base": 4px,
       "2xs": 4px,
       "xs": 8px,
       "sm": 12px,
@@ -471,7 +474,7 @@ $df-tokens-static: (
       "control-gap": 8px
     ),
     "sizes": (
-      "DEFAULT": 20px,
+      "base": 20px,
       "control-sm": 32px,
       "control-md": 40px,
       "control-lg": 48px,
@@ -480,7 +483,7 @@ $df-tokens-static: (
   ),
   "borders": (
     "radius": (
-      "DEFAULT": 8px,
+      "base": 8px,
       "sm": 4px,
       "md": 8px,
       "lg": 12px,
@@ -488,57 +491,58 @@ $df-tokens-static: (
       "control": 8px
     ),
     "width": (
-      "DEFAULT": 1px,
+      "base": 1px,
       "thin": 1px,
       "thick": 2px
     )
   ),
   "effects": (
     "opacity": (
-      "DEFAULT": 1,
+      "base": 1,
       "disabled": 0.45
     ),
     "shadow": (
-      "DEFAULT": "0 4px 8px -2px rgb(11 10 15 / 0.1)",
-      "sm": "0 1px 2px rgb(11 10 15 / 0.06), 0 1px 3px rgb(11 10 15 / 0.1)",
-      "focus": "0 0 0 3px #8d5bed"
+      "base": #{"0 4px 8px -2px rgb(11 10 15 / 0.1)"},
+      "sm": #{"0 1px 2px rgb(11 10 15 / 0.06), 0 1px 3px rgb(11 10 15 / 0.1)"},
+      "focus": #{"0 0 0 3px #8d5bed"}
     )
   ),
   "animation": (
     "duration": (
-      "DEFAULT": 200ms,
+      "base": 200ms,
       "fast": 100ms
     ),
-    "easing": cubic-bezier(0.2, 0, 0, 1)
-  ),
-  "scopes": (
-    "blue": (
-      "colors": (
-        "accent": (
-          "DEFAULT": #3aabfd,
-          "hover": #88c8ff,
-          "pressed": #b9deff,
-          "subtle": #ddefff,
-          "subtle-hover": #b9deff,
-          "subtle-pressed": #88c8ff,
-          "text": #005c93
-        ),
-        "focus": #3aabfd,
-        "tone": (
-          "DEFAULT": #3aabfd,
-          "fill-hover": #88c8ff,
-          "fill-pressed": #b9deff,
-          "tint": #ddefff,
-          "tint-hover": #b9deff,
-          "tint-pressed": #88c8ff,
-          "text": #005c93,
-          "line": #3aabfd
-        )
+    "easing": #{"cubic-bezier(0.2, 0, 0, 1)"}
+  )
+);
+
+$scopes-static: (
+  "blue": (
+    "colors": (
+      "accent": (
+        "base": #3aabfd,
+        "hover": #88c8ff,
+        "pressed": #b9deff,
+        "subtle": #ddefff,
+        "subtle-hover": #b9deff,
+        "subtle-pressed": #88c8ff,
+        "text": #005c93
       ),
-      "effects": (
-        "shadow": (
-          "focus": "0 0 0 3px #3aabfd"
-        )
+      "focus": #3aabfd,
+      "tone": (
+        "base": #3aabfd,
+        "fill-hover": #88c8ff,
+        "fill-pressed": #b9deff,
+        "tint": #ddefff,
+        "tint-hover": #b9deff,
+        "tint-pressed": #88c8ff,
+        "text": #005c93,
+        "line": #3aabfd
+      )
+    ),
+    "effects": (
+      "shadow": (
+        "focus": #{"0 0 0 3px #3aabfd"}
       )
     )
   )
