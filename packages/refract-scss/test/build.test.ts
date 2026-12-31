@@ -12,7 +12,7 @@ const THEME: R = {
   components: { button: { parts: { root: { css: { color: { ref: "colors.ink" } } }, icon: { css: { color: { ref: "colors.ink" } } } } } },
 };
 /** The files every theme gets; `THEME` adds its tokens' block and its component's partial and mixins. */
-const EVERY = ["_api", "_conditions", "_errors", "_functions", "_guard", "_layers", "_maps", "_media", "_mixins", "_part", "_theme", "_tokens"].map((n) => `scss/${n}.scss`);
+const EVERY = ["_api", "_conditions", "_errors", "_functions", "_guard", "_layers", "_maps", "_media", "_mixins", "_part", "_theme", "_tokens", "mixins/_typography"].map((n) => `scss/${n}.scss`);
 const FILES = [...EVERY, "scss/_root.scss", "scss/components/_button.scss", "scss/mixins/_button.scss"].sort();
 /** A build with the adapter supplied under its name, as the command line supplies an installed one. */
 const run = async (adapters: R[], theme: R = THEME, more: R = {}): Promise<R> => (await build(theme as never, { prefix: "df", ...more, adapters } as never, { adapters: { scss } } as never)) as R;

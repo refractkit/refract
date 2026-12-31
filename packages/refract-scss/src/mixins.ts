@@ -52,6 +52,28 @@ export const partScss = `@use "errors";
 }
 `;
 
+/** `mixins/_typography.scss`: the text is fixed, the presets are `$typography`. */
+const TYPOGRAPHY = `@use "sass:map";
+@use "../errors";
+@use "../maps";
+@use "../part";
+
+/// A typography preset on your own selector: \`.title { @include df.typography(heading); }\` prints its declarations in the parts' base layer, so your own declarations and the theme's states win over them.
+/// What a preset has under a state, a mode or a width is not in it (\`$typography\` says what is).
+/// $unlayered: true prints them outside the layers: they then beat every layered rule.
+@mixin typography($name, $unlayered: false) {
+  $_: part.on("typography()", &, false);
+  @if not map.has-key(maps.$typography, "#{$name}") {
+    $_: errors.unknown("typography()", "preset", $name, map.keys(maps.$typography));
+  }
+  @include part.layer("refract.base.parts", $unlayered) {
+    & {
+      @each $property, $value in map.get(maps.$typography, "#{$name}") { #{$property}: $value; }
+    }
+  }
+}
+`;
+
 /** Stands for the styled element in a selector on its way to `&`; no theme text can hold it. */
 const HERE = "\u0001";
 /** `HERE` as the app's rule. After another element (`.p:hover HERE`) the relation goes behind the rule, `&:where(.p:hover *)`: the same elements and the same specificity, and right for any selector of the app's (`.nav a`, a list). */
@@ -70,6 +92,8 @@ export function mixinFiles(model: ThemeModel, core: Core, prefix: string, pieces
     const mixins = parts.filter(([c]) => c === component).map(([, part]) => mixin(component, part, info));
     files.push({ path: `scss/mixins/_${core.kebab(component)}.scss`, contents: `@use "../part";\n\n${mixins.join("\n")}` });
   }
+
+  files.push({ path: "scss/mixins/_typography.scss", contents: TYPOGRAPHY });
 
   function mixin(component: string, part: string, info: (typeof context.axes)[string]): string {
     // a derived fix can hold several parts: each takes its own selectors

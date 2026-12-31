@@ -1,6 +1,6 @@
 // The SCSS adapter (0.2): a Sass module with two entries (ADR 0010 decision 4). `scss/_theme.scss` emits the theme and is loaded once; `scss/_api.scss` emits nothing and is what other stylesheets load. Both start
 // with the version guard. The theme is printed in partials (`partials.ts`); the members are the tokens (`tokens.ts`), the registry's maps (`maps.ts`), the functions (`functions.ts`) and the condition mixins (`media.ts`,
-// `conditions.ts`), and a mixin per component part (`mixins.ts`). Written against the output interface and the shared printing code.
+// `conditions.ts`), and a mixin per component part and `typography()` (`mixins.ts`). Written against the output interface and the shared printing code.
 import { defineAdapter, FIRST_PARTY_KINDS, kebab } from "@refractkit/core/adapter";
 import { bool, obj, oneOf, opt } from "@refractkit/core/options";
 import { bannerComment, classMapOf, derivationsModule, tokenBlock } from "@refractkit/css-print";

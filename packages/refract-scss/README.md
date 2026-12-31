@@ -24,6 +24,8 @@ The SCSS adapter for [refract](https://www.npmjs.com/package/@refractkit/core). 
 .link { @include df.button; }              // every kind, by the attribute, as .df-button does
 ```
 
+`df.typography(heading)` does the same with a typography preset of the theme.
+
 An unknown name stops the compile and lists the names there are.
 
 The options are the CSS adapter's `files`, `forcedColors`, `readable` and `derivations`; how the compiled CSS is written (`compressed` and so on) is Sass's own setting, so `minify` changes nothing. The Sass module needs Dart Sass 1.50.0 or later (`sass` or `sass-embedded`).

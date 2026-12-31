@@ -133,6 +133,17 @@ describe("what an include says", () => {
       for (const [, selectors] of hover) for (const s of items(selectors)) expect(s).toMatch(/^(\.nav a|\.b):where\(:where\(\.df-button.*\) \*\)$/);
     }
   });
+  it("typography() is the preset's declarations in the parts' base layer, or outside the layers", async () => {
+    const theme: R = { format: 2, typography: { fontFamily: '"A B", serif', mixins: { lead: { css: { fontWeight: 700, lineHeight: "round(1.55, 0.1)", fontFamily: { ref: "typography.fontFamily" } } }, "2xl": { css: { fontSize: 20 } } } } };
+    const files = (await built(theme)).files;
+    const cases = ["df.typography(lead)", "df.typography(2xl, $unlayered: true)", "df.typography(leed)"].map((x) => ({ files, body: `.nav a { @include ${x}; }` }));
+    for (const v of VERSIONS) {
+      const [lead, big, typo] = await compileAll([...cases, { files, body: "@include df.typography(lead);" }], v);
+      expect(read(lead!)).toEqual([["@layer refract.base.parts", ".nav a", 'font-weight: 700; line-height: round(1.55, 0.1); font-family: var(--df-font);']]);
+      expect(read(big!)).toEqual([["", ".nav a", "font-size: 1.25rem;"]]);
+      expect(message(typo!)).toBe('typography(): unknown preset "leed": this theme has "lead", "2xl".');
+    }
+  });
   it("is the golden file", async () => {
     await expect(b.files["scss/mixins/_button.scss"]).toMatchFileSnapshot("golden/rich/_button.scss");
     await expect((await built(ALL[0]!.theme)).files["scss/mixins/_button.scss"]).toMatchFileSnapshot("golden/worked-example/mixins/_button.scss");
