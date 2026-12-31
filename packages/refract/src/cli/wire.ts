@@ -79,6 +79,10 @@ export interface WireInput {
   jobScripts?: boolean;
   /** `init` without the css adapter: the scripts and the ignores only (no alias, no token-type wiring of the tsconfig, no stylesheet import). */
   noCss?: boolean;
+  /** The `theme.css` import (or link) is not this run's to write: the app loads the theme from Sass, or no css adapter builds it (wire-sass.ts). */
+  noCssEntry?: boolean;
+  /** Under `package` (not `link`): the published package's name and the folder it is written to. */
+  published?: { name: string; dir: string };
 }
 
 const ALIAS = "@refract-theme";
@@ -632,8 +636,8 @@ function wireTsconfig(cwd: string, file: string, files: Map<string, string>, ite
 }
 
 // ---- Vite ----
-const VITE_CONFIGS = ["vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs", "vite.config.cts", "vite.config.cjs"];
-function viteObject(ts: Ts, sf: SourceFile): Obj | undefined {
+export const VITE_CONFIGS = ["vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs", "vite.config.cts", "vite.config.cjs"];
+export function viteObject(ts: Ts, sf: SourceFile): Obj | undefined {
   for (const st of sf.statements) {
     if (!ts.isExportAssignment(st) || st.isExportEquals === true) continue;
     let e: import("typescript").Expression = st.expression;
@@ -1147,7 +1151,7 @@ export async function planWiring(i: WireInput): Promise<WirePlan> {
     if (i.framework === "vite") aliasRead = part("vite.config", `add resolve.alias["${ALIAS}"]`, (f, it) => wireVite(ts, cwd, f, it, i.outDir)) ?? false;
   }
 
-  if (i.noCss !== true) part("entry", "import the theme's CSS", (f, it) => wireEntry(i, aliasRead, f, it));
+  if (i.noCss !== true && i.noCssEntry !== true) part("entry", "import the theme's CSS", (f, it) => wireEntry(i, aliasRead, f, it));
 
   // ignores
   const scope: Scope = { refract: true, tokens: i.sharedTheme !== true };
