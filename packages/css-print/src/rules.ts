@@ -3,11 +3,11 @@
 // Written against the output interface only. `rulePieces` gives the rules as data and `printRulePieces` writes them (the SCSS adapter prints the same pieces in partials and mixins); `ruleBlocks` is the two together. The utility classes print last, each layer's in the model's order. An island's file prints its token side and the page colour of its scope element (`themeSurface`), no part rules: they have no carrier yet (step 162 Open 2).
 // A rule that cannot be written (a selector over a state the context lacks, a value with no CSS form) is reported and left out; the tokens and the other rules still print (Q949).
 import { className } from "@refractkit/core/adapter";
-import type { Condition, Core, PrintContext, ReadForm, Rule, ThemeModel } from "@refractkit/core/adapter";
+import type { Condition, Context, Core, PrintContext, ReadForm, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { layerNames } from "./layers.js";
 import { declarationsOf, partDeclarations } from "./parts.js";
 import { containerRules } from "./selectors.js";
-import { printStructuralRule, selector } from "./selectors.js";
+import { printPartOn, printStructuralRule, selector } from "./selectors.js";
 import type { PrintedSelector } from "./selectors.js";
 import { selectorItems } from "./specificity.js";
 import { layerText, nameFormOf, scopeBlock } from "./tokens.js";
@@ -316,3 +316,26 @@ export function islandBlocks(model: ThemeModel, core: Core, prefix: string, root
     return [{ name: s.name, deepest: s.deepest, file }];
   });
 }
+
+/** Stands for the styled element in a selector on its way to `&`; no theme text can hold it. */
+const HERE = "\u0001";
+/** `HERE` as the rule around. After another element (`.p:hover HERE`) the relation goes behind the rule, `&:where(.p:hover *)`: the same elements and the same specificity, and right for any selector (`.nav a`, a list). */
+function onRule(item: string): string {
+  const at = item.indexOf(HERE);
+  const [before, after] = [item.slice(0, at), item.slice(at + 1).split(HERE).join("*")];
+  return before === "" ? `&${after}` : `&:where(${before}*)${after}`;
+}
+/**
+ * A part piece's selector list for a rule nested in another (the SCSS part mixins, styled-components' blocks): each item starts with `&`, the only one in it. `fixed` names the axes taken out of its condition;
+ * `part` is the piece's own, or one of `sharedBy`. Undefined when the part has no selector under the piece's at-rules (a printer's bug).
+ */
+export function selectorOnRule(piece: RulePiece, part: RulePart, fixed: readonly string[], context: Context, prefix: string): string[] | undefined {
+  const left = Object.entries(part.condition.axis ?? {}).filter(([a]) => !fixed.includes(a));
+  const { axis: _, ...others } = part.condition;
+  const condition = left.length === 0 ? others : { ...others, axis: Object.fromEntries(left) };
+  const same = printPartOn(HERE, { ...part, condition }, context, prefix).filter((s) => s.wrappers.join("\0") === piece.wrappers.join("\0"));
+  return same.length === 0 ? undefined : [...new Set(same.flatMap((s) => selectorItems(s.selector)).map(onRule))];
+}
+/** The pieces that style a part, each with that part's own fields: a derived fix can hold several parts, each with its own selectors. */
+export const piecesOfPart = (pieces: readonly RulePiece[], component: string, part: string): { piece: RulePiece; part: RulePart }[] =>
+  pieces.flatMap((piece) => (piece.sharedBy?.map((x) => x.part) ?? (piece.part === undefined ? [] : [piece.part])).filter((p) => p.component === component && p.part === part).map((p) => ({ piece, part: p })));

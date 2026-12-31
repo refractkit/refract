@@ -36,7 +36,8 @@ export function appOf(result: R, instances: readonly R[], styledComponents?: Rec
   const written = packageFiles(result as never, config as never, theme as never);
   if (written.messages.length > 0) throw new Error(JSON.stringify(written.messages));
   for (const [path, contents] of Object.entries(written.files)) write(join(folder, path), contents);
-  for (const name of ["react", "react-dom"]) symlinkSync(dirname(require.resolve(`${name}/package.json`)), join(modules, name), "junction");
+  mkdirSync(join(modules, "@types"), { recursive: true });
+  for (const name of ["react", "react-dom", "@types/react"]) symlinkSync(dirname(require.resolve(`${name}/package.json`)), join(modules, name), "junction");
   if (styledComponents === undefined) symlinkSync(dirname(require.resolve("styled-components/package.json")), join(modules, "styled-components"), "junction");
   else for (const [path, contents] of Object.entries(styledComponents)) write(join(modules, "styled-components", path), contents);
   write(join(root, "package.json"), '{ "name": "app", "private": true, "type": "module" }');

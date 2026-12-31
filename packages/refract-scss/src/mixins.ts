@@ -2,7 +2,7 @@
 // order. Every selector is the shared printer's: for an include that fixes an axis, the one it prints for the condition without that axis.
 import { className } from "@refractkit/core/adapter";
 import type { Core, File, ThemeModel } from "@refractkit/core/adapter";
-import { declarationLine, printPartOn, selectorItems } from "@refractkit/css-print";
+import { declarationLine, piecesOfPart, selectorOnRule } from "@refractkit/css-print";
 import type { RulePart, RulePiece } from "@refractkit/css-print";
 import { rewrite } from "./partials.js";
 import { quoted } from "./sass.js";
@@ -80,15 +80,6 @@ const TYPOGRAPHY = `@use "sass:map";
 }
 `;
 
-/** Stands for the styled element in a selector on its way to `&`; no theme text can hold it. */
-const HERE = "\u0001";
-/** `HERE` as the app's rule. After another element (`.p:hover HERE`) the relation goes behind the rule, `&:where(.p:hover *)`: the same elements and the same specificity, and right for any selector of the app's (`.nav a`, a list). */
-function onRule(item: string): string {
-  const at = item.indexOf(HERE);
-  const [before, after] = [item.slice(0, at), item.slice(at + 1).split(HERE).join("*")];
-  return before === "" ? `&${after}` : `&:where(${before}*)${after}`;
-}
-
 /** The names two parts, or two axes of a component, share once Sass reads them (`_` is `-` to it): each would stop every stylesheet that loads the module. */
 export function clashes(model: ThemeModel, core: Core): { path: string; problem: string }[] {
   const out: { path: string; problem: string }[] = [];
@@ -119,8 +110,7 @@ export function mixinFiles(model: ThemeModel, core: Core, prefix: string, pieces
   files.push({ path: "scss/mixins/_typography.scss", contents: TYPOGRAPHY });
 
   function mixin(component: string, part: string, info: (typeof context.axes)[string]): string {
-    // a derived fix can hold several parts: each takes its own selectors
-    const mine = pieces.flatMap((piece) => (piece.sharedBy?.map((x) => x.part) ?? (piece.part === undefined ? [] : [piece.part])).filter((p) => p.component === component && p.part === part).map((p) => ({ piece, part: p })));
+    const mine = piecesOfPart(pieces, component, part);
     // the root takes every axis of the component; another part those it reads on itself
     const read = new Set(mine.flatMap((m) => Object.keys(m.part.condition.axis ?? {})));
     const axes = Object.keys(info).filter((a) => part === "root" || read.has(a));
@@ -129,12 +119,9 @@ export function mixinFiles(model: ThemeModel, core: Core, prefix: string, pieces
 
     /** The rule's selector list with the axes in `fixed` taken out of its condition. */
     const selectorOf = (piece: RulePiece, p: RulePart, fixed: readonly string[]): string => {
-      const left = Object.entries(p.condition.axis ?? {}).filter(([a]) => !fixed.includes(a));
-      const { axis: _, ...others } = p.condition;
-      const condition = left.length === 0 ? others : { ...others, axis: Object.fromEntries(left) };
-      const same = printPartOn(HERE, { ...p, condition }, context, prefix).filter((s) => s.wrappers.join("\0") === piece.wrappers.join("\0"));
-      if (same.length === 0) throw new Error(`scss: the rule ${piece.source} has no selector under ${piece.wrappers.join(" ")} in the mixin of ${component}.${part}`);
-      return [...new Set(same.flatMap((s) => selectorItems(s.selector)).map(onRule))].join(", ");
+      const own = selectorOnRule(piece, p, fixed, context, prefix);
+      if (own === undefined) throw new Error(`scss: the rule ${piece.source} has no selector under ${piece.wrappers.join(" ")} in the mixin of ${component}.${part}`);
+      return own.join(", ");
     };
     /** The selector as Sass, one variant per axis the include may fix. */
     const choice = (piece: RulePiece, p: RulePart, open: readonly string[], fixed: readonly string[]): string => {

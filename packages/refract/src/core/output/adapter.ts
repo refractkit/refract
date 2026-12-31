@@ -208,6 +208,11 @@ export interface PrintContext<Opts = Readonly<Record<string, unknown>>> {
   root?: string;
   /** The instance's name (its subpath): two instances of one adapter tell themselves apart by it. */
   name: string;
+  /**
+   * The instance's folder inside the package, `""` for the package's own: a module printed in it reaches the modules core writes (`components/button.js`) from here.
+   * @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note.
+   */
+  subpath?: string;
   /** The root font size in px (`rem` is this many px): a printer converts a px literal inside an expression by it. */
   rootSize: number;
   /** The `themes` entry's name. */

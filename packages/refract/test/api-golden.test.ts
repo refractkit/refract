@@ -33,7 +33,7 @@ describe("the public API golden", () => {
       // the part queries, until the React Native adapter
       "PartContext", "PartEntry", "Resolved", ...members("Core", "entries resolve contexts mergeEntries"),
       // derivations, the floor, the raw theme and the tools' queries
-      "AdapterFloor", "AdapterSpec.floor", "ColourCheck", "TokenInfo", ...members("PrintContext", "raw layers"), ...members("Core", "checks tokenInfo uncovered twinsOf"),
+      "AdapterFloor", "AdapterSpec.floor", "ColourCheck", "TokenInfo", ...members("PrintContext", "raw layers subpath"), ...members("Core", "checks tokenInfo uncovered twinsOf"),
       "ThemeModel.derivations", "DerivationCell", "DerivationFunction", "DerivationLadder", "DerivationResolved", "DerivationScale", "DerivationSeed", "DerivationToken", "Derivations",
       // until styled-components; until scoped themes print their rule changes
       "AdapterSpec.contract", "ScopeInfo", "ScopeCopy", ...members("ThemeModel", "scope scopes"),

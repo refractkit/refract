@@ -428,6 +428,7 @@ experimental PrintContext.raw | raw?: Readonly<Record<string, unknown>>;
 stable PrintContext.report | report(_: ReportInput): void;
 stable PrintContext.root | root?: string;
 stable PrintContext.rootSize | rootSize: number;
+experimental PrintContext.subpath | subpath?: string;
 stable PrintContext.theme | theme: string;
 stable Range | interface Range
 stable Range.max | readonly max?: string;

@@ -19,7 +19,7 @@ These stay experimental:
 | what follows from how CSS works: `context.tokens`, `context.containerOrder` and `context.nests`; a varying value's `hash`, `at`, `suffix`, `fallback` and `unlisted`, with the `"fallback"` and `"unlisted"` leaves; an owner's `selector`; a mode's `pad`, `padded`, `flip` and `generated`; `core.surfaceSubjects` and `SurfaceSubjects` | the SCSS and styled-components adapters |
 | `Message`, `Edit` and `Suggestion` | an adapter needs them frozen |
 | the option builder's own workings: what a node holds (`tag`, `opts`, `partial()`, `props`, `item`, `values` and the rest), and `missingEdit`, `missingHint`, `tsOptional` and `tsRequired` of a `Prop`. The builder functions, `Infer` and the node types' names are stable | no date |
-| the derivation data (`model.derivations` and the `Derivation*` types), the browser floor (`floor`, `AdapterFloor`), `ctx.raw`, `ctx.layers`, and the queries for tools `core.checks`, `core.tokenInfo`, `core.uncovered` and `core.twinsOf`, with `ColourCheck` and `TokenInfo` | no date |
+| the derivation data (`model.derivations` and the `Derivation*` types), the browser floor (`floor`, `AdapterFloor`), `ctx.raw`, `ctx.layers`, `ctx.subpath`, and the queries for tools `core.checks`, `core.tokenInfo`, `core.uncovered` and `core.twinsOf`, with `ColourCheck` and `TokenInfo` | no date |
 
 ## Quick start
 
@@ -176,6 +176,7 @@ finished model, `core` is the set of helpers, and `ctx` is:
 | --- | --- |
 | `out` | the folder the instance writes under |
 | `name` | the instance's name |
+| `subpath` | the instance's folder inside the package, `""` for the package's own folder: a module you print there reaches core's modules (`components/button.js`) from it; experimental |
 | `options` | the instance's options as written in the config, beyond the keys core owns (`use`, `name`, `theme`, `out`, `minify`, `banner`, `tokens`; [the list](#rule-spec-options-core-keys)); `skip` is carried too. The build checks them against the adapter's `options` schema when it gave one. The manifest's `outputs.<instance>.options` also lists `skip` and `minify` |
 | `prefix` | the app's prefix |
 | `rootSize` | the root font size in px, for a px literal inside an expression |

@@ -1,4 +1,4 @@
-// The styled-components adapter (0.2, ADR 0010 decision 3): the `styled` module, printed against the output interface and the shared printing code. So far its frame: the layer constant and the two entry modules.
+// The styled-components adapter (0.2, ADR 0010 decision 3): the `styled` module, printed against the output interface and the shared printing code. So far a component for each part, and the layer constant.
 import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import { bool, obj, opt } from "@refractkit/core/options";
 import { bannerComment, classMapOf, derivationsModule, tokenBlock } from "@refractkit/css-print";
@@ -9,6 +9,7 @@ export const styledComponentsAdapter = defineAdapter({
   api: 1,
   // any other key is `config.adapter-option`
   options: obj({ js: opt(bool()) }),
+  codes: { "styled-components.library-element": { level: "warning" }, "styled-components.no-form": { level: "warning" } },
   // `utilities` turns true when `GlobalStyle` prints them: until then core says they are left out
   capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers", family: "css", strategies: ["composed"], rules: true, utilities: false, instanceParts: true, pseudoElements: true },
   // what the printed modules import, and will: the floor is the first 6.x that keeps a bare `&` inside `@media` and `@container` as the component's own class
@@ -16,7 +17,7 @@ export const styledComponentsAdapter = defineAdapter({
   print(model, core, ctx) {
     if (ctx.brand !== undefined) return [];
     const head = ctx.banner === undefined || ctx.banner === "" ? "" : `${bannerComment(ctx.banner)}\n`;
-    const files: { path: string; contents: string; role?: "derivations" }[] = frame(model, ctx).map((f) => ({ path: f.path, contents: `${head}${f.contents}` }));
+    const files: { path: string; contents: string; role?: "derivations" }[] = frame(model, core, ctx).map((f) => ({ path: f.path, contents: `${head}${f.contents}` }));
     // the derivations module is the family's: its first member writes it, byte for byte the css adapter's
     if (ctx.first !== false) {
       const plain = tokenBlock(model, core, ctx.prefix, ctx.rootSize);
