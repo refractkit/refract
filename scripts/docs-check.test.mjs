@@ -787,8 +787,8 @@ describe("values (step 282)", () => {
     edit(field, "core/schema/values-docs.ts", '      { key: "precision",', '      { key: "gone", takes: "x", text: "y" },\n      { key: "precision",');
     assert.match(go(field), /"scale": fields lists .*gone.* and the schema's object form/);
     const cli = copy();
-    edit(cli, "cli/init.ts", '  json: "@refractkit/json",', '  json: "@refractkit/json",\n  scss: "@refractkit/scss",');
-    assert.match(go(cli), /--adapter lists css, json, dtcg and refract init has css, json, scss, dtcg/);
+    edit(cli, "cli/init.ts", '  json: "@refractkit/json",', '  json: "@refractkit/json",\n  swift: "@refractkit/swift",');
+    assert.match(go(cli), /--adapter lists css, scss, json, dtcg and refract init has css, json, swift, scss, dtcg/);
     const use = copy();
     edit(use, "core/schema/values-docs.ts", '      kotlin: "Kotlin constants",\n', "");
     assert.match(go(use), /config's JSON Schema has adapters.* kotlin/);

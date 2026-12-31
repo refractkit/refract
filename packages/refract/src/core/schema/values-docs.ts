@@ -833,11 +833,12 @@ export const VALUE_DOCS: readonly ValueSetDoc[] = [
     keys: ["refract init --adapter"],
     values: {
       css: "installs the CSS adapter: `@refractkit/css`",
+      scss: "installs the SCSS adapter, `@refractkit/scss`, and `sass` when the project has none",
       json: "installs the JSON adapter: `@refractkit/json`",
       dtcg: "installs the DTCG adapter: `@refractkit/dtcg`",
     },
     defaults: "`css`",
-    other: "Every chosen adapter is installed and listed in the config; repeat the flag or separate the names with commas (`--adapter css,json,dtcg`). The other adapters are not built yet: the command stops with exit code 2.",
+    other: "Every chosen adapter is installed and listed in the config; repeat the flag or separate the names with commas (`--adapter css,scss`). The other adapters are not built yet: the command stops with exit code 2.",
     elsewhere: "cli",
   },
   {

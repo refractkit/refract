@@ -20,6 +20,7 @@ const LINKS: Record<string, string> = {
   css: join(PKG, "..", "refract-css"),
   json: join(PKG, "..", "refract-json"),
   dtcg: join(PKG, "..", "refract-dtcg"),
+  scss: join(PKG, "..", "refract-scss"),
   starter: join(PKG, "..", "refract-starter"),
   vite: join(PKG, "..", "vite"),
   next: join(PKG, "..", "next"),
@@ -351,7 +352,7 @@ describe("4. refusals", () => {
     const nuxt = await run(project({ "package.json": '{"name":"acme-web","dependencies":{"nuxt":"1"}}' }, { link: true }), ["init", "--dry-run"]);
     expect(nuxt.out).toContain("`css` list of `nuxt.config.ts`");
   });
-  it("--adapter json writes the config, installs the json package, and the first build writes theme.json; scss (a stub package) and unknown adapters are exit 2", async () => {
+  it("--adapter json writes the config, installs the json package, and the first build writes theme.json; styled-components (a stub package) and unknown adapters are exit 2", async () => {
     const dir = project({ "package.json": '{"name":"acme-web"}' }, { link: true });
     const r = await run(dir, ["init", "--adapter", "json"]);
     expect(r.code, r.out + r.err).toBe(0);
@@ -359,7 +360,7 @@ describe("4. refusals", () => {
     const pkgs = r.calls[0]!.args.filter((a) => a.startsWith("@refractkit/"));
     expect(pkgs.map((p) => p.replace(/@\^.*$/, ""))).toEqual(["@refractkit/core", "@refractkit/json"]);
     expect(existsSync(join(dir, "refract", "theme.json"))).toBe(true);
-    for (const name of ["scss", "styled-components", "swift"]) {
+    for (const name of ["styled-components", "swift"]) {
       const bad = project({ "package.json": '{"name":"acme-web"}' });
       const b = await run(bad, ["init", "--adapter", name]);
       expect(b.code, name).toBe(2);
@@ -1856,9 +1857,9 @@ describe("S76: config file, one script per job, format and adapter flags (R66-R6
     expect(t.err).toContain("ts, js or json");
     const c = await run(dir, ["init", "--config-format"]);
     expect(c.code).toBe(2);
-    const a = await run(dir, ["init", "--adapter", "scss"]);
+    const a = await run(dir, ["init", "--adapter", "styled-components"]);
     expect(a.code).toBe(2);
-    expect(a.err).toContain("css, json, dtcg");
+    expect(a.err).toContain("css, json, scss, dtcg");
     expect(a.err).not.toContain("wait for");
     const u = await run(dir, ["init", "--nope"]);
     expect(u.err).toContain("refract init --help");
@@ -2296,5 +2297,219 @@ describe("13. the bundler plugin for Next (M2.8.T1.S3; ADR 0006 decision 1): @re
     expect(rd(dir, "next.config.mjs")).toBe(variable);
     expect(todoLines(r.out).join("\n"), r.out).toContain("to the outside");
     expect(nextPluginWired(undefined, "next.config.ts", inline)).toBe(false);
+  });
+});
+
+describe("--adapter scss", () => {
+  const USE = '@use "refract/scss/theme";';
+  const rd = (dir: string, f: string): string => readFileSync(join(dir, f), "utf8");
+  const VITE_CONFIG = 'import { defineConfig } from "vite";\n\nexport default defineConfig({\n  plugins: [],\n});\n';
+  const vite = (sheet: "scss" | "css" | "none", more: Record<string, string> = {}): string =>
+    project(
+      {
+        "vite.config.ts": VITE_CONFIG,
+        "src/main.ts": sheet === "none" ? "console.log(1);\n" : `import "./index.${sheet}";\n`,
+        ...(sheet !== "none" && { [`src/index.${sheet}`]: "/* app */\n.app { margin: 0 }\n" }),
+        ...more,
+      },
+      { fixture: "vite", link: true },
+    );
+  const next = (sheet: "scss" | "css" | "none", more: Record<string, string> = {}): string =>
+    project(
+      {
+        "app/layout.tsx": sheet === "none" ? "export default null;\n" : `import "./globals.${sheet}";\n\nexport default null;\n`,
+        ...(sheet !== "none" && { [`app/globals.${sheet}`]: "body { margin: 0 }\n" }),
+        "next.config.ts": 'import type { NextConfig } from "next";\n\nconst nextConfig: NextConfig = {};\n\nexport default nextConfig;\n',
+        ...more,
+      },
+      { fixture: "next", link: true },
+    );
+  const init = async (dir: string, adapter = "scss") => {
+    const r = await run(dir, ["init", "--adapter", adapter]);
+    expect(r.code, r.out + r.err).toBe(0);
+    return r;
+  };
+
+  it("Vite with an .scss root: the config gets scss, sass is installed, the load path and the @use line are written, theme.css is not imported; a re-run is nothing to do", async () => {
+    const dir = vite("scss");
+    const r = await init(dir);
+    expect(rd(dir, "refract.config.ts")).toContain('adapters: ["scss"]');
+    expect(r.calls[0]!.args).toContain("sass@^1.50.0");
+    expect(r.calls[0]!.args.some((a) => a.startsWith("@refractkit/scss@"))).toBe(true);
+    expect(r.calls[0]!.args.some((a) => a.startsWith("@refractkit/css@"))).toBe(false);
+    expect(rd(dir, "src/index.scss")).toBe(`/* app */\n${USE}\n.app { margin: 0 }\n`);
+    expect(rd(dir, "vite.config.ts")).toContain('css: {\n    preprocessorOptions: {\n      scss: {\n        loadPaths: ["."],\n');
+    expect(rd(dir, "src/main.ts")).not.toContain("theme.css");
+    expect(existsSync(join(dir, "refract", "scss", "_theme.scss"))).toBe(true);
+    expect(r.out).toContain('add `@use "refract/scss/api" as acme;`');
+    expect(r.out).not.toContain("no css adapter");
+    const before = listing(dir);
+    // the stub install writes nothing: what a real one would record
+    const pkg = JSON.parse(rd(dir, "package.json")) as R;
+    pkg["devDependencies"] = { ...pkg["devDependencies"], sass: "^1.50.0", "@refractkit/core": "^0.2.0", "@refractkit/scss": "^0.2.0", "@refractkit/vite": VITE_PLUGIN_RANGE };
+    writeFileSync(join(dir, "package.json"), `${JSON.stringify(pkg, null, 2)}\n`);
+    for (const argv of [["init", "--adapter", "scss"], ["init"]]) {
+      const again = await run(dir, argv);
+      expect(again.out, argv.join(" ")).toContain("nothing to do");
+      expect(again.calls).toEqual([]);
+    }
+    expect(listing(dir).filter((x) => !x.startsWith("/package.json"))).toEqual(before.filter((x) => !x.startsWith("/package.json")));
+  });
+  it("Vite with css,scss: the page loads the theme once, from the @use line; with a .css root, or none, from theme.css", async () => {
+    const scss = vite("scss");
+    const r = await init(scss, "css,scss");
+    expect(rd(scss, "src/index.scss")).toContain(USE);
+    expect(rd(scss, "src/main.ts")).not.toContain("theme.css");
+    expect(r.out).toContain("theme.css is not imported");
+
+    for (const sheet of ["css", "none"] as const) {
+      const dir = vite(sheet);
+      const c = await init(dir, "css,scss");
+      expect(rd(dir, "src/main.ts"), sheet).toContain('import "@refract-theme/theme.css";');
+      if (sheet === "css") expect(rd(dir, "src/index.css")).not.toContain("@use");
+      expect(existsSync(join(dir, "src", "index.scss"))).toBe(false);
+      expect(c.out).toContain("the theme loads once, from theme.css");
+      expect(rd(dir, "vite.config.ts")).toContain("loadPaths");
+    }
+  });
+  it("scss alone with a .css root, or none: the @use line is printed with where it belongs; no file is renamed or created", async () => {
+    for (const [sheet, says] of [["css", "src/index.css is CSS"], ["none", "no root stylesheet was found"]] as const) {
+      const dir = vite(sheet);
+      const r = await init(dir);
+      expect(r.out).toContain(says);
+      expect(r.out).toContain(USE);
+      expect(rd(dir, "src/main.ts")).not.toContain("theme.css");
+      expect(existsSync(join(dir, "src", "index.scss"))).toBe(false);
+      expect(rd(dir, "vite.config.ts")).toContain("loadPaths");
+    }
+  });
+  it("Next: sassOptions.loadPaths and the @use line; .css and no root stylesheet", async () => {
+    const dir = next("scss");
+    await init(dir);
+    expect(rd(dir, "app/globals.scss")).toBe(`${USE}\nbody { margin: 0 }\n`);
+    expect(rd(dir, "next.config.ts")).toContain('sassOptions: {\n    loadPaths: ["."],\n  }');
+    expect(rd(dir, "next.config.ts")).toContain("export default withRefract(nextConfig)");
+    expect(rd(dir, "app/layout.tsx")).not.toContain("theme.css");
+
+    const css = next("css");
+    await init(css, "css,scss");
+    expect(rd(css, "app/layout.tsx")).toContain("theme.css");
+    expect(rd(css, "app/globals.css")).not.toContain("@use");
+
+    const none = next("none");
+    const r = await init(none);
+    expect(r.out).toContain("no root stylesheet was found");
+
+    // no next.config: the plugin creates it, and it gets the load path too
+    const bare = next("scss");
+    rmSync(join(bare, "next.config.ts"));
+    await init(bare);
+    expect(rd(bare, "next.config.mjs")).toContain("sassOptions");
+  });
+  it("a config init can't edit: the load path is printed and the file untouched", async () => {
+    const fn = 'import { defineConfig } from "vite";\nexport default defineConfig(() => ({ plugins: [] }));\n';
+    const dir = vite("scss", { "vite.config.ts": fn });
+    const r = await init(dir);
+    expect(r.out).toContain('css.preprocessorOptions.scss.loadPaths: ["."]');
+    expect(rd(dir, "vite.config.ts")).not.toContain("loadPaths");
+    const n = next("scss", { "next.config.ts": "export default () => ({});\n" });
+    const nr = await init(n);
+    expect(nr.out).toContain('sassOptions.loadPaths: ["."]');
+    expect(rd(n, "next.config.ts")).not.toContain("loadPaths");
+  });
+  it("an existing css object and loadPaths are extended, not replaced", async () => {
+    const dir = vite("scss", { "vite.config.ts": 'export default {\n  css: { preprocessorOptions: { scss: { loadPaths: ["styles"] } } },\n};\n' });
+    await init(dir);
+    expect(rd(dir, "vite.config.ts")).toContain('loadPaths: ["styles", "."]');
+  });
+  it("another out: the @use line and the closing line name it", async () => {
+    const dir = vite("scss", { "refract.config.ts": 'export default { out: "src/theme-built", adapters: ["scss"] };\n' });
+    const r = await init(dir);
+    expect(rd(dir, "src/index.scss")).toContain('@use "src/theme-built/scss/theme";');
+    expect(r.out).toContain('@use "src/theme-built/scss/api" as acme;');
+  });
+  it("a kept config without scss wires no Sass: a line says to add it", async () => {
+    const dir = vite("scss", { "refract.config.ts": 'export default { adapters: ["css"] };\n' });
+    const r = await init(dir, "css,scss");
+    expect(rd(dir, "src/index.scss")).not.toContain("@use");
+    expect(rd(dir, "src/main.ts")).toContain("theme.css");
+    expect(r.out).toContain('add "scss" to its `adapters`');
+  });
+  it("theme.css already imported stays, and the swap is printed", async () => {
+    const dir = vite("scss", { "src/main.ts": 'import "@refract-theme/theme.css";\nimport "./index.scss";\n' });
+    const r = await init(dir, "css,scss");
+    expect(rd(dir, "src/index.scss")).not.toContain("@use");
+    expect(r.out).toContain("the theme loads from theme.css (src/main.ts)");
+  });
+  it("a root with its own theme module gets the @use under another name", async () => {
+    const dir = vite("scss", { "src/index.scss": '@use "./theme";\n', "src/_theme.scss": "" });
+    await init(dir);
+    expect(rd(dir, "src/index.scss")).toBe('@use "refract/scss/theme" as refract-theme;\n@use "./theme";\n');
+  });
+  it("font faces: their line follows the theme's, on the first run and once", async () => {
+    const theme = 'export default { typography: { fontFaces: { Inter: { src: "/fonts/inter.woff2" } } } };\n';
+    const dir = vite("scss", { "theme.ts": theme });
+    await init(dir);
+    expect(existsSync(join(dir, "refract", "scss", "_fonts.scss")), "the theme has font faces").toBe(true);
+    expect(rd(dir, "src/index.scss")).toContain(`${USE}\n@use "refract/scss/fonts";\n`);
+    await init(dir);
+    expect(rd(dir, "src/index.scss").match(/scss\/fonts/g)).toHaveLength(1);
+  });
+  it("sass or sass-embedded present: not installed again", async () => {
+    for (const name of ["sass", "sass-embedded"]) {
+      const dir = vite("scss", { "package.json": JSON.stringify({ name: "acme-web", devDependencies: { vite: "6.0.0", [name]: "1.90.0" } }) });
+      const r = await init(dir);
+      expect(r.calls[0]!.args.some((a) => a.startsWith("sass"))).toBe(false);
+      expect(r.out).toContain(`keep      ${name}  (present)`);
+    }
+  });
+  it("--dry-run --json shows the same changes and writes nothing", async () => {
+    const dir = vite("scss");
+    const before = listing(dir);
+    const d = await dry(dir, {}, "--adapter", "scss");
+    expect(listing(dir)).toEqual(before);
+    const edits = (d.changes as R[]).filter((c) => c.kind === "edit").map((c) => c.path);
+    expect(edits).toEqual(expect.arrayContaining(["src/index.scss", "vite.config.ts"]));
+    expect(edits).not.toContain("src/main.ts");
+    expect((d.changes as R[]).find((c) => c.kind === "install")!.packages).toContain("sass");
+    const real = JSON.parse((await run(dir, ["init", "--adapter", "scss", "--json"])).out) as R;
+    expect((real["result"].changes as R[]).filter((c) => c.kind === "edit").map((c) => c.path)).toEqual(edits);
+  });
+  it("plain sass: the input of the sass script gets the line, --load-path is printed (or found), no script is edited", async () => {
+    const script = "sass styles/app.scss:dist/app.css";
+    const plain = (s: string): string => project({ "package.json": JSON.stringify({ name: "acme-web", scripts: { css: s } }), "styles/app.scss": "a { color: red }\n", "index.html": "<html><head></head></html>\n" }, { link: true });
+    const dir = plain(script);
+    const r = await init(dir, "css,scss");
+    expect(rd(dir, "styles/app.scss")).toContain(USE);
+    expect(rd(dir, "index.html")).not.toContain("theme.css");
+    expect(r.out).toContain("add `--load-path=.` to your `sass` command");
+    expect((JSON.parse(rd(dir, "package.json")) as R)["scripts"].css).toBe(script);
+    const with_ = plain("sass --load-path=. styles/app.scss dist/app.css");
+    const w = await init(with_);
+    expect(w.out).not.toContain("add `--load-path");
+    expect(rd(with_, "styles/app.scss")).toContain(USE);
+  });
+  it("link: the package path, no load path for Vite, node_modules for plain sass", async () => {
+    const config = 'export default { link: true, adapters: ["scss"] };\n';
+    const dir = vite("scss", { "refract.config.ts": config });
+    await init(dir);
+    expect(rd(dir, "src/index.scss")).toContain('@use "@refractkit/manifest/scss/theme";');
+    expect(rd(dir, "vite.config.ts")).not.toContain("loadPaths");
+    const plain = project({ "package.json": '{"name":"acme-web"}', "refract.config.ts": config, "src/main.scss": "a { b: c }\n" }, { link: true });
+    const r = await init(plain);
+    expect(rd(plain, "src/main.scss")).toContain('@use "@refractkit/manifest/scss/theme";');
+    expect(r.out).toContain("--load-path=node_modules");
+  });
+  it("package (published, not installed): the line is printed, not written", async () => {
+    const dir = vite("scss", { "refract.config.ts": 'export default { package: "@acme/theme", adapters: ["scss"] };\n' });
+    const r = await init(dir);
+    expect(rd(dir, "src/index.scss")).not.toContain("@use");
+    expect(r.out).toContain("install @acme/theme first");
+    expect(rd(dir, "vite.config.ts")).not.toContain("loadPaths");
+  });
+  it("monorepo flags refuse --adapter scss", async () => {
+    const r = await run(project({ "package.json": '{"name":"acme","workspaces":["apps/*"]}' }), ["init", "--app", "apps/web", "--adapter", "scss"]);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain("--adapter is not available with --theme or --app yet");
   });
 });

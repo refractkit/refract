@@ -318,7 +318,7 @@ function jsonMapper(text: string, obj: JObj): Mapper | undefined {
 
 // ---- link: true ----
 /** What the build writes for this app, from the config as the build resolves it: the output folder the alias and Jest point at, and under `link` the linked package. `undefined` fields when there is no config or it does not resolve (the defaults apply). */
-export async function outInfo(cwd: string, pkg: Record<string, unknown>): Promise<{ outDir?: string; link?: { name: string; dir: string } }> {
+export async function outInfo(cwd: string, pkg: Record<string, unknown>): Promise<{ outDir?: string; link?: { name: string; dir: string }; published?: { name: string; dir: string } }> {
   if (!CONFIG_FILES.some((f) => existsSync(join(cwd, f)))) return {};
   const cfg = (await loadConfig(cwd)).config;
   if (cfg === undefined) return {};
@@ -330,7 +330,8 @@ export async function outInfo(cwd: string, pkg: Record<string, unknown>): Promis
   if (theme === undefined) return {};
   const clean = (p: string): string => posix(p).replace(/^\.\//, "").replace(/\/+$/, "");
   if (theme.linked && theme.packageDir !== undefined && theme.alias !== undefined) return { outDir: clean(theme.packageDir), link: { name: theme.alias, dir: clean(theme.packageDir) } };
-  return theme.out !== undefined ? { outDir: clean(theme.out) } : {};
+  const published = theme.package !== undefined && theme.packageDir !== undefined ? { name: theme.package, dir: clean(theme.packageDir) } : undefined;
+  return theme.out !== undefined ? { outDir: clean(theme.out), ...(published !== undefined && { published }) } : {};
 }
 
 /** The link of `link: true` alone, for a workspace package that depends on the theme package (a library the apps import in place): only the linked devDependency and its install line. */
@@ -614,7 +615,7 @@ function warnUnlayered(i: WireInput, items: WireItem[]): void {
     warns.push(
       template !== undefined
         ? `${rel}: the untouched ${template} stylesheet: ${count}. An unlayered rule beats every layer of the theme: delete these template rules (init edits no stylesheet)`
-        : `${rel}: ${count}. An unlayered rule beats every layer of the theme: wrap them in \`@layer app { … }\` and put \`@layer app, refract;\` at the top of the first stylesheet, before the theme import, so the theme wins over them (init edits no stylesheet)`,
+        : `${rel}: ${count}. An unlayered rule beats every layer of the theme: wrap them in \`@layer app { … }\` and put \`@layer app, refract;\` ${i.noCssEntry === true && /\.s[ac]ss$/.test(rel) ? "in a partial of its own that is `@use`d before the theme (Sass takes no rule before `@use`)" : "at the top of the first stylesheet, before the theme import"}, so the theme wins over them (init edits no stylesheet)`,
     );
   }
   for (const what of warns.slice(0, MAX_FILES)) items.push({ kind: "warn", what });
@@ -659,7 +660,7 @@ export const VITE_PLUGIN = "@refractkit/vite";
 export const VITE_PLUGIN_RANGE = "^0.2.0";
 const VITE_CONFIG_FILES = ["vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs", "vite.config.cts", "vite.config.cjs"];
 const STORYBOOK_MAINS = ["main.ts", "main.mts", "main.js", "main.mjs", "main.cts", "main.cjs"].map((f) => `.storybook/${f}`);
-const configObject = jestObject;
+export const configObject = jestObject;
 /** The code without its comments (strings are not read: a plain scan for the import and the call). */
 const uncommented = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
 /**
@@ -863,7 +864,7 @@ export const NEXT_PLUGIN = "@refractkit/next";
 /** The range `init` installs the Next plugin at: its own release line, like the Vite plugin's (a test keeps this equal to `packages/next`'s version line). */
 export const NEXT_PLUGIN_RANGE = "^0.2.0";
 /** Next's own list, in its order (it loads no `.cjs`). */
-const NEXT_CONFIG_FILES = ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.mts"];
+export const NEXT_CONFIG_FILES = ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.mts"];
 
 /** The export of a Next config file: `export default <expr>` or `module.exports = <expr>`. */
 function nextExport(ts: Ts, sf: SourceFile): { expr: import("typescript").Expression; stmt: import("typescript").Statement; cjs: boolean } | undefined {

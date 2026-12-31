@@ -189,7 +189,7 @@ Detects the project, installs the core and the CSS adapter, writes the theme and
   --force                       repair or replace what init wrote before
   --theme-format <ts|js|json>   the theme file: theme.ts (default), theme.js or theme.json
   --config-format <ts|js|json>  the config file: refract.config.ts (default), .js or .json
-  --adapter <names>             the adapters to install and list in the config: css (default), json, dtcg; repeat the flag or separate with commas
+  --adapter <names>             the adapters to install and list in the config: css (default), scss, json, dtcg; repeat the flag or separate with commas
   --yes                         accepted and ignored (init never prompts)
   --theme [folder]              monorepo: wire the theme package (default packages/ui)
   --app <folder>                monorepo: wire an app (repeatable)
