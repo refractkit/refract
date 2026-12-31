@@ -30,6 +30,10 @@ Render `GlobalStyle` once, at the root.
 A part takes its axes as props. To preset one, wrap the component (`(props) => <Button kind="soft" {...props} />`): the
 `attrs` of a `styled(Button)` run too late to reach it.
 
+`overrides` sets CSS properties of the utility families the theme lists, by token name:
+`<Button overrides={{ paddingInline: "lg" }}>`. It beats the part's own value and leaves its disabled and state feedback.
+`instance` names a parent's part that sits on this component: `<Button instance="rail.itemFilled">`.
+
 To put a part's styles on a styled component of your own, use its fragment:
 
 ```jsx

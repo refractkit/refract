@@ -2,8 +2,8 @@
 import type { AdapterFloor } from "@refractkit/core/adapter";
 import { floorOf } from "@refractkit/css-print";
 
-/** A block as printed: `export const Name = /*#__PURE__*\/ …(`css`);`, the only template literal on such a line's call. */
-const BLOCK = /^export const \w+ = \/\*#__PURE__\*\/ \w+\([^`]*`((?:[^`\\]|\\[\s\S])*)`\);$/gm;
+/** A block as printed: `export const Name = /*#__PURE__*\/ …(`css`);`, the only template literal on such a line's call; the names of a component's instance parts may follow it. */
+const BLOCK = /^export const \w+ = \/\*#__PURE__\*\/ \w+(?:<"[\w-]+", \w+>)?\([^`]*`((?:[^`\\]|\\[\s\S])*)`(?:, \{[^`\n]*\})?\);$/gm;
 
 export function styledFloor(files: Readonly<Record<string, string | Uint8Array>>): AdapterFloor | undefined {
   const sheets = Object.entries(files).flatMap(([path, contents]) => {
