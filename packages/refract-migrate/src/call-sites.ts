@@ -528,7 +528,7 @@ function takenApartAt(text: string, start: number, close: number): boolean {
   return /\b(?:getClass|classes|recipes|media|scheme)\b/.test(body);
 }
 /** The words of a hit, with the note that a module of an adapter written commented out needs the adapter enabled. */
-function noted(now: string, names: ScanNames): string {
+export function noted(now: string, names: ScanNames): string {
   const { styled, css } = names.modules ?? {};
   if (styled !== undefined) now = now.split("@refract-theme/styled").join(styled);
   if (css !== undefined) now = now.split("@refract-theme/theme.css").join(css);

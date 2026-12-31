@@ -18,7 +18,7 @@ It writes `theme.json`, `migrate-report.md` and, from a build config, `refract.c
 them. Nothing is dropped silently: each 0.1 feature is converted, or listed in the report with its file, line and what to do.
 To migrate a raw `theme.json` in place, give `--out` another path: the output is never the input, and the message says so. Review the diff, fix what the report lists, then `npx refract build`.
 
-Not in 0.2 yet: the styled-components adapter, the MCP server, the Figma bridge and the skills (they stay
+Not in 0.2 yet: the MCP server, the Figma bridge and the skills (they stay
 on 0.1 for now), and the keys `presets` and `fluid` (skipped with a warning that names them).
 
 What changed: [CHANGELOG.md](CHANGELOG.md#020). The short version is on the site, [Migrate from 0.1](docs/guides/migrate-from-0.1.md); the walkthrough follows, on a real report, and every flag, file and exit code is in [`refract migrate`](docs/reference/migrate.md).
@@ -81,7 +81,7 @@ npx refract migrate theme-ok.config.ts
 ```txt
 The migrated theme has 65 utility classes. 36 of 78 0.1 utility classes have a 0.2 class in the migrated theme (42 have none, listed with why; most are generated tones, which --keep-tones writes). An app build prints only the classes its files write in the new spelling: change your markup (--scan writes migrate-classes.json, old name to new) or the class is gone; name the classes built at run time in utilities.keep. 0.1's 1 recipe class is listed old to new in the report (1 printed as a mixin class): an app build prints only the ones its files write, so change your markup
 wrote theme.json (1837 bytes) and migrate-report.md and refract.config.ts from theme-ok.config.ts
-21 decisions to make · 2 guesses to review · 0 colour changes · 8 renames · 1 call sites · 3 done · mechanical: 12 rewrites
+20 decisions to make · 2 guesses to review · 0 colour changes · 8 renames · 2 call sites · 3 done · mechanical: 12 rewrites
 0 errors
 ```
 
@@ -205,7 +205,7 @@ input is a 0.1 build config, so it writes one) and `migrate-report.md`. This is 
 ```
 
 The `utilities` block is what the [utility classes](#utility-classes) come from. The
-config is the written file, with the two adapter instances 0.2.0 does not build yet commented out:
+config is the written file, with an instance for each of the five targets:
 
 ```txt
 // Written by refract migrate from theme-ok.config.ts (a 0.1 build config). Each 0.1 key it could not rewrite is a line of migrate-report.md.
@@ -219,16 +219,17 @@ export default {
     { use: "css", out: "./css" },
     { use: "css", name: "css-sub", out: "./sub" },
     "scss",
-    // the styled-components adapter is not supported yet (arrives in a later 0.2 release): it is written commented out until then
-    // { use: "styled-components", name: "sc", out: "./sc", js: false },
+    { use: "styled-components", name: "sc", out: "./sc", js: false },
     { use: "json", out: "./json", modes: true },
   ],
 } satisfies RefractConfig;
 ```
 
-The config's import names the core package you have installed: `@refractkit/core/config` once 0.2 is published. The
-commented-out instance is an [adapter not built yet](#rule-migrate-guide-not-yet-adapters): the project still builds
-with the other four. A project on 0.1's SCSS also changes its `@use` lines, variables and `@extend`s:
+The config's import names the core package you have installed, `@refractkit/core/config`. A project on 0.1's
+styled-components changes its imports, templates and recipes:
+[A project on 0.1's styled-components](docs/reference/migrate.md#rule-migrate-styled) has the table, and the report gives
+each line with this theme's names (`styled.usages`, and place by place with `--scan`); the new modules are described in
+[styled-components](docs/adapters/styled-components/start.md). A project on 0.1's SCSS also changes its `@use` lines, variables and `@extend`s:
 [A project on 0.1's SCSS](docs/reference/migrate.md#rule-migrate-scss) has the table, and the report names each place; the new
 module is described in [SCSS](docs/adapters/scss/start.md).
 
@@ -264,7 +265,7 @@ Start with the lines at the top of `migrate-report.md`: a headline when 0.2 does
 whole theme (here, utilities), then one count line, then what was scanned and assumed:
 
 ```txt
-21 decisions to make · 2 guesses to review · 0 colour changes · 8 renames · 1 call sites · 3 done · mechanical: 12 rewrites
+20 decisions to make · 2 guesses to review · 0 colour changes · 8 renames · 2 call sites · 3 done · mechanical: 12 rewrites
 
 call sites not scanned: pass --scan
 
@@ -374,7 +375,7 @@ In 0.2: the component's helper from the manifest: button.root({ ... }) returns {
 | --- | --- | --- |
 | states | state blocks written in components and globals | converted (1) |
 | utilities | utility families written | converted (2); cut (2): utilities, utilities.colors; an app build prints only the classes its files write in the new spelling: change the markup (migrate-classes.json, with --scan) or the class is gone; names built at run time go to utilities.keep |
-| adapter instances | instances written live in the config (an instance written commented out is not built yet) | converted (4); not built yet (1): config.adapters[3] (styled-components) |
+| adapter instances | instances written live in the config (an instance written commented out is not built yet) | converted (5) |
 | components and mixins | components, and mixins under the subsystems, written | converted (4) |
 | files | 0.1 files whose name or folder changes, listed under Renames (a file with no 0.2 file, and a file that keeps its name, are not counted) | renamed (8) |
 ```
@@ -388,8 +389,8 @@ A theme or config key that 0.2.0 accepts and does not build is [skipped with a w
 migrated theme above has none of them.
 
 <a id="rule-migrate-guide-not-yet-adapters"></a>
-An adapter instance 0.2 does not build yet ([styled-components](docs/start/first-hour.md#rule-not-yet-adapters),
-`react-native`, a baked instance (`values: "baked"`, what 0.1's `inline` targets become) and the class-based instances
+An adapter instance 0.2 does not build yet ([`react-native`](docs/start/first-hour.md#rule-not-yet-adapters),
+a baked instance (`values: "baked"`, what 0.1's `inline` targets become) and the class-based instances
 under `strategy: "atomic"`, see [Values](docs/reference/values.md#values-strategy)) fails alone with an error naming it; `strict` does not raise it. `migrate` therefore writes each one
 commented out in `refract.config.ts` and lists it under "Decisions to make" and in the coverage row "adapter instances", so
 a migrated project builds with exit 0. Remove the comment marks when the release that brings the adapter is installed. ([Values](docs/reference/values.md#values-adapters-values))
@@ -455,14 +456,15 @@ component are checked by hand, or by migrating the parent and the child together
 
 ## Install the adapters the config names
 
-The migrated config names 0.2 adapters (`css`, `scss` and `json` above). Install each one before you build: with a package
+The migrated config names 0.2 adapters (`css`, `scss`, `styled-components` and `json` above). Install each one before you build: with a package
 missing, `build` and `check` fail that instance with `adapter.not-installed` and write nothing for it. For this config:
 
 ```sh
-npm install -D @refractkit/css @refractkit/scss @refractkit/json sass
+npm install -D @refractkit/css @refractkit/scss @refractkit/styled-components @refractkit/json sass
+npm install styled-components@^6.4.0
 ```
 
-`sass` is there for the SCSS output; leave it out if the project has it. The commented-out `styled-components` instance needs no install until it is built.
+`sass` is there for the SCSS output; leave it out if the project has it. The printed modules import `styled-components`, 6.4.0 or later.
 
 ## Check and build
 
@@ -492,7 +494,8 @@ css-sub utilities: 65 classes, 4.5 kB, 0.6 kB gzip, largest family spacing (3.1 
 floor (Refract's output): Chrome 111, Safari 16.4 (range media), Firefox 113
 utility classes: all 65 printed (no class, variable or import of the theme in the 4 files read; if the app is in another folder, name its files in content)
 css-sub utility classes: all 65 printed (no class, variable or import of the theme in the 4 files read; if the app is in another folder, name its files in content)
-checked 44 files for generated/ (nothing written)
+sc utility classes: all 65 printed (no class, variable or import of the theme in the 4 files read; if the app is in another folder, name its files in content)
+checked 56 files for generated/ (nothing written)
 scanned 0 .scss/.sass files
 content: default, no variable read in 4 files, every token printed (walk)
 0 errors, 1 note

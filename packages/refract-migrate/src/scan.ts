@@ -2,7 +2,7 @@
 // `call-site` item with its file and line, and the classes are also written as a map (`migrate-classes.json`) a codemod can apply.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { NO_CLASS, SCAN_ROWS, STYLED_ROWS, componentHelper, scanText } from "./call-sites.js";
+import { NO_CLASS, SCAN_ROWS, STYLED_ROWS, componentHelper, noted, scanText } from "./call-sites.js";
 import type { CallSiteRow, ScanNames } from "./call-sites.js";
 import { apiUse, readSass, sassArg, sassBlocks, sassNames, sassUse } from "./sass.js";
 import type { SassNames, SassText, SassUse } from "./sass.js";
@@ -295,13 +295,14 @@ export function scan(i: ScanInput): ScanResult {
       // an import or an extend a comment holds is no call site
       if (isSass && h.row.id === "import-scss" && !/@(?:use|import|forward)|url\(|["']/.test(code[h.line - 1] ?? "")) continue;
       hits++;
-      const specific = h.now !== h.row.now;
+      const now = noted(h.row.now, i.names);
+      const specific = h.now !== now;
       if (h.row.id === "import-scss") {
         // an import line that only says to add scss/api where variables are read is not one that loads it
         api ||= /^`@use "[^"]*\/scss\/api" as /.test(h.now);
         if (indentedAt(h.line)) h = { ...h, now: h.now.replace(/;`/g, "`") };
       }
-      items.push({ kind: "call-site", path: `calls.${h.row.id}`, source: { file: name, line: h.line }, what: `${h.was}. In 0.2: ${h.now}`, fix: h.fix, entries: [], snippet: h.snippet, group: { was: h.row.was, now: h.row.now }, ...(specific && { detail: h.now }) });
+      items.push({ kind: "call-site", path: `calls.${h.row.id}`, source: { file: name, line: h.line }, what: `${h.was}. In 0.2: ${h.now}`, fix: h.fix, entries: [], snippet: h.snippet, group: { was: h.row.was, now }, ...(specific && { detail: h.now }) });
     }
     if (SASS_FILE.test(file) && i.names.adapters?.has("scss") === true) {
       code.forEach((l, k) => {

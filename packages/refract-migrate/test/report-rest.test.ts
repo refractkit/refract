@@ -543,6 +543,10 @@ describe("5. a 0.1 project: imports resolved against the output folders, receive
     // the recipe class is the part's class in 0.2, read from the written theme; the layout container is the structure's class
     expect(map["dt-components-buttons-primary"]).toBe("dt-buttons-primary");
     expect(map["dt-components-buttons-secondary"]).toBe("dt-buttons-secondary");
+    // the instance has its own folder: every line that names the styled module names that one
+    const media = items.find((i) => i.path === "theme.media")!;
+    expect(media.fix).toContain('from "@refract-theme/sc/styled"');
+    expect(items.filter((i) => JSON.stringify(i).includes("@refract-theme/styled"))).toEqual([]);
     expect(map["dt-layout-container"]).toBe("dt-container");
     // a subsystem recipe's class is the mixin's class (utilities.mixins)
     expect(map["dt-colors-solid-brand"]).toBe("dt-colors-solid-brand");

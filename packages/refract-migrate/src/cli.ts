@@ -757,10 +757,12 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
     if (pairs.length > 0)
       items.push({ kind: "rename", path: "variables", source: { file: named }, what: `the CSS variables and Sass variables are spelled another way: 0.1 printed --<prefix>-<subsystem>-<path> (colors, layout, typography), 0.2 prints --<prefix>-<namespace>-<path> in kebab case (colors -> color, layout.spacing -> spacing, typography.fontSize -> text); ${pairs.length} of the written theme's ${Object.keys(manifestFacts.tokens).length} tokens change name`, fix: "rename the variables in your own CSS, Sass and styles (--scan lists each use and migrate-classes.json maps every variable found to its 0.2 name); a Sass variable has no prefix and is read through the module (--<prefix>-color-brand is <namespace>.$color-brand)", entries: pairs.length > 40 ? [...pairs.slice(0, 40), `and ${pairs.length - 40} more (manifest.json lists every token's variable after refract build)`] : pairs });
   }
+  // the instance's own folder is in the module's name
+  if (styledModules !== undefined) for (const it of items) if (it.path === "theme.media") it.fix = it.fix.split("@refract-theme/styled").join(styledModules.styled);
   // 0.1's styled-components: what an app can have written and the 0.2 line of each, with this theme's names; the scan says them place by place
   const styled: StyledFacts | undefined = styledModules === undefined || manifestFacts === undefined ? undefined : { modules: styledModules, tokens: Object.keys(manifestFacts.tokens), components: manifestFacts.components, raw: result.merged ?? raw, old: loaded.data, axisClasses: result.axisClasses };
   if (styled !== undefined) items.push({ ...styledTable(styled), source: { file: named } });
-  else if (styledModules !== undefined) items.push({ kind: "call-site", path: "styled.usages", source: { file: named }, what: "the lines that replace 0.1's styled-components usages are not listed: the written theme has errors, so its names are not known", fix: "fix the errors and run migrate again", entries: [] });
+  else if (styledModules !== undefined) items.push({ kind: "call-site", path: "styled.usages", source: { file: named }, what: "the lines that replace 0.1's styled-components usages are not listed, and the scan leaves out reads of a token (theme.colors.brand): the written theme has errors, so its names are not known", fix: "fix the errors and run migrate again", entries: [] });
   // the call-site scan (Q1236, Q1283): `--scan` globs, else the targets' content globs; no file is edited
   const globs = flags.scan.length > 0 ? flags.scan : contentGlobs;
   let scanned: ReturnType<typeof scan> | undefined;
