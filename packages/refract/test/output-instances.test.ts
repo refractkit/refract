@@ -118,13 +118,13 @@ describe("4. subpaths of the first and later instances", () => {
 });
 
 describe("5. an adapter that is not built yet fails alone", () => {
-  it("scss and styled-components: adapter.not-yet at their instance, the plain text names the feature, the others print", async () => {
+  it("react-native and styled-components: adapter.not-yet at their instance, the plain text names the feature, the others print", async () => {
     const css = make("css", () => [{ path: "theme.css", contents: "c" }]);
-    const r = await build(THEME, { adapters: [{ use: css }, "scss", "styled-components"] } as never);
+    const r = await build(THEME, { adapters: [{ use: css }, "react-native", "styled-components"] } as never);
     expect(Object.keys(r.outputs)).toEqual(["css"]);
     const nots = r.messages.filter((m) => m.code === "adapter.not-yet");
     expect(nots.map((m) => [m.level, m.path])).toEqual([["error", "adapters[1]"], ["error", "adapters[2]"]]);
-    expect(nots[0]!.problem).toBe("the scss adapter is not supported yet (arrives in a later 0.2 release): the instance scss writes nothing");
+    expect(nots[0]!.problem).toBe("the react-native adapter is not supported yet (arrives in a later 0.2 release): the instance native writes nothing");
     expect(nots[0]!.fix).toBe("remove the instance for now");
   });
 });

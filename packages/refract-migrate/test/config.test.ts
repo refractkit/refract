@@ -34,7 +34,7 @@ function project(config: string, extra: Record<string, string> = {}, pkg: unknow
   for (const name of ["refract", "refract-css", "refract-json"]) symlinkSync(join(PACKAGES, name), join(dir, "node_modules", "@theme-registry", name), "dir");
   // the 0.2 packages, which core loads the written config's adapters from
   mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
-  for (const [name, folder] of [["core", "refract"], ["css", "refract-css"], ["json", "refract-json"]] as const) symlinkSync(join(PACKAGES, folder), join(dir, "node_modules", "@refractkit", name), "dir");
+  for (const [name, folder] of [["core", "refract"], ["css", "refract-css"], ["json", "refract-json"], ["scss", "refract-scss"]] as const) symlinkSync(join(PACKAGES, folder), join(dir, "node_modules", "@refractkit", name), "dir");
   return dir;
 }
 const BASE = { "node_modules/@acme/base/package.json": JSON.stringify({ name: "@acme/base", main: "theme.json" }), "node_modules/@acme/base/theme.json": JSON.stringify({ format: 2, colors: { ink: "#111111" } }) };
@@ -105,25 +105,27 @@ describe("1. a css target, a json target and a parent", () => {
   });
 });
 
-describe("2. adapters 0.2 does not build yet", () => {
+describe("2. adapters 0.2 does not build yet, and scss, which it does", () => {
   const textOf = (use: string, baked = false): string => {
     const row = baked ? NOT_YET_BAKED : NOT_YET_ADAPTERS[use]!;
     return `${row.feature} is not supported yet (arrives in ${whenOf(row)})`;
   };
 
-  it("writes each one commented out with the text of core's table, one adapter item each, and core builds the config with exit 0", () => {
+  it("writes each one commented out with the text of core's table, one adapter item each, the scss instance live (core's row is for a package that is not installed), and core builds the config with exit 0", () => {
     const dir = project("not-yet.config.ts");
     const r = migrate(dir, "not-yet.config.ts");
     ok(r);
     const config = read(dir, "refract.config.ts");
-    expect(config).toContain(`// ${textOf("scss")}: it is written commented out until then\n    // { use: "scss", name: "scss"`.replace(', name: "scss"', ""));
+    expect(config).toContain('    { use: "scss", out: "./scss" },');
+    expect(config).not.toContain("the scss adapter is not supported");
     expect(config).toContain(`// ${textOf("styled-components")}: it is written commented out until then\n    // { use: "styled-components", name: "sc", out: "./sc", js: false },`);
     expect(config).toContain(`// ${textOf("css", true)}: it is written commented out until then\n    // { use: "css", name: "email", out: "./email", values: "baked" },`);
-    expect(config).not.toMatch(/^ {4}[{"]/m);
+    expect(config.match(/^ {4}[{"]/gm)).toHaveLength(1);
     const adapters = itemsOf(r.stdout).filter((i) => i.kind === "adapter" && i.what.includes("written commented out"));
-    expect(adapters.map((i) => i.path)).toEqual(["config.adapters[0]", "config.adapters[1]", "config.adapters[2]"]);
-    expect(adapters.map((i) => i.what)).toEqual([textOf("scss"), textOf("styled-components"), textOf("css", true)].map((t) => expect.stringContaining(t)));
+    expect(adapters.map((i) => i.path)).toEqual(["config.adapters[1]", "config.adapters[2]"]);
+    expect(adapters.map((i) => i.what)).toEqual([textOf("styled-components"), textOf("css", true)].map((t) => expect.stringContaining(t)));
     ok(buildIn(dir));
+    expect(existsSync(join(dir, "dist/scss/scss/_theme.scss"))).toBe(true);
   });
 
   it("two styled-components targets and an inline css target are all commented out, and js: false is written unless 0.1 said language: js", () => {

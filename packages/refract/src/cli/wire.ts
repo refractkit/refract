@@ -30,7 +30,7 @@
 //  - `sort-keys`: an ESLint flat config of those shapes that turns the rule on (not commented out, not another plugin's `x/sort-keys`) gets `{ files: ["theme.ts", "**/*.theme.ts"], rules: { "sort-keys": "off" } }`.
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep, posix as posixPath } from "node:path";
 import { loadTypescriptFrom } from "./fix.js";
 
 export type Ts = typeof import("typescript");
@@ -118,7 +118,7 @@ export const indentUnit = (t: string): string => {
   return m === null ? "  " : m[1]!;
 };
 /** A value as text: inline when `indent` is null, else objects one member per line. `raw` values are printed as given. */
-class Raw {
+export class Raw {
   constructor(readonly text: string) {}
 }
 export interface Style {
@@ -175,7 +175,8 @@ export function insertMember(t: string, box: Box, make: (indent: string | null) 
   const text = (indent: string | null): string => make(indent).replace(/\r?\n/g, eol);
   if (box.ends.length === 0) {
     const base = lineIndent(t, box.open);
-    return `${t.slice(0, box.open + 1)}${eol}${base}${unit}${text(base + unit)}${eol}${base}${t.slice(box.close)}`;
+    // an empty object or array may still hold a comment: it stays above the new member
+    return `${t.slice(0, box.open + 1)}${t.slice(box.open + 1, box.close).trimEnd()}${eol}${base}${unit}${text(base + unit)}${eol}${base}${t.slice(box.close)}`;
   }
   const last = box.ends[box.ends.length - 1]!;
   const c = skipTrivia(t, last);
@@ -678,7 +679,7 @@ export function insertFirstImport(text: string, line: string): string {
   return sawDirective ? `${text.slice(0, after)}${eol}${line}${text.slice(after)}` : `${line}${eol}${text}`;
 }
 /** Inserts a line after the last import of a script file (the Vite config's `node:url`), found by the parser; after a trailing comment on that line, never inside it. */
-function addImportAfterLast(ts: Ts, file: string, text: string, line: string): string {
+export function addImportAfterLast(ts: Ts, file: string, text: string, line: string): string {
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const imports = sf.statements.filter(ts.isImportDeclaration);
   if (imports.length === 0) return insertFirstImport(text, line);
@@ -780,8 +781,26 @@ export const entries = (framework: string, router: "app" | "pages" | undefined):
 };
 const cssRel = (file: string, out = "refract"): string => dotted(posix(relative(dirname(file), `${out}/theme.css`)));
 const NAMES: Record<string, string> = { astro: "Astro", nuxt: "Nuxt", sveltekit: "SvelteKit", remix: "Remix", angular: "Angular" };
-const HAS_CSS_IMPORT = /import\s+["'][^"']*(?:@refract-theme|\brefract)\/theme\.css["']/;
-const HAS_FONTS_IMPORT = /import\s+["'][^"']*(?:@refract-theme|\brefract)\/fonts\.css["']/;
+/** The theme's output as an app names it: the file that names it, the output folder and, under `link` or `package`, the theme package. */
+export interface ThemeAt {
+  from: string;
+  out: string;
+  name?: string;
+}
+/** Is `spec` the output file `leaf`: by the alias, the package, any path ending in `refract/<leaf>`, or a path that resolves to `<out>/<leaf>`? `bare` (CSS and HTML): a path without `./` is relative too. */
+export function isThemeFile(spec: string, at: ThemeAt, leaf: string, bare = false): boolean {
+  if (spec === `${ALIAS}/${leaf}` || (at.name !== undefined && spec === `${at.name}/${leaf}`)) return true;
+  if (new RegExp(`\\brefract/${leaf.replace(".", "\\.")}$`).test(spec)) return true;
+  if (!spec.endsWith(`/${leaf}`)) return false;
+  const places = spec.startsWith("@/") ? [`src/${spec.slice(2)}`, spec.slice(2)] : spec.startsWith("/") ? [spec.slice(1)] : bare || spec.startsWith(".") ? [`${dirname(at.from)}/${spec}`] : [];
+  return places.some((p) => posixPath.normalize(posix(p)) === posixPath.normalize(`${at.out}/${leaf}`));
+}
+/** The first import (a script) or `<link>` (HTML) of the output file `leaf` in `text`, as a pattern that matches that one. */
+export function themeRef(text: string, at: ThemeAt, leaf: string, kind: "import" | "link"): RegExp | undefined {
+  const all = kind === "import" ? /import\s+["']([^"']+)["']/g : /<link[^>]*href=["']([^"']+)["'][^>]*>/g;
+  for (const m of text.matchAll(all)) if (isThemeFile(m[1]!, at, leaf, kind === "link")) return new RegExp(m[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return undefined;
+}
 /** A line of `text` that matches `at`, as its range (without the end of line). */
 const lineOf = (text: string, at: number): { start: number; end: number } => {
   const nl = text.indexOf("\n", at);
@@ -793,8 +812,8 @@ const lineOf = (text: string, at: number): { start: number; end: number } => {
  * theme has font faces, which `init` does not know before a build (a new theme has none): the build's output says, so it is wired when `<out>/fonts.css` is on disk, on `init`'s run after its first build and on a re-run.
  * `link` is the line of the theme's sheet (an import or a `<link>`); the new line is that line with `theme.css` read as `fonts.css`, right after it, in the file's own style.
  */
-function addFonts(text: string, link: RegExp, has: RegExp): { text: string; line: string } | undefined {
-  if (has.test(text)) return undefined;
+function addFonts(text: string, link: RegExp, has: boolean): { text: string; line: string } | undefined {
+  if (has) return undefined;
   const m = link.exec(text);
   if (m === null) return undefined;
   const { start, end } = lineOf(text, m.index);
@@ -815,9 +834,12 @@ function wireEntry(i: WireInput, aliasRead: boolean, files: Map<string, string>,
       return;
     }
     const text = read(cwd, html)!;
-    const THEME_LINK = /<link[^>]*href=["']\/?(?:\.\/)?refract\/theme\.css["'][^>]*>/;
-    if (THEME_LINK.test(text)) {
-      const more = fonts ? addFonts(text, THEME_LINK, /href=["']\/?(?:\.\/)?refract\/fonts\.css["']/) : undefined;
+    const at_: ThemeAt = { from: html, out: i.outDir ?? "refract", ...((i.link ?? i.published) !== undefined && { name: (i.link ?? i.published)!.name }) };
+    const themeLink = (t: string): RegExp | undefined => themeRef(t, at_, "theme.css", "link");
+    const hasFonts = (t: string): boolean => themeRef(t, at_, "fonts.css", "link") !== undefined;
+    const present = themeLink(text);
+    if (present !== undefined) {
+      const more = fonts ? addFonts(text, present, hasFonts(text)) : undefined;
       if (more === undefined) items.push({ kind: "keep", path: html, reason: "stylesheet link present" });
       else {
         files.set(html, more.text);
@@ -836,7 +858,7 @@ function wireEntry(i: WireInput, aliasRead: boolean, files: Map<string, string>,
     const onOwnLine = text.slice(lineStart, at).trim() === "";
     const head = lineIndent(text, at);
     const linked = onOwnLine ? `${text.slice(0, lineStart)}${head}  ${link}${eol}${text.slice(lineStart)}` : `${text.slice(0, at)}${link}${text.slice(at)}`;
-    const more = fonts ? addFonts(linked, THEME_LINK, /href=["']\/?(?:\.\/)?refract\/fonts\.css["']/) : undefined;
+    const more = fonts ? addFonts(linked, themeLink(linked)!, hasFonts(linked)) : undefined;
     files.set(html, more?.text ?? linked);
     items.push({ kind: "edit", path: html, what: "the stylesheet link (serve the refract folder as static files)", lines: more === undefined ? [link] : [link, more.line] });
     return;
@@ -853,8 +875,12 @@ function wireEntry(i: WireInput, aliasRead: boolean, files: Map<string, string>,
     return;
   }
   const text = read(cwd, file)!;
-  if (HAS_CSS_IMPORT.test(text)) {
-    const more = fonts ? addFonts(text, HAS_CSS_IMPORT, HAS_FONTS_IMPORT) : undefined;
+  const at: ThemeAt = { from: file, out: i.outDir ?? "refract", ...((i.link ?? i.published) !== undefined && { name: (i.link ?? i.published)!.name }) };
+  const cssImport = (t: string): RegExp | undefined => themeRef(t, at, "theme.css", "import");
+  const hasFonts = (t: string): boolean => themeRef(t, at, "fonts.css", "import") !== undefined;
+  const present = cssImport(text);
+  if (present !== undefined) {
+    const more = fonts ? addFonts(text, present, hasFonts(text)) : undefined;
     if (more === undefined) items.push({ kind: "keep", path: file, reason: "CSS import present" });
     else {
       files.set(file, more.text);
@@ -865,7 +891,7 @@ function wireEntry(i: WireInput, aliasRead: boolean, files: Map<string, string>,
   const st = scriptStyle(text);
   const line = `import ${st.str(aliasRead ? CSS : cssRel(file, i.outDir))}${st.semi}`;
   const placed = insertFirstImport(text, line);
-  const more = fonts ? addFonts(placed, HAS_CSS_IMPORT, HAS_FONTS_IMPORT) : undefined;
+  const more = fonts ? addFonts(placed, cssImport(placed)!, hasFonts(placed)) : undefined;
   files.set(file, more?.text ?? placed);
   items.push({ kind: "edit", path: file, what: aliasRead ? "the theme's CSS, first among the imports" : "the theme's CSS, first among the imports (relative path: the alias is not wired)", lines: more === undefined ? [line] : [line, more.line] });
 }

@@ -1,0 +1,30 @@
+@use "sass:math";
+@use "../../generated/scss/variables" as v;
+@use "../../generated/scss/styles";
+
+$tones: (brand: v.$dt-colors-brand, ink: v.$dt-colors-ink);
+
+@mixin card($tone: v.$dt-colors-brand) {
+  border-color: $tone;
+  padding: v.$dt-layout-spacing-md;
+}
+
+.card {
+  @include card;
+  background: rgba(v.$dt-colors-brand, 0.5);
+  margin: v.$dt-layout-spacing-md * 2;
+  top: 0 - v.$dt-layout-spacing-sm;
+  width: calc(100% - #{v.$dt-layout-spacing-md});
+}
+
+@each $name, $tone in $tones {
+  .tone-#{$name} { color: $tone; }
+}
+
+@media (min-width: 768px) {
+  .card { padding: v.$dt-layout-spacing-sm; }
+}
+
+.action { @extend .dt-components-button-root; }
+.action-loud { @extend .dt-components-button-loud; }
+.caption { @extend .dt-typography-text-label; }

@@ -1,4 +1,4 @@
-// A 0.1 build config with the three targets 0.2 does not build yet: scss, styled-components and a css target with inline values.
+// A 0.1 build config with an scss target, which 0.2 builds, and the two it does not yet: styled-components and a css target with inline values.
 import { defineConfig } from "@theme-registry/refract/build";
 import { createCssAdapter } from "@theme-registry/refract-css";
 import { createScssAdapter } from "@theme-registry/refract-scss";

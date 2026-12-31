@@ -95,8 +95,8 @@ describe("1. the scan reads app code with the call-site table (Q1236)", () => {
     expect(said("global-style").what).toContain('import { GlobalStyle } from "@refract-theme/styled"');
     expect(said("theme-media").what).toContain("media.up(name)");
     expect(said("theme-scheme").what).toContain("modes.theme.dark");
-    expect(sites.find((i) => i.path === "calls.import-scss" && i.snippet!.includes("../out/variables"))!.what).toContain('@use "refract/scss/api" as *');
-    expect(sites.find((i) => i.path === "calls.import-scss" && i.snippet!.includes("../out/theme"))!.what).toContain('@use "refract/scss/theme"');
+    expect(sites.find((i) => i.path === "calls.import-scss" && i.snippet!.includes("../out/variables"))!.what).toContain('@use "refract/scss/api" as refractkit;');
+    expect(sites.find((i) => i.path === "calls.import-scss" && i.snippet!.includes("../out/theme"))!.what).toContain('@use "refract/scss/theme";');
     expect(said("override").what).toContain("retheme.apply(document, seeds)");
     expect(said("override-scope").what).toContain("retheme(seeds");
     expect(said("import-css").what).toContain('import "@refract-theme/theme.css"');
@@ -428,6 +428,7 @@ describe("5. a 0.1 project: imports resolved against the output folders, receive
       "import-styled src/Styled.tsx:5",
       "import-styled src/Styled.tsx:6",
       "import-styled src/Styled.tsx:7",
+      "media-query src/styles/vars.scss:5",
       "override src/runtime.ts:13",
       "override-other src/Alias.tsx:15",
       "override-scope src/runtime.ts:14",
@@ -466,9 +467,9 @@ describe("5. a 0.1 project: imports resolved against the output folders, receive
     expect(said("import-css", "src/Card.tsx", "styles.css")).toContain('import "@refract-theme/theme.css"');
     expect(said("import-css", "src/Alias.tsx", "@/generated/css/styles.css")).toContain('import "@refract-theme/theme.css"');
     expect(said("import-styled", "src/Alias.tsx", "~/generated/sc/theme")).toContain('"@refract-theme/styled"');
-    expect(said("import-scss", "src/styles/app.scss", "generated/scss/styles")).toContain('@use "refract/scss/theme"');
-    expect(said("import-scss", "src/styles/app.scss", "as v")).toContain('@use "refract/scss/api" as *');
-    expect(said("import-scss", "src/styles/app.scss", "as v")).toContain("$<prefix>-color-brand");
+    expect(said("import-scss", "src/styles/app.scss", "generated/scss/styles")).toContain('@use "generated/scss/scss/theme";');
+    expect(said("import-scss", "src/styles/app.scss", "as v")).toContain('@use "generated/scss/scss/api" as dt;');
+    expect(said("import-scss", "src/styles/app.scss", "as v")).toContain("through dt.");
     expect(said("import-json", "src/Card.tsx", "theme.json")).toContain("@refract-theme/theme.json");
     expect(said("import-styled", "src/Styled.tsx", "/media")).toContain('import { media } from "@refract-theme/styled"');
     expect(said("import-styled", "src/Styled.tsx", "/scheme")).toContain("modes.theme.dark");
@@ -500,8 +501,8 @@ describe("5. a 0.1 project: imports resolved against the output folders, receive
     expect(variables["--dt-layout-spacing-md"]).toBe("--dt-spacing-md");
     expect(variables["--dt-layout-spacing-sm"]).toBe("--dt-spacing-sm");
     expect(variables["--dt-typography-fontsize-sm"]).toBe("--dt-text-sm");
-    expect(variables["$dt-colors-brand"]).toBe("$dt-color-brand");
-    expect(variables["$dt-layout-spacing-md"]).toBe("$dt-spacing-md");
+    expect(variables["$dt-colors-brand"]).toBe("dt.$color-brand");
+    expect(variables["$dt-layout-spacing-md"]).toBe("dt.$spacing-md");
     // a tone 0.1 derived for every token is not a token the theme writes: null, with the reason
     expect(variables["--dt-colors-brand-dark"]).toBeNull();
     expect(items.find((i) => i.path === "variables.--dt-colors-brand-dark")!.what).toContain("no 0.2 variable");

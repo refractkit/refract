@@ -33,6 +33,7 @@ import { childExtends } from "./scopes.js";
 import { DEFAULT_DELTA_E, MigrateUsageError, migrate } from "./migrate.js";
 import { coverage } from "./coverage.js";
 import { oldFileNames, wroteName } from "./files.js";
+import { sassNames } from "./sass.js";
 import { itemLines, orderItems, renderReportParts } from "./report.js";
 import { manifestFactsOf, scan, variableRenames } from "./scan.js";
 import type { ManifestFacts } from "./scan.js";
@@ -545,6 +546,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
   let removedClasses = false;
   let configFacts: NonNullable<Parameters<typeof coverage>[0]["config"]> | undefined;
   let outTargets: ConfigResult["targets"] = [];
+  let scssFolders: ConfigResult["sass"] = [];
   let disabled: Set<string> = new Set();
   if (loaded.config !== undefined) {
     if (configPath === input || same(configPath, input)) return stop(`the config would replace the file being migrated (${configShown})`, "write --out <a file in another folder>");
@@ -561,7 +563,8 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
     outputs = migrated.outputs;
     targetEmits = migrated.targets;
     outTargets = migrated.targets;
-    disabled = new Set(migrated.instances.filter((x) => x.comment !== undefined).map((x) => x.use));
+    scssFolders = migrated.sass;
+    disabled = new Set(migrated.instances.filter((x) => x.comment !== undefined && !migrated.instances.some((y) => y.use === x.use && y.comment === undefined)).map((x) => x.use));
     customNaming = migrated.theme.customNaming === true;
     const live = migrated.instances.filter((x) => x.comment === undefined);
     const liveAt = new Set(live.map((x) => x.from));
@@ -748,7 +751,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
   if (manifestFacts !== undefined && naming !== undefined && outTargets.some((t) => t.use === "css" || t.use === "scss" || t.use === "styled-components")) {
     const pairs = variableRenames(manifestFacts, naming.classPrefix ?? naming.was);
     if (pairs.length > 0)
-      items.push({ kind: "rename", path: "variables", source: { file: named }, what: `the CSS variables and Sass variables are spelled another way: 0.1 printed --<prefix>-<subsystem>-<path> (colors, layout, typography), 0.2 prints --<prefix>-<namespace>-<path> in kebab case (colors -> color, layout.spacing -> spacing, typography.fontSize -> text); ${pairs.length} of the written theme's ${Object.keys(manifestFacts.tokens).length} tokens change name`, fix: "rename the variables in your own CSS, Sass and styles (--scan lists each use and migrate-classes.json maps every variable found to its 0.2 name); the Sass variables take the same names with a $", entries: pairs.length > 40 ? [...pairs.slice(0, 40), `and ${pairs.length - 40} more (manifest.json lists every token's variable after refract build)`] : pairs });
+      items.push({ kind: "rename", path: "variables", source: { file: named }, what: `the CSS variables and Sass variables are spelled another way: 0.1 printed --<prefix>-<subsystem>-<path> (colors, layout, typography), 0.2 prints --<prefix>-<namespace>-<path> in kebab case (colors -> color, layout.spacing -> spacing, typography.fontSize -> text); ${pairs.length} of the written theme's ${Object.keys(manifestFacts.tokens).length} tokens change name`, fix: "rename the variables in your own CSS, Sass and styles (--scan lists each use and migrate-classes.json maps every variable found to its 0.2 name); a Sass variable has no prefix and is read through the module (--<prefix>-color-brand is <namespace>.$color-brand)", entries: pairs.length > 40 ? [...pairs.slice(0, 40), `and ${pairs.length - 40} more (manifest.json lists every token's variable after refract build)`] : pairs });
   }
   // the call-site scan (Q1236, Q1283): `--scan` globs, else the targets' content globs; no file is edited
   const globs = flags.scan.length > 0 ? flags.scan : contentGlobs;
@@ -765,14 +768,18 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
     const oldOut = new Set(outTargets.flatMap((t) => (t.outAbs === undefined ? [] : [resolve(t.outAbs)])));
     const skip = [...outputs.slice(0, 1).filter((d) => !oldOut.has(resolve(d))), resolve(dirname(outPath), "refract"), outPath, reportPath, classesPath, join(dirname(outPath), CONFIG_FILE)];
     const project = dirname(input);
-    const outDirs = outTargets.flatMap((t) => (t.outAbs === undefined || root(t.outAbs) ? [] : [{ abs: asPosix(t.outAbs), rel: asPosix(relative(project, t.outAbs)), use: t.use }]));
+    const sass = sassNames(naming.now, scssFolders[0]?.base);
+    const outDirs = outTargets.flatMap((t) => {
+      const scss = t.use === "scss" ? scssFolders.find((f) => f.outAbs === t.outAbs)?.base : undefined;
+      return t.outAbs === undefined || root(t.outAbs) ? [] : [{ abs: asPosix(t.outAbs), rel: asPosix(relative(project, t.outAbs)), use: t.use, ...(scss !== undefined && { sass: scss }) }];
+    });
     const oldNames = oldFileNames(targetEmits, loaded.data);
     const wroters = outTargets.flatMap((t) => (t.outAbs === undefined ? [] : [{ dir: asPosix(resolve(t.outAbs)), is: wroteName(t.use, t.emit, t.options, t.flags, oldNames) }]));
     const wrote = (abs: string): boolean => {
       const a = asPosix(abs);
       return wroters.some((w) => a.startsWith(`${w.dir}/`) && w.is(a.slice(w.dir.length + 1).split("/")[0] ?? "") && !a.slice(w.dir.length + 1).includes("/"));
     };
-    scanned = scan({ globs, cwd: o.cwd, skip, wrote, names: { files: oldNames, adapters: new Set(outTargets.map((t) => t.use)), outDirs, roots: [...new Set([project, resolve(o.cwd)])].map(asPosix), disabled }, was: naming.classPrefix ?? naming.was, prefix: naming.now, customNaming, utilityNames: result.utilityNames, axisClasses: result.axisClasses, raw: result.merged ?? raw, ...(manifestFacts !== undefined && { manifest: manifestFacts }) });
+    scanned = scan({ globs, cwd: o.cwd, skip, wrote, names: { files: oldNames, adapters: new Set(outTargets.map((t) => t.use)), outDirs, roots: [...new Set([project, resolve(o.cwd)])].map(asPosix), disabled, sass }, was: naming.classPrefix ?? naming.was, prefix: naming.now, customNaming, utilityNames: result.utilityNames, axisClasses: result.axisClasses, raw: result.merged ?? raw, ...(manifestFacts !== undefined && { manifest: manifestFacts }) });
     items.push(...scanned.items);
     for (const g of scanned.empty) {
       const what = `the glob ${JSON.stringify(g)} matches no file`;

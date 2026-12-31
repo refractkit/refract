@@ -65,16 +65,22 @@ import { planThemePackage, planWiring, workspaceSpec } from "./wire.js";
 import type { WireInput, WirePlan } from "./wire.js";
 import { needsNextPlugin, needsVitePlugin, nextConfigHasPlugin, NEXT_PLUGIN, NEXT_PLUGIN_RANGE, outInfo, planDeployFiles, planLinkOnly, planMore, viteConfigHasPlugin, VITE_PLUGIN, VITE_PLUGIN_RANGE } from "./wire-more.js";
 import { listCommand } from "./nearest.js";
-import { apiLine, noCssEntry, planSass, sassDecision } from "./wire-sass.js";
+import { apiLine, noCssEntry, planSass, rootStylesheet, sassDecision } from "./wire-sass.js";
 
 /** The wiring of an app: the single-app plan, then the monorepo one (Jest, unlayered rules, `.dockerignore`, `link: true`) built on it; with `sass`, the Sass one on top (`css`: the css adapter is wired too). */
 const planApp = async (i: WireInput, sass?: { css: boolean }): Promise<WirePlan> => {
   const info = await outInfo(i.cwd, i.pkg);
   const full: WireInput = { ...i, ...(info.outDir !== undefined && { outDir: info.outDir }), ...(info.link !== undefined && { link: info.link }), ...(info.published !== undefined && { published: info.published }) };
-  const decision = sass === undefined ? undefined : sassDecision(full, sass.css);
-  const wired: WireInput = decision !== undefined && noCssEntry(decision) ? { ...full, noCssEntry: true } : full;
-  const plan = await planMore(wired, await planWiring(wired));
-  return decision === undefined ? plan : planSass(wired, plan, decision);
+  if (sass === undefined) return planMore(full, await planWiring(full));
+  const decision = sassDecision(full, sass.css);
+  const plan = async (d: typeof decision): ReturnType<typeof planSass> => {
+    const wired: WireInput = noCssEntry(d) ? { ...full, noCssEntry: true } : full;
+    return planSass(wired, await planMore(wired, await planWiring(wired)), d);
+  };
+  const first = await plan(decision);
+  // no load path to write: the root stylesheet takes no line, so the css adapter's theme.css must be wired: planned again
+  const without = { ...decision, noLoadPath: true };
+  return first.noLoadPath && noCssEntry(decision) && !noCssEntry(without) ? plan(without) : first;
 };
 
 /** Test hooks of `init` (MainOptions.init): what runs an install command, and the user agent to read. */
@@ -138,6 +144,25 @@ const ADAPTERS: Readonly<Record<string, string>> = {
 };
 /** The range `sass` is installed at when the project has no compiler: the adapter's optional peer is `>=1.50.0`. */
 const SASS_RANGE = "^1.50.0";
+/** Can a declared range hold a version from 1.50.0 on? What is not a version range (a tag, a path, a protocol) counts as able. */
+function reachesSass(declared: string): boolean {
+  return declared.split("||").some((part) => {
+    const range = part.trim().replace(/^npm:.*@/, "");
+    if (/^[a-z]+:/i.test(range)) return true;
+    const hyphen = /\s-\s+v?([\d.x*]+)/.exec(range);
+    const terms = hyphen !== null ? [`<=${hyphen[1]!}`] : [...range.matchAll(/(<=|<|>=|>|\^|~|=)?\s*v?(\d+(?:\.(?:\d+|x|\*))*)/g)].map((m) => `${m[1] ?? ""}${m[2]!}`);
+    return terms.every((term) => {
+      const op = /^[<>=^~]*/.exec(term)![0];
+      const [major = 0, minor, patch] = term.slice(op.length).split(".").map((n) => (/^\d+$/.test(n) ? Number(n) : undefined));
+      if (op.startsWith(">")) return true;
+      if (op === "<") return major > 1 || (major === 1 && ((minor ?? 0) > 50 || ((minor ?? 0) === 50 && (patch ?? 0) > 0)));
+      // `^1.2`, `1`, `~1`, `1.x`: any 1.x from there on
+      if (major !== 1) return major > 1;
+      if (op === "^" || minor === undefined) return true;
+      return minor >= 50;
+    });
+  });
+}
 type Format = "ts" | "js" | "json";
 const FORMATS: readonly Format[] = ["ts", "js", "json"];
 const THEME_SCHEMA = "./node_modules/@refractkit/core/schema/theme.schema.json";
@@ -1043,10 +1068,21 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
     else missing.push(n);
   }
   // `sass` is the adapter's optional peer: installed with the rest when the project has no compiler of its own
+  let sassWarning: string | undefined;
   if (flags.adapters.includes("scss")) {
     const compiler = ["sass", "sass-embedded"].find((n) => have[n] !== undefined);
-    if (compiler !== undefined) changes.push({ kind: "keep", package: compiler, reason: "present" });
-    else missing.push("sass");
+    if (compiler !== undefined) {
+      changes.push({ kind: "keep", package: compiler, reason: "present" });
+      // init changes no dependency of the project's: an old compiler is a warning
+      let installed: string | undefined;
+      for (let dir = cwd; installed === undefined; dir = dirname(dir)) {
+        const v = readJson(join(dir, "node_modules", compiler, "package.json"))?.["version"];
+        if (typeof v === "string") installed = v;
+        if (dir === dirname(dir)) break;
+      }
+      const old = !reachesSass(have[compiler]!) ? `${compiler} ${JSON.stringify(have[compiler])}` : installed !== undefined && !reachesSass(installed) ? `the installed ${compiler} ${installed}` : undefined;
+      if (old !== undefined) sassWarning = `${old} is older than the Sass theme needs (1.50.0): set ${compiler} to ${JSON.stringify(SASS_RANGE)} and install it (init changes no dependency of yours)`;
+    } else missing.push("sass");
   }
   const install = installCommand(manager, missing.map((n) => `${n}@${rangeOf(n, own.range)}`));
   if (missing.length > 0) changes.push({ kind: "install", command: install.display, packages: missing });
@@ -1083,6 +1119,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   let wiredFiles = new Map<string, string>();
   let wired = false;
   const todo: Change[] = [];
+  if (sassWarning !== undefined) todo.push({ kind: "warn", what: sassWarning });
   const wireBase = (from: Record<string, unknown>): WireInput => ({ cwd, pkg: from, framework, jobScripts: true, ...(!withCss && !withScss && { noCss: true }), ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }) });
   const sassWiring = withScss ? { css: withCss } : undefined;
   if (framework !== "library") {
@@ -1102,7 +1139,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   if (configs.length > 0 && flags.configFormatGiven && configs[0] !== configFile) todo.push({ kind: "warn", what: `--config-format ${flags.configFormat} not applied: ${configs[0]} exists and is kept; to change the format, rewrite it as ${configFile} and delete it` });
   if (configs.length > 0 && flags.adapterGiven) {
     const absent = flags.adapters.filter((a) => kept?.includes(a) !== true);
-    if (absent.length > 0) todo.push({ kind: "warn", what: `--adapter ${absent.join(",")} not applied to ${configs[0]}: it exists and is kept; add ${absent.map((a) => JSON.stringify(a)).join(", ")} to its \`adapters\`` });
+    if (absent.length > 0) todo.push({ kind: "warn", what: `--adapter ${absent.join(",")} not applied to ${configs[0]}: it exists and is kept; add ${absent.map((a) => JSON.stringify(a)).join(", ")} to its \`adapters\`, then run refract init again` });
   }
   const nothingToDo = !flags.force && themeKept && built && changes.every((c) => c.kind === "keep");
   const warnings = todo.filter((c) => c.kind === "warn").length;
@@ -1184,7 +1221,9 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
     if (!ctx.json && more.length > 0) io.stdout.write(`wrote ${more.map(([rel]) => rel).join(", ")} (the theme's font faces)\n`);
   }
   const sassInfo = withScss ? await outInfo(cwd, pkg) : {};
-  const sassUse = apiLine(sassInfo.link?.name ?? sassInfo.published?.name ?? sassInfo.outDir ?? "refract", prefix.value);
+  // the indented syntax takes no semicolon
+  const indented = withScss && rootStylesheet({ cwd, pkg, framework, ...(router !== undefined && { router }), ...(sassInfo.outDir !== undefined && { outDir: sassInfo.outDir }) })?.syntax === "sass";
+  const sassUse = apiLine(sassInfo.link?.name ?? sassInfo.published?.name ?? sassInfo.outDir ?? "refract", prefix.value, indented ? "" : ";");
   // the command that keeps the output fresh is one init wrote: the wrapped dev, else theme:dev, else the watch itself
   const finalScripts = ((): Record<string, unknown> => {
     const sc = readJson(pkgFile)?.["scripts"];
@@ -1199,7 +1238,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
     for (const c of jobs) io.stdout.write(`script ${c.what.slice(7)}: ${SCRIPT_JOBS[c.what.slice(7)] ?? "added"}\n`);
     for (const c of changes) if (c.kind === "not-yet") io.stdout.write(`${describe(c)}\n`);
     if (wired && buildsBefore) io.stdout.write(`note: \`${manager} ${manager === "npm" ? "ci && npm run build" : "install && " + manager + " run build"}\` builds twice, once from the install script and once before the build script; the second is cheap (nothing changed, nothing written)\n`);
-    io.stdout.write(`the variable names (--${prefix.value}-…) are listed by \`${listCommand(exec)}\` and in the "tokens" of the manifest.json beside the output; an unknown one in your CSS is a \`check.unknown-variable\` warning with the nearest name\nnext: run \`${watchCmd}\` to keep the output and token types fresh${withCss ? `, and use var(--${prefix.value}-…) in your CSS` : ""}${withScss ? `${withCss ? "; in your .scss files" : ", and in your .scss files"} add \`${sassUse}\`` : ""}\n`);
+    io.stdout.write(`the variable names (--${prefix.value}-…) are listed by \`${listCommand(exec)}\` and in the "tokens" of the manifest.json beside the output; an unknown one in your CSS is a \`check.unknown-variable\` warning with the nearest name\nnext: run \`${watchCmd}\` to keep the output and token types fresh${withCss ? `, and use var(--${prefix.value}-…) in your CSS` : ""}${withScss ? `${withCss ? "; in your Sass files" : ", and in your Sass files"} add \`${sassUse}\`` : ""}\n`);
     // the build printed its own counts line: init adds none
     return 0;
   }

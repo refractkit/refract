@@ -199,7 +199,7 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
   });
 
   it("an adapter instance not built yet fails alone; the others print and the model stays", async () => {
-    const r = await build(theme(), { adapters: ["css", "scss", { use: "json" }, "styled-components"] } as never, { adapters: { css: files, json: files } });
+    const r = await build(theme(), { adapters: ["css", "react-native", { use: "json" }, "styled-components"] } as never, { adapters: { css: files, json: files } });
     expect(Object.keys(r.outputs)).toEqual(["css", "json"]);
     expect(errors(r)).toEqual(["error[adapter.not-yet] adapters[1]", "error[adapter.not-yet] adapters[3]"]);
     const m = r.messages.find((x) => x.path === "adapters[1]")!;
@@ -208,6 +208,13 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
     expect(m.problem + (m.fix ?? "")).not.toMatch(/M\d|ADR|\bQ\d|step \d/);
     expect(m.fix).toBe("remove the instance for now");
     expect(r.model).toBeDefined();
+  });
+
+  it("the scss adapter without its package says what to install", async () => {
+    const r = await build(theme(), { adapters: ["css", "scss"] } as never, { adapters: { css: files } });
+    expect(Object.keys(r.outputs)).toEqual(["css"]);
+    expect(errors(r)).toEqual(["error[adapter.not-installed] adapters[1]"]);
+    expect(r.messages.find((x) => x.path === "adapters[1]")!.fix).toContain("npm install -D @refractkit/scss");
   });
 
   it("values: baked fails its instance alone; strategy: atomic fails every class-based instance once and keeps the json one", async () => {
@@ -421,7 +428,7 @@ describe("3. one list: dedupe, effective levels, order", () => {
     expect(at("components.alpha")).toBeLessThan(at("adapters[0]") === -1 ? got.length : at("adapters[0]"));
     // the model stops the adapters here (a reference is unknown), so run a clean theme for the trailing check
     const clean = await build(theme({ presets: { radix: RADIX } }), { root: ":host", themes: [{ name: "main", theme: theme() }], adapters: ["css", "scss"] } as never);
-    expect(lines(clean).slice(-2)).toEqual(["error[adapter.not-installed] adapters[0]", "error[adapter.not-yet] adapters[1]"]);
+    expect(lines(clean).slice(-2)).toEqual(["error[adapter.not-installed] adapters[0]", "error[adapter.not-installed] adapters[1]"]);
     expect(lines(clean).indexOf("warning[build.not-yet] presets.radix")).toBeGreaterThan(lines(clean).indexOf("warning[build.not-yet] config.root"));
     // every theme message names its theme and its path; config and adapter messages are about the project, so no theme label
     for (const x of r.messages) {
@@ -721,7 +728,7 @@ describe("the examples (build-config, child-themes, brands, states)", () => {
       const m = await load("build-config/14-beast-mode.ts");
       const r = await build(structuredClone(m["default"]), structuredClone(m["config"]), { packageJson: m["packageJson"], adapters: ADAPTERS });
       const got = lines(r);
-      expect(got).toEqual(expect.arrayContaining(["error[adapter.not-yet] adapters[3]", "error[adapter.not-yet] adapters[4]", "error[adapter.not-yet] adapters[1].values"]));
+      expect(got).toEqual(expect.arrayContaining(["error[adapter.not-installed] adapters[3]", "error[adapter.not-yet] adapters[4]", "error[adapter.not-yet] adapters[1].values"]));
       expect(got).not.toContain("warning[build.not-yet] config.content"); // content is scanned now (step 184)
       expect(got).not.toContain("warning[build.not-yet] config.themes[0].include"); // include is read by the CLI now (step 187)
       expect(got).toContain("warning[build.not-yet] config.adapters[2].shadow");

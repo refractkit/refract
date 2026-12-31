@@ -35,7 +35,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, globSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, matchesGlob, posix, relative, resolve, sep } from "node:path";
 import type { Message } from "../config.js";
-import { className } from "../core/names/index.js";
+import { className } from "../adapter.js";
 import { judged } from "./nearest.js";
 import type { Fix, PrintedNames } from "./nearest.js";
 import { isPnpmWorkspace } from "./commands.js";
