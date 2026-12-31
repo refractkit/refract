@@ -11,7 +11,7 @@ const THEME: R = {
   colors: { ink: "#111111" },
   components: { button: { parts: { root: { css: { color: { ref: "colors.ink" } } }, icon: { css: { color: { ref: "colors.ink" } } } } } },
 };
-const FILES = ["scss/_api.scss", "scss/_guard.scss", "scss/_theme.scss"];
+const FILES = ["scss/_api.scss", "scss/_guard.scss", "scss/_theme.scss", "scss/_tokens.scss"];
 /** A build with the adapter supplied under its name, as the command line supplies an installed one. */
 const run = async (adapters: R[], theme: R = THEME, more: R = {}): Promise<R> => (await build(theme as never, { prefix: "df", ...more, adapters } as never, { adapters: { scss } } as never)) as R;
 const errors = (r: R): R[] => r.messages.filter((m: R) => m.level === "error");

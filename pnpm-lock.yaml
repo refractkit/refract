@@ -428,6 +428,9 @@ importers:
       '@refractkit/css':
         specifier: workspace:^
         version: link:../refract-css
+      '@refractkit/css-print':
+        specifier: workspace:*
+        version: link:../css-print
       '@rollup/plugin-terser':
         specifier: ^0.4.4
         version: 0.4.4(rollup@3.30.0)

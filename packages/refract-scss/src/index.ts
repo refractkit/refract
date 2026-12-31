@@ -1,25 +1,45 @@
 // The SCSS adapter (0.2): a Sass module with two entries (ADR 0010 decision 4). `scss/_theme.scss` emits the theme and is loaded once; `scss/_api.scss` emits nothing and is what other stylesheets load. Both start
-// with the version guard. No tokens, members or rules yet. Written against `@refractkit/core/adapter` and `/options` only.
+// with the version guard. The members so far are the tokens (`tokens.ts`); no rules yet. Written against `@refractkit/core/adapter` and `/options` only.
 import { className, defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import { obj } from "@refractkit/core/options";
 import { guard } from "./guard.js";
 import { loudBanner, silentBanner } from "./banner.js";
+import { tokensFile } from "./tokens.js";
 
 export const scssAdapter = defineAdapter({
   name: "scss",
   api: 1,
   // no option of its own yet: any other key is `config.adapter-option`
   options: obj({}),
+  codes: {
+    "scss.no-form": { level: "warning" },
+    "scss.unknown-value": { level: "note" },
+  },
   capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers", family: "css", rules: true, utilities: true, instanceParts: true, pseudoElements: true },
-  print(_model, _core, ctx) {
+  print(model, core, ctx) {
     // a brand's call prints nothing: the module is the theme's
     if (ctx.brand !== undefined) return [];
     const silent = silentBanner(ctx.banner);
     const use = '@use "guard";\n';
+    const tokens = tokensFile(model, core, ctx.prefix, ctx.rootSize);
+    for (const { entry, why } of tokens.notPrinted)
+      ctx.report({ code: "scss.no-form", path: entry.source, problem: `the scss adapter cannot print the ${entry.kind} token ${entry.path} (${why}), so it is left out of scss/_tokens.scss`, fix: "give it a value the adapter can write, or remove the token to silence this" });
+    const [first] = tokens.unknown;
+    if (first !== undefined) {
+      const list = tokens.unknown.map(({ entry, scope }) => (scope === undefined ? entry.path : `${entry.path} (in ${scope})`));
+      ctx.report({
+        code: "scss.unknown-value",
+        path: first.entry.source,
+        problem: `the build can't know the value of ${list.join(", ")}, so $tokens-static and $scopes-static leave ${list.length === 1 ? "it" : "them"} out ($tokens and the variables keep ${list.length === 1 ? "it" : "them"})`,
+        fix: "write a literal, a reference or a derivation of known values if a stylesheet needs the value at build time",
+        sources: tokens.unknown.map(({ entry }) => ({ path: entry.source })),
+      });
+    }
     return [
       { path: "scss/_theme.scss", contents: `${loudBanner(ctx.banner)}${use}` },
       // nothing this file loads may reach the CSS, so its banner is a silent comment
-      { path: "scss/_api.scss", contents: `${silent}${use}` },
+      { path: "scss/_api.scss", contents: `${silent}${use}@forward "tokens";\n` },
+      { path: "scss/_tokens.scss", contents: `${silent}${tokens.text}` },
       { path: "scss/_guard.scss", contents: `${silent}${guard}` },
     ];
   },

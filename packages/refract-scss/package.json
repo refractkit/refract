@@ -70,6 +70,7 @@
     "@refractkit/conformance": "workspace:^",
     "@refractkit/core": "workspace:^",
     "@refractkit/css": "workspace:^",
+    "@refractkit/css-print": "workspace:*",
     "@rollup/plugin-terser": "^0.4.4",
     "@rollup/plugin-typescript": "^11.1.6",
     "@types/node": "^24",
