@@ -78,6 +78,7 @@
     "@theme-registry/theme-fixtures": "workspace:^",
     "@types/node": "^24",
     "@types/react": "^19",
+    "esbuild": "0.28.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "rimraf": "^5.0.5",

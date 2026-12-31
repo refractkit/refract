@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./compare": "./src/compare/index.ts",
     "./packed": "./src/packed.ts",
+    "./rich-components": "./src/rich-components.ts",
     "./rules-of": "./src/rules-of.ts",
     "./width-modes": "./src/width-modes.ts",
     "./random-theme": "./src/random-theme.ts",

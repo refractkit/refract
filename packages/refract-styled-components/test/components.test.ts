@@ -2,10 +2,13 @@
 import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fixtures } from "@refractkit/conformance";
 import { css } from "@refractkit/css";
+import { build as esbuild } from "esbuild";
+import { rollup } from "rollup";
+import { RICH } from "@theme-registry/theme-fixtures/rich-components";
 import { sheetOf } from "@theme-registry/theme-fixtures/rules-of";
 import type { Sheet } from "@theme-registry/theme-fixtures/rules-of";
 import { errors, run } from "./built.js";
@@ -13,6 +16,7 @@ import type { R } from "./built.js";
 import { appOf, PACKAGE, render } from "./render.js";
 
 const ALL = await fixtures();
+const worked = ALL.find((f) => f.name === "worked-example")!.theme as R;
 const CSS_AND_STYLED = [{ use: css }, { use: "styled-components" }];
 const appFor = (r: R, list: readonly R[] = [{ use: "css" }, { use: "styled-components" }], sc?: Record<string, string>): ReturnType<typeof appOf> => appOf(r, list, sc);
 
@@ -28,8 +32,8 @@ function items(selector: string): string[] {
   }
   return out.map((s) => s.trim());
 }
-/** Without the white space and quotes each writer chooses for itself. */
-const plain = (s: string): string => s.replace(/"([\w-]+)"/g, "$1").replace(/\s*([,:>+~()])\s*/g, (m, c: string) => (c === ")" || c === "(" ? m.trim() + (c === ")" && m.endsWith(" ") ? " " : "") : c)).replace(/\s+/g, " ").trim();
+/** Without the white space and quotes each writer chooses for itself. A space before `:` stays: `& :where(…)` is another selector than `&:where(…)`. */
+const plain = (s: string): string => s.replace(/"([\w-]+)"/g, "$1").replace(/\s*([,>+~])\s*/g, "$1").replace(/([:(])\s+/g, "$1").replace(/\s+\)/g, ")").replace(/\s+/g, " ").trim();
 /** One line per selector item, in order: the layer, the at-rules, the selector, the declarations. */
 const linesOf = (sheet: Sheet): { item: string; line: (selector: string) => string }[] =>
   sheet.rules.flatMap((r) => items(r.selector).map((item) => ({ item, line: (s: string) => plain(`${r.layer} | ${r.wrappers.join(" ")} | ${s} | ${r.declarations.map((d) => d.join(":")).join(";")}`) })));
@@ -41,26 +45,39 @@ function onPart(item: string, anchor: string): string | undefined {
   for (const m of item.matchAll(own)) {
     const before = item.slice(0, m.index);
     const depth = [...before].reduce((d, c) => d + (c === "(" ? 1 : c === ")" ? -1 : 0), 0);
-    if (depth === 0 && /[\s>+~]$/.test(before)) return `&:where(${before}*)${item.slice(m.index + anchor.length + 1)}`;
+    // what the selector asks of the part itself behind it (`:not(.p > .p-item)`) is asked of `*` too
+    if (depth === 0 && /[\s>+~]$/.test(before)) return `&:where(${before}*)${item.slice(m.index + anchor.length + 1).replace(own, "*")}`;
   }
   return undefined;
 }
 
+/** `RICH`, and what it lacks: `has`, pseudo-elements, a responsive axis, a part with no rule that another looks at, a root that is only a container. */
+const MORE: R = {
+  ...RICH,
+  components: {
+    ...RICH["components"],
+    menu: { parts: { root: { css: { display: "block" } }, icon: {}, item: { css: { order: 1 }, when: [{ if: { has: { part: "icon", state: "hover" } }, css: { order: 2 } }], pseudo: { before: { css: { content: '"x"' } } } } } },
+    shell: { parts: { root: { container: true }, body: { css: { order: 3 } } } },
+    field: { axes: { size: { $default: "sm", $responsive: ["md"], sm: { css: { height: 1 } }, lg: { css: { height: 2 } } } }, element: "input", css: { color: "red" } },
+  },
+};
+const THEMES: { name: string; theme: unknown; themes?: unknown }[] = [{ name: "every condition", theme: MORE }, ...ALL];
+
 describe("the CSS a page gets is theme.css's", () => {
-  for (const f of ALL)
+  for (const f of THEMES)
     it(f.name, async () => {
-      const r = await run(CSS_AND_STYLED, f.theme, f.themes === undefined ? {} : { themes: f.themes });
+      const r = await run(CSS_AND_STYLED, f.theme as R, f.themes === undefined ? {} : { themes: f.themes });
       expect(errors(r)).toEqual([]);
-      const printed = r.outputs.styled as Record<string, string>;
-      const names = [...printed["styled/components.js"]!.matchAll(/^export const (\w+) = .*? part\("\w+", "([\w-]+)", (\w+)\.(\w+),/gm)].map((m) => m[1]!);
+      const names = [...(r.outputs.styled["styled/components.js"] as string).matchAll(/^export const (\w+) = /gm)].map((m) => m[1]!);
       const app = appFor(r);
       try {
         const page = render(app, `h("div", null, ${names.map((n) => `h(styled.${n}, { key: "${n}" })`).join(", ") || '"none"'})`);
         const theme = linesOf(sheetOf(r.outputs.css["theme.css"]));
         const got = linesOf(page.css);
-        // each component wrote its anchor beside its hash
+        // a component for every part the class helpers have, but an instance part; each wrote its anchor beside its hash
         const classes = [...page.html.matchAll(/class="([\w-]+) ([\w-]+)"/g)].map((m) => [m[1]!, m[2]!] as const);
-        expect(classes).toHaveLength(names.length);
+        const parts = Object.values(JSON.parse(r.files["manifest.json"]).components as R).flatMap((c: R) => Object.values(c["parts"] as R)).filter((p: R) => p["instance"] === undefined).map((p: R) => p["anchor"] as string);
+        expect(classes.map(([anchor]) => anchor).sort()).toEqual(parts.sort());
         let compared = 0;
         for (const [anchor, hash] of classes) {
           const mine = got.filter((x) => x.item.startsWith(`.${hash}`)).map((x) => x.line(`&${x.item.slice(hash.length + 1)}`));
@@ -75,9 +92,52 @@ describe("the CSS a page gets is theme.css's", () => {
         app.remove();
       }
     });
+  it("every block starts with the layer statement, and a condition stands on the element itself", async () => {
+    const app = appFor(await run(CSS_AND_STYLED, worked));
+    try {
+      for (const n of ["Button", "ButtonIcon"]) {
+        const { text } = render(app, `h(styled.${n})`);
+        expect(text, n).toMatch(/^\s*(?:\/\*!sc\*\/\s*)?@layer refract\.tokens,/);
+        expect(text.match(/@layer refract\.tokens,/g), n).toHaveLength(1);
+        expect(text, n).toMatch(/\.\w+:where\(/);
+        expect(text, n).not.toMatch(/\.\w+ :where\(/);
+      }
+    } finally {
+      app.remove();
+    }
+  });
 });
 
-const worked = ALL.find((f) => f.name === "worked-example")!.theme as R;
+it("two parts with one export name are an error, naming both", async () => {
+  const r = await run([{ use: "styled-components" }], { format: 2, components: { button: { parts: { root: { css: { color: "red" } }, icon: { css: { color: "red" } } } }, "button-icon": { css: { color: "blue" } } } });
+  expect(errors(r).map((m) => [m.code, m.problem])).toContainEqual(["name.clash", "components.button-icon and components.button.parts.icon are both the component ButtonIcon in styled/components"]);
+});
+
+it("says which rule it can't print, and prints the others", async () => {
+  const r = await run([{ use: "styled-components" }], { format: 2, components: { tip: { css: { color: "red" }, states: { hover: { css: { gap: { external: "gap" } } } } } } });
+  expect(errors(r)).toEqual([]);
+  expect(r.messages.filter((m: R) => m.code === "styled-components.no-form").map((m: R) => [m.level, m.path])).toEqual([["warning", "components.tip.states.hover"]]);
+  expect(r.outputs.styled["styled/components.js"]).toContain("color: red;");
+});
+
+describe("a bundle", async () => {
+  const app = appFor(await run(CSS_AND_STYLED, MORE));
+  writeFileSync(join(app.root, "one.js"), `import { MenuItem } from "${PACKAGE}/styled";\nconsole.log(MenuItem);\n`);
+  writeFileSync(join(app.root, "data.js"), `import { LAYERS } from "${PACKAGE}/styled";\nconsole.log(LAYERS);\n`);
+  const kept = (code: string): R => ({ item: code.includes("&::before"), others: /shell|card|button|field/i.test(code.replace(/df-button-\w+/g, "")), styled: code.includes("styled-components") });
+  const esb = async (entry: string): Promise<string> => (await esbuild({ entryPoints: [join(app.root, entry)], bundle: true, write: false, format: "esm", external: ["styled-components"], define: { "process.env.NODE_ENV": '"production"' } })).outputFiles[0]!.text;
+  const roll = async (entry: string): Promise<string> => {
+    const b = await rollup({ input: join(app.root, entry), external: ["styled-components"], plugins: [{ name: "resolve", resolveId: (id, from) => (id.startsWith(PACKAGE) ? join(app.folder, "styled/index.js") : id.startsWith(".") ? join(dirname(from!), id) : null) }] });
+    return (await b.generate({ format: "es" })).output[0].code;
+  };
+  for (const [name, bundle] of [["esbuild", esb], ["Rollup", roll]] as const)
+    it(`${name} drops the components a page doesn't use`, async () => {
+      expect(kept(await bundle("one.js"))).toEqual({ item: true, others: false, styled: true });
+      expect(kept(await bundle("data.js"))).toMatchObject({ item: false, others: false });
+    });
+  it("cleans up", () => app.remove());
+});
+
 
 describe("the markup", async () => {
   const r = await run(CSS_AND_STYLED, worked);
@@ -98,6 +158,10 @@ describe("the markup", async () => {
     expect(page.html).toMatch(/data-df-button-kind="soft" class="[^"]*\bdf-button\b[^"]*"/);
     expect(page.css.rules.filter((x) => x.layer === "").map((x) => x.declarations)).toEqual([[["color", "tomato"]]]);
     expect(page.css.rules.some((x) => x.layer === "refract.base.parts")).toBe(true);
+  });
+  it("sees an axis given as a prop, not by an extension's attrs: those run after the part's", () => {
+    expect(html('h(component(styled.Button).attrs({ kind: "soft" })``)')).not.toContain("data-df-button-kind");
+    expect(html('h((props) => h(styled.Button, { kind: "soft", ...props }), { position: "first" })')).toContain('data-df-button-kind="soft" data-df-button-position="first"');
   });
   it("has the part's name in devtools, not in the class", () => {
     const out = app.node("name.mjs", `import { Button, ButtonIcon } from "${PACKAGE}/styled";\nprocess.stdout.write([Button.displayName, ButtonIcon.displayName, String(Button)].join());\n`);
@@ -120,6 +184,7 @@ describe("the markup", async () => {
       const main = at("styled");
       expect(main["rules"].length).toBeGreaterThan(10);
       expect(at("small/styled")).toEqual(main);
+      expect(x.outputs["small"]["styled/components.js"]).toContain("@layer refract.base.parts{&{");
     } finally {
       other.remove();
     }
