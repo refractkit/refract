@@ -113,7 +113,7 @@ const freePort = (): Promise<number> =>
   });
 
 /** Loads the page: what it asked for, what the console said, and the buttons as computed. */
-const visit = async (url: string) => {
+const visit = async (url: string, awaits: readonly RegExp[] = []) => {
   const page = await browser!.newPage();
   const said: string[] = [];
   const asked: string[] = [];
@@ -122,7 +122,8 @@ const visit = async (url: string) => {
   page.on("request", (r) => void asked.push(new URL(r.url()).pathname));
 
   try {
-    await page.goto(url, { waitUntil: "networkidle" });
+    // the requests a test counts are waited for by name: `networkidle` alone can come before a slow server's
+    await Promise.all([...awaits.map((a) => page.waitForRequest((r) => a.test(new URL(r.url()).pathname))), page.goto(url, { waitUntil: "networkidle" })]);
     const styles = await page.evaluate(() => [...document.querySelectorAll("button")].map((b) => [getComputedStyle(b).textTransform, getComputedStyle(b).letterSpacing]));
     return { said: said.join("\n"), asked, styles };
   } finally {
@@ -131,12 +132,12 @@ const visit = async (url: string) => {
 };
 
 /** The dev server for one visit, and the files of the modules the browser asked it for. */
-const dev = async (ws: string, config: string) => {
+const dev = async (ws: string, config: string, awaits: readonly RegExp[] = []) => {
   const app = join(ws, "app");
   const server = await createServer({ root: app, configFile: join(app, config), logLevel: "silent", server: { port: await freePort(), host: "127.0.0.1" } });
   try {
     await server.listen();
-    const seen = await visit(server.resolvedUrls!.local[0]!);
+    const seen = await visit(server.resolvedUrls!.local[0]!, awaits);
     // `/@fs/…` is a file served where it lies and `/node_modules/…` one under the app; a pre-bundled dependency's source is what the optimizer recorded
     const optimized = Object.values(server.environments.client.depsOptimizer?.metadata.optimized ?? {}).map((d) => d.src!);
     const served = seen.asked.flatMap((u) => (u.startsWith("/@fs/") ? [u.slice("/@fs".length)] : u.startsWith("/node_modules/") && !u.startsWith("/node_modules/.vite") ? [join(app, u)] : []));
@@ -203,7 +204,37 @@ describe("@refractkit/vite e2e: one styled-components and one React for output o
     expect(seen.said).not.toMatch(/hook call|several instances|pageerror|^error /im);
     expect(seen.styles).toEqual(BOTH);
 
-    const bare = await dev(ws, unbundled(ws, "vite.bare.mjs"));
+    const bare = await dev(ws, unbundled(ws, "vite.bare.mjs"), [/^\/node_modules\/styled-components\//, /\/theme\/node_modules\/styled-components\//]);
     expect(copiesOf(ws, bare.files, "styled-components")).toEqual(TWO("styled-components"));
+  });
+
+  it("the server renders both buttons and collects the theme's CSS, and can't without the plugin", async () => {
+    const ws = workspace();
+    const app = join(ws, "app");
+    writeFileSync(
+      join(app, "server.js"),
+      `import { createElement as h } from "react";
+import { renderToString } from "react-dom/server";
+import { ServerStyleSheet } from "styled-components";
+import { Button } from "../theme/refract/styled/index.js";
+export const page = () => {
+  const sheet = new ServerStyleSheet();
+  const html = renderToString(sheet.collectStyles(h(Button, null, "plain")));
+  return { html, css: sheet.getStyleTags() };
+};
+`,
+    );
+    const page = async (config: string): Promise<{ html: string; css: string }> => {
+      const server = await createServer({ root: app, configFile: join(app, config), logLevel: "silent", server: { middlewareMode: true, ws: false } });
+      try {
+        return ((await server.ssrLoadModule("/server.js")) as { page: () => { html: string; css: string } }).page();
+      } finally {
+        await server.close();
+      }
+    };
+    const got = await page("vite.config.mjs");
+    expect(got.html).toMatch(/^<button class="[^"]+">plain<\/button>$/);
+    expect(got.css).toMatch(/text-transform:\s*uppercase/);
+    await expect(page("vite.bare.mjs")).rejects.toThrow(/useContext/);
   });
 });

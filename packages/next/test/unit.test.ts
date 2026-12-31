@@ -114,6 +114,15 @@ describe("aliases (ADR 0010 decision 10: one key for every package in the manife
     expect(Object.keys(cfg.turbopack.resolveAlias)).not.toContain("missing");
   });
 
+  it("the aliased peers are compiled into the bundle, beside the user's own list; one the user keeps outside stays outside, as Next refuses it in both lists", async () => {
+    const dir = app();
+    stub.report = () => report([output(dir, { react: ">=18", "styled-components": "^6", lib: "^1" })]);
+    const load = async (user: object): Promise<unknown> => ((await withRefract(user as never, { cwd: dir })(DEV, { defaultConfig: {} })) as { transpilePackages?: string[] }).transpilePackages;
+    expect(await load({})).toEqual(["lib", "styled-components"]);
+    expect(await load({ transpilePackages: ["mine", "lib"] })).toEqual(["mine", "lib", "styled-components"]);
+    expect(await load({ serverExternalPackages: ["styled-components"] })).toEqual(["lib"]);
+  });
+
   it("webpack's build worker stays on (setting `webpack` would turn it off), unless the config says", async () => {
     const dir = app();
     type W = { experimental: Record<string, unknown> };

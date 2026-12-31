@@ -339,7 +339,7 @@ function aliasesFor(root: string, peers: string[]): { webpack: Record<string, st
 }
 
 type Hook = (config: unknown, options: { dev?: boolean; isServer?: boolean; dir?: string }) => unknown;
-type Cfg = NextConfig & { turbopack?: { resolveAlias?: Record<string, unknown>; [k: string]: unknown }; webpack?: Hook | null };
+type Cfg = NextConfig & { transpilePackages?: string[]; serverExternalPackages?: string[]; turbopack?: { resolveAlias?: Record<string, unknown>; [k: string]: unknown }; webpack?: Hook | null };
 
 /** The user's config with the aliases and the webpack plugin added; keys the user already has stay. */
 function merge(user: NextConfig, root: string, peers: string[], entry: Entry | undefined): NextConfig {
@@ -347,6 +347,9 @@ function merge(user: NextConfig, root: string, peers: string[], entry: Entry | u
   const alias = aliasesFor(root, peers);
   const resolveAlias: Record<string, unknown> = { ...(u.turbopack?.resolveAlias ?? {}) };
   for (const [k, v] of Object.entries(alias.turbopack)) if (!(k in resolveAlias)) resolveAlias[k] = v;
+  // in the pages router's server Turbopack leaves a package outside the bundle, each importer's own copy, where no alias reaches: compiled into the bundle, there is one. Next refuses a package named in both lists
+  const own = new Set([...(u.transpilePackages ?? []), ...(u.serverExternalPackages ?? [])]);
+  const transpile = [...(u.transpilePackages ?? []), ...Object.keys(alias.turbopack).filter((p) => !own.has(p))];
   const hook: Hook = (config, options) => {
     const cfg = (typeof u.webpack === "function" ? u.webpack(config, options) : config) as { resolve?: { alias?: unknown }; plugins?: unknown[] };
     cfg.resolve ??= {};
@@ -364,7 +367,7 @@ function merge(user: NextConfig, root: string, peers: string[], entry: Entry | u
   };
   // Next turns its webpack build worker off for any `webpack` function. This plugin's own works in the worker, so it stays on; a user's own function may not, so Next's rule holds for it
   const experimental = typeof u.webpack === "function" ? u.experimental : { ...(u.experimental ?? {}), webpackBuildWorker: u.experimental?.webpackBuildWorker ?? true };
-  return { ...u, ...(experimental !== undefined && { experimental }), turbopack: { ...(u.turbopack ?? {}), resolveAlias }, webpack: hook } as NextConfig;
+  return { ...u, ...(experimental !== undefined && { experimental }), ...(transpile.length > 0 && { transpilePackages: transpile }), turbopack: { ...(u.turbopack ?? {}), resolveAlias }, webpack: hook } as NextConfig;
 }
 
 const DEV = "phase-development-server";

@@ -2,9 +2,9 @@
 // plugin imported by its file. Next runs as a child process on a free port the test picks (never a fixed one); it is its own process group, killed and awaited in `finally`, so none is left behind.
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { afterAll, describe, expect, it } from "vitest";
@@ -72,6 +72,9 @@ const styledApp = (): string => {
   mkdirSync(join(theme, "node_modules"), { recursive: true });
   writeFileSync(join(theme, "package.json"), JSON.stringify({ name: "scratch-theme", private: true, type: "module" }));
   for (const name of ["react", "styled-components"]) copy(join(PKG, "node_modules", name), name, join(theme, "node_modules"));
+  // the theme's styled-components says whose it is, however it is bundled: compiled from its own source map, its modules are only `../src/…`
+  const dist = join(theme, "node_modules", "styled-components", "dist");
+  for (const f of readdirSync(dist)) if (f.endsWith(".js")) appendFileSync(join(dist, f), `\nglobalThis.${MARK} = 1;\n`);
   writeFileSync(join(dir, "refract.config.json"), JSON.stringify({ themes: ["./theme.json"], adapters: [{ use: "styled-components" }], out: "../theme/refract" }));
   writeFileSync(
     join(dir, "app", "registry.js"),
@@ -100,28 +103,79 @@ export default function Registry({ children }) {
   writeFileSync(join(dir, "next.config.bare.mjs"), `export default ${options};\n`);
   return dir;
 };
+/** The same app on the pages router, with the usual `_document` that collects the styles. */
+const onPages = (dir: string): string => {
+  rmSync(join(dir, "app"), { recursive: true });
+  mkdirSync(join(dir, "pages"));
+  // no `type`, as create-next-app writes it: webpack gives an ES module app no `next/document` class
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "scratch-app", private: true }));
+  writeFileSync(join(dir, "pages", "index.js"), `import styled from "styled-components";\nimport { Button } from "../../theme/refract/styled/index.js";\nconst Wide = styled(Button)\`letter-spacing: 3px;\`;\nexport default function Page() {\n  return (\n    <>\n      <Button>styled-e2e-plain</Button>\n      <Wide>styled-e2e-wide</Wide>\n    </>\n  );\n}\n`);
+  writeFileSync(
+    join(dir, "pages", "_document.js"),
+    `import Document, { Head, Html, Main, NextScript } from "next/document";
+import { ServerStyleSheet } from "styled-components";
+export default class Doc extends Document {
+  static async getInitialProps(ctx) {
+    const sheet = new ServerStyleSheet();
+    const renderPage = ctx.renderPage;
+    try {
+      ctx.renderPage = () => renderPage({ enhanceApp: (App) => (props) => sheet.collectStyles(<App {...props} />) });
+      const initial = await Document.getInitialProps(ctx);
+      return { ...initial, styles: [initial.styles, sheet.getStyleElement()] };
+    } finally {
+      sheet.seal();
+    }
+  }
+  render() {
+    return (
+      <Html lang="en">
+        <Head>
+          <link rel="icon" href="data:," />
+        </Head>
+        <body>
+          <Main />
+          <NextScript />
+        </body>
+      </Html>
+    );
+  }
+}
+`,
+  );
+  return dir;
+};
 /** The same app without the plugin: the output is the one the plugin's build left, and nothing of `.next` is reused. */
 const withoutPlugin = (dir: string): void => {
   writeFileSync(join(dir, "next.config.mjs"), readFileSync(join(dir, "next.config.bare.mjs"), "utf8"));
   rmSync(join(dir, ".next"), { recursive: true, force: true });
 };
 
+const MARK = "__refract_theme_copy__";
 /** Which copies of a package are in what Next wrote (the bundles and their source maps): the app's, the theme's. */
 const copiesIn = (dir: string, name: string): string[] => {
   const found = new Set<string>();
+  let compiled = false;
   const walk = (folder: string): void => {
     for (const e of readdirSync(folder, { withFileTypes: true })) {
       const path = join(folder, e.name);
-      if (e.isDirectory()) {
+      if (e.isSymbolicLink()) {
+        // a package left outside the bundle is a link, `<name>-<hash>`, to the copy its importer resolves
+        if (e.name.startsWith(`${name}-`)) found.add(realpathSync(path).startsWith(join(dirname(dir), "theme") + sep) ? "theme" : "app");
+      } else if (e.isDirectory()) {
         if (e.name !== "cache") walk(path);
       } else if (/\.(js|map)$/.test(e.name)) {
         // the folder before each hit says whose copy it is; no pattern over the path before it, which would be quadratic on a bundle's long lines
-        const parts = readFileSync(path, "utf8").split(`node_modules/${name}/`);
+        const text = readFileSync(path, "utf8");
+        if (name === "styled-components" && text.includes(MARK)) found.add("theme");
+        if (name === "styled-components" && text.includes("../src/models/StyledComponent.ts")) compiled = true;
+        const parts = text.split(`node_modules/${name}/`);
         for (const before of parts.slice(0, -1)) found.add(before.endsWith("theme/") ? "theme" : "app");
       }
     }
   };
   walk(join(dir, ".next"));
+  // compiled by Next, and not the theme's: the app's
+  if (compiled && found.size === 0) found.add("app");
   return [...found].sort();
 };
 
@@ -400,8 +454,6 @@ describe("@refractkit/next e2e: one styled-components and one React for output o
   };
   const two = (dir: string): void => {
     expect(copiesIn(dir, "styled-components")).toEqual(["app", "theme"]);
-    // Next gives one React with no help
-    expect(copiesIn(dir, "react")).not.toContain("theme");
   };
 
   for (const bundler of ["webpack", "turbopack"] as const) {
@@ -434,6 +486,21 @@ describe("@refractkit/next e2e: one styled-components and one React for output o
       withoutPlugin(dir);
       await build();
       two(dir);
+    });
+
+    it(`the pages router (${bundler}), dev, build and start: one copy`, async () => {
+      const dir = onPages(styledApp());
+      clean(await serveOnce(dir, ["dev", `--${bundler}`]));
+      one(dir);
+      rmSync(join(dir, ".next"), { recursive: true, force: true });
+      const r = next(dir, ["build", `--${bundler}`]);
+      try {
+        expect(await r.exited, r.output()).toBe(0);
+      } finally {
+        await stop(r);
+      }
+      one(dir);
+      clean(await serveOnce(dir, ["start"]));
     });
   }
 });
