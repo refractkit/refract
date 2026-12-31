@@ -3,6 +3,8 @@
 import type { Core, PrintContext, ThemeModel } from "@refractkit/core/adapter";
 import { declarationLine, emitFor, layerNames, piecesOfPart, selectorOnRule } from "@refractkit/css-print";
 import type { Emit, RulePiece } from "@refractkit/css-print";
+import { libraryOf } from "./library.js";
+import type { Library } from "./library.js";
 import { safeSelector } from "./stylis.js";
 import { PROCESS, versionCheck } from "./version.js";
 
@@ -19,6 +21,8 @@ interface Part {
   /** The export: `Button`, `ButtonIcon`. */
   name: string;
   tag: string;
+  /** The library component it wraps, in place of the tag. */
+  library?: Library;
   css: string;
 }
 
@@ -68,12 +72,13 @@ function partsOf(model: ThemeModel, core: Core, ctx: PrintContext, deepest: numb
     const other = exported.get(name);
     if (other !== undefined) ctx.report({ code: "name.clash", path, problem: `${path} and ${other} are both the component ${name} in styled/components`, fix: "rename one of them" });
     exported.set(name, path);
-    if (element !== undefined && typeof element !== "string")
-      ctx.report({ code: "styled-components.library-element", path: `${path}.element`, problem: `the styled-components adapter doesn't wrap a library's component yet, so ${name} renders a div`, fix: "pass the library's component with `as`, or use its class helper" });
+    const library = libraryOf(element);
+    if (typeof library === "string") ctx.report({ code: "styled-components.library-element", path: `${path}.element`, problem: `${library}, so ${name} renders a div`, fix: "name the package that has the component, or pass the component with `as`" });
     return {
       component,
       part,
       name,
+      ...(typeof library === "object" && { library }),
       tag: typeof element === "string" ? element : "div",
       css: blockOf(piecesOfPart(pieces, component, part), model, ctx.prefix, deepest, emitFor(ctx.minify === true)),
     };
@@ -86,7 +91,7 @@ const PART_NOTE = `// A part as a component: its anchor class is the \`component
 // In `attrs`, the part's own class is the componentId: only what overrides and an instance part add after it is passed on.
 const partOf = (ts: boolean): string => {
   const t = (type: string): string => (ts ? type : "");
-  return `const part = ${t("<Tag extends string, Props extends object>")}(name${t(": string")}, tag${t(": Tag")}, helperOf${t(": () => Helper")}, css${t(": string")}, instances${t(": Readonly<Record<string, string>>")} = {})${t(": PartComponent<Tag, Props>")} => {
+  return `const part = ${t("<Part>")}(name${t(": string")}, tag${t(": unknown")}, helperOf${t(": () => Helper")}, css${t(": string")}, instances${t(": Readonly<Record<string, string>>")} = {})${t(": Part")} => {
   const helper = helperOf();
   alone(helper.anchor);
   const axes = Object.keys(${ts ? '(helper as unknown as Record<symbol, object>)[Symbol.for("refract.axes")]!' : 'helper[Symbol.for("refract.axes")]'});
@@ -104,7 +109,7 @@ const partOf = (ts: boolean): string => {
       return more === "" ? attributes : { ...attributes, className: more };
     })([\`\${LAYERS}\\n\${css}\`]);
   Part.displayName = name;
-  return Part${t(" as unknown as PartComponent<Tag, Props>")};
+  return Part${t(" as unknown as Part")};
 };
 `;
 };
@@ -117,9 +122,9 @@ const globalJs = `const globalStyle = (css) => {
   return Global;
 };
 `;
-const globalTs = `type Global = (css: string[]) => (() => ReactElement | null) & { displayName?: string };
+const globalTs = `type MakeGlobal = (css: string[]) => (() => ReactElement | null) & { displayName?: string };
 const globalStyle = (css: string): (() => ReactElement | null) => {
-  const make = (ns as unknown as { createGlobalStyle?: Global }).createGlobalStyle ?? (ns.default as unknown as { createGlobalStyle: Global }).createGlobalStyle;
+  const make = (ns as unknown as { createGlobalStyle?: MakeGlobal }).createGlobalStyle ?? (ns.default as unknown as { createGlobalStyle: MakeGlobal }).createGlobalStyle;
   const Global = make([css]);
   Global.displayName = "GlobalStyle";
   return Global;
@@ -127,14 +132,22 @@ const globalStyle = (css: string): (() => ReactElement | null) => {
 `;
 const globalDoc = (faces: boolean): string => `/** The theme's global styles, a component with no props: render it once, at the root.${faces ? FACES : ""} */\n`;
 const TYPES = `/** The props of a part's element, with the part's own: its axes, \`overrides\` and, on a component's root, \`instance\`. */
-export type PartComponent<Tag extends string, Props extends object> = IStyledComponent<"web", Omit<Tag extends ElementType ? ComponentPropsWithRef<Tag> : ComponentPropsWithRef<"div">, keyof Props> & Props>;
+export type PartComponent<Tag, Props extends object> = IStyledComponent<"web", Omit<Tag extends ElementType ? ComponentPropsWithRef<Tag> : ComponentPropsWithRef<"div">, keyof Props> & Props>;
 /** What a part helper takes as axes. */
 type Axes<Helper extends (...given: never[]) => unknown> = Omit<NonNullable<Parameters<Helper>[0]>, "className">;
 /** The CSS properties of the utility families the theme lists, as the part helper takes them. */
 type Overrides<Helper extends (...given: never[]) => unknown> = Omit<NonNullable<Parameters<Helper>[1]>, "instance"> extends infer Given ? ([keyof Given] extends [never] ? Record<string, never> : Given) : never;
 `;
-const PART_TYPES = `type Styled = (tag: string) => { withConfig(options: object): { attrs(more: (props: Record<string, unknown>) => object): (css: string[]) => { displayName?: string } } };
+const PART_TYPES = `type Styled = (tag: unknown) => { withConfig(options: object): { attrs(more: (props: Record<string, unknown>) => object): (css: string[]) => { displayName?: string } } };
 type Helper = { (props?: never, overrides?: never): { className: string }; readonly anchor: string; readonly className: string };
+`;
+
+const LIBRARY_TYPES = `type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Global = HTMLAttributes<HTMLElement>;
+/** The axes that are also props of the library's component, but for an attribute every element has (color, title). */
+type Shared<Own, Given> = { [K in keyof Own & keyof Given]-?: string extends keyof Given ? never : K extends keyof Global ? (Same<Given[K], Global[K]> extends true ? never : K) : K }[keyof Own & keyof Given];
+/** A library's component as a part. An axis named like one of its props would keep that prop from it: the type is then a text that says so, and using the component is an error. */
+export type LibraryPart<Component extends ElementType, Own extends object, Props extends object, Name extends string> = [Shared<Own, ComponentPropsWithRef<Component>>] extends [never] ? PartComponent<Component, Props> : \`the axis \${Shared<Own, ComponentPropsWithRef<Component>> & string} is also a prop of \${Name}: rename the axis in the theme\`;
 `;
 
 // Two styled outputs of one theme print the same `componentId`s, and styled-components then mixes up their classes. On a server both may be loaded for different pages, so only a page says it.
@@ -164,7 +177,7 @@ export function componentsModule(model: ThemeModel, core: Core, ctx: PrintContex
   const helpers = [...new Set(parts.map((p) => p.component))].map((c) => `import ${helper(c)} from "${up}components/${core.kebab(c)}.js";\n`).join("");
   const of = (p: Part): string => `${helper(p.component)}.${core.camel(p.part)}`;
   const head = `${note("// The global styles and the components, one for each part. A module of its own, because it alone carries the directive.\n")}`;
-  const types = 'import type { ComponentPropsWithRef, ElementType } from "react";\nimport type { IStyledComponent } from "styled-components";\n';
+  const types = `import type { ComponentPropsWithRef, ElementType${parts.some((p) => p.library !== undefined) ? ", HTMLAttributes" : ""} } from "react";\nimport type { IStyledComponent } from "styled-components";\n`;
   const globalTypes = 'import type { ReactElement } from "react";\n';
   // the instance parts that sit on each component, by the name the prop takes
   const instances = (p: Part): [name: string, cls: string][] =>
@@ -172,9 +185,13 @@ export function componentsModule(model: ThemeModel, core: Core, ctx: PrintContex
       const at = q.indexOf(".");
       return [`${core.camel(q.slice(0, at))}.${core.camel(q.slice(at + 1))}`, core.className(q.slice(0, at), { prefix: ctx.prefix, part: q.slice(at + 1) })];
     });
+  // the library's components, each under a name no part's export has
+  const base = (p: Part): string => `_${p.name}`;
+  const libraries = parts.flatMap((p) => (p.library === undefined ? [] : [`import { ${p.library.export} as ${base(p)} } from ${JSON.stringify(p.library.from)};\n`])).join("");
+  const typeOf = (p: Part): string => (p.library === undefined ? `PartComponent<"${p.tag}", ${p.name}Props>` : `LibraryPart<typeof ${base(p)}${p.library.members}, Axes<typeof ${of(p)}>, ${p.name}Props, ${JSON.stringify(p.library.shown)}>`);
   const made = (p: Part): string => {
     const on = instances(p);
-    return `/*#__PURE__*/ part${ts ? `<"${p.tag}", ${p.name}Props>` : ""}("${p.name}", "${p.tag}", () => ${of(p)}, \`${literal(p.css)}\`${on.length === 0 ? "" : `, ${JSON.stringify(Object.fromEntries(on))}`})`;
+    return `/*#__PURE__*/ part${ts ? `<${typeOf(p)}>` : ""}("${p.name}", ${p.library === undefined ? `"${p.tag}"` : `${base(p)}${p.library.members}`}, () => ${of(p)}, \`${literal(p.css)}\`${on.length === 0 ? "" : `, ${JSON.stringify(Object.fromEntries(on))}`})`;
   };
   const props = (p: Part): string => {
     const names = instances(p).map(([n]) => JSON.stringify(n)).join(" | ");
@@ -182,11 +199,13 @@ export function componentsModule(model: ThemeModel, core: Core, ctx: PrintContex
   };
   const propsType = (p: Part): string => `export type ${p.name}Props = ${props(p)};\n`;
   const some = parts.length > 0;
-  const partTypes = ctx.minify === true ? TYPES.replace(/^\/\*\*.*\n/gm, "") : TYPES;
+  const allTypes = libraries === "" ? TYPES : TYPES + LIBRARY_TYPES;
+  const partTypes = ctx.minify === true ? allTypes.replace(/^\/\*\*.*\n/gm, "") : allTypes;
   const module = [
     `"use client";\n${head}import * as sc from "styled-components";\n`,
     ts ? globalTypes : "",
     ts && some ? types : "",
+    libraries,
     helpers,
     some ? 'import { LAYERS } from "./_layers.js";\n' : "",
     `\n${versionCheck(ts, note)}`,
@@ -197,10 +216,10 @@ export function componentsModule(model: ThemeModel, core: Core, ctx: PrintContex
   ].join("");
   const dts = [
     globalTypes,
-    some ? `${types}${helpers}` : "",
+    some ? `${types}${libraries}${helpers}` : "",
     `\n${note(globalDoc(model.context.fontFaces.length > 0))}export declare const GlobalStyle: () => ReactElement | null;\n`,
     some ? `\n${partTypes}` : "",
-    ...parts.map((p) => `\n${propsType(p)}export declare const ${p.name}: PartComponent<"${p.tag}", ${p.name}Props>;\n`),
+    ...parts.map((p) => `\n${propsType(p)}export declare const ${p.name}: ${typeOf(p)};\n`),
   ].join("");
   return { module, dts };
 }

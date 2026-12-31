@@ -19,7 +19,7 @@ These stay experimental:
 | what follows from how CSS works: `context.tokens`, `context.containerOrder` and `context.nests`; a varying value's `hash`, `at`, `suffix`, `fallback` and `unlisted`, with the `"fallback"` and `"unlisted"` leaves; an owner's `selector`; a mode's `pad`, `padded`, `flip` and `generated`; `core.surfaceSubjects` and `SurfaceSubjects` | the SCSS and styled-components adapters |
 | `Message`, `Edit` and `Suggestion` | an adapter needs them frozen |
 | the option builder's own workings: what a node holds (`tag`, `opts`, `partial()`, `props`, `item`, `values` and the rest), and `missingEdit`, `missingHint`, `tsOptional` and `tsRequired` of a `Prop`. The builder functions, `Infer` and the node types' names are stable | no date |
-| the derivation data (`model.derivations` and the `Derivation*` types), the browser floor (`floor`, `AdapterFloor`), `ctx.raw`, `ctx.layers`, `ctx.subpath`, and the queries for tools `core.checks`, `core.tokenInfo`, `core.uncovered` and `core.twinsOf`, with `ColourCheck` and `TokenInfo` | no date |
+| the derivation data (`model.derivations` and the `Derivation*` types), the browser floor (`floor`, `AdapterFloor`), `ctx.raw`, `ctx.layers`, `ctx.subpath`, `themePeers`, and the queries for tools `core.checks`, `core.tokenInfo`, `core.uncovered` and `core.twinsOf`, with `ColourCheck` and `TokenInfo` | no date |
 
 ## Quick start
 
@@ -78,6 +78,7 @@ These are optional:
 | `options` | the schema the build checks an instance's options with, built with `@refractkit/core/options`; see [below](#rule-spec-options) |
 | `api` | the contract level the adapter is written for ([below](#rule-spec-api)); absent is `1` |
 | `peers` | the packages the printed files import, with their version ranges ([below](#rule-spec-peers)) |
+| `themePeers` | the packages the printed files import because the theme names them ([below](#rule-spec-peers)) |
 | `codes` | the message codes the adapter reports, `{ "<name>.<code>": { level, doc? } }`: the config's `messages` can set them ([Declare your message codes](write-an-adapter.md#declare-your-message-codes)) |
 
 <a id="rule-spec-options"></a>
@@ -124,6 +125,8 @@ export default defineAdapter({
 ```
 
 The `peers` of the generated `manifest.json` have, for each package, the versions that every instance accepts, so one list covers the whole build. A range is written with `^`, `~`, `>=`, `>`, `<=`, `<`, an exact or partial version (`18`, `18.2.0`), `18.x`, `*`, and `||` between alternatives; comparators separated by a space all hold. Prereleases, hyphen ranges, tags and `workspace:` are not read. A lone range is listed in the same short form as a merged one. A range in another form, or a name that is not an npm package name, fails the instance that gives it (`adapter.failed`); ranges that leave no version fail the later instance (`adapter.peer-clash`). `peers` is for what the printed files import, never for `@refractkit/core`: that one is your adapter package's own peer dependency.
+
+A package that only the theme names, such as the library in a part's `element`, comes from `themePeers(raw)`: it gets the raw theme and returns the same kind of object (`*` for any version), which is listed with `peers`. It is [experimental](#rule-contract-experimental).
 
 <a id="rule-spec-unknown-capability"></a>
 A key in `capabilities` that the installed core does not know is a note of the build (`adapter.unknown-capability`, naming the closest known key), not an error: a newer adapter still loads on an older core in its peer range. The [conformance suite](test-it.md) fails it, so a misspelt key does not ship. A known key with a value of the wrong kind (`utilities: "yes"`) fails the instance (`adapter.failed`).

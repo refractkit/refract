@@ -34,6 +34,10 @@ A part takes its axes as props. To preset one, wrap the component (`(props) => <
 `<Button overrides={{ paddingInline: "lg" }}>`. It beats the part's own value and leaves its disabled and state feedback.
 `instance` names a parent's part that sits on this component: `<Button instance="rail.itemFilled">`.
 
+A part whose `element` names a library's component (`element: { import: "@radix-ui/react-dialog", export: "Content" }`)
+wraps it: its own props reach the library, the part's don't. Name no axis like one of the library's props (`side`,
+`size`): the component's type then says so, and using it is a type error.
+
 To put a part's styles on a styled component of your own, use its fragment:
 
 ```jsx

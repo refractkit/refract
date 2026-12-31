@@ -21,7 +21,7 @@ type Given = Readonly<Record<string, string | boolean | null | undefined>> | nul
   if (dev && !known.includes(String(name))) throw new Error(\`\${fn}: unknown \${what} "\${name}": this theme has \${known.map((k) => \`"\${k}"\`).join(", ") || "none here"}\`);
 };
 const own = (of${t(": object")}, name${t(": string")})${t(": boolean")} => Object.prototype.hasOwnProperty.call(of, name);
-const text = (rules${t(": readonly Rule[]")}, given${t(": NonNullable<Given>")}, options${t("?: FragmentOptions | null")})${t(": string")} => {
+const text = (rules${t(": readonly Rule[]")}, given${t(": NonNullable<Given>")}, options${t("?: StyleFragmentOptions | null")})${t(": string")} => {
   const unlayered = options?.unlayered === true;
   let css = "";
   let open${t(": readonly string[]")} = [];
@@ -40,7 +40,7 @@ const text = (rules${t(": readonly Rule[]")}, given${t(": NonNullable<Given>")},
 };
 const partOf = (ts: boolean): string => {
   const t = (type: string): string => (ts ? type : "");
-  return `const part = ${t("<Axes extends object>")}(fn${t(": string")}, axes${t(": Readonly<Record<string, readonly string[]>>")}, rules${t(": readonly Rule[]")})${t(": Fragment<Axes>")} => (props, options) => {
+  return `const part = ${t("<Axes extends object>")}(fn${t(": string")}, axes${t(": Readonly<Record<string, readonly string[]>>")}, rules${t(": readonly Rule[]")})${t(": StyleFragment<Axes>")} => (props, options) => {
   const given = (props ?? {})${t(" as NonNullable<Given>")};
   for (const [axis, value] of Object.entries(given)) {
     unknown(fn, "axis", axis, Object.keys(axes));
@@ -52,15 +52,15 @@ const partOf = (ts: boolean): string => {
 };
 const presetOf = (ts: boolean): string => {
   const t = (type: string): string => (ts ? type : "");
-  return `const presets = ${t("<Name extends string>")}(fn${t(": string")}, all${t(": Readonly<Record<string, string>>")})${t(": ((name: Name, options?: FragmentOptions | null) => string)")} => (name, options) => {
+  return `const presets = ${t("<Name extends string>")}(fn${t(": string")}, all${t(": Readonly<Record<string, string>>")})${t(": ((name: Name, options?: StyleFragmentOptions | null) => string)")} => (name, options) => {
   unknown(fn, "preset", name, Object.keys(all));
   return own(all, name) ? text([["refract.base.parts", [], [], ["&"], all[name]${t("!")}]], {}, options) : "";
 };
 `;
 };
-const OPTIONS = `export interface FragmentOptions {\n  unlayered?: boolean | undefined;\n}\n`;
+const OPTIONS = `export interface StyleFragmentOptions {\n  unlayered?: boolean | undefined;\n}\n`;
 const FRAGMENT_DOC = `/** A part's styles as CSS. An axis you give is fixed to that value; one you leave out follows the element's attribute, as on the class. */\n`;
-const FRAGMENT = `export type Fragment<Axes extends object> = (axes?: Axes | null, options?: FragmentOptions | null) => string;\n`;
+const FRAGMENT = `export type StyleFragment<Axes extends object> = (axes?: Axes | null, options?: StyleFragmentOptions | null) => string;\n`;
 
 /** The module's text, and its declarations. `parts` are the qualified names of the theme's parts, instance parts too. */
 export function fragmentsModule(model: ThemeModel, core: Core, ctx: PrintContext, ts: boolean, pieces: readonly RulePiece[], parts: readonly string[]): { module: string; dts: string } {
@@ -102,9 +102,9 @@ export function fragmentsModule(model: ThemeModel, core: Core, ctx: PrintContext
       ...(followers === "" ? [] : [`${followers} look${followers.includes(",") ? "" : "s"} at this part by its class: keep ${cls(qualified)} on your element there.`]),
       ...(modes.length === 0 ? [] : [`The class also sets a mode for what is inside; a fragment can't, so write the attribute: ${modes.join(", ")}.`]),
     ].join(" ");
-    const type = axes.length === 0 ? "Fragment<Record<string, never>>" : `Fragment<{ ${axes.map((a) => `${json(a)}?: ${valuesOf(a).map((v) => (info[a]!.values.length === 1 && info[a]!.values[0] === true ? v : json(v))).join(" | ")} | null | undefined`).join("; ")} }>`;
+    const type = axes.length === 0 ? "StyleFragment<Record<string, never>>" : `StyleFragment<{ ${axes.map((a) => `${json(a)}?: ${valuesOf(a).map((v) => (info[a]!.values.length === 1 && info[a]!.values[0] === true ? v : json(v))).join(" | ")} | null | undefined`).join("; ")} }>`;
     const name = `${core.camel(component)}Styles.${core.camel(part)}()`;
-    return { key: core.camel(part), type, doc, call: `/*#__PURE__*/ part${ts ? `<${type.slice("Fragment<".length, -1)}>` : ""}(${json(name)}, ${json(Object.fromEntries(axes.map((a) => [a, valuesOf(a)])))}, [${rules.map((r) => (min ? r : `\n    ${r}`)).join(",")}${min || rules.length === 0 ? "" : ",\n  "}])` };
+    return { key: core.camel(part), type, doc, call: `/*#__PURE__*/ part${ts ? `<${type.slice("StyleFragment<".length, -1)}>` : ""}(${json(name)}, ${json(Object.fromEntries(axes.map((a) => [a, valuesOf(a)])))}, [${rules.map((r) => (min ? r : `\n    ${r}`)).join(",")}${min || rules.length === 0 ? "" : ",\n  "}])` };
   };
   const components = [...new Set(parts.map((p) => p.slice(0, p.indexOf("."))))].map((c) => ({ name: `${core.camel(c)}Styles`, parts: parts.filter((p) => p.startsWith(`${c}.`)).map(one) }));
 
@@ -133,7 +133,7 @@ export function fragmentsModule(model: ThemeModel, core: Core, ctx: PrintContext
   const dts = [
     some || presets.length > 0 ? interfaces : "export {};\n",
     ...components.map((c) => `\nexport declare const ${c.name}: {\n${c.parts.map((p) => `${note(`  /** ${p.doc} */\n`)}  ${p.key}: ${p.type};\n`).join("")}};\n`),
-    presets.length > 0 ? `\nexport declare const mixins: {\n${note(`  ${PRESET_DOC}`)}  typography: (name: ${typed}, options?: FragmentOptions | null) => string;\n};\n` : "",
+    presets.length > 0 ? `\nexport declare const mixins: {\n${note(`  ${PRESET_DOC}`)}  typography: (name: ${typed}, options?: StyleFragmentOptions | null) => string;\n};\n` : "",
   ].join("");
   return { module, dts };
 }
