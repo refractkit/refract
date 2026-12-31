@@ -90,7 +90,7 @@ describe("the CSS family", async () => {
 describe("peers", () => {
   it("lists styled-components and react in the manifest", async () => {
     const r = await run([{ use: "styled-components" }]);
-    expect(JSON.parse(r.files["manifest.json"]).peers).toEqual({ react: ">=18.0.0", "styled-components": "^6.1.5" });
+    expect(JSON.parse(r.files["manifest.json"]).peers).toEqual({ react: ">=18.0.0", "styled-components": "^6.4.0" });
   });
   it("fails the later instance when no version of styled-components is in both ranges", async () => {
     const old = defineAdapter({ name: "old-sc", capabilities: { kinds: ["color"], cascade: "tokens" }, peers: { "styled-components": "^5" }, print: () => [{ path: "old.js", contents: "" }] });

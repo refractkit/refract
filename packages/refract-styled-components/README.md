@@ -25,11 +25,10 @@ import { Button, ButtonIcon, GlobalStyle } from "refract/styled";
 A theme with font faces also prints them as a file: import `refract/styled/fonts.css` once. They are not in
 `GlobalStyle`, so a style injected at runtime never loads them again.
 
-Render `GlobalStyle` once. Before styled-components 6.3 a second one is written after the components, where a structure's
-or a container's class can win over a part's own style on the same element.
+Render `GlobalStyle` once, at the root.
 
 A part takes its axes as props. To preset one, wrap the component (`(props) => <Button kind="soft" {...props} />`): the
 `attrs` of a `styled(Button)` run too late to reach it.
 
-The printed modules need styled-components 6.1.5 or later (an older one is an error when they load) and React 18 or
+The printed modules need styled-components 6.4.0 or later (an older one is an error when they load) and React 18 or
 later. Option: `js` (default `true`); with `js: false` the modules are TypeScript sources.

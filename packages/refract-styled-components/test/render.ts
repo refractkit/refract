@@ -23,7 +23,7 @@ export interface App {
 }
 
 /** An app with the build's package installed. `instances` are the config's, in order; `styledComponents` puts another copy (a stub) where the real one is linked. */
-export function appOf(result: R, instances: readonly R[], styledComponents?: Record<string, string>): App {
+export function appOf(result: R, instances: readonly R[], styledComponents: Record<string, string> | string = "styled-components"): App {
   const root = mkdtempSync(join(tmpdir(), "refract-styled-"));
   const modules = join(root, "node_modules");
   const folder = join(modules, PACKAGE);
@@ -38,7 +38,8 @@ export function appOf(result: R, instances: readonly R[], styledComponents?: Rec
   for (const [path, contents] of Object.entries(written.files)) write(join(folder, path), contents);
   mkdirSync(join(modules, "@types"), { recursive: true });
   for (const name of ["react", "react-dom", "@types/react"]) symlinkSync(dirname(require.resolve(`${name}/package.json`)), join(modules, name), "junction");
-  if (styledComponents === undefined) symlinkSync(dirname(require.resolve("styled-components/package.json")), join(modules, "styled-components"), "junction");
+  // an installed copy by its name (`styled-components-floor` is the lowest version the adapter takes), or the files of a stand-in
+  if (typeof styledComponents === "string") symlinkSync(dirname(require.resolve(`${styledComponents}/package.json`)), join(modules, "styled-components"), "junction");
   else for (const [path, contents] of Object.entries(styledComponents)) write(join(modules, "styled-components", path), contents);
   write(join(root, "package.json"), '{ "name": "app", "private": true, "type": "module" }');
   return {

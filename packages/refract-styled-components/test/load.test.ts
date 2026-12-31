@@ -63,13 +63,13 @@ describe("another styled-components", () => {
     "package.json": JSON.stringify({ name: "styled-components", version, main: "index.js" }),
     "index.js": `"use strict";\nObject.defineProperty(exports, "__esModule", { value: true });\nexports.default = () => ({ withConfig: () => ({ attrs: () => () => ({}) }) });\nexports.createGlobalStyle = () => () => null;\nexports.version = "${version}";\n`,
   });
-  for (const version of ["5.0.0", "5.3.11", "6.0.9", "6.1.4"])
+  for (const version of ["5.0.0", "5.3.11", "6.1.5", "6.3.12"])
     it(`is an error naming it, for ${version}`, () => {
       const old = appOf(built, [{ use: "css" }, ...BOTH], stub(version));
       try {
         const r = old.node("esm.mjs", `await import("${PACKAGE}/styled");\n`);
         expect(r.status).not.toBe(0);
-        expect(r.stderr).toContain(`this module needs styled-components 6.1.5 or later, and ${version} is installed: npm install styled-components@6`);
+        expect(r.stderr).toContain(`this module needs styled-components 6.4.0 or later, and ${version} is installed: npm install styled-components@6`);
       } finally {
         old.remove();
       }
@@ -79,12 +79,12 @@ describe("another styled-components", () => {
     try {
       const r = silent.node("esm.mjs", `await import("${PACKAGE}/styled");\n`);
       expect(r.status).not.toBe(0);
-      expect(r.stderr).toContain("this module needs styled-components 6.1.5 or later, and one that doesn't say its version is installed");
+      expect(r.stderr).toContain("this module needs styled-components 6.4.0 or later, and one that doesn't say its version is installed");
     } finally {
       silent.remove();
     }
   });
-  for (const version of ["6.1.5", "6.10.0", "7.0.0-beta.1"])
+  for (const version of ["6.4.0", "6.10.0", "7.0.0-beta.1"])
     it(`loads with ${version}`, () => {
       const app = appOf(built, [{ use: "css" }, ...BOTH], stub(version));
       try {

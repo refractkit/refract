@@ -1,7 +1,10 @@
 // The check at the top of `styled/components`: which styled-components the module really got.
 
-/** The first version that keeps a bare `&` inside `@media` and `@container` as the component's own class; `peers` and the package's own peer range say the same. */
-const NEEDS = "6.1.5";
+/**
+ * The first version on which `GlobalStyle` can unmount and mount again: before 6.3 it came back after the components, whose ties it then won, and 6.3.0 to 6.3.8 dropped it. (Before 6.1.5 a bare `&` inside `@media`
+ * was not the component's class either.) `peers` and the package's own peer range say the same.
+ */
+const NEEDS = "6.4.0";
 const [MAJOR, MINOR, PATCH] = NEEDS.split(".").map(Number) as [number, number, number];
 
 // styled-components 6.x has no `exports` map, so plain Node ESM hands over its CommonJS `module.exports` as the default: a namespace import with the default interop works there and in a bundler.

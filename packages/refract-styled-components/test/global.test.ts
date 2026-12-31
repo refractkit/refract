@@ -144,9 +144,9 @@ describe("GlobalStyle and every component give a page theme.css", () => {
     });
 });
 
-describe("the order on a page", async () => {
+describe.each(["styled-components", "styled-components-floor"])("the order on a page, with %s", async (copy) => {
   const r = await build(named("every condition"));
-  const app = appOf(r, APP);
+  const app = appOf(r, APP, copy);
   /** The rules with only the last of each kept: a repeated block changes no winner when those keep their order. */
   const last = (page: string): string[] => {
     const lines = linesOf(render(app, page).css).map((x) => x.line(x.item));

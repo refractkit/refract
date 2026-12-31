@@ -60,7 +60,7 @@
   },
   "peerDependencies": {
     "@refractkit/core": "workspace:^",
-    "styled-components": "^6.1.5"
+    "styled-components": "^6.4.0"
   },
   "peerDependenciesMeta": {
     "styled-components": {
@@ -79,12 +79,14 @@
     "@types/node": "^24",
     "@types/react": "^19",
     "esbuild": "0.28.2",
+    "playwright-core": "1.59.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "rimraf": "^5.0.5",
     "rollup": "^3.29.4",
     "rollup-plugin-peer-deps-external": "^2.2.4",
     "styled-components": "^6.4.0",
+    "styled-components-floor": "npm:styled-components@6.4.0",
     "typescript": "^5.4.2",
     "vitest": "^4.1.10"
   }
