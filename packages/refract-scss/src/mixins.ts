@@ -201,7 +201,7 @@ export function mixinFiles(model: ThemeModel, core: Core, prefix: string, pieces
         return `${arg(a)}: ${valuesOf(a).map((v) => (base !== undefined && String(base) === v ? `${v} (the default)` : v)).join(", ")}. Left out, the attribute \`${core.attributeName(component, a, { prefix })}\` decides, as on the class.`;
       }),
       "$unlayered: true prints the rules outside the layers: they then beat every layered rule, also the theme's disabled and forced-colors ones. Pass it inside a `@layer` of your own.",
-      ...(others.length > 0 ? [`Some rules look at another element of the markup, which needs its class: ${others.join(", ")}. In a CSS module, write the include inside \`:global { … }\`, or the class is renamed.`] : []),
+      ...(others.length > 0 ? [`Some rules look at another element of the markup, which needs its class: ${others.join(", ")}. A CSS module renames that class too, and the rules then match nothing: write this include in a plain stylesheet.`] : []),
       ...(followers.length > 0 ? [`${followers.join(", ")} ${followers.length === 1 ? "follows" : "follow"} this part's states and attributes by its class: keep \`${cls}\` on your element where the markup has ${followers.length === 1 ? "it" : "them"}.`] : []),
       ...(modes.length > 0 ? [`The class also sets a mode for what is inside; an include can't, so write the attribute: ${modes.join(", ")}.`] : []),
     ];

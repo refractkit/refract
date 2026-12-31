@@ -106,7 +106,7 @@
 
 /// The rules of `.df-button-icon` on your own selector, with its states and in its layers: `.a { @include df.button-icon; }`.
 /// $unlayered: true prints the rules outside the layers: they then beat every layered rule, also the theme's disabled and forced-colors ones. Pass it inside a `@layer` of your own.
-/// Some rules look at another element of the markup, which needs its class: `.df-button`. In a CSS module, write the include inside `:global { … }`, or the class is renamed.
+/// Some rules look at another element of the markup, which needs its class: `.df-button`. A CSS module renames that class too, and the rules then match nothing: write this include in a plain stylesheet.
 @mixin button-icon($unlayered: false) {
   $_: part.on("button-icon()", &, true);
   @include part.layer("refract.base.parts", $unlayered) {
