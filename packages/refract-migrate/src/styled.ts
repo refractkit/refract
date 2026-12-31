@@ -257,10 +257,22 @@ export function lex(text: string): { code: string; interps: { from: number; to: 
   return { code: code.join(""), interps };
 }
 
-const lineOf = (text: string, index: number): number => {
-  let n = 1;
-  for (let i = text.indexOf("\n"); i !== -1 && i < index; i = text.indexOf("\n", i + 1)) n++;
-  return n;
+/** Where the lines of the last text asked for start: one file is asked about many times in a row. */
+let lines: { text: string; starts: number[] } = { text: "", starts: [0] };
+export const lineOf = (text: string, index: number): number => {
+  if (lines.text !== text) {
+    const starts = [0];
+    for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) starts.push(i + 1);
+    lines = { text, starts };
+  }
+  let from = 0;
+  let to = lines.starts.length;
+  while (to - from > 1) {
+    const mid = (from + to) >> 1;
+    if (lines.starts[mid]! <= index) from = mid;
+    else to = mid;
+  }
+  return from + 1;
 };
 
 export interface StyledHit {
@@ -462,7 +474,7 @@ export function styledFile(text: string, app: AppFile, f: StyledFacts): StyledHi
   const { code, interps } = lex(text);
   const stmts = app.stmts;
   const imports = stmts.filter((s) => s.kind === "import");
-  if (stmts.length === 0 && !/\bfrom\s*["']styled-components["']/.test(text) && !new RegExp(String.raw`\.theme\??\.(?:${DOMAINS}|media|scheme|modes|recipes)\b`).test(code)) return [];
+  if (stmts.length === 0 && !/\b(?:from\s*|require\(\s*)["']styled-components["']/.test(text) && !new RegExp(String.raw`\.theme\??\.(?:${DOMAINS}|media|scheme|modes|recipes)\b`).test(code)) return [];
   const tokens = tokenMap(f);
   const recipes = recipeList(f);
   const byName = new Map(recipes.map((r) => [r.old, r] as const));
@@ -479,12 +491,14 @@ export function styledFile(text: string, app: AppFile, f: StyledFacts): StyledHi
   // ---- styled-components' own ways to the theme
   const fromSc = [...text.matchAll(/(?<![\w$.])import\s+(?:type\s+)?([^;'"]*?)\s*\bfrom\s*["']styled-components["']/g)].map((m) => m[1]!).join(",");
   const scName = (name: string): string => new RegExp(String.raw`(?<![\w$])${name}\s+as\s+([\w$]+)`).exec(fromSc)?.[1] ?? name;
-  const hook = String.raw`(?:${escapeName(scName("useTheme"))}\(\s*\)|(?<![\w$])(?:React\.)?(?:useContext|use)\(\s*${escapeName(scName("ThemeContext"))}\s*\))`;
+  /** `useTheme` of another library (Emotion, MUI) gives that library's theme. */
+  const otherHook = scName("useTheme") === "useTheme" && [...text.matchAll(/(?<![\w$.])import\s+([^;'"]*?)\s*\bfrom\s*["']([^"'\n]+)["']/g)].some((m) => m[2] !== "styled-components" && !/^[.@~#]\/|^\.\./.test(m[2]!) && /(?<![\w$])useTheme(?![\w$])(?!\s+as\b)/.test(m[1]!));
+  const hook = String.raw`(?:${otherHook ? "$^" : escapeName(scName("useTheme"))}\(\s*\)|(?<![\w$])(?:React\.)?(?:useContext|use)\(\s*${escapeName(scName("ThemeContext"))}\s*\))`;
 
   const fns = functions(code, domains);
   const heads: [number, number][] = [...fns.heads];
   /** A theme imported from somewhere else is the app's own object, not 0.1's. */
-  const foreign = !bound.has("theme") && /(?<![\w$.])import\s+(?:type\s+)?[^;'"]*?(?<![\w$])theme(?![\w$])[^;'"]*?\bfrom/.test(code);
+  const foreign = !bound.has("theme") && /(?<![\w$.])import\s+(?:type\s+)?[^;'"]*?(?<![\w$])theme(?![\w$])(?!\s+as\b)[^;'"]*?\bfrom/.test(code);
   const interpAt = (at: number) => interps.filter((i) => at >= i.from && at < i.to).sort((a, b) => b.from - a.from)[0];
 
   const resolveName = (name: string, at: number): Bound | undefined => {
@@ -535,7 +549,7 @@ export function styledFile(text: string, app: AppFile, f: StyledFacts): StyledHi
     const open = m.index! + m[0].length - 1;
     const close = closing(code, open);
     if (close !== -1 && /^\s*=\s*(?:this\.)?props\b/.test(code.slice(close + 1))) {
-      for (const [k, v] of pattern(code, open, close, domains).binds) if (v.kind === "theme" || v.kind === "domain") alias(k, close, v);
+      for (const [k, v] of pattern(code, open, close, domains).binds) if (v.kind === "theme" || v.kind === "domain") alias(k, m.index!, v);
       heads.push([open, close + 1]);
     }
   }
@@ -594,10 +608,19 @@ export function styledFile(text: string, app: AppFile, f: StyledFacts): StyledHi
     return renamed.get(name)!;
   };
 
+  /** Whether the text around an interpolation makes one word of it, or a string, a `url()` or a query, where CSS reads no `var()`: `${colour}80`, `-${space}`, `"${colour}"`, `@media (width >= ${size})`. */
+  const glued = (i: { from: number; to: number }): boolean => {
+    if (/[\w#%-]/.test(text[i.from - 3] ?? "") || /[\w%-]/.test(text[i.to + 1] ?? "")) return true;
+    const before = text.slice(Math.max(0, i.from - 2002), i.from - 2).replace(/\$\{[^{}]*\}/g, "x").replace(/^[^]*`/, "");
+    const row = before.slice(before.lastIndexOf("\n") + 1).replace(/\/\*.*?\*\//g, "");
+    const quotes = (q: string): boolean => row.split(q).length % 2 === 0;
+    return quotes('"') || quotes("'") || /url\([^)]*$/.test(row) || /@(?:media|container|supports|import)\b[^{;]*$/.test(before);
+  };
+
   /** Whether a value standing at `from..to` is CSS text there, so that a `var(…)` does as well as the literal. */
   const inCss = (from: number, to: number): boolean => {
     const i = interpAt(from);
-    if (i === undefined || !i.tagged) return false;
+    if (i === undefined || !i.tagged || glued(i)) return false;
     const before = code.slice(i.from, from).trimEnd().replace(/=>$/, "");
     const after = code.slice(to, i.to).trimStart();
     return !/(?:[-+*/%(,[<>]|=)$/.test(before) && !/^(?:[-+*/%[<>]|\?(?![?.])|\.[\w$]+\s*\(|[=!]=)/.test(after);
@@ -616,6 +639,7 @@ export function styledFile(text: string, app: AppFile, f: StyledFacts): StyledHi
     if (r.written === "") return { why: `vars.${r.domain} and theme.${r.domain} are trees by the theme's own paths, not 0.1's flat keys: name each token` };
     if (keyOf(r.written) === undefined) return { why: "a name made at run time: 0.2's keys are the theme's own paths (colors.brand.text), so map your names to them" };
     const t = tokenOf(r);
+    if (t === undefined && r.domain === "breakpoints") return { why: "0.2 has no breakpoint tokens: use media.up(name), down, only or between, or write the width" };
     if (t === undefined) return { why: "the written theme has no token of that name (0.1 generated tones and derived values that 0.2 prints only when written)" };
     if (css) return { text: `${use("vars")}${t.access}` };
     if (!r.imported) typed = true;
@@ -731,7 +755,8 @@ export function styledFile(text: string, app: AppFile, f: StyledFacts): StyledHi
     const i = interpAt(from);
     const note = "0.1's .query began with @media and 0.2's is the condition alone";
     if (i !== undefined && text.slice(i.from, i.to).trim() === text.slice(from, to)) return add({ from: i.from - 2, to: i.to + 1, id: "theme-media", text: `@media \${${helper}.query}`, note });
-    add({ from, to, id: "theme-media", text: `"@media " + ${helper}.query`, note });
+    const sum = `"@media " + ${helper}.query`;
+    add({ from, to, id: "theme-media", text: /^\s*(?:\??\.|\[)/.test(code.slice(to)) ? `(${sum})` : sum, note });
   };
   const mediaRe = new RegExp(String.raw`(${memberRe("media")})(?:\??\.([\w$]+)\??\.(min|max|exact)(?![\w$])|\??\.(min|max|between|exact)\s*\()?`, "g");
   each(mediaRe, (m) => {
@@ -954,15 +979,17 @@ export function styledFile(text: string, app: AppFile, f: StyledFacts): StyledHi
     const clause = [...(s.keepDefault === undefined ? [] : [s.keepDefault]), ...(ownUses ? [`* as ${space!.local}`] : []), ...(s.keep.length === 0 ? [] : [`{ ${s.keep.join(", ")} }`])].join(", ");
     const lines = [...(first ? statements : []), ...(s.through !== undefined && clause !== "" ? [`import ${clause} from "${s.spec}";`] : [])];
     first = false;
-    const note = through === "" ? "" : ` (0.1's names were read through ${through})`;
+    const note = `${through === "" ? "" : ` (0.1's names were read through ${through})`}${s.require === true ? " (CommonJS: 0.2's module is an ES module, so load it as your bundler or Node lets this file do it)" : ""}`;
     out.push(hit("import-styled", s.at, lines.length > 0 ? `write \`${lines.join(" ")}\` in place of this import${note}` : `delete this import${statements.length > 0 ? ": the one on the first such line holds its names" : ""}${note}`));
   }
   if (first && statements.length > 0) out.push({ id: "import-add", line: 1, snippet: snippet(0), now: `add \`${statements.join(" ")}\` to the file's imports` });
+  const onLine = new Map<number, typeof edits>();
+  for (const e of edits) onLine.set(lineOf(text, e.from), [...(onLine.get(lineOf(text, e.from)) ?? []), e]);
   for (const e of edits.sort((a, b) => a.from - b.from)) {
     const old = text.slice(e.from, e.to);
     const before = text.slice(text.lastIndexOf("\n", e.from - 1) + 1, e.from);
     const nth = before.split(old).length - 1;
-    const twice = edits.some((x) => x.text !== e.text && lineOf(text, x.from) === lineOf(text, e.from) && text.slice(x.from, x.to) === old);
+    const twice = onLine.get(lineOf(text, e.from))!.some((x) => x.text !== e.text && text.slice(x.from, x.to) === old);
     const shown = old.replace(/\s+/g, " ").replace(/`/g, "'");
     out.push(hit(e.id, e.from, e.text === undefined ? `no 0.2 line for \`${shown}\`: ${e.why}` : e.text === "" ? `delete \`${shown}\` (${e.note})` : `write \`${e.text}\` in place of \`${shown}\`${twice ? ` (the ${["first", "second", "third", "fourth"][nth] ?? `${nth + 1}th`} on the line)` : ""}${e.note === undefined ? "" : ` (${e.note})`}`));
   }

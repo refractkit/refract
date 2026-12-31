@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { scanText, tailMatch } from "./call-sites.js";
 import type { OutDir, ScanNames } from "./call-sites.js";
-import { lex } from "./styled.js";
+import { lex, lineOf } from "./styled.js";
 
 export interface OldName {
   /** 0.1's own name (`theme`, `media`, `componentsButtonRoot`). */
@@ -31,6 +31,8 @@ export interface Stmt {
   namespace?: { local: string; members?: ReadonlyMap<string, string> };
   /** Names taken from a barrel that are made from 0.1's there: not converted. */
   made: string[];
+  /** `const { … } = require("…")`. */
+  require?: true;
   /** A path that could not be followed to a file. */
   unfollowed?: string[];
 }
@@ -42,12 +44,14 @@ export interface Graph {
   /** 0.1's recipe constants. */
   recipes: readonly string[];
   cache: Map<string, Exports>;
+  /** How many times a cycle of files was cut: what was read across a cut is not kept for the next reader. */
+  cuts?: number;
 }
 
 interface Exports {
   /** Exported name -> 0.1's name. */
   names: Map<string, string>;
-  /** `export * as ns`: ns -> the members. */
+  /** The namespaces it exports, each with its members. */
   spaces: Map<string, Map<string, string>>;
   made: Set<string>;
   dir?: string;
@@ -159,7 +163,6 @@ function clause(written: string): Clause {
   return { ...(def !== undefined && { def }), ...(star !== null && { star: star[1] ?? true }), names };
 }
 
-const lineOf = (text: string, at: number): number => text.slice(0, at).split("\n").length;
 /** The lines of a text that import a file of 0.1's, as the scan's import rows tell them. */
 const directLines = (text: string, file: string, names: ScanNames): Set<number> => new Set(scanText(text, names, file).filter((h) => h.row.id === "import-styled").map((h) => h.line));
 
@@ -169,7 +172,7 @@ export function appImports(text: string, file: string, g: Graph, direct = direct
   const out: Stmt[] = [];
   for (const r of rawStatements(text, code)) {
     const c = clause(r.clause);
-    const s: Stmt = { kind: r.kind, from: r.from, to: r.to, at: r.at, spec: r.spec, old: [], keep: [], made: [] };
+    const s: Stmt = { kind: r.kind, from: r.from, to: r.to, at: r.at, spec: r.spec, old: [], keep: [], made: [], ...(r.require === true && { require: true as const }) };
     if (direct.has(lineOf(text, r.at))) {
       const dir = folderOf(r.spec, file, g.names)?.abs;
       if (dir !== undefined) s.dir = dir;
@@ -193,8 +196,11 @@ export function appImports(text: string, file: string, g: Graph, direct = direct
       if (risky.length > 0) out.push({ ...s, unfollowed: risky });
       continue;
     }
-    if (seen.has(target) || target === file) continue;
-    const e = exportsOf(target, g, new Set([...seen, file]));
+    if (seen.has(target) || target === file) {
+      g.cuts = (g.cuts ?? 0) + 1;
+      continue;
+    }
+    const e = exportsOf(target, g, seen);
     if (e === undefined || (e.names.size === 0 && e.spaces.size === 0 && e.made.size === 0)) continue;
     s.through = target;
     if (e.dir !== undefined) s.dir = e.dir;
@@ -226,7 +232,13 @@ export function appImports(text: string, file: string, g: Graph, direct = direct
 function exportsOf(file: string, g: Graph, seen: ReadonlySet<string>): Exports | undefined {
   const cached = g.cache.get(file);
   if (cached !== undefined) return cached;
-  if (seen.has(file) || seen.size > 8 || !/\.[cm]?[jt]sx?$/.test(file) || folderOf(`./${file.split("/").pop()!}`, file, g.names) !== undefined) return undefined;
+  if (seen.has(file) || seen.size > 8) {
+    g.cuts = (g.cuts ?? 0) + 1;
+    return undefined;
+  }
+  const cuts = g.cuts ?? 0;
+  const inside = new Set([...seen, file]);
+  if (!/\.[cm]?[jt]sx?$/.test(file) || folderOf(`./${file.split("/").pop()!}`, file, g.names) !== undefined) return undefined;
   let text: string;
   try {
     text = readFileSync(file, "utf8");
@@ -236,7 +248,7 @@ function exportsOf(file: string, g: Graph, seen: ReadonlySet<string>): Exports |
   const out: Exports = { names: new Map(), spaces: new Map(), made: new Set() };
   const direct = directLines(text, file, g.names);
   const { code } = lex(text);
-  const imports = appImports(text, file, g, direct, seen);
+  const imports = appImports(text, file, g, direct, inside);
   /** The file's own locals that are 0.1's. */
   const locals = new Map(imports.filter((s) => s.kind === "import").flatMap((s) => s.old.map((o) => [o.local, o.name] as const)));
   const spaces = new Map(imports.flatMap((s) => (s.kind === "import" && s.namespace !== undefined ? [[s.namespace.local, s.namespace.members] as const] : [])));
@@ -259,7 +271,7 @@ function exportsOf(file: string, g: Graph, seen: ReadonlySet<string>): Exports |
       continue;
     }
     const target = resolve(r.spec, file, g);
-    const e = target === undefined ? undefined : exportsOf(target, g, new Set([...seen, file]));
+    const e = target === undefined ? undefined : exportsOf(target, g, inside);
     if (e === undefined) continue;
     from(e.dir);
     if (c.star === true) stars.push(e);
@@ -281,6 +293,13 @@ function exportsOf(file: string, g: Graph, seen: ReadonlySet<string>): Exports |
     for (const n of clause(`{${m[1]!}}`).names) {
       if (locals.has(n.imported) || spaces.has(n.imported)) made(n.local, n.imported);
     }
+  // CommonJS: `module.exports = { theme, dark: theme }`, `exports.theme = theme`
+  for (const m of code.matchAll(/(?<![\w$.])module\.exports\s*=\s*\{([^{}]*)\}/g))
+    for (const n of m[1]!.split(",")) {
+      const k = /^\s*([\w$]+)(?:\s*:\s*([\w$]+))?\s*$/.exec(n);
+      if (k !== null) made(k[1]!, k[2] ?? k[1]!);
+    }
+  for (const m of code.matchAll(/(?<![\w$.])(?:module\.)?exports\.([\w$]+)\s*=\s*([\w$]+)\s*(?=;|\n|$)/g)) made(m[1]!, m[2]!);
   for (const m of code.matchAll(/(?<![\w$.])export\s+default\s+([\w$]+)\s*(?=;|\n|$)/g)) made("default", m[1]!);
   for (const m of code.matchAll(/(?<![\w$.])export\s+(?:const|let|var)\s+([\w$]+)(?:\s*:[^=;]+)?\s*=\s*/g)) made(m[1]!, code.slice(m.index! + m[0].length).split(/;|\n(?=\s*(?:export|import|const|let|function)\b)/)[0]!);
   for (const e of stars) {
@@ -294,6 +313,6 @@ function exportsOf(file: string, g: Graph, seen: ReadonlySet<string>): Exports |
     const own = new RegExp(String.raw`(?<![\w$.])export\s+(?:const|let|var)\s+${m[1]!.replace(/\$/g, "\\$")}(?:\s*:[^=;]+)?\s*=\s*(?:${[...locals.keys(), "$^"].join("|")})\s*(?:;|\n|$)`).test(code);
     if (!own) out.names.delete(m[1]!);
   }
-  if (seen.size <= 1) g.cache.set(file, out);
+  if (seen.size === 0 || (g.cuts ?? 0) === cuts) g.cache.set(file, out);
   return out;
 }

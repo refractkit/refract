@@ -292,6 +292,7 @@ export function scan(i: ScanInput): ScanResult {
       const styled = i.names.modules?.folders?.find((f) => f.abs === dir)?.styled;
       const modules = { ...i.styled!.modules, ...(styled !== undefined && { styled }) };
       names = { ...i.names, modules: { ...i.names.modules, ...modules } };
+      if (styled !== undefined && styled !== i.styled!.modules.styled) found = scanText(text, names, file.split(sep).join("/"));
       const own = styledFile(text, { stmts, js: /\.[cm]?jsx?$/.test(file), linksCss: found.some((h) => h.row.id === "import-css"), modules }, i.styled!);
       // a line said exactly leaves no general one behind for the same usage
       const said = new Set(own.map((h) => `${h.id}|${h.line}`));
