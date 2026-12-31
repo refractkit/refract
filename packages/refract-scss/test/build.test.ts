@@ -39,6 +39,14 @@ describe("the adapter", () => {
       expect(names(r.outputs.scss)).toEqual(names(r.outputs.css));
     }
   });
+  it("shows the namespace the theme's prefix suggests", async () => {
+    const text = async (prefix: string): Promise<string> => Object.values((await build(THEME as never, { prefix, adapters: ["scss"] } as never, { adapters: { scss } } as never) as unknown as R).outputs.scss as R).join("\n");
+    const acme = await text("acme");
+    expect(acme).toContain('@use "<this folder>/api" as acme;');
+    expect(acme).toContain("color: acme.$color-…; @include acme.<component>;");
+    expect(acme).not.toMatch(/@include df\.|as df;|df\.\$/);
+    expect(await text("")).toContain('@use "<this folder>/api" as theme;');
+  });
   it("says of `values` what the css adapter says", async () => {
     for (const values of ["live", "baked", "no"]) {
       const said = async (use: string): Promise<string[]> => (await run([{ use, values }])).messages.map((m: R) => `${m.level} ${m.code} ${m.problem}`.replaceAll("scss", "css"));

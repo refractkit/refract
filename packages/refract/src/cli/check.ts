@@ -525,6 +525,10 @@ function closing(text: string, open: number): number {
 }
 
 const list = (items: readonly string[]): string => items.join(", ");
+const MIXIN = String.raw`((?:[\w-]+\.)?(?:\\3\d )?[\w-]+)\s*\(`;
+const INCLUDE = new RegExp(String.raw`@include\s+${MIXIN}`, "g");
+/** The indented syntax also writes an include as `+name(…)`, at the start of a line. */
+const INDENTED = new RegExp(String.raw`(?:@include\s+|(?<=^[ \t]*)\+)${MIXIN}`, "gm");
 /** `project.scss-unlayered`: one warning per `@include <part mixin>(… $unlayered: true …)` in the app's `.scss` and `.sass` files. `skip` are output folders, relative to `cwd`; `parts` are the manifests' parts by mixin name. */
 export function scssUnlayered(cwd: string, skip: readonly string[], parts: ReadonlyMap<string, PartInfo>): { messages: Message[]; scanned: number } {
   const outs = skip.map((f) => f.replace(/^\.\//, "").replace(/\/+$/, "")).filter((f) => f !== "" && f !== ".");
@@ -545,7 +549,7 @@ export function scssUnlayered(cwd: string, skip: readonly string[], parts: Reado
       continue;
     }
     scanned++;
-    for (const m of text.matchAll(/@include\s+((?:[\w-]+\.)?(?:\\3\d )?[\w-]+)\s*\(/g)) {
+    for (const m of text.matchAll(file.endsWith(".sass") ? INDENTED : INCLUDE)) {
       const open = m.index + m[0].length - 1;
       const end = closing(text, open);
       if (end < 0 || !/\$unlayered\s*:\s*true\b/.test(text.slice(open, end))) continue;

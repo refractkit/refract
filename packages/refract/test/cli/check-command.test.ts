@@ -308,7 +308,6 @@ describe("4. SCSS $unlayered includes", () => {
     expect(hits[0]).toContain("button.root");
     expect(hits[0]).toContain("state rules (hover)");
     expect(hits[0]).toContain("disabled rules (disabled)");
-    expect(hits[0]).not.toContain("size=");
     expect(r.out).toContain("scanned 1 .scss/.sass file");
     const strict = await run(dir, "check", "--strict");
     expect(strict.err).toContain("warning[project.scss-unlayered]");
@@ -342,6 +341,23 @@ describe("4. SCSS $unlayered includes", () => {
     const hits = j["findings"].filter((m: { code: string }) => m.code === "project.scss-unlayered").map((m: { file: string; path: string }) => `${m.file} ${m.path}`);
     expect(hits).toEqual(["lib/ns.scss button.root", "src/b.sass button.icon"]);
     expect(j["result"].scanned).toBe(3);
+  });
+
+  it("finds a mixin however Sass writes it: a leading digit, `_` for `-`, the indented `+`; `$unlayered: false` is no finding, and an axis value is no rule the include beats", async () => {
+    const css = { css: { color: "red" }, states: { hover: { css: { color: "blue" } } } };
+    const dir = project(
+      base({
+        "theme.json": JSON.stringify({ format: 2, components: { "2col": { parts: { root: css } }, tab_bar: { axes: { size: { sm: { css: { top: 1 } } } }, parts: { root: css } } } }),
+        "src/a.scss": ".a { @include df.\\32 col($unlayered: true); }\n.b { @include df.tab_bar($unlayered: true); }\n.c { @include df.tab-bar($size: sm, $unlayered: false); }\n",
+        "src/b.sass": ".d\n  +df.tab-bar($unlayered: true)\n  width: calc(1px +tab-bar($unlayered: true))\n",
+        "src/c.scss": ".e { width: 1px\n +tab-bar($unlayered: true); }\n",
+      }),
+    );
+    const j = envelope((await run(dir, "check", "--json")).out);
+    const hits = j["findings"].filter((m: { code: string }) => m.code === "project.scss-unlayered");
+    expect(hits.map((m: { file: string; line: number; path: string }) => `${m.file}:${m.line} ${m.path}`)).toEqual(["src/a.scss:1 2col.root", "src/a.scss:2 tab_bar.root", "src/b.sass:2 tab_bar.root"]);
+    for (const m of hits) expect(m.problem).toContain("state rules (hover)");
+    for (const m of hits) expect(m.problem).not.toContain("size=");
   });
 
   it("two includes in one file are two findings (line and column are part of the identity)", async () => {

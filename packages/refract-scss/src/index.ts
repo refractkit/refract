@@ -66,20 +66,23 @@ export const scssAdapter = defineAdapter({
     const theme = partials(model, core, ctx);
     for (const { path, problem } of clashes(model, core)) ctx.report({ code: "name.clash", path, problem, fix: "rename one of them" });
     const mixins = mixinFiles(model, core, ctx.prefix, theme.pieces);
+    // the comments and messages show the namespace this theme's prefix suggests, the one `refract init` writes
+    const ns = /^[a-z_][\w-]*$/i.test(ctx.prefix) ? ctx.prefix : "theme";
+    const named = (text: string): string => text.replace(/@include df\./g, `@include ${ns}.`);
     return [
       { path: "scss/_theme.scss", contents: `${loudBanner(ctx.banner)}${THEME}${use}${theme.entry}` },
       ...theme.files,
       ...derivations,
       // nothing this file loads may reach the CSS, so its banner is a silent comment
-      { path: "scss/_api.scss", contents: `${silent}${API}${use}@forward "tokens";\n@forward "maps";\n@forward "functions";\n@forward "media";\n@forward "conditions";\n@forward "mixins";\n` },
+      { path: "scss/_api.scss", contents: `${silent}${named(API).replace("as df;", `as ${ns};`).replace("df.$", `${ns}.$$`)}${use}@forward "tokens";\n@forward "maps";\n@forward "functions";\n@forward "media";\n@forward "conditions";\n@forward "mixins";\n` },
       { path: "scss/_tokens.scss", contents: `${silent}${tokens.text}` },
       { path: "scss/_maps.scss", contents: `${silent}${mapsFile(model, core, ctx.prefix, ctx.rootSize, new Set(tokens.notPrinted.map((x) => x.entry.path)))}` },
       { path: "scss/_functions.scss", contents: `${silent}${functionsFile(model, core, tokens)}` },
-      { path: "scss/_media.scss", contents: `${silent}${mediaScss}` },
-      { path: "scss/_conditions.scss", contents: `${silent}${conditionsFile(model, core, ctx.prefix)}` },
+      { path: "scss/_media.scss", contents: `${silent}${named(mediaScss)}` },
+      { path: "scss/_conditions.scss", contents: `${silent}${named(conditionsFile(model, core, ctx.prefix))}` },
       { path: "scss/_mixins.scss", contents: `${silent}${mixins.index}` },
-      ...mixins.files.map((f) => ({ ...f, contents: `${silent}${f.contents}` })),
-      { path: "scss/_part.scss", contents: `${silent}${partScss}` },
+      ...mixins.files.map((f) => ({ ...f, contents: `${silent}${named(String(f.contents))}` })),
+      { path: "scss/_part.scss", contents: `${silent}${named(partScss)}` },
       { path: "scss/_errors.scss", contents: `${silent}${errorsScss}` },
       { path: "scss/_guard.scss", contents: `${silent}${guard}` },
     ];
