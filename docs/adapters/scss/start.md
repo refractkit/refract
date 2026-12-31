@@ -7,13 +7,21 @@ Use it when your app's styles are written in Sass. The compiled CSS has the same
 
 ## Quick start
 
-In the app's folder. A Vite app with no `vite.config` file needs an empty one first (`export default {};` in `vite.config.ts`), so `init` can write the settings into it.
+In the app's folder. A Vite app with no `vite.config` file needs one first, so `init` can write the settings into it. Put this in `vite.config.ts`:
+
+```ts
+import { defineConfig } from "vite";
+
+export default defineConfig({});
+```
+
+Then run:
 
 ```sh
 npx @refractkit/core init --adapter scss
 ```
 
-`init` installs `@refractkit/core`, `@refractkit/scss` and, if the project has no Sass compiler, `sass`. It writes `theme.ts` and `refract.config.ts`, builds the theme into `./refract/`, and, in a Vite or Next.js app, loads it from your root `.scss` file. Read what it prints: it says what it changed and what is left for you to do ([Every route](#every-route)).
+`init` installs `@refractkit/core`, `@refractkit/scss` and, if the project has no Sass compiler, `sass`. It writes `theme.ts` and `refract.config.ts`, builds the theme into `./refract/`, and loads it from your root `.scss` file (with the `sass` command, after one step of yours: [Every route](#every-route)). Read what it prints: it says what it changed and what is left for you to do.
 
 Then give the theme a button. Replace `theme.ts` with this:
 
@@ -21,16 +29,28 @@ Then give the theme a button. Replace `theme.ts` with this:
 import type { RawThemeInput } from "@refractkit/core";
 
 export default {
-  colors: { brand: "#3b5bdb", text: "#1f2937", surface: "#ffffff" },
+  modes: { theme: { values: ["light", "dark"], bind: { dark: "(prefers-color-scheme: dark)" } } },
+  breakpoints: { md: 768 },
+  colors: {
+    brand: "#3b5bdb",
+    text: "#1f2937",
+    surface: { base: "#ffffff", modes: { theme: { dark: "#111827" } } },
+  },
   typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
   layout: { spacing: { sm: 8, md: 16 } },
   components: {
     button: {
-      apply: "py-sm px-md border-none",
       axes: {
         kind: {
           solid: { apply: "bg-brand text-surface" },
           soft: { apply: "bg-surface text-brand" },
+        },
+      },
+      parts: {
+        root: { apply: "py-sm px-md border-none" },
+        icon: {
+          css: { display: "inline-block" },
+          when: [{ if: { within: { part: "root", state: "hover" } }, css: { transform: "translateX(2px)" } }],
         },
       },
     },
@@ -38,7 +58,7 @@ export default {
 } satisfies RawThemeInput;
 ```
 
-Each [axis](../../start/glossary.md#rule-glossary-axis) is a choice the component offers. Here `kind` is `solid` (the first value, so the default) or `soft`.
+Each [axis](../../start/glossary.md#rule-glossary-axis) is a choice the component offers. Here `kind` is `solid` (the first value, so the default) or `soft`. `apply` takes the theme's utility names (`py-sm` is block padding of `spacing.sm`); `css` takes plain declarations. The dark values follow the OS ([`bind`](../../reference/values.md#values-modes-bind)), and the icon moves while its button is [hovered](../../reference/values.md#values-states-as).
 
 ## What you get
 
@@ -49,7 +69,7 @@ The build writes a `scss/` folder. You load two files of it by name:
 | the theme | `@use "refract/scss/theme";` | once, first in the app's root stylesheet: it prints the CSS |
 | the API | `@use "refract/scss/api" as acme;` | in every other stylesheet that needs a variable, a function or a mixin: it prints nothing |
 
-`acme` is your theme's prefix, used as the Sass namespace. `init` prints the line with your own.
+`acme` is your theme's prefix, used as the Sass namespace. `init` prints the line with your own. Each `@include` of a part prints that part's rules again on your selector, so prefer the class where the markup can carry it.
 
 ## Load the theme
 
@@ -61,7 +81,7 @@ The build writes a `scss/` folder. You load two files of it by name:
 
 A `.css` file can't load Sass. If your root stylesheet is `style.css`, rename it to `style.scss`, change the import, and add the line yourself; `init` says so and renames nothing. Do not also import `theme.css`: that loads the theme twice.
 
-If `init` warns about element rules outside any `@layer` (a starter stylesheet often styles `h1` or `body`), those rules beat the theme. Put them in a layer that comes before the theme's. The order goes in a partial of its own, `_order.scss`, holding `@layer app, refract;`, because Sass takes no rule before `@use`:
+If `init` warns about element rules outside any `@layer` (a starter stylesheet often styles `h1` or `body`), those rules beat the theme. Put them in a layer that comes before the theme's. The order goes in a partial beside the root stylesheet, `_order.scss`, holding `@layer app, refract;`, because Sass takes no rule before `@use`:
 
 ```txt
 @use "order";
@@ -138,6 +158,20 @@ Your own values go beside the include, and every token is a variable:
 }
 ```
 
+Sass 1.77 to 1.91 warns (`mixed-decls`) about a declaration after an include; it is harmless here.
+
+The same module has the theme's [breakpoints](../../theme/breakpoints.md), [modes](../../theme/modes.md) and states:
+
+```scss
+@use "refract/scss/api" as acme;
+
+.save {
+  @include acme.media-up(md) { inline-size: auto; }
+  @include acme.mode(theme, dark) { outline: 1px solid; }
+  @include acme.state(hover) { text-decoration: underline; }
+}
+```
+
 Run `npm run dev`; saving `theme.ts` rebuilds the theme. A project with no bundler runs `npm run theme:dev` for that, beside its `sass` command.
 
 ## Every route
@@ -150,41 +184,11 @@ Run `npm run dev`; saving `theme.ts` rebuilds the theme. A project with no bundl
 | Next.js | `sassOptions.loadPaths: ["."]` in `next.config.ts` | nothing |
 | the `sass` command | `sass --load-path=. src/style.scss dist/style.css` | `sass --load-path=node_modules src/style.scss dist/style.css` |
 
-`init` writes the Vite and Next.js settings. It does not edit your `sass` script: add the `--load-path` it prints. Other frameworks need the project root on Sass's load paths in their own config (Angular: `stylePreprocessorOptions.includePaths`).
+`init` writes the Vite and Next.js settings (in Vite, the absolute form, for both `scss` and `sass`). It does not edit your `sass` script: add the `--load-path` it prints, then run `init` again and it writes the theme line into your root stylesheet (or add the line yourself). Other frameworks need the project root on Sass's load paths in their own config. Angular, a route we do not test: `"stylePreprocessorOptions": { "includePaths": ["."] }` in the build options of `angular.json`.
 
 A page with no bundler compiles the root stylesheet with the `sass` command and links the result with `<link rel="stylesheet" href="dist/style.css">`.
 
 ## Things that surprise
-
-The examples here add dark mode (the [`bind`](../../reference/values.md#values-modes-bind) follows the OS) and an icon that moves when its button is [hovered](../../reference/values.md#values-states-as). In this theme:
-
-```ts theme
-import type { RawThemeInput } from "@refractkit/core";
-
-export default {
-  modes: { theme: { values: ["light", "dark"], bind: { dark: "(prefers-color-scheme: dark)" } } },
-  colors: {
-    brand: "#3b5bdb",
-    surface: { base: "#ffffff", modes: { theme: { dark: "#111827" } } },
-  },
-  typography: { fontFamily: "system-ui, sans-serif", fontSize: 16 },
-  layout: { spacing: { sm: 8, md: 16 } },
-  components: {
-    button: {
-      parts: {
-        root: {
-          apply: "py-sm px-md border-none bg-brand text-surface",
-          states: { hover: { css: { textDecoration: "underline" } } },
-        },
-        icon: {
-          css: { display: "inline-block" },
-          when: [{ if: { within: { part: "root", state: "hover" } }, css: { transform: "translateX(2px)" } }],
-        },
-      },
-    },
-  },
-} satisfies RawThemeInput;
-```
 
 **A sheet with mixins that loads before the theme changes which rules win.** The theme fixes the order of its cascade layers. Load the theme first, or start that sheet with the order:
 
@@ -195,7 +199,7 @@ export default {
 .save { @include acme.button; }
 ```
 
-**Inside an `@layer` of your own, pass `$unlayered: true`.** The mixin's layers would otherwise nest inside yours:
+**Inside an `@layer` of your own, pass `$unlayered: true`** (a layer declared after the theme's). The mixin's layers would otherwise nest inside yours:
 
 ```scss
 @use "refract/scss/api" as acme;
@@ -205,9 +209,9 @@ export default {
 }
 ```
 
-Rules printed this way are outside the theme's layers, so they beat every layered rule, including the theme's disabled and forced-colors ones.
+The rules are then in your layer. Outside any layer, they beat every layered rule, the theme's disabled and forced-colors ones too.
 
-**A declaration after an `$unlayered: true` include loses on Sass 1.50.** Older Sass moves it above the included rules, which then win. Wrap it in `& { … }`:
+**A declaration after an `$unlayered: true` include loses on Sass older than 1.92.** Wrap it in `& { … }`:
 
 ```scss
 @use "refract/scss/api" as acme;
@@ -233,43 +237,39 @@ Rules printed this way are outside the theme's layers, so they beat every layere
 
 The comment above each mixin names the classes it looks for.
 
-**In a CSS module, that class is renamed.** A `*.module.scss` file turns `.acme-button` into a generated name, and the rule matches nothing. Write such an include in a plain stylesheet.
+**In a CSS module, that class is renamed.** A `*.module.scss` file turns `.acme-button` into a generated name, and the rule matches nothing. Write such an include in a plain stylesheet. Variables, `mode()`, `state()`, the media mixins and a part that looks for no other class work in a module as they are.
 
-**`mode()` goes inside the rule, not around it.** Inside, it applies to the element itself and to anything under the element that sets the mode:
-
-```scss
-@use "refract/scss/api" as acme;
-
-.card { @include acme.mode(theme, dark) { outline: 1px solid; } }
-```
-
-Around the rule, `@include acme.mode(theme, dark) { .card { … } }` matches only a `.card` inside a dark element, not one that carries `data-acme-theme="dark"` itself.
-
-**An attribute value the mode doesn't have turns the OS setting off.** `data-acme-theme="system"` counts as "the mode is set", so the dark query no longer applies. To follow the OS, leave the attribute off.
-
-**`@extend` can't stand inside `mode()`.** A value bound to a media query prints the content twice, once inside the query, and Sass stops the compile. Write the declarations out, or use a mixin of your own.
-
-**Sass reads some words as numbers.** An axis value such as `"010"` or `"1e3"` must be quoted: `$pad: "010"`. Unquoted, `010` is the number 10, and the mixin stops and lists the values there are.
-
-**Two names that Sass reads alike stop the build.** Sass treats `_` and `-` as the same, so components named `tag_new` and `tag-new` would be one mixin. The build prints [`name.clash`](../../reference/messages.md#name.clash); rename one.
-
-**Loading the API takes compile time on a very large theme.** It grows with the number of tokens and parts, in every stylesheet that loads it. A stylesheet that only needs a variable can write `var(--acme-color-brand)` and load nothing.
+**`mode()` goes inside the rule, not around it.** `@include acme.mode(theme, dark) { .card { … } }` matches only a `.card` inside a dark element, not one that carries `data-acme-theme="dark"` itself.
 
 ## Common mistakes
+
+### Maths or a colour function on a variable
+
+```scss fails
+@use "refract/scss/api" as acme;
+
+.save { margin: acme.$spacing-md * 2; }
+```
+
+```txt
+Undefined operation "var(--acme-spacing-md) * 2".
+```
+
+A variable holds `var(--…)`, not a number or a colour, so Sass can't calculate with it. Let the browser do it: `calc(#{acme.$spacing-md} * 2)`, `acme.alpha(…)`, `acme.mix(…)`. Or read the literal value, which does not follow modes: `acme.value("layout.spacing.md") * 2`. `rgba(acme.$color-brand, 0.5)` gives no error and prints CSS the browser drops; use `acme.alpha()` ([Functions](reference.md#functions)).
 
 ### A name the theme doesn't have
 
 ```scss fails
 @use "refract/scss/api" as acme;
 
-.other { @include acme.media-up(md) { display: none; } }
+.other { @include acme.media-up(xl) { display: none; } }
 ```
 
 ```txt
-media-up(): unknown breakpoint "md": this theme has none.
+media-up(): unknown breakpoint "xl": this theme has "md".
 ```
 
-This theme declares no [breakpoints](../../theme/breakpoints.md). Every function and mixin names what it did not find and lists what there is.
+Every function and mixin names what it did not find and lists what there is.
 
 ### A token path with a typo
 
@@ -280,7 +280,7 @@ This theme declares no [breakpoints](../../theme/breakpoints.md). Every function
 ```
 
 ```txt
-token(): unknown token "colors.brnd": "colors" has "brand", "surface".
+token(): unknown token "colors.brnd": "colors" has "brand", "text", "surface".
 ```
 
 ### Sass can't find the theme

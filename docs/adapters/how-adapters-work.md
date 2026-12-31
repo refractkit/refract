@@ -53,7 +53,7 @@ The manifest, the checks and the diagnostics are the build's, not an adapter's. 
 
 ### Install the package of an adapter
 
-Everything is published under `@refractkit/*`, and each package has its own version. `init` installs the first two; add the others when you need them, as in `npm install -D @refractkit/json`.
+Everything is published under `@refractkit/*`, and each package has its own version. `init` installs the first two (with `--adapter scss`, `@refractkit/scss` and `sass` in place of the CSS adapter); add the others when you need them, as in `npm install -D @refractkit/json`.
 
 | Package | What it is | Status | Read |
 | --- | --- | --- | --- |
@@ -98,7 +98,7 @@ refract/theme.css
 ```
 
 <a id="rule-file-more"></a>
-The JSON adapter writes `theme.json` ([JSON](json.md)); the DTCG adapter writes `dtcg/` ([DTCG](dtcg/export.md)). Neither writes helpers or CSS, because the helpers belong to the class-based adapter. A second instance of any adapter writes into `<name>/`. The SCSS adapter writes `scss/` ([SCSS](scss/start.md)). The `styled/` and `native/` outputs are not in 0.2.
+The SCSS adapter writes `scss/` ([SCSS](scss/start.md)); the JSON adapter writes `theme.json` ([JSON](json.md)); the DTCG adapter writes `dtcg/` ([DTCG](dtcg/export.md)). Neither writes helpers or CSS, because the helpers belong to the class-based adapter. A second instance of any adapter writes into `<name>/`. The `styled/` and `native/` outputs are not in 0.2.
 
 The files every build has are in [What every build writes](every-build.md); the CSS adapter's, and which of them an app loads, are in [CSS › Add it to your app](css/start.md#the-files-it-writes); the JSON and DTCG adapters' on their pages.
 

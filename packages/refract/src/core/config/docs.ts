@@ -35,6 +35,10 @@ const ENTRY: Record<string, string> = {
   brands: "As the top-level brands, for this theme.",
   messages: "As the top-level messages, for this theme (this entry's wins).",
 };
+/** Where one adapter's option reads differently from the shared line below (the options table of that adapter). */
+export const ADAPTER_OF: Record<string, Record<string, string>> = {
+  scss: { files: "components: the theme entry leaves the components out; load each one's file yourself." },
+};
 const ADAPTER: Record<string, string> = {
   use: "The adapter: css, scss, styled-components, json, dtcg, react-native, or a package.",
   name: "The instance's name and its subpath ./<name>/*. Needed for a second instance of one adapter.",

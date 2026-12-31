@@ -220,7 +220,7 @@ export async function buildTables() {
 
   for (const [u, keys] of Object.entries(lists)) {
     const own = keys.filter((k) => !shared.includes(k));
-    out[`adapter:${u}`] = own.length ? table("adapter", own, instance, docs.ADAPTER) : "";
+    out[`adapter:${u}`] = own.length ? table("adapter", own, instance, { ...docs.ADAPTER, ...docs.ADAPTER_OF[u] }) : "";
   }
   // the adapters that are built: a page for each must hold its options table
   Object.defineProperty(out, "built", { value: Object.keys(lists).filter((u) => !NOT_YET_ADAPTERS[u] && out[`adapter:${u}`] !== "") });

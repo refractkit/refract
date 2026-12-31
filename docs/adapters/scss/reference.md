@@ -63,7 +63,7 @@ export default {
 | Load the theme | `scss/theme` | [Files](#files) |
 | Read a token | `acme.$color-brand-600` | [Variables](#variables) |
 | Build a token name in a loop | `token()`, `$tokens` | [Functions](#functions), [Maps](#maps) |
-| Do maths on a value while compiling | `value()`, `$tokens-static` | [Functions](#functions) |
+| Do maths on a value while compiling | `value()`, `$tokens-static` | [Functions](#functions), [Maps](#maps) |
 | A lighter or mixed colour at run time | `alpha()`, `mix()` | [Functions](#functions) |
 | A rule from a width up | `media-up()` | [Media and containers](#media-and-containers) |
 | A rule by the size of a container | `container-up()` | [Media and containers](#media-and-containers) |
@@ -106,13 +106,13 @@ A wrong name stops the compile and lists the names there are.
 | `_layers.scss` | the order of the cascade layers, alone | first in a sheet that loads before the theme |
 | `_fonts.scss` | the `@font-face` rules; written when the theme has font faces | beside the theme |
 | `scopes/_<name>.scss` | one brand island | on the pages that use it |
-| `components/_<name>.scss` | one component's rules | with `files: "components"` |
+| `components/_<name>.scss` | one component's rules | yourself only with `files: "components"` |
 
 Every other file in `scss/` is loaded by these; do not load it yourself. The `scss/theme` sheet compiles to the CSS that the [CSS adapter](../css/start.md) prints, in the same layers, with the same class names.
 
 ## Variables
 
-One variable per token, named like the CSS variable without the prefix: `--acme-color-brand-600` is `acme.$color-brand-600`. It holds `var(--…)`, so it follows modes, brands and `retheme`. Use these first.
+One variable per token, named like the CSS variable without the prefix: `--acme-color-brand-600` is `acme.$color-brand-600`. It holds `var(--…)`, so it follows modes, brands and [`retheme`](../css/helpers.md#change-a-seed-at-run-time-retheme). Use these first.
 
 ```scss
 @use "refract/scss/api" as acme;
@@ -148,8 +148,8 @@ The other maps hold the theme's names, so a loop or a mixin of yours can use the
 | --- | --- |
 | `$breakpoints` | name to width (`"md": 768px`) |
 | `$queries` | `"up"`, `"down"`, `"only"` to name to media query |
-| `$containers` | name to `name`, `anchor` (the class), `type`, `sizes` |
-| `$modes` | mode to `attribute`, `default`, `values`, `selectors`, and `media` for a bound value |
+| `$containers` | name to `name`, `anchor` (the class the theme puts the container on, `acme-cq-card`), `type`, `sizes` |
+| `$modes` | mode to `attribute`, `default`, `values`, `selectors` (one per value), `unset`, and `media` for a bound value |
 | `$states` | state to a list of `selector` and `media` entries |
 | `$keyframes` | name to printed name |
 | `$typography` | preset to its declarations |
@@ -181,7 +181,7 @@ The other maps hold the theme's names, so a loop or a mixin of yours can use the
 
 `value($name, $scope: null)` gives the literal value at the default modes, for maths while compiling. `$scope` reads a brand island's value. Use it only where a variable can't do.
 
-`alpha($color, $a)` replaces the colour's alpha; `$a` is a number or a percentage. `mix($a, $b, $pct: 50%)` mixes `$pct` of `$a` into `$b`. Both are worked out by the browser, so they follow modes. `alpha` needs Chrome 131, Safari 18, Firefox 133; `mix` needs Chrome 111, Safari 16.2, Firefox 113.
+`alpha($color, $a)` replaces the colour's alpha; `$a` is a number or a percentage. `mix($a, $b, $pct: 50%)` mixes `$pct` of `$a` into `$b`; `$pct` is a percentage. Both are worked out by the browser, so they follow modes. `alpha` needs Chrome 131, Safari 18, Firefox 133; `mix` needs Chrome 111, Safari 16.2, Firefox 113.
 
 `keyframe($name)` gives the printed name of the theme's `@keyframes`.
 
@@ -233,7 +233,7 @@ alpha(): the alpha 2px is no number or percentage; write 0.2 or 20%.
 
 ## Media and containers
 
-`media-up($bp)`, `media-down($bp)`, `media-only($bp)` and `media-between($from, $to)` print the queries of the theme's own rules. `media-only` ends at the next breakpoint.
+`media-up($bp)`, `media-down($bp)`, `media-only($bp)` and `media-between($from, $to)` print the queries of the theme's own rules. `media-only` ends at the next breakpoint; the last one has no upper end.
 
 ```scss
 @use "refract/scss/api" as acme;
@@ -303,7 +303,7 @@ media-between(): "lg" (1024px) is not below "sm" (640px); write the lower breakp
 
 `mode($mode, $value)` applies where the mode has the value: the element or an ancestor sets it, the nearest one winning, up to three switches inside one another. A value bound to a media query also applies in that query where nothing sets the mode. Write the value as it appears in the attribute (`high-contrast`).
 
-`state($name)` applies in a state, as the theme's parts have it: `hover` only where the device can hover, and not on a disabled element. The names are in [`$states`](#maps), written as printed (`focus-visible`).
+`state($name)` applies in a state: `hover` only where the device can hover and, since your rule is outside the theme's layers, not on a disabled element. The names are in [`$states`](#maps), written as printed (`focus-visible`).
 
 ```scss
 @use "refract/scss/api" as acme;
@@ -360,9 +360,9 @@ Each component part has a mixin: the root is named after the component (`button`
 .arrow { @include acme.button-icon; }
 ```
 
-An argument for each axis fixes that value; left out, the attribute decides, as on the class. An on/off axis takes `true`, `false` or nothing. Quote a value that Sass would read as a number (`"010"`). The comment above each mixin in `scss/mixins/` says what it takes, which classes of other parts it looks for, and which parts look for its class.
+An argument for each axis fixes that value; left out, the attribute decides, as on the class. An on/off axis takes `true`, `false` or nothing. The comment above each mixin in `scss/mixins/` says what it takes, which classes of other parts it looks for, and which parts look for its class.
 
-`$unlayered: true` prints the rules outside the layers, so they beat every layered rule, the theme's disabled and forced-colors ones too. Pass it inside a `@layer` of your own. [Things that surprise](start.md#things-that-surprise) has the rest.
+`$unlayered: true` prints the rules outside the layers, so they beat every layered rule, the theme's disabled and forced-colors ones too. Pass it inside a `@layer` of your own: the rules are then in that layer, and beat the theme only if it is declared after the theme's. [Things that surprise](start.md#things-that-surprise) has the rest.
 
 ```scss fails
 @use "refract/scss/api" as acme;
@@ -416,22 +416,24 @@ A brand with `route: "island"` is a file of its own ([Brands](../../theme/brands
 <div data-acme-brand="promo"><button class="acme-button">Buy</button></div>
 ```
 
+`as *` keeps Sass from taking a namespace from the file name, which would clash with a stylesheet or component of the same name.
+
 A brand that is not an island is part of the theme and needs no extra line.
 
 ## Fonts
 
-A theme with `fontFaces` writes `scss/_fonts.scss`, the file `fonts.css` is for the CSS adapter. Load it beside the theme:
+A theme with `fontFaces` writes `scss/_fonts.scss`, the Sass counterpart of the CSS adapter's `fonts.css`. Load it beside the theme:
 
 ```scss
 @use "refract/scss/theme";
 @use "refract/scss/fonts";
 ```
 
-`init` adds the line. A font address that starts at the root has `fontsBase` in front of it ([Typography](../../theme/typography.md#fonts-you-host)).
+Add the line yourself, or run `init` again after the theme has font faces: it adds it after the theme's line. A font address that starts at the root has `fontsBase` in front of it ([Typography](../../theme/typography.md#fonts-you-host)).
 
 ## A file per component
 
-With `files: "components"` the theme entry leaves the component rules out, and each component is a file:
+Each component's rules are in a file of their own, `scss/components/_<name>.scss`, which the theme entry loads. With `files: "components"` the theme entry leaves them out:
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -443,13 +445,12 @@ export default {
 
 [`files`](../../reference/values.md#values-adapters-files) takes `"components"`. Load the ones the app uses, after the theme:
 
-<!-- docs-check: skip the files exist only with files: "components" -->
 ```scss
 @use "refract/scss/theme";
 @use "refract/scss/components/button" as *;
 ```
 
-`scss/_theme.scss` lists the line of every file it does not load.
+`as *` is there for the same reason as on an island. `scss/_theme.scss` lists the line of every file it does not load.
 
 ## Options
 
@@ -458,7 +459,7 @@ The adapter is the package `@refractkit/scss`. Write it as an object to set an o
 <!-- config-docs: adapter:scss -->
 | Key | Values | Default | What it does |
 | --- | --- | --- | --- |
-| `files` | `"components"` | not set | `components`: also print a file per component. |
+| `files` | `"components"` | not set | `components`: the theme entry leaves the components out; load each one's file yourself. |
 | `values` | `"baked"`, `{ baked: { <mode>: string } }` | not set | `baked`: print literal values resolved at the defaults, or { baked: { &lt;mode&gt;: &lt;value&gt; } } for one combination. **Not built yet:** `"baked"` and its object form (arrives in a later 0.2 release); the instance prints nothing (`adapter.not-yet`). |
 | `sourceMap` | `boolean` | `false` | Write a source map back to the raw theme's paths. **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `forcedColors` | `boolean` | `false` | Print the forced-colors fix derived from each part's rules. |
@@ -491,7 +492,17 @@ Dart Sass 1.50.0 or later (`sass` or `sass-embedded`). An older one stops at the
 Refract's SCSS needs Dart Sass 1.50.0 or later, and this one is older. Update the one your project uses: npm i -D sass@latest, or npm i -D sass-embedded@latest
 ```
 
-On 1.50, a declaration of yours after an include with `$unlayered: true` moves above the included rules; wrap it in `& { … }`.
+Before Sass 1.92, a declaration of yours after an include moves above the included rules (1.77 to 1.91 also warn, `mixed-decls`). It only matters with `$unlayered: true`; wrap the declaration in `& { … }`.
+
+Load with `@use`; `@import` works on Sass 1 with Sass's deprecation warning and is gone in Sass 3.
+
+## Limits
+
+- **An attribute value the mode doesn't have turns the OS setting off.** `data-acme-theme="system"` counts as "the mode is set", so the dark query no longer applies. To follow the OS, leave the attribute off.
+- **`@extend` can't stand inside `mode()`.** A value bound to a media query prints the content twice, once inside the query, and Sass stops with `You may not @extend selectors across media queries.` Write the declarations out, or use a mixin of your own.
+- **Sass reads some words as numbers.** An axis value such as `"010"` or `"1e3"` must be quoted: `$pad: "010"`. Unquoted, `010` is the number 10, and the mixin stops and lists the values there are.
+- **Two names that Sass reads alike stop the build.** Sass treats `_` and `-` as the same, so components named `tag_new` and `tag-new` would be one mixin. The build prints [`name.clash`](../../reference/messages.md#name.clash); rename one.
+- **Loading the API takes compile time on a very large theme.** It grows with the number of tokens and parts, in every stylesheet that loads it. A stylesheet that only needs a variable can write `var(--acme-color-brand)` and load nothing.
 
 ## Messages
 

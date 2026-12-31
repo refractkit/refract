@@ -217,7 +217,7 @@ export default {
 <!-- config-docs: adapter:scss -->
 | Key | Values | Default | What it does |
 | --- | --- | --- | --- |
-| `files` | `"components"` | not set | `components`: also print a file per component. |
+| `files` | `"components"` | not set | `components`: the theme entry leaves the components out; load each one's file yourself. |
 | `values` | `"baked"`, `{ baked: { <mode>: string } }` | not set | `baked`: print literal values resolved at the defaults, or { baked: { &lt;mode&gt;: &lt;value&gt; } } for one combination. **Not built yet:** `"baked"` and its object form (arrives in a later 0.2 release); the instance prints nothing (`adapter.not-yet`). |
 | `sourceMap` | `boolean` | `false` | Write a source map back to the raw theme's paths. **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `forcedColors` | `boolean` | `false` | Print the forced-colors fix derived from each part's rules. |

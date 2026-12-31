@@ -229,7 +229,8 @@ export default {
 The config's import names the core package you have installed: `@refractkit/core/config` once 0.2 is published. The
 commented-out instance is an [adapter not built yet](#rule-migrate-guide-not-yet-adapters): the project still builds
 with the other four. A project on 0.1's SCSS also changes its `@use` lines, variables and `@extend`s:
-[A project on 0.1's SCSS](docs/reference/migrate.md#rule-migrate-scss) has the table, and the report names each place.
+[A project on 0.1's SCSS](docs/reference/migrate.md#rule-migrate-scss) has the table, and the report names each place; the new
+module is described in [SCSS](docs/adapters/scss/start.md).
 
 ## Utility classes
 

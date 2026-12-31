@@ -615,7 +615,7 @@ function warnUnlayered(i: WireInput, items: WireItem[]): void {
     warns.push(
       template !== undefined
         ? `${rel}: the untouched ${template} stylesheet: ${count}. An unlayered rule beats every layer of the theme: delete these template rules (init edits no stylesheet)`
-        : `${rel}: ${count}. An unlayered rule beats every layer of the theme: wrap them in \`@layer app { … }\` and put \`@layer app, refract;\` ${i.noCssEntry === true && /\.s[ac]ss$/.test(rel) ? "in a partial of its own that is `@use`d before the theme (Sass takes no rule before `@use`)" : "at the top of the first stylesheet, before the theme import"}, so the theme wins over them (init edits no stylesheet)`,
+        : `${rel}: ${count}. An unlayered rule beats every layer of the theme: wrap them in \`@layer app { … }\` and put \`@layer app, refract;\` ${i.noCssEntry === true ? "in a partial of its own that is `@use`d before the theme (Sass takes no rule before `@use`)" : "at the top of the first stylesheet, before the theme import"}, so the theme wins over them (init edits no stylesheet)`,
     );
   }
   for (const what of warns.slice(0, MAX_FILES)) items.push({ kind: "warn", what });

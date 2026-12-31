@@ -949,10 +949,11 @@ if (tcFiles.length > 0) {
   }
   // A tsx block needs JSX types, and React's are not installed here: a minimal `react/jsx-runtime` whose intrinsic elements take any
   // props, so a block is checked for its Refract imports and calls (a helper's props, an import path), not for element or prop names.
+  // Vite is not linked here either: `defineConfig` alone, for the empty vite.config.ts a page shows.
   const shim = join(project("jsx"), "react-jsx-runtime.d.ts");
   writeFileSync(
     shim,
-    'declare module "react/jsx-runtime" {\n  export const jsx: any;\n  export const jsxs: any;\n  export const Fragment: any;\n  export namespace JSX {\n    type Element = unknown;\n    interface ElementChildrenAttribute { children: {} }\n    interface IntrinsicElements { [name: string]: Record<string, unknown> }\n  }\n}\n',
+    'declare module "react/jsx-runtime" {\n  export const jsx: any;\n  export const jsxs: any;\n  export const Fragment: any;\n  export namespace JSX {\n    type Element = unknown;\n    interface ElementChildrenAttribute { children: {} }\n    interface IntrinsicElements { [name: string]: Record<string, unknown> }\n  }\n}\ndeclare module "vite" {\n  export function defineConfig(config: object): object;\n}\n',
   );
   // one program per build the blocks read (`@refract-theme` is mapped to that build's refract/ folder)
   const groups = new Map();
