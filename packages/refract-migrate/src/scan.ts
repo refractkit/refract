@@ -2,12 +2,14 @@
 // `call-site` item with its file and line, and the classes are also written as a map (`migrate-classes.json`) a codemod can apply.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { NO_CLASS, componentHelper, scanText } from "./call-sites.js";
-import type { ScanNames } from "./call-sites.js";
+import { NO_CLASS, SCAN_ROWS, STYLED_ROWS, componentHelper, scanText } from "./call-sites.js";
+import type { CallSiteRow, ScanNames } from "./call-sites.js";
 import { apiUse, readSass, sassArg, sassBlocks, sassNames, sassUse } from "./sass.js";
 import type { SassNames, SassText, SassUse } from "./sass.js";
 import { mixinMoves } from "./passes/mixin-classes.js";
 import { keepName } from "./passes/utilities.js";
+import { styledFile } from "./styled.js";
+import type { StyledFacts } from "./styled.js";
 import { byText } from "./path.js";
 import type { AxisClass, Dict, ReportItem, UtilityNames } from "./types.js";
 
@@ -131,6 +133,8 @@ export interface ScanInput {
   raw: Dict;
   /** What the trial build printed, when it ran. */
   manifest?: ManifestFacts;
+  /** Of a project on 0.1's styled-components: the names its lines are made from. */
+  styled?: StyledFacts;
 }
 
 export interface ScanResult {
@@ -211,6 +215,10 @@ function classMixin(cls: string, lead: string, i: ScanInput, moves: ReadonlyMap<
   return part === undefined ? undefined : `@include ${sass.ns}.${own(part[1])}`;
 }
 
+/** The rows a styled line stands in place of, wherever on the line they matched. */
+const GENERAL = new Set(["css-recipe", "theme-media", "theme-scheme", "theme-modes", "theme-provider", "theme-tokens", "global-style"]);
+const rowOf = (id: string): CallSiteRow => STYLED_ROWS.find((r) => r.id === id) ?? SCAN_ROWS.find((r) => r.id === id)!;
+
 /** Reads the files and lists every call site, and every 0.1 class and variable (once each, with the places it stands), with its 0.2 name or why it has none. */
 export function scan(i: ScanInput): ScanResult {
   const empty: string[] = [];
@@ -271,7 +279,19 @@ export function scan(i: ScanInput): ScanResult {
     const blockAt = (at: number) => blocks.find((b) => at >= b.from && at < b.from + b.text.length);
     const indentedAt = (line: number): boolean => blockAt(starts[line - 1]! + (/^\s*/.exec(text.slice(starts[line - 1]!).split("\n")[0]!)![0].length))?.indented === true;
     let api = false;
-    for (let h of scanText(text, i.names, file.split(sep).join("/"))) {
+    let found = scanText(text, i.names, file.split(sep).join("/"));
+    // the lines of 0.1's styled output, with the theme's own names, stand in place of the rows' general words
+    if (i.styled !== undefined && /\.[cm]?[jt]sx?$/.test(file)) {
+      const own = styledFile(text, new Set(found.filter((h) => h.row.id === "import-styled").map((h) => h.line)), i.styled);
+      const said = new Set(own.map((h) => `${h.id}|${h.line}`));
+      // a line said exactly leaves no general one behind for the same place
+      const lines = new Set(own.map((h) => h.line));
+      found = [
+        ...found.filter((h) => !said.has(`${h.row.id}|${h.line}`) && !(lines.has(h.line) && GENERAL.has(h.row.id))),
+        ...own.map((h) => ({ row: rowOf(h.id), line: h.line, snippet: h.snippet, was: rowOf(h.id).was, now: h.now, fix: rowOf(h.id).fix })),
+      ];
+    }
+    for (let h of found) {
       // an import or an extend a comment holds is no call site
       if (isSass && h.row.id === "import-scss" && !/@(?:use|import|forward)|url\(|["']/.test(code[h.line - 1] ?? "")) continue;
       hits++;

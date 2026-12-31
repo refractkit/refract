@@ -101,6 +101,8 @@ export interface ScanNames {
   disabled?: ReadonlySet<string>;
   /** How the app's stylesheets load the 0.2 SCSS; the default is the default folder and prefix. */
   sass?: SassNames;
+  /** Where the app imports the styled module and `theme.css` from, when they are not at the alias's root. */
+  modules?: { styled?: string; css?: string };
 }
 
 /** What a row says of one match: its own words, built from what the call holds (the literal arguments of `getClass`). */
@@ -186,20 +188,23 @@ const ROWS_NEW: ScanRow[] = [
     id: "css-recipe",
     was: "a styled-components css recipe (theme.recipes.<subsystem>.<group>.<variant>, the flat const componentsButtonsPrimary, a namespace import's member)",
     pattern: new RegExp(String.raw`(?<![\w$/-])${RECV}${MEM("recipes")}|(?<![\w$.])recipes\.(?:${SUBSYSTEMS})\b|(?<![\w$.])(?:${SUBSYSTEMS})[A-Z][A-Za-z0-9]*(?![\w$(])|(?<![\w$])${ID}\.(?:${SUBSYSTEMS})[A-Z][A-Za-z0-9]*(?![\w$(])`),
-    now: "the generated component (import { Button } from \"@refract-theme/styled\", <Button kind=\"solid\">), or the component's css fragment for a styled component of your own: import { buttonStyles } from \"@refract-theme/styled\" and write ${buttonStyles.root}; 0.1's recipe was one class per variant, and 0.2's fragment holds the part's whole look with its axes as props of the generated component",
+    now: "the generated component (import { Button } from \"@refract-theme/styled\", <Button kind=\"solid\">), or the component's css fragment for a styled component of your own: import { buttonStyles } from \"@refract-theme/styled\" and write ${buttonStyles.root()} (an axis value as its argument: buttonStyles.root({ kind: \"soft\" })); 0.1's recipe was one class per variant, and 0.2's fragment holds the part's whole look with its axes as props of the generated component",
     fix: "import the component from the styled subpath and render it with its axis props; for a styled(...) of your own, interpolate the component's fragment; a recipe of another subsystem (colors, typography, layout) is a mixin a part uses, with no fragment",
   },
   {
     id: "global-style",
     was: "GlobalStyle from the generated theme module",
     pattern: /(?<![\w$])GlobalStyle\b(?!\s*=)/,
-    now: "GlobalStyle from the styled subpath: import { GlobalStyle } from \"@refract-theme/styled\", mounted once at the app root; it prints the tokens with their modes, the reset, the globals, the keyframes, the listed utilities and the instance parts, in the refract.* layers",
+    now: "GlobalStyle from the styled subpath: import { GlobalStyle } from \"@refract-theme/styled\", mounted once at the app root (without it the theme has no tokens, also where 0.1 needed none); it prints the tokens with their modes, the reset, the globals, the keyframes, the listed utilities and the instance parts, in the refract.* layers",
     fix: "change the import (0.1's was the generated theme module) and keep the one mount at the root; the layer statement it starts with orders the layers whichever block injects first",
-    say(m, text) {
+    say(m, text, names) {
       // a `createGlobalStyle` of the app's own is no 0.1 output
       const start = text.lastIndexOf("\n", m.index) + 1;
       const line = text.slice(start, text.indexOf("\n", m.index) === -1 ? text.length : text.indexOf("\n", m.index));
-      return /createGlobalStyle|\bconst\s+GlobalStyle\b/.test(line) || /^\s*(?:\/\/|\*|\/\*)/.test(line) ? undefined : { now: this.now };
+      if (/createGlobalStyle|\bconst\s+GlobalStyle\b/.test(line) || /^\s*(?:\/\/|\*|\/\*)/.test(line)) return undefined;
+      // with the css adapter listed too, the stylesheet holds what GlobalStyle would
+      if (names.adapters?.has("css") === true && names.adapters.has("styled-components")) return { now: "no <GlobalStyle />: the css adapter is listed too, so import \"@refract-theme/theme.css\" once at the app root and delete GlobalStyle and its import", fix: "delete the mount and the import, and load theme.css" };
+      return { now: this.now };
     },
   },
   {
@@ -224,8 +229,8 @@ const ROWS_NEW: ScanRow[] = [
     id: "theme-provider",
     was: "<ThemeProvider theme={theme}> with the 0.1 theme object",
     pattern: /<ThemeProvider\b[^>]*\btheme\s*=\s*\{/,
-    now: "ThemeProvider is optional in 0.2: only code that reads theme (props.theme.colors...) needs it; the theme object is the styled module's: import { theme } from \"@refract-theme/styled\"",
-    fix: "import theme from the styled subpath (it is a literal object with the token values at the defaults), or drop the provider when nothing reads it",
+    now: "ThemeProvider is optional in 0.2: only code that reads props.theme needs it; give it providerTheme of the styled module (theme with vars beside it) and type it with import type {} from \"@refract-theme/styled/default-theme\"",
+    fix: "write theme={providerTheme}, or drop the provider when nothing reads props.theme",
   },
   { id: "create-theme", was: "createTheme(raw, { adapter })", pattern: /(?<![\w$.])createTheme\s*\(/, now: "build(raw, { adapters: [...] }) of core: async, and it returns { outputs, model, messages }; 0.1's createTheme(raw, { adapter }).css is (await build(raw, { adapters: [{ use: \"css\" }] })).outputs.css[\"theme.css\"]. A page's runtime styling is retheme, not build", fix: "build at build time (refract build) and import the generated files; keep build for tools (a playground, an editor)" },
   { id: "extend-theme", was: "extendTheme(parent, ...patches)", pattern: /(?<![\w$.])extendTheme\s*\(/, now: 'a child theme file: { format: 2, extends: "./parent", ...patches } (refract migrate child.ts --parent <migrated parent> writes it)', fix: "run migrate on the file that calls it, or write the child by hand" },
@@ -243,6 +248,14 @@ const ROWS_NEW: ScanRow[] = [
   { id: "package-import", was: "an import of a 0.1 package (@theme-registry/refract, /build, /dtcg, -css, -scss, -json, -styled-components)", pattern: /(?!)/, via: "imports", now: "the 0.2 package of the same part: @refractkit/core (and /build, /config), @refractkit/dtcg, @refractkit/css, @refractkit/json, @refractkit/scss, @refractkit/styled-components, @refractkit/dtcg-import, @refractkit/tools", fix: "change the import to the 0.2 package named; the package.json dependency changes with it" },
   ...IMPORT_ROWS,
 ];
+/** The rows of the usages only a styled-components project has, which `styled.ts` finds (it also gives the lines of the rows above). */
+export const STYLED_ROWS: readonly CallSiteRow[] = ([
+  ["theme-token", "a token read from 0.1's theme object (theme.colors.brandText)", "vars in a template (it follows modes, where 0.1's value did not), theme in JavaScript (the value at the defaults, a string); the keys are the theme's own paths", "write what the place says"],
+  ["color-math", "lighten, darken or alpha of color-math", "mix() and alpha() of the styled module, written on the colour", "write what the place says, and compare the colour"],
+  ["class-names", "the classNames export (a recipe's `within`)", "the part's own class", "write what the place says"],
+  ["styled-types", "a DefaultTheme augmentation of the app's own", "the styled module's default-theme types props.theme", "write what the place says"],
+  ["import-add", "a file that reads props.theme with no import of 0.1's to change", "the names its new lines use are imports of the styled module", "add the line the place says"],
+] as const).map(([id, was, now, fix]) => ({ id, was, now, fix, pattern: /(?!)/ }));
 /** Every row the scan matches: the `override` rows, then these. */
 export const SCAN_ROWS: readonly ScanRow[] = [...CALL_SITE_ROWS, ...ROWS_NEW];
 const ROW = (id: string): ScanRow => SCAN_ROWS.find((r) => r.id === id)!;
@@ -516,10 +529,12 @@ function takenApartAt(text: string, start: number, close: number): boolean {
 }
 /** The words of a hit, with the note that a module of an adapter written commented out needs the adapter enabled. */
 function noted(now: string, names: ScanNames): string {
+  const { styled, css } = names.modules ?? {};
+  if (styled !== undefined) now = now.split("@refract-theme/styled").join(styled);
+  if (css !== undefined) now = now.split("@refract-theme/theme.css").join(css);
   const d = names.disabled;
   if (d === undefined || d.size === 0) return now;
   const add: string[] = [];
-  if (d.has("styled-components") && now.includes("@refract-theme/styled") && !now.includes("commented out")) add.push("styled-components");
   if (d.has("css") && now.includes("@refract-theme/theme.css") && !now.includes("commented out")) add.push("css");
   if (d.has("json") && now.includes("@refract-theme/theme.json") && !now.includes("commented out")) add.push("json");
   if (d.has("scss") && now.includes("/scss/") && !now.includes("commented out")) add.push("scss");

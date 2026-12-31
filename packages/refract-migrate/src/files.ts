@@ -77,9 +77,11 @@ function adapterMoves(use: string, emit: unknown, options: Dict, filesComponents
     const split = p.type === "split";
     const js = options["language"] === "js";
     const e = js ? ".js" : ".ts";
-    out.push({ was: split ? `theme${e}, recipes${e} and global${e}` : p.file === undefined ? `theme${e} (the theme, the css recipes and GlobalStyle)` : base(p.file), now: "styled/index.js", note: "the theme, vars and scope; the generated components and GlobalStyle come from styled/components.js, which index re-exports; each component's css fragment is <component>Styles" });
-    if (!js) out.push({ was: "styled.d.ts", now: "styled/index.d.ts" });
-    out.push({ was: `media${e}`, now: "styled/index.js", note: "media.up, media.only, media.down and media.between are exports of the styled module" });
+    // 0.2 writes JavaScript with its types unless the config says `js: false`, which migrate writes where 0.1 wrote TypeScript
+    const index = `styled/index${e}`;
+    out.push({ was: split ? `theme${e}, recipes${e} and global${e}` : p.file === undefined ? `theme${e} (the theme, the css recipes and GlobalStyle)` : base(p.file), now: index, note: "the theme, vars and scope; the generated components and GlobalStyle come from styled/components, which index re-exports; each component's css fragment is <component>Styles" });
+    if (!js) out.push({ was: "styled.d.ts", now: "styled/default-theme.ts", note: 'import type {} from the styled module\'s default-theme types props.theme' });
+    out.push({ was: `media${e}`, now: index, note: "media.up, media.only, media.down and media.between are exports of the styled module" });
     out.push({ was: `scheme${e}`, now: "(none)", note: "0.2 has no scheme tagged templates: a dark value is the token's, and a rule that differs in dark selects the theme mode's attribute" });
     // the helpers option wrote no color-math file in 0.1 (checked against a real build): it is dropped in the options, not renamed here
     return out;

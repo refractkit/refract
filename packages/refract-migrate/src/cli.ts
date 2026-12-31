@@ -10,6 +10,8 @@
 //  - A 0.1 build config as the input (`theme.config.ts` with `raw` and `targets`, step 218) also writes `refract.config.ts` beside the theme (TS even for a JSON theme: it holds comments; an existing one needs
 //    `--force`), and `extends`, `queryUnit`, `rootSize` and `globals.reducedMotion` go into the theme; see `config.ts`. The scripts of the nearest `package.json` that call 0.1's build flags are report items.
 //  - `--json`: one envelope on stdout, as every command prints it: `{ refract, command, ok, counts, messages, findings, result: { out, report, config?, items } }`.
+import { styledTable } from "./styled.js";
+import type { Modules, StyledFacts } from "./styled.js";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
@@ -548,6 +550,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
   let outTargets: ConfigResult["targets"] = [];
   let scssFolders: ConfigResult["sass"] = [];
   let disabled: Set<string> = new Set();
+  let styledModules: Modules | undefined;
   if (loaded.config !== undefined) {
     if (configPath === input || same(configPath, input)) return stop(`the config would replace the file being migrated (${configShown})`, "write --out <a file in another folder>");
     const others = ["refract.config.js", "refract.config.json"].filter((f) => present(join(dirname(outPath), f)));
@@ -564,6 +567,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
     targetEmits = migrated.targets;
     outTargets = migrated.targets;
     scssFolders = migrated.sass;
+    styledModules = migrated.styled;
     disabled = new Set(migrated.instances.filter((x) => x.comment !== undefined && !migrated.instances.some((y) => y.use === x.use && y.comment === undefined)).map((x) => x.use));
     customNaming = migrated.theme.customNaming === true;
     const live = migrated.instances.filter((x) => x.comment === undefined);
@@ -753,6 +757,10 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
     if (pairs.length > 0)
       items.push({ kind: "rename", path: "variables", source: { file: named }, what: `the CSS variables and Sass variables are spelled another way: 0.1 printed --<prefix>-<subsystem>-<path> (colors, layout, typography), 0.2 prints --<prefix>-<namespace>-<path> in kebab case (colors -> color, layout.spacing -> spacing, typography.fontSize -> text); ${pairs.length} of the written theme's ${Object.keys(manifestFacts.tokens).length} tokens change name`, fix: "rename the variables in your own CSS, Sass and styles (--scan lists each use and migrate-classes.json maps every variable found to its 0.2 name); a Sass variable has no prefix and is read through the module (--<prefix>-color-brand is <namespace>.$color-brand)", entries: pairs.length > 40 ? [...pairs.slice(0, 40), `and ${pairs.length - 40} more (manifest.json lists every token's variable after refract build)`] : pairs });
   }
+  // 0.1's styled-components: what an app can have written and the 0.2 line of each, with this theme's names; the scan says them place by place
+  const styled: StyledFacts | undefined = styledModules === undefined || manifestFacts === undefined ? undefined : { modules: styledModules, tokens: Object.keys(manifestFacts.tokens), components: manifestFacts.components, raw: result.merged ?? raw, old: loaded.data, axisClasses: result.axisClasses };
+  if (styled !== undefined) items.push({ ...styledTable(styled), source: { file: named } });
+  else if (styledModules !== undefined) items.push({ kind: "call-site", path: "styled.usages", source: { file: named }, what: "the lines that replace 0.1's styled-components usages are not listed: the written theme has errors, so its names are not known", fix: "fix the errors and run migrate again", entries: [] });
   // the call-site scan (Q1236, Q1283): `--scan` globs, else the targets' content globs; no file is edited
   const globs = flags.scan.length > 0 ? flags.scan : contentGlobs;
   let scanned: ReturnType<typeof scan> | undefined;
@@ -782,7 +790,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
       const a = asPosix(abs);
       return printed(a) || wroters.some((w) => a.startsWith(`${w.dir}/`) && w.is(a.slice(w.dir.length + 1).split("/")[0] ?? "") && !a.slice(w.dir.length + 1).includes("/"));
     };
-    scanned = scan({ globs, cwd: o.cwd, skip, wrote, names: { files: oldNames, adapters: new Set(outTargets.map((t) => t.use)), outDirs, roots: [...new Set([project, resolve(o.cwd)])].map(asPosix), disabled, sass }, was: naming.classPrefix ?? naming.was, prefix: naming.now, customNaming, utilityNames: result.utilityNames, axisClasses: result.axisClasses, raw: result.merged ?? raw, ...(manifestFacts !== undefined && { manifest: manifestFacts }) });
+    scanned = scan({ globs, cwd: o.cwd, skip, wrote, names: { files: oldNames, adapters: new Set(outTargets.map((t) => t.use)), outDirs, roots: [...new Set([project, resolve(o.cwd)])].map(asPosix), disabled, sass, ...(styledModules !== undefined && { modules: styledModules }) }, ...(styled !== undefined && { styled }), was: naming.classPrefix ?? naming.was, prefix: naming.now, customNaming, utilityNames: result.utilityNames, axisClasses: result.axisClasses, raw: result.merged ?? raw, ...(manifestFacts !== undefined && { manifest: manifestFacts }) });
     items.push(...scanned.items);
     for (const g of scanned.empty) {
       const what = `the glob ${JSON.stringify(g)} matches no file`;

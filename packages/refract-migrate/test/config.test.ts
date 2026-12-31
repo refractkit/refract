@@ -34,7 +34,7 @@ function project(config: string, extra: Record<string, string> = {}, pkg: unknow
   for (const name of ["refract", "refract-css", "refract-json"]) symlinkSync(join(PACKAGES, name), join(dir, "node_modules", "@theme-registry", name), "dir");
   // the 0.2 packages, which core loads the written config's adapters from
   mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
-  for (const [name, folder] of [["core", "refract"], ["css", "refract-css"], ["json", "refract-json"], ["scss", "refract-scss"]] as const) symlinkSync(join(PACKAGES, folder), join(dir, "node_modules", "@refractkit", name), "dir");
+  for (const [name, folder] of [["core", "refract"], ["css", "refract-css"], ["json", "refract-json"], ["scss", "refract-scss"], ["styled-components", "refract-styled-components"]] as const) symlinkSync(join(PACKAGES, folder), join(dir, "node_modules", "@refractkit", name), "dir");
   return dir;
 }
 const BASE = { "node_modules/@acme/base/package.json": JSON.stringify({ name: "@acme/base", main: "theme.json" }), "node_modules/@acme/base/theme.json": JSON.stringify({ format: 2, colors: { ink: "#111111" } }) };
@@ -105,40 +105,40 @@ describe("1. a css target, a json target and a parent", () => {
   });
 });
 
-describe("2. adapters 0.2 does not build yet, and scss, which it does", () => {
+describe("2. adapters 0.2 does not build yet, and scss and styled-components, which it does", () => {
   const textOf = (use: string, baked = false): string => {
     const row = baked ? NOT_YET_BAKED : NOT_YET_ADAPTERS[use]!;
     return `${row.feature} is not supported yet (arrives in ${whenOf(row)})`;
   };
 
-  it("writes each one commented out with the text of core's table, one adapter item each, the scss instance live (core's row is for a package that is not installed), and core builds the config with exit 0", () => {
+  it("writes each one commented out with the text of core's table, one adapter item each, the scss and styled-components instances live (core's row is for a package that is not installed), and core builds the config with exit 0", () => {
     const dir = project("not-yet.config.ts");
     const r = migrate(dir, "not-yet.config.ts");
     ok(r);
     const config = read(dir, "refract.config.ts");
     expect(config).toContain('    "scss",\n');
     expect(config).not.toContain("the scss adapter is not supported");
-    expect(config).toContain(`// ${textOf("styled-components")}: it is written commented out until then\n    // { use: "styled-components", name: "sc", out: "./sc", js: false },`);
+    expect(config).toContain('    { use: "styled-components", name: "sc", out: "./sc", js: false },');
     expect(config).toContain(`// ${textOf("css", true)}: it is written commented out until then\n    // { use: "css", name: "email", out: "./email", values: "baked" },`);
-    expect(config.match(/^ {4}[{"]/gm)).toHaveLength(1);
+    expect(config.match(/^ {4}[{"]/gm)).toHaveLength(2);
     const adapters = itemsOf(r.stdout).filter((i) => i.kind === "adapter" && i.what.includes("written commented out"));
-    expect(adapters.map((i) => i.path)).toEqual(["config.adapters[1]", "config.adapters[2]"]);
-    expect(adapters.map((i) => i.what)).toEqual([textOf("styled-components"), textOf("css", true)].map((t) => expect.stringContaining(t)));
+    expect(adapters.map((i) => i.path)).toEqual(["config.adapters[2]"]);
+    expect(adapters.map((i) => i.what)).toEqual([expect.stringContaining(textOf("css", true))]);
     ok(buildIn(dir));
     expect(existsSync(join(dir, "dist/scss/_theme.scss"))).toBe(true);
+    expect(existsSync(join(dir, "dist/sc/styled/index.ts"))).toBe(true);
   });
 
-  it("two styled-components targets and an inline css target are all commented out, and js: false is written unless 0.1 said language: js", () => {
+  it("two styled-components targets are live beside an inline css target written commented out, and js: false is written unless 0.1 said language: js", () => {
     const dir = project("three.config.ts");
     const r = migrate(dir, "three.config.ts");
     ok(r);
     const config = read(dir, "refract.config.ts");
-    expect(config).not.toMatch(/^ {4}[{"]/m);
-    expect(config.match(/is not supported yet/g)).toHaveLength(3);
-    expect(config).toContain('// { use: "styled-components", out: "./sc-a", js: false },');
-    expect(config).toContain('// { use: "styled-components", name: "sc-b", out: "./sc-b" },');
+    expect(config.match(/is not supported yet/g)).toHaveLength(1);
+    expect(config).toContain('    { use: "styled-components", out: "./sc-a", js: false },');
+    expect(config).toContain('    { use: "styled-components", name: "sc-b", out: "./sc-b" },');
     expect(config).toContain('// { use: "css", out: "./email", values: "baked" },');
-    expect(itemsOf(r.stdout).filter((i) => i.what.includes("written commented out"))).toHaveLength(3);
+    expect(itemsOf(r.stdout).filter((i) => i.what.includes("written commented out"))).toHaveLength(1);
     expect(itemsOf(r.stdout).some((i) => i.fix.includes("js: false"))).toBe(false);
   });
 
@@ -218,7 +218,7 @@ describe("3. every 0.1 option is rewritten or listed with core's table", () => {
     expect(items.some((i) => i.kind === "done" && i.path === at(1) && i.entries.some((e) => e.startsWith('colorScheme: "blocks"')))).toBe(true);
     // target 2, styled-components
     for (const k of ["helpers", "classPrefix", "modePrefix"]) expect(done(2, k === "helpers" ? "target" : "adapter", k), `sc ${k}`).toBe(true);
-    expect(config).toContain('// { use: "styled-components", name: "sc", out: "./sc", forcedColors: true },'); // language: "js" writes no js: false
+    expect(config).toContain('    { use: "styled-components", name: "sc", out: "./sc", forcedColors: true },'); // language: "js" writes no js: false
     // target 3, json
     for (const k of ["refs", "indent"]) expect(done(3, "adapter", k), `json ${k}`).toBe(true);
     expect(config).toContain('{ use: "json", out: "./json", modes: true },');
@@ -561,14 +561,18 @@ describe("6. scopes and child configs (steps 219, review Q1244-Q1248)", () => {
 
   it("9. a scoped child's json and styled-components targets: one Next steps line each, from what the adapters print", () => {
     const text = (sel: string) => `import { defineConfig } from "@theme-registry/refract/build";\nimport { createCssAdapter } from "@theme-registry/refract-css";\nimport { createJsonAdapter } from "@theme-registry/refract-json";\nimport { createStyledComponentsAdapter } from "@theme-registry/refract-styled-components";\nexport default defineConfig({ parent: "@acme/base", scope: ${sel}, raw: { colors: { ink: "#2255aa" } }, targets: [{ adapter: createCssAdapter({ prefix: "df", layer: true, colorFormat: "oklch" }), outDir: "dist/css" }, { adapter: createJsonAdapter(), outDir: "dist/json" }, { adapter: createStyledComponentsAdapter({ prefix: "df" }), outDir: "dist/sc" }] });\n`;
-    for (const [sel, line] of [['".brand"', "dist/json/theme.json holds every token with the brand brand as a value of the brand mode"], ['".a.b"', "dist/json/scopes/a.json holds only the tokens the island changes"]] as const) {
+    for (const [sel, line, sc] of [['".brand"', "dist/json/theme.json holds every token with the brand brand as a value of the brand mode", 'styled-components: the brand brand is in the same styled module: put <Scope value="brand">'], ['".a.b"', "dist/json/scopes/a.json holds only the tokens the island changes", 'render <AGlobalStyle /> from "@refract-theme/sc/styled/scopes/a" once on a page that uses it, and put <Scope value="a">']] as const) {
       const dir = project("scope-attr.config.ts", BASE);
       writeFileSync(join(dir, "scope-attr.config.ts"), text(sel));
       const r = migrate(dir, "scope-attr.config.ts");
       ok(r);
       const report = read(dir, "migrate-report.md");
       expect(report, sel).toContain(line);
-      expect(report, sel).toContain("styled-components: the target is written commented out (not built yet)");
+      expect(report, sel).toContain(sc);
+      // what the line names is what the build prints
+      ok(buildIn(dir));
+      if (sel === '".a.b"') expect(read(dir, "dist/sc/styled/scopes/a.ts")).toContain("AGlobalStyle");
+      expect(read(dir, "dist/sc/styled/scope.ts")).toContain("Scope");
     }
   });
 

@@ -398,7 +398,6 @@ describe("5. a 0.1 project: imports resolved against the output folders, receive
       "get-class src/Card.tsx:9",
       "get-class src/app.vue:1",
       "global-style src/Styled.tsx:19",
-      "global-style src/Styled.tsx:3",
       "import-css src/Alias.tsx:1",
       "import-css src/Card.tsx:2",
       "import-css src/Card.tsx:3",
@@ -450,6 +449,8 @@ describe("5. a 0.1 project: imports resolved against the output folders, receive
       "theme-output src/runtime.ts:7",
       "theme-output src/runtime.ts:8",
       "theme-provider src/Styled.tsx:19",
+      "theme-scheme src/Styled.tsx:15",
+      "theme-token src/Styled.tsx:13",
       "theme-tokens src/runtime.ts:10",
       "to-dtcg src/runtime.ts:15",
     ]);
@@ -464,17 +465,17 @@ describe("5. a 0.1 project: imports resolved against the output folders, receive
     expect(read(dir, "migrate-report.md")).toContain('no file matched "nope/**/*.ts"');
     // each import says the 0.2 replacement of its file kind, through an alias too
     const said = (id: string, file: string, needle: string): string => items.find((i) => i.path === `calls.${id}` && i.source.file === file && i.snippet!.includes(needle))!.what;
-    expect(said("import-css", "src/Card.tsx", "styles.css")).toContain('import "@refract-theme/theme.css"');
-    expect(said("import-css", "src/Alias.tsx", "@/generated/css/styles.css")).toContain('import "@refract-theme/theme.css"');
-    expect(said("import-styled", "src/Alias.tsx", "~/generated/sc/theme")).toContain('"@refract-theme/styled"');
+    expect(said("import-css", "src/Card.tsx", "styles.css")).toContain('import "@refract-theme/css/theme.css"');
+    expect(said("import-css", "src/Alias.tsx", "@/generated/css/styles.css")).toContain('import "@refract-theme/css/theme.css"');
+    expect(said("import-styled", "src/Alias.tsx", "~/generated/sc/theme")).toContain('"@refract-theme/sc/styled"');
     expect(said("import-scss", "src/styles/app.scss", "generated/scss/styles")).toContain('@use "generated/scss/theme";');
     expect(said("import-scss", "src/styles/app.scss", "as v")).toContain('@use "generated/scss/api" as dt;');
     expect(said("import-scss", "src/styles/app.scss", "as v")).toContain("through dt.");
     expect(said("import-json", "src/Card.tsx", "theme.json")).toContain("@refract-theme/theme.json");
-    expect(said("import-styled", "src/Styled.tsx", "/media")).toContain('import { media } from "@refract-theme/styled"');
-    expect(said("import-styled", "src/Styled.tsx", "/scheme")).toContain("modes.theme.dark");
-    // the adapters written commented out say their module needs them enabled
-    expect(said("import-styled", "src/Styled.tsx", "/media")).toContain("commented out");
+    // the first of the file's imports of 0.1's holds every name the new lines use; the others go
+    expect(said("import-styled", "src/Styled.tsx", "/theme")).toMatch(/import \{ [^}]*\bmedia\b[^}]*\bmode\b[^}]*\} from "@refract-theme[^"]*styled"/);
+    expect(said("import-styled", "src/Styled.tsx", "/media")).toContain("delete this import");
+    expect(said("import-styled", "src/Styled.tsx", "/scheme")).toContain("delete this import");
     // paths in strings: angular.json, styleUrls, a Vue src, tsconfig paths, new URL, meta.load-css
     for (const f of ["angular.json", "src/widget.component.tsx", "src/app2.vue", "tsconfig.json", "src/styles/vars.scss"]) expect(got.some((g) => g.startsWith("import-other ") && g.includes(f)), f).toBe(true);
     // the stylesheet is listed once: a .css @import is not also an @use

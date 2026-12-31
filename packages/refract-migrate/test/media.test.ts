@@ -254,7 +254,7 @@ describe("1. breakpoints (Q1229, Q1265, Q1266)", () => {
     const sc = go({ SCHEMES: JSON.stringify([{ use: "styled-components" }, { use: "css" }]) });
     const calls = sc.items.filter((i) => i.kind === "call-site" && i.path === "theme.media");
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.fix).toContain("import media from the generated theme file and call media.up(name)");
+    expect(calls[0]!.fix).toContain("import media from \"@refract-theme/styled\" and call media.up(name)");
     expect(calls[0]!.fix).toContain("media.only(name)");
     expect(calls[0]!.fix).not.toContain("examples");
     expect(calls[0]!.entries).toEqual(["target 0 (t0, styled-components)"]);

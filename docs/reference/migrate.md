@@ -168,10 +168,10 @@ alone cannot tell such a layer from a part.
 ### Adapter instances not built yet
 
 <a id="rule-migrate-adapters"></a>
-An adapter instance that is not built yet (styled-components, a baked-values instance from 0.1's `inline` targets) is
-written commented out in `refract.config.ts` and listed in the report, so a ported theme builds with exit 0 and
-warnings. A 0.1 `scss` target is written live; "Next steps" names `@refractkit/scss` and, when the project has no
-compiler, `sass`.
+An adapter instance that is not built yet (a baked-values instance from 0.1's `inline` targets) is written commented out
+in `refract.config.ts` and listed in the report, so a ported theme builds with exit 0 and warnings. 0.1 `scss` and
+`styled-components` targets are written live; "Next steps" names `@refractkit/scss` and `sass`, or
+`@refractkit/styled-components`, when the project has not installed them.
 
 ### A project on 0.1's SCSS
 
@@ -217,6 +217,46 @@ No line is proposed for an `@extend` of a colour, layout, border, effect or anim
 mixin for them), and a variable the written theme does not print (a tone nothing reads) has no 0.2 name. A theme written
 with check errors has no names yet: fix them and run again. Where the 0.2 module lands in the folder 0.1 wrote to,
 delete 0.1's files there first.
+
+### A project on 0.1's styled-components
+
+<a id="rule-migrate-styled"></a>
+The `styled-components` instance is written live, with `js: false` where 0.1 wrote TypeScript. "Next steps" raises
+`styled-components` to 6.4.0 when the project's range allows less, gives the alias, and says what to mount:
+
+- only styled-components: render `<GlobalStyle />` once at the root. It holds the tokens, so it is needed also where
+  0.1 needed none;
+- `css` listed too: import `theme.css` once and render no `<GlobalStyle />`.
+
+The report lists this table with your theme's names, and with `--scan` (`--scan "src/**/*.{ts,tsx}"`) each place gets
+the line that replaces it. The helpers are described in [the reference](../adapters/styled-components/reference.md), the
+setup in [the start page](../adapters/styled-components/start.md).
+
+| In 0.1 | In 0.2 |
+| --- | --- |
+| the imports of the theme, recipes, global, media, scheme and color-math files | one import from `@refract-theme/styled` |
+| `theme.colors.brandText` in a template | `${vars.colors.brand.text}`: it follows modes |
+| `theme.colors.brandText` elsewhere | `theme.colors.brand.text`: the value at the defaults, a string |
+| `props.theme` | `<ThemeProvider theme={providerTheme}>` and `import type {} from "@refract-theme/styled/default-theme"` |
+| a component recipe (`componentsButtonsPrimary`, `recipes.components.buttons.primary`) | `${buttonsStyles.root({ kind: "primary" })}`, or `<Buttons kind="primary">` where the `styled()` holds nothing else |
+| a typography recipe | `${mixins.typography("text.label")}` |
+| `media.md.min`, `media.min("md")`, `theme.media.md.min` | `media.up("md")` |
+| `max("md")` | `media.down(<the next breakpoint>)`; at the last breakpoint `css`, as 0.1 printed no query |
+| `exact("md")`, `between("md", "lg")` | `media.only("md")`, `media.between("md", "lg")` |
+| `scheme.dark`, `scheme.light` | `mode.theme.dark`, `mode.theme.light` |
+| `alpha(colour, 50)` | `alpha(colour, 0.5)` |
+| `lighten(colour, 10)`, `darken(colour, 10)` | `mix(colour, "white", "90%")`, with `"black"` to darken; the share is worked out from the colour's default |
+| `classNames.components.<group>.<variant>` | the part's class, as a string |
+| `styled.d.ts`, a `DefaultTheme` augmentation | the `default-theme` import |
+
+`lighten` and `darken` do not give the same colour: 0.1 moved the lightness and kept the chroma, and `mix()` blends
+towards white or black in oklch, so compare the result.
+
+No line exists for `theme.modes.…`, a media query with an orientation, `setL`, `rotateHue`, `complement`, `adjust` and
+the colour converters, a recipe of colours, layout, borders, effects or animation, a token name made at run time, names
+taken apart from `theme`, and a token the written theme does not print. Those places are listed and say so. The files are
+read as text: a usage reached through a name of your own (the theme handed to a function, then read there) is not found,
+so type-check after the move.
 
 ## The report
 

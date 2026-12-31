@@ -16,6 +16,7 @@ import { keepName } from "./passes/utilities.js";
 import type { UtilityNames } from "./types.js";
 import { unitSlots } from "./units.js";
 import type { Naming } from "./naming.js";
+import type { Modules } from "./styled.js";
 import { OLD_SCOPE_SELECTOR, entryItems, isGlobalScope, liveEntry, loadParent, parentItems, planScopes, renderEntry, scopeOf } from "./scopes.js";
 import type { ParentInfo, Plan } from "./scopes.js";
 import type { Dict, ItemKind, ReportItem } from "./types.js";
@@ -94,6 +95,8 @@ export interface ConfigResult {
   parent: ParentInfo;
   /** What 0.1 printed and what 0.2's prefix is, for the rename items of `naming.ts`. */
   naming: Naming;
+  /** Where an app imports the styled module (and `theme.css`, when a css instance is listed too) from, when a target is styled-components. */
+  styled?: Modules;
   /** The targets' `content` globs, absolute (0.1 read them from the config's folder): what `--scan` reads by default. */
   contentGlobs: string[];
   /** Where 0.1 wrote its files and where 0.2 writes in their place, absolute: the scan leaves them out. */
@@ -188,6 +191,28 @@ function bannerLine(banner: unknown, near: string): string | undefined {
 function notYetOf(use: string, fields: Dict): string | undefined {
   const row: NotYet | undefined = Object.prototype.hasOwnProperty.call(NOT_YET_ADAPTERS, use) ? NOT_YET_ADAPTERS[use] : fields["values"] === "baked" ? NOT_YET_BAKED : undefined;
   return row === undefined ? undefined : `${row.feature} is not supported yet (arrives in ${whenOf(row)})`;
+}
+
+const kebab = (s: string): string => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+/** `acme-dark` -> `AcmeDark`, as the island's component is named. */
+const upper = (s: string): string => s.replace(/(^|[-_]+)([a-z0-9])/gi, (_, __, c: string) => c.toUpperCase());
+
+/** Whether a version range takes a version below `min`; undefined for one that is no version range (a tag, a URL, `workspace:`, `catalog:`). */
+export function allowsLess(range: string, min: readonly [number, number, number]): boolean | undefined {
+  let less = false;
+  for (const one of range.trim().replace(/^npm:styled-components@/, "").split("||")) {
+    // the lowest version of an alternative: its lower bound, or the first version written
+    const part = one.trim().split(/\s+-\s+/)[0]!;
+    if (/^(?:\*|x|)$/i.test(part)) return true;
+    const bounds = [...part.matchAll(/(<=|>=|<|>|\^|~|=)?\s*v?(\d+)(?:\.(\d+|x|\*))?(?:\.(\d+|x|\*))?/g)];
+    if (bounds.length === 0 || /^[a-z]+:/i.test(part)) return undefined;
+    const lower = bounds.find((m) => m[1] !== "<" && m[1] !== "<=");
+    if (lower === undefined) return true;
+    const v = [lower[2], lower[3], lower[4]].map((x) => Number(x) || 0);
+    const k = v.findIndex((n, j) => n !== min[j]);
+    if (k !== -1 && v[k]! < min[k]!) less = true;
+  }
+  return less;
 }
 
 /** The deepest folder that holds all of them. */
@@ -446,7 +471,7 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   // ---- `theme.media`: the styled-components output had it (`theme.media.md.min`, `theme.media.min("md")`, `max`, `between`, `exact`); it is code that calls the generated helpers, not theme (Q1229)
   const scTargets = instances.filter((x) => x.use === "styled-components");
   if (scTargets.length > 0)
-    items.push(item("call-site", "theme.media", file, "0.1's styled-components output put media helpers on the theme (theme.media.min(\"md\"), theme.media.md.min, max, between, exact), and code that calls them is not migrated", "import media from the generated theme file and call media.up(name) for 0.1's min (from the breakpoint up), media.only(name) for exact (the breakpoint up to the next one), media.down(name) for below a breakpoint (0.1's max(name) reached up to the next breakpoint, so write media.down(<the next breakpoint>) for the same query) and media.between(a, b) from a up to below b", scTargets.map((x) => `target ${x.from} (${typeof x.fields["name"] === "string" ? `${x.fields["name"]}, ` : ""}styled-components)`)));
+    items.push(item("call-site", "theme.media", file, "0.1's styled-components output put media helpers on the theme (theme.media.min(\"md\"), theme.media.md.min, max, between, exact), and code that calls them is not migrated", "import media from \"@refract-theme/styled\" and call media.up(name) for 0.1's min (from the breakpoint up), media.only(name) for exact (the breakpoint up to the next one), media.down(name) for below a breakpoint (0.1's max(name) reached up to the next breakpoint, so write media.down(<the next breakpoint>) for the same query) and media.between(a, b) from a up to below b", scTargets.map((x) => `target ${x.from} (${typeof x.fields["name"] === "string" ? `${x.fields["name"]}, ` : ""}styled-components)`)));
 
   // ---- names: a second instance of one adapter needs a name of its own, made from its outDir when 0.1's target had none
   const seen = new Map<string, number>();
@@ -649,6 +674,30 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     next.push(`Sass: \`${themeUse(s.base)}\` once, in the root stylesheet, and \`${apiUse(s)}\` in each stylesheet that reads variables or mixins, with the project root on Sass's load paths (Vite: css.preprocessorOptions.scss.loadPaths, and .sass for the indented syntax; Next: sassOptions.loadPaths; the sass CLI: --load-path=.)`);
     next.push(`0.1's SCSS had variables, classes and files, and no maps, mixins, functions or media helpers of its own, so none of those is renamed; 0.2 has ${s.ns}.$tokens, ${s.ns}.value(), a mixin per component part, ${s.ns}.typography() and ${s.ns}.media-up()`);
   }
+  // styled-components: the range the app declares, the root, and the alias
+  const scLive = instances.find((y) => y.use === "styled-components" && y.comment === undefined);
+  let styled: Modules | undefined;
+  if (scLive !== undefined) {
+    const at = (x: Instance, file: string): string => ["@refract-theme", ...(typeof x.fields["out"] === "string" ? [(x.fields["out"] as string).replace(/^\.\//, "")] : []), file].join("/");
+    const css = instances.find((y) => y.use === "css" && y.comment === undefined && y.fields["values"] === undefined);
+    styled = { styled: at(scLive, "styled"), ...(css !== undefined && { css: at(css, "theme.css") }) };
+    const pkg = nearestPackage(i.outDir)?.json;
+    const declared = ["dependencies", "devDependencies", "peerDependencies"].map((k) => (isObj(pkg?.[k]) ? (pkg![k] as Dict)["styled-components"] : undefined)).find((v) => typeof v === "string") as string | undefined;
+    if (declared === undefined) next.push("install styled-components 6.4.0 or later, the adapter's peer: npm install styled-components@^6.4.0");
+    else {
+      const allows = allowsLess(declared, [6, 4, 0]);
+      if (allows === true) next.push(`raise styled-components to 6.4.0 or later (package.json declares ${JSON.stringify(declared)}, which allows less, and the modules stop on load with an older one): npm install styled-components@^6.4.0`);
+      else if (allows === undefined) next.push(`check that styled-components is 6.4.0 or later (package.json declares ${JSON.stringify(declared)}, which migrate cannot read)`);
+    }
+    next.push(
+      styled.css === undefined
+        ? `render <GlobalStyle /> from "${styled.styled}" once at the app's root: it holds the tokens, so the theme has none without it (0.1 needed it only for globals)`
+        : `import "${styled.css}"; once at the app's root and render no <GlobalStyle />: the css adapter is listed too, and both would load the theme twice`,
+    );
+    if (isObj(i.raw) && isObj(i.raw["typography"]) && i.raw["typography"]["fontFaces"] !== undefined) next.push(`import "${styled.styled}/fonts.css"; once at the app's root: the font faces are not in GlobalStyle`);
+    const out = landed(posix(relative(i.outDir, topOut === undefined ? defaultOut : resolve(i.outDir, topOut))));
+    next.push(`point the alias at the output: "paths": { "@refract-theme": ["${out}/index"], "@refract-theme/*": ["${out}/*"] } in tsconfig.json, and the same alias in the bundler (Vite: resolve.alias and the @refractkit/vite plugin; Next: the @refractkit/next plugin); a type check that runs before the bundler needs "prebuild": "refract build"`);
+  }
   if (plan !== undefined && !unscopedChild) {
     const where = topOut ?? "./refract";
     const child = plan.entries.find((e) => e.own === true)!;
@@ -660,7 +709,10 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
       const folder = `${where}${typeof x.fields["out"] === "string" ? `/${(x.fields["out"] as string).replace(/^\.\//, "")}` : ""}`;
       if (x.use === "json") next.push(child.route === "island" ? `${label}: ${folder}/scopes/${child.name}.json holds only the tokens the island changes (at the defaults and per mode, as the target is written with modes: true), with no rules and no registry` : `${label}: ${folder}/theme.json holds every token with the brand ${child.name} as a value of the brand mode (the target is written with modes: true), not a separate delta file`);
     }
-    if (instances.some((y) => y.use === "styled-components")) next.push(`styled-components: the target is written commented out (not built yet), so the brand ${child.name} has no styled-components output until that adapter is built`);
+    if (styled !== undefined) {
+      const island = child.route === "island" ? `render <${upper(child.name)}GlobalStyle /> from "${styled.styled}/scopes/${kebab(child.name)}" once on a page that uses it, and ` : "";
+      next.push(`styled-components: the brand ${child.name} is in the same styled module: ${island}put <Scope value=${text(child.name)}> (from "${styled.styled}") around the section it applies to`);
+    }
   } else if (plan !== undefined) next.push(`the folder ${topOut ?? "./refract"} holds the whole white-label build (the parent with the child folded in): load it in place of the parent's CSS on that page`);
   for (const x of instances.filter((y) => y.comment === undefined)) {
     const where = landing.get(x) ?? defaultOut;
@@ -672,7 +724,7 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     ...(modePrefixes[0] !== undefined && { modePrefix: modePrefixes[0] }),
     now: resolved.config?.prefix ?? prefix ?? "df",
   };
-  return { text: lines.join("\n"), items, theme, instances, messages, next, sass: instances.filter((x) => x.use === "scss").map((x) => ({ base: folderOf(x), ...(x.outAbs !== undefined && { outAbs: x.outAbs }) })), ...(plan !== undefined && { plan }), parent: parentInfo, naming, contentGlobs, outputs: [defaultOut, ...instances.flatMap((x) => [...(x.outAbs === undefined ? [] : [x.outAbs]), ...(landing.get(x) === undefined ? [] : [landing.get(x)!])])], targets: instances.map((x) => ({ use: x.use, emit: x.emit, options: x.options ?? {}, flags: x.flags ?? {}, ...(x.outAbs !== undefined && { outAbs: x.outAbs }) })) };
+  return { text: lines.join("\n"), items, theme, instances, messages, next, ...(styled !== undefined && { styled }), sass: instances.filter((x) => x.use === "scss").map((x) => ({ base: folderOf(x), ...(x.outAbs !== undefined && { outAbs: x.outAbs }) })), ...(plan !== undefined && { plan }), parent: parentInfo, naming, contentGlobs, outputs: [defaultOut, ...instances.flatMap((x) => [...(x.outAbs === undefined ? [] : [x.outAbs]), ...(landing.get(x) === undefined ? [] : [landing.get(x)!])])], targets: instances.map((x) => ({ use: x.use, emit: x.emit, options: x.options ?? {}, flags: x.flags ?? {}, ...(x.outAbs !== undefined && { outAbs: x.outAbs }) })) };
 }
 
 /** `refract build` as a script runs it: bare, through npx, pnpm (exec) or yarn, or by the library's package name. */
