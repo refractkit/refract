@@ -218,7 +218,7 @@ export default {
   adapters: [
     { use: "css", out: "./css" },
     { use: "css", name: "css-sub", out: "./sub" },
-    { use: "scss", out: "./scss" },
+    "scss",
     // the styled-components adapter is not supported yet (arrives in a later 0.2 release): it is written commented out until then
     // { use: "styled-components", name: "sc", out: "./sc", js: false },
     { use: "json", out: "./json", modes: true },
