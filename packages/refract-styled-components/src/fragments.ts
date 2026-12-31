@@ -10,6 +10,7 @@ import { PROCESS } from "./version.js";
 const HEAD = `// The theme's styles for your own styled components: \`styled.a\`\${buttonStyles.root({ kind: "soft" })}\`\`. Each call gives CSS as a string. No directive, and no import of styled-components.\n`;
 const OPTIONS_DOC = "/** `unlayered: true` prints the rules outside the theme's layers: they then beat every layered rule, also the theme's disabled and forced-colors ones. */\n";
 
+// In `text`, the axes a call fixes pick the rule's selector (`fixed`, a bit each), and a rule of another value is left out.
 const runtime = (ts: boolean): string => {
   const t = (type: string): string => (ts ? type : "");
   return `${t(`${PROCESS}type Rule = readonly [layer: string, at: readonly string[], axes: readonly (readonly [axis: string, value: string])[], on: readonly string[], css: string];
@@ -24,7 +25,6 @@ const text = (rules${t(": readonly Rule[]")}, given${t(": NonNullable<Given>")},
   let css = "";
   let open${t(": readonly string[]")} = [];
   for (const [layer, at, axes, on, lines] of rules) {
-    // which axes the call fixes picks the selector; a rule of another value is left out
     let fixed = 0;
     if (axes.some(([axis, value], i) => given[axis] != null && ((fixed |= 1 << i), String(given[axis]) !== value))) continue;
     const under = unlayered ? at : [\`@layer \${layer}\`, ...at];
