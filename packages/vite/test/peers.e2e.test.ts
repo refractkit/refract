@@ -165,7 +165,7 @@ describe("@refractkit/vite e2e: one styled-components and one React for output o
   it("vite build bundles one of each, and two of each without the plugin", async () => {
     const ws = workspace();
     const with_ = await bundle(ws, "vite.config.mjs");
-    expect((JSON.parse(readFileSync(join(ws, "theme", "refract", "manifest.json"), "utf8")) as { peers: object }).peers).toEqual({ react: ">=18.0.0", "styled-components": "^6.1.5" });
+    expect((JSON.parse(readFileSync(join(ws, "theme", "refract", "manifest.json"), "utf8")) as { peers: object }).peers).toEqual({ react: ">=18.0.0", "styled-components": "^6.4.0" });
     expect(with_.some((id) => id.includes("/theme/refract/styled/components.js"))).toBe(true);
     for (const name of ["react", "styled-components"]) expect(copiesOf(ws, with_, name)).toEqual(ONE(name));
 
