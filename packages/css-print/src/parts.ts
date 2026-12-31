@@ -196,3 +196,27 @@ export function declarationsOf(rule: Rule, model: ThemeModel, core: Core, n: Nam
   for (const v of varying) if (v.at >= rule.declarations.length) out.push(...pair(v));
   return out;
 }
+
+const TYPOGRAPHY = "typography.mixins.";
+/** Each typography preset's base declarations (property -> value), what it `use`s folded in first (the later writer wins and takes the later place). What it has under a state, a mode or a width is not in it. */
+export function typographyPresets(model: ThemeModel, core: Core, n: Names): Map<string, Map<string, string>> {
+  const mixins = model.rules.filter((r) => r.owner.kind === "mixin");
+  const plain = mixins.filter((r) => Object.keys(r.condition).length === 0);
+  const base = new Map(plain.map((r) => [r.owner.path, r] as const));
+  const used = new Map<string, string[]>();
+  for (const r of plain) used.set(r.owner.path, [...(used.get(r.owner.path) ?? []), ...(r.use ?? [])]);
+  const fold = (path: string, into: Map<string, string>, seen: ReadonlySet<string>): Map<string, string> => {
+    if (seen.has(path)) return into;
+    for (const u of used.get(path) ?? []) fold(u, into, new Set([...seen, path]));
+    const rule = base.get(path);
+    if (rule !== undefined)
+      for (const line of partDeclarations({ ...rule, varying: [] }, model, core, n)) {
+        const at = line.indexOf(": ");
+        into.delete(line.slice(0, at));
+        into.set(line.slice(0, at), line.slice(at + 2, -1));
+      }
+    return into;
+  };
+  const presets = [...new Set(mixins.map((r) => r.owner.path).filter((p) => p.startsWith(TYPOGRAPHY)))];
+  return new Map(presets.map((p) => [p.slice(TYPOGRAPHY.length), fold(p, new Map(), new Set())]));
+}

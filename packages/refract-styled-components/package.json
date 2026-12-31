@@ -85,6 +85,7 @@
     "rimraf": "^5.0.5",
     "rollup": "^3.29.4",
     "rollup-plugin-peer-deps-external": "^2.2.4",
+    "sass": "1.109.0",
     "styled-components": "^6.4.0",
     "styled-components-floor": "npm:styled-components@6.4.0",
     "typescript": "^5.4.2",

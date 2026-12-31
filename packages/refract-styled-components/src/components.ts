@@ -4,7 +4,7 @@ import type { Core, PrintContext, ThemeModel } from "@refractkit/core/adapter";
 import { declarationLine, emitFor, layerNames, piecesOfPart, selectorOnRule } from "@refractkit/css-print";
 import type { Emit, RulePiece } from "@refractkit/css-print";
 import { safeSelector } from "./stylis.js";
-import { versionCheck } from "./version.js";
+import { PROCESS, versionCheck } from "./version.js";
 
 const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 type Dict = Readonly<Record<string, unknown>>;
@@ -46,16 +46,17 @@ function blockOf(mine: ReturnType<typeof piecesOfPart>, model: ThemeModel, prefi
 }
 
 /** The theme's parts, one with no rule too (the class helpers have it, and another part may look at it), then any only the model has. */
-function namesOf(components: Dict, model: ThemeModel, core: Core): string[] {
+export function partNames(model: ThemeModel, core: Core, ctx: PrintContext): string[] {
+  const components = dict(ctx.raw?.["components"]);
   const written = Object.entries(components).flatMap(([c, v]) => (c === "mixins" ? [] : dict(v)["parts"] === undefined ? [`${c}.root`] : Object.keys(dict(dict(v)["parts"])).map((p) => `${c}.${p}`)));
-  return [...new Set([...written, ...core.parts(model)])].filter((p) => model.context.instances?.[p] === undefined);
+  return [...new Set([...written, ...core.parts(model)])];
 }
 
 /** The parts that are components, in the theme's order. An instance part is a class on another component's root (ADR 0005 decision 4), so it is none. */
 function partsOf(model: ThemeModel, core: Core, ctx: PrintContext, deepest: number, pieces: readonly RulePiece[]): Part[] {
   const components = dict(ctx.raw?.["components"]);
   const exported = new Map<string, string>();
-  return namesOf(components, model, core).map((qualified) => {
+  return partNames(model, core, ctx).filter((p) => model.context.instances?.[p] === undefined).map((qualified) => {
     const component = qualified.slice(0, qualified.indexOf("."));
     const part = qualified.slice(component.length + 1);
     // the hint is the theme's own entry: on the part, or on the component written as its root part
@@ -84,6 +85,7 @@ function partsOf(model: ThemeModel, core: Core, ctx: PrintContext, deepest: numb
 const PART_NOTE = `// A part as a component: its anchor class is the \`componentId\`, its axes become the attributes the class helper gives, and neither reaches the element as a prop.\n`;
 const partJs = `const part = (name, tag, helperOf, css) => {
   const helper = helperOf();
+  alone(helper.anchor);
   const axes = Object.keys(helper[Symbol.for("refract.axes")]);
   const Part = styled(tag)
     .withConfig({ componentId: helper.anchor, shouldForwardProp: (prop) => !axes.includes(prop) })
@@ -120,6 +122,7 @@ const partTs = `type Styled = (tag: string) => { withConfig(options: object): { 
 type Helper<Axes extends object> = { (props?: Axes | null): { className: string }; readonly anchor: string };
 const part = <Tag extends string, Axes extends object>(name: string, tag: Tag, helperOf: () => Helper<Axes>, css: string): PartComponent<Tag, Omit<Axes, "className">> => {
   const helper = helperOf();
+  alone(helper.anchor);
   const axes = Object.keys((helper as unknown as Record<symbol, object>)[Symbol.for("refract.axes")]!);
   const Part = styled(tag)
     .withConfig({ componentId: helper.anchor, shouldForwardProp: (prop: string) => !axes.includes(prop) })
@@ -129,6 +132,23 @@ const part = <Tag extends string, Axes extends object>(name: string, tag: Tag, h
     })([\`\${LAYERS}\\n\${css}\`]);
   Part.displayName = name;
   return Part as unknown as PartComponent<Tag, Omit<Axes, "className">>;
+};
+`;
+
+// Two styled outputs of one theme print the same `componentId`s, and styled-components then mixes up their classes. On a server both may be loaded for different pages, so only a page says it.
+const ALONE_NOTE = "// Two styled outputs of one theme give their components the same class, so a page can hold only one: in development it says so.\n";
+const alone = (instance: string, ts: boolean): string => `${ts ? PROCESS : ""}const alone = (anchor${ts ? ": string" : ""})${ts ? ": void" : ""} => {
+  let dev = false;
+  try { dev = process.env.NODE_ENV !== "production" && typeof document !== "undefined"; } catch {}
+  if (!dev) return;
+  const all = globalThis${ts ? " as unknown as Record<symbol, Map<string, string> | undefined>" : ""};
+  const seen = (all[Symbol.for("refract.styled")] ??= new Map());
+  const other = seen.get(anchor);
+  if (other === undefined) seen.set(anchor, ${JSON.stringify(instance)});
+  else if (other !== ${JSON.stringify(instance)} && !seen.has("")) {
+    seen.set("", "");
+    console.warn(\`refract: this page loads two styled outputs with the class \${anchor}, \${other} and ${instance}: import the components from one of them\`);
+  }
 };
 `;
 
@@ -156,7 +176,7 @@ export function componentsModule(model: ThemeModel, core: Core, ctx: PrintContex
     `\n${versionCheck(ts, note)}`,
     // before the components: styled-components orders its style rules by definition, and a part wins a tie with a structure or a container's anchor by coming later
     `\n${note(model.context.fontFaces.length > 0 ? GLOBAL_NOTE.replace(/\n$/, `${FACES}\n`) : GLOBAL_NOTE)}${ts ? globalTs : globalJs}\nexport const GlobalStyle = /*#__PURE__*/ globalStyle(\`${literal(global)}\`);\n`,
-    some ? `\nconst styled = ${ts ? "(ns.default.default ?? ns.default) as Styled" : "ns.default.default ?? ns.default"};\n${ts ? TYPES + partTs.replace("const part =", () => `${note(PART_NOTE)}const part =`) : note(PART_NOTE) + partJs}` : "",
+    some ? `\n${note(ALONE_NOTE)}${alone(`${ctx.subpath === undefined || ctx.subpath === "" ? "" : `${ctx.subpath}/`}styled`, ts)}\nconst styled = ${ts ? "(ns.default.default ?? ns.default) as Styled" : "ns.default.default ?? ns.default"};\n${ts ? TYPES + partTs.replace("const part =", () => `${note(PART_NOTE)}const part =`) : note(PART_NOTE) + partJs}` : "",
     ...parts.map((p) => `\n${ts ? propsType(p) : ""}export const ${p.name} = /*#__PURE__*/ part("${p.name}", "${p.tag}", () => ${of(p)}, \`${literal(p.css)}\`);\n`),
   ].join("");
   const dts = [

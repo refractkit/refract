@@ -30,5 +30,17 @@ Render `GlobalStyle` once, at the root.
 A part takes its axes as props. To preset one, wrap the component (`(props) => <Button kind="soft" {...props} />`): the
 `attrs` of a `styled(Button)` run too late to reach it.
 
+To put a part's styles on a styled component of your own, use its fragment:
+
+```jsx
+import { buttonStyles, mixins } from "refract/styled";
+
+const Link = styled.a`${buttonStyles.root({ kind: "soft" })}`;
+const Title = styled.h2`${mixins.typography("heading")}`;
+```
+
+An axis you give is fixed to that value; one you leave out follows the element's attribute, as on the class. The rules
+stay in the theme's layers, so your own declarations win; `buttonStyles.root(null, { unlayered: true })` takes them out.
+
 The printed modules need styled-components 6.4.0 or later (an older one is an error when they load) and React 18 or
 later. Option: `js` (default `true`); with `js: false` the modules are TypeScript sources.

@@ -7,8 +7,8 @@ import styled, { styledComponents, styledComponentsAdapter } from "../src/index.
 import { errors, run } from "./built.js";
 import type { R } from "./built.js";
 
-const JS = ["styled/_layers.d.ts", "styled/_layers.js", "styled/components.d.ts", "styled/components.js", "styled/index.d.ts", "styled/index.js"];
-const TS = ["styled/_layers.ts", "styled/components.ts", "styled/index.ts"];
+const JS = ["styled/_layers.d.ts", "styled/_layers.js", "styled/components.d.ts", "styled/components.js", "styled/index.d.ts", "styled/index.js", "styled/styles.d.ts", "styled/styles.js"];
+const TS = ["styled/_layers.ts", "styled/components.ts", "styled/index.ts", "styled/styles.ts"];
 /** What the family's first member brings: core's modules and the derivations module. */
 const SHARED = ["_runtime.js", "_runtime.d.ts", "index.js", "index.d.ts", "components/button.js", "components/button.d.ts"];
 const own = (files: R): string[] => Object.keys(files).filter((f) => f.startsWith("styled/")).sort();
@@ -29,7 +29,7 @@ describe("the adapter", () => {
   it("directs: components is a client module, the index and the layers are not, and the layers import nothing", async () => {
     const { outputs } = await run([{ use: "styled-components" }]);
     expect(outputs.styled["styled/components.js"]).toMatch(/^"use client";\n/);
-    for (const f of ["styled/index.js", "styled/_layers.js"]) expect(outputs.styled[f], f).not.toContain("use client");
+    for (const f of ["styled/index.js", "styled/styles.js", "styled/_layers.js"]) expect(outputs.styled[f], f).not.toContain("use client");
     expect(outputs.styled["styled/_layers.js"]).not.toMatch(/\bimport\b\s*[{*"\w]|\bfrom\s+["']/);
   });
   it("with `js: false` prints the TypeScript sources", async () => {

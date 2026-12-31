@@ -2,7 +2,7 @@
 // shared CSS printer (or a naming helper of core's) writes for the same condition, so it is the one `theme.css` holds.
 import { className, containerAnchorName } from "@refractkit/core/adapter";
 import type { Condition, Core, ModeInfo, Rule, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
-import { bindingSelector, boundBy, containerDeclaration, keyframesRef, modeSelector, nameFormOf, partDeclarations, printPartRule, printUtilityRule, seedUnitOf } from "@refractkit/css-print";
+import { bindingSelector, boundBy, containerDeclaration, keyframesRef, modeSelector, nameFormOf, printPartRule, printUtilityRule, seedUnitOf, typographyPresets } from "@refractkit/css-print";
 import type { Mode, Names, PrintedSelector } from "@refractkit/css-print";
 import { cssText, quoted, sassValue } from "./sass.js";
 import type { Node } from "./sass.js";
@@ -113,30 +113,7 @@ function keyframesMap(entries: readonly ValueEntry[], n: Names, core: Core): Nod
   );
 }
 
-const TYPOGRAPHY = "typography.mixins.";
-
-/** Each typography preset's base declarations, what it `use`s folded in first (the later writer wins and takes the later place). */
-function typographyMap(model: ThemeModel, core: Core, n: Names): Node {
-  const mixins = model.rules.filter((r) => r.owner.kind === "mixin");
-  const base = new Map(mixins.filter((r) => Object.keys(r.condition).length === 0).map((r) => [r.owner.path, r] as const));
-  const used = new Map<string, string[]>();
-  // the base only: what a preset uses under a state or a width is not in the map
-  for (const r of mixins) if (Object.keys(r.condition).length === 0) used.set(r.owner.path, [...(used.get(r.owner.path) ?? []), ...(r.use ?? [])]);
-  const fold = (path: string, into: Map<string, string>, seen: ReadonlySet<string>): Map<string, string> => {
-    if (seen.has(path)) return into;
-    for (const u of used.get(path) ?? []) fold(u, into, new Set([...seen, path]));
-    const rule = base.get(path);
-    if (rule !== undefined)
-      for (const line of partDeclarations({ ...rule, varying: [] }, model, core, n)) {
-        const property = cut(line, /^([^:]+): /);
-        into.delete(property);
-        into.set(property, cut(line, /^[^:]+: ([\s\S]*);$/));
-      }
-    return into;
-  };
-  const presets = [...new Set(mixins.map((r) => r.owner.path).filter((p) => p.startsWith(TYPOGRAPHY)))];
-  return new Map(presets.map((p) => [p.slice(TYPOGRAPHY.length), new Map([...fold(p, new Map(), new Set())].map(([k, v]) => [k, cssText(v)]))]));
-}
+const typographyMap = (model: ThemeModel, core: Core, n: Names): Node => new Map([...typographyPresets(model, core, n)].map(([name, lines]) => [name, new Map([...lines].map(([k, v]) => [k, cssText(v)]))]));
 
 /** What stands over each map in the file, and in an editor's hover. */
 const ABOUT: Readonly<Record<string, readonly string[]>> = {

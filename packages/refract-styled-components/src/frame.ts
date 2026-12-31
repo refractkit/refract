@@ -2,7 +2,8 @@
 // with `js: false` as the TypeScript sources.
 import type { Core, PrintContext, ThemeModel } from "@refractkit/core/adapter";
 import { fontsFile, layerStatement } from "@refractkit/css-print";
-import { componentsModule } from "./components.js";
+import { componentsModule, partNames } from "./components.js";
+import { fragmentsModule } from "./fragments.js";
 import { printed } from "./global.js";
 
 export interface Printed {
@@ -12,7 +13,7 @@ export interface Printed {
 
 const LAYERS_NOTE = "// The layer-order statement every component block and GlobalStyle starts with, the same text as theme.css's. No directive and no import.\n";
 const INDEX_NOTE = "// The server-safe entry: no directive. The components come from the client module.\n";
-const INDEX = 'export { LAYERS } from "./_layers.js";\nexport * from "./components.js";\n';
+const INDEX = 'export { LAYERS } from "./_layers.js";\nexport * from "./components.js";\nexport * from "./styles.js";\n';
 const LAYERS_DOC = "/** The layer-order statement every component block and GlobalStyle starts with. */\n";
 
 export function frame(model: ThemeModel, core: Core, ctx: PrintContext): Printed[] {
@@ -25,6 +26,7 @@ export function frame(model: ThemeModel, core: Core, ctx: PrintContext): Printed
   const ext = ts ? "ts" : "js";
   const { pieces, global } = printed(model, core, ctx, deepest);
   const components = componentsModule(model, core, ctx, deepest, ts, pieces, global);
+  const fragments = fragmentsModule(model, core, ctx, deepest, ts, pieces, partNames(model, core, ctx));
   // the font faces are a file of their own, as fonts.css is: inside a runtime style block they would be loaded again on every injection
   const fonts = fontsFile(model, min);
   const faces = fonts === undefined ? [] : [file("fonts.css", fonts)];
@@ -32,6 +34,7 @@ export function frame(model: ThemeModel, core: Core, ctx: PrintContext): Printed
     file(`_layers.${ext}`, `${note(LAYERS_NOTE)}${note(ts ? LAYERS_DOC : "")}export const LAYERS${ts ? ": string" : ""} = \`${statement}\`;\n`),
     file(`index.${ext}`, `${note(INDEX_NOTE)}${INDEX}`),
     file(`components.${ext}`, components.module),
+    file(`styles.${ext}`, fragments.module),
     ...faces,
   ];
   if (ts) return modules;
@@ -40,5 +43,6 @@ export function frame(model: ThemeModel, core: Core, ctx: PrintContext): Printed
     file("_layers.d.ts", `${note(LAYERS_DOC)}export declare const LAYERS: string;\n`),
     file("index.d.ts", INDEX),
     file("components.d.ts", components.dts),
+    file("styles.d.ts", fragments.dts),
   ];
 }

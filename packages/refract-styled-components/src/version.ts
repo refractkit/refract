@@ -7,6 +7,9 @@
 const NEEDS = "6.4.0";
 const [MAJOR, MINOR, PATCH] = NEEDS.split(".").map(Number) as [number, number, number];
 
+/** For the TypeScript sources: the one thing of `process` they read, with no need of Node's types; a constant of the module, so it meets no global one. */
+export const PROCESS = "declare const process: { env: { NODE_ENV?: string } };\n";
+
 // styled-components 6.x has no `exports` map, so plain Node ESM hands over its CommonJS `module.exports` as the default: a namespace import with the default interop works there and in a bundler.
 // The version is checked in the printed module, where the copy it really imports is known: the build may not reach the app's `node_modules`.
 export const versionCheck = (ts: boolean, note: (text: string) => string): string => `${ts ? `${note("// the two module systems type the namespace differently, so it is read through the shape both have at run time\n")}const ns = sc as unknown as { version?: string; default: { version?: string; default?: unknown } };
