@@ -24,11 +24,11 @@ afterAll(() => app.remove());
 describe("the printed module", () => {
   it("loads in plain Node ESM, by the package's exports", () => {
     const r = app.node("esm.mjs", `import * as m from "${PACKAGE}/styled";\nimport { LAYERS } from "${PACKAGE}/styled/_layers";\nawait import("${PACKAGE}/styled/components");\nif (m.LAYERS !== LAYERS) throw new Error("two constants");\nprocess.stdout.write(Object.keys(m).join());\n`);
-    expect([r.status, r.stderr, r.stdout]).toEqual([0, "", "Button,ButtonIcon,GlobalStyle,LAYERS,buttonClass,buttonStyles,portalHost,portalProps,providerTheme,scope,theme,vars"]);
+    expect([r.status, r.stderr, r.stdout]).toEqual([0, "", "Button,ButtonIcon,GlobalStyle,LAYERS,buttonClass,buttonStyles,container,media,portalHost,portalProps,providerTheme,scope,theme,vars"]);
   });
   it("loads with `require` too: it is ESM, which this Node requires", () => {
     const r = app.node("cjs.cjs", `process.stdout.write(Object.keys(require("${PACKAGE}/styled")).join());\n`);
-    expect([r.status, r.stderr, r.stdout]).toEqual([0, "", "Button,ButtonIcon,GlobalStyle,LAYERS,buttonClass,buttonStyles,portalHost,portalProps,providerTheme,scope,theme,vars"]);
+    expect([r.status, r.stderr, r.stdout]).toEqual([0, "", "Button,ButtonIcon,GlobalStyle,LAYERS,buttonClass,buttonStyles,container,media,portalHost,portalProps,providerTheme,scope,theme,vars"]);
   });
   it("loads in Vitest", async () => {
     const m = (await import(pathToFileURL(join(app.folder, "styled", "index.js")).href)) as { LAYERS: string };

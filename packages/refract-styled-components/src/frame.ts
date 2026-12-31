@@ -1,10 +1,11 @@
-// The frame of the `styled` module: `_layers` (the layer-order statement, theme.css's text), `index` (server safe, no directive), `tokens`, `default-theme`, `styles` and `components` (`"use client"`), as JavaScript with declarations, or
+// The frame of the `styled` module: `_layers` (the layer-order statement, theme.css's text), `index` (server safe, no directive), `helpers`, `tokens`, `default-theme`, `styles` and `components` (`"use client"`), as JavaScript with declarations, or
 // with `js: false` as the TypeScript sources.
 import type { Core, PrintContext, ThemeModel } from "@refractkit/core/adapter";
 import { fontsFile, layerStatement } from "@refractkit/css-print";
 import { componentsModule, partNames } from "./components.js";
 import { fragmentsModule } from "./fragments.js";
 import { printed } from "./global.js";
+import { helpersModule } from "./helpers.js";
 import { reportNames } from "./names.js";
 import { treesModule } from "./trees.js";
 
@@ -20,7 +21,7 @@ function indexOf(core: Core, ctx: PrintContext, parts: readonly string[]): strin
   // from this instance's `styled/` to the package's own folder
   const up = "../".repeat(1 + (ctx.subpath ?? "").split("/").filter((s) => s !== "").length);
   const helpers = [...new Set(parts.map((p) => p.slice(0, p.indexOf("."))))].map((c) => `export { default as ${core.camel(c)}Class } from "${up}components/${core.kebab(c)}.js";\n`);
-  return ['export { LAYERS } from "./_layers.js";\n', 'export * from "./components.js";\n', 'export * from "./styles.js";\n', 'export * from "./tokens.js";\n', `export { portalHost, portalProps, scope } from "${up}index.js";\n`, ...helpers].join("");
+  return ['export { LAYERS } from "./_layers.js";\n', 'export * from "./components.js";\n', 'export * from "./styles.js";\n', 'export * from "./helpers.js";\n', 'export * from "./tokens.js";\n', `export { portalHost, portalProps, scope } from "${up}index.js";\n`, ...helpers].join("");
 }
 const LAYERS_DOC = "/** The layer-order statement every component block and GlobalStyle starts with. */\n";
 
@@ -37,6 +38,7 @@ export function frame(model: ThemeModel, core: Core, ctx: PrintContext): Printed
   const parts = partNames(model, core, ctx);
   const fragments = fragmentsModule(model, core, ctx, ts, pieces, parts);
   const trees = treesModule(model, core, ctx, ts);
+  const helpers = helpersModule(model, core, ctx, ts);
   reportNames(core, ctx, parts, parts.filter((p) => model.context.instances?.[p] === undefined));
   const index = indexOf(core, ctx, parts);
   // the font faces are a file of their own, as fonts.css is: inside a runtime style block they would be loaded again on every injection
@@ -48,6 +50,7 @@ export function frame(model: ThemeModel, core: Core, ctx: PrintContext): Printed
     file(`components.${ext}`, components.module),
     file(`styles.${ext}`, fragments.module),
     file(`tokens.${ext}`, trees.module),
+    file(`helpers.${ext}`, helpers.module),
     file(`default-theme.${ext}`, trees.augment.module),
     ...faces,
   ];
@@ -59,6 +62,7 @@ export function frame(model: ThemeModel, core: Core, ctx: PrintContext): Printed
     file("components.d.ts", components.dts),
     file("styles.d.ts", fragments.dts),
     file("tokens.d.ts", trees.dts),
+    file("helpers.d.ts", helpers.dts),
     file("default-theme.d.ts", trees.augment.dts),
   ];
 }
