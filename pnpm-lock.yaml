@@ -126,6 +126,9 @@ importers:
       '@refractkit/core':
         specifier: workspace:^
         version: link:../refract
+      '@rollup/plugin-terser':
+        specifier: ^0.4.4
+        version: 0.4.4(rollup@3.30.0)
       '@types/node':
         specifier: ^24
         version: 24.13.3

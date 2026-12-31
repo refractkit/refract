@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./compare": "./src/compare/index.ts",
+    "./packed": "./src/packed.ts",
     "./width-modes": "./src/width-modes.ts",
     "./random-theme": "./src/random-theme.ts",
     "./token-text": "./src/token-text.ts",
