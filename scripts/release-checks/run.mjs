@@ -1,6 +1,7 @@
 // Release checks (M1.T9.S9, step 263a; ADR 0006 decisions 1 and 3, ADR 0005 decision 5).
 //
-//   node scripts/release-checks/run.mjs [--cells pnpm-link,output-hash,...] [--keep] [--strict]
+//   node scripts/release-checks/run.mjs [--cells pnpm-link,output-hash,...] [--keep] [--strict] [--break workspace|global]
+//   --break: a deliberate fault in the styled-apps cell (styled-apps.mjs); that cell must then fail.
 //   --strict: a missing tool fails its cell (CI); only a cell that does not apply to the OS (Docker off Linux) is skipped.
 //
 // The pnpm, npm and Node are the runner's latest on purpose: a release check shows what a new user gets. Yarn is pinned (berry through corepack).
@@ -17,6 +18,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { makePacks, repackJson } from "../first-hour/packs.mjs";
+import { BREAKS, styledApps } from "./styled-apps.mjs";
 
 // CI turns on pnpm's frozen lockfile; the fixture apps have none, so every pnpm run here may write one
 process.env.npm_config_frozen_lockfile = "false";
@@ -30,13 +32,18 @@ const flag = (n) => {
 };
 const keep = args.includes("--keep");
 const strict = args.includes("--strict");
-const ALL = ["pnpm-link", "output-hash", "docker-check", "bun", "yarn-node-modules", "npm-workspaces", "yarn-workspaces", "pnpm-deploy-legacy", "pnpm-peer-manifest"];
+const ALL = ["pnpm-link", "output-hash", "docker-check", "bun", "yarn-node-modules", "npm-workspaces", "yarn-workspaces", "pnpm-deploy-legacy", "pnpm-peer-manifest", "styled-apps"];
 const wanted = (flag("--cells") ?? ALL.join(",")).split(",").map((s) => s.trim()).filter(Boolean);
 for (const c of wanted)
   if (!ALL.includes(c)) {
     console.error(`release-checks: unknown cell "${c}" (${ALL.join(", ")})`);
     process.exit(2);
   }
+const broken = flag("--break");
+if (broken !== undefined && (!BREAKS.includes(broken) || !wanted.includes("styled-apps"))) {
+  console.error(`release-checks: --break takes ${BREAKS.join(" or ")} and needs the styled-apps cell`);
+  process.exit(2);
+}
 
 const WIN = process.platform === "win32";
 const OS = { darwin: "macos", linux: "linux", win32: "windows" }[process.platform] ?? process.platform;
@@ -650,6 +657,13 @@ CELLS["pnpm-peer-manifest"] = async (dir) => {
     notes.push(`FINDING workspace-stub: workspace library with workspace:* and the stub installed in it: ${stubR.text}`);
   }
   return { pm: `pnpm ${pm}`, note: notes.join("; "), findings };
+};
+
+/** The styled-components output from packed packages, in a fresh Vite app and a fresh Next app (styled-apps.mjs). */
+CELLS["styled-apps"] = async (dir) => {
+  const v = await need("npm");
+  const notes = await styledApps(dir, { root, run, sh, refractBin, initEnv, broken });
+  return { pm: `npm ${v}`, note: notes.join("; ") };
 };
 
 // ---- main -----------------------------------------------------------------------------------------------------------------------------

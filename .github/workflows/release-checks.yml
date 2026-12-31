@@ -1,7 +1,8 @@
 name: Release checks
 
 # The 0.2 release checks on each OS (M1.T9.S9): link: as a junction or symlink, export paths, init, the package managers, pnpm deploy,
-# Docker (Linux), and the output hashes compared across OSes. Not on every PR (the plain CI stays as it is).
+# Docker (Linux), the styled-components output in fresh Vite and Next apps (styled-apps), and the output hashes compared across OSes.
+# Not on every PR (the plain CI stays as it is).
 on:
   workflow_dispatch:
   push:
