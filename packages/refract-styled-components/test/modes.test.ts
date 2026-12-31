@@ -81,8 +81,14 @@ function linesPer(app: App, sources: readonly string[]): string[][] {
 const unwrapped = (line: string): string =>
   line.replace(/&:where\((.*)\)(?= \|)/, (_, inner: string) => (selectorItems(inner).length > 1 ? `&:is(${inner})` : `&${inner}`));
 
+/** A child-counting selector as SCSS has it: the styled one doesn't count a `<style>` (server-siblings.test.ts). */
+const plainChild = (line: string): string => {
+  const c = " of :where(:not(style)))";
+  return line.replaceAll(`:nth-child(1${c}:where(:nth-last-child(1${c})`, ":only-child").replaceAll(`:nth-child(1${c}`, ":first-child").replaceAll(`:nth-last-child(1${c}`, ":last-child").replaceAll(c, ")");
+};
+
 /** The helper's line with its guards' `:where()` taken off: SCSS's text has none, as its whole selector weighs nothing. */
-const guardless = (line: string): string => line.replace(/:not\(:where\(((?:[^()]|\([^()]*\))*)\)\)/g, ":not($1)");
+const guardless = (line: string): string => plainChild(line).replace(/:not\(:where\(((?:[^()]|\([^()]*\))*)\)\)/g, ":not($1)");
 
 describe("each helper prints what SCSS's mixin prints for the same arguments", () => {
   for (const f of THEMES)

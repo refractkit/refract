@@ -4,7 +4,20 @@
 /** `&` as a CSS escape; the space ends it. */
 const ESCAPED = "\\26 ";
 
-/** A selector with no `&` left: in a string or an escape it is the escape of the same character, and a bare one, which outside any rule is the root of the sheet at no specificity, is `:where(:scope)`. */
+/**
+ * A styled component written in a server component gets a `<style>` before it in the page, a sibling that `:first-child` and the others count. These count every sibling but a `<style>`, at the weight they had
+ * (the browsers of `of` are the base of the theme's CSS). styled-components has a plugin for it, which a server component can't be given.
+ */
+const COUNTED = " of :where(:not(style))";
+const CHILD = /:(?:(first|last|only)-child(?![\w-])|(nth(?:-last)?-child)\(([^()]*)\))/y;
+const childOf = ([all, end, nth, args]: readonly (string | undefined)[]): string => {
+  if (nth !== undefined) return / of /.test(args!) ? all! : `:${nth}(${args!}${COUNTED})`;
+  const first = `:nth-child(1${COUNTED})`;
+  const last = `:nth-last-child(1${COUNTED})`;
+  return end === "first" ? first : end === "last" ? last : `${first}:where(${last})`;
+};
+
+/** A selector as stylis and a server component need it. No `-child` counts a `<style>`, and there is no `&` left: in a string or an escape it is the escape of the same character, and a bare one, which outside any rule is the root of the sheet at no specificity, is `:where(:scope)`. */
 export function safeSelector(selector: string): string {
   let out = "";
   let quote = "";
@@ -14,6 +27,15 @@ export function safeSelector(selector: string): string {
       const next = selector[++i] ?? "";
       out += next === "&" ? ESCAPED : c + next;
       continue;
+    }
+    if (c === ":" && quote === "") {
+      CHILD.lastIndex = i;
+      const child = CHILD.exec(selector);
+      if (child !== null) {
+        out += childOf(child);
+        i += child[0].length - 1;
+        continue;
+      }
     }
     if (c === "&") out += quote === "" ? ":where(:scope)" : ESCAPED;
     else out += c;
