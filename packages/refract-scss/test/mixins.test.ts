@@ -1,5 +1,8 @@
 // The part mixins through real Sass compilers: each included on its part's own class is the rules theme.css has for the part; a fixed axis value is the printed rules with that attribute given. What a browser makes of
 // them is compared in `browser-tests/test/scss-mixins.test.ts`.
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fixtures } from "@refractkit/conformance";
 import { build } from "@refractkit/core/build";
@@ -9,6 +12,7 @@ import { built, compileAll, message, VERSIONS } from "./built.js";
 import type { Built, Case, R, Result } from "./built.js";
 import { sheetOf } from "./rules-of.js";
 import { scss } from "../src/index.js";
+import { partsOf, scssUnlayered } from "../../refract/src/cli/check.js";
 
 const ALL = await fixtures();
 /** What the fixtures don't have: rules under two axes, an on/off axis, names Sass could read as something else, relations of every form, an instance part, a pseudo-element, conditions of each kind. */
@@ -165,6 +169,17 @@ describe("what an include says", () => {
     const r = (await build(theme as never, { prefix: "df", adapters: ["scss"] } as never, { adapters: { scss } } as never)) as unknown as R;
     const said = r.messages.filter((m: R) => m.code === "name.clash" && m.level === "error").map((m: R) => m.problem);
     expect(said).toEqual([expect.stringContaining("the mixin foo-bar in Sass"), expect.stringContaining("the argument a-b in Sass")]);
+  });
+  it("`refract check` knows every mixin by its name", () => {
+    const mixins = Object.entries(b.files).flatMap(([path, text]) => (path.startsWith("scss/mixins/") && !path.endsWith("_typography.scss") ? [...text.matchAll(/^@mixin (.+?)\(/gm)].map((m) => m[1]!.replace(/^\\3(\d) /, "$1")) : []));
+    expect([...partsOf(JSON.stringify(b.manifest)).keys()]).toEqual(expect.arrayContaining(mixins));
+    const cwd = mkdtempSync(join(tmpdir(), "refract-check-"));
+    try {
+      writeFileSync(join(cwd, "a.scss"), mixins.map((m) => `.a { @include df.${m.replace(/^\d/, (d) => `\\3${d} `)}($unlayered: true); }\n`).join(""));
+      expect(scssUnlayered(cwd, [], partsOf(JSON.stringify(b.manifest))).messages.map((m) => m.path).sort()).toEqual([...b.core.parts(b.model)].sort());
+    } finally {
+      rmSync(cwd, { recursive: true });
+    }
   });
   it("`readable` notes stand in the theme's files and in no include", async () => {
     const theme = { format: 2, modes: { tone: ["a", "b"] }, layout: { spacing: { base: 4, scale: { md: 4 }, live: true } }, components: { button: { css: { marginInlineStart: { join: ["calc(-1 * ", { ref: "layout.spacing.md" }, ")"] }, width: 1 }, when: [{ if: { mode: { tone: "b" } }, css: { width: 2 } }] } } };

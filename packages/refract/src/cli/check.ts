@@ -24,7 +24,7 @@
 //    project's own package name are the names looked for); a single app, or a workspace with no such package, is the project folder. Real paths are compared (a pnpm store's symlinks to one folder
 //    are one copy). Two or more real paths: one message naming every copy with its version; a start that finds none: "<peer> is not reachable from <folder>".
 //  - `project.scss-unlayered` (warning): every `.scss` and `.sass` file under the project (never `node_modules`, a hidden folder or an output folder; independent of `content`) is read with comments and
-//    strings blanked in one pass (`url(http://…)`, `content: "@include …"`); an `@include <anchor>(… $unlayered: true …)` whose mixin name is a part anchor of a built manifest (a namespace `ns.` is
+//    strings blanked in one pass (`url(http://…)`, `content: "@include …"`); an `@include <mixin>(… $unlayered: true …)` whose name is a part's mixin of a built manifest (the anchor without the prefix) (a namespace `ns.` is
 //    dropped) names the part and the state, disabled and env rules it now beats, from the manifest's `styles`; an unknown mixin gives no finding. The scan count is `result.scanned` and a text line.
 //  - `check.unknown-variable` (step 201, ADR 0011 decision 10 "App CSS names"; a warning, an error under `--strict`): the files the build's content scan reads (the `content` globs added to the project's files; no scan with
 //    `content: []`) that are CSS (`.css .scss .sass .less .pcss .postcss .styl`, and the style blocks of `.vue .svelte .astro .html`) are read for `var(--<prefix>-…)` with comments blanked. A name no build printed (any theme,
@@ -35,6 +35,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, globSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, matchesGlob, posix, relative, resolve, sep } from "node:path";
 import type { Message } from "../config.js";
+import { className } from "../core/names/index.js";
 import { judged } from "./nearest.js";
 import type { Fix, PrintedNames } from "./nearest.js";
 import { isPnpmWorkspace } from "./commands.js";
@@ -456,21 +457,21 @@ export interface PartInfo {
   disabled: string[];
   env: string[];
 }
-/** The parts of a manifest by anchor (the mixin's name), with the state, disabled and env rules each has. */
+/** The parts of a manifest by the name of their mixin in the SCSS output (the anchor without the prefix), with the state, disabled and env rules each has. */
 export function partsOf(text: string | Uint8Array | undefined): Map<string, PartInfo> {
   const out = new Map<string, PartInfo>();
   if (text === undefined) return out;
   try {
-    const m = JSON.parse(typeof text === "string" ? text : Buffer.from(text).toString("utf8")) as { components?: Record<string, { parts?: Record<string, { anchor?: string; styles?: { states?: string[]; aria?: string[]; data?: string[]; properties?: Record<string, { conditions?: string[] }> } }> }> };
+    const m = JSON.parse(typeof text === "string" ? text : Buffer.from(text).toString("utf8")) as { components?: Record<string, { axes?: Record<string, unknown>; parts?: Record<string, { styles?: { states?: string[]; aria?: string[]; data?: string[]; properties?: Record<string, { conditions?: string[] }> } }> }> };
     for (const [cname, c] of Object.entries(m.components ?? {}))
       for (const [pname, p] of Object.entries(c.parts ?? {})) {
-        if (typeof p.anchor !== "string") continue;
         const named = new Set([...(p.styles?.states ?? []), ...(p.styles?.aria ?? []), ...(p.styles?.data ?? [])]);
         const conditions = new Set<string>();
         for (const prop of Object.values(p.styles?.properties ?? {})) for (const k of prop.conditions ?? []) if (k !== "base") conditions.add(k);
-        const all = [...conditions].sort();
+        // an axis value (`kind=soft`) is printed by the include itself: nothing it beats
+        const all = [...conditions].filter((k) => !Object.keys(c.axes ?? {}).some((a) => k.startsWith(`${a}=`))).sort();
         const disabled = all.filter((k) => /(^|[^a-z])disabled/i.test(k));
-        out.set(p.anchor, { part: `${cname}.${pname}`, disabled, state: all.filter((k) => !disabled.includes(k) && named.has(k)), env: all.filter((k) => !disabled.includes(k) && !named.has(k)) });
+        out.set(className(cname, { prefix: "", part: pname }).replace(/_/g, "-"), { part: `${cname}.${pname}`, disabled, state: all.filter((k) => !disabled.includes(k) && named.has(k)), env: all.filter((k) => !disabled.includes(k) && !named.has(k)) });
       }
   } catch {
     // not a manifest
@@ -524,7 +525,7 @@ function closing(text: string, open: number): number {
 }
 
 const list = (items: readonly string[]): string => items.join(", ");
-/** `project.scss-unlayered`: one warning per `@include <part anchor>(… $unlayered: true …)` in the app's `.scss` and `.sass` files. `skip` are output folders, relative to `cwd`; `parts` are the manifests' parts by anchor. */
+/** `project.scss-unlayered`: one warning per `@include <part mixin>(… $unlayered: true …)` in the app's `.scss` and `.sass` files. `skip` are output folders, relative to `cwd`; `parts` are the manifests' parts by mixin name. */
 export function scssUnlayered(cwd: string, skip: readonly string[], parts: ReadonlyMap<string, PartInfo>): { messages: Message[]; scanned: number } {
   const outs = skip.map((f) => f.replace(/^\.\//, "").replace(/\/+$/, "")).filter((f) => f !== "" && f !== ".");
   const hidden = (p: string): boolean => p.split(/[\\/]/).some((x) => x === "node_modules" || (x.startsWith(".") && x !== "." && x !== ".."));
@@ -544,11 +545,11 @@ export function scssUnlayered(cwd: string, skip: readonly string[], parts: Reado
       continue;
     }
     scanned++;
-    for (const m of text.matchAll(/@include\s+([\w.-]+)\s*\(/g)) {
+    for (const m of text.matchAll(/@include\s+((?:[\w-]+\.)?(?:\\3\d )?[\w-]+)\s*\(/g)) {
       const open = m.index + m[0].length - 1;
       const end = closing(text, open);
       if (end < 0 || !/\$unlayered\s*:\s*true\b/.test(text.slice(open, end))) continue;
-      const info = parts.get(m[1]!.replace(/^.*\./, ""));
+      const info = parts.get(m[1]!.replace(/^.*\./, "").replace(/^\\3(\d) /, "$1").replace(/_/g, "-"));
       if (info === undefined) continue;
       const beats = [...(info.state.length > 0 ? [`state rules (${list(info.state)})`] : []), ...(info.disabled.length > 0 ? [`disabled rules (${list(info.disabled)})`] : []), ...(info.env.length > 0 ? [`env rules (${list(info.env)})`] : [])];
       const line = text.slice(0, m.index).split("\n").length;

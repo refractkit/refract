@@ -139,7 +139,7 @@ describe("1. theme messages and the summary", () => {
   });
 
   it("--json: result { summary, scanned }; the project messages are the top-level findings (with a file), not in messages, and counts covers both", async () => {
-    const dir = project(base({ "theme.json": BUTTON, "src/a.scss": ".x { @include app-button($unlayered: true); }\n" }));
+    const dir = project(base({ "theme.json": BUTTON, "src/a.scss": ".x { @include button($unlayered: true); }\n" }));
     const r = await run(dir, "check", "--json");
     const j = envelope(r.out);
     expect(r.code).toBe(0);
@@ -200,7 +200,7 @@ describe("2. the output folder and .dockerignore", () => {
   });
 
   it("a theme whose build stopped still gets the folder and .dockerignore findings, and no peer or SCSS findings", async () => {
-    const dir = project(base({ "theme.json": theme({ colorz: {} }), ".dockerignore": "refract\n", "src/a.scss": "@include app-button($unlayered: true);\n" }));
+    const dir = project(base({ "theme.json": theme({ colorz: {} }), ".dockerignore": "refract\n", "src/a.scss": "@include button($unlayered: true);\n" }));
     const text = await run(dir, "check");
     expect(text.out).toContain("the build stopped");
     const r = await run(dir, "check", "--json");
@@ -296,7 +296,7 @@ describe("3. peer copies (Q1076)", () => {
 });
 
 describe("4. SCSS $unlayered includes", () => {
-  const FILE = ".a { color: red; }\n// @include app-card($unlayered: true);\n.b {\n  @include app-button(\n    $size: lg,\n    $unlayered: true\n  );\n}\n.c { @include app-button($size: sm); }\n";
+  const FILE = ".a { color: red; }\n// @include card($unlayered: true);\n.b {\n  @include button(\n    $size: lg,\n    $unlayered: true\n  );\n}\n.c { @include button($size: sm); }\n";
   it("a Refract part: a warning with file:line, the part and the state, disabled and env rules it beats; a plain warning does not fail --strict", async () => {
     const dir = project(base({ "theme.json": BUTTON, "src/app.scss": FILE }));
     expect((await run(dir, "build")).code).toBe(0); // the output folder is there
@@ -308,6 +308,7 @@ describe("4. SCSS $unlayered includes", () => {
     expect(hits[0]).toContain("button.root");
     expect(hits[0]).toContain("state rules (hover)");
     expect(hits[0]).toContain("disabled rules (disabled)");
+    expect(hits[0]).not.toContain("size=");
     expect(r.out).toContain("scanned 1 .scss/.sass file");
     const strict = await run(dir, "check", "--strict");
     expect(strict.err).toContain("warning[project.scss-unlayered]");
@@ -330,11 +331,11 @@ describe("4. SCSS $unlayered includes", () => {
     const dir = project(
       base({
         "theme.json": BUTTON,
-        "src/a.scss": '@include button($unlayered: true);\n.x { content: "@include app-button($unlayered: true)"; background: url(http://x.test/a.png); }\n.y { content: "a)"; @include lib.other($unlayered: true); }\n/* @include app-button($unlayered: true) */\n',
-        "src/b.sass": ".z\n  @include app-button-icon($unlayered: true)\n",
-        "node_modules/z/z.scss": "@include app-button($unlayered: true);\n",
-        ".cache/c.scss": "@include app-button($unlayered: true);\n",
-        "lib/ns.scss": "@use 'x' as ns;\n.q { @include ns.app-button($unlayered: true); }\n",
+        "src/a.scss": '@include app-button($unlayered: true);\n.x { content: "@include button($unlayered: true)"; background: url(http://x.test/a.png); }\n.y { content: "a)"; @include lib.other($unlayered: true); }\n/* @include button($unlayered: true) */\n',
+        "src/b.sass": ".z\n  @include button-icon($unlayered: true)\n",
+        "node_modules/z/z.scss": "@include button($unlayered: true);\n",
+        ".cache/c.scss": "@include button($unlayered: true);\n",
+        "lib/ns.scss": "@use 'x' as ns;\n.q { @include ns.button($unlayered: true); }\n",
       }),
     );
     const j = envelope((await run(dir, "check", "--json")).out);
@@ -344,7 +345,7 @@ describe("4. SCSS $unlayered includes", () => {
   });
 
   it("two includes in one file are two findings (line and column are part of the identity)", async () => {
-    const dir = project(base({ "theme.json": BUTTON, "src/a.scss": ".a { @include app-button($unlayered: true); }\n.b { @include app-button($unlayered: true); }\n" }));
+    const dir = project(base({ "theme.json": BUTTON, "src/a.scss": ".a { @include button($unlayered: true); }\n.b { @include button($unlayered: true); }\n" }));
     const j = envelope((await run(dir, "check", "--json")).out);
     expect(j["findings"].filter((m: { code: string }) => m.code === "project.scss-unlayered").map((m: { line: number }) => m.line)).toEqual([1, 2]);
   });
