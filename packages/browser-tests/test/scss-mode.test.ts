@@ -18,10 +18,13 @@ const THEME = {
   format: 2,
   modes: {
     theme: { values: ["light", "dark"], bind: { dark: "(prefers-color-scheme: dark)" } },
+    // bound to nothing: the default is what applies where nothing sets the mode
+    size: ["md", "lg"],
+    quiet: { values: [true] },
     dense: { values: [true], bind: { true: "(prefers-contrast: more)" } },
     tone: { values: ["neutral", "danger", "red"], bind: { danger: "(prefers-reduced-motion: reduce)", red: "(prefers-contrast: more)" } },
   },
-  colors: { theme: ink({ theme: { dark: "#222222" } }), dense: ink({ dense: { true: "#333333" } }), tone: ink({ tone: { danger: "#444444", red: "#555555" } }) },
+  colors: { size: ink({ size: { lg: "#666666" } }), quiet: ink({ quiet: { true: "#777777" } }), theme: ink({ theme: { dark: "#222222" } }), dense: ink({ dense: { true: "#333333" } }), tone: ink({ tone: { danger: "#444444", red: "#555555" } }) },
   components: {
     menu: { parts: { root: { css: { margin: 0 }, sets: { tone: "red" } } } },
     box: { axes: { kind: ["plain", "soft"] }, parts: { root: { css: { margin: 0 }, sets: { tone: "red" }, when: [{ if: { axis: { kind: "soft" } }, sets: { tone: "danger" } }] } } },
@@ -45,6 +48,8 @@ const OFF: Media = { colorScheme: "light", contrast: "no-preference", reducedMot
 MODES.push(
   { mode: "theme", values: ["light", "dark"], kinds: [attr("theme", "light"), attr("theme", "dark")], media: [OFF, { ...OFF, colorScheme: "dark" }] },
   { mode: "dense", values: ["false", "true"], kinds: [attr("dense", "false"), attr("dense", "true"), { name: "bare", attrs: { "data-df-dense": "" } }], media: [OFF, { ...OFF, contrast: "more" }] },
+  { mode: "size", values: ["md", "lg"], kinds: [attr("size", "md"), attr("size", "lg")], media: [OFF] },
+  { mode: "quiet", values: ["false", "true"], kinds: [attr("quiet", "false"), attr("quiet", "true"), { name: "bare", attrs: { "data-df-quiet": "" } }], media: [OFF] },
   {
     mode: "tone",
     values: ["neutral", "danger", "red"],
@@ -129,7 +134,8 @@ describe.each(["chromium", "webkit"] as const)("mode() and the tokens, %s", (eng
     expect(wrong.filter((r) => switches(r.chain) <= 3)).toEqual([]);
     // at the top level the value is inherited, at any depth
     expect(rows.filter((r) => r.top !== r.tokens)).toEqual([]);
-    // every miss past that: the right value's rule matches, and one stale one beside it (v, other, v, other from the root)
-    for (const r of wrong) expect([r.matched.length, r.matched.includes(r.tokens)], r.chain).toEqual([2, true]);
+    // every miss past that: a stale rule matches, beside the right one, or for the default of an unbound mode in its place (v, other, v, other from the root)
+    const either = m.mode === "size" || m.mode === "quiet";
+    for (const r of wrong) expect([[2, true], ...(either ? [[1, false]] : [])], r.chain).toContainEqual([r.matched.length, r.matched.includes(r.tokens)]);
   });
 });

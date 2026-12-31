@@ -41,6 +41,23 @@ async function cases(): Promise<Case[]> {
     const template = (await load(`refract-starter/templates/components/${t}`))["default"] as R;
     out.push({ name: `starter + ${t}`, theme: { ...template, extends: starter }, config: { prefix: "st" } });
   }
+  // the same in every other place CSS text goes: a token, a keyframe, an at-rule, a selector; `readable` comments too
+  out.push({
+    name: "awkward everywhere",
+    config: { prefix: "aw", fontsBase: "/f" },
+    more: { brandSelectors: { sun: '[title="#{1 + 1}"]' } },
+    options: { readable: true },
+    theme: {
+      format: 2,
+      breakpoints: { mid: 700.123456789012 },
+      brands: { sun: { layout: { spacing: { base: 5 } } } },
+      layout: { sizes: { hero: { base: 10, at: { mid: 20 } } }, spacing: { base: 4, host: { var: "--host-s", fallback: "1px /* note */" }, half: { ref: "layout.spacing", modifiers: [{ multiply: 0.5 }] } } },
+      typography: { fontFamily: { base: '"A #{1 + 1}", serif' }, fontFaces: { "A #{1 + 1}": "/a#{2}.woff2" } },
+      animation: { keyframes: { turn: { to: { width: "round(10.5px, 2px)", content: '"#{1 + 1}"' } } } },
+      globals: { elements: { 'a[title="#{1 + 1}"]': { css: { width: "round(10.5px, 2px)" } } } },
+      components: { math: { parts: { root: { css: { margin: { ref: "layout.spacing.half" } }, when: [{ if: { data: { x: "#{1 + 1}" }, at: "mid" }, css: { width: "calc(1px * 3)" } }] } } }, root: { parts: { root: { css: { color: "red" } } } } },
+    },
+  });
   // values Sass would fold, round or refuse unshielded, in a component's partial
   out.push({ name: "awkward values", theme: { format: 2, components: { box: { parts: { root: { css: { width: "calc(2px * 3)", lineHeight: "1.333333333333", height: "round(10.5px, 2px)", color: "rgb(from red r g b)" } } } } } }, config: { prefix: "aw" } });
   return out;
@@ -66,6 +83,8 @@ interface Printed {
   /** The `.scss` files. */
   files: Record<string, string>;
   want: Sheet;
+  /** The CSS adapter's component files, under the partial's path. */
+  components: Record<string, Sheet>;
   fonts: Sheet | undefined;
 }
 
@@ -74,7 +93,7 @@ beforeAll(async () => {
   for (const c of await cases()) {
     const r = await run(c, [{ use: "css", files: "components" }, { use: "scss", out: "s" }]);
     const fonts = r.outputs.css["fonts.css"] as string | undefined;
-    printed.push({ name: c.name, files: r.outputs.scss as Record<string, string>, want: expected(r.outputs.css), fonts: fonts === undefined ? undefined : sheetOf(fonts) });
+    printed.push({ name: c.name, files: r.outputs.scss as Record<string, string>, want: expected(r.outputs.css), components: Object.fromEntries(Object.entries(r.outputs.css as Record<string, string>).flatMap(([f, text]) => (/^components\/.*\.css$/.test(f) ? [[f.replace(/^components\/(.*)\.css$/, "scss/components/_$1.scss"), sheetOf(text)]] : []))), fonts: fonts === undefined ? undefined : sheetOf(fonts) });
   }
 }, 60_000);
 
@@ -85,8 +104,8 @@ it("the themes compared reach every kind of partial", () => {
 
 /** A component's partial or another the theme loads, and `_fonts.scss`: every file that reaches CSS. */
 /** The files that print CSS: not the two entries, nor what `_api.scss` loads. */
-const SILENT = ["theme", "api", "guard", "tokens", "maps", "functions", "media", "conditions", "errors"].map((n) => `scss/_${n}.scss`);
-const partialsOf = (files: Record<string, string>): string[] => Object.keys(files).filter((f) => f.endsWith(".scss") && !SILENT.includes(f));
+const SILENT = ["theme", "api", "guard", "tokens", "maps", "functions", "media", "conditions", "errors", "mixins", "part"].map((n) => `scss/_${n}.scss`);
+const partialsOf = (files: Record<string, string>): string[] => Object.keys(files).filter((f) => f.endsWith(".scss") && !f.startsWith("scss/mixins/") && !SILENT.includes(f));
 
 describe.concurrent("the compiled Sass is the CSS adapter's CSS", () => {
   for (const version of ON)
@@ -116,6 +135,7 @@ describe.concurrent("the compiled Sass is the CSS adapter's CSS", () => {
           const alone = sheetOf(results[next++]!.css);
           if (f === "scss/_fonts.scss") expect(alone, p.name).toEqual(p.fonts);
           else expect(alone.statements, `${p.name} ${f}`).toEqual(p.want.statements);
+          if (f.startsWith("scss/components/")) expect(alone, `${p.name} ${f}`).toEqual(p.components[f]);
         }
         expect("scss/_fonts.scss" in p.files, p.name).toBe(p.fonts !== undefined);
         rules += got.rules.length;
@@ -175,5 +195,6 @@ describe("scss in the CSS family", () => {
     const said = (r: R): string[] => r.messages.filter((m: R) => /^(scss|css)\./.test(m.code)).map((m: R) => `${m.code} ${/(scss\/\w+\.scss|theme\.css)/.exec(m.problem)?.[1] ?? ""}`).sort();
     expect(said(await run(c, [{ use: "scss" }]))).toEqual(["scss.brand-selector scss/_root.scss", "scss.fonts-base-doubled scss/_fonts.scss", "scss.no-form scss/_structures.scss"]);
     expect(said(await run(c, [{ use: "css" }, { use: "scss", out: "s" }]))).toEqual(["css.brand-selector theme.css", "css.fonts-base-doubled ", "css.not-yet ", "scss.no-form scss/_structures.scss"]);
+    expect(said(await run(c, [{ use: "scss" }, { use: "css", out: "c" }]))).toEqual(["css.not-yet ", "scss.brand-selector scss/_root.scss", "scss.fonts-base-doubled scss/_fonts.scss", "scss.no-form scss/_structures.scss"]);
   });
 });

@@ -157,15 +157,15 @@ export function mapsFile(model: ThemeModel, core: Core, prefix: string, rootSize
   const values = core.values(model);
   const n: Names = { core, prefix, rootSize, seedUnit: (p) => seedUnitOf(model, core, p), nameForm: nameFormOf(values) };
   const { breakpoints, queries } = breakpointMaps(model, prefix);
-  const maps: [string, Node][] = [
-    ["breakpoints", breakpoints],
-    ["queries", queries],
-    ["containers", containerMap(model, prefix)],
-    ["modes", modeMap(model, core, prefix)],
-    ["states", stateMap(model, core, prefix)],
-    ["keyframes", keyframesMap(values.filter((e) => e.kind === "keyframes" && !notPrinted.has(e.path)), n, core)],
-    ["typography", typographyMap(model, core, n)],
-  ];
+  const maps: [string, Node][] = Object.entries({
+    breakpoints: breakpoints,
+    queries: queries,
+    containers: containerMap(model, prefix),
+    modes: modeMap(model, core, prefix),
+    states: stateMap(model, core, prefix),
+    keyframes: keyframesMap(values.filter((e) => e.kind === "keyframes" && !notPrinted.has(e.path)), n, core),
+    typography: typographyMap(model, core, n),
+  });
   return [
     "// The theme's registry, to loop over. Every query, selector, attribute and name is the one the CSS output prints; keys are quoted strings, as the theme writes them (states and keyframes: as they are printed, `focus-visible`).",
     "",

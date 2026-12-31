@@ -11,9 +11,9 @@ const THEME: R = {
   colors: { ink: "#111111" },
   components: { button: { parts: { root: { css: { color: { ref: "colors.ink" } } }, icon: { css: { color: { ref: "colors.ink" } } } } } },
 };
-/** The files every theme gets; `THEME` adds its tokens' block and its component's partial. */
-const EVERY = ["_api", "_conditions", "_errors", "_functions", "_guard", "_layers", "_maps", "_media", "_theme", "_tokens"].map((n) => `scss/${n}.scss`);
-const FILES = [...EVERY, "scss/_root.scss", "scss/components/_button.scss"].sort();
+/** The files every theme gets; `THEME` adds its tokens' block and its component's partial and mixins. */
+const EVERY = ["_api", "_conditions", "_errors", "_functions", "_guard", "_layers", "_maps", "_media", "_mixins", "_part", "_theme", "_tokens"].map((n) => `scss/${n}.scss`);
+const FILES = [...EVERY, "scss/_root.scss", "scss/components/_button.scss", "scss/mixins/_button.scss"].sort();
 /** A build with the adapter supplied under its name, as the command line supplies an installed one. */
 const run = async (adapters: R[], theme: R = THEME, more: R = {}): Promise<R> => (await build(theme as never, { prefix: "df", ...more, adapters } as never, { adapters: { scss } } as never)) as R;
 const errors = (r: R): R[] => r.messages.filter((m: R) => m.level === "error");
@@ -40,8 +40,8 @@ describe("the adapter", () => {
     }
   });
   it("takes only the css adapter's options", async () => {
-    const r = await run([{ use: "scss", readable: true }]);
-    expect(errors(r).map((m) => [m.code, m.problem])).toEqual([["config.adapter-option", 'scss takes no option "readable"']]);
+    const r = await run([{ use: "scss", shadow: true }]);
+    expect(errors(r).map((m) => [m.code, m.problem])).toEqual([["config.adapter-option", 'scss takes no option "shadow"']]);
   });
 });
 

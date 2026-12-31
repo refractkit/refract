@@ -1,6 +1,6 @@
 // The SCSS adapter (0.2): a Sass module with two entries (ADR 0010 decision 4). `scss/_theme.scss` emits the theme and is loaded once; `scss/_api.scss` emits nothing and is what other stylesheets load. Both start
 // with the version guard. The theme is printed in partials (`partials.ts`); the members are the tokens (`tokens.ts`), the registry's maps (`maps.ts`), the functions (`functions.ts`) and the condition mixins (`media.ts`,
-// `conditions.ts`). Written against the output interface and the shared printing code.
+// `conditions.ts`), and a mixin per component part (`mixins.ts`). Written against the output interface and the shared printing code.
 import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import { bool, obj, opt } from "@refractkit/core/options";
 import { bannerComment, classMapOf, derivationsModule, tokenBlock } from "@refractkit/css-print";
@@ -12,13 +12,14 @@ import { mapsFile } from "./maps.js";
 import { functionsFile } from "./functions.js";
 import { errorsScss } from "./errors.js";
 import { mediaScss } from "./media.js";
+import { mixinFiles, partScss } from "./mixins.js";
 import { conditionsFile } from "./conditions.js";
 
 export const scssAdapter = defineAdapter({
   name: "scss",
   api: 1,
-  // the css adapter's `forcedColors` and `derivations`; any other key is `config.adapter-option`
-  options: obj({ forcedColors: opt(bool()), derivations: opt(bool()) }),
+  // the css adapter's; any other key is `config.adapter-option`
+  options: obj({ forcedColors: opt(bool()), readable: opt(bool()), derivations: opt(bool()) }),
   codes: {
     "scss.brand-selector": { level: "note" },
     "scss.fonts-base-doubled": { level: "warning" },
@@ -33,7 +34,7 @@ export const scssAdapter = defineAdapter({
     const use = '@use "guard";\n';
     const tokens = tokensFile(model, core, ctx.prefix, ctx.rootSize);
     for (const { entry, why } of tokens.notPrinted)
-      ctx.report({ code: "scss.no-form", path: entry.source, problem: `the scss adapter cannot print the ${entry.kind} token ${entry.path} (${why}), so it is left out of scss/_${entry.kind === "keyframes" ? "keyframes" : "tokens"}.scss`, fix: "give it a value the adapter can write, or remove the token to silence this" });
+      ctx.report({ code: "scss.no-form", path: entry.source, problem: `the scss adapter cannot print the ${entry.kind} token ${entry.path} (${why}), so it is left out of ${entry.kind === "keyframes" ? "scss/_keyframes.scss" : "scss/_root.scss and scss/_tokens.scss"}`, fix: "give it a value the adapter can write, or remove the token to silence this" });
     const [first] = tokens.unknown;
     if (first !== undefined) {
       const list = tokens.unknown.map(({ entry, scope }) => (scope === undefined ? entry.path : `${entry.path} (in ${scope})`));
@@ -59,17 +60,21 @@ export const scssAdapter = defineAdapter({
       if (module !== undefined) derivations.push({ path: "derivations.js", contents: `${head}${module.js}`, role: "derivations" }, { path: "derivations.d.ts", contents: `${head}${module.dts}` });
     }
     const theme = partials(model, core, ctx);
+    const mixins = mixinFiles(model, core, ctx.prefix, theme.pieces);
     return [
       { path: "scss/_theme.scss", contents: `${loudBanner(ctx.banner)}${use}${theme.entry}` },
       ...theme.files,
       ...derivations,
       // nothing this file loads may reach the CSS, so its banner is a silent comment
-      { path: "scss/_api.scss", contents: `${silent}${use}@forward "tokens";\n@forward "maps";\n@forward "functions";\n@forward "media";\n@forward "conditions";\n` },
+      { path: "scss/_api.scss", contents: `${silent}${use}@forward "tokens";\n@forward "maps";\n@forward "functions";\n@forward "media";\n@forward "conditions";\n@forward "mixins";\n` },
       { path: "scss/_tokens.scss", contents: `${silent}${tokens.text}` },
       { path: "scss/_maps.scss", contents: `${silent}${mapsFile(model, core, ctx.prefix, ctx.rootSize, new Set(tokens.notPrinted.map((x) => x.entry.path)))}` },
       { path: "scss/_functions.scss", contents: `${silent}${functionsFile(model, core, tokens)}` },
       { path: "scss/_media.scss", contents: `${silent}${mediaScss}` },
       { path: "scss/_conditions.scss", contents: `${silent}${conditionsFile(model, core, ctx.prefix)}` },
+      { path: "scss/_mixins.scss", contents: `${silent}${mixins.index}` },
+      ...mixins.files.map((f) => ({ ...f, contents: `${silent}${f.contents}` })),
+      { path: "scss/_part.scss", contents: `${silent}${partScss}` },
       { path: "scss/_errors.scss", contents: `${silent}${errorsScss}` },
       { path: "scss/_guard.scss", contents: `${silent}${guard}` },
     ];

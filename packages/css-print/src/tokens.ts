@@ -395,28 +395,36 @@ function windowsFor(t: Token, list: readonly Window[], model: ThemeModel, combo?
 /** Those of a mode value's own entries first, then the ones it takes from the token: the order they print in. */
 const ownFirst = (list: readonly (Window & { own: boolean })[]): Window[] => [...list.filter((w) => w.own), ...list.filter((w) => !w.own)];
 
+export interface TokenPrint {
+  min?: boolean;
+  untrimmed?: boolean;
+  readable?: boolean;
+  /** Writes the blocks in place of the adapter's own CSS (the SCSS adapter's, which shields each line). */
+  out?: Emit;
+}
+
 /**
  * The `refract.tokens` layer. Order of blocks and lines (a convention): modes in registry order; a mode's blocks default value first, then the others in registry order; toggle lines and the legs of a toggle
  * expression in registry order of the values. Planned in full before anything prints: a token that cannot print anywhere (`NotYet`, `NoForm`) is left out of the root and of every block and reported once, and the
  * toggle lines a mode prints are those of every user-flipped mode a token varies by (adding an island never changes this file). A mode's blocks hold only the tokens a change of that mode can reach (`pruneInsensitive`). Only the two typed errors leave a token out; anything else is a bug.
  */
-export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, opts: { min?: boolean; untrimmed?: boolean; readable?: boolean } = {}): Block {
+export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, opts: TokenPrint = {}): Block {
   const { block, parts, keyframes } = tokenParts(model, core, prefix, rootSize, opts);
-  const out = emitFor(opts.min === true);
+  const out = opts.out ?? emitFor(opts.min === true);
   // the keyframes last in the layer
   return { ...block, text: layerText(out, "refract.tokens", [...parts, ...keyframes.map((k) => printKeyframes(k, 1, out))]) };
 }
 
 /** `tokenBlock` without its `@keyframes`: `text` is the layer with the custom properties alone (`""` when there are none), and the keyframes come as data (`printKeyframes` writes one). */
-export function tokenBlockAndKeyframes(model: ThemeModel, core: Core, prefix: string, rootSize: number, opts: { min?: boolean; untrimmed?: boolean; readable?: boolean } = {}): Block & { keyframes: readonly KeyframesPiece[] } {
+export function tokenBlockAndKeyframes(model: ThemeModel, core: Core, prefix: string, rootSize: number, opts: TokenPrint = {}): Block & { keyframes: readonly KeyframesPiece[] } {
   const { block, parts, keyframes } = tokenParts(model, core, prefix, rootSize, opts);
-  return { ...block, text: layerText(emitFor(opts.min === true), "refract.tokens", parts), keyframes };
+  return { ...block, text: layerText(opts.out ?? emitFor(opts.min === true), "refract.tokens", parts), keyframes };
 }
 
-function tokenParts(model: ThemeModel, core: Core, prefix: string, rootSize: number, opts: { min?: boolean; untrimmed?: boolean; readable?: boolean }): { block: Omit<Block, "text">; parts: readonly string[]; keyframes: readonly KeyframesPiece[] } {
+function tokenParts(model: ThemeModel, core: Core, prefix: string, rootSize: number, opts: TokenPrint): { block: Omit<Block, "text">; parts: readonly string[]; keyframes: readonly KeyframesPiece[] } {
   const { min = false, untrimmed = false } = opts;
   const readable = opts.readable === true && !min;
-  const out: Emit = emitFor(min);
+  const out: Emit = opts.out ?? emitFor(min);
   const entries = core.values(model);
   const n: Names = { core, prefix, rootSize, seedUnit: (path) => seedUnitOf(model, core, path), nameForm: nameFormOf(entries), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
   const notYet: Block["notYet"] = [];

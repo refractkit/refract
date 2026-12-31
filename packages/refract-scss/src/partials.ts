@@ -2,16 +2,15 @@
 // per component, written straight out (not through mixins), so the order and the winners are the CSS adapter's; every value, selector and at-rule goes through the shield, so Sass evaluates none.
 import { kebab } from "@refractkit/core/adapter";
 import type { AdapterFloor, Core, File, PrintContext, Rule, ThemeModel } from "@refractkit/core/adapter";
-import { emitFor, floorOf, fontsFile, layerStatement, layerText, printKeyframes, printRulePieces, rulePieces, tokenBlockAndKeyframes } from "@refractkit/css-print";
+import { floorOf, fontsFile, layerStatement, layerText, printKeyframes, printRulePieces, rulePieces, tokenBlockAndKeyframes } from "@refractkit/css-print";
 import type { PrintRewrite, RulePiece } from "@refractkit/css-print";
 import { silentBanner } from "./banner.js";
-import { shield, shieldAtRule, shieldText } from "./shield.js";
-import { shieldSheet } from "./sheet.js";
+import { sassEmit, shieldValue } from "./emit.js";
+import { shieldAtRule, shieldText } from "./shield.js";
 
-/** A declaration's value as a Sass file holds it. */
-const declared = (value: string, declaration: { property: string }): string => (declaration.property.startsWith("--") ? shieldText(value) : shield(value));
-const rewrite: PrintRewrite = {
-  value: declared,
+/** How a printed rule is written in a Sass file. */
+export const rewrite: PrintRewrite = {
+  value: (value, d) => shieldValue(d.property, value),
   note: shieldText,
   selector: shieldText,
   atRule: shieldAtRule,
@@ -32,6 +31,8 @@ export interface Partials {
   files: File[];
   /** What `_theme.scss` loads, in theme.css's order. */
   entry: string;
+  /** Every rule of the theme, split by component: what the part mixins print too. */
+  pieces: readonly RulePiece[];
 }
 
 export function partials(model: ThemeModel, core: Core, ctx: PrintContext): Partials {
@@ -48,16 +49,16 @@ export function partials(model: ThemeModel, core: Core, ctx: PrintContext): Part
 
   add("layers", `${layerStatement(deepest)}\n`);
 
-  const tokens = tokenBlockAndKeyframes(model, core, ctx.prefix, ctx.rootSize);
-  if (tokens.text !== "") add("root", `@use "layers";\n\n${shieldSheet(tokens.text)}`);
+  const readable = ctx.options["readable"] === true;
+  const tokens = tokenBlockAndKeyframes(model, core, ctx.prefix, ctx.rootSize, { readable, out: sassEmit });
+  if (tokens.text !== "") add("root", `@use "layers";\n\n${tokens.text}`);
   if (tokens.keyframes.length > 0) {
-    const out = emitFor(false);
-    const frames = tokens.keyframes.map((k) => printKeyframes(k, 1, out, rewrite));
-    add("keyframes", `@use "layers";\n\n${layerText(out, "refract.tokens", frames)}`);
+    const frames = tokens.keyframes.map((k) => printKeyframes(k, 1, sassEmit));
+    add("keyframes", `@use "layers";\n\n${layerText(sassEmit, "refract.tokens", frames)}`);
   }
 
   // split, as for `files: "components"`: what the printer derives stays within one component, so a component's partial stands alone
-  const rules = rulePieces(model, core, { ...ctx, report: () => {} }, { deepest, split: true });
+  const rules = rulePieces(model, core, { ...ctx, report: () => {} }, { deepest, split: true, readable });
   const said = new Set<string>();
   for (const { rule, why } of rules.skipped) {
     const problem = `the scss adapter cannot print the rule ${rule.source} (${why}), so it is left out of ${fileOf(rule)}`;
@@ -76,9 +77,9 @@ export function partials(model: ThemeModel, core: Core, ctx: PrintContext): Part
     add(name, `@use "../layers";\n${mine.length === 0 ? "" : `\n${text(mine)}`}`, `@use "${name}" as *;`);
   }
 
-  const fonts = fontsFile(model, false);
-  if (fonts !== undefined) files.push({ path: "scss/_fonts.scss", contents: `${silent}${shieldSheet(fonts)}` });
-  return { files, entry: `${fonts === undefined ? "" : FONTS_NOTE}${loaded.join("\n")}\n` };
+  const fonts = fontsFile(model, false, sassEmit);
+  if (fonts !== undefined) files.push({ path: "scss/_fonts.scss", contents: `${silent}${fonts}` });
+  return { files, pieces: rules.pieces, entry: `${fonts === undefined ? "" : FONTS_NOTE}${loaded.join("\n")}\n` };
 }
 
 /** The partials that reach the compiled CSS. */

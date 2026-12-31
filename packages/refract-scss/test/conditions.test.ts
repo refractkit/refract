@@ -13,7 +13,7 @@ const ink = (modes: R) => ({ base: "#111111", modes });
 const EVERY: R = {
   format: 2,
   breakpoints: { xs: 0, sm: "640px", md: "48rem", lg: "1024px", "2xl": "1536px" },
-  containers: { card: { sizes: { md: "440px", sm: "280px" } } },
+  containers: { card: { sizes: { md: "440px", sm: "280px", none: "0px" } } },
   modes: {
     theme: { values: ["light", "dark"], bind: { dark: "(prefers-color-scheme: dark)" } },
     dense: { values: [true], bind: { true: "(prefers-contrast: more)" } },
@@ -141,6 +141,28 @@ beforeAll(async () => {
   }
 }, 60_000);
 
+/** What `mode()` prints on `.a`, spelled out per kind of mode: the query of each block and its selectors. */
+const [T, D, L] = ["[data-df-theme]", "[data-df-theme=dark]", "[data-df-theme=light]"];
+const [S, MD, LG] = ["", "[data-df-size=md]", "[data-df-size=lg]"];
+const nearest = (v: string, o: string): string[] => [`.a:where(${v}, ${v} *):not(:where(${v} ${o}, ${v} ${o} *))`, `.a:where(${v} ${o} ${v}, ${v} ${o} ${v} *)`];
+const unlessOther = (v: string, o: string): string[] => [`.a:not(:where(${o}, ${o} *):not(:where(${o} ${v}, ${o} ${v} *))):not(:where(${o} ${v} ${o}, ${o} ${v} ${o} *))`];
+const SPELLED: [include: string, blocks: [at: string, selectors: string[]][]][] = [
+  ["mode(theme, dark)", [[S, nearest(D, L)], ["@media (prefers-color-scheme: dark)", [`.a:not(:where(${T}, ${T} *))`]]]],
+  ["mode(theme, light)", [[S, nearest(L, D)], ["@media not all and (prefers-color-scheme: dark)", [`.a:not(:where(${T}, ${T} *))`]]]],
+  ["mode(size, lg)", [[S, nearest(LG, MD)]]],
+  ["mode(size, md)", [[S, unlessOther(MD, LG)]]],
+];
+it("prints a mode's nearest value, and where nothing sets it", async () => {
+  const [results] = await Promise.all([compileAll(SPELLED.map(([include]) => ({ files: BUILT[0]!.files, body: `.a { @include df.${include} { k: v; } }` })), "2.x")]);
+  SPELLED.forEach(([include, want], i) => expect(rules(results[i]!).map((r) => [r.at.join(" "), r.selectors]), include).toEqual(want));
+});
+it("lists the parts that fix a mode wherever it asks whether something sets it", async () => {
+  const [r] = await compileAll([{ files: BUILT[0]!.files, body: ".a { @include df.mode(tone, red) { k: v; } }" }], "2.x");
+  const unset = rules(r!).at(-1)!;
+  expect(unset.at).toEqual(["@media (prefers-contrast: more)"]);
+  for (const c of ["[data-df-tone]", ".df-menu", ".df-box", "[data-df-box-kind=soft]"]) expect(unset.selectors[0]).toContain(c);
+});
+
 describe.each(THEMES.map(([name], i) => [name, i] as const))("%s", (_, i) => {
   it("prints each condition as the CSS output does, the same on every Sass", () => {
     WANTS[i]!.forEach((w, j) => {
@@ -171,7 +193,7 @@ const ERRORS: [string, string][] = [
   [`.a { @include df.media-between(md, md) { k: v; } }`, `media-between(): "md" (768px) is not below "md" (768px); write the lower breakpoint first.`],
   [`.a { @include df.establish(panel); }`, `establish(): unknown container "panel": this theme has "card".`],
   [`.a { @include df.container-up(panel, sm) { k: v; } }`, `container-up(): unknown container "panel": this theme has "card".`],
-  [`.a { @include df.container-down(card, xl) { k: v; } }`, `container-down(): unknown size "xl": "card" has "sm", "md".`],
+  [`.a { @include df.container-down(card, xl) { k: v; } }`, `container-down(): unknown size "xl": "card" has "none", "sm", "md".`],
   [`.a { @include df.mode(brand, x) { k: v; } }`, `mode(): unknown mode "brand": this theme has "theme", "dense", "tone", "size".`],
   [`.a { @include df.mode(theme, dim) { k: v; } }`, `mode(): unknown value "dim": "theme" has "light", "dark".`],
   [`.a { @include df.state(open-ish) { k: v; } }`, `state(): unknown state "open-ish": this theme has `],

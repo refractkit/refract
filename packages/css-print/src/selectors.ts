@@ -329,6 +329,14 @@ export function printPartRule(rule: Rule, context: Context, prefix: string): Pri
   const component = rule.owner.path.replace(/^components\./, "");
   return printOn(rule, `.${className(component, { prefix, part: rule.part ?? "root" })}`, context, component, prefix);
 }
+/**
+ * A part rule's selectors with `base` where its own class stands as the element the rule styles, for a printer that writes the rule on another selector (the SCSS part mixins). The class of another element stays,
+ * also when it is the same part's (a menu inside a menu). `condition` may be the rule's own less an axis.
+ */
+export function printPartOn(base: string, part: Pick<Rule, "condition" | "read" | "negatesDisabled"> & { component: string; part: string }, context: Context, prefix: string): PrintedSelector[] {
+  const { component, part: name, ...rest } = part;
+  return printOn({ owner: { kind: "part", path: `components.${component}` }, part: name, declarations: [], order: 0, band: "base", source: `components.${component}.parts.${name}`, ...rest } as unknown as Rule, base, context, component, prefix);
+}
 /** The selectors of a rule on the class `base`, whatever its `mode`: a part's, or a utility's. */
 function printOn(rule: Rule, base: string, context: Context, component: string, prefix: string): PrintedSelector[] {
   const c: Condition = rule.condition;

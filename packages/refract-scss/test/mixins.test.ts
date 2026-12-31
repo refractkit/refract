@@ -1,0 +1,140 @@
+// The part mixins through real Sass compilers: each included on its part's own class is the rules theme.css has for the part; a fixed axis value is the printed rules with that attribute given. What a browser makes of
+// them is compared in `browser-tests/test/scss-mixins.test.ts`.
+import { beforeAll, describe, expect, it } from "vitest";
+import { fixtures } from "@refractkit/conformance";
+import { rulePieces } from "@refractkit/css-print";
+import type { RulePiece } from "@refractkit/css-print";
+import { built, compileAll, message, VERSIONS } from "./built.js";
+import type { Built, Case, R, Result } from "./built.js";
+import { sheetOf } from "./rules-of.js";
+
+const ALL = await fixtures();
+/** What the fixtures don't have: rules under two axes, an on/off axis, names Sass could read as something else, relations of every form, an instance part, a pseudo-element, conditions of each kind. */
+export const RICH: R = {
+  format: 2,
+  breakpoints: { md: "768px" },
+  containers: { panel: { sizes: { sm: "280px" } } },
+  modes: { tone: ["neutral", "danger"] },
+  states: { hover: [{ data: "hovered" }], engaged: [{ state: "hover" }, { state: "focusVisible" }] },
+  colors: { ink: { base: "#111111", modes: { tone: { danger: "#aa0000" } } } },
+  components: {
+    button: {
+      axes: { kind: { red: { css: { color: "red" } }, "2xl": { css: { padding: 4 } }, null: { css: { padding: 5 } }, $default: "red" }, isOpen: { true: { css: { zIndex: 3 } } }, "2d": { a: { css: { order: 1 } }, b: { css: { order: 2 } } } },
+      parts: {
+        root: {
+          css: { color: { ref: "colors.ink" }, background: "hsl(from red h s l / 0.5)", fontFamily: '"A #{b}", serif' },
+          states: { hover: { css: { opacity: 0.9 } }, engaged: { css: { opacity: 0.8 } }, disabled: { css: { opacity: 0.4 } } },
+          at: { md: { css: { padding: 9 } } },
+          when: [
+            { if: { axis: { kind: "red", isOpen: "true" }, state: "hover" }, css: { top: 1 } },
+            { if: { axis: { kind: "2xl" }, at: "md" }, css: { top: 2 } },
+            { if: { container: { panel: "sm" }, state: "engaged" }, css: { top: 3 } },
+            { if: { env: "reduced-motion" }, css: { top: 4 } },
+          ],
+        },
+        icon: { css: { width: 10 }, when: [{ if: { within: { part: "root", state: "hover" } }, css: { left: 1 } }, { if: { within: { part: "root", axis: { kind: "red" } } }, css: { left: 2 } }] },
+        bare: {},
+      },
+    },
+    "2col": { parts: { root: { css: { columns: 2 } } } },
+  },
+};
+
+type Rule = [at: string, selectors: string, body: string];
+/** Every rule of a compiled sheet with its at-rules. */
+function read(result: Result): Rule[] {
+  expect(result.ok ? "" : result.error).toBe("");
+  return sheetOf((result as { css: string }).css).rules.map((r) => [[...(r.layer === "" ? [] : [`@layer ${r.layer}`]), ...r.wrappers].join(" "), r.selector, r.declarations.map(([p, v]) => `${p}: ${v};`).join(" ")]);
+}
+/** `.p:hover .x…` as the mixin writes it on `.x`: `.x:where(.p:hover *)…`, and `.x` as the element it asks about inside a `:not()` as `*`. */
+const turned = (item: string, own: string): string => {
+  const at = item.lastIndexOf(`${own}`, item.indexOf(":where(:not(", item.indexOf(own)) < 0 ? undefined : item.indexOf(":where(:not(", item.indexOf(own)));
+  const [before, after] = [item.slice(0, at), item.slice(at + own.length)];
+  return before === "" ? item : `${own}:where(${before}*)${after.split(own).join("*")}`;
+};
+const items = (list: string): string[] => {
+  const out = [""];
+  let depth = 0;
+  for (const c of list) {
+    if (c === "(") depth++;
+    if (c === ")") depth--;
+    if (c === "," && depth === 0) out.push("");
+    else out[out.length - 1] += c;
+  }
+  return out.map((s) => s.trim());
+};
+function want(b: Built, name: string, layered = true): Rule[] {
+  const { pieces } = rulePieces(b.model, b.core, { prefix: "df", rootSize: b.model.context.rootSize, options: {}, report: () => {} }, { split: true });
+  const own = `.${b.core.className(name.split(".")[0]!, { prefix: "df", part: name.split(".")[1]! })}`;
+  const mine = pieces.filter((p: RulePiece) => p.part !== undefined && `${p.part.component}.${p.part.part}` === name);
+  const text = mine.map((p) => {
+    const rule = `${p.selectors.map((x) => turned(x, own)).join(", ")} { ${p.declarations.map((d) => `${d.property}: ${d.value};`).join(" ")} }`;
+    return [...(layered ? [`@layer ${p.layer}`] : []), ...p.wrappers].reduceRight((inner, at) => `${at} { ${inner} }`, rule);
+  });
+  return read({ ok: true, css: text.join("\n") });
+}
+const sorted = (rules: Rule[]): string[] => rules.map((r) => r.join(" | "));
+const mixinOf = (b: Built, name: string): string => b.core.className(name.split(".")[0]!, { prefix: "", part: name.split(".")[1]! }).replace(/^\d/, (d) => `\\3${d} `);
+
+describe("a mixin on its part's class", () => {
+  const THEMES = [["rich", RICH, undefined] as const, ...ALL.map((f) => [f.name, f.theme as R, f.themes] as const)];
+  const cases: (Case & { b: Built; name: string; layered: boolean })[] = [];
+  let got: Result[][];
+  beforeAll(async () => {
+    for (const [, theme, themes] of THEMES) {
+      const b = await built(theme, themes as never);
+      for (const name of b.core.parts(b.model))
+        for (const layered of [true, false])
+          cases.push({ b, name, layered, files: b.files, body: `.${b.core.className(name.split(".")[0]!, { prefix: "df", part: name.split(".")[1]! }).replace(/#/g, "")} { @include df.${mixinOf(b, name)}(${layered ? "" : "$unlayered: true"}); }` });
+    }
+    got = await Promise.all(VERSIONS.map((v) => compileAll(cases, v)));
+  }, 60_000);
+  it("prints the part's rules, in their layers and order, on every Sass", () => {
+    expect(cases.length).toBeGreaterThan(8);
+    cases.forEach((c, i) => {
+      for (const results of got) expect(sorted(read(results[i]!)), `${c.name} ${c.layered}`).toEqual(sorted(want(c.b, c.name, c.layered)));
+    });
+  });
+});
+
+describe("what an include says", () => {
+  let b: Built;
+  beforeAll(async () => {
+    b = await built(RICH);
+  });
+  const run = async (body: string): Promise<Result[]> => (await Promise.all(VERSIONS.map((v) => compileAll([{ files: b.files, body }], v)))).map((r) => r[0]!);
+  it.each([
+    [".a { @include df.button($kind: blue); }", 'button(): unknown value "blue": "kind" has "red", "2xl", "null".'],
+    [".a { @include df.button($is-open: yes); }", 'button(): unknown value "yes": "isOpen" has "true", "false".'],
+    ["@include df.button;", "button(): there is no element at the top level; include it inside a rule: .a { @include df.button; }"],
+    [".a::before { @include df.button; }", 'button(): ".a::before" ends in a pseudo-element, and no condition can follow one. Include button() on the element and write the pseudo-element inside it: &::before { … }'],
+  ])("%s stops", async (body, text) => {
+    for (const r of await run(body)) expect(message(r)).toBe(text);
+  });
+  it("a fixed value needs no attribute and drops the other values, whatever Sass reads the value as", async () => {
+    const all = await Promise.all(['red', '"null"', "2xl", "$is-open: true", "$is-open: false"].map((a) => run(`.a { @include df.button(${a}); }`)));
+    for (const by of all) expect([by[1], by[2]]).toEqual([by[0], by[0]]);
+    const [red, none, big, open, closed] = all.map((by) => read(by[0]!));
+    const has = (rules: Rule[] | undefined, body: string): string[] => rules!.filter((r) => r[2] === body).map((r) => r[1]);
+    expect(has(red, "color: red;")).toEqual([".a"]);
+    expect(has(red, "padding: 4px;")).toEqual([]);
+    expect(has(red, "top: 1px;")).toEqual([".a:where([data-df-button-is-open]:not([data-df-button-is-open=false]):is(:hover, [data-hovered]):not(:disabled, [disabled], [aria-disabled=true]))"]);
+    expect(has(none, "padding: 5px;")).toEqual([".a"]);
+    expect(has(none, "color: red;")).toEqual([]);
+    expect(has(big, "top: 2px;")).toEqual([".a"]);
+    expect(has(open, "z-index: 3;")).toEqual([".a"]);
+    expect(has(closed, "z-index: 3;")).toEqual([]);
+    expect(has(closed, "color: red;")).toEqual([".a:where(:not([data-df-button-kind]), [data-df-button-kind=red])"]);
+  });
+  it("a relation stands behind any selector of the app's", async () => {
+    for (const r of await run(".nav a, .b { @include df.button-icon; }")) {
+      const [, hover] = [read(r), read(r).filter((x) => x[2] === "left: 1px;")];
+      expect(hover.length).toBeGreaterThan(0);
+      for (const [, selectors] of hover) for (const s of items(selectors)) expect(s).toMatch(/^(\.nav a|\.b):where\(:where\(\.df-button.*\) \*\)$/);
+    }
+  });
+  it("is the golden file", async () => {
+    await expect(b.files["scss/mixins/_button.scss"]).toMatchFileSnapshot("golden/rich/_button.scss");
+    await expect((await built(ALL[0]!.theme)).files["scss/mixins/_button.scss"]).toMatchFileSnapshot("golden/worked-example/mixins/_button.scss");
+  });
+});

@@ -1,6 +1,5 @@
 @use "sass:list";
 @use "sass:map";
-@use "sass:selector";
 @use "sass:string";
 @use "errors";
 @use "maps";
@@ -11,6 +10,9 @@ $_sets: ();
 /// media query also applies in that query where nothing sets the mode, and the default value where nothing sets it. Inside a rule, `.a { @include df.mode(theme, dark) { … } }` prints
 /// `.a:where([data-df-theme="dark"], [data-df-theme="dark"] *):not(:where(…)), .a:where(…) { … }` and keeps the specificity of `.a`. At the top level it prints a block of its own, `[data-df-theme="dark"] { … }`, for
 /// custom properties (write one for each value), with `:root:not(:where([data-df-theme]))` in the bound query.
+///
+/// Include it inside the rule, not around it: `@include df.mode(theme, dark) { .card { … } }` prints `[data-df-theme="dark"] .card`, which also applies below a nearer light element and not on a card that is the switch
+/// itself. The attribute must hold a value of the mode (`data-df-theme="system"` is none: leave the attribute off instead). For a bound value the content prints twice, and no `@extend` can stand in it.
 @mixin mode($mode, $value) {
   $name: "#{$mode}";
   @if not map.has-key(maps.$modes, $name) {
@@ -24,11 +26,8 @@ $_sets: ();
   }
   $own: _setters($info, $name, $key);
   $others: ();
-  $all: ();
   @each $other, $selector in $selectors {
-    $setters: _setters($info, $name, $other);
-    $all: list.join($all, $setters, comma);
-    @if $other != $key { $others: list.join($others, $setters, comma); }
+    @if $other != $key { $others: list.join($others, _setters($info, $name, $other), comma); }
   }
   // the query this value is bound to, those of the bound values after it (the later one wins), and all of them (they switch the default away)
   $bound: null;
@@ -45,28 +44,36 @@ $_sets: ();
   $root: ":root:not(:where([#{map.get($info, "attribute")}]))";
 
   @if & {
-    $_: _element("mode()", &);
+    $_: errors.conditionable("mode()", &);
     $d: _one($own);
-    $o: _one($others);
-    $a: _one($all);
-    @if $default and list.length($queries) == 0 {
-      &:where(#{$d}, #{$d} *):not(:where(#{$d} #{$o}, #{$d} #{$o} *)),
-      &:where(#{$d} #{$o} #{$d}, #{$d} #{$o} #{$d} *),
-      &:not(:where(#{$a}, #{$a} *)) { @content; }
+    @if list.length($others) == 0 {
+      & { @content; }
     } @else {
-      &:where(#{$d}, #{$d} *):not(:where(#{$d} #{$o}, #{$d} #{$o} *)),
-      &:where(#{$d} #{$o} #{$d}, #{$d} #{$o} #{$d} *) { @content; }
+      $o: _one($others);
+      // an ancestor is a setter further out, so `D O` is another value inside this one; three levels say which is nearest
+      @if $default and list.length($queries) == 0 {
+        &:not(:where(#{$o}, #{$o} *):not(:where(#{$o} #{$d}, #{$o} #{$d} *))):not(:where(#{$o} #{$d} #{$o}, #{$o} #{$d} #{$o} *)) { @content; }
+      } @else {
+        &:where(#{$d}, #{$d} *):not(:where(#{$d} #{$o}, #{$d} #{$o} *)),
+        &:where(#{$d} #{$o} #{$d}, #{$d} #{$o} #{$d} *) { @content; }
+      }
+    }
+    // where nothing sets the mode: no attribute of it, no part that fixes it
+    $any: "[#{map.get($info, "attribute")}]";
+    @if map.has-key($_sets, $name) {
+      @each $_value, $parts in map.get($_sets, $name) { $any: "#{$any}, #{_join($parts)}"; }
+      $any: ":where(#{$any})";
     }
     @if $bound != null {
       @include _unless($later) {
         @media #{$bound} {
-          &:not(:where(#{$a}, #{$a} *)) { @content; }
+          &:not(:where(#{$any}, #{$any} *)) { @content; }
         }
       }
     }
     @if $default and list.length($queries) > 0 {
       @include _unless($queries) {
-        &:not(:where(#{$a}, #{$a} *)) { @content; }
+        &:not(:where(#{$any}, #{$any} *)) { @content; }
       }
     }
   } @else {
@@ -98,7 +105,7 @@ $_sets: ();
   @if not & {
     @error string.unquote("state(): there is no element to be in a state at the top level; include it inside a rule: .a { @include df.state(#{$key}) { … } }");
   }
-  $_: _element("state()", &);
+  $_: errors.conditionable("state()", &);
   @each $half in map.get(maps.$states, $key) {
     @if map.get($half, "media") {
       @media #{map.get($half, "media")} {
@@ -149,16 +156,4 @@ $_sets: ();
 @function _one($list) {
   @if list.length($list) == 1 { @return list.nth($list, 1); }
   @return ":where(#{_join($list)})";
-}
-
-// Nothing can follow a pseudo-element in a selector, so a rule that ends in one can't take a condition.
-@function _element($fn, $rule) {
-  @each $complex in $rule {
-    @each $simple in selector.simple-selectors(list.nth($complex, list.length($complex))) {
-      @if string.index($simple, "::") == 1 or list.index((":before", ":after", ":first-line", ":first-letter"), $simple) {
-        @error string.unquote("#{$fn}: \"#{$rule}\" ends in a pseudo-element, and no condition can follow one. Include #{$fn} on the element and write the pseudo-element inside it: &#{$simple} { … }");
-      }
-    }
-  }
-  @return true;
 }

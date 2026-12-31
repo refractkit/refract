@@ -46,7 +46,7 @@ const MEDIA = `@use "sass:list";
 @mixin container-up($name, $size) {
   $container: _container("container-up()", $name);
   $width: _size("container-up()", $name, $size);
-  @if $width == "0px" {
+  @if $width == 0px {
     @content;
   } @else {
     @container #{"#{map.get($container, "name")} (width >= #{$width})"} { @content; }

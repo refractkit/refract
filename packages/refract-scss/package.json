@@ -52,7 +52,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "rimraf dist && rollup -c && node ../../scripts/gen-dcts.mjs",
+    "build": "rimraf dist && rollup -c && node ../../scripts/entry-types-only.mjs && node ../../scripts/gen-dcts.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "clean": "rimraf dist",
     "test": "vitest run"

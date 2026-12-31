@@ -3,13 +3,13 @@
 // weight and `font-display` always have a value in the model); the build copies no font file.
 import type { ThemeModel } from "@refractkit/core/adapter";
 import { emitFor } from "./emit.js";
+import type { Emit } from "./emit.js";
 
 /** A string as a CSS string: double-quoted, the quote and the backslash escaped, a line break as its hex escape. */
 const quote = (s: string): string => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\a ").replace(/\r/g, "\\d ").replace(/\f/g, "\\c ")}"`;
 
 /** The text of `fonts.css`, or `undefined` when the model has no font faces. */
-export function fontsFile(model: ThemeModel, min: boolean): string | undefined {
-  const out = emitFor(min);
+export function fontsFile(model: ThemeModel, min: boolean, out: Emit = emitFor(min)): string | undefined {
   const blocks: string[] = [];
   for (const fam of model.context.fontFaces) {
     for (const face of fam.faces) {

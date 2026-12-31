@@ -49,13 +49,16 @@ function animationText(e: ValueEntry, n: Names, byPath: ReadonlyMap<string, Valu
   return oneLine(declarationValue({ ...e, print: "resolved", derivation: { ...own, layers }, fields: undefined }, n));
 }
 
+/** By value kind: the kinds whose static text is not the printer's. */
+const OWN_TEXT: Readonly<Record<string, typeof animationText | undefined>> = { animation: animationText };
+
 /**
  * A value as a map value: a colour and a plain number are written bare, so Sass can calculate with them; anything else is an interpolated string, which Sass neither evaluates nor splits and prints as written.
  * Undefined when core can't know the value (also a colour written as CSS text, which is no colour to Sass).
  */
 function staticText(e: ValueEntry | undefined, n: Names, byPath: ReadonlyMap<string, ValueEntry>): string | undefined {
   if (e === undefined || (e.kind === "color" && e.value?.kind === "css")) return undefined;
-  const text = e.value?.kind === "animation" ? animationText(e, n, byPath) : resolvedText(e, n);
+  const text = (OWN_TEXT[e.value?.kind ?? ""] ?? resolvedText)(e, n, byPath);
   if (text === undefined) return undefined;
   return e.value!.kind === "color" || NUMBER.test(text) ? text : `#{${quoted(text)}}`;
 }
@@ -63,7 +66,7 @@ function staticText(e: ValueEntry | undefined, n: Names, byPath: ReadonlyMap<str
 /** The header's example: how the theme's first nested token is read from the map. */
 function example(entries: readonly ValueEntry[], parents: ReadonlySet<string>): string {
   const e = entries.find((x) => x.path.split(".").length > 2) ?? entries[0];
-  const keys = e === undefined ? ["colors"] : [...e.path.split("."), ...(parents.has(e.path) ? ["base"] : [])];
+  const keys = e === undefined ? "colors.brand".split(".") : [...e.path.split("."), ...(parents.has(e.path) ? ["base"] : [])];
   return `map.get($tokens, ${keys.map(quoted).join(", ")})`;
 }
 

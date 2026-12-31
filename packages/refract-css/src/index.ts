@@ -74,7 +74,8 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
     });
     unprinted(block.notYet, "theme.css");
     // the brand selectors' bytes, one note per brand (the build's summary lists the tokens a brand changes; what the adapter prints beside them is reported here)
-    for (const { brand, selector, bytes } of block0.selectors)
+    // second in the family it leaves the theme's reports to the first
+    if (ctx.first !== false) for (const { brand, selector, bytes } of block0.selectors)
       ctx.report({ code: "css.brand-selector", path: `brands.${brand}.selector`, problem: `the brand ${brand} also prints as its own rule ${selector}, repeating its block: ${bytes} bytes in theme.css`, fix: "nothing to do: it is the cost of applying the brand with a class or an attribute of your own; remove the selector to apply the brand by data-<prefix>-brand only" });
     const deepest = (model.scopes ?? []).reduce((d, x) => Math.max(d, x.deepest), 1);
     const split = ctx.options["files"] === "components";
@@ -83,7 +84,7 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
     const fonts = fontsFile(model, min);
     // a root-absolute src after a base that ends in the same folder (`/fonts` + `/fonts/x.woff2`) prints the folder twice: one warning (the fontsBase is the deploy root, not the fonts folder)
     const twice = model.context.fontFaces.flatMap((f) => f.faces.flatMap((x) => x.src.map((s) => s.url))).find((u) => /\/([^/]+)\/\1\//.test(u.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, "")));
-    if (twice !== undefined) ctx.report({ code: "css.fonts-base-doubled", path: "typography.fontFaces", problem: `${twice} repeats a folder: fontsBase is the deploy root, not the fonts folder`, fix: "drop the folder from fontsBase or from the src" });
+    if (twice !== undefined && ctx.first !== false) ctx.report({ code: "css.fonts-base-doubled", path: "typography.fontFaces", problem: `${twice} repeats a folder: fontsBase is the deploy root, not the fonts folder`, fix: "drop the folder from fontsBase or from the src" });
     const head = layerStatement(deepest, min) + sep;
     // theme.css loads before the component files (the anchor classes in it and the parts' own rules tie in refract.base.parts; the part wins when it comes later). A component with no printable rule still gets
     // its file, the statement alone, so an import of it never fails (Q955); the file name is the printed kebab name, so core's name.clash covers case and dash clashes (Q954).
