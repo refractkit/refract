@@ -4,7 +4,7 @@ import { defineAdapter } from "@refractkit/core/adapter";
 import { fixtures } from "@refractkit/conformance";
 import { css } from "@refractkit/css";
 import styled, { styledComponents, styledComponentsAdapter } from "../src/index.js";
-import { errors, run } from "./built.js";
+import { errors, run, THEME } from "./built.js";
 import type { R } from "./built.js";
 
 const JS = ["styled/_layers.d.ts", "styled/_layers.js", "styled/components.d.ts", "styled/components.js", "styled/index.d.ts", "styled/index.js"];
@@ -18,7 +18,7 @@ describe("the adapter", () => {
   it("is one object under the default export and both names", () => {
     expect([styledComponentsAdapter, styledComponents]).toEqual([styled, styled]);
     expect([styled.name, styled.api]).toEqual(["styled-components", 1]);
-    expect(styled.capabilities).toMatchObject({ cascade: "layers", family: "css", strategies: ["composed"], rules: true, utilities: true, instanceParts: true, pseudoElements: true });
+    expect(styled.capabilities).toMatchObject({ cascade: "layers", family: "css", strategies: ["composed"], rules: true, utilities: false, instanceParts: true, pseudoElements: true });
   });
   it("supplied, wins over the not-yet row, and prints the frame", async () => {
     const r = await run([{ use: "styled-components" }]);
@@ -42,6 +42,17 @@ describe("the adapter", () => {
     const r = await run([{ use: "styled-components", banner: "mine" }]);
     for (const f of JS) expect(r.outputs.styled[f], f).toMatch(/^\/\*[\s\S]*?mine[\s\S]*?\*\/\n/);
     expect(r.outputs.styled["styled/components.js"]).toMatch(/\*\/\n"use client";/);
+  });
+  it("minified, has no notes, and its statement is the minified theme.css's", async () => {
+    const r = await run([{ use: css, minify: true }, { use: "styled-components", minify: true }]);
+    expect(errors(r)).toEqual([]);
+    for (const f of JS) expect(r.outputs.styled[f], f).not.toMatch(/^\s*(\/\/|\/\*)/m);
+    expect(r.outputs.styled["styled/components.js"]).toMatch(/^"use client";\n/);
+    expect(statement(r.outputs.styled["styled/_layers.js"])).toBe(statement(r.outputs.css["theme.css"]));
+  });
+  it("says that the theme's utilities are left out, until it prints them", async () => {
+    const r = await run([{ use: "styled-components" }], { ...THEME, utilities: true });
+    expect(r.messages.filter((m: R) => m.code === "build.not-yet").map((m: R) => m.problem).join()).toContain("styled-components doesn't print them yet");
   });
   it("takes no option but its own", async () => {
     const r = await run([{ use: "styled-components", forcedColors: true }]);

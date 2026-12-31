@@ -74,6 +74,16 @@ describe("another styled-components", () => {
         old.remove();
       }
     });
+  it("is an error when it doesn't say its version, as 4.x doesn't", () => {
+    const silent = appOf(built, [{ use: "css" }, ...BOTH], { ...stub("4.4.1"), "index.js": '"use strict";\nexports.default = () => {};\n' });
+    try {
+      const r = silent.node("esm.mjs", `await import("${PACKAGE}/styled");\n`);
+      expect(r.status).not.toBe(0);
+      expect(r.stderr).toContain("this module needs styled-components 6.1.5 or later, and one that doesn't say its version is installed");
+    } finally {
+      silent.remove();
+    }
+  });
   for (const version of ["6.1.5", "6.10.0", "7.0.0-beta.1"])
     it(`loads with ${version}`, () => {
       const app = appOf(built, [{ use: "css" }, ...BOTH], stub(version));

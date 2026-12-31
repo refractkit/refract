@@ -9,8 +9,9 @@ export const styledComponentsAdapter = defineAdapter({
   api: 1,
   // any other key is `config.adapter-option`
   options: obj({ js: opt(bool()) }),
-  capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers", family: "css", strategies: ["composed"], rules: true, utilities: true, instanceParts: true, pseudoElements: true },
-  // what the printed modules import, and will: the floor is the first 6.x that keeps `&` inside `@media` and `@container` as the component's own class
+  // `utilities` turns true when `GlobalStyle` prints them: until then core says they are left out
+  capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers", family: "css", strategies: ["composed"], rules: true, utilities: false, instanceParts: true, pseudoElements: true },
+  // what the printed modules import, and will: the floor is the first 6.x that keeps a bare `&` inside `@media` and `@container` as the component's own class
   peers: { "styled-components": "^6.1.5", react: ">=18" },
   print(model, core, ctx) {
     if (ctx.brand !== undefined) return [];
