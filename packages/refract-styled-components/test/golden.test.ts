@@ -5,6 +5,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
+import { packageFiles } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { errors, run } from "./built.js";
 import type { R } from "./built.js";
@@ -21,12 +22,17 @@ const filesIn = (folder: string): Record<string, string> =>
   );
 
 let printed: Record<string, string>;
+let manifest: R;
+let exported: R;
 beforeAll(async () => {
   const config = await load("refract.config.ts");
   const themes = await Promise.all((config["themes"] as R[]).map(async (t): Promise<R> => ({ ...t, theme: await load(t["theme"] as string) })));
-  // the config asks styled-components for `forcedColors`, which it takes from M2.3.T4.S7 on: take this line out then
-  const adapters = (config["adapters"] as R[]).map((a) => (a["use"] === "styled-components" ? { use: a["use"] } : a));
-  const r = await run(adapters, themes[0]!["theme"], { ...config, themes }, {}, { theme: themes[0]!["name"] });
+  const r = await run(config["adapters"] as R[], themes[0]!["theme"], { ...config, themes }, {}, { theme: themes[0]!["name"] });
+  manifest = JSON.parse(r["files"]["manifest.json"] as string) as R;
+  // what the config resolver makes of these keys, as the css adapter's package writer test has it
+  const resolved = { adapters: ["css", "scss", "styled"].map((name, i) => ({ name, use: (config["adapters"] as R[])[i]!["use"], subpath: "" })), themes: [] } as unknown as Parameters<typeof packageFiles>[1];
+  const linked = { name: themes[0]!["name"], packageDir: "theme/out/manifest", linked: true, alias: "@refractkit/manifest" } as unknown as Parameters<typeof packageFiles>[2];
+  exported = (JSON.parse(packageFiles(r as never, resolved, linked).files["package.json"] as string) as R)["exports"] as R;
   expect(errors(r)).toEqual([]);
   printed = Object.fromEntries(Object.entries(r["outputs"]["styled"] as Record<string, string>).map(([path, text]) => [relative("styled", path), text]));
   if (process.env["REFRACT_GOLDEN"] === "write") {
@@ -43,5 +49,16 @@ describe("the worked example's styled golden", () => {
     const kept = filesIn(FOLDER);
     expect(Object.keys(printed).sort()).toEqual(Object.keys(kept).sort());
     for (const [path, text] of Object.entries(printed)) expect(text, path).toBe(kept[path]);
+  });
+
+  it("has the golden package.json's styled exports", () => {
+    const styled = (all: R): string => JSON.stringify(Object.entries(all).filter(([k]) => k === "./styled" || k.startsWith("./styled/")));
+    expect(styled(exported)).toBe(styled((JSON.parse(readFileSync(golden("expected", "full", "package.json"), "utf8")) as R)["exports"] as R));
+  });
+
+  it("has the golden manifest's styled output, options, subpaths and contract included, and its peers", () => {
+    const kept = JSON.parse(readFileSync(golden("expected", "full", "manifest.json"), "utf8")) as R;
+    expect(JSON.stringify(manifest["outputs"]["styled"])).toBe(JSON.stringify(kept["outputs"]["styled"]));
+    expect(manifest["peers"]).toEqual(kept["peers"]);
   });
 });

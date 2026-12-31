@@ -1,5 +1,6 @@
 // The config schema and loader (ADR 0006 decision 2, ADR 0010 decisions 10-12, ADR 0001 §9; plan M1.T2.S7, step 94): the grammar's shapes and rules, the generated TS type and JSON Schema (golden),
 // the loader on real files, and the build-config examples run for real (clean, and mutated to the errors their comments promise).
+import { readableDefault } from "../src/cli/project.js";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -190,13 +191,19 @@ describe("3. adapter instances (ADR 0010 decisions 10 and 11)", () => {
     }
     expect(checkConfig({ adapters: [{ use: "css", name: "components" }] })[0]).toMatchObject({ code: "name.reserved", path: "adapters[0].name", level: "error" });
   });
+  it("`readable` is the dev default of the adapters that print CSS, unless the instance says or minifies", () => {
+    const list = ["css", { use: "scss" }, "styled-components", { use: "styled-components", readable: false }, { use: "css", minify: true }, "json"];
+    expect(readableDefault(list, true)).toEqual([{ use: "css", readable: true }, { use: "scss", readable: true }, { use: "styled-components", readable: true }, ...list.slice(3)]);
+    expect(readableDefault(list, false)).toEqual(list);
+  });
+
   it("an option the built-in adapter does not take is an error naming the adapter's options", () => {
     const m = checkConfig({ adapters: [{ use: "json", forcedColors: true }] });
     expect(m).toMatchObject([{ code: "config.adapter-option", level: "error", path: "adapters[0].forcedColors" }]);
     expect(m[0]!.problem).toContain("json takes no option");
     expect(m[0]!.fix).toContain("out");
     expect(codes(checkConfig({ adapters: [{ use: "styled-components", files: "components" }] }))).toEqual(["config.adapter-option"]);
-    expect(codes(checkConfig({ adapters: [{ use: "styled-components", readable: true }] }))).toEqual(["config.adapter-option"]);
+    expect(codes(checkConfig({ adapters: [{ use: "styled-components", readable: true, forcedColors: true, js: false }] }))).toEqual([]);
     expect(codes(checkConfig({ adapters: [{ use: "scss", shadow: "inherit" }] }))).toEqual(["config.adapter-option"]);
     expect(codes(checkConfig({ adapters: [{ use: "css", js: false }] }))).toEqual(["config.adapter-option"]);
     expect(codes(checkConfig({ adapters: [{ use: "dtcg", minify: true, sourceMap: true }] }))).toEqual(["config.adapter-option"]);

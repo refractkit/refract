@@ -55,6 +55,7 @@ export const buttonStyles = {
     ["refract.selected.parts",[],[["kind","outline"]],["&:where([data-df-button-kind=\"outline\"][aria-pressed=\"true\"])","&:where([aria-pressed=\"true\"])"],"background: var(--df-color-tone-tint-pressed);"],
     ["refract.invalid-disabled.parts",[],[],["&:where(:disabled, [disabled], [aria-disabled=\"true\"])"],"opacity: var(--df-opacity-disabled);cursor: not-allowed;"],
     ["refract.env.parts",["@media (prefers-reduced-motion: reduce)"],[],["&"],"transition-duration: 0ms;"],
+    ["refract.env.parts",["@media (forced-colors: active)"],[],["&:where(:focus-visible)"],"outline: 3px solid transparent;outline-offset: 0;"],
   ]),
   icon: /*#__PURE__*/ part("buttonStyles.icon()", {"kind":["solid","soft","outline"],"position":["none","first","middle","last"]}, [
     ["refract.base.parts",[],[],["&"],"display: inline-flex;flex-shrink: 0;width: 1em;height: 1em;transition-property: transform;transition-duration: var(--df-duration-fast);transition-timing-function: var(--df-ease);"],

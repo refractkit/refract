@@ -57,10 +57,20 @@ export function partNames(model: ThemeModel, core: Core, ctx: PrintContext): str
   return [...new Set([...written, ...core.parts(model)])];
 }
 
+export interface Entry {
+  component: string;
+  part: string;
+  /** The export: `Button`, `ButtonIcon`. */
+  name: string;
+  /** Where the theme writes it (`components.button.parts.icon`). */
+  path: string;
+  /** The theme's `element`: a tag name, or a library's component. */
+  element: unknown;
+}
+
 /** The parts that are components, in the theme's order. An instance part is a class on another component's root (ADR 0005 decision 4), so it is none. */
-function partsOf(model: ThemeModel, core: Core, ctx: PrintContext, deepest: number, pieces: readonly RulePiece[]): Part[] {
+export function entriesOf(model: ThemeModel, core: Core, ctx: PrintContext): Entry[] {
   const components = dict(ctx.raw?.["components"]);
-  const exported = new Map<string, string>();
   return partNames(model, core, ctx).filter((p) => model.context.instances?.[p] === undefined).map((qualified) => {
     const component = qualified.slice(0, qualified.indexOf("."));
     const part = qualified.slice(component.length + 1);
@@ -69,7 +79,21 @@ function partsOf(model: ThemeModel, core: Core, ctx: PrintContext, deepest: numb
     const parts = own["parts"];
     const element = dict(parts === undefined ? own : dict(parts)[part])["element"];
     const name = upper(core.camel(component)) + (part === "root" ? "" : upper(core.camel(part)));
-    const path = `components.${component}${parts === undefined ? "" : `.parts.${part}`}`;
+    return { component, part, name, path: `components.${component}${parts === undefined ? "" : `.parts.${part}`}`, element };
+  });
+}
+
+/** The instance parts that sit on a component's root, by the name the `instance` prop takes, with their class. */
+export function instancesOn(model: ThemeModel, core: Core, prefix: string, component: string): [name: string, cls: string][] {
+  return Object.entries(model.context.instances ?? {}).filter(([, child]) => child === component).map(([q]) => {
+    const at = q.indexOf(".");
+    return [`${core.camel(q.slice(0, at))}.${core.camel(q.slice(at + 1))}`, core.className(q.slice(0, at), { prefix, part: q.slice(at + 1) })];
+  });
+}
+
+function partsOf(model: ThemeModel, core: Core, ctx: PrintContext, deepest: number, pieces: readonly RulePiece[]): Part[] {
+  const exported = new Map<string, string>();
+  return entriesOf(model, core, ctx).map(({ component, part, name, path, element }) => {
     const other = exported.get(name);
     if (other !== undefined) ctx.report({ code: "name.clash", path, problem: `${path} and ${other} are both the component ${name} in styled/components`, fix: "rename one of them" });
     exported.set(name, path);
@@ -219,11 +243,7 @@ export function componentModules(model: ThemeModel, core: Core, ctx: PrintContex
   const globalTypes = 'import type { ReactElement } from "react";\n';
   const globalDecl = `\n${note(globalDoc(model.context.fontFaces.length > 0))}export declare const GlobalStyle: () => ReactElement | null;\n`;
   // the instance parts that sit on each component, by the name the prop takes
-  const instances = (p: Part): [name: string, cls: string][] =>
-    p.part !== "root" ? [] : Object.entries(model.context.instances ?? {}).filter(([, child]) => child === p.component).map(([q]) => {
-      const at = q.indexOf(".");
-      return [`${core.camel(q.slice(0, at))}.${core.camel(q.slice(at + 1))}`, core.className(q.slice(0, at), { prefix: ctx.prefix, part: q.slice(at + 1) })];
-    });
+  const instances = (p: Part): [name: string, cls: string][] => (p.part !== "root" ? [] : instancesOn(model, core, ctx.prefix, p.component));
   // the library's components, each under a name no part's export has
   const base = (p: Part): string => `_${p.name}`;
   // the shared types come as `types.`: an export is capitalised, so none of them can clash with it

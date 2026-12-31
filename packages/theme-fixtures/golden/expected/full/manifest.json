@@ -303,7 +303,7 @@
       }
     }
   ],
-  "peers": { "react": ">=18", "styled-components": "^6" },
+  "peers": { "react": ">=18.0.0", "styled-components": "^6.4.0" },
   "outputs": {
     "css": {
       "adapter": "css",
@@ -320,10 +320,10 @@
     "styled": {
       "adapter": "styled-components",
       "subpath": "./styled",
-      "subpaths": ["./styled", "./styled/scopes/*"],
-      "options": { "values": "live", "forcedColors": true },
+      "subpaths": ["./styled", "./styled/*", "./styled/scopes/*"],
+      "options": { "js": true, "forcedColors": true },
       "contract": {
-        "import": "@refract-theme/styled",
+        "import": "./styled",
         "parts": {
           "button.root": { "export": "Button", "element": "button", "props": { "kind": ["solid", "soft", "outline"], "position": ["none", "first", "middle", "last"] } },
           "button.icon": { "export": "ButtonIcon", "element": "span", "props": {} }

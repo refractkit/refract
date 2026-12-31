@@ -50,3 +50,18 @@ export const MORE: R = {
     field: { axes: { size: { $default: "sm", $responsive: ["md"], sm: { css: { height: 1 } }, lg: { css: { height: 2 } } } }, element: "input", css: { color: "red" } },
   },
 };
+
+const RING: R = { focusVisible: { css: { boxShadow: "0 0 0 3px #00f" } } };
+const WIDE: R = { focusVisible: { css: { boxShadow: "0 0 0 4px #00f", outlineOffset: 2 } } };
+/** Forced-colors fixes one selector list holds for several parts: an instance part's beside a component's, whichever stands first, and two values of one axis on one part. */
+export const SHARED_FIX: R = {
+  format: 2,
+  components: {
+    abbey: { parts: { root: { css: { display: "block" } }, item: { instance: "button", css: { order: 1 }, states: RING } } },
+    button: { axes: { kind: { a: { states: RING }, b: { states: RING } } }, css: { display: "block" }, states: { selected: { css: { background: "#ff0" } } } },
+    // a ring at another offset, so a list of its own, which a component's part starts
+    quay: { css: { display: "block" }, states: WIDE },
+    rail: { parts: { root: { css: { display: "block" } }, item: { instance: "button", css: { order: 3 }, states: WIDE } } },
+    zed: { parts: { root: { css: { display: "block" }, states: RING }, item: { instance: "button", css: { order: 2 }, states: RING } } },
+  },
+};

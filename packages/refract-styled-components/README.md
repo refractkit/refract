@@ -112,7 +112,15 @@ themes in one app, list the theme folders in `exclude` and import the one you wa
 imported.
 
 The printed modules need styled-components 6.4.0 or later (an older one is an error when they load) and React 18 or
-later. Option: `js` (default `true`); with `js: false` the modules are TypeScript sources.
+later.
+
+Options:
+
+- `js` (default `true`): with `js: false` the modules are TypeScript sources.
+- `forcedColors` (default `false`): a focus ring drawn with a shadow and a background without a border also print a transparent outline, so they show under forced colors.
+- `readable` (default `false`): a comment after each expression with the value it resolves to, for reading the printed files; never in a fragment or with `minify`, and styled-components drops it when it runs.
+
+The build's `manifest.json` lists the components under `outputs.styled.contract`: for each part its export, element and props with their values, for tools.
 
 ## Media and container queries
 

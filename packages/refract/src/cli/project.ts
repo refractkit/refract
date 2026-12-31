@@ -340,12 +340,13 @@ export const probeTheme = (cwd: string): { file?: string; both?: string[] } => {
   return have.length > 1 ? { both: have } : have.length === 1 ? { file: have[0]! } : {};
 };
 
-/** `readable` is on for a CSS or SCSS instance that does not say (and does not minify) when `on`: the watch and dev default. */
+const READABLE = ["css", "scss", "styled-components"];
+/** `readable` is on for a CSS, SCSS or styled-components instance that does not say (and does not minify) when `on`: the watch and dev default. */
 export function readableDefault(list: unknown[], on: boolean): unknown[] {
   if (!on) return list;
   return list.map((a) => {
     const o = typeof a === "string" ? { use: a } : a;
-    if (!isRecord(o) || (o["use"] !== "css" && o["use"] !== "scss") || "readable" in o || o["minify"] === true) return a;
+    if (!isRecord(o) || !READABLE.includes(o["use"] as string) || "readable" in o || o["minify"] === true) return a;
     return { ...o, readable: true };
   });
 }

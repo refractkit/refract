@@ -15,6 +15,7 @@
     "./scss/scopes/*": "./scss/scopes/_*.scss",
     "./scss/components/*": "./scss/components/_*.scss",
     "./styled": { "types": "./styled/index.d.ts", "default": "./styled/index.js" },
+    "./styled/*": { "types": "./styled/*.d.ts", "default": "./styled/*.js" },
     "./styled/scopes/*": { "types": "./styled/scopes/*.d.ts", "default": "./styled/scopes/*.js" },
     "./manifest.json": "./manifest.json"
   }

@@ -207,8 +207,7 @@
           },
           "required": [
             "import",
-            "export",
-            "component"
+            "export"
           ],
           "additionalProperties": false
         }

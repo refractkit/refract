@@ -16,7 +16,7 @@ import { componentsText, errors, run } from "./built.js";
 import type { R } from "./built.js";
 import { appOf, PACKAGE, render } from "./render.js";
 import type { App } from "./render.js";
-import { linesOf, MORE } from "./sheets.js";
+import { linesOf, MORE, SHARED_FIX } from "./sheets.js";
 import { typecheck } from "./tsc.js";
 
 const COPIES = ["styled-components", "styled-components-floor"];
@@ -64,9 +64,10 @@ function linesPer(app: App, sources: readonly string[]): string[][] {
 }
 
 describe("a fragment has the rules of the SCSS mixin with the same arguments", () => {
-  for (const f of THEMES)
+  for (const f of [...THEMES, ...[...THEMES, { name: "shared fixes", theme: SHARED_FIX, themes: undefined }].map((t) => ({ ...t, name: `${t.name}, with forcedColors`, forcedColors: true }))])
     it(f.name, async () => {
-      const r = await run([{ use: "scss" }, { use: "styled-components" }], f.theme as R, f.themes === undefined ? {} : { themes: f.themes });
+      const options = "forcedColors" in f ? { forcedColors: true } : {};
+      const r = await run([{ use: "scss", ...options }, { use: "styled-components", ...options }], f.theme as R, f.themes === undefined ? {} : { themes: f.themes });
       expect(errors(r)).toEqual([]);
       const calls = callsOf(r.outputs.styled["styled/styles.js"]);
       const mixins = [...Object.entries(r.outputs.scss as Record<string, string>)].flatMap(([p, t]) => (/^scss\/mixins\/_(?!typography)/.test(p) ? [...t.matchAll(/^@mixin (.+?)\((.*)\) \{$/gm)].map((m) => ({ name: m[1]!, args: [...m[2]!.matchAll(/\$((?:\\3\d )?[\w-]+):/g)].map((x) => x[1]!.replace(/^\\3(\d) /, "$1")).filter((a) => a !== "unlayered") })) : []));

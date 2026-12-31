@@ -2,6 +2,7 @@
 import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import { bool, obj, opt } from "@refractkit/core/options";
 import { bannerComment, classMapOf, derivationsModule, tokenBlock } from "@refractkit/css-print";
+import { contractOf } from "./contract.js";
 import { styledFloor } from "./floor.js";
 import { frame } from "./frame.js";
 import { libraryPeers } from "./library.js";
@@ -10,7 +11,7 @@ export const styledComponentsAdapter = defineAdapter({
   name: "styled-components",
   api: 1,
   // any other key is `config.adapter-option`
-  options: obj({ js: opt(bool()) }),
+  options: obj({ js: opt(bool()), forcedColors: opt(bool()), readable: opt(bool()) }),
   codes: {
     "styled-components.brand-selector": { level: "note" },
     "styled-components.breakpoint-prop": { level: "note" },
@@ -42,8 +43,10 @@ export const styledComponentsAdapter = defineAdapter({
   },
   // the manifest's class side (ADR 0005 decision 1): each part's class string, the css adapter's, and the module of each island that prints one
   markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter((x) => x.changed.length > 0).map((x) => [x.name, `./styled/scopes/${core.kebab(x.name)}`])) }),
+  // the components an app imports, for a tool (ADR 0005 decision 2)
+  contract: contractOf,
   floor: styledFloor,
-  defaults: { js: true },
+  defaults: { js: true, forcedColors: false },
   exports: (model, _core, ctx) => {
     const ext = ctx.options["js"] === false ? "ts" : "js";
     // an exact entry wins over the pattern, so the fonts file resolves beside the modules

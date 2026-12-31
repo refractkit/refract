@@ -38,13 +38,13 @@ const FAMILY = ["files", "values", "sourceMap", "forcedColors", "readable"] as c
 
 /**
  * The options each built-in adapter takes: an instance holding a key outside its list is an error. `forcedColors` is on CSS, SCSS and
- * styled-components; `readable`, `files`, `values` and `sourceMap` on CSS and SCSS; `shadow` on CSS; `js` on styled-components. An adapter that is not
+ * styled-components; `files`, `values` and `sourceMap` on CSS and SCSS; `shadow` on CSS; `js` on styled-components. An adapter that is not
  * listed (a package's own) has its options checked by the adapter itself from M2: the schema accepts them and notes it.
  */
 export const ADAPTER_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   css: [...EVERY, ...FAMILY, "shadow", "prefix", "derivations", "tokens"],
   scss: [...EVERY, ...FAMILY, "derivations"],
-  "styled-components": [...EVERY, "js", "forcedColors"],
+  "styled-components": [...EVERY, "js", "forcedColors", "readable"],
   json: [...EVERY, "meta", "modes"],
   dtcg: [...EVERY, "partial", "profile"],
   "react-native": [...EVERY],

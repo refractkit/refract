@@ -118,6 +118,13 @@ export const Button = /*#__PURE__*/ part("Button", "button", () => buttonClass.r
       transition-duration: 0ms;
     }
   }
+
+  @media (forced-colors: active) {
+    &:where(:focus-visible) {
+      outline: 3px solid transparent;
+      outline-offset: 0;
+    }
+  }
 }`);
 
 export const ButtonIcon = /*#__PURE__*/ part("ButtonIcon", "span", () => buttonClass.icon, `@layer refract.base.parts {

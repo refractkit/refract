@@ -52,8 +52,8 @@ describe("the adapter", () => {
     expect(statement(r.outputs.styled["styled/_layers.js"])).toBe(statement(r.outputs.css["theme.css"]));
   });
   it("takes no option but its own", async () => {
-    const r = await run([{ use: "styled-components", forcedColors: true }]);
-    expect(errors(r).map((m) => [m.code, m.problem])).toEqual([["config.adapter-option", 'styled-components takes no option "forcedColors"']]);
+    const r = await run([{ use: "styled-components", files: "components" }]);
+    expect(errors(r).map((m) => [m.code, m.problem])).toEqual([["config.adapter-option", 'styled-components takes no option "files"']]);
   });
 });
 

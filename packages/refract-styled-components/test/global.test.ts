@@ -1,5 +1,5 @@
 // `GlobalStyle` as an app gets it: with one of every component it gives a page theme.css's rules, rule by rule and in order inside each layer, and nothing else; the font faces, the floor and the reports.
-import { writeFileSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -15,7 +15,7 @@ import { componentsText, errors, run } from "./built.js";
 import type { R } from "./built.js";
 import { appOf, PACKAGE, render } from "./render.js";
 import { safeSelector } from "../src/stylis.js";
-import { declared, linesOf, MORE, onPart, plain } from "./sheets.js";
+import { declared, linesOf, MORE, onPart, plain, SHARED_FIX } from "./sheets.js";
 import { typecheck } from "./tsc.js";
 
 const ON = [{ use: css }, { use: "styled-components" }];
@@ -115,9 +115,12 @@ function compare(r: R, got: Sheet, html: string): void {
   }
   const global = mine.filter((x) => !ofPart(x.item)).map((x) => ({ layer: x.layer, line: x.line(x.item) }));
   expect(sorted(global)).toEqual(sorted(theirs.flatMap((x, i) => (claimed.has(i) ? [] : [{ layer: x.layer, line: x.line(x.item) }]))));
-  // inside a layer the global rules stand before the components', as in theme.css: a part wins a tie with a structure or a container's anchor
+  // inside a layer the global rules stand before the components', as in theme.css: a part wins a tie with a structure or a container's anchor. Not so in the one env layer, where theme.css has an instance
+  // part's rules among the parts', by the parts' order, and `GlobalStyle` has them first
+  const instanced = Object.values((JSON.parse(r.files["manifest.json"]) as R)["components"] as R).some((c) => Object.values((c as R)["parts"] as R).some((p) => (p as R)["instance"] !== undefined));
+  const env = instanced ? "refract.env.parts" : "";
   for (const list of [mine.map((x) => ({ ...x, part: ofPart(x.item) })), theirs.map((x, i) => ({ ...x, part: claimed.has(i) }))])
-    for (const layer of new Set(list.map((x) => x.layer))) {
+    for (const layer of new Set(list.map((x) => x.layer).filter((l) => l !== env))) {
       const parts = list.filter((x) => x.layer === layer).map((x) => x.part);
       expect(parts, layer).toEqual([...parts].sort((a, b) => Number(a) - Number(b)));
     }
@@ -142,6 +145,66 @@ describe("GlobalStyle and every component give a page theme.css", () => {
         app.remove();
       }
     });
+});
+
+const FORCED = [{ use: css, forcedColors: true }, { use: "styled-components", forcedColors: true }];
+const FORCED_APP = [{ use: "css" }, { use: "styled-components" }];
+const fixes = (r: R): number => (r.outputs.css["theme.css"] as string).split("solid transparent").length - 1;
+function forced(r: R): void {
+  const app = appOf(r, FORCED_APP);
+  try {
+    const page = render(app, everything(r));
+    expect(page.stderr).toBe("");
+    compare(r, page.css, page.html);
+  } finally {
+    app.remove();
+  }
+}
+
+describe("with forcedColors", () => {
+  let fixed = 0;
+  for (const c of [...CASES, { name: "shared fixes", theme: SHARED_FIX }])
+    it(`gives a page theme.css's fixes: ${c.name}`, async () => {
+      const r = await build(c, FORCED);
+      fixed += fixes(r);
+      forced(r);
+    });
+  it("had fixes to compare", () => expect(fixed).toBeGreaterThan(8));
+  it("has a selector list that an instance part and a component share, in both orders", async () => {
+    const sheet = (await build({ name: "shared fixes", theme: SHARED_FIX }, FORCED)).outputs.css["theme.css"] as string;
+    expect(sheet).toMatch(/\.df-abbey-item:where\(:focus-visible\),\n\s*\.df-zed:where\(:focus-visible\),\n\s*\.df-zed-item:where/);
+    expect(sheet).toMatch(/\.df-quay:where\(:focus-visible\),\n\s*\.df-rail-item:where/);
+  });
+  it("is off unless asked: without it no file has a fix, and asked for as false the files are the same bytes", async () => {
+    const off = await build({ name: "shared fixes", theme: SHARED_FIX }, [{ use: "styled-components" }]);
+    const no = await build({ name: "shared fixes", theme: SHARED_FIX }, [{ use: "styled-components", forcedColors: false }]);
+    expect(Object.values(off.outputs.styled).join("")).not.toContain("forced-colors: active");
+    expect(no.outputs.styled).toEqual(off.outputs.styled);
+  });
+});
+
+const EXAMPLES = [process.env["REFRACT_EXAMPLES_DIR"], join(import.meta.dirname, "../../../../../notes/scratch/subsystem-examples")].find((c) => c !== undefined && existsSync(join(c, "components")));
+describe.skipIf(EXAMPLES === undefined)("with forcedColors, every example theme", () => {
+  const files = EXAMPLES === undefined ? [] : readdirSync(EXAMPLES, { withFileTypes: true }).filter((x) => x.isDirectory()).flatMap((x) => readdirSync(join(EXAMPLES, x.name)).filter((f) => /^\d\d.*\.ts$/.test(f)).map((f) => join(EXAMPLES, x.name, f)));
+  let compared = 0;
+  let fixed = 0;
+  const left: string[] = [];
+  it.each(files)("%s", async (file) => {
+    const theme = ((await import(/* @vite-ignore */ pathToFileURL(file).href)) as R)["default"] as R | undefined;
+    if (theme === undefined || typeof theme !== "object") return;
+    const r = await run(FORCED, structuredClone(theme));
+    // a theme one of the two stops on, or whose library this package doesn't have, renders no page
+    if (errors(r).length > 0 || r.outputs.styled === undefined || r.outputs.css === undefined) return void left.push(file);
+    if (/^import \{[^}]*\} from "(?!react|styled-components|\.)/m.test(componentsText(r.outputs.styled))) return void left.push(file);
+    forced(r);
+    compared++;
+    fixed += fixes(r);
+  });
+  it("compared most of them, and fixes among them", () => {
+    expect(compared, left.join("\n")).toBeGreaterThan(files.length / 2);
+    expect(fixed).toBeGreaterThan(0);
+    console.log(`examples compared with forcedColors: ${compared} of ${files.length}, ${fixed} ring fixes; left out: ${left.map((f) => f.slice(EXAMPLES!.length + 1)).join(", ")}`);
+  });
 });
 
 describe.each(["styled-components", "styled-components-floor"])("the order on a page, with %s", async (copy) => {

@@ -500,7 +500,7 @@
         },
         "readable": {
           "type": "boolean",
-          "description": "Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Default: false (on in `refract dev`, `refract build --watch` and the dev server of the Vite and Next plugins, for a css or scss instance that does not set it). Never printed with minify."
+          "description": "Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Default: false (on in `refract dev`, `refract build --watch` and the dev server of the Vite and Next plugins, for a css, scss or styled-components instance that does not set it). Never printed with minify."
         },
         "shadow": {
           "enum": [
