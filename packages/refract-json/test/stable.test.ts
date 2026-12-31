@@ -90,7 +90,10 @@ describe("the shape of a value, by kind", () => {
     ["easing", "animation.easing.c", [0.2, 0, 0, 1]],
     ["easing", "animation.easing.k", [0.25, 0.1, 0.25, 1]],
     ["easing", "animation.easing.st", "steps(4, end)"],
-    ["transition", "animation.transitions.t", [{ property: "opacity", duration: ms(200), delay: ms(10), timingFunction: "ease" }]],
+    ["transition", "animation.transitions.t", [{ property: "opacity", duration: ms(200), delay: ms(10), timingFunction: [0.25, 0.1, 0.25, 1] }]],
+    ["transition", "animation.transitions.curve", [{ property: "opacity", duration: ms(200), timingFunction: [0.2, 0, 0, 1] }]],
+    ["transition", "animation.transitions.read", [{ property: "opacity", duration: ms(200), timingFunction: [0.2, 0, 0, 1] }]],
+    ["transition", "animation.transitions.steps", [{ property: "opacity", duration: ms(200), timingFunction: "steps(4, end)" }]],
     ["keyframes", "animation.keyframes.k", frames],
     ["animation", "animation.animations.a", [{ keyframes: frames, duration: ms(100) }]],
   ];
@@ -108,7 +111,7 @@ describe("the shape of a value, by kind", () => {
     animation: {
       duration: { f: 120, s: "2s" },
       easing: { c: "cubic-bezier(0.2, 0, 0, 1)", k: "ease", st: "steps(4, end)" },
-      transitions: { t: { property: "opacity", duration: 200, delay: 10, timingFunction: "ease" } },
+      transitions: { t: { property: "opacity", duration: 200, delay: 10, timingFunction: "ease" }, curve: { property: "opacity", duration: 200, timingFunction: "cubic-bezier(0.2, 0, 0, 1)" }, read: { property: "opacity", duration: 200, timingFunction: { ref: "animation.easing.c" } }, steps: { property: "opacity", duration: 200, timingFunction: "steps(4, end)" } },
       keyframes: { k: { from: { opacity: 0 }, to: { opacity: 1 } } },
       animations: { a: { keyframes: "k", duration: 100 } },
     },

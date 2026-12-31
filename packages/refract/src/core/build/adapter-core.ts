@@ -51,7 +51,10 @@ function shaped(t: Token, c: Computed | undefined, css: boolean, rootSize: numbe
   if (v.kind === "length" && t.unit === "rem" && v.unit === "px" && (v as { from?: string }).from !== "literal") return { kind: "length", value: round4((v.value as number) / rootSize), unit: "rem" };
   if (v.kind === "number" && t.kind === "time") return { kind: "time", value: v.value as number, unit: "ms" } as EntryValue;
   if (t.kind === "easing" && (v.kind === "css" || v.kind === "string") && EASING.test(String(v.text ?? v.value).trim())) return { kind: "easing", value: String(v.text ?? v.value).trim() } as EntryValue;
-  return !css && hasCss(c) ? undefined : (c as EntryValue);
+  if (css || !hasCss(c)) return c as EntryValue;
+  // a curve inside a transition or an animation is an easing there too, not text the adapter can't know
+  const layers = Array.isArray(v.value) ? v.value.map((l: { timingFunction?: { kind: string; text?: string } }) => (l.timingFunction?.kind === "css" && EASING.test(l.timingFunction.text!.trim()) ? { ...l, timingFunction: { kind: "easing", value: l.timingFunction.text!.trim() } } : l)) : undefined;
+  return layers === undefined || hasCss(layers) ? undefined : ({ ...c, value: layers } as unknown as EntryValue);
 }
 
 const valuesOfMode = (context: Context, m: string): readonly (string | boolean)[] => {

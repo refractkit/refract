@@ -75,7 +75,7 @@ What a `value` is depends on the token's kind:
 | `string`, `textTransform`, `strokeStyle` | text |
 | `fontFamily` | a list of family names |
 | `easing` | four numbers, or text for a curve four numbers cannot say (`"steps(4, end)"`) |
-| `shadow`, `transition`, `gradient`, `animation` | a list of layers, or `"none"`. In a layer a length or a time is `{ value, unit }`, a colour is as above (or `"currentColor"` as text) and a timing keyword is text (`"ease"`) |
+| `shadow`, `transition`, `gradient`, `animation` | a list of layers, or `"none"`. In a layer a length or a time is `{ value, unit }`, a colour is as above (or `"currentColor"` as text) and a timing function is as an `easing` token's |
 | `keyframes` | a list of frames, `{ selector, declarations }` ([below](#rule-json-keyframes)) |
 
 A step of a `live` scale prints as the length the CSS resolves to, in the slot's unit, as a `{ value, unit }` length like the base: px, or rem in a rem slot such as a font size.
@@ -96,7 +96,7 @@ A token whose value the build cannot work out has no value to print. It prints `
 | CSS text the build does not read (`"calc(100% - 2px)"`) | `{ "unknown": "css", "css": "calc(100% - 2px)" }` |
 | the colour `"currentColor"` | `{ "unknown": "keyword", "keyword": "currentColor" }` |
 
-`var`, `css` and `keyword` are there when the token is that thing or a plain alias of it. A value that is derived from one (an `alpha` over a variable) or holds one (a shadow with a `calc()` length) prints only `unknown`. So does, in this release, a `transition` or an `animation` whose timing function is a `cubic-bezier()`, written or read from an easing token: it prints `{ "unknown": "css" }`. The build warns with `adapter.unknowable`, naming the token and the instance; `currentColor` is the exception and raises no warning, for CSS reads it as written. To silence the warning, set `messages: { "adapter.unknowable": "off" }` in the config ([Config](../reference/config.md#rule-config-messages)) or write a literal; `skip` is not a way to quiet it, because it leaves out every token of the kind, the known ones too.
+`var`, `css` and `keyword` are there when the token is that thing or a plain alias of it. A value that is derived from one (an `alpha` over a variable) or holds one (a shadow with a `calc()` length) prints only `unknown`. The build warns with `adapter.unknowable`, naming the token and the instance; `currentColor` is the exception and raises no warning, for CSS reads it as written. To silence the warning, set `messages: { "adapter.unknowable": "off" }` in the config ([Config](../reference/config.md#rule-config-messages)) or write a literal; `skip` is not a way to quiet it, because it leaves out every token of the kind, the known ones too.
 
 <a id="rule-json-brand-mode"></a>
 A brand that switches like a mode (the default) is a mode named `brand`, with the values `default` and the brand names, so with `modes: true` a token a brand changes lists its value per brand:
