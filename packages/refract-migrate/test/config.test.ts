@@ -116,7 +116,7 @@ describe("2. adapters 0.2 does not build yet, and scss, which it does", () => {
     const r = migrate(dir, "not-yet.config.ts");
     ok(r);
     const config = read(dir, "refract.config.ts");
-    expect(config).toContain('    { use: "scss", out: "./scss" },');
+    expect(config).toContain('    "scss",\n');
     expect(config).not.toContain("the scss adapter is not supported");
     expect(config).toContain(`// ${textOf("styled-components")}: it is written commented out until then\n    // { use: "styled-components", name: "sc", out: "./sc", js: false },`);
     expect(config).toContain(`// ${textOf("css", true)}: it is written commented out until then\n    // { use: "css", name: "email", out: "./email", values: "baked" },`);
@@ -125,7 +125,7 @@ describe("2. adapters 0.2 does not build yet, and scss, which it does", () => {
     expect(adapters.map((i) => i.path)).toEqual(["config.adapters[1]", "config.adapters[2]"]);
     expect(adapters.map((i) => i.what)).toEqual([textOf("styled-components"), textOf("css", true)].map((t) => expect.stringContaining(t)));
     ok(buildIn(dir));
-    expect(existsSync(join(dir, "dist/scss/scss/_theme.scss"))).toBe(true);
+    expect(existsSync(join(dir, "dist/scss/_theme.scss"))).toBe(true);
   });
 
   it("two styled-components targets and an inline css target are all commented out, and js: false is written unless 0.1 said language: js", () => {

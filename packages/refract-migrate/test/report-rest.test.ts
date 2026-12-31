@@ -121,9 +121,9 @@ describe("1. the scan reads app code with the call-site table (Q1236)", () => {
     const classes = itemsOf(r.stdout).filter((i) => i.path.startsWith("classes."));
     expect(classes).toHaveLength(4);
     const one = classes.find((i) => i.path === "classes.dt-utilities-padding-md")!;
-    expect(one.what).toContain("is refractkit-p-md in 0.2 (2 places)");
+    expect(one.what).toContain("is refractkit-p-md in 0.2 (1 place)");
     expect(one.source.file).toBe(`${APP}/src/Button.tsx`);
-    expect(one.entries).toHaveLength(2);
+    expect(one.entries).toHaveLength(1);
     const peer = classes.find((i) => i.path.includes("peer-focus"))!;
     expect(peer.what).toContain("peer variants are not in 0.2");
     // the file is written beside the report, and the same input gives the same bytes
@@ -256,7 +256,7 @@ describe("2. the rename items of 0.1's files (ADR 0006 decision 3)", () => {
     expect(all.some((e) => e.includes("styled.d.ts"))).toBe(false);
     // 0.1's components emit wrote no variables file (checked against a real build: test/fixtures/0.1-written.json)
     expect(all.some((e) => e.startsWith("dist/css/variables.css"))).toBe(false);
-    expect(all.some((e) => e.startsWith("dist/scss/theme.scss → ./dist/scss/scss/_theme.scss"))).toBe(true);
+    expect(all.some((e) => e.startsWith("dist/scss/theme.scss → ./dist/scss/_theme.scss"))).toBe(true);
     expect(all.some((e) => e.startsWith("dist/sc/theme.js") && e.includes("styled/index.js"))).toBe(true);
     expect(all).toContain("dist/sc/media.js → ./dist/sc/styled/index.js (media.up, media.only, media.down and media.between are exports of the styled module)");
     expect(all.some((e) => e.startsWith("dist/sc/scheme.js → no file"))).toBe(true);
@@ -467,8 +467,8 @@ describe("5. a 0.1 project: imports resolved against the output folders, receive
     expect(said("import-css", "src/Card.tsx", "styles.css")).toContain('import "@refract-theme/theme.css"');
     expect(said("import-css", "src/Alias.tsx", "@/generated/css/styles.css")).toContain('import "@refract-theme/theme.css"');
     expect(said("import-styled", "src/Alias.tsx", "~/generated/sc/theme")).toContain('"@refract-theme/styled"');
-    expect(said("import-scss", "src/styles/app.scss", "generated/scss/styles")).toContain('@use "generated/scss/scss/theme";');
-    expect(said("import-scss", "src/styles/app.scss", "as v")).toContain('@use "generated/scss/scss/api" as dt;');
+    expect(said("import-scss", "src/styles/app.scss", "generated/scss/styles")).toContain('@use "generated/scss/theme";');
+    expect(said("import-scss", "src/styles/app.scss", "as v")).toContain('@use "generated/scss/api" as dt;');
     expect(said("import-scss", "src/styles/app.scss", "as v")).toContain("through dt.");
     expect(said("import-json", "src/Card.tsx", "theme.json")).toContain("@refract-theme/theme.json");
     expect(said("import-styled", "src/Styled.tsx", "/media")).toContain('import { media } from "@refract-theme/styled"');

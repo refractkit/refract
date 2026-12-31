@@ -1,0 +1,3 @@
+@use "tokens" as t;
+
+.app-reader { color: t.$dt-colors-brand; }

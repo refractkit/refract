@@ -134,18 +134,41 @@ export function nearestPackage(dir: string): { file: string; json: Dict } | unde
   }
 }
 
+/** The folders a package is looked for in, as core's `packageDir` does: the config's folder and up to its workspace root (a `pnpm-workspace.yaml` with `packages`, or `workspaces`), never beyond. */
+function lookupDirs(dir: string): string[] {
+  const out = [resolve(dir)];
+  for (let d = dirname(out[0]!); ; d = dirname(d)) {
+    let pnpm = false;
+    try {
+      pnpm = /^packages\s*:/m.test(readFileSync(join(d, "pnpm-workspace.yaml"), "utf8"));
+    } catch {
+      // no such file
+    }
+    let workspaces = false;
+    try {
+      workspaces = (JSON.parse(readFileSync(join(d, "package.json"), "utf8")) as Dict)["workspaces"] !== undefined;
+    } catch {
+      // no such file
+    }
+    if (pnpm || workspaces) {
+      for (let x = dirname(out[0]!); x !== d; x = dirname(x)) out.push(x);
+      return [...new Set([...out, d])];
+    }
+    if (dirname(d) === d) return out;
+  }
+}
+/** The `package.json` of an installed package, looked up as core does. */
+const installedAt = (dir: string, name: string): string | undefined => lookupDirs(dir).map((d) => join(d, "node_modules", name, "package.json")).find((f) => existsSync(f));
+
 /** The Sass compiler a folder has (`sass` or `sass-embedded`, installed or declared), and whether it is older than the theme needs. */
 function sassInstalled(dir: string): { name: string; version: string; old: boolean } | undefined {
   const names = ["sass", "sass-embedded"];
-  for (let d = resolve(dir); ; d = dirname(d)) {
-    for (const name of names) {
-      const version = nearestPackage(join(d, "node_modules", name))?.file === join(d, "node_modules", name, "package.json") ? String(nearestPackage(join(d, "node_modules", name))!.json["version"]) : undefined;
-      if (version !== undefined) {
-        const [major = 0, minor = 0] = version.split(".").map(Number);
-        return { name, version, old: major < 1 || (major === 1 && minor < 50) };
-      }
-    }
-    if (dirname(d) === d) break;
+  for (const name of names) {
+    const file = installedAt(dir, name);
+    if (file === undefined) continue;
+    const version = String((JSON.parse(readFileSync(file, "utf8")) as Dict)["version"]);
+    const [major = 0, minor = 0] = version.split(".").map(Number);
+    return { name, version, old: major < 1 || (major === 1 && minor < 50) };
   }
   const pkg = nearestPackage(dir)?.json;
   const declared = names.find((n) => ["dependencies", "devDependencies"].some((k) => isObj(pkg?.[k]) && (pkg![k] as Dict)[n] !== undefined));
@@ -188,14 +211,6 @@ export const OLD_DEFAULT_PREFIX = "dt";
 
 /** The keys of an 0.1 config, in the order the report lists them. */
 const KNOWN_CONFIG = ["raw", "parent", "scope", "targets", "media", "units", "baseFontSize", "shadesFollowModes", "types"];
-
-/** Whether one of the packages (an adapter's names, in core's `adapterPackages` order) is in a `node_modules` of the folder or any folder above it. */
-function installedFrom(dir: string, pkgs: readonly string[]): boolean {
-  for (let d = resolve(dir); ; d = dirname(d)) {
-    if (pkgs.some((pkg) => existsSync(join(d, "node_modules", pkg, "package.json")))) return true;
-    if (dirname(d) === d) return false;
-  }
-}
 
 /** The prefix the written config will have, as the targets say it (a target that set none printed `dt`). */
 const prefix0 = (prefixes: readonly { value: string | undefined }[]): string => {
@@ -473,6 +488,17 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     }
   }
 
+  // the scss adapter makes a `scss/` folder of its own: a target whose folder is that one, directly under the config's out, takes no out (or the module lands in scss/scss). Not where another instance would then write the same files
+  const outOf = (x: Instance): string => (typeof x.fields["out"] === "string" ? (x.fields["out"] as string) : "");
+  const moduleFolders: string[] = [];
+  for (const x of instances) {
+    if (x.use !== "scss" || notYetOf(x.use, x.fields) !== undefined || outOf(x) !== "./scss") continue;
+    if (instances.some((y) => y !== x && notYetOf(y.use, y.fields) === undefined && (outOf(y).startsWith("./scss/") || (y.use === "scss" && outOf(y) === "")))) continue;
+    delete x.fields["out"];
+    if (x.outAbs !== undefined) moduleFolders.push(x.outAbs);
+    landing.set(x, topOut === undefined ? defaultOut : resolve(i.outDir, topOut));
+  }
+
   /** The folder an instance prints into, from the project's folder (the 0.1 config's), which the report's load path names. */
   const folderOf = (x: Instance): string => posix(relative(i.inputDir, landing.get(x) ?? (topOut === undefined ? defaultOut : resolve(i.outDir, topOut)))) || ".";
   const nsNow = sassNames(prefix0(prefixes));
@@ -610,8 +636,9 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   // the 0.2 adapters the written config names that are not installed (a live instance only; a commented one is not built yet)
   // (`OLD_ADAPTER_PACKAGES` holds the short names 0.1 had a package for; each is `@refractkit/<name>` in 0.2, core's `adapterPackages`)
   // looked for from the folder the config is written to (that is where the project builds), under the 0.2 name only (an installed 0.1 adapter is not the 0.2 one)
-  const missing = [...new Set(instances.filter((y) => y.comment === undefined && Object.prototype.hasOwnProperty.call(OLD_ADAPTER_PACKAGES, y.use)).map((y) => y.use))].filter((use) => !installedFrom(i.outDir, [`@refractkit/${use}`])).map((use) => `@refractkit/${use}`);
+  const missing = [...new Set(instances.filter((y) => y.comment === undefined && Object.prototype.hasOwnProperty.call(OLD_ADAPTER_PACKAGES, y.use)).map((y) => y.use))].filter((use) => installedAt(i.outDir, `@refractkit/${use}`) === undefined).map((use) => `@refractkit/${use}`);
   if (missing.length > 0) next.push(`install the adapters the written config names: ${missing.map((m) => `npm install -D ${m}`).join("; ")}`);
+  for (const dir of moduleFolders.filter((d) => [...landing.values()].some((l) => resolve(l, "scss") === d))) next.push(`the Sass module lands in ${landed(posix(relative(i.outDir, dir)))}, the folder 0.1 wrote to: delete 0.1's files there (Sass refuses to load \`theme\` where theme.scss stands beside _theme.scss)`);
   // a live scss instance: the compiler (the adapter's optional peer), and how a stylesheet loads the output
   const scss = instances.filter((y) => y.use === "scss" && y.comment === undefined);
   if (scss.length > 0) {

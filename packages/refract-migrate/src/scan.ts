@@ -4,8 +4,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { NO_CLASS, componentHelper, scanText } from "./call-sites.js";
 import type { ScanNames } from "./call-sites.js";
-import { apiUse, sassArg, sassMaths, sassNames } from "./sass.js";
-import type { SassNames } from "./sass.js";
+import { apiUse, readSass, sassArg, sassBlocks, sassNames, sassUse } from "./sass.js";
+import type { SassNames, SassText, SassUse } from "./sass.js";
 import { mixinMoves } from "./passes/mixin-classes.js";
 import { keepName } from "./passes/utilities.js";
 import { byText } from "./path.js";
@@ -154,10 +154,11 @@ const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const kebab = (s: string): string => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 
 const SASS_FILE = /\.(?:s[ac]ss|vue|svelte|astro)$/;
-/** A `@media` of one width, the only query a mixin can replace whole; `screen and` in front of it goes. */
-const MEDIA = /^\s*(@media\s+(?:(?:only\s+)?screen\s+and\s+)?\(\s*(min|max)-width\s*:\s*(?:#\{\s*)?([^(){}]+?)(?:\s*\})?\s*\))\s*(?=\{|$)/;
+const WIDTH = String.raw`\s*:\s*(?:#\{\s*)?([^(){}]+?)(?:\s*\})?\s*\)`;
+/** A `@media` of one width, or of a lower and an upper one, and nothing else (no `screen and`, no list): the queries a mixin can replace whole. */
+const MEDIA = new RegExp(String.raw`^\s*(@media\s+\(\s*(min|max)-width${WIDTH}(?:\s*and\s*\(\s*max-width${WIDTH})?)\s*(?=\{|$)`);
 
-/** The mixin that prints what a hand-written `@media` of a theme breakpoint asks for, or undefined: `min-width` at the breakpoint is `media-up`, `max-width` just under it `media-down`. */
+/** The mixin that prints what a hand-written `@media` of theme breakpoints asks for, or undefined: `min-width` at a breakpoint is `media-up`, `max-width` just under it `media-down`, the two together `media-between`. Only px: an em query follows the reader's font size. */
 function mediaMixin(line: string, raw: Dict, was: string, sass: SassNames): { query: string; include: string } | undefined {
   const m = MEDIA.exec(line);
   if (m === null) return undefined;
@@ -165,13 +166,17 @@ function mediaMixin(line: string, raw: Dict, was: string, sass: SassNames): { qu
     const px = typeof v === "number" ? v : typeof v === "string" && /^\d+(\.\d+)?px$/.test(v) ? Number.parseFloat(v) : undefined;
     return px === undefined ? [] : [[name, px] as const];
   });
-  const written = m[3]!.trim();
-  const named = new RegExp(String.raw`^(?:[\w-]+\.)?\$${was === "" ? "" : `${esc(was)}-`}breakpoints-([\w-]+)$`).exec(written)?.[1]?.toLowerCase();
-  const length = /^(\d+(?:\.\d+)?)(px|em|rem)$/.exec(written);
-  const px = length === null ? undefined : Number(length[1]) * (length[2] === "px" ? 1 : 16);
-  const min = m[2] === "min";
-  const hit = widths.find(([name, at]) => (named !== undefined ? min && name.toLowerCase() === named : px !== undefined && (min ? px === at : Math.abs(at - px - 1) < 0.001 || Math.abs(at - px - 0.02) < 0.001)));
-  return hit === undefined ? undefined : { query: m[1]!, include: `@include ${sass.ns}.media-${min ? "up" : "down"}(${sassArg(hit[0])})` };
+  const find = (written: string, min: boolean): readonly [string, number] | undefined => {
+    const named = new RegExp(String.raw`^(?:[\w-]+\.)?\$${was === "" ? "" : `${esc(was)}-`}breakpoints-([\w-]+)$`).exec(written.trim())?.[1]?.toLowerCase();
+    const length = /^(\d+(?:\.\d+)?)px$/.exec(written.trim());
+    const px = length === null ? undefined : Number(length[1]);
+    return widths.find(([name, at]) => (named !== undefined ? min && name.toLowerCase() === named : px !== undefined && (min ? px === at : Math.abs(at - px - 1) < 0.001 || Math.abs(at - px - 0.02) < 0.001)));
+  };
+  const first = find(m[3]!, m[2] === "min");
+  if (first === undefined) return undefined;
+  if (m[4] === undefined) return { query: m[1]!, include: `@include ${sass.ns}.media-${m[2] === "min" ? "up" : "down"}(${sassArg(first[0])})` };
+  const second = m[2] === "min" ? find(m[4], false) : undefined;
+  return second === undefined || second[1] <= first[1] ? undefined : { query: m[1]!, include: `@include ${sass.ns}.media-between(${sassArg(first[0])}, ${sassArg(second[0])})` };
 }
 
 /** The mixin that writes on an app's own selector what a 0.1 class printed, for a Sass `@extend` of it. */
@@ -194,6 +199,14 @@ function classMixin(cls: string, lead: string, i: ScanInput, moves: ReadonlyMap<
   const segs = rest.split("-");
   if (segs[0] !== "components") return undefined;
   const key = Object.keys(man?.components ?? {}).find((k) => k.toLowerCase() === segs[1]);
+  const value = segs.slice(2).join("-");
+  // a 0.1 recipe that is a value of an axis of the written component (the alternatives of a component with no root): the component's mixin with the axis as its argument
+  const axes = key === undefined ? {} : (((i.raw["components"] as Record<string, Dict> | undefined)?.[key]?.["axes"] ?? {}) as Record<string, Dict>);
+  for (const [axis, values] of Object.entries(axes)) {
+    const name = Object.keys(values ?? {}).find((v) => !v.startsWith("$") && (v.toLowerCase() === value || kebab(v) === value));
+    const root = man!.components[key!]!["root"];
+    if (name !== undefined && root !== undefined && !Object.keys(man!.components[key!]!).some((p) => p.toLowerCase() === value || kebab(p) === value)) return `@include ${sass.ns}.${own(root)}($${kebab(axis)}: ${JSON.stringify(name)})`;
+  }
   const part = key === undefined ? undefined : Object.entries(man!.components[key]!).find(([p]) => p.toLowerCase() === segs.slice(2).join("-") || kebab(p) === segs.slice(2).join("-"));
   return part === undefined ? undefined : `@include ${sass.ns}.${own(part[1])}`;
 }
@@ -212,7 +225,7 @@ export function scan(i: ScanInput): ScanResult {
   const items: ReportItem[] = [];
   const lead = i.was === "" ? "" : `${i.was}-`;
   const classRe = new RegExp(String.raw`(?<![\w$-])${esc(lead)}(${CLASS_SUBS})-([A-Za-z0-9_-]*)`, "g");
-  const varRe = new RegExp(String.raw`(?<![\w-])(--|\$)${esc(lead)}((?:${VAR_SUBS})-[A-Za-z0-9_-]*)`, "g");
+  const varRe = new RegExp(String.raw`(?:(?<![\w-])(?=--)|(?<![\w$])(?=\$))(--|\$)${esc(lead)}((?:${VAR_SUBS})-[A-Za-z0-9_-]*)`, "g");
   const anyRe = /(?<![\w$])[\w${}.-]*?(-(?:utilities|components)-)[\w-]*/g;
   // the classes that mark a group or a peer for the `group-` and `peer-` utility classes: no class in 0.2
   const marks = ["group", "peer"].filter((m) => Object.keys(i.utilityNames.states).some((s) => s.startsWith(`${m}-`)));
@@ -223,8 +236,14 @@ export function scan(i: ScanInput): ScanResult {
   const vplaces = new Map<string, string[]>();
   const built = new Map<string, string[]>();
   const sass = i.names.sass ?? sassNames(i.prefix);
-  /** The places where Sass calculates with a 0.1 variable, and the classes it extends. */
-  const maths = new Map<string, string[]>();
+  /** The places of a 0.1 variable that take its literal value, those that set it, the places in the indented syntax, and the classes Sass extends. */
+  const literal = new Map<string, string[]>();
+  const assigned = new Map<string, string[]>();
+  /** Where a `-` stands against the `$`: `-dt.value()` would read as a namespace `-dt`. */
+  const negated = new Map<string, string[]>();
+  const sassOnly = new Set<string>();
+  /** The Sass files that read 0.1 variables: the places, and whether an import of the file already gives them `scss/api`. */
+  const readers = new Map<string, { keys: Set<string>; line: number; api: boolean }>();
   const extended = new Map<string, string[]>();
   let hits = 0;
   for (const file of list) {
@@ -236,25 +255,49 @@ export function scan(i: ScanInput): ScanResult {
     }
     if (text.includes("\0")) continue;
     const name = shown(i.cwd, file);
-    for (const h of scanText(text, i.names, file.split(sep).join("/"))) {
+    const isSass = SASS_FILE.test(file);
+    // the Sass of the file, comments and strings blanked out; the rest of a Vue file is read as it is
+    const blocks = isSass ? sassBlocks(file, text).map((b) => ({ ...b, read: readSass(b.text, b.indented) })) : [];
+    const over = (pick: (s: SassText) => string): string[] => {
+      let out = text;
+      for (const b of blocks) out = out.slice(0, b.from) + pick(b.read) + out.slice(b.from + b.text.length);
+      return out.split("\n");
+    };
+    const code = over((s) => s.code);
+    const bare = over((s) => s.bare);
+    const starts = [0];
+    for (let k = text.indexOf("\n"); k !== -1; k = text.indexOf("\n", k + 1)) starts.push(k + 1);
+    const blockAt = (at: number) => blocks.find((b) => at >= b.from && at < b.from + b.text.length);
+    const indentedAt = (line: number): boolean => blockAt(starts[line - 1]! + (/^\s*/.exec(text.slice(starts[line - 1]!).split("\n")[0]!)![0].length))?.indented === true;
+    let api = false;
+    for (let h of scanText(text, i.names, file.split(sep).join("/"))) {
+      // an import or an extend a comment holds is no call site
+      if (isSass && h.row.id === "import-scss" && !/@(?:use|import|forward)|url\(|["']/.test(code[h.line - 1] ?? "")) continue;
       hits++;
       const specific = h.now !== h.row.now;
+      if (h.row.id === "import-scss") {
+        // an import line that only says to add scss/api where variables are read is not one that loads it
+        api ||= /^`@use "[^"]*\/scss\/api" as /.test(h.now);
+        if (indentedAt(h.line)) h = { ...h, now: h.now.replace(/;`/g, "`") };
+      }
       items.push({ kind: "call-site", path: `calls.${h.row.id}`, source: { file: name, line: h.line }, what: `${h.was}. In 0.2: ${h.now}`, fix: h.fix, entries: [], snippet: h.snippet, group: { was: h.row.was, now: h.row.now }, ...(specific && { detail: h.now }) });
     }
     if (SASS_FILE.test(file) && i.names.adapters?.has("scss") === true) {
-      text.split("\n").forEach((l, k) => {
-        const m = mediaMixin(l, i.raw, i.was, sass);
+      code.forEach((l, k) => {
+        const m = mediaMixin(l.replace(/\r$/, ""), i.raw, i.was, sass);
         if (m === undefined) return;
         hits++;
         const was = "a hand-written media query at a theme breakpoint (0.1's SCSS had no media helpers)";
         const now = "the media mixins of scss/api, which print the query the theme's own rules use";
-        items.push({ kind: "call-site", path: "calls.media-query", source: { file: name, line: k + 1 }, what: `${was}. In 0.2: \`${m.include}\` in place of \`${m.query}\``, fix: `write the include, in a file that has \`${apiUse(sass)}\``, entries: [], snippet: l.trim(), group: { was, now }, detail: `\`${m.include}\` in place of \`${m.query}\`` });
+        items.push({ kind: "call-site", path: "calls.media-query", source: { file: name, line: k + 1 }, what: `${was}. In 0.2: \`${m.include}\` in place of \`${m.query}\``, fix: `write the include, in a file that has \`${indentedAt(k + 1) ? apiUse(sass).replace(/;$/, "") : apiUse(sass)}\``, entries: [], snippet: text.split("\n")[k]!.trim(), group: { was, now }, detail: `\`${m.include}\` in place of \`${m.query}\`` });
       });
     }
     if (!i.customNaming) {
       const lines = text.split("\n");
-      const isSass = SASS_FILE.test(file);
-      lines.forEach((l, k) => {
+      lines.forEach((raw, k) => {
+        const l = isSass ? code[k]! : raw;
+        const place = `${name}:${k + 1}`;
+        if (isSass && indentedAt(k + 1)) sassOnly.add(place);
         const matched: [number, number][] = [];
         for (const m of l.matchAll(classRe)) {
           matched.push([m.index!, m.index! + m[0].length]);
@@ -280,16 +323,35 @@ export function scan(i: ScanInput): ScanResult {
           built.set(key, [...(built.get(key) ?? []), `${name}:${k + 1}`]);
         }
         for (const m of groupRe === undefined ? [] : l.matchAll(groupRe)) places.set(m[0], [...(places.get(m[0]) ?? []), `${name}:${k + 1}`]);
-        for (const m of l.matchAll(varRe)) {
-          const rest = l.slice(m.index! + m[0].length);
-          const runtime = m[2]!.endsWith("-") || rest.startsWith("${");
-          const key = `${m[1]!}${lead}${m[2]!}${runtime ? "*" : ""}`;
-          const map = runtime ? built : vplaces;
-          map.set(key, [...(map.get(key) ?? []), `${name}:${k + 1}`]);
-          if (isSass && !runtime && m[1] === "$" && sassMaths(l, key)) maths.set(key, [...(maths.get(key) ?? []), `${name}:${k + 1}`]);
-        }
+        // a Sass variable is not read from a comment or a string
+        for (const [sigil, from] of [["--", l], ["$", isSass ? bare[k]! : l]] as const)
+          for (const m of from.matchAll(varRe)) {
+            if (m[1] !== sigil) continue;
+            const rest = from.slice(m.index! + m[0].length);
+            const runtime = m[2]!.endsWith("-") || rest.startsWith("${") || (isSass && sigil === "$" && rest.startsWith("#{"));
+            const key = `${sigil}${lead}${m[2]!}${runtime ? "*" : ""}`;
+            let use: SassUse = "plain";
+            if (isSass && !runtime && sigil === "$") {
+              const at = starts[k]! + m.index!;
+              const b = blockAt(at);
+              use = b === undefined ? "value" : sassUse(b.read, at - b.from, at - b.from + m[0].length);
+              if (use === "text") continue;
+              if (use !== "set") {
+                const r = readers.get(name) ?? { keys: new Set<string>(), line: k + 1, api: false };
+                r.keys.add(key);
+                readers.set(name, r);
+              }
+            }
+            const map = runtime ? built : vplaces;
+            map.set(key, [...(map.get(key) ?? []), place]);
+            if (use === "value") literal.set(key, [...(literal.get(key) ?? []), place]);
+            if (sigil === "$" && isSass && /(?<![\w$)-])-$/.test(from.slice(0, m.index))) negated.set(key, [...(negated.get(key) ?? []), place]);
+            if (use === "set") assigned.set(key, [...(assigned.get(key) ?? []), place]);
+          }
       });
     }
+    const reads = readers.get(name);
+    if (reads !== undefined) reads.api = api;
   }
   const classes: Record<string, string | null> = {};
   const markers: Record<string, string> = {};
@@ -299,7 +361,9 @@ export function scan(i: ScanInput): ScanResult {
     const [file, line] = at[0]!.split(/:(?=\d+$)/);
     return { file: file!, line: Number(line) };
   };
-  const put = (cls: string, to: string | null, what: string, fix: string, at: string[], bucket: "classes" | "variables" = "classes"): void => {
+  const once = (at: readonly string[] = []): string[] => [...new Set(at)];
+  const put = (cls: string, to: string | null, what: string, fix: string, found: string[], bucket: "classes" | "variables" = "classes"): void => {
+    const at = once(found);
     (bucket === "classes" ? classes : variables)[cls] = to;
     items.push({ kind: "call-site", path: `${bucket}.${cls}`, source: at0(at), what: `${what} (${at.length} ${at.length === 1 ? "place" : "places"})`, fix, entries: at });
   };
@@ -366,33 +430,68 @@ export function scan(i: ScanInput): ScanResult {
     byOld.set(path.split(".").map((x) => x.toLowerCase()).join("-"), v);
     byOld.set(path.split(".").map(kebab).join("-"), v);
   }
-  for (const [cls, at] of [...extended].sort((a, b) => byText(a[0], b[0]))) {
+  /** A statement as the report writes it for these places: with no `;` in the indented syntax. */
+  const line = (statement: string, at: readonly string[]): string => {
+    const plain = statement.replace(/;$/, "");
+    const n = at.filter((p) => sassOnly.has(p)).length;
+    return n === 0 ? `\`${plain};\`` : n === at.length ? `\`${plain}\`` : `\`${plain};\` (\`${plain}\` in the indented syntax)`;
+  };
+  for (const [cls, found] of [...extended].sort((a, b) => byText(a[0], b[0]))) {
     const it = items.find((x) => x.path === `classes.${cls}`);
     if (it === undefined) continue;
+    const at = once(found);
     const include = classMixin(cls, lead, i, moves, sass);
-    it.what += include !== undefined ? `; Sass extends it (${at.join(", ")}): write \`${include};\` there in place of the @extend, in a file that has \`${apiUse(sass)}\` (the mixin writes the rules on your own selector)` : `; Sass extends it (${at.join(", ")}): 0.2 has no Sass mixin for it, only the class in the markup`;
+    if (include === undefined) {
+      it.what += `; Sass extends it (${at.join(", ")}): migrate has no Sass line for it`;
+      continue;
+    }
+    it.what = `Sass extends it (${at.join(", ")}): write ${line(include, at)} there in place of the @extend, in a file that has ${line(apiUse(sass), at)} (the mixin writes the whole of it on your own selector, inside the theme's layers, so your unlayered CSS wins over it; \`$unlayered: true\` keeps it out of them). In markup: ${it.what}`;
+    it.fix = `write the include where Sass extends it${it.entries.length > at.length ? `; elsewhere, ${it.fix}` : ""}`;
   }
   /** The alias line of each 0.1 Sass variable found, for a partial that keeps the old names. */
   const aliases: string[] = [];
+  /** The variables that have a 0.2 line. */
+  const named = new Set<string>();
   for (const key of [...vplaces.keys()].sort(byText)) {
-    const at = vplaces.get(key)!;
+    const at = once(vplaces.get(key));
     const sigil = key.startsWith("--") ? "--" : "$";
     const rest = key.slice(sigil.length + lead.length).toLowerCase();
     const now = byOld.get(rest);
+    const sets = once(assigned.get(key));
+    // with no 0.1 prefix a variable the app sets is the app's own as far as anyone can tell
+    if (lead === "" && sets.length > 0) continue;
     if (man === undefined) put(key, null, `the 0.1 variable ${key} is spelled another way in 0.2 (the trial build did not run, so the name is not known): 0.2 prints ${sigil === "--" ? `--<prefix>-<namespace>-<path> in kebab case (--${full("color")}-brand for colors.brand)` : `$<namespace>-<path> in kebab case, read through the module (${sass.ns}.$color-brand for colors.brand)`}`, sigil === "--" ? "read the name from manifest.json (tokens.<path>.variable) after refract build" : "fix the written theme's errors and run migrate again, or read the name from scss/_tokens.scss after refract build", at, "variables");
     else if (now !== undefined && sigil === "--") put(key, now, `the 0.1 variable ${key} is ${now} in 0.2`, "rename it where it stands (migrate-classes.json maps every variable found)", at, "variables");
     else if (now !== undefined && now.startsWith(i.prefix === "" ? "--" : `--${i.prefix}-`)) {
       // the module's variable has no prefix: `--acme-color-brand` is `$color-brand`
       const bare = now.slice(i.prefix === "" ? 2 : i.prefix.length + 3);
-      const calc = maths.get(key);
-      aliases.push(`${key}: ${calc === undefined ? `${sass.ns}.$${bare}` : `${sass.ns}.value("${bare}")`};`);
-      put(key, `${sass.ns}.$${bare}`, `the 0.1 variable ${key} is $${bare} in 0.2's module: write \`${sass.ns}.$${bare}\` in its place (and in place of a namespace before it), in a file that has \`${apiUse(sass)}\`${calc === undefined ? "" : `; it is var(…), so where Sass calculates with it (${calc.join(", ")}) write \`${sass.ns}.value("${bare}")\`, the literal value`}`, "rename it where it stands (migrate-classes.json maps every variable found)", at, "variables");
+      const value = `${sass.ns}.value("${bare}")`;
+      if (sets.length > 0) {
+        put(key, `${sass.ns}.$${bare}`, `the 0.1 variable ${key} is set by the app (${sets.join(", ")}), and 0.2's module can't be set or configured from Sass, so there is no line that keeps what this does: change the token in the theme, or keep a variable of your own`, "decide by hand", at, "variables");
+        continue;
+      }
+      const values = once(literal.get(key));
+      named.add(key);
+      aliases.push(`${key}: ${value};`);
+      const how = values.length === at.length ? `write \`${value}\` in its place (and in place of a namespace before it), the literal value: Sass reads it there, where var(…) can't stand` : `write \`${sass.ns}.$${bare}\` in its place (and in place of a namespace before it)${values.length === 0 ? "" : `; where it is not a plain CSS value (${values.join(", ")}) write \`${value}\` instead, the literal value`}`;
+      const minus = once(negated.get(key));
+      const against = minus.length === 0 ? "" : `; where a - stands against it (${minus.join(", ")}) write \`-1 * ${value}\` in place of \`-${key}\`, for Sass reads \`-${sass.ns}.\` as another namespace`;
+      put(key, `${sass.ns}.$${bare}`, `the 0.1 variable ${key} is $${bare} in 0.2's module: ${how}${against}, in a file that has ${line(apiUse(sass), at)}`, "rename it where it stands (migrate-classes.json maps every variable found)", at, "variables");
     }
     else if (/^(breakpoints|containers)-/.test(rest)) put(key, null, `the 0.1 variable ${key} has no 0.2 variable: a ${rest.startsWith("b") ? "breakpoint" : "container size"} is a condition name in 0.2, not a token`, `write the query by its name (at: "${rest.split("-").slice(1).join("-")}" in the theme${sigil === "$" && rest.startsWith("b") ? `, or \`@include ${sass.ns}.media-up(${sassArg(rest.split("-").slice(1).join("-"))})\` in SCSS` : ""})`, at, "variables");
+    else if (lead === "") put(key, null, `${key} has no 0.2 variable the written theme prints: 0.1 printed no prefix here, so migrate cannot tell whether it is 0.1's or your own`, "if it is 0.1's, use a variable the manifest lists, or write the token", at, "variables");
     else put(key, null, `the 0.1 variable ${key} has no 0.2 variable the written theme prints: 0.1 printed a tone or a derived value for every token, and 0.2 prints the tokens that are written`, "use a variable the manifest lists, or write the token", at, "variables");
   }
+  // a file that reads the variables through a file of the app's own has no import line of 0.1's to change
+  if (i.names.adapters?.has("scss") === true)
+    for (const [file, r] of [...readers].sort((a, b) => byText(a[0], b[0]))) {
+      if (r.api || ![...r.keys].some((k) => named.has(k))) continue;
+      const use = line(apiUse(sass), [`${file}:${r.line}`]);
+      const was = "a Sass file that reads 0.1 variables and has no import line that becomes scss/api";
+      items.push({ kind: "call-site", path: "calls.import-add", source: { file }, what: `${file} reads 0.1 variables and no import line of its own becomes scss/api: add ${use} above its other rules${/\.s[ac]ss$/.test(file) ? "" : " (in its Sass <style> block)"}`, fix: "add the line the place names; an @use stands before every other rule of its file", entries: [], snippet: file, group: { was, now: "0.2's variables are read through the module, so each such file loads it" }, detail: `add ${use}` });
+    }
   if (aliases.length > 0)
-    items.push({ kind: "call-site", path: "sass.old-names", source: {}, what: `to keep the old Sass names for a while, save these lines as _old-names.scss and load it where the old file was loaded (\`@use "old-names" as *;\`, or as your old namespace). \`@forward "${sass.base}/scss/api" as ${lead}*;\` does not do it: it makes 0.2's names with the prefix, not 0.1's`, fix: "write the new names where the old ones stand, then delete the partial", entries: [apiUse(sass), ...aliases] });
+    items.push({ kind: "call-site", path: "sass.old-names", source: {}, what: `to keep the old Sass names for a while, save these lines as _old-names.scss in the project root (the folder of the 0.1 config, which is on Sass's load paths), and where the old file was loaded write \`@use "old-names" as *;\` (or \`as\` your old namespace; \`@forward "old-names";\` where it was forwarded; no \`;\` in a .sass file). Each is the literal value, as 0.1's were.${lead === "" ? "" : ` \`@forward "${sass.base}/scss/api" as ${lead}*;\` does not do it: it makes 0.2's names with the prefix, not 0.1's`}`, fix: "write the new names where the old ones stand, then delete the partial", entries: [apiUse(sass), ...aliases] });
   for (const cls of [...built.keys()].sort(byText)) {
     const what = cls.startsWith("*") ? `a class is built at run time with ${cls.slice(1, -1)} in it` : `a ${cls.startsWith("-") || cls.startsWith("$") ? "variable" : "class"} is built at run time from ${cls.slice(0, -1)}`;
     put(cls, null, `${what}: migrate cannot tell which 0.1 names it makes, and it is not listed as one`, "find the names it makes (the markup's own list, or the values the variable takes) and write their 0.2 names; a utility class built at run time also goes in utilities.keep; migrate-classes.json maps the literal start to null", built.get(cls)!, cls.startsWith("--") || cls.startsWith("$") ? "variables" : "classes");

@@ -9,6 +9,16 @@ export const raw = {
         root: { css: { display: "inline-flex" } },
         loud: { css: { opacity: 0.9 } },
       },
+      // no root: the two are one axis of the component
+      pill: {
+        solid: { css: { display: "inline-flex", backgroundColor: "#000000" } },
+        soft: { css: { display: "inline-flex", backgroundColor: "#ffffff" } },
+      },
+      chip: {
+        root: { css: { display: "inline-block", padding: "4px" } },
+        "root-size-sm": { css: { padding: "2px" } },
+        "root-size-lg": { css: { padding: "8px" } },
+      },
     },
   },
 };

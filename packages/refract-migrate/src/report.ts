@@ -47,6 +47,8 @@ export interface ReportInput {
   headline?: string;
   /** The theme's 0.1 colour utility classes read the dropped tones (they are listed under utilities.colors). */
   tonesReadByUtilities?: boolean;
+  /** The command that scans a Sass project's stylesheets: said when nothing was scanned. */
+  sassScan?: string;
   /** What the call-site scan read (`--scan`, or the targets' `content`); `undefined` says nothing, and `false` is a run that scanned nothing: the report says to pass `--scan`. */
   scan?: { files: number; hits: number; empty?: readonly string[] } | false;
   /** The closing table of the 0.1 abilities the input used. */
@@ -114,7 +116,7 @@ export function renderReportParts(r: ReportInput): { text: string; summary: stri
   if (r.headline !== undefined) out.push(r.headline, "");
   const summaryLine = summary.join(" · ");
   out.push(summaryLine, "");
-  if (r.scan === false) out.push("call sites not scanned: pass --scan", "");
+  if (r.scan === false) out.push(r.sassScan === undefined ? "call sites not scanned: pass --scan" : `call sites not scanned: run \`${r.sassScan}\` for the line of each Sass variable, import, @extend and media query (--force replaces the files this run wrote)`, "");
   else if (r.scan !== undefined) {
     const others = calls.length - r.scan.hits;
     out.push(`call sites scanned: ${r.scan.files} ${r.scan.files === 1 ? "file" : "files"}, ${r.scan.hits} ${r.scan.hits === 1 ? "match" : "matches"}${(r.scan.empty ?? []).length > 0 ? `; no file matched ${(r.scan.empty ?? []).map((g) => JSON.stringify(g)).join(", ")}` : ""}`);
@@ -152,7 +154,16 @@ export function renderReportParts(r: ReportInput): { text: string; summary: stri
       out.push("");
     }
     const rest = calls.filter((i) => !(i.snippet !== undefined && i.group !== undefined));
-    if (rest.length > 0) out.push(...rest.flatMap(itemLines), "");
+    // the items of no file of their own, under a heading each, so none reads as part of the group above it
+    const heading = (i: ReportItem): string => (/^(?:classes|markers)(?:\.|$)/.test(i.path) ? "0.1 classes" : /^variables(?:\.|$)/.test(i.path) ? "0.1 variables" : i.path === "sass.old-names" ? "Keeping the old Sass names" : "Other call sites");
+    for (const title of ["0.1 classes", "0.1 variables", "Keeping the old Sass names", "Other call sites"]) {
+      const of = rest.filter((i) => heading(i) === title);
+      if (of.length === 0) continue;
+      out.push(`### ${title}`, "");
+      const ns = title === "0.1 variables" ? of.map((i) => /`([\w-]+)\.value\("/.exec(i.what)?.[1]).find((x) => x !== undefined) : undefined;
+      if (ns !== undefined) out.push(`\`value()\` does not follow modes; use \`${ns}.$x\` where the value should. A value() in rem (a font size) does not add to px in Sass: it stops with "incompatible units", and calc() takes it.`, "");
+      out.push(...of.flatMap(itemLines), "");
+    }
   }
   list("Not built yet", unbuilt);
   const dropped = [...(r.dropped ?? [])].sort((a, b) => byText(a.token, b.token));
