@@ -2,10 +2,11 @@
 // plugin imported by its file. Next runs as a child process on a free port the test picks (never a fixed one); it is its own process group, killed and awaited in `finally`, so none is left behind.
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
 import { afterAll, describe, expect, it } from "vitest";
 
 const PKG = fileURLToPath(new URL("..", import.meta.url));
@@ -24,13 +25,13 @@ const THEME = (spacing: number): string => JSON.stringify({ format: 2, colors: {
 const HAS = (spacing: number): string => `--scratch-spacing: ${spacing}px`;
 const INVALID = `{ "format": 2, "colors": { "brand": `;
 
-const app = (theme: string): string => {
+const app = (theme: string, at?: string): string => {
   mkdirSync(join(ROOT, "node_modules", "@refractkit"), { recursive: true });
   // the app imports the plugin by its name, as an installed package would (a `file:` import would be a webpack-cache warning)
   if (!existsSync(join(ROOT, "node_modules", "@refractkit", "next"))) symlinkSync(PKG, join(ROOT, "node_modules", "@refractkit", "next"), "dir");
-  const dir = realpathSync(mkdtempSync(join(ROOT, "app-")));
-  made.push(dir);
-  mkdirSync(join(dir, "app"));
+  const dir = at ?? realpathSync(mkdtempSync(join(ROOT, "app-")));
+  if (at === undefined) made.push(dir);
+  mkdirSync(join(dir, "app"), { recursive: true });
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "scratch-app", private: true, type: "module" }));
   writeFileSync(join(dir, "theme.json"), theme);
   writeFileSync(join(dir, "app", "layout.js"), `import "../refract/theme.css";\nexport default function Layout({ children }) {\n  return (\n    <html lang="en">\n      <body>{children}</body>\n    </html>\n  );\n}\n`);
@@ -43,38 +44,123 @@ const count = (text: string, what: string): number => text.split(what).length - 
 const WATCHING = "[refract] watching the theme";
 const INVALID_LINE = "[refract] the theme is invalid; the last output is kept";
 
+/** A real copy (no link) of an installed package and of what it depends on, into `modules`. */
+const copy = (from: string, name: string, modules: string): void => {
+  const to = join(modules, name);
+  // a dependency pnpm did not install (an optional one) is not there to copy
+  if (existsSync(to) || !existsSync(from)) return;
+  const real = realpathSync(from);
+  cpSync(real, to, { recursive: true });
+  // pnpm keeps a package's dependencies beside it
+  const beside = name.startsWith("@") ? dirname(dirname(real)) : dirname(real);
+  const { dependencies = {} } = JSON.parse(readFileSync(join(real, "package.json"), "utf8")) as { dependencies?: Record<string, string> };
+  for (const dep of Object.keys(dependencies)) copy(join(beside, dep), dep, modules);
+};
+
+const STYLED_THEME = JSON.stringify({ format: 2, colors: { text: "#1f2937" }, components: { button: { element: "button", css: { color: { ref: "colors.text" }, textTransform: "uppercase" } } } });
+
 /**
- * The app with a styled-components client component. There is no styled-components adapter in 0.2 yet and core does not fill the manifest's `peers` yet (M2.1.T1.S2, M2.3), so the app's own
- * `@refractkit/core/node` stands in: the real build, then the two peers that adapter declares written into the manifest before the plugin reads it.
+ * The app and, beside it, `theme/`: the real `@refractkit/styled-components` output (`theme/refract`) and a second real copy of styled-components and of React in the theme's own `node_modules`. The app renders
+ * `Button` from a server component and an app `styled(Button)` from a client one, with Next's usual style registry. The app's own copies are this package's.
  */
 const styledApp = (): string => {
-  const dir = app(THEME(4));
-  const real = join(PKG, "node_modules", "@refractkit", "core");
-  const version = (JSON.parse(readFileSync(join(real, "package.json"), "utf8")) as { version: string }).version;
-  const core = join(dir, "node_modules", "@refractkit", "core");
-  mkdirSync(core, { recursive: true });
-  writeFileSync(join(core, "package.json"), JSON.stringify({ name: "@refractkit/core", version, exports: { "./node": "./node.cjs", "./package.json": "./package.json" } }));
+  mkdirSync(ROOT, { recursive: true });
+  const ws = realpathSync(mkdtempSync(join(ROOT, "ws-")));
+  made.push(ws);
+  const dir = app(STYLED_THEME, join(ws, "app"));
+  const theme = join(ws, "theme");
+  mkdirSync(join(theme, "node_modules"), { recursive: true });
+  writeFileSync(join(theme, "package.json"), JSON.stringify({ name: "scratch-theme", private: true, type: "module" }));
+  for (const name of ["react", "styled-components"]) copy(join(PKG, "node_modules", name), name, join(theme, "node_modules"));
+  writeFileSync(join(dir, "refract.config.json"), JSON.stringify({ themes: ["./theme.json"], adapters: [{ use: "styled-components" }], out: "../theme/refract" }));
   writeFileSync(
-    join(core, "node.cjs"),
-    `const { readFileSync, writeFileSync } = require("node:fs");
-const { join } = require("node:path");
-const real = require("node:module").createRequire(${JSON.stringify(join(PKG, "package.json"))})("@refractkit/core/node");
-const withPeers = (r) => {
-  for (const folder of r.folders ?? []) {
-    const file = join(folder, "manifest.json");
-    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), peers: { react: ">=18", "styled-components": "^6" } }));
-  }
-  return r;
-};
-exports.build = async (o) => withPeers(await real.build(o));
-exports.watch = (o) => real.watch({ ...o, onResult: (r) => o.onResult(withPeers(r)) });
+    join(dir, "app", "registry.js"),
+    `"use client";
+import { useState } from "react";
+import { useServerInsertedHTML } from "next/navigation";
+import { ServerStyleSheet, StyleSheetManager } from "styled-components";
+export default function Registry({ children }) {
+  const [sheet] = useState(() => new ServerStyleSheet());
+  useServerInsertedHTML(() => {
+    const styles = sheet.getStyleElement();
+    sheet.instance.clearTag();
+    return <>{styles}</>;
+  });
+  if (typeof window !== "undefined") return <>{children}</>;
+  return <StyleSheetManager sheet={sheet.instance}>{children}</StyleSheetManager>;
+}
 `,
   );
-  writeFileSync(join(dir, "app", "styled.js"), `"use client";\nimport styled from "styled-components";\nconst Text = styled.p\`color: var(--scratch-colors-brand);\`;\nexport default function Styled() {\n  return <Text>styled-e2e-text</Text>;\n}\n`);
-  writeFileSync(join(dir, "app", "page.js"), `import Styled from "./styled.js";\nexport default function Page() {\n  return <Styled />;\n}\n`);
-  // the resolved Turbopack keys, written for the test to read
-  writeFileSync(join(dir, "next.config.mjs"), `import { writeFileSync } from "node:fs";\nimport { withRefract } from "@refractkit/next";\nconst wrapped = withRefract({ reactStrictMode: true });\nexport default async (phase, context) => {\n  const config = await wrapped(phase, context);\n  writeFileSync("aliases.json", JSON.stringify(config.turbopack?.resolveAlias ?? null));\n  return config;\n};\n`);
+  writeFileSync(join(dir, "app", "layout.js"), `import Registry from "./registry.js";\nexport default function Layout({ children }) {\n  return (\n    <html lang="en">\n      <head>\n        <link rel="icon" href="data:," />\n      </head>\n      <body>\n        <Registry>{children}</Registry>\n      </body>\n    </html>\n  );\n}\n`);
+  writeFileSync(join(dir, "app", "styled.js"), `"use client";\nimport styled from "styled-components";\nimport { Button } from "../../theme/refract/styled/index.js";\nconst Wide = styled(Button)\`letter-spacing: 3px;\`;\nexport default function Styled() {\n  return <Wide>styled-e2e-wide</Wide>;\n}\n`);
+  writeFileSync(join(dir, "app", "page.js"), `import { Button } from "../../theme/refract/styled/index.js";\nimport Styled from "./styled.js";\nexport default function Page() {\n  return (\n    <>\n      <Button>styled-e2e-plain</Button>\n      <Styled />\n    </>\n  );\n}\n`);
+  // source maps name every module of a bundle; the resolved Turbopack keys are written for the test to read
+  const options = `{ reactStrictMode: true, compiler: { styledComponents: true }, productionBrowserSourceMaps: true, experimental: { serverSourceMaps: true } }`;
+  writeFileSync(join(dir, "next.config.mjs"), `import { writeFileSync } from "node:fs";\nimport { withRefract } from "@refractkit/next";\nconst wrapped = withRefract(${options});\nexport default async (phase, context) => {\n  const config = await wrapped(phase, context);\n  writeFileSync("aliases.json", JSON.stringify(config.turbopack?.resolveAlias ?? null));\n  return config;\n};\n`);
+  writeFileSync(join(dir, "next.config.bare.mjs"), `export default ${options};\n`);
   return dir;
+};
+/** The same app without the plugin: the output is the one the plugin's build left, and nothing of `.next` is reused. */
+const withoutPlugin = (dir: string): void => {
+  writeFileSync(join(dir, "next.config.mjs"), readFileSync(join(dir, "next.config.bare.mjs"), "utf8"));
+  rmSync(join(dir, ".next"), { recursive: true, force: true });
+};
+
+/** Which copies of a package are in what Next wrote (the bundles and their source maps): the app's, the theme's. */
+const copiesIn = (dir: string, name: string): string[] => {
+  const found = new Set<string>();
+  const walk = (folder: string): void => {
+    for (const e of readdirSync(folder, { withFileTypes: true })) {
+      const path = join(folder, e.name);
+      if (e.isDirectory()) {
+        if (e.name !== "cache") walk(path);
+      } else if (/\.(js|map)$/.test(e.name)) {
+        // the folder before each hit says whose copy it is; no pattern over the path before it, which would be quadratic on a bundle's long lines
+        const parts = readFileSync(path, "utf8").split(`node_modules/${name}/`);
+        for (const before of parts.slice(0, -1)) found.add(before.endsWith("theme/") ? "theme" : "app");
+      }
+    }
+  };
+  walk(join(dir, ".next"));
+  return [...found].sort();
+};
+
+/** What the browser says about the page, and the buttons as computed. */
+const visit = async (port: number) => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const said: string[] = [];
+    page.on("console", (m) => void said.push(`${m.type()} ${m.text()}`));
+    page.on("pageerror", (e) => void said.push(`pageerror ${e.message}`));
+    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "load" });
+    // hydrated: React has put its keys on the element
+    await page.waitForFunction(() => Object.keys(document.querySelector("button") ?? {}).some((k) => k.startsWith("__react")));
+    await page.waitForTimeout(500);
+    const buttons = await page.evaluate(() => [...document.querySelectorAll("button")].map((b) => [getComputedStyle(b).textTransform, getComputedStyle(b).letterSpacing]));
+    return { said: said.join("\n"), buttons };
+  } finally {
+    await browser.close();
+  }
+};
+const BROWSER = existsSync(chromium.executablePath());
+const PROBLEM = /hydrat|hook call|several instances|did not match|pageerror|^error /im;
+
+/** Runs `next dev` or `next start` for one request (and one visit of the browser, where there is one). */
+const serveOnce = async (dir: string, args: string[]) => {
+  const port = await freePort();
+  const r = next(dir, [...args, "-p", String(port), "-H", "127.0.0.1"]);
+  try {
+    await waitFor("ready", () => /Ready in/.test(r.output()) || r.child.exitCode !== null);
+    // Next prints "Ready" before it has loaded the config: the first build comes with the load
+    await waitFor("first build", () => existsSync(join(dir, "..", "theme", "refract", "manifest.json")) || r.child.exitCode !== null);
+    const res = await fetch(`http://127.0.0.1:${port}/`);
+    const html = await res.text();
+    const seen = BROWSER ? await visit(port) : undefined;
+    return { status: res.status, html, seen, log: r.output() };
+  } finally {
+    await stop(r);
+  }
 };
 
 /** A port nothing listens on now, picked by the OS (never a fixed one: 4173 is somebody's own server). */
@@ -290,36 +376,64 @@ describe("@refractkit/next e2e: next build", () => {
   });
 });
 
-describe("@refractkit/next e2e: peers react and styled-components (react is never aliased)", () => {
+// The theme's output outside the app, with a styled-components and a React of its own beside it: the plugin gives the app one of each. `react` and `react-dom` are never aliased, Next resolves them itself.
+describe("@refractkit/next e2e: one styled-components and one React for output outside the app", () => {
+  /** One render: the server's HTML holds both buttons and the theme's CSS (the app's registry collects it, so the theme's components use the app's styled-components), and nothing complains. */
+  const clean = (got: Awaited<ReturnType<typeof serveOnce>>): void => {
+    expect(got.status, got.log).toBe(200);
+    expect(got.html).toContain("styled-e2e-plain");
+    expect(got.html).toContain("styled-e2e-wide");
+    expect(got.html).toMatch(/<style data-styled[\s\S]*@layer/);
+    expect(got.log).not.toMatch(/Module not found|⨯|hydrat|hook call|several instances/i);
+    if (got.seen === undefined) return;
+    expect(got.seen.said).not.toMatch(PROBLEM);
+    // the theme's rules on both, the app's on the wrapped one
+    expect(got.seen.buttons).toEqual([["uppercase", "normal"], ["uppercase", "3px"]]);
+  };
+  // shown as skipped, so a run without a browser says what it left out
+  if (!BROWSER) it.skip("the page in a browser (hydration, computed styles): Chromium is not downloaded", () => {});
+  const aliases = (dir: string): string[] => Object.keys(JSON.parse(readFileSync(join(dir, "aliases.json"), "utf8")) as object);
+  const one = (dir: string): void => {
+    expect(aliases(dir)).toEqual(["styled-components"]);
+    expect(copiesIn(dir, "styled-components")).toEqual(["app"]);
+    expect(copiesIn(dir, "react")).not.toContain("theme");
+  };
+  const two = (dir: string): void => {
+    expect(copiesIn(dir, "styled-components")).toEqual(["app", "theme"]);
+    // Next gives one React with no help
+    expect(copiesIn(dir, "react")).not.toContain("theme");
+  };
+
   for (const bundler of ["webpack", "turbopack"] as const) {
-    it(`next dev (${bundler}) renders the page`, async () => {
+    it(`next dev (${bundler}): one copy, two without the plugin`, async () => {
       const dir = styledApp();
-      const port = await freePort();
-      const r = next(dir, ["dev", `--${bundler}`, "-p", String(port), "-H", "127.0.0.1"]);
-      try {
-        await waitFor("ready", () => /Ready in/.test(r.output()) || r.child.exitCode !== null);
-        await waitFor("first build", () => existsSync(join(dir, "refract", "theme.css")) || r.child.exitCode !== null);
-        const res = await fetch(`http://127.0.0.1:${port}/`);
-        expect(res.status, r.output()).toBe(200);
-        expect(await res.text()).toContain("styled-e2e-text");
-        expect(Object.keys(JSON.parse(readFileSync(join(dir, "aliases.json"), "utf8")) as object)).toEqual(["styled-components"]);
-        expect(r.output()).not.toMatch(/Module not found|⨯/);
-        expect(count(r.output(), WATCHING), r.output()).toBe(1);
-      } finally {
-        await stop(r);
-      }
+      const got = await serveOnce(dir, ["dev", `--${bundler}`]);
+      clean(got);
+      expect(count(got.log, WATCHING), got.log).toBe(1);
+      one(dir);
+
+      withoutPlugin(dir);
+      await serveOnce(dir, ["dev", `--${bundler}`]);
+      two(dir);
     });
 
-    it(`next build (${bundler}) passes`, async () => {
+    it(`next build (${bundler}) and next start: one copy, two without the plugin`, async () => {
       const dir = styledApp();
-      const r = next(dir, ["build", `--${bundler}`]);
-      try {
-        expect(await r.exited, r.output()).toBe(0);
-      } finally {
-        await stop(r);
-      }
-      expect(Object.keys(JSON.parse(readFileSync(join(dir, "aliases.json"), "utf8")) as object)).toEqual(["styled-components"]);
-      expect(existsSync(join(dir, ".next", "BUILD_ID"))).toBe(true);
+      const build = async (): Promise<void> => {
+        const r = next(dir, ["build", `--${bundler}`]);
+        try {
+          expect(await r.exited, r.output()).toBe(0);
+        } finally {
+          await stop(r);
+        }
+      };
+      await build();
+      one(dir);
+      clean(await serveOnce(dir, ["start"]));
+
+      withoutPlugin(dir);
+      await build();
+      two(dir);
     });
   }
 });

@@ -147,6 +147,9 @@ importers:
       '@refractkit/css':
         specifier: workspace:^
         version: link:../refract-css
+      '@refractkit/styled-components':
+        specifier: workspace:^
+        version: link:../refract-styled-components
       '@rollup/plugin-terser':
         specifier: ^0.4.4
         version: 0.4.4(rollup@3.30.0)
@@ -162,6 +165,9 @@ importers:
       next:
         specifier: ^16.0.0
         version: 16.5.3(@types/node@24.13.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.109.0)
+      playwright-core:
+        specifier: 1.59.1
+        version: 1.59.1
       react:
         specifier: ^19
         version: 19.3.1
@@ -654,6 +660,9 @@ importers:
       '@refractkit/css':
         specifier: workspace:^
         version: link:../refract-css
+      '@refractkit/styled-components':
+        specifier: workspace:^
+        version: link:../refract-styled-components
       '@rollup/plugin-terser':
         specifier: ^0.4.4
         version: 0.4.4(rollup@3.30.0)
@@ -663,12 +672,24 @@ importers:
       '@types/node':
         specifier: ^24
         version: 24.13.3
+      playwright-core:
+        specifier: 1.59.1
+        version: 1.59.1
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
       rimraf:
         specifier: ^5.0.5
         version: 5.0.10
       rollup:
         specifier: ^3.29.4
         version: 3.30.0
+      styled-components:
+        specifier: ^6.4.0
+        version: 6.4.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       typescript:
         specifier: ^5.4.2
         version: 5.9.3
