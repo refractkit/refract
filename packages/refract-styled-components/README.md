@@ -148,6 +148,8 @@ export const Card = styled.article`
 `;
 ```
 
-`mode.<mode>.<value>` applies where the value is in force: the nearest element that sets the mode wins (itself, an ancestor, or a part that fixes it), exact for three setting elements inside one another, and the bound media query counts where nothing sets the mode. Your selector keeps its specificity. `.global` is the form for the top level of a `createGlobalStyle` block, and `.selector` the selector that sets the value. `state.<state>` is the theme's own selector at a real pseudo-class's specificity (hover under `(hover: hover)`, off when disabled).
+`mode.<mode>.<value>` (an on/off mode has `true` and `false`: `mode.highContrast.true`) applies where the value is in force: the nearest element that sets the mode wins (itself, an ancestor, or a part that fixes it), exact for three setting elements inside one another, and the bound media query counts where nothing sets the mode. Your selector keeps its specificity. `.global` is the form for the top level of a `createGlobalStyle` block; the plain form there would style every element. `.selector` is the selector that sets the value, not one that asks for it. `state.<state>` is the theme's own selector at a real pseudo-class's specificity (hover under `(hover: hover)`, off when disabled), so of two states written one after the other the later wins.
+
+Write a pseudo-element inside the helper (``${mode.theme.dark`&::before { … }`}``), not around it. A bundle that uses one mode holds them all, about 0.6 KB compressed for light and dark and 1.2 KB for four modes; without `mode` and `state` it holds none.
 
 `alpha()` is relative colour (Chrome 131, Safari 18, Firefox 133) and `mix()` is `color-mix()` (Chrome 111, Safari 16.2, Firefox 113); both follow the modes, being written on the variables.

@@ -10,7 +10,7 @@ import type { Page } from "playwright-core";
 import { compileString } from "sass";
 import { describe, expect, it } from "vitest";
 import { fixtures } from "@refractkit/conformance";
-import { selectorItems } from "@refractkit/css-print";
+import { selectorItems, specificityOf } from "@refractkit/css-print";
 import { css } from "@refractkit/css";
 import { byLayer, sheetOf } from "@theme-registry/theme-fixtures/rules-of";
 import { errors, run } from "./built.js";
@@ -81,6 +81,9 @@ function linesPer(app: App, sources: readonly string[]): string[][] {
 const unwrapped = (line: string): string =>
   line.replace(/&:where\((.*)\)(?= \|)/, (_, inner: string) => (selectorItems(inner).length > 1 ? `&:is(${inner})` : `&${inner}`));
 
+/** The helper's line with its guards' `:where()` taken off: SCSS's text has none, as its whole selector weighs nothing. */
+const guardless = (line: string): string => line.replace(/:not\(:where\(((?:[^()]|\([^()]*\))*)\)\)/g, ":not($1)");
+
 describe("each helper prints what SCSS's mixin prints for the same arguments", () => {
   for (const f of THEMES)
     it(f.name, async () => {
@@ -96,7 +99,7 @@ describe("each helper prints what SCSS's mixin prints for the same arguments", (
         const got = linesPer(app, sources);
         got.forEach((lines, i) => {
           expect(lines.length, sources[i]).toBeGreaterThan(0);
-          expect(lines, sources[i]).toEqual(i < modes.length ? want[i] : want[i]!.map(unwrapped));
+          expect(i < modes.length ? lines : lines.map(guardless), sources[i]).toEqual(i < modes.length ? want[i] : want[i]!.map(unwrapped));
         });
         // `.selector`: the mode's block selector, and a state's one compound
         const probe = app.node(
@@ -116,6 +119,27 @@ describe("each helper prints what SCSS's mixin prints for the same arguments", (
         app.remove();
       }
     });
+});
+
+it("the states of one element weigh one pseudo-class, guards included, so the later of two wins", async () => {
+  const r = await run(SC, EVERY);
+  const app = appOf(r, SC);
+  try {
+    const out = app.node("weights.mjs", `import { state } from "${PACKAGE}/styled/helpers";\nprocess.stdout.write(JSON.stringify(["hover", "active", "focusVisible", "disabled", "busy", "engaged"].map((s) => state[s].selector)));\n`);
+    expect(out.stderr).toBe("");
+    const selectors = JSON.parse(out.stdout) as string[];
+    expect(selectors[0]).toContain(":not(:where(:disabled");
+    // `specificityOf` adds up the items of an `:is()`, where a browser takes the heaviest: each is weighed alone
+    const alone = (selector: string): string[] => {
+      if (!selector.startsWith(":is(")) return [selector];
+      let end = 4;
+      for (let open = 1; open > 0; end++) open += selector[end] === "(" ? 1 : selector[end] === ")" ? -1 : 0;
+      return selectorItems(selector.slice(4, end - 1)).flatMap(alone).map((item) => item + selector.slice(end));
+    };
+    for (const one of selectors.flatMap(alone)) expect(specificityOf(one), one).toEqual([0, 1, 0]);
+  } finally {
+    app.remove();
+  }
 });
 
 it("the global form is SCSS's top-level block", async () => {
@@ -420,7 +444,7 @@ it("an unknown mode, value or state says which there are, in development only", 
   const r = await run([{ use: "styled-components" }], EVERY);
   const app = appOf(r, SC);
   const say = (expression: string, env: string): string => {
-    const out = app.node("say.mjs", `process.env.NODE_ENV = "${env}";\nconst { mode, state } = await import("${PACKAGE}/styled/helpers");\ntry { process.stdout.write(JSON.stringify(${expression}) ?? ""); } catch (e) { process.stdout.write(e.message); }\n`);
+    const out = app.node("say.mjs", `process.env.NODE_ENV = "${env}";\nconst { mode, state, mix } = await import("${PACKAGE}/styled/helpers");\ntry { process.stdout.write(JSON.stringify(${expression}) ?? ""); } catch (e) { process.stdout.write(e.message); }\n`);
     expect(out.stderr).toBe("");
     return out.stdout;
   };
@@ -430,13 +454,17 @@ it("an unknown mode, value or state says which there are, in development only", 
       ["mode.theme.dim`a: b;`", 'mode.theme: unknown value "dim": "theme" has "light", "dark"'],
       ["mode.theme.constructor2.global`a: b;`", 'mode.theme: unknown value "constructor2": "theme" has "light", "dark"'],
       ["mode.theme.dim.selector", 'mode.theme: unknown value "dim": "theme" has "light", "dark"'],
+      ["mode.dark`a: b;`", 'mode: unknown mode "dark": this theme has "theme"'],
       ["state.nope`a: b;`", 'state: unknown state "nope": this theme has '],
     ];
+    // a proxy that answers `then` never lets an `await` end
+    for (const env of ["development", "production"]) expect(say("(await Promise.all([mode, mode.theme, state, mode.nope])).length", env)).toBe("4");
+    expect(say('mix("a", "30%")', "development")).toBe('mix(): the colour is 30%; write the colours first: mix(a, b, "30%")');
     for (const [expression, message] of rows) {
       expect(say(expression, "development"), expression).toContain(message);
       expect(say(expression, "production"), expression).toBe(expression.endsWith("selector") ? '""' : "[]");
     }
-    expect(say("mode.theme.dark({ a: 1 })", "development")).toBe('the helper for mode.theme.dark takes its block in backticks: ${media.up("md")`color: red;`}');
+    expect(say("mode.theme.dark({ a: 1 })", "development")).toBe('the helper for mode.theme.dark takes its block in backticks: ${mode.theme.dark`color: red;`}');
     expect(say("[Object.keys(mode), Object.keys(mode.highContrast), Object.keys(JSON.parse(JSON.stringify(mode)))]", "development")).toBe('[["theme","highContrast","tone","size","quiet"],["false","true"],["theme","highContrast","tone","size","quiet"]]');
   } finally {
     app.remove();

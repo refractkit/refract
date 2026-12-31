@@ -12,6 +12,22 @@ type ModeData = [nested: Wrap[], global: Wrap[], selector: string];
 
 const list = (selectors: readonly string[]): string => selectors.join(", ");
 const one = (selectors: readonly string[]): string => (selectors.length === 1 ? selectors[0]! : `:where(${list(selectors)})`);
+/** A state's guards (`:hover:not(:disabled, …)`) without weight, so each state counts as one pseudo-class and the later of two wins. A state that is only a `:not()` keeps it. */
+function weightless(item: string): string {
+  let out = "";
+  for (let i = 0, depth = 0; i < item.length; i++) {
+    if (depth === 0 && i > 0 && item.startsWith(":not(", i) && !item.startsWith(":not(:where(", i)) {
+      let end = i + 5;
+      for (let open = 1; open > 0; end++) open += item[end] === "(" ? 1 : item[end] === ")" ? -1 : 0;
+      out += `:not(:where(${item.slice(i + 5, end - 1)}))`;
+      i = end - 1;
+      continue;
+    }
+    depth += item[i] === "(" || item[i] === "[" ? 1 : item[i] === ")" || item[i] === "]" ? -1 : 0;
+    out += item[i];
+  }
+  return out;
+}
 /** Inside every query of the list negated. */
 const unless = (queries: readonly string[]): string[] => queries.map((q) => `@media not all and ${q}`);
 
@@ -43,17 +59,17 @@ const literal = (entries: readonly (readonly [string, string])[]): string => `{$
 const runtime = (ts: boolean, note: (text: string) => string): string => {
   const t = (type: string): string => (ts ? type : "");
   return `${t("type Wraps = readonly (readonly string[])[];\ntype ModeData = readonly [nested: Wraps, global: Wraps, selector: string];\n")}const blocks = (wraps${t(": Wraps")}, what${t(": string")}) => ${t("<Props extends object>")}(strings${t(": TemplateStringsArray")}, ...values${t(": Interpolation<Props>[]")})${t(": RuleSet<Fixed<Props>>")} =>
-  (block(strings, what), wraps.flatMap((w) => [\`\${w.join("{")}{\`, ...strings.flatMap((text, i) => [text, values[i]]), \`\\n;\${"}".repeat(w.length)}\`]));
+  (block(strings, what, what), wraps.flatMap((w) => [\`\${w.join("{")}{\`, ...strings.flatMap((text, i) => [text, values[i]]), \`\\n;\${"}".repeat(w.length)}\`]));
 const modeTag = ([nested, global, selector]${t(": ModeData")}, what${t(": string")}) => Object.assign(blocks(nested, what), { global: blocks(global, \`\${what}.global\`), selector });
 const off = /*#__PURE__*/ modeTag([[], [], ""], "mode");
 ${note("// what the theme has not answers as a tag, to say so where it is used\n")}const missing = (say${t(": () => void")}) =>
   Object.defineProperties(() => (say(), []), { global: { get: () => (say(), off.global) }, selector: { get: () => (say(), "") } });
 const named = ${t("<T extends object>")}(of${t(": T")}, other${t(": (key: string) => unknown")})${t(": T")} =>
-  new Proxy(of, { get: (all, key) => (typeof key !== "string" || key in all || key === "toJSON" ? Reflect.get(all, key) : other(key)) });
+  new Proxy(of, { get: (all, key) => (typeof key !== "string" || key in all || key === "toJSON" || key === "then" ? Reflect.get(all, key) : other(key)) });
 const modes = (data${t(": Readonly<Record<string, Readonly<Record<string, ModeData>>>>")}) =>
   named(
     Object.fromEntries(Object.entries(data).map(([m, values]) => [m, named(Object.fromEntries(Object.entries(values).map(([v, d]) => [v, modeTag(d, \`mode.\${m}.\${v}\`)])), (v) => missing(() => unknown(\`mode.\${m}\`, "value", v, values, \`"\${m}" has\`)))])),
-    (m) => new Proxy({}, { get: (_, key) => (typeof key === "string" ? missing(() => unknown("mode", "mode", m, data)) : undefined) }),
+    (m) => new Proxy(missing(() => unknown("mode", "mode", m, data)), { get: (of, key) => (typeof key === "string" && key !== "then" ? of : undefined) }),
   );
 const states = (data${t(": Readonly<Record<string, readonly [Wraps, string]>>")}) =>
   named(Object.fromEntries(Object.entries(data).map(([s, [wraps, selector]]) => [s, Object.assign(blocks(wraps, \`state.\${s}\`), { selector })])), (s) => missing(() => unknown("state", "state", s, data)));
@@ -67,6 +83,7 @@ const colourRuntime = (ts: boolean, note: (text: string) => string): string => {
 ${note("// development only: a bundler drops the block for production\n")}try {
   if (process.env.NODE_ENV !== "production") {
     amounts = (fn, colours, amount) => {
+      for (const c of colours) if (typeof c === "string" && /^[\\d.]+%$/.test(c)) throw new Error(\`\${fn}(): the colour is \${c}; write the colours first: mix(a, b, "30%")\`);
       for (const c of colours) if (typeof c !== "string") throw new Error(\`\${fn}(): the colour is \${c === null || c === undefined ? c : typeof c}; a wrong key of vars gives undefined, a group is an object (its own value is under \\\`base\\\`)\`);
 ${note("      // a percentage is Sass's number with a unit; any other text its quoted string\n")}      const percent = typeof amount === "string" && /^[+-]?(\\d*\\.)?\\d+%$/.test(amount);
       const later = typeof amount === "string" && amount.includes("(");
@@ -98,7 +115,8 @@ export function conditionsModule(model: ThemeModel, core: Core, ctx: PrintContex
     // the theme's selector without its `:where()`, so it has a pseudo-class's specificity: a list of alternatives keeps it as `:is()`
     const parts = halves.map(({ selector, media }) => {
       const inner = safeSelector(selector.slice(":where(".length, -1));
-      return { own: selectorItems(inner).length > 1 ? `:is(${inner})` : inner, media };
+      const items = selectorItems(inner).map(weightless);
+      return { own: items.length > 1 ? `:is(${list(items)})` : items[0]!, media };
     });
     const own = parts.map((p) => p.own);
     const wraps: Wrap[] = parts.map((p) => [...(p.media === null ? [] : [`@media ${p.media}`]), `&${p.own}`]);
@@ -126,7 +144,7 @@ export function conditionsModule(model: ThemeModel, core: Core, ctx: PrintContex
     typed("alpha", ALPHA_DOC, alphaType, alphaBody),
     typed("mix", MIX_DOC, mixType, mixBody),
   ].join("");
-  const interfaces = `export interface ModeTag extends BlockTag {\n  readonly global: BlockTag;\n  readonly selector: string;\n}\nexport interface StateTag extends BlockTag {\n  readonly selector: string;\n}\n`;
+  const interfaces = `export interface ModeTag extends BlockTag {\n${note("  /** The form for the top level of a `createGlobalStyle` block. */\n")}  readonly global: BlockTag;\n${note("  /** The selector that sets the value; it doesn't ask which value is in force. */\n")}  readonly selector: string;\n}\nexport interface StateTag extends BlockTag {\n${note("  /** The selector alone, without hover's media query. */\n")}  readonly selector: string;\n}\n`;
   const declare = (name: string, doc: string, type: string): string => `\n${note(doc)}export declare const ${name}: ${type};\n`;
   const dts = [declare("mode", MODE_DOC, modeType), declare("state", STATE_DOC, stateType), declare("alpha", ALPHA_DOC, alphaType), declare("mix", MIX_DOC, mixType)].join("");
   return { interfaces, module, dts };

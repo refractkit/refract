@@ -22,14 +22,14 @@ const none = /*#__PURE__*/ tag(null, "not all");
 ${note("// the widths from `lo` to `hi`, where an edge under 1 or at infinity is none; nothing for a name the theme has not (its width is no number) and for edges in the wrong order\n")}const win = (lo${t(": number")}, hi${t(": number")})${t(": QueryTag")} =>
   lo < hi ? tag((lo > 0 || hi < 1 / 0) && "@media", hi < 1 / 0 ? (lo > 0 ? span(lo, hi) : below(hi)) : above(lo)) : none;
 ${note("// development only: a bundler drops the block for production\n")}let unknown${t(": (fn: string, what: string, name: string, known: object, has?: string) => void")} = () => {};
-let block${t(": (strings: unknown, query: string) => void")} = () => {};
+let block${t(": (strings: unknown, helper: string, example?: string) => void")} = () => {};
 try {
   if (process.env.NODE_ENV !== "production") {
     unknown = (fn, what, name, known, has = "this theme has") => {
       if (!Object.keys(known).includes(name)) throw new Error(\`\${fn}: unknown \${what} "\${name}": \${has} \${Object.keys(known).map((k) => \`"\${k}"\`).join(", ") || "none here"}\`);
     };
-    block = (strings, query) => {
-      if (!Array.isArray(strings)) throw new Error(\`the helper for \${query} takes its block in backticks: \\\${media.up("md")\\\`color: red;\\\`}\`);
+    block = (strings, helper, example = 'media.up("md")') => {
+      if (!Array.isArray(strings)) throw new Error(\`the helper for \${helper} takes its block in backticks: \\\${\${example}\\\`color: red;\\\`}\`);
     };
   }
 } catch {}

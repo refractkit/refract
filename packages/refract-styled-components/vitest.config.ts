@@ -4,5 +4,6 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   // the shared printing package is tested from its sources, as in the css adapter
   resolve: { alias: [{ find: /^@refractkit\/css-print$/, replacement: fileURLToPath(new URL("../css-print/src/index.ts", import.meta.url)) }] },
-  test: { include: ["test/**/*.test.ts"], testTimeout: 20_000 },
+  // the type tests start a compiler each, slow when the whole repo's suites run beside them
+  test: { include: ["test/**/*.test.ts"], testTimeout: 60_000 },
 });

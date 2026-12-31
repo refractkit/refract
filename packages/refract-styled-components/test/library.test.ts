@@ -170,4 +170,4 @@ it("the clash type reads a union's members and the names beside an index signatu
       app.remove();
     }
   }
-}, 40_000);
+});
