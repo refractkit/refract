@@ -383,6 +383,20 @@ describe("docs:check", () => {
     assert.ok(failureAt(alone, "docs/start/a.md", 3, "scss"), alone.out);
   });
 
+  it("a tsx block on the styled modules is checked with React's and styled-components' own types: a wrong prop or value fails at its line", () => {
+    const theme = fence("ts theme", THEME);
+    const use = 'import { styled } from "styled-components";\nimport { Badge, GlobalStyle, vars } from "@refract-theme/styled";\n';
+    const good = check({ "start/a.md": "# A\n\n" + theme + fence("tsx", use + "const Card = styled.div`padding: ${vars.layout.spacing.sm};`;\nexport const App = () => (\n  <Card>\n    <GlobalStyle />\n    <Badge title=\"new\">New</Badge>\n  </Card>\n);") });
+    assert.equal(good.code, 0, good.out);
+    for (const [line, code] of [['<Badge kind="soft">New</Badge>', "TS2769"], ['<Badge titel="new">New</Badge>', "TS2769"], ['<div titel="new">New</div>', "TS2322"]]) {
+      const page = "# A\n\n" + theme + fence("tsx", use + "export const App = () => (\n  " + line + "\n);");
+      const at = page.split("\n").findIndex((l) => l.includes(line)) + 1;
+      const wrong = check({ "start/a.md": page });
+      assert.equal(wrong.code, 1, wrong.out);
+      assert.ok(failureAt(wrong, "docs/start/a.md", at, "type") && wrong.out.includes(code), `${line}: ${wrong.out}`);
+    }
+  });
+
   it("a stale or missing dist stops the run with exit 2 before any build", () => {
     const fake = mkdtempSync(join(tmpdir(), "docs-check-pkgs-"));
     made.push(fake);
@@ -419,7 +433,7 @@ describe("docs:check", () => {
   describe("config tables (step 267)", () => {
     const gen = (root, ...flags) => spawnSync(process.execPath, [join(REPO, "scripts", "config-docs.mjs"), "--root", root, ...flags], { encoding: "utf8" });
     const markers = (names) => names.map((n) => `<!-- config-docs: ${n} -->\n<!-- /config-docs -->\n`).join("\n");
-    const CONFIG = ["top", "entry", "budget", "shared", "adapters", "adapter:css", "adapter:scss", "adapter:json", "adapter:dtcg"];
+    const CONFIG = ["top", "entry", "budget", "shared", "adapters", "adapter:css", "adapter:scss", "adapter:styled-components", "adapter:json", "adapter:dtcg"];
     /** A temp docs folder holding reference/config.md with the given markers, empty. */
     const fixture = (names = CONFIG) => {
       const root = mkdtempSync(join(tmpdir(), "config-docs-test-"));
@@ -470,7 +484,8 @@ describe("docs:check", () => {
       assert.match(t["adapter:css"], /\| `values` .*`"baked"` and its object form.*the instance prints nothing \(`adapter\.not-yet`\)/);
       assert.match(t.top, /\| `root` .*Not built yet:\*\* `":host"` \(arrives in a later 0\.2 release\)/);
       assert.match(t["adapter:css"], /\| `shadow` .*Not built yet/);
-      assert.match(t.adapters, /\| `styled-components` \| no: a later 0\.2 release \|/);
+      assert.match(t.adapters, /\| `styled-components` \| built \| `@refractkit\/styled-components` \|/);
+      assert.match(t.adapters, /\| `react-native` \| no: a later 0\.2 release \|/);
       assert.match(t.adapters, /\| `scss` \| built \| `@refractkit\/scss` \|/);
       assert.match(t.adapters, /\| `css` \| built \| `@refractkit\/css` \|/);
       assert.ok(!/\|\s*\|\s*\|/.test(t.top), "no empty cell");
@@ -822,7 +837,7 @@ describe("values (step 282)", () => {
     assert.match(go(field), /"scale": fields lists .*gone.* and the schema's object form/);
     const cli = copy();
     edit(cli, "cli/init.ts", '  json: "@refractkit/json",', '  json: "@refractkit/json",\n  swift: "@refractkit/swift",');
-    assert.match(go(cli), /--adapter lists css, scss, json, dtcg and refract init has css, json, swift, scss, dtcg/);
+    assert.match(go(cli), /--adapter lists css, scss, styled-components, json, dtcg and refract init has css, json, swift, scss, styled-components, dtcg/);
     const use = copy();
     edit(use, "core/schema/values-docs.ts", '      kotlin: "Kotlin constants",\n', "");
     assert.match(go(use), /config's JSON Schema has adapters.* kotlin/);

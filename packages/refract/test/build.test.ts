@@ -199,7 +199,7 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
   });
 
   it("an adapter instance not built yet fails alone; the others print and the model stays", async () => {
-    const r = await build(theme(), { adapters: ["css", "react-native", { use: "json" }, "styled-components"] } as never, { adapters: { css: files, json: files } });
+    const r = await build(theme(), { adapters: ["css", "react-native", { use: "json" }, "swift"] } as never, { adapters: { css: files, json: files } });
     expect(Object.keys(r.outputs)).toEqual(["css", "json"]);
     expect(errors(r)).toEqual(["error[adapter.not-yet] adapters[1]", "error[adapter.not-yet] adapters[3]"]);
     const m = r.messages.find((x) => x.path === "adapters[1]")!;
@@ -208,6 +208,13 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
     expect(m.problem + (m.fix ?? "")).not.toMatch(/M\d|ADR|\bQ\d|step \d/);
     expect(m.fix).toBe("remove the instance for now");
     expect(r.model).toBeDefined();
+  });
+
+  it("the styled-components adapter without its package says what to install", async () => {
+    const r = await build(theme(), { adapters: ["css", "styled-components"] } as never, { adapters: { css: files } });
+    expect(Object.keys(r.outputs)).toEqual(["css"]);
+    expect(errors(r)).toEqual(["error[adapter.not-installed] adapters[1]"]);
+    expect(r.messages.find((x) => x.path === "adapters[1]")!.fix).toContain("npm install -D @refractkit/styled-components");
   });
 
   it("the scss adapter without its package says what to install", async () => {
@@ -728,13 +735,13 @@ describe("the examples (build-config, child-themes, brands, states)", () => {
       const m = await load("build-config/14-beast-mode.ts");
       const r = await build(structuredClone(m["default"]), structuredClone(m["config"]), { packageJson: m["packageJson"], adapters: ADAPTERS });
       const got = lines(r);
-      expect(got).toEqual(expect.arrayContaining(["error[adapter.not-installed] adapters[3]", "error[adapter.not-yet] adapters[4]", "error[adapter.not-yet] adapters[1].values"]));
+      expect(got).toEqual(expect.arrayContaining(["error[adapter.not-installed] adapters[3]", "error[adapter.not-installed] adapters[4]", "error[adapter.not-yet] adapters[1].values"]));
       expect(got).not.toContain("warning[build.not-yet] config.content"); // content is scanned now (step 184)
       expect(got).not.toContain("warning[build.not-yet] config.themes[0].include"); // include is read by the CLI now (step 187)
       expect(got).toContain("warning[build.not-yet] config.adapters[2].shadow");
       expect(got).toContain("warning[build.not-yet] config.adapters[0].sourceMap");
       expect(got.some((l) => l.includes("shape.near-key"))).toBe(false);
-      // the instances that build this theme and are installed print: css, shadow, json, dtcg (css-dark is baked, scss and styled-components are not built yet)
+      // the instances that build this theme and are installed print: css, shadow, json, dtcg (css-dark is baked)
       expect(Object.keys(r.outputs).sort()).toEqual(["css", "dtcg", "json", "shadow"]); // json-native builds from the native entry, not this theme
       expect(r.model).toBeDefined();
       // additions: "error" is the map's `merge.addition: error`: a child that adds without $new is an error here

@@ -62,7 +62,7 @@ to a styled button.
 | `@refractkit/starter` | the starter theme | 0.2.0 |
 | `@refractkit/tools` | `refract audit` and `explain` | 0.2.0, experimental through 0.2.x |
 | `@refractkit/manifest` | a stub: importing it throws "link your theme's manifest: run `refract init`" | 0.2.0 |
-| `@theme-registry/refract-styled-components` | styled-components adapter | **0.1 only** (`@theme-registry/refract@^0.1`); `@refractkit/styled-components` planned |
+| `@theme-registry/refract-styled-components` | styled-components adapter | **0.1 only** (`@theme-registry/refract@^0.1`); the 0.2 package is [`@refractkit/styled-components`](docs/adapters/styled-components/start.md) |
 | `@theme-registry/refract-mcp` | MCP server | **0.1 only**; `@refractkit/mcp` planned |
 | `@theme-registry/refract-figma` | Figma bridge | **0.1 only**; `@refractkit/figma` planned |
 

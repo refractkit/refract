@@ -365,7 +365,7 @@ The `breakpoints` entry of `refract/manifest.json` for this theme:
 }
 ```
 
-> **Not built yet:** Media helpers for styled-components (`media.up("md")`) arrive with that adapter; the manifest above works today.
+The styled-components adapter prints the same queries as helpers, `media.up("md")` ([Media and containers](../adapters/styled-components/reference.md#media-and-containers)).
 
 [DTCG import and export](../adapters/dtcg/export.md) reads and writes your tokens. A [child theme](child-themes.md) states only what it changes, and every variable the build prints is the override surface: your app's CSS can set any `--acme-…` variable to change it.
 

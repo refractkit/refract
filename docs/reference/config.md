@@ -151,7 +151,7 @@ These adapters take part in 0.2. An instance of one that is not built yet fails 
 | --- | --- | --- | --- |
 | `css` | built | `@refractkit/css` | `files`, `values`, `sourceMap`, `forcedColors`, `readable`, `shadow`, `prefix`, `derivations`, `tokens` |
 | `scss` | built | `@refractkit/scss` | `files`, `values`, `sourceMap`, `forcedColors`, `readable`, `derivations` |
-| `styled-components` | no: a later 0.2 release | not published | `js`, `forcedColors`, `readable` |
+| `styled-components` | built | `@refractkit/styled-components` | `js`, `forcedColors`, `readable` |
 | `json` | built | `@refractkit/json` | `meta`, `modes` |
 | `dtcg` | built | `@refractkit/dtcg` | `partial`, `profile` |
 | `react-native` | no: a later 0.2 release | not published | none |
@@ -249,10 +249,23 @@ export default {
 | `profile` | `boolean` | `false` (plain DTCG 2025.10) | Add Refract's profile (`com.refractkit.profile`) to the files, so an import gives back the same raw theme (generators, derivations, combinations, the registry, the owners). |
 <!-- /config-docs -->
 
-### styled-components and React Native
+### styled-components
+
+<a id="rule-config-styled"></a>
+[`styled-components`](../adapters/styled-components/reference.md) writes the `styled/` modules. Its options:
+
+<!-- config-docs: adapter:styled-components -->
+| Key | Values | Default | What it does |
+| --- | --- | --- | --- |
+| `js` | `boolean` | not set | Print JavaScript with .d.ts files (default) or TypeScript sources (false). |
+| `forcedColors` | `boolean` | `false` | Print the forced-colors fix derived from each part's rules. |
+| `readable` | `boolean` | `false` (on in `refract dev`, `refract build --watch` and the dev server of the Vite and Next plugins, for a css, scss or styled-components instance that does not set it) | Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Never printed with minify. |
+<!-- /config-docs -->
+
+### React Native
 
 <a id="rule-config-notbuilt"></a>
-`styled-components` and `react-native` are not built yet (`swift` and `kotlin` are further out). Their option lists are fixed already, so a config written for them checks today (the table under [Adapters](#adapters) lists them); an instance does not print until its adapter is built.
+`react-native` is not built yet (`swift` and `kotlin` are further out). An instance does not print until its adapter is built.
 
 ## Next steps
 

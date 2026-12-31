@@ -230,7 +230,7 @@ export async function buildTables() {
 // ---------------------------------------------------------------------------------------------------- the pages
 
 /** The page that holds each adapter's options table (the Options page of CSS, the JSON page, the export page of DTCG); an adapter with none listed here holds it at `adapters/<use>.md`. */
-const ADAPTER_PAGES = { css: "adapters/css/options.md", scss: "adapters/scss/reference.md", json: "adapters/json.md", dtcg: "adapters/dtcg/export.md" };
+const ADAPTER_PAGES = { css: "adapters/css/options.md", scss: "adapters/scss/reference.md", "styled-components": "adapters/styled-components/reference.md", json: "adapters/json.md", dtcg: "adapters/dtcg/export.md" };
 
 /** The pages that hold tables and the tables each must hold: the config page holds all of them, an adapter's page (ADAPTER_PAGES) its own. `built` is the built adapters with options, from the source. */
 const pagesFor = (built) => ({

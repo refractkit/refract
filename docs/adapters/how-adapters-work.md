@@ -42,18 +42,19 @@ An adapter prints the finished theme in one format; the [glossary](../start/glos
 | --- | --- | --- | --- |
 | `css` | `theme.css`, the stylesheet, and the files beside it | stable | [CSS](css/start.md) |
 | `scss` | `scss/`, a Sass module: the stylesheet, variables and mixins | stable | [SCSS](scss/start.md) |
+| `styled-components` | `styled/`, components, `GlobalStyle`, tokens and helpers for styled-components | stable | [styled-components](styled-components/start.md) |
 | `json` | `theme.json`, the theme as data for a script or a pipeline | stable | [JSON](json.md) |
 | `dtcg` | `dtcg/`, DTCG 2025.10 files for a design tool | experimental | [DTCG export](dtcg/export.md), [import](dtcg/import.md) |
 | your own | whatever you write | yours; the [contract](custom/contract.md#rule-contract-freeze) is frozen | [Custom](custom/write-an-adapter.md) |
 
-> **Not built yet:** `styled-components` and `react-native`. An instance of one fails the build and writes nothing, so leave it out until it arrives ([the table](../reference/config.md#adapters) lists them).
+> **Not built yet:** `react-native`. An instance of it fails the build and writes nothing, so leave it out until it arrives ([the table](../reference/config.md#adapters) lists them).
 
 <a id="rule-adapters-list"></a>
 The manifest, the checks and the diagnostics are the build's, not an adapter's. How to ask for one adapter, and for several, is in [Configure adapters](configure-adapters.md).
 
 ### Install the package of an adapter
 
-Everything is published under `@refractkit/*`, and each package has its own version. `init` installs the first two (with `--adapter scss`, `@refractkit/scss` and `sass` in place of the CSS adapter); add the others when you need them, as in `npm install -D @refractkit/json`.
+Everything is published under `@refractkit/*`, and each package has its own version. `init` installs the first two (with `--adapter scss`, `@refractkit/scss` and `sass` in place of the CSS adapter; with `--adapter styled-components`, `@refractkit/styled-components` and `styled-components`); add the others when you need them, as in `npm install -D @refractkit/json`.
 
 | Package | What it is | Status | Read |
 | --- | --- | --- | --- |
@@ -98,7 +99,7 @@ refract/theme.css
 ```
 
 <a id="rule-file-more"></a>
-The SCSS adapter writes `scss/` ([SCSS](scss/start.md)); the JSON adapter writes `theme.json` ([JSON](json.md)); the DTCG adapter writes `dtcg/` ([DTCG](dtcg/export.md)). Neither writes helpers or CSS, because the helpers belong to the class-based adapter. A second instance of any adapter writes into `<name>/`. The `styled/` and `native/` outputs are not in 0.2.
+The SCSS adapter writes `scss/` ([SCSS](scss/start.md)); the styled-components adapter `styled/` ([styled-components](styled-components/start.md)); the JSON adapter writes `theme.json` ([JSON](json.md)); the DTCG adapter writes `dtcg/` ([DTCG](dtcg/export.md)). The JSON and DTCG adapters write no helpers or CSS, because the helpers belong to the class-based adapters. A second instance of any adapter writes into `<name>/`. The `native/` output is not in 0.2.
 
 The files every build has are in [What every build writes](every-build.md); the CSS adapter's, and which of them an app loads, are in [CSS › Add it to your app](css/start.md#the-files-it-writes); the JSON and DTCG adapters' on their pages.
 
@@ -139,10 +140,10 @@ For several apps, or to publish the theme, build it as a package with `package` 
 
 ### Asking for an adapter that is not built
 
-The config is `adapters: ["css", "styled-components"]`. The other instances still print and the build exits 1.
+The config is `adapters: ["css", "react-native"]`. The other instances still print and the build exits 1.
 
 ```txt
-error[adapter.not-yet] adapters[1]: the styled-components adapter is not supported yet (arrives in a later 0.2 release): the instance styled writes nothing; remove the instance for now
+error[adapter.not-yet] adapters[1]: the react-native adapter is not supported yet (arrives in a later 0.2 release): the instance native writes nothing; remove the instance for now
 ```
 
 ## Next steps

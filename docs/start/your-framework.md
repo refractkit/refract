@@ -5,7 +5,7 @@ framework, so what changes from one to the next is one import line and the comma
 detects your framework and wires what it can; this page says what it does for each, and what is yours to add.
 Vite and Next 16 have a plugin that builds and watches the theme inside your own `dev` and `build`
 ([Vite](#the-vite-plugin), [Next](#the-next-plugin)). Everything else uses [the scripts](#other-bundlers).
-An app styled in Sass loads the theme from a `.scss` file instead: `init --adapter scss` wires it ([SCSS](../adapters/scss/start.md)).
+An app styled in Sass loads the theme from a `.scss` file instead: `init --adapter scss` wires it ([SCSS](../adapters/scss/start.md)). An app written with styled-components takes `init --adapter styled-components` ([styled-components](../adapters/styled-components/start.md)).
 
 | Framework | `init` sets up | The CSS import, and where | `dev` |
 | --- | --- | --- | --- |

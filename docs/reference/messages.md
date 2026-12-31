@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 321 codes: 240 of the core and 81 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 327 codes: 240 of the core and 87 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `scss`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -57,6 +57,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | [cli](#cli-the-command-line) | The command line | 21 |
 | [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 4 |
 | [scss](#scss-the-scss-adapter) | The SCSS adapter (`@refractkit/scss`) | 4 |
+| [styled-components](#styled-components-the-styled-components-adapter) | The styled-components adapter (`@refractkit/styled-components`) | 6 |
 | [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 9 |
 | [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 50 |
 | [migrate](#migrate-refract-migrate) | refract migrate (`@refractkit/migrate`) | 21 |
@@ -382,6 +383,19 @@ Printed by `@refractkit/scss`. The package declares them, so `messages` in the c
 | <a id="scss.fonts-base-doubled"></a>`scss.fonts-base-doubled` | warning | a font `src` repeats a folder that `fontsBase` already names (`scss/_fonts.scss`) | drop the folder from `fontsBase` or from the `src` | [reference](../adapters/scss/reference.md) |
 | <a id="scss.no-form"></a>`scss.no-form` | warning | a token or a rule has nothing the SCSS adapter can write, so it is left out of its file | give it a value the adapter can write, or remove the token or rule | [reference](../adapters/scss/reference.md) |
 | <a id="scss.unknown-value"></a>`scss.unknown-value` | note | the build can't know a token's value (`currentColor`, a host's variable), so `$tokens-static` and `$scopes-static` leave it out; `$tokens` and the variables keep it | nothing to do, unless a stylesheet needs the value while compiling: then give the token a value of its own | [reference](../adapters/scss/reference.md) |
+
+## styled-components: The styled-components adapter
+
+Printed by `@refractkit/styled-components`. The package declares them, so `messages` in the config can set them while it is installed and listed in `adapters`.
+
+| Code | Level | When it appears | The fix | Learn it |
+| --- | --- | --- | --- | --- |
+| <a id="styled-components.brand-selector"></a>`styled-components.brand-selector` | note | a brand also prints as its own rule (it has a `selector`), repeating its block in `GlobalStyle` | nothing to do; remove the `selector` to apply the brand by its attribute only | [reference](../adapters/styled-components/reference.md) |
+| <a id="styled-components.breakpoint-prop"></a>`styled-components.breakpoint-prop` | note | a breakpoint is named like a structure's setting or like a prop every structure has, so the structure has no prop for that breakpoint | write it inside the setting, `span={{ span: 4 }}`, or rename the breakpoint | [reference](../adapters/styled-components/reference.md) |
+| <a id="styled-components.fonts-base-doubled"></a>`styled-components.fonts-base-doubled` | warning | a font `src` repeats a folder that `fontsBase` already names (`styled/fonts.css`) | drop the folder from `fontsBase` or from the `src` | [reference](../adapters/styled-components/reference.md) |
+| <a id="styled-components.library-element"></a>`styled-components.library-element` | warning | a part's `element` names a library component by something a printed module can't import (an app path or alias, a name no module can export), so the component renders a `div` | name the package that has the component, or pass the component with `as` | [reference](../adapters/styled-components/reference.md) |
+| <a id="styled-components.no-form"></a>`styled-components.no-form` | warning | a token, a rule or a declaration has nothing the styled-components adapter can write (also `//` outside quotes, which styled-components reads as a comment), so it is left out | give it a value the adapter can write, or remove it | [reference](../adapters/styled-components/reference.md) |
+| <a id="styled-components.unknown-value"></a>`styled-components.unknown-value` | note | the build can't know a token's value (`currentColor`, a host's variable), so `theme` leaves it out; `vars` and the variables keep it | nothing to do, unless code needs the value as text: then give the token a value of its own | [reference](../adapters/styled-components/reference.md) |
 
 ## dtcg: The DTCG export
 

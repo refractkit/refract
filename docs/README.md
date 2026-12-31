@@ -1,6 +1,6 @@
 # Refract docs
 
-Write one theme file and get it in any format: CSS variables, a class per component and attributes for their axes (the choices a component offers), plus SCSS, JSON and DTCG when you ask, and any other format through an adapter. [What is Refract?](start/what-is-refract.md) explains it end to end. These are the pages for it, in five folders; [Getting started](start/getting-started.md) takes you from nothing to a styled button in three steps.
+Write one theme file and get it in any format: CSS variables, a class per component and attributes for their axes (the choices a component offers), plus SCSS, styled-components, JSON and DTCG when you ask, and any other format through an adapter. [What is Refract?](start/what-is-refract.md) explains it end to end. These are the pages for it, in five folders; [Getting started](start/getting-started.md) takes you from nothing to a styled button in three steps.
 
 ## Start
 
@@ -55,6 +55,9 @@ What a build prints, by adapter, and how you use it. [CSS › Add it to your app
 - SCSS (stable)
   - [Add it to your app](adapters/scss/start.md) — the Sass module, a component three ways, each tool's setting.
   - [Reference](adapters/scss/reference.md) — variables, maps, functions, mixins and options.
+- styled-components (stable)
+  - [Add it to your app](adapters/styled-components/start.md) — components, global styles, your own styled components, Vite and Next.
+  - [Reference](adapters/styled-components/reference.md) — components, fragments, tokens, helpers, import paths and options.
 - [JSON](adapters/json.md) — the theme as data.
 - DTCG (experimental)
   - [Export](adapters/dtcg/export.md) — the files for a design tool, and the profile.

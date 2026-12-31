@@ -29,7 +29,6 @@ export const NOT_YET_KEYS: Readonly<Record<string, NotYet>> = {
 
 /** An adapter instance that is not built yet: it writes nothing and the others print (`adapter.not-yet`). Keyed by `use`. */
 export const NOT_YET_ADAPTERS: Readonly<Record<string, NotYet>> = {
-  "styled-components": { feature: "the styled-components adapter", milestone: "M2.3" },
   "react-native": { feature: "the react-native adapter", milestone: "M3.3" },
   swift: { feature: "the swift adapter", milestone: "M4.3", outside02: true },
   kotlin: { feature: "the kotlin adapter", milestone: "M4.3", outside02: true },

@@ -846,7 +846,7 @@ Keys: `adapters.use`, `adapters`.
 | --- | --- | --- |
 | `"css"` | yes | custom properties and rules in CSS files (the default) |
 | `"scss"` | yes | SCSS variables and mixins |
-| `"styled-components"` | not yet (a later 0.2 release) | a theme object and components for styled-components |
+| `"styled-components"` | yes | a theme object and components for styled-components |
 | `"json"` | yes | the tokens as one JSON file |
 | `"dtcg"` | yes | a DTCG 2025.10 file set for a design tool |
 | `"react-native"` | not yet (a later 0.2 release) | style objects for React Native |

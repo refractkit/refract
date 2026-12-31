@@ -30,6 +30,8 @@
 //   ```html preview  as html, and the site renders it with the CSS of the theme block before it (a theme block must come first)
 //   ```txt preview=wheel                  one static colour wheel per harmony scheme; the lines: the source token (colors.brand) and optionally schemes (none: the one the theme writes)
 //   ```txt preview=swatches|specimen|bars  the site draws the colours, type or sizes of the built variables; the block's lines are globs on variable names (--acme-color-brand-*), none = all; each glob must match a printed variable
+//   A ts/tsx block that imports `styled-components` or `@refract-theme/styled` is type-checked with React's and styled-components' own types (from `packages/refract-styled-components/node_modules`), so a wrong
+//   prop, element or value fails; the theme block before it is built with the styled-components adapter too. Such a block needs a theme block before it on the page.
 //   ```ts continues  (ts/tsx only) concatenated after the previous plain ts/tsx block of the page, so it may use that block's names
 //   css (without output) sh bash txt dockerfile jsonc json and no info, and every other language: not compiled
 // Every `@refractkit/<x>` maps to the workspace package's `src/index.ts` (core also by subpath: `@refractkit/core/config` is `src/config.ts`).
@@ -486,6 +488,7 @@ const WORKSPACE = {
   core: "refract",
   css: "refract-css",
   scss: "refract-scss",
+  "styled-components": "refract-styled-components",
   json: "refract-json",
   starter: "refract-starter",
   tools: "refract-tools",
@@ -548,6 +551,28 @@ const ensureSass = () => {
   sass = createRequire(join(PKG, "refract-scss", "package.json"))("sass-2");
   return sass;
 };
+
+/** The styled-components adapter's build, asked for by the first theme whose styled modules a block reads. */
+let styledChecked = false;
+const ensureStyled = () => {
+  if (styledChecked) return;
+  styledChecked = true;
+  const dist = join(PKG, "refract-styled-components", "dist", "index.cjs");
+  if (!existsSync(dist)) {
+    console.error("docs:check: packages/refract-styled-components/dist/index.cjs is missing; run `pnpm -r build` first");
+    process.exit(2);
+  }
+  const built = statSync(dist).mtimeMs;
+  for (const src of [join(PKG, "refract-styled-components", "src"), join(PKG, "css-print", "src")]) {
+    const stale = existsSync(src) && readdirSync(src, { recursive: true }).find((e) => statSync(join(src, e)).mtimeMs > built);
+    if (stale) {
+      console.error(`docs:check: ${relative(PKG, join(src, stale))} is newer than packages/refract-styled-components/dist; run \`pnpm -r build\` first`);
+      process.exit(2);
+    }
+  }
+};
+/** Does this ts or tsx text import the styled modules or styled-components? */
+const STYLED_IMPORT = /\bfrom\s+["'](?:styled-components|@refract-theme\/styled(?:\/[^"']*)?)["']|\bimport\s+(?:type\s+\{\}\s+from\s+)?["']@refract-theme\/styled\//;
 
 /** Compiles a `scss` block with the build of `dir` on the load path: `{ css }`, or `{ error, line }` (a warning is an error here). */
 const compileScss = (dir, text) => {
@@ -835,7 +860,9 @@ for (const f of pages) {
       const next = page.blocks.find((b) => b.line > block.line && /^(?:ts|json) theme\b/.test(b.info));
       const scss = page.blocks.some((b) => /^scss\b/.test(b.info) && !b.skip && b.line > block.line && b.line < (next?.line ?? Infinity));
       if (scss) ensureSass();
-      const config = { themes: [{ name: "docs", theme: `./${file}` }], adapters: scss ? [{ use: "css" }, { use: "scss" }] : [{ use: "css" }] };
+      const styled = page.blocks.some((b) => /^tsx?\b/.test(b.info) && !b.skip && b.line > block.line && b.line < (next?.line ?? Infinity) && STYLED_IMPORT.test(b.lines.join("\n")));
+      if (styled) ensureStyled();
+      const config = { themes: [{ name: "docs", theme: `./${file}` }], adapters: [{ use: "css" }, ...(scss ? [{ use: "scss" }] : []), ...(styled ? [{ use: "styled-components" }] : [])] };
       if (json) writeFileSync(join(dir, "refract.config.json"), JSON.stringify(config));
       else writeFileSync(join(dir, "refract.config.ts"), `export default ${JSON.stringify(config)};\n`);
       const r = buildTheme(dir);
@@ -955,15 +982,35 @@ if (tcFiles.length > 0) {
     shim,
     'declare module "react/jsx-runtime" {\n  export const jsx: any;\n  export const jsxs: any;\n  export const Fragment: any;\n  export namespace JSX {\n    type Element = unknown;\n    interface ElementChildrenAttribute { children: {} }\n    interface IntrinsicElements { [name: string]: Record<string, unknown> }\n  }\n}\ndeclare module "vite" {\n  export function defineConfig(config: object): object;\n}\n',
   );
-  // one program per build the blocks read (`@refract-theme` is mapped to that build's refract/ folder)
+  // The blocks that import the styled modules or styled-components are checked against React's and styled-components' own types, as an app's are, so a wrong prop or element name fails. Next is not installed: the
+  // few names of it the pages use are declared here.
+  const real = (t) => STYLED_IMPORT.test(readFileSync(t.path, "utf8"));
+  const realTypes = () => {
+    const from = createRequire(join(PKG, "refract-styled-components", "package.json"));
+    const of = (name) => dirname(from.resolve(`${name}/package.json`));
+    const react = of("@types/react");
+    return { react: [join(react, "index.d.ts")], "react/*": [join(react, "*")], "styled-components": [of("styled-components")] };
+  };
+  let nextFile;
+  const nextShim = () => {
+    if (nextFile) return nextFile;
+    const file = join(project("next"), "next.d.ts");
+    writeFileSync(
+      file,
+      'declare module "next/navigation" {\n  export function useServerInsertedHTML(callback: () => import("react").ReactNode): void;\n}\ndeclare module "next" {\n  export interface NextConfig {\n    compiler?: { styledComponents?: boolean };\n  }\n}\ndeclare module "react-dom/client" {\n  export function createRoot(container: Element): { render(children: import("react").ReactNode): void };\n}\ndeclare module "*.css";\n',
+    );
+    return (nextFile = file);
+  };
+  // one program per build the blocks read (`@refract-theme` is mapped to that build's refract/ folder), and per kind of types
   const groups = new Map();
   for (const t of tcFiles) {
-    const key = t.target?.dir ?? "";
+    const key = `${real(t) ? "real" : "shim"}\0${t.target?.dir ?? ""}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(t);
   }
-  for (const [key, files] of groups) {
-    const paths = { ...base };
+  for (const [group, files] of groups) {
+    const [kind, key] = group.split("\0");
+    const paths = { ...base, ...(kind === "real" ? realTypes() : {}) };
     if (key) {
       paths["@refract-theme"] = [join(key, "refract", "index.d.ts")];
       paths["@refract-theme/*"] = [join(key, "refract", "*")];
@@ -980,7 +1027,7 @@ if (tcFiles.length > 0) {
       paths,
       types: [],
     };
-    const program = ts.createProgram([shim, ...files.map((t) => t.path)], options);
+    const program = ts.createProgram([kind === "real" ? nextShim() : shim, ...files.map((t) => t.path)], options);
     for (const t of files) {
       const sf = program.getSourceFile(t.path);
       if (!sf) continue;
