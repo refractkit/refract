@@ -1,4 +1,4 @@
-// Writing Sass literals. `tokens.ts` holds the same three (it was under review when this file was written, so it was left as it is): import them from here when it is free.
+// Writing Sass literals.
 
 /** A quoted Sass string: the quote, the backslash and `#{` escaped. */
 export const quoted = (s: string): string => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/#\{/g, "\\#{").replace(/\r\n|[\n\r\f]/g, "\\a ")}"`;
@@ -9,13 +9,13 @@ const NUMBER = /^-?(\d+(\.\d{1,10})?|\.\d{1,10})([a-zA-Z]+|%)?$/;
 export const cssText = (text: string): string => (NUMBER.test(text) ? text : `#{${quoted(text)}}`);
 
 /** A value of a generated map: Sass text, a list, or a map of its own. */
-export type Node = string | readonly string[] | ReadonlyMap<string, Node>;
+export type Node = string | readonly Node[] | ReadonlyMap<string, Node>;
 
 /** A node as Sass: keys quoted; a list of one value ends with a comma (without it Sass reads the value itself); an empty map and an empty list are `()`. */
 export function sassValue(node: Node, depth = 0): string {
   if (typeof node === "string") return node;
   if (!(node instanceof Map)) {
-    const list = node as readonly string[];
+    const list = (node as readonly Node[]).map((x) => sassValue(x, depth));
     return list.length === 0 ? "()" : `(${list.join(", ")}${list.length === 1 ? "," : ""})`;
   }
   if (node.size === 0) return "()";

@@ -3,6 +3,7 @@
 import type { Core, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
 import { declarationValue, nameFormOf, oneLine, resolvedText, seedUnitOf, tokenBlock } from "@refractkit/css-print";
 import type { Names } from "@refractkit/css-print";
+import { quoted, sassValue } from "./sass.js";
 
 /** A map's entries: a value's Sass text, or a map of its own. */
 type Tree = Map<string, Tree | string>;
@@ -19,15 +20,6 @@ function put(tree: Tree, path: string, value: string, parents: ReadonlySet<strin
   }
   at.set(last, value);
 }
-
-/** A quoted Sass string: the quote, the backslash and `#{` escaped. */
-const quoted = (s: string): string => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/#\{/g, "\\#{").replace(/\r\n|[\n\r\f]/g, "\\a ")}"`;
-
-const map = (tree: Tree, depth: number): string => {
-  if (tree.size === 0) return "()";
-  const pad = "  ".repeat(depth);
-  return `(\n${[...tree].map(([k, v]) => `${pad}  ${quoted(k)}: ${typeof v === "string" ? v : map(v, depth + 1)}`).join(",\n")}\n${pad})`;
-};
 
 /** A plain number or length: Sass calculates with all its decimals, and prints ten. */
 const NUMBER = /^-?(\d+(\.\d+)?|\.\d+)([a-zA-Z]+|%)?$/;
@@ -149,11 +141,11 @@ export function tokensFile(model: ThemeModel, core: Core, prefix: string, rootSi
     "",
     ...variables,
     "",
-    `$tokens: ${map(tokens, 0)};`,
+    `$tokens: ${sassValue(tokens)};`,
     "",
-    `$tokens-static: ${map(statics, 0)};`,
+    `$tokens-static: ${sassValue(statics)};`,
     "",
-    `$scopes-static: ${map(scopes, 0)};`,
+    `$scopes-static: ${sassValue(scopes)};`,
     "",
   ].join("\n");
   return { text, notPrinted: block.notYet, unknown };

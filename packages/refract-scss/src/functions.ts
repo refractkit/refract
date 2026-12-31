@@ -35,17 +35,22 @@ const FUNCTIONS = `/// The variable of a token, \`var(--…)\`, for a name built
 
 /// The colour with its alpha replaced by \`$a\` (a number or a percentage), as relative colour: Chrome 131, Safari 18, Firefox 133.
 @function alpha($color, $a) {
-  $ok: false;
+  $_: _colour("alpha()", $color);
+  $ok: _at-runtime($a);
   @if meta.type-of($a) == "number" { $ok: math.is-unitless($a) or math.unit($a) == "%"; }
   @if not $ok { @error string.unquote("alpha(): the alpha #{meta.inspect($a)} is no number or percentage; write 0.2 or 20%."); }
   @return string.unquote("oklch(from #{$color} l c h / #{$a})");
 }
 
 /// \`$pct\` of \`$a\` mixed into \`$b\`, as \`color-mix()\` in oklch: Chrome 111, Safari 16.2, Firefox 113.
-@function mix($a, $b, $pct) {
-  $ok: false;
-  @if meta.type-of($pct) == "number" { $ok: math.unit($pct) == "%"; }
-  @if not $ok { @error string.unquote("mix(): #{meta.inspect($pct)} is no percentage; write 30%."); }
+@function mix($a, $b, $pct: 50%) {
+  $_: _colour("mix()", $a);
+  $_: _colour("mix()", $b);
+  $ok: _at-runtime($pct);
+  @if meta.type-of($pct) == "number" {
+    @if math.unit($pct) == "%" { $ok: $pct >= 0% and $pct <= 100%; }
+  }
+  @if not $ok { @error string.unquote("mix(): #{meta.inspect($pct)} is no percentage from 0% to 100%; write 30%."); }
   @return string.unquote("color-mix(in oklch, #{$a} #{$pct}, #{$b})");
 }
 
@@ -56,6 +61,16 @@ const FUNCTIONS = `/// The variable of a token, \`var(--…)\`, for a name built
     $_: errors.unknown("keyframe()", "keyframes", $key, map.keys(maps.$keyframes));
   }
   @return string.unquote(map.get(maps.$keyframes, $key));
+}
+
+// An amount the browser works out: \`var(--…)\`, \`calc(…)\`.
+@function _at-runtime($value) {
+  @return meta.type-of($value) == "calculation" or (meta.type-of($value) == "string" and string.index("#{$value}", "(") != null);
+}
+
+@function _colour($fn, $value) {
+  @if $value == null { @error string.unquote("#{$fn}: the colour is null; a map.get() with a wrong key gives that (keys are quoted strings), token() stops with the names there are."); }
+  @return $value;
 }
 
 // The path a name stands for: a path as written, a variable's name ("-" and "_" alike) by the table.
@@ -83,7 +98,7 @@ const FUNCTIONS = `/// The variable of a token, \`var(--…)\`, for a name built
     }
     @if meta.type-of($node) != "map" {
       @if $seen == "" { @return errors.unknown($fn, "token", $written, ()); }
-      @error string.unquote("#{$fn}: unknown token \\"#{$written}\\" (a token path): \\"#{$seen}\\" is a token with nothing under it.");
+      @error string.unquote("#{$fn}: unknown token \\"#{$written}\\": \\"#{$seen}\\" is a token with nothing under it, so write that.");
     }
     @if not map.has-key($node, $key) {
       $lead: "this theme has";

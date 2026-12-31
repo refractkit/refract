@@ -29,6 +29,7 @@ function checks(b: Built): string {
     for (const scope of scopes) {
       const own = `map.get(df.$scopes-static, "${scope}", ${keys(path)})`;
       check(`value ${path} in ${scope}`, `df.value("${path}", "${scope}")`, `own-or(${own}, ${want})`);
+      if (keys(path).endsWith('"base"')) check(`value ${path}.base in ${scope}`, `df.value("${path}.base", "${scope}")`, `own-or(${own}, ${want})`);
     }
   }
   return ["@function own-or($a, $b) { @if $a != null { @return $a; } @return $b; }", ...out].join("\n");
@@ -73,6 +74,8 @@ x { k: "div"; v: math.div(df.value("layout.spacing.md"), 2); }
 x { k: "alpha var"; v: df.alpha(df.$color-accent, 0.2); }
 x { k: "alpha percent"; v: df.alpha(df.value("colors.accent"), 20%); }
 x { k: "mix"; v: df.mix(df.$color-accent, df.value("colors.accent.hover"), 30%); }
+x { k: "mix half"; v: df.mix(red, blue); }
+x { k: "at runtime"; v: df.alpha(red, var(--a)) df.mix(red, blue, calc(var(--b) * 1%)); }
 x { k: "keyframe"; v: df.keyframe("fade-in"); }
 x { k: "parent"; v: df.value("colors.accent.base"); }
 x { k: "underscore"; v: df.token("color-brand-a-500") == df.token("color_brand_a_500"); }`;
@@ -89,7 +92,7 @@ const ISLANDS = [
 const CASES: [name: string, statement: string, message: string, of?: "bare"][] = [
   ["an unknown token, with the keys where the path stops", 'df.token("colors.brnd.500")', 'token(): unknown token "colors.brnd.500": "colors" has "accent", "brand_a", "ext".'],
   ["an unknown domain", 'df.value("colour.accent")', 'value(): unknown token "colour.accent": this theme has "colors", "layout".'],
-  ["a path past a token", 'df.token("colors.ext.no")', 'token(): unknown token "colors.ext.no" (a token path): "colors.ext" is a token with nothing under it.'],
+  ["a path past a token", 'df.token("colors.ext.no")', 'token(): unknown token "colors.ext.no": "colors.ext" is a token with nothing under it, so write that.'],
   ["an unknown variable name", 'df.token("color-brand-a-700")', 'token(): unknown token variable "color-brand-a-700": after "color-brand-a-" the theme\'s variables go on with "500", "600".'],
   ["a variable name with no known start", 'df.token("colour")', 'token(): unknown token variable "colour": the theme\'s variables start with "color", "spacing".'],
   ["a group with no value of its own", 'df.token("colors.brand_a")', 'token(): "colors.brand_a" is a group with no value of its own; "colors.brand_a" has "500", "600".'],
@@ -99,8 +102,11 @@ const CASES: [name: string, statement: string, message: string, of?: "bare"][] =
   ["a keyframe in a theme with none", 'df.keyframe("spin")', 'keyframe(): unknown keyframes "spin": this theme has none.', "bare"],
   ["an alpha that is no number", "df.alpha(red, half)", "alpha(): the alpha half is no number or percentage; write 0.2 or 20%."],
   ["an alpha with a length", "df.alpha(red, 2px)", "alpha(): the alpha 2px is no number or percentage; write 0.2 or 20%."],
-  ["a mix share that is no percentage", "df.mix(red, blue, 0.3)", "mix(): 0.3 is no percentage; write 30%."],
-  ["a mix share that is text", 'df.mix(red, blue, "30%")', 'mix(): "30%" is no percentage; write 30%.'],
+  ["a mix share that is no percentage", "df.mix(red, blue, 0.3)", "mix(): 0.3 is no percentage from 0% to 100%; write 30%."],
+  ["a mix share that is text", 'df.mix(red, blue, "30%")', 'mix(): "30%" is no percentage from 0% to 100%; write 30%.'],
+  ["a mix share past the end", "df.mix(red, blue, 150%)", "mix(): 150% is no percentage from 0% to 100%; write 30%."],
+  ["a null colour", 'df.alpha(map.get(df.$tokens, "colors", "nope"), 0.2)', "alpha(): the colour is null; a map.get() with a wrong key gives that (keys are quoted strings), token() stops with the names there are."],
+  ["a null colour in a mix", "df.mix(red, null, 20%)", "mix(): the colour is null; a map.get() with a wrong key gives that (keys are quoted strings), token() stops with the names there are."],
 ];
 
 describe("the functions", () => {
@@ -130,6 +136,8 @@ describe("the functions", () => {
         "alpha var": "oklch(from var(--df-color-accent) l c h / 0.2)",
         "alpha percent": "oklch(from #8d5bed l c h / 20%)",
         mix: "color-mix(in oklch, var(--df-color-accent) 30%, #7a3fe0)",
+        "mix half": "color-mix(in oklch, red 50%, blue)",
+        "at runtime": "oklch(from red l c h / var(--a)) color-mix(in oklch, red calc(var(--b) * 1%), blue)",
         keyframe: "df-fade-in",
         parent: "#8d5bed",
         underscore: "true",

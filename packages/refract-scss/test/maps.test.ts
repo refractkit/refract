@@ -14,15 +14,17 @@ const only = (name: string, css: R): R => ({ parts: { root: { ...css, ...(name !
 const EVERY: R = {
   format: 2,
   breakpoints: { sm: "640px", md: "48rem", lg: "1024px" },
-  containers: { card: { sizes: { md: "440px", sm: "280px" } } },
-  modes: { theme: { values: ["light", "dark"], bind: { dark: "(prefers-color-scheme: dark)" } }, contrast: { values: [true], bind: { true: "(prefers-contrast: more)" } } },
+  containers: { card: { sizes: { md: "440px", sm: "280px" } }, aside: { sizes: { sm: "200px" } } },
+  modes: { theme: { values: ["light", "dark", "sharp"], scheme: { sharp: "light" }, bind: { sharp: "(prefers-contrast: more)", dark: "(prefers-color-scheme: dark)" } }, contrast: { values: [true], bind: { true: "(prefers-contrast: more)" } } },
   states: { hover: [{ data: "hovered" }], engaged: [{ state: "hover" }, { state: "focusVisible" }], busy: [{ aria: "busy" }] },
-  colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } }, edge: { base: "#222222", modes: { contrast: { true: "#000000" } } } },
+  colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee", sharp: "#000000" } } }, edge: { base: "#222222", modes: { contrast: { true: "#000000" } } } },
   animation: { keyframes: { fadeIn: { from: { opacity: 0 }, to: { opacity: 1 } } } },
   typography: {
     fontFamily: `"A B", serif`,
     mixins: {
       lead: { css: { color: { ref: "colors.ink" }, fontWeight: 700, userSelect: "none" }, states: { hover: { css: { textDecoration: "underline" } } } },
+      loud: { css: { letterSpacing: "2px" } },
+      calm: { css: { fontWeight: 300 }, states: { hover: { use: ["typography.mixins.loud"] } } },
       plain: { use: ["typography.mixins.lead"], css: { fontFamily: { ref: "typography.fontFamily" }, fontWeight: 400 } },
     },
   },
@@ -67,7 +69,7 @@ function tree(read: Map<string, string>): R {
   }
   return out;
 }
-const list = (x: R | undefined): string[] => Object.values(x ?? {});
+const list = (x: R | undefined): any[] => Object.values(x ?? {}); // eslint-disable-line @typescript-eslint/no-explicit-any
 const entries = (x: R | undefined): [string, any][] => Object.entries(x ?? {}); // eslint-disable-line @typescript-eslint/no-explicit-any
 
 function check(b: Built, m: R): void {
@@ -138,15 +140,20 @@ describe.each(THEMES.map(([name], i) => [name, i] as const))("%s", (name, i) => 
       expect(Object.keys(m.states)).toEqual(b.model.context.vocabulary.states.map((s) => b.core.kebab(s.name)));
       expect(Object.keys(m.states)).toContain("focus-visible");
       for (const [state, s] of entries(m.states))
-        for (const half of [s, ...(s.guarded === undefined ? [] : [s.guarded])]) {
-          expect(b.sheet, state).toContain(`:where(${half.selector})`);
+        for (const half of list(s)) {
+          // on the part that has this state, not anywhere in the sheet
+          expect(b.sheet, state).toContain(`.df-s${states.indexOf(state.replace(/-(.)/g, (_, c: string) => c.toUpperCase()))}${half.selector} {`);
           if (half.media !== undefined) expect(b.sheet).toContain(`@media ${half.media} {`);
         }
-      expect(m.states.hover.media).toBe("(hover: hover)");
-      expect(m.states.engaged.guarded.media).toBe("(hover: hover)");
+      expect(list(m.states.hover).map((h) => h.media)).toEqual(["(hover: hover)"]);
+      expect(list(m.states.engaged).map((h) => h.media)).toEqual([undefined, "(hover: hover)"]);
+      expect(Object.keys(m.containers)).toEqual(Object.keys(b.manifest.containers));
+      expect(m.modes.theme.media).toEqual({ sharp: "(prefers-contrast: more)", dark: "(prefers-color-scheme: dark)" });
       // presets: the base declarations only, what is used folded in, each line one the sheet has
       expect(m.typography.plain).toEqual({ color: "var(--df-color-ink)", "-webkit-user-select": "none", "user-select": "none", "font-family": "var(--df-font)", "font-weight": "400" });
+      expect(Object.keys(m.typography.plain)).toEqual(["color", "-webkit-user-select", "user-select", "font-family", "font-weight"]);
       expect(m.typography.lead["text-decoration"]).toBeUndefined();
+      expect(m.typography.calm).toEqual({ "font-weight": "300" });
       for (const [property, value] of entries(m.typography.plain)) expect(b.sheet).toContain(`${property}: ${value};`);
       expect(m.keyframes).toEqual({ "fade-in": "df-fade-in" });
       expect(m.modes.contrast.media).toEqual({ true: "(prefers-contrast: more)" });
@@ -157,6 +164,11 @@ describe("_maps.scss", () => {
   it("is the golden file for the worked example", async () => {
     const b = BUILT[0]!;
     await expect(b.files["scss/_maps.scss"]).toMatchFileSnapshot("golden/worked-example/_maps.scss");
+  });
+  it("a breakpoint of width 0 has the manifest's query, and a string keeps its #{", async () => {
+    const b = await built({ format: 2, breakpoints: { xs: 0, md: 768 } });
+    expect(b.files["scss/_maps.scss"]).toContain(`"xs": "${b.manifest.breakpoints.xs.query}"`);
+    expect(sassValue(new Map([["a#{b}", '"c"']]))).toContain('"a\\#{b}"');
   });
   it("writes a list of one value with its comma and an empty map as ()", async () => {
     const b = await built({ format: 2, colors: { ink: "#000000" } });
