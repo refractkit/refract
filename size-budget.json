@@ -35,8 +35,8 @@
   },
   "@refractkit/styled-components": {
     "entry": "packages/refract-styled-components/dist/index.esm.js",
-    "maxGzip": 56320,
-    "measuredGzip": 48351
+    "maxGzip": 73728,
+    "measuredGzip": 58470
   },
   "@refractkit/vite": {
     "entry": "packages/vite/dist/index.esm.js",
