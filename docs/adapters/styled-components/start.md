@@ -260,7 +260,7 @@ export default function RefractRegistry({ children }: { children: ReactNode }) {
 }
 ```
 
-In `app/layout.tsx` wrap the children, `<RefractRegistry>{children}</RefractRegistry>`, and in `next.config.ts` turn on the compiler option and add the plugin (`npm install -D @refractkit/next`, Next 16 or later):
+In `app/layout.tsx` wrap everything in `<body>`, `<RefractRegistry>{children}</RefractRegistry>` (a component left outside it gets no styles in the server's HTML), and in `next.config.ts` turn on the compiler option and add the plugin (`npm install -D @refractkit/next`, Next 16 or later):
 
 ```txt
 import { withRefract } from "@refractkit/next";
