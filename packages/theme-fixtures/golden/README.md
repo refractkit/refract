@@ -1,7 +1,7 @@
 # Golden fixtures (0.2 worked example)
 
 The 0.2 worked example, hand-written as "expected per the 0.2 design records". It is the golden for the CSS, JSON,
-SCSS and styled-components printers. Tests compare per parsed CSS rule and per JSON path; the one exception is `constructs/` (below), compared byte-equal.
+SCSS and styled-components printers. Tests compare per parsed CSS rule and per JSON path; the exceptions are `constructs/` (below), `expected/full/scss/` and `expected/full/styled/`, compared byte-equal.
 
 ```
 theme/                   the root theme and the brand-blue island (TS)
@@ -30,6 +30,11 @@ harmony/                 a fourth golden theme, colour harmony and its clash cas
 `expected/full/scss/` is not hand-written any more: it is what the SCSS adapter prints for `refract.config.ts` (its island and `forcedColors` as the config has them), every `.scss` file and no other.
 `packages/refract-scss/test/golden.test.ts` compares the files byte for byte, and compiles them with Dart Sass 1.50.0, 1.x and 2.x: `_theme.scss` is `full/theme.css`, `scopes/_blue.scss` is `full/scopes/blue.css`, and the button's mixins on its classes are the button's rules (per parsed rule). After a change of the printer, write the folder again and read the diff:
 `REFRACT_GOLDEN=write pnpm --filter @refractkit/scss exec vitest run golden.test`.
+
+`expected/full/styled/` is not hand-written any more either: it is what the styled-components adapter prints for `refract.config.ts` (without the `forcedColors` that config names for it, which the adapter takes from M2.3.T4.S7 on).
+`packages/refract-styled-components/test/golden.test.ts` compares the files byte for byte; `global.test.ts` compares the CSS styled-components injects with theme.css per parsed rule. After a change of the printer, write the folder again and read the diff:
+`REFRACT_GOLDEN=write pnpm --filter @refractkit/styled-components exec vitest run golden.test`.
+The manifest's `outputs.styled` and `package.json`'s styled exports here are still hand-written, and no test compares them with a build.
 
 The CSS-only variant differs from `full/` only in `manifest.json` (`peers: {}`, no `outputs.scss`/`outputs.styled`)
 and `package.json` (no scss/styled exports), and it drops `scss/` and `styled/`.

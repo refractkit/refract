@@ -1,4 +1,4 @@
-import type { FunctionComponent } from "react";
+import type { ReactElement } from "react";
 
-/** The blue island's rules, in `refract.scopes.d1`; render once, anywhere, and mark elements with `<Scope value="blue">`. */
-export declare const BlueGlobalStyle: FunctionComponent<object>;
+/** The styles of the `blue` island, a component with no props: render it once on a page that has `<Scope value="blue">` or its attribute. */
+export declare const BlueGlobalStyle: () => ReactElement | null;
