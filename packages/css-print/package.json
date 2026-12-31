@@ -13,7 +13,8 @@
     }
   },
   "scripts": {
-    "build": "rimraf dist && tsc -p tsconfig.build.json",
+    "gen:printed": "node scripts/gen-printed-min.mjs",
+    "build": "node scripts/gen-printed-min.mjs --check && rimraf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "clean": "rimraf dist"
   },
@@ -22,6 +23,7 @@
   },
   "devDependencies": {
     "@refractkit/core": "workspace:^",
+    "@rollup/plugin-terser": "^0.4.4",
     "@types/node": "^24",
     "rimraf": "^5.0.5",
     "typescript": "^5.4.2"

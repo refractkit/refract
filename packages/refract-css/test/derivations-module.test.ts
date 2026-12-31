@@ -11,10 +11,10 @@ import { build } from "@refractkit/core/build";
 import type { Core, ThemeModel } from "@refractkit/core/adapter";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
-import { hashOf } from "../src/printed-hash.ts";
-import { PRINTED_MIN } from "../src/printed-min.ts";
-import { RETHEME_APPLY_BRANDS_SOURCE, RETHEME_APPLY_SOURCE } from "../src/retheme-apply-source.ts";
-import { RETHEME_BRANDS_SOURCE, RETHEME_BRANDS_WIDTHS_SOURCE, RETHEME_SOURCE, RETHEME_WIDTHS_SOURCE } from "../src/retheme-source.ts";
+import { hashOf } from "@refractkit/css-print";
+import { PRINTED_MIN } from "@refractkit/css-print";
+import { RETHEME_APPLY_BRANDS_SOURCE, RETHEME_APPLY_SOURCE } from "@refractkit/css-print";
+import { RETHEME_BRANDS_SOURCE, RETHEME_BRANDS_WIDTHS_SOURCE, RETHEME_SOURCE, RETHEME_WIDTHS_SOURCE } from "@refractkit/css-print";
 import { loadModule } from "./load-module.ts";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -207,7 +207,7 @@ describe("derivations.js", () => {
   });
   it("Q846: the minified table is current: the generator, run with --check, finds nothing to write (run `node scripts/gen-printed-min.mjs` to write it)", () => {
     // it builds probe themes with core's built output, so it needs core's `dist` (the root `pnpm build` makes it)
-    expect(() => execFileSync(process.execPath, ["scripts/gen-printed-min.mjs", "--check"], { cwd: join(__dirname, ".."), stdio: "pipe" })).not.toThrow();
+    expect(() => execFileSync(process.execPath, ["scripts/gen-printed-min.mjs", "--check"], { cwd: join(__dirname, "../../css-print"), stdio: "pipe" })).not.toThrow();
   }, 60_000);
 });
 

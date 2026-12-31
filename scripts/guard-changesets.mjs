@@ -8,9 +8,15 @@
 // so do the bumps the plan adds for dependents). While core is 0.x it fails when the plan moves core to a new minor or
 // major, or takes any public package to a new major. An adapter's own `minor` is free: no package peers on an adapter.
 //
-// Runs before `changeset version` (the `version-packages` script) and in CI. Once core reaches 1.0 it is a no-op.
+// Runs before `changeset version` (the `version-packages` script) and in CI. Once core reaches 1.0 the peer-range check is a no-op.
+//
+// The guard also covers the private printing package the CSS-family adapters bundle (`packages/css-print`): its changes reach users only in a release of those adapters.
+// A changeset naming a private package fails (Changesets plans nothing for it). And `pnpm release` (release-gate.mjs; it needs the release tags, which CI's checkout
+// does not have) fails when the shared sources differ from the release of a bundling package that is not being released again (`unreleasedShared`).
 import getReleasePlan from "@changesets/get-release-plan";
 import { readFileSync, readdirSync, existsSync, realpathSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const CORE = "@refractkit/core";
@@ -27,16 +33,49 @@ export function corePeers(root) {
   return out;
 }
 
+const manifests = (root) =>
+  readdirSync(join(root, "packages"))
+    .map((d) => join(root, "packages", d, "package.json"))
+    .filter((f) => existsSync(f))
+    .map((f) => JSON.parse(readFileSync(f, "utf8")));
+
+/** The public packages that list `name` in `devDependencies`: the ones that bundle it. */
+const bundlersOf = (all, name) => all.filter((p) => p.private !== true && p.devDependencies?.[name] !== undefined);
+
+const SHARED = "packages/css-print";
+
+/**
+ * The public packages that bundle the shared sources, are at a released version (so `changeset publish` would skip them), and whose release does not hold these sources.
+ */
+export function unreleasedShared(root) {
+  if (!existsSync(join(root, SHARED, "src"))) return [];
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const all = manifests(root);
+  const shared = JSON.parse(readFileSync(join(root, SHARED, "package.json"), "utf8")).name;
+  const bundlers = bundlersOf(all, shared);
+  if (bundlers.length === 0) return [];
+  if (git("rev-parse", "--is-shallow-repository") === "true" || git("tag", "--list", "*@*") === "") throw new Error("guard-changesets: the release tags are not in this clone, so it can't tell what was released: `git fetch --unshallow --tags`");
+  return bundlers.flatMap((p) => {
+    const tag = `${p.name}@${p.version}`;
+    if (git("tag", "--list", tag) === "") return [];
+    const changed = [git("diff", "--name-only", tag, "--", `${SHARED}/src`), git("ls-files", "--others", "--exclude-standard", "--", `${SHARED}/src`)].join("\n").trim();
+    return changed === "" ? [] : [{ pkg: p.name, tag, files: changed.split("\n") }];
+  });
+}
+
 /**
  * Check the pending changesets of the repo at `root` against its release plan.
- * Returns `{ coreVersion, skipped, peers, count, offenders }`; `offenders` is empty when the plan is fine.
+ * Returns `{ coreVersion, skipped, peers, count, offenders, privates }`; `offenders` and `privates` (changesets naming a private package) are empty when the plan is fine.
  */
 export async function guard(root) {
   const coreVersion = JSON.parse(readFileSync(`${root}/packages/refract/package.json`, "utf8")).version;
   const peers = corePeers(root);
   const plan = await getReleasePlan(root);
   const count = plan.changesets.length;
-  if (Number(coreVersion.split(".")[0]) !== 0) return { coreVersion, skipped: true, peers, count, offenders: [] };
+  const all = manifests(root);
+  const hidden = new Set(all.filter((p) => p.private === true).map((p) => p.name));
+  const privates = plan.changesets.flatMap((c) => c.releases.filter((r) => hidden.has(r.name)).map((r) => ({ changeset: c.id, pkg: r.name, bundlers: bundlersOf(all, r.name).map((p) => p.name) })));
+  if (Number(coreVersion.split(".")[0]) !== 0) return { coreVersion, skipped: true, peers, count, offenders: [], privates };
   const publicNames = new Set(peers.map((p) => p.name).concat(CORE));
   const offenders = [];
   for (const r of plan.releases) {
@@ -47,12 +86,17 @@ export async function guard(root) {
       offenders.push({ pkg: r.name, level: r.type, from: r.oldVersion, to: r.newVersion });
     }
   }
-  return { coreVersion, skipped: false, peers, count, offenders };
+  return { coreVersion, skipped: false, peers, count, offenders, privates };
 }
 
 async function main() {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const r = await guard(root);
+  if (r.privates.length > 0) {
+    console.error("\n✗ guard-changesets: a changeset names a private package, which is never released.\n");
+    for (const p of r.privates) console.error(`    .changeset/${p.changeset}.md: "${p.pkg}": ${p.bundlers.length > 0 ? `name the public packages that bundle it instead: ${p.bundlers.join(", ")}` : "no public package bundles it, so leave it out"}`);
+    return 1;
+  }
   if (r.skipped) {
     console.log(`guard-changesets: core is ${r.coreVersion} (>= 1.0) — minor/major changesets allowed, nothing to guard.`);
     return 0;

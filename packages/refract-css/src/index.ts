@@ -4,7 +4,7 @@
 import { defineAdapter, FIRST_PARTY_KINDS, kebab } from "@refractkit/core/adapter";
 import type { Core, File, PrintContext, ThemeModel } from "@refractkit/core/adapter";
 import { layerStatement } from "@refractkit/css-print";
-import { derivationsModule } from "./derivations.js";
+import { derivationsModule } from "@refractkit/css-print";
 import { scopeBlock, tokenBlock } from "@refractkit/css-print";
 import { ruleBlocks } from "@refractkit/css-print";
 import { classMapOf } from "@refractkit/css-print";
@@ -21,7 +21,7 @@ export { cssPropertyName } from "@refractkit/css-print";
 export { exprText } from "@refractkit/css-print";
 export { EXPRESSION } from "@refractkit/css-print";
 export { layerNames, layerStatement } from "@refractkit/css-print";
-export { derivationData, derivationsModule } from "./derivations.js";
+export { derivationData, derivationsModule } from "@refractkit/css-print";
 export { scopeBlock, tokenBlock } from "@refractkit/css-print";
 export { checkLayers, classMapOf, layerOf, strategyResult } from "@refractkit/css-print";
 export type { Feature as FloorFeature } from "@refractkit/css-print";

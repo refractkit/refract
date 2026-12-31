@@ -5,8 +5,8 @@ import type { Expr, ValueEntry } from "@refractkit/core/adapter";
 import { keyframesName, kebab } from "@refractkit/core/adapter";
 import { exprText, literalText, NoForm } from "./expression.js";
 import type { Names } from "./expression.js";
-import { pretty } from "./emit.js";
-import type { Emit } from "./emit.js";
+import { declarationLine, pretty, printedDeclaration } from "./emit.js";
+import type { Emit, DeclarationRewrite, PrintedDeclaration } from "./emit.js";
 
 type Fields = Readonly<Record<string, Expr>>;
 const digits = (n: number): string => String(Math.round(n * 1e4) / 1e4 || n);
@@ -146,8 +146,15 @@ export function structuredText(e: ValueEntry, n: Names): string {
 }
 export const STRUCTURED_KINDS: ReadonlySet<string> = new Set(Object.keys(PRINTERS));
 
-/** A keyframes token as an `@keyframes` block at `depth` (the name is `<prefix>-<name>`): one block per offset, a declaration's property kebab-case, its value by the one value printer (a reference as `var()`). */
-export function keyframesBlock(e: ValueEntry, n: Names, depth: number, out: Emit = pretty): string {
+/** A keyframes token as data: the printed name, and per offset (`0%`, `from`) its declarations. */
+export interface KeyframesPiece {
+  readonly name: string;
+  readonly source: string;
+  readonly stops: readonly { readonly selector: string; readonly declarations: readonly PrintedDeclaration[] }[];
+}
+
+/** A keyframes token's piece (the name is `<prefix>-<name>`): a declaration's property kebab-case, its value by the one value printer (a reference as `var()`). */
+export function keyframesPiece(e: ValueEntry, n: Names): KeyframesPiece {
   const name = keyframesName(e.path.split(".").slice(2).join("-"), { prefix: n.prefix });
   const layers = layersOf(e);
   if (layers === "none") throw new NoForm("a keyframes token has frames");
@@ -156,7 +163,17 @@ export function keyframesBlock(e: ValueEntry, n: Names, depth: number, out: Emit
     const d = l["declarations"];
     const props = d?.kind === "struct" ? (d.layers[0] as Fields) : {};
     if (typeof offset !== "string") throw new NoForm("a keyframes offset that is not text");
-    return out.rule(offset, Object.entries(props).map(([p, v]) => `${cssName(p)}: ${v.kind === "literal" ? literalText(v.value as never, n) : exprText(v, n)};`), depth + 1);
+    return { selector: offset, declarations: Object.entries(props).map(([p, v]) => printedDeclaration(cssName(p), v.kind === "literal" ? literalText(v.value as never, n) : exprText(v, n))) };
   });
-  return out.at(`@keyframes ${name}`, stops, depth);
+  return { name, source: e.source, stops };
+}
+
+/** The `@keyframes` block of a piece at `depth`, one block per offset; `value` is what is written for a declaration's value. */
+export function printKeyframes(k: KeyframesPiece, depth: number, out: Emit = pretty, rewrite?: DeclarationRewrite): string {
+  return out.at(`@keyframes ${k.name}`, k.stops.map((s) => out.rule(s.selector, s.declarations.map((d) => declarationLine(d, rewrite)), depth + 1)), depth);
+}
+
+/** A keyframes token as an `@keyframes` block at `depth`. */
+export function keyframesBlock(e: ValueEntry, n: Names, depth: number, out: Emit = pretty): string {
+  return printKeyframes(keyframesPiece(e, n), depth, out);
 }

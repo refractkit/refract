@@ -1,78 +1,107 @@
 // The rules of theme.css (ADR 0010 decision 2, ADR 0007 decisions 1 and 6; M1.T6.S5): every rule the strategy result and the model's global rules give, written as `@layer <leaf> { … }` blocks in the layer
 // statement's order. A rule's selector, wrappers and layer come from `selector` and `layerOf`; its declarations from `partDeclarations` (references as `var(--…)`, a varying declaration as its generated variable).
-// Written against the output interface only. The utility classes print last, each layer's in the model's order. An island's file prints its token side and the page colour of its scope element (`themeSurface`), no part rules: they have no carrier yet (step 162 Open 2).
+// Written against the output interface only. `rulePieces` gives the rules as data and `printRulePieces` writes them (the SCSS adapter prints the same pieces in partials and mixins); `ruleBlocks` is the two together. The utility classes print last, each layer's in the model's order. An island's file prints its token side and the page colour of its scope element (`themeSurface`), no part rules: they have no carrier yet (step 162 Open 2).
 // A rule that cannot be written (a selector over a state the context lacks, a value with no CSS form) is reported and left out; the tokens and the other rules still print (Q949).
 import { className } from "@refractkit/core/adapter";
-import type { Core, PrintContext, Rule, ThemeModel } from "@refractkit/core/adapter";
+import type { Condition, Core, PrintContext, ReadForm, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { layerNames } from "./layers.js";
-import { partDeclarations } from "./parts.js";
+import { declarationsOf } from "./parts.js";
 import { containerRules } from "./selectors.js";
 import { printStructuralRule, selector } from "./selectors.js";
 import type { PrintedSelector } from "./selectors.js";
 import { selectorItems } from "./specificity.js";
 import { layerText, nameFormOf } from "./tokens.js";
-import { checkLayers, layerOf, strategySplit } from "./strategy.js";
+import { checkLayers, layerOf, sharedRules, strategySplit } from "./strategy.js";
 import { NoForm } from "./expression.js";
 import type { Names } from "./expression.js";
-import { emitFor } from "./emit.js";
-import type { Emit } from "./emit.js";
+import { declarationLine, emitFor, printedDeclaration } from "./emit.js";
+import type { DeclarationRewrite, Emit, PrintedDeclaration } from "./emit.js";
 
 type Print = Pick<PrintContext, "prefix" | "rootSize" | "options" | "report"> & Partial<Pick<PrintContext, "root">>;
 
-/** One rule ready to write: its layer, its selectors with their at-rules, and its declaration lines. */
-interface Piece {
-  layer: string;
-  selectors: readonly PrintedSelector[];
-  lines: readonly string[];
-  source: string;
-  /** The component a part rule belongs to (every part rule has one): rules merge into one at-rule block only within a component. */
-  owner?: string;
-  /** A utility class: its neighbours share the hover media block too. */
-  utility?: true;
-  /** The condition of a utility class under a mode: its neighbours of the same condition print their attribute copies together, then their media copies. */
-  mode?: string;
-  /** The component whose file holds it under `files: "components"`; absent: `theme.css`. */
-  component?: string;
+/** What a rule is: the reset's, a global element's (or `themeSurface`'s, the motion floor's), a layout structure's, a container's anchor class, a component part's, a utility class. */
+export type RuleKind = "reset" | "global" | "structure" | "container" | "part" | "utility";
+
+/** The component part a rule styles, with what a mixin needs to write the rule on a selector of the app's. */
+export interface RulePart {
+  component: string;
+  part: string;
+  /** The part's own class, without the dot: the anchor its selectors name (`df-button-icon`). */
+  className: string;
+  /** The rule's condition as the model names it: axis values, state, `at`, `container`, `env`, `aria`, `data`, `has`, `within`, `pseudo`. */
+  condition: Condition;
+  /** With `condition`, what `selector()` needs to write the rule's selector again under a changed condition (an axis taken out): the model rule's own fields. */
+  read?: ReadForm;
+  negatesDisabled?: true;
+  /** The other parts (`button.root`) whose class the selectors name too, through `within` or `has`; empty when the rule needs its own part's class only. */
+  otherParts: readonly string[];
 }
 
-/** One rule of a group: its selector items, whether they print on one line, its lines. */
-interface GroupRule {
-  items: readonly string[];
-  oneLine: boolean;
-  lines: readonly string[];
+/** One rule as data: one selector list under one chain of at-rules. A rule with a hover half is two of these. The list is in print order. */
+export interface RulePiece {
+  kind: RuleKind;
+  /** The leaf cascade layer (`refract.base.parts`). */
+  layer: string;
+  /** The items of the selector list. */
+  selectors: readonly string[];
+  /** The list is written on one line. */
+  oneLine?: true;
+  /** The at-rules around the rule, outermost first (`@media (hover: hover)`, `@container df-x (width >= 480px)`). */
+  wrappers: readonly string[];
+  declarations: readonly PrintedDeclaration[];
+  /** The place in the theme the rule comes from. */
+  source: string;
+  /** Whose rule it is: the component, the structure's path, `utilities`, the container, the global's path. Neighbouring structure, part and utility rules of one owner share at-rule blocks. */
+  owner: string;
+  /** On `kind: "part"` only. */
+  part?: RulePart;
+  /** A forced-colors fix the printer derived; it can hold the selectors of several parts, see `sharedBy`. */
+  derived?: "edge" | "ring";
+  /** On a derived fix: each part in it with its own items of `selectors`. `part` is the first of them. */
+  sharedBy?: readonly { part: RulePart; selectors: readonly string[] }[];
+  /** On a utility class under a mode: the mode condition. Neighbours with the same one print their attribute copies together, then their media copies. */
+  utilityMode?: string;
+}
+
+export interface RulePieces {
+  pieces: readonly RulePiece[];
+  /** What was left out, each with a reason: a rule with no CSS form or no carrier. */
+  skipped: { rule: Rule; why: string }[];
+  /** With `split`: the components that get a file of their own (one with no rule too), in the order of `core.parts`; the `part` pieces are theirs, every other piece is the theme's. */
+  components: readonly string[];
+}
+
+/** How the text of a piece is rewritten on its way out; grouping is decided on the pieces as they are. */
+export interface PrintRewrite extends DeclarationRewrite {
+  selector?: (selector: string) => string;
+  atRule?: (atRule: string) => string;
 }
 
 /** The blocks of rules that share their wrappers: the wrappers nested outermost first, then each rule's selector list (one item to a line unless it is `oneLine`) and lines. */
-function blocksOf(wrappers: readonly string[], rules: readonly GroupRule[], depth: number, out: Emit): string[] {
+function blocksOf(wrappers: readonly string[], rules: readonly RulePiece[], depth: number, out: Emit, rewrite: PrintRewrite): string[] {
   const [wrapper, ...rest] = wrappers;
-  return wrapper !== undefined ? [out.at(wrapper, blocksOf(rest, rules, depth + 1, out), depth)] : rules.map((r) => out.rule(r.items, r.lines, depth, r.oneLine));
-}
-
-/** A rule's groups: the selectors that share their at-rules (and their one-line form) are one list; a different wrapper is a group of its own (the hover half). */
-type Group = GroupRule & { wrappers: readonly string[]; owner?: string; utility?: true };
-
-function pieceGroups(p: Piece): Group[] {
-  const groups = new Map<string, Group>();
-  for (const s of p.selectors) {
-    const key = `${s.oneLine === true ? "1" : "0"}${s.wrappers.join("\0")}`;
-    const g = groups.get(key) ?? { wrappers: s.wrappers, items: [], oneLine: s.oneLine === true, lines: p.lines, ...(p.owner !== undefined && { owner: p.owner }), ...(p.utility && { utility: true as const }) };
-    for (const i of selectorItems(s.selector)) if (!g.items.includes(i)) (g.items as string[]).push(i);
-    groups.set(key, g);
-  }
-  return [...groups.values()];
+  if (wrapper !== undefined) return [out.at(rewrite.atRule?.(wrapper) ?? wrapper, blocksOf(rest, rules, depth + 1, out, rewrite), depth)];
+  return rules.map((r) =>
+    out.rule(
+      rewrite.selector === undefined ? r.selectors : r.selectors.map(rewrite.selector),
+      r.declarations.map((d) => declarationLine(d, rewrite)),
+      depth,
+      r.oneLine === true,
+    ),
+  );
 }
 
 /**
- * The groups of a layer in print order: the pieces' own, except that neighbouring utility classes of one mode condition print every attribute copy and then every media copy, so the media
+ * The pieces of a layer in print order: their own, except that neighbouring utility classes of one mode condition print every attribute copy and then every media copy, so the media
  * copies share one block. No winner changes: the copies of two such classes differ only in the class, so wherever the earlier one's media copy matches, the later one's does too and still comes after it.
  */
-function orderedGroups(list: readonly Piece[]): Group[] {
-  const out: Group[] = [];
+function ordered(list: readonly RulePiece[]): RulePiece[] {
+  const out: RulePiece[] = [];
   for (let i = 0; i < list.length; ) {
-    const mode = list[i]!.mode;
+    const mode = list[i]!.utilityMode;
     let j = i + 1;
-    while (mode !== undefined && list[j]?.mode === mode) j++;
-    const run = list.slice(i, j).flatMap(pieceGroups);
+    while (mode !== undefined && list[j]?.utilityMode === mode) j++;
+    const run = list.slice(i, j);
     const first = [...new Set(run.map((g) => g.wrappers.join("\0")))];
     if (mode !== undefined) run.sort((a, b) => first.indexOf(a.wrappers.join("\0")) - first.indexOf(b.wrappers.join("\0")));
     for (const g of run) out.push(g);
@@ -81,19 +110,61 @@ function orderedGroups(list: readonly Piece[]): Group[] {
   return out;
 }
 
+const SHARES: ReadonlySet<RuleKind> = new Set<RuleKind>(["structure", "part", "utility"]);
+
 /** The text of a layer's pieces. Consecutive rules of one component that sit under the same wrapper chain print in one block of it (the hand-traced goldens' `reduced-motion`, an axis's width rules; two components' rules never share a block, the strategy's order across parts is 's); under `@media (hover: hover)` each part rule keeps its own block (as every hand-traced golden has it), utility classes share it. */
-function layerBlocks(list: readonly Piece[], depth: number, out: Emit): string[] {
-  const runs: { wrappers: readonly string[]; owner: string | undefined; rules: GroupRule[] }[] = [];
-  for (const g of orderedGroups(list)) {
+function layerBlocks(list: readonly RulePiece[], depth: number, out: Emit, rewrite: PrintRewrite): string[] {
+  const runs: { first: RulePiece; rules: RulePiece[] }[] = [];
+  for (const g of ordered(list)) {
     const last = runs[runs.length - 1];
-    if (last !== undefined && g.owner !== undefined && last.owner === g.owner && g.wrappers.length > 0 && (g.utility === true || !g.wrappers.includes("@media (hover: hover)")) && last.wrappers.join("\0") === g.wrappers.join("\0")) last.rules.push(g);
-    else runs.push({ wrappers: g.wrappers, owner: g.owner, rules: [g] });
+    if (last !== undefined && SHARES.has(g.kind) && SHARES.has(last.first.kind) && last.first.owner === g.owner && g.wrappers.length > 0 && (g.kind === "utility" || !g.wrappers.includes("@media (hover: hover)")) && last.first.wrappers.join("\0") === g.wrappers.join("\0")) last.rules.push(g);
+    else runs.push({ first: g, rules: [g] });
   }
-  return runs.flatMap((r) => blocksOf(r.wrappers, r.rules, depth, out));
+  return runs.flatMap((r) => blocksOf(r.first.wrappers, r.rules, depth, out, rewrite));
 }
 
-/** A rule's declaration lines; a value with no CSS form leaves the rule out, reported by the caller (a bug of the printer is thrown, not reported). */
-function lineText(make: () => string[], rule: Rule, skipped: { rule: Rule; why: string }[]): string[] | undefined {
+/**
+ * The pieces as `@layer` blocks in the layer statement's order, with the grouping `theme.css` has. `layers` holds each layer's blocks (one level inside the layer), `text` the whole (`""` for no piece).
+ * `deepest` is the deepest island's depth, as in the layer statement.
+ */
+export function printRulePieces(pieces: readonly RulePiece[], options: { deepest?: number; min?: boolean; rewrite?: PrintRewrite } = {}): { layers: { layer: string; blocks: string[] }[]; text: string } {
+  const out: Emit = emitFor(options.min === true);
+  const layers = layerNames(options.deepest ?? 1).flatMap((layer) => {
+    const mine = pieces.filter((p) => p.layer === layer);
+    return mine.length === 0 ? [] : [{ layer, blocks: layerBlocks(mine, 1, out, options.rewrite ?? {}) }];
+  });
+  return { layers, text: layers.map((l) => layerText(out, l.layer, l.blocks)).join(out.min ? "" : "\n") };
+}
+
+/** A printed rule's pieces: the selectors that share their at-rules (and their one-line form) are one list; a different wrapper is a piece of its own (the hover half). */
+function piecesOf(selectors: readonly PrintedSelector[], rest: Omit<RulePiece, "selectors" | "wrappers" | "oneLine">): RulePiece[] {
+  const lists = new Map<string, { items: string[]; wrappers: readonly string[]; oneLine: boolean }>();
+  for (const s of selectors) {
+    const key = `${s.oneLine === true ? "1" : "0"}${s.wrappers.join("\0")}`;
+    const g = lists.get(key) ?? { items: [], wrappers: s.wrappers, oneLine: s.oneLine === true };
+    for (const i of selectorItems(s.selector)) if (!g.items.includes(i)) g.items.push(i);
+    lists.set(key, g);
+  }
+  return [...lists.values()].map((g) => ({ ...rest, selectors: g.items, wrappers: g.wrappers, ...(g.oneLine && { oneLine: true as const }) }));
+}
+
+function rulePart(name: string, { condition, read, negatesDisabled }: Pick<Rule, "condition" | "read" | "negatesDisabled">, prefix: string): RulePart {
+  const component = name.slice(0, name.indexOf("."));
+  const part = name.slice(name.indexOf(".") + 1);
+  const of = (p: string, c: string): string => (p.includes(".") ? p : `${c}.${p}`);
+  const others = new Set<string>();
+  if (condition.has?.part !== undefined) others.add(of(condition.has.part, component));
+  if (condition.within !== undefined) {
+    const subject = of(condition.within.part, component);
+    others.add(subject);
+    if (condition.within.has?.part !== undefined) others.add(of(condition.within.has.part, subject.slice(0, subject.indexOf("."))));
+  }
+  others.delete(name);
+  return { component, part, className: className(component, { prefix, part }), condition, ...(read !== undefined && { read }), ...(negatesDisabled !== undefined && { negatesDisabled }), otherParts: [...others] };
+}
+
+/** A rule's declarations; a value with no CSS form leaves the rule out, reported by the caller (a bug of the printer is thrown, not reported). */
+function declared(make: () => PrintedDeclaration[], rule: Rule, skipped: { rule: Rule; why: string }[]): PrintedDeclaration[] | undefined {
   try {
     return make();
   } catch (e) {
@@ -114,18 +185,30 @@ export interface RuleSections {
 
 /** The text of the `@layer` blocks of every rule the model has, in the statement's order (`""` when it has none). */
 export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: number, min = false, split = false, readable = false): RuleSections & { text: string } {
+  const all = rulePieces(model, core, ctx, { deepest, split, readable: readable && !min });
+  const main = printRulePieces(split ? all.pieces.filter((p) => p.part === undefined) : all.pieces, { deepest, min });
+  const components = new Map(all.components.map((c) => [c, printRulePieces(all.pieces.filter((p) => p.part?.component === c), { deepest, min }).text] as const));
+  return { layers: main.layers, skipped: all.skipped, text: main.text, components };
+}
+
+/**
+ * Every rule the model has, as data, in print order; what is left out is reported through `ctx`. `split`: as for `files: "components"` (what the printer derives stays within one component).
+ * `readable`: the declarations carry their comments.
+ */
+export function rulePieces(model: ThemeModel, core: Core, ctx: Print, options: { deepest?: number; split?: boolean; readable?: boolean } = {}): RulePieces {
+  const { split = false, readable = false, deepest = 1 } = options;
   const prefix = ctx.prefix;
-  const out: Emit = emitFor(min);
-  const n: Names = { core, prefix, rootSize: ctx.rootSize, nameForm: nameFormOf(core.values(model)), ...(readable && !min && { readable: true }), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
+  const n: Names = { core, prefix, rootSize: ctx.rootSize, nameForm: nameFormOf(core.values(model)), ...(readable && { readable: true }), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };
   const skipped: RuleSections["skipped"] = [];
-  const pieces: Piece[] = [];
+  const pieces: RulePiece[] = [];
+  // a `container:` declaration as data (`containerRules` gives it as `container: <name> / <type>`)
+  const containerOf = (text: string): PrintedDeclaration => printedDeclaration("container", text.slice("container: ".length));
 
   // the components' part rules, in the strategy's print order (forced-colors fixes behind the option)
-  const partComponent = (part: string): string => part.slice(0, part.indexOf("."));
   // split: each component's rules come from the strategy over its own rules alone (composed once, partitioned by owner), so what is derived (a forced-colors fix, grouped by one body) never joins two components' selectors (step 159 E12)
   const strategies = strategySplit(model, core, ctx, "composed", split, model.context.containers.flatMap((c) => (c.establishedBy ?? []).map((e) => e.component)));
-  const established = new Map<string, string>(); // part class -> its container declaration, written on the part's first base rule
-  const anchors: Piece[] = [];
+  const established = new Map<string, PrintedDeclaration>(); // part class -> its container declaration, written on the part's first base rule
+  const anchors: RulePiece[] = [];
   // every free anchor class (`.cq-<name>`) stays in theme.css (Q953, ADR 0007 d1: a component file holds only its own part rules); only a part's own `container:` declaration travels with the part. theme.css loads before
   // the component files: the anchor and the establishing part tie in refract.base.parts, and the part, later, wins (a follow-up for the manifest and the docs, L3)
   // Structural rules print in the pass below (before the part rules, Q1347), in a pass with `component === undefined`, so they stay in theme.css (L7).
@@ -133,10 +216,9 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
   const named = (c: { name: string; establishedBy?: readonly { component: string }[] }): boolean => (c.establishedBy ?? []).length > 0 && (c.establishedBy ?? []).every((e) => e.component === c.name);
   for (const c of [...model.context.containers].sort((a, b) => Number(named(a)) - Number(named(b)))) {
     for (const r of containerRules(c, prefix)) {
-      const decl = `${r.declaration};`;
       const own = (c.establishedBy ?? []).find((e) => `.${className(e.component, { prefix, part: e.part })}` === r.selector);
-      if (own !== undefined) established.set(`${own.component}.${own.part}`, decl);
-      else anchors.push({ layer: "refract.base.parts", selectors: [{ selector: r.selector, wrappers: [] }], lines: [decl], source: `containers.${c.name}` });
+      if (own !== undefined) established.set(`${own.component}.${own.part}`, containerOf(r.declaration));
+      else anchors.push({ kind: "container", layer: "refract.base.parts", selectors: [r.selector], wrappers: [], declarations: [containerOf(r.declaration)], source: `containers.${c.name}`, owner: `containers.${c.name}` });
     }
   }
   pieces.push(...anchors);
@@ -151,22 +233,33 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
       skipped.push({ rule, why: e instanceof Error ? e.message : String(e) });
       continue;
     }
-    const lines = lineText(() => partDeclarations(rule, model, core, n), rule, skipped);
-    if (lines === undefined || lines.length === 0) continue;
-    pieces.push({ layer: layerOf(rule, model), selectors: printed, lines, source: rule.source, owner: rule.owner.path });
+    const declarations = declared(() => declarationsOf(rule, model, core, n), rule, skipped);
+    if (declarations === undefined || declarations.length === 0) continue;
+    pieces.push(...piecesOf(printed, { kind: "structure", layer: layerOf(rule, model), declarations, source: rule.source, owner: rule.owner.path }));
   }
 
   for (const { result } of strategies) skipped.push(...result.skipped);
   for (const r of strategies.flatMap((x) => x.result.rules)) {
     const mine = established.get(r.part);
     const base = mine !== undefined && r.layer === "refract.base.parts" && Object.keys(r.rule.condition).length === 0;
-    const lines = lineText(() => partDeclarations(r.rule, model, core, n), r.rule, skipped);
-    if (lines === undefined || (lines.length === 0 && !base)) continue;
+    const declarations = declared(() => declarationsOf(r.rule, model, core, n), r.rule, skipped);
+    if (declarations === undefined || (declarations.length === 0 && !base)) continue;
     if (base) established.delete(r.part);
-    pieces.push({ layer: r.layer, selectors: r.selectors, lines: base ? [mine, ...lines] : lines, source: r.rule.source, owner: partComponent(r.part), ...(split && { component: partComponent(r.part) }) });
+    const part = rulePart(r.part, r.rule, prefix);
+    const shared = sharedRules.get(r);
+    for (const piece of piecesOf(r.selectors, { kind: "part", layer: r.layer, declarations: base ? [mine, ...declarations] : declarations, source: r.rule.source, owner: part.component, part, ...(r.derived !== undefined && { derived: r.derived }) })) {
+      const sharedBy = (shared ?? []).flatMap((x) => {
+        const theirs = x.selectors.flatMap((s) => selectorItems(s.selector)).filter((i) => piece.selectors.includes(i));
+        return theirs.length === 0 ? [] : [{ part: rulePart(x.part, x.rule, prefix), selectors: theirs }];
+      });
+      pieces.push(shared === undefined ? piece : { ...piece, sharedBy });
+    }
   }
   // a part that establishes a container and has no base rule: its own rule, so the container still exists
-  for (const [part, decl] of established) pieces.push({ layer: "refract.base.parts", selectors: [{ selector: `.${className(part.slice(0, part.indexOf(".")), { prefix, part: part.slice(part.indexOf(".") + 1) })}`, wrappers: [] }], lines: [decl], source: `containers.${part}`, ...(split && { component: partComponent(part) }) });
+  for (const [name, declaration] of established) {
+    const part = rulePart(name, { condition: {} }, prefix);
+    pieces.push({ kind: "part", layer: "refract.base.parts", selectors: [`.${part.className}`], wrappers: [], declarations: [declaration], source: `containers.${name}`, owner: part.component, part });
+  }
 
   // the globals: the reset, the elements, themeSurface, the accessibility entries and the reduced-motion floor (model order); an element's `use` is folded in as a part's is (`compose`, ADR 0002 decision 13: its mixins' declarations, its own winning)
   for (const rule of core.compose(model)) {
@@ -182,9 +275,9 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
       skipped.push({ rule, why: "it prints through variables" });
       continue;
     }
-    const lines = lineText(() => partDeclarations(rule, model, core, n), rule, skipped);
-    if (lines === undefined || lines.length === 0) continue;
-    pieces.push({ layer: layerOf(rule, model), selectors: printed, lines, source: rule.source });
+    const declarations = declared(() => declarationsOf(rule, model, core, n), rule, skipped);
+    if (declarations === undefined || declarations.length === 0) continue;
+    pieces.push(...piecesOf(printed, { kind: rule.owner.path.startsWith("globals.reset.") ? "reset" : "global", layer: layerOf(rule, model), declarations, source: rule.source, owner: rule.owner.path }));
   }
   // the utility classes (ADR 0007 decision 6), in the model's order (it is load-bearing: in `p-md px-lg` the later `px-lg` keeps its inline padding); they belong to no component, so they stay in theme.css
   for (const rule of model.rules) {
@@ -196,24 +289,13 @@ export function ruleBlocks(model: ThemeModel, core: Core, ctx: Print, deepest: n
       skipped.push({ rule, why: e instanceof Error ? e.message : String(e) });
       continue;
     }
-    const lines = lineText(() => partDeclarations(rule, model, core, n), rule, skipped);
-    if (lines === undefined || lines.length === 0) continue;
+    const declarations = declared(() => declarationsOf(rule, model, core, n), rule, skipped);
+    if (declarations === undefined || declarations.length === 0) continue;
     // one owner for all of them: neighbours under one at-rule share its block, as a component's rules do
-    pieces.push({ layer: layerOf(rule, model), selectors: printed, lines, source: rule.source, owner: "utilities", utility: true, ...(rule.condition.mode !== undefined && { mode: JSON.stringify(rule.condition.mode) }) });
+    pieces.push(...piecesOf(printed, { kind: "utility", layer: layerOf(rule, model), declarations, source: rule.source, owner: "utilities", ...(rule.condition.mode !== undefined && { utilityMode: JSON.stringify(rule.condition.mode) }) }));
   }
   for (const { rule, why } of skipped)
     ctx.report({ code: "css.not-yet", path: rule.source, problem: `the css adapter does not print the rule ${rule.source}: ${why}`, fix: "it is printed when the state or value reaches what the adapter can write; remove the rule to silence this" });
   checkLayers(pieces.map((p) => ({ layer: p.layer, rule: { source: p.source } })), deepest);
-
-  const names = layerNames(deepest);
-  const sections = (list: Piece[]): { layer: string; blocks: string[] }[] =>
-    names.flatMap((layer) => {
-      const mine = list.filter((p) => p.layer === layer);
-      return mine.length === 0 ? [] : [{ layer, blocks: layerBlocks(mine, 1, out) }];
-    });
-  const textOf = (ls: { layer: string; blocks: string[] }[]): string => ls.map((l) => layerText(out, l.layer, l.blocks)).join(out.min ? "" : "\n");
-  const layers = sections(pieces.filter((p) => p.component === undefined));
-  const components = new Map<string, string>();
-  for (const c of split ? strategies.flatMap((x) => (x.component === undefined ? [] : [x.component])) : []) components.set(c, textOf(sections(pieces.filter((p) => p.component === c))));
-  return { layers, skipped, text: textOf(layers), components };
+  return { pieces, skipped, components: split ? strategies.flatMap((x) => (x.component === undefined ? [] : [x.component])) : [] };
 }

@@ -2,16 +2,16 @@
 // them (the declarations `tokenBlock` plans, so the data cannot say what the CSS does not), colours spelled as `oklch()`, layer names as the CSS layers. The golden is
 // `packages/theme-fixtures/golden/expected/css-only/derivations.json`.
 import type { Core, DerivationResolved, DerivationScale, DerivationSeed, EntryValue, Expr, PrintContext, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
-import { layerNames } from "@refractkit/css-print";
+import { layerNames } from "./layers.js";
 import { hashOf } from "./printed-hash.js";
 import { PRINTED_MIN } from "./printed-min.js";
 import { RETHEME_APPLY_BRANDS_SOURCE, RETHEME_APPLY_SOURCE } from "./retheme-apply-source.js";
 import { RETHEME_BRANDS_SOURCE, RETHEME_BRANDS_WIDTHS_SOURCE, RETHEME_SOURCE, RETHEME_WIDTHS_SOURCE } from "./retheme-source.js";
 import { isFixed, NAMES_SOURCE, printedData, textOf } from "./printed-data.js";
 import type { Decl, Modes, Way } from "./printed-data.js";
-import type { Names } from "@refractkit/css-print";
-import { declarationValue, modeSelector, nameFormOf, seedUnitOf, tokenBlock } from "@refractkit/css-print";
-import type { Block, DeclRecord } from "@refractkit/css-print";
+import type { Names } from "./expression.js";
+import { declarationValue, modeSelector, nameFormOf, seedUnitOf, tokenBlock } from "./tokens.js";
+import type { Block, DeclRecord } from "./tokens.js";
 
 type Json = Record<string, unknown>;
 

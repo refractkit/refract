@@ -7,7 +7,8 @@ import { bindingSelector, boundBy, modeSelector, setsSelectors, windowText } fro
 import type { Mode } from "./selectors.js";
 import { emitFor, oneLine } from "./emit.js";
 import type { Emit } from "./emit.js";
-import { keyframesBlock, STRUCTURED_KINDS, structuredText } from "./structured.js";
+import { keyframesPiece, printKeyframes, STRUCTURED_KINDS, structuredText } from "./structured.js";
+import type { KeyframesPiece } from "./structured.js";
 import { assertTokenSelector } from "./specificity.js";
 import type { Names } from "./expression.js";
 
@@ -400,6 +401,19 @@ const ownFirst = (list: readonly (Window & { own: boolean })[]): Window[] => [..
  * toggle lines a mode prints are those of every user-flipped mode a token varies by (adding an island never changes this file). A mode's blocks hold only the tokens a change of that mode can reach (`pruneInsensitive`). Only the two typed errors leave a token out; anything else is a bug.
  */
 export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, opts: { min?: boolean; untrimmed?: boolean; readable?: boolean } = {}): Block {
+  const { block, parts, keyframes } = tokenParts(model, core, prefix, rootSize, opts);
+  const out = emitFor(opts.min === true);
+  // the keyframes last in the layer
+  return { ...block, text: layerText(out, "refract.tokens", [...parts, ...keyframes.map((k) => printKeyframes(k, 1, out))]) };
+}
+
+/** `tokenBlock` without its `@keyframes`: `text` is the layer with the custom properties alone (`""` when there are none), and the keyframes come as data (`printKeyframes` writes one). */
+export function tokenBlockAndKeyframes(model: ThemeModel, core: Core, prefix: string, rootSize: number, opts: { min?: boolean; untrimmed?: boolean; readable?: boolean } = {}): Block & { keyframes: readonly KeyframesPiece[] } {
+  const { block, parts, keyframes } = tokenParts(model, core, prefix, rootSize, opts);
+  return { ...block, text: layerText(emitFor(opts.min === true), "refract.tokens", parts), keyframes };
+}
+
+function tokenParts(model: ThemeModel, core: Core, prefix: string, rootSize: number, opts: { min?: boolean; untrimmed?: boolean; readable?: boolean }): { block: Omit<Block, "text">; parts: readonly string[]; keyframes: readonly KeyframesPiece[] } {
   const { min = false, untrimmed = false } = opts;
   const readable = opts.readable === true && !min;
   const out: Emit = emitFor(min);
@@ -649,16 +663,17 @@ export function tokenBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     }
     if (items.length > 0) parts.push(out.at(span.media, items.map((i) => (i.bind === undefined ? rule(i.sel, i.decls, 2) : out.at(i.bind, [rule(i.sel, i.decls, 3)], 2))), 1));
   }
-  // the keyframes last in the layer: a token that cannot print is reported like any other
+  // a keyframes token that cannot print is reported like any other
+  const keyframes: KeyframesPiece[] = [];
   for (const f of frames) {
     try {
-      parts.push(keyframesBlock(f, n, 1, out));
+      keyframes.push(keyframesPiece(f, n));
     } catch (err) {
       if (!(err instanceof NotYet || err instanceof NoForm)) throw err;
       notYet.push({ entry: f, why: err.message, noForm: err instanceof NoForm });
     }
   }
-  return { text: layerText(out, "refract.tokens", parts), decls, notYet, selectors, sets: setsPrinted, pruned };
+  return { block: { decls, notYet, selectors, sets: setsPrinted, pruned }, parts, keyframes };
 }
 
 export interface ScopeFile {

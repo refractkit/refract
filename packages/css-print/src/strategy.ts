@@ -22,6 +22,9 @@ export interface StrategyRule {
   /** Set on a derived forced-colors fix: an `edge` (a transparent outline where a background has no border) or a focus `ring`; absent on the theme's own rules. */
   readonly derived?: "edge" | "ring";
 }
+/** For a derived fix that several rules of the strategy share (one body, one selector list): each of those rules with its own selectors. */
+export const sharedRules = new WeakMap<StrategyRule, StrategyRule[]>();
+
 export interface StrategyResult {
   readonly rules: readonly StrategyRule[];
   /** Each part (`button.root`, as `core.parts` lists them) → the class string its element carries; axis values never change it (they are attributes). */
@@ -99,11 +102,13 @@ function withForcedColors(model: ThemeModel, core: Core, composed: readonly Rule
     }
     const first = groups.get(body(row));
     if (first !== undefined) {
+      sharedRules.get(first)!.push(row);
       (first.selectors as PrintedSelector[]).push(...row.selectors.filter((s) => !first.selectors.some((x) => x.selector === s.selector)));
       continue;
     }
     const group: StrategyRule = { ...row, selectors: [...row.selectors] };
     groups.set(body(row), group);
+    sharedRules.set(group, [row]);
     (row.derived === "edge" ? edges : rest).push(group);
   }
   const at = rest.findIndex((r) => (r.rule.condition.env ?? []).includes("forced-colors"));
