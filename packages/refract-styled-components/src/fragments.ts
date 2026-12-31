@@ -8,7 +8,7 @@ import { cutByStylis, safeSelector } from "./stylis.js";
 import { PROCESS } from "./version.js";
 
 const HEAD = `// The theme's styles for your own styled components: \`styled.a\`\${buttonStyles.root({ kind: "soft" })}\`\`. Each call gives CSS as a string. No directive, and no import of styled-components.\n`;
-const OPTIONS_DOC = "/** `unlayered: true` prints the rules outside the theme's layers: they then beat every layered rule, also the theme's disabled and forced-colors ones, and your own plain declarations beside the fragment: put those in `&& { … }`. */\n";
+const OPTIONS_DOC = "/** `unlayered: true` prints the rules outside the theme's layers: they then beat every layered rule, also the theme's disabled and forced-colors ones, and your own plain declarations beside the fragment: put those after it in `& { … }`. */\n";
 
 // In `text`, the axes a call fixes pick the rule's selector (`fixed`, a bit each), and a rule of another value is left out.
 const runtime = (ts: boolean): string => {
@@ -76,9 +76,8 @@ export function fragmentsModule(model: ThemeModel, core: Core, ctx: PrintContext
     const info = context.axes[`components.${component}`] ?? {};
     // they come in the order of the layers, so the runtime opens each layer once
     const mine = piecesOfPart(pieces, component, part);
-    // the root takes every axis of the component; another part those its rules ask for, on itself or on the root
-    const read = new Set(mine.flatMap((m) => axesAsked(m.part).map(([a]) => a)));
-    const axes = Object.keys(info).filter((a) => part === "root" || read.has(a));
+    // every part takes every axis of its component, so a child is given what its root is; one its rules don't ask for changes nothing
+    const axes = Object.keys(info);
     const valuesOf = (a: string): string[] => (info[a]!.values.length === 1 && info[a]!.values[0] === true ? ["true", "false"] : info[a]!.values.map(String));
     const rules = mine.map(({ piece, part: p }) => {
       const own = axesAsked(p);
@@ -98,7 +97,7 @@ export function fragmentsModule(model: ThemeModel, core: Core, ctx: PrintContext
     const modes = [...new Set(model.rules.filter((r) => r.owner.path === `components.${component}` && r.owner.kind === "part" && (r.part ?? "root") === part).flatMap((r) => Object.entries(r.sets ?? {}).map(([m, v]) => `\`${core.modeAttributeName(m, { prefix })}="${typeof v === "string" ? core.kebab(v) : String(v)}"\``)))];
     const doc = [
       `The styles of ${cls(qualified)}.${mine.length === 0 ? " This part has no rules of its own." : ""}`,
-      ...(axes.length === 0 ? [] : [`Axes: ${axes.map((a) => `${a}${info[a]!.default === undefined ? "" : ` (default ${String(info[a]!.default)})`}`).join(", ")}.${part === "root" ? "" : ` Give what you gave the root's fragment.`}`]),
+      ...(axes.length === 0 ? [] : [`Axes: ${axes.map((a) => `${a}${info[a]!.default === undefined ? "" : ` (default ${String(info[a]!.default)})`}`).join(", ")}.${part === "root" ? "" : ` Give what you gave the root's fragment, a default you rely on too: a rule for an axis left out looks for the root's class.`}`]),
       ...(others === "" ? [] : [`Some rules look at another element, which needs its class: ${others}.`]),
       ...(followers === "" ? [] : [`${followers} look${followers.includes(",") ? "" : "s"} at this part by its class: keep ${cls(qualified)} on your element there.`]),
       ...(modes.length === 0 ? [] : [`The class also sets a mode for what is inside; a fragment can't, so write the attribute: ${modes.join(", ")}.`]),

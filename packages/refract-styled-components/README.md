@@ -40,9 +40,9 @@ const Title = styled.h2`${mixins.typography("heading")}`;
 ```
 
 An axis you give is fixed to that value; one you leave out follows the element's attribute, as on the class. The rules
-stay in the theme's layers, so your own declarations win; `buttonStyles.root(null, { unlayered: true })` takes them out, and then your own go in
-`&& { … }` to win. A child part takes the axes it reads too: give `buttonStyles.icon({ kind: "soft" })` what you gave the
-root.
+stay in the theme's layers, so your own declarations win; `buttonStyles.root(null, { unlayered: true })` takes them out, and then your own go after
+it in `& { … }` to win. Give a child part what you gave the root, `buttonStyles.icon({ kind: "soft" })`, a default you
+rely on too.
 
 A fragment goes where declarations go: in a component's or a `css` template, in `&:hover { … }`, `.child { … }` or
 `@media`, and inside a rule of `createGlobalStyle`. It can't stand at the top of `createGlobalStyle` or in

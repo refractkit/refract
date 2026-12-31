@@ -130,8 +130,10 @@ describe.each(COPIES)("with %s", async (copy) => {
     const loose = render(app, "h(component.a`${styled.buttonStyles.root(null, { unlayered: true })}`)");
     expect(loose.text).not.toContain("@layer");
     // stylis puts plain declarations before the nested rules, so beside an unlayered fragment yours need a rule of their own
-    const after = render(app, "h(component.a`${styled.buttonStyles.root(null, { unlayered: true })} && { color: teal; }`)").css.rules.filter((x) => x.declarations.some(([p]) => p === "color"));
-    expect(after.at(-1)!.selector).toMatch(/^(\.[\w-]+)\1$/);
+    const after = render(app, "h(component.a`${styled.buttonStyles.root(null, { unlayered: true })} & { color: teal; }`)").css.rules.filter((x) => x.declarations.some(([p]) => p === "color"));
+    expect(after.at(-1)!.declarations.map((d) => d.join(":").replace(/\s/g, ""))).toEqual(["color:teal"]);
+    const nested = render(app, "h(component.a`.child { ${styled.buttonStyles.root(null, { unlayered: true })} & { color: teal; } }`)").css.rules.filter((x) => x.declarations.some(([p]) => p === "color"));
+    expect(nested.at(-1)!.selector).toMatch(/^\.[\w-]+ \.child$/);
     expect(loose.css.rules.length).toBe(render(app, "h(component.a`${styled.buttonStyles.root()}`)").css.rules.length);
   });
   it("a typography preset is its declarations in the parts' base layer", () => {
@@ -232,7 +234,7 @@ for (const given of all) for (let bits = 0; bits < 8; bits++) for (const pressed
   const fixed = Object.fromEntries(names.filter((_, i) => bits & (1 << i)).map((n) => [n, given[n]]));
   const open = names.filter((n) => !Object.hasOwn(fixed, n));
   const Root = styled.div\`\${buttonStyles.root(fixed)}\`;
-  const Icon = styled.div\`\${buttonStyles.icon(Object.fromEntries(Object.entries(fixed).filter(([n]) => n !== "tone")))}\`;
+  const Icon = styled.div\`\${buttonStyles.icon(fixed)}\`;
   const state = pressed ? { "aria-pressed": "true" } : {};
   // the class only where a rule still asks for it
   const cls = open.length > 0 || pressed ? { className: "df-button" } : {};
