@@ -50,7 +50,6 @@ export const slotValue = (t: { kind: string; unit?: string; live?: boolean } | u
 /** A value as plain JSON in DTCG's shapes; a structured value recurses over its fields. */
 export const dtcgShape = (core: Core, v: EntryValue, field?: string, kind?: string): Json => {
   if (kind === "fontFamily" && typeof raw(v) === "string") return families(raw(v) as string);
-  if (field === "timingFunction" && v.kind === "string") return dtcgShape(core, { kind: "easing", value: raw(v) } as EntryValue); // a layer's keyword as the easing token's: four numbers
   switch (v.kind) {
     case "color": return colour(core, v);
     case "css": return { css: (v as { text: string }).text }; // opaque CSS text (F1, D4): calc(), clamp(), a join's text part

@@ -95,6 +95,22 @@ describe("core.values(): one entry per token, in path order", () => {
     expect(() => core.entryAt(m, "colors.ink", { contrast: "true" })).toThrow('has no value "true"'); // also after the on value was read
     expect(missed.map((e) => (e as { fix?: string }).fix).slice(0, 2)).toEqual(['use one of: "light", "dark"', 'use one of: "theme", "contrast"']);
   });
+  it("a layer's timing function is an easing for an adapter without CSS: a curve, a keyword, written and read; the CSS one gets its text", async () => {
+    const curve = "cubic-bezier(0.2, 0, 0, 1)";
+    const t = (timingFunction: unknown): object => ({ property: "opacity", duration: 200, timingFunction });
+    const theme = { format: 2, animation: { duration: { base: 200 }, easing: { c: curve }, transitions: { mixed: [t(curve), t("ease-in"), t("steps(4, end)")], read: t({ ref: "animation.easing.c" }), text: { ...t(curve), duration: "calc(1s + 2s)" } } } };
+    const r = await build(theme as never, { adapters: [] } as never);
+    expect(r.messages.filter((x) => x.level === "error")).toEqual([]);
+    const of = (cascade: "layers" | "tokens", path: string): unknown => {
+      const e = createCore(new Set(), cascade).values(r.model!).find((x) => x.path === `animation.transitions.${path}`)!;
+      return (e.value as { value: { timingFunction: unknown }[] } | undefined)?.value.map((l) => l.timingFunction);
+    };
+    const easing = (value: string): object => ({ kind: "easing", value });
+    expect(of("tokens", "mixed")).toEqual([easing(curve), easing("ease-in"), easing("steps(4, end)")]);
+    expect(of("tokens", "read")).toEqual([easing(curve)]);
+    expect(of("tokens", "text")).toBeUndefined();
+    expect(of("layers", "mixed")).not.toContainEqual(easing(curve));
+  });
   it("`EntryValue` is closed: every value of a token, and every field in it, is one of its kinds and has that kind's form", async () => {
     const theme = {
       format: 2, colors: { a: "#111111", g: "#ffffff" },
@@ -104,8 +120,8 @@ describe("core.values(): one entry per token, in path order", () => {
         gradient: { base: "none", r: { type: "radial", shape: "circle", position: [0.5, 0.25], stops: [{ color: { ref: "colors.a" }, position: 0 }, { color: { ref: "colors.g" }, position: 1 }] } },
       },
       animation: {
-        duration: { base: 200 }, easing: { base: "ease" },
-        transitions: { base: "none", t: [{ property: ["opacity", "color"], duration: { ref: "animation.duration" }, timingFunction: { ref: "animation.easing" }, delay: 50 }] },
+        duration: { base: 200 }, easing: { base: "ease", c: "cubic-bezier(0.2, 0, 0, 1)" },
+        transitions: { base: "none", t: [{ property: ["opacity", "color"], duration: { ref: "animation.duration" }, timingFunction: { ref: "animation.easing" }, delay: 50 }], curve: [{ property: "opacity", duration: 200, timingFunction: "cubic-bezier(0.2, 0, 0, 1)" }, { property: "color", duration: 200, timingFunction: "ease-in" }], read: { property: "opacity", duration: 200, timingFunction: { ref: "animation.easing.c" } } },
         keyframes: { spin: { from: { opacity: 0, transform: "rotate(0deg)" }, to: { opacity: 1 } } },
         animations: { base: "none", s: { keyframes: { ref: "animation.keyframes.spin" }, duration: 200, iterationCount: "infinite" } },
       },

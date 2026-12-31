@@ -112,16 +112,19 @@ A brand that switches like a mode (the default) is a mode named `brand`, with th
 ## What stays the same
 
 <a id="rule-json-stable"></a>
-Within 0.2.x no field of `theme.json` or of an island's file changes its meaning, goes away or changes type. A later release may add new fields, new values of `kind`, `fn`, `unknown` and `env`, and new condition keys. A token that prints `unknown` today may print a `value` once the build can work it out.
+Within 0.2.x no field of `theme.json` or of an island's file changes its meaning, goes away or changes type. A later release may add new fields, new condition keys, and new values of `kind`, `fn`, `struct`, `unknown` and `env`. The other fixed lists (`band`, `route`, `queryUnit`, a container's `type`, `read.form`) don't grow. What narrows a rule is always in its `condition`: no new field beside it will. A token that prints `unknown` today may print a `value` once the build can work it out.
+
+The promise is about the file, not about your theme: a theme that starts to use a feature of a later release can print what your script has not met yet, and the rules below keep it safe.
 
 <a id="rule-json-reader"></a>
-So a reader has three things to do:
+So a reader has four things to do:
 
 - Ignore a field it does not know.
-- Skip a rule or an entry whose condition has a key it does not know, at any depth, or an `env` value it does not know. Read as if that key were not there, it would apply a style or a value where it should not.
+- Skip a rule or an entry whose condition has a key that is not in [the table](#rule-json-conditions), a bound other than `min`, `max` and `only`, or an `env` value it does not know. Read as if it were not there, it would apply a style or a value where it should not. The names under `axis`, `mode`, `container`, `data` and `aria` are your theme's own.
+- Leave out a declaration or a token whose value has an `fn` or a `struct` it does not know.
 - Validate with the schema of the version it has installed, because the schema refuses fields it does not list.
 
-What is not promised: the order of an object's keys beyond the order this page states, whitespace, the `source` texts, and the numbers of `order` and of a state's `position` (only the order they give).
+What is not promised: the order of an object's keys beyond the order this page states, whitespace, the `source` and `key` texts, and the numbers of `order` and of a state's `position` (only the order they give).
 
 ## Read it from code
 
@@ -186,12 +189,45 @@ With `modes: true`, the surface of the Quick start theme (`["#ffffff", "#0e1117"
 }
 ```
 
-(Trimmed to two rules.) A part's rule has no class name or selector; the cascade is yours to apply with `band` and `order`.
+(Trimmed to two rules.) A part's rule has no class name or selector. The other fields a rule can have:
+
+| Field | Holds |
+| --- | --- |
+| `key` | the condition as short text, for messages |
+| `use` | the mixins whose declarations are already in `declarations` |
+| `sets` | the modes the rule sets for the element and what is in it (`{ "tone": "danger" }`) |
+| `negatesDisabled` | `true`: the rule's `hover` and `active` don't count while the element is disabled |
+| `read` | how the `within` ancestor is found: `form` is `plain` (any ancestor that is that part) or `chain` (nested children of the same component, up to `depth`); with `excludeDisabled` the ancestor's `hover` and `active` don't count while it is disabled |
+
+A declaration that depends on a mode has `modes` (their names) and `values`, one entry per combination: `{ "modes": { "theme": "dark" }, "value": … }`. Its `value` is the one at the defaults. `"set": false` in place of a `value` means nothing is declared there: leave the property as it was.
+
+A component's `instances` names its parts that are another component (`{ "item": "button" }`); their rules are under the component that has the part.
+
+<a id="rule-json-conditions"></a>
+A condition holds when each of its keys does:
+
+| Key | Holds |
+| --- | --- |
+| `state` | states by name: all of `all`, and one of `any`. What a state is in a browser is in `registry.states` |
+| `axis`, `mode`, `data`, `aria` | names of your theme or of attributes, each with its value |
+| `at` | the viewport: `min` (from), `max` (below) or `only`, as breakpoint names |
+| `container` | the same bounds, under a container's name |
+| `env` | what the user's system says, every one of a list: `"reduced-motion"`, `{ "dir": "rtl" }` |
+| `within`, `has` | a `part` around this one, or inside it, and its own `state`, `axis`, `aria` |
+| `pseudo` | the pseudo-element the rule styles |
+
+<a id="rule-json-cascade"></a>
+Several rules can set one property. The later one wins, by this order:
+
+1. The rules with an `env` come after all the others.
+2. `band`: `base`, `interactive`, `selected`, `invalid-disabled`. The globals come before every band.
+3. Inside a band: a part's own rules, then its rules as another component's instance, then the utilities.
+4. `order`: it ranks the rules of one part, and the utilities of every family among themselves.
 
 With the [`utilities` key](../theme/utility-classes.md#switch-the-families-on) each family is an owner (`utilities.spacing`, `"kind": "utility"`) with a flat `rules` list, one rule per class. The mixins' classes are under `utilities.mixins`, where a class has a rule for each condition of its mixin, all with the same `name`. Such a rule also has `name`, the class as markup writes it (`acme-md:p-md`), and `selector`, the class escaped (`.acme-md\:p-md`). Its `order` ranks it among the utilities of every family.
 
 <a id="rule-json-schema"></a>
-`@refractkit/json/theme.schema.json` is the JSON Schema of the file, theme file and island file alike, for validation in a pipeline or types in a generator.
+`@refractkit/json/theme.schema.json` (also `theme.v1.schema.json`) is the JSON Schema of the file, theme file and island file alike, with a line on each field, for validation in a pipeline or types in a generator.
 
 ### What is not in the file
 

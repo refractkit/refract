@@ -178,7 +178,7 @@ These four are lists too. Each layer is an object of fields, and each field a ty
 | `kind` | A layer holds | In CSS |
 | --- | --- | --- |
 | `gradient` | `type`, `angle` (degrees), `shape`, `position`, `stops` (a list of `color` and `position`, 0 to 1) | `linear-gradient(135deg, #3b5bdb 0%, #ffffff 100%)` |
-| `transition` | `property` (a name or a list of names), `duration` and `delay` (plain numbers, in ms), `timingFunction` | `opacity 200ms ease-out 50ms` |
+| `transition` | `property` (a name or a list of names), `duration` and `delay` (plain numbers, in ms), `timingFunction` (an `easing`, as an easing token's value: `"ease-out"`, `"cubic-bezier(0.2, 0, 0, 1)"`) | `opacity 200ms ease-out 50ms` |
 | `animation` | `keyframes`, `duration`, `delay`, `timingFunction`, `iterationCount`, `direction`, `fillMode`, `playState` | `200ms ease-out acme-fade-in infinite` |
 | `keyframes` | `selector` (`from`, `50%`) and `declarations` (a list with one object of property and value) | `@keyframes acme-fade-in { … }` |
 

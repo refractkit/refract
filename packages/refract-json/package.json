@@ -50,7 +50,7 @@
     },
     "./package.json": "./package.json",
     "./theme.schema.json": "./schema/theme.schema.json",
-    "./theme.v0.schema.json": "./schema/theme.schema.json"
+    "./theme.v1.schema.json": "./schema/theme.schema.json"
   },
   "scripts": {
     "build": "rimraf dist && rollup -c && node ../../scripts/gen-dcts.mjs",

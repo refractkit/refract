@@ -508,28 +508,34 @@
                 "type": "string"
               },
               "core": {
-                "type": "boolean"
+                "type": "boolean",
+                "description": "One of Refract's own states."
               },
               "band": {
                 "$ref": "#/$defs/band"
               },
               "position": {
-                "type": "number"
+                "type": "number",
+                "description": "Its place among the states: the later wins."
               },
               "as": {
-                "type": "string"
+                "type": "string",
+                "description": "The state it stands for: an alias."
               },
               "guard": {
-                "$ref": "#/$defs/stateMember"
+                "$ref": "#/$defs/stateMember",
+                "description": "What marks the elements of a headless library, which has forms of its own for the state."
               },
               "native": {
-                "const": "outside"
+                "const": "outside",
+                "description": "`outside`: the state's own `selectors` count only on elements without the `guard`."
               },
               "members": {
                 "type": "array",
                 "items": {
                   "$ref": "#/$defs/stateMember"
-                }
+                },
+                "description": "What a theme or a preset added to the state: a state, an attribute or a class."
               },
               "selectors": {
                 "type": "array",
@@ -597,13 +603,16 @@
       "additionalProperties": false,
       "properties": {
         "state": {
-          "$ref": "#/$defs/stateBare"
+          "$ref": "#/$defs/stateBare",
+          "description": "States by name: all of `all`, and one of `any`."
         },
         "aria": {
-          "$ref": "#/$defs/stringMap"
+          "$ref": "#/$defs/stringMap",
+          "description": "`aria-` attributes, name to value."
         },
         "axis": {
-          "$ref": "#/$defs/stringMap"
+          "$ref": "#/$defs/stringMap",
+          "description": "The component's axes, name to value."
         },
         "mode": {
           "type": "object",
@@ -616,19 +625,23 @@
                 "const": true
               }
             ]
-          }
+          },
+          "description": "The modes, name to value (`true`: on)."
         },
         "at": {
-          "$ref": "#/$defs/range"
+          "$ref": "#/$defs/range",
+          "description": "The viewport's width."
         },
         "container": {
           "type": "object",
           "additionalProperties": {
             "$ref": "#/$defs/range"
-          }
+          },
+          "description": "The width of a container, by its name."
         },
         "data": {
-          "$ref": "#/$defs/stringMap"
+          "$ref": "#/$defs/stringMap",
+          "description": "`data-` attributes, name to value."
         },
         "env": {
           "type": "array",
@@ -653,16 +666,20 @@
                 ]
               }
             ]
-          }
+          },
+          "description": "What the user's system says: every one of the list."
         },
         "has": {
-          "$ref": "#/$defs/subject"
+          "$ref": "#/$defs/subject",
+          "description": "A part inside this one, in a state."
         },
         "within": {
-          "$ref": "#/$defs/within"
+          "$ref": "#/$defs/within",
+          "description": "A part around this one, in a state."
         },
         "pseudo": {
-          "type": "string"
+          "type": "string",
+          "description": "The pseudo-element the rule styles (`before`)."
         }
       }
     },
@@ -692,7 +709,8 @@
               "$ref": "#/$defs/modeCombination"
             },
             "set": {
-              "const": false
+              "const": false,
+              "description": "Nothing is declared under this combination."
             }
           },
           "required": [
@@ -736,14 +754,16 @@
               "items": {
                 "type": "string"
               },
-              "minItems": 1
+              "minItems": 1,
+              "description": "The modes the value depends on."
             },
             "values": {
               "type": "array",
               "items": {
                 "$ref": "#/$defs/cell"
               },
-              "minItems": 1
+              "minItems": 1,
+              "description": "The value under every combination of those modes."
             },
             "source": {
               "type": "string"
@@ -772,20 +792,23 @@
               "items": {
                 "type": "string"
               },
-              "minItems": 1
+              "minItems": 1,
+              "description": "The modes the value depends on."
             },
             "values": {
               "type": "array",
               "items": {
                 "$ref": "#/$defs/cell"
               },
-              "minItems": 1
+              "minItems": 1,
+              "description": "The value under every combination of those modes."
             },
             "source": {
               "type": "string"
             },
             "set": {
-              "const": false
+              "const": false,
+              "description": "Nothing is declared at the modes' defaults."
             }
           },
           "required": [
@@ -819,23 +842,28 @@
           "description": "A utility rule's class as a selector, escaped (`.df-md\\:p-md`); the condition is not in it. Absent on every other owner's rules."
         },
         "key": {
-          "type": "string"
+          "type": "string",
+          "description": "The rule's condition as short text, for messages and diffs."
         },
         "condition": {
-          "$ref": "#/$defs/condition"
+          "$ref": "#/$defs/condition",
+          "description": "When the rule applies; `{}`: always."
         },
         "band": {
-          "$ref": "#/$defs/band"
+          "$ref": "#/$defs/band",
+          "description": "The first thing the cascade ranks by: `base`, `interactive`, `selected`, `invalid-disabled`."
         },
         "order": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "description": "The rank inside the band and the owner's part: the later wins."
         },
         "use": {
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "The mixins whose declarations are already in `declarations`, by path."
         },
         "sets": {
           "type": "object",
@@ -848,7 +876,8 @@
                 "const": true
               }
             ]
-          }
+          },
+          "description": "The modes this rule sets for its element and what is in it, by name."
         },
         "negatesDisabled": {
           "const": true,
@@ -892,16 +921,19 @@
                 }
               }
             }
-          ]
+          ],
+          "description": "How the `within` ancestor is found. `plain`: any ancestor that is that part. `chain`: through the nested children of the same component, up to `depth` of them. `excludeDisabled`: the ancestor's `hover` and `active` don't count while it is disabled."
         },
         "declarations": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/declaration"
-          }
+          },
+          "description": "What the rule sets, in order: the later wins."
         },
         "source": {
-          "type": "string"
+          "type": "string",
+          "description": "The path in the raw theme."
         }
       }
     },
@@ -931,13 +963,15 @@
               "type": "object",
               "additionalProperties": {
                 "type": "string"
-              }
+              },
+              "description": "The parts that are another component: the part's name to that component's."
             },
             "responsive": {
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "description": "The axes that also take a value per breakpoint."
             }
           }
         },
@@ -964,7 +998,8 @@
               "type": "array",
               "items": {
                 "type": "string"
-              }
+              },
+              "description": "The axes that also take a value per breakpoint."
             },
             "rules": {
               "type": "array",
