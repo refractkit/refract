@@ -1,6 +1,6 @@
 {
   "name": "@refractkit/scss",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "The SCSS output adapter for @refractkit/core: your theme as a Sass module, with variables, functions, mixins and the stylesheet itself.",
   "keywords": [
     "refract",

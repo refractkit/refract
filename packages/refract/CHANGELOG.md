@@ -1,5 +1,18 @@
 # @refractkit/core
 
+## 0.2.6
+
+### Patch Changes
+
+- e512868: An adapter that prints no CSS gets the value of a transition or an animation whose timing function is a `cubic-bezier()`, written or read from an easing token. It was handed no value. A timing function in a layer is an `easing` now, a keyword too (it was a `string`), as an easing token's value is.
+- dafa613: `refract init --adapter styled-components`: installs the adapter and `styled-components`, renders `<GlobalStyle />` at a Vite app's root, and in a Next app writes the style registry or `_document`, or adds to the ones you have, and sets `compiler.styledComponents`. `init --json` gives `result.warnings` on every run.
+- 2800ebd: The output's `package.json` lists the style sheets as its only side effects (`"sideEffects": ["**/*.css", "**/*.scss"]`), so a bundler leaves out every printed module a page doesn't use. When the out folder holds a `package.json` of your own, the `build.package-json-kept` note now also says when it has no `sideEffects`.
+- d11a4a3: A config that lists `styled-components` without `@refractkit/styled-components` installed says which package to install; it said the adapter was not built yet.
+- 3ffc4bf: A `styled-components` instance takes `readable`, on in `refract dev` and `--watch` like the CSS and SCSS ones. The manifest's JSON Schema accepts a library `element` without `component`, which a theme may leave out.
+- 247841e: styled-components output: the states `first`, `last`, `only`, `odd` and `even` don't count a `<style>` element: in a server component styled-components puts one before a component of your own, and the states were off by one there.
+- 972cbd7: In an app, the styled-components output prints only the utility classes the project's files use, as the CSS output does. `GlobalStyle` is in every server response, so a theme with many utilities made each page large. A theme you publish still prints them all.
+- 2800ebd: For adapter authors: the experimental `themePeers(raw)` hook gives the packages that this theme's printed files import, beside the adapter's fixed `peers`. The manifest lists both.
+
 ## 0.2.5
 
 ### Patch Changes

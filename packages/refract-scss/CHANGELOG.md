@@ -1,5 +1,11 @@
 # @refractkit/scss
 
+## 0.2.1
+
+### Patch Changes
+
+- f6ce2d2: `readable`: a value that holds `*/` (a `content` or a font name) no longer ends its comment early, which broke the rules after it.
+
 ## 0.2.0
 
 The SCSS adapter for 0.2. First release.

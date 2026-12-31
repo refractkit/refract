@@ -1,6 +1,6 @@
 {
   "name": "@refractkit/migrate",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Migrates a 0.1 raw theme to a 0.2 one (0.2, experimental through 0.2.x): refract migrate. It plugs into core's refract bin.",
   "keywords": [
     "refract",

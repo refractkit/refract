@@ -1,5 +1,11 @@
 # @refractkit/next
 
+## 0.2.1
+
+### Patch Changes
+
+- 96237c9: With webpack, a theme outside the app that has a React installed beside it uses the app's React, as it already did under Turbopack.
+
 ## 0.2.0
 
 The Refract plugin for Next.js. First release.

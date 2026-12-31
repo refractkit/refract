@@ -1,6 +1,6 @@
 {
   "name": "@refractkit/next",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "The Refract plugin for Next.js: `withRefract(nextConfig)` builds the theme when `next dev` or `next build` starts, rebuilds on save, shows an invalid theme in the webpack overlay (or the terminal under Turbopack), and aliases the packages the theme's output imports.",
   "keywords": [
     "refract",

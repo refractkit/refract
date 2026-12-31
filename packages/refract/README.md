@@ -1,6 +1,6 @@
 # @refractkit/core
 
-Refract turns one theme file into the formats your stack needs; the CSS and JSON (stable) and DTCG (experimental) adapters ship today. The CSS has variables for your tokens, one class per component, and attributes for a component's variations. This package is the core and the `refract` command.
+Refract turns one theme file into the formats your stack needs; the CSS, SCSS, styled-components and JSON (stable) and DTCG (experimental) adapters ship today. The CSS has variables for your tokens, one class per component, and attributes for a component's variations. This package is the core and the `refract` command.
 
 ```sh
 npm install -D @refractkit/core @refractkit/css
