@@ -27,7 +27,7 @@ const ODD: R = {
   components: { tip: { css: { color: "red" } } },
 };
 const REM: R = { ...ODD, queryUnit: "rem" };
-const THEMES: { name: string; theme: unknown; themes?: unknown }[] = [{ name: "every condition", theme: MORE }, { name: "odd names", theme: ODD }, { name: "rem", theme: REM }, ...(await fixtures())];
+const THEMES: { name: string; theme: unknown; themes?: unknown }[] = [{ name: "every condition", theme: MORE }, { name: "odd names", theme: ODD }, { name: "rem", theme: REM }, { name: "rem, another root size", theme: { ...REM, rootSize: 10, breakpoints: { sm: "40rem", md: 768 }, containers: { card: { sizes: { sm: "20rem", md: 480 } } } } }, ...(await fixtures())];
 
 const quoted = (s: string): string => JSON.stringify(s);
 interface Call {
@@ -278,7 +278,12 @@ it("an unknown name says which there are, in development only, and prints nothin
       ['container.nope.down("sm")', 'container.nope.down(): unknown container "nope": this theme has "sideBar", "card"'],
       ["container.other.establish", 'container.other.establish: unknown container "other": this theme has "sideBar", "card"'],
       ["container.nope.anchor", 'container.nope.anchor: unknown container "nope": this theme has "sideBar", "card"'],
+      ['container.card.up("toString")', 'container.card.up(): unknown size "toString": "card" has "sm"'],
+      ["media.up()", `media.up(): unknown breakpoint "undefined": this theme has ${known}`],
+      ['media.between("md")', `media.between(): unknown breakpoint "undefined": this theme has ${known}`],
     ];
+    expect(say(app, 'media.up("up")({ color: "red" })', "development")).toBe('the helper for (width >= 0px) takes its block in backticks: ${media.up("md")`color: red;`}');
+    expect(say(app, 'media.up("2xl", "md").query', "development")).toBe('"(width >= 1536px)"');
     for (const [expression, message] of rows) {
       expect(say(app, expression, "development"), expression).toBe(message);
       const quiet = say(app, /establish|anchor/.test(expression) ? expression : `[${expression}\`color: red;\`, ${expression}.query]`, "production");
@@ -296,7 +301,7 @@ it("an unknown name says which there are, in development only, and prints nothin
 
 // ---- what a bundle ships, and the types
 
-it("an app that reads only media.widths ships no styled-components and at most 0.5 KB", async () => {
+it("an app that reads only media.widths ships no styled-components and at most 0.6 KB", async () => {
   // five breakpoints: a theme of the usual size
   const r = await run([{ use: "styled-components" }], { format: 2, breakpoints: { sm: 640, md: 768, lg: 1024, xl: 1280, "2xl": 1536 }, containers: { card: { sizes: { sm: "280px" } } }, components: { tip: { css: { color: "red" } } } });
   const app = appOf(r, [{ use: "styled-components" }]);
@@ -305,7 +310,7 @@ it("an app that reads only media.widths ships no styled-components and at most 0
       const out = await esbuild({ stdin: { contents: `import { media } from "${from}";\nglobalThis.x = media.widths;`, resolveDir: app.root }, bundle: true, minify: true, write: false, format: "esm", metafile: true, define: { "process.env.NODE_ENV": '"production"' } });
       const shipped = Object.values(out.metafile.outputs).flatMap((o) => Object.entries(o.inputs)).filter(([p, i]) => p !== "<stdin>" && i.bytesInOutput > 0).map(([p]) => p);
       expect(shipped.filter((p) => !p.endsWith("styled/helpers.js")), from).toEqual([]);
-      expect(out.outputFiles[0]!.contents.byteLength, from).toBeLessThanOrEqual(512);
+      expect(out.outputFiles[0]!.contents.byteLength, from).toBeLessThanOrEqual(600);
     }
   } finally {
     app.remove();
@@ -349,6 +354,10 @@ export const c = createGlobalStyle\`\${media.up("md")\`body { color: red; }\`}\`
 export const d = styled.div.attrs({ className: container.card.anchor })\`\${[media.up("md")\`color: red;\`]}\`;
 export const q: string = media.up("md").query + container.card.up("sm").query + media.widths.md.toFixed();
 export const all = <A w={1} />;
+export const e = styled.a<{ w: number }>\`\${media.up("md")\`color: \${(p) => {
+  // @ts-expect-error a token the theme lacks, in a helper with no props given
+  return p.theme.vars.colors.nope;
+}};\`}\`;
 // @ts-expect-error no such breakpoint
 media.up("lg");
 // @ts-expect-error no such breakpoint

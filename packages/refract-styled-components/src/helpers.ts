@@ -7,6 +7,7 @@ import { containerDeclaration, printPartRule, windowText } from "@refractkit/css
 import { PROCESS } from "./version.js";
 
 const HEAD = `// The theme's media and container queries for your own styled components: \`\${media.up("md")\`…\`}\`. No directive, and no import of styled-components.\n`;
+const FIXED_DOC = "/** Keeps the block around from choosing the props, as `css` does: without it they are `any` inside the block. */\n";
 const TAG_DOC = "/** Wraps its block in the query. `.query` is the condition alone, for `matchMedia` or a query of your own. */\n";
 const MEDIA_DOC = "/** The theme's breakpoints, with the edges of its own rules: `up` from the breakpoint, `down` below it, `only` up to the next one, `between` from the first up to the second. `widths` are in px. */\n";
 const CONTAINER_DOC = "/** The theme's containers: `up` and `down` query one by its sizes, `establish` is the declaration that makes an element one, `anchor` the class that does. */\n";
@@ -14,16 +15,21 @@ const CONTAINER_DOC = "/** The theme's containers: `up` and `down` query one by 
 const runtime = (ts: boolean, note: (text: string) => string): string => {
   const t = (type: string): string => (ts ? type : "");
   return `${t(`${PROCESS}type Size = readonly [at: string, up: string, down: string];\ntype Container = readonly [anchor: string, establish: string, sizes: Readonly<Record<string, Size>>];\ntype Query = (...names: string[]) => QueryTag;\n`)}${note("// `at` is \"\" where the query holds everywhere and null where there is nothing to print; the last piece keeps a declaration with no `;`, or a `//` comment, from taking what comes after the helper\n")}const tag = (at${t(": string | false | null")}, query${t(": string")})${t(": QueryTag")} =>
-  Object.assign(${t("<Props extends object>")}(strings${t(": TemplateStringsArray")}, ...values${t(": Interpolation<Props>[]")})${t(": RuleSet<Props>")} => (at === null ? [] : [at && \`\${at} \${query}{\`, ...strings.flatMap((text, i) => [text, values[i]]), at ? "\\n;}" : "\\n;"]), { query });
+  Object.assign(${t("<Props extends object>")}(strings${t(": TemplateStringsArray")}, ...values${t(": Interpolation<Props>[]")})${t(": RuleSet<Fixed<Props>>")} => (block(strings, query), at === null ? [] : [at && \`\${at} \${query}{\`, ...strings.flatMap((text, i) => [text, values[i]]), at ? "\\n;}" : "\\n;"]), { query });
 const none = /*#__PURE__*/ tag(null, "not all");
 ${note("// the widths from `lo` to `hi`, where an edge under 1 or at infinity is none; nothing for a name the theme has not (its width is no number) and for edges in the wrong order\n")}const win = (lo${t(": number")}, hi${t(": number")})${t(": QueryTag")} =>
   lo < hi ? tag((lo > 0 || hi < 1 / 0) && "@media", hi < 1 / 0 ? (lo > 0 ? span(lo, hi) : below(hi)) : above(lo)) : none;
-${note("// development only: a bundler drops the block for production\n")}let unknown = (_fn${t(": string")}, _what${t(": string")}, _name${t(": string")}, _known${t(": object")}, _has = "this theme has")${t(": void")} => {};
+${note("// development only: a bundler drops the block for production\n")}let unknown${t(": (fn: string, what: string, name: string, known: object, has?: string) => void")} = () => {};
+let block${t(": (strings: unknown, query: string) => void")} = () => {};
 try {
-  if (process.env.NODE_ENV !== "production")
+  if (process.env.NODE_ENV !== "production") {
     unknown = (fn, what, name, known, has = "this theme has") => {
       if (!Object.keys(known).includes(name)) throw new Error(\`\${fn}: unknown \${what} "\${name}": \${has} \${Object.keys(known).map((k) => \`"\${k}"\`).join(", ") || "none here"}\`);
     };
+    block = (strings, query) => {
+      if (!Array.isArray(strings)) throw new Error(\`the helper for \${query} takes its block in backticks: \\\${media.up("md")\\\`color: red;\\\`}\`);
+    };
+  }
 } catch {}
 `;
 };
@@ -47,9 +53,9 @@ const mediaChecks = (ts: boolean, note: (text: string) => string, unit: (name: s
     for (const edge of ["up", "down", "only", "between"]) {
       const real = methods[edge]${t("!")};
       methods[edge] = (...names) => {
-        for (const name of names) unknown(\`media.\${edge}()\`, "breakpoint", name, BP);
-        const [a = "", b] = names;
-        if (b !== undefined && BP[a]${t("!")} >= BP[b]${t("!")}) throw new Error(\`media.between(): "\${a}" (\${width(a)}) is not below "\${b}" (\${width(b)}); write the lower breakpoint first\`);
+        for (let i = 0; i < (edge === "between" ? 2 : 1); i++) unknown(\`media.\${edge}()\`, "breakpoint", String(names[i]), BP);
+        const [a = "", b = ""] = names;
+        if (edge === "between" && BP[a]${t("!")} >= BP[b]${t("!")}) throw new Error(\`media.between(): "\${a}" (\${width(a)}) is not below "\${b}" (\${width(b)}); write the lower breakpoint first\`);
         return real(...names);
       };
     }
@@ -118,7 +124,7 @@ export function helpersModule(model: ThemeModel, core: Core, ctx: PrintContext, 
     const declaration = containerDeclaration(c, prefix);
     const name = declaration.split(" ")[1]!;
     const sizes = Object.entries(c.sizes)
-      .map(([s, l]) => [s, l.kind === "length" && l.unit === "rem" ? l.value * context.rootSize : (l.value as number)] as const)
+      .map(([s, l]) => [s, l.value as number] as const)
       .sort((a, b) => a[1] - b[1])
       .map(([s, w]) => {
         checkWidth({ container: { [c.name]: { max: s } } } as Condition, `${w}px`);
@@ -132,7 +138,7 @@ export function helpersModule(model: ThemeModel, core: Core, ctx: PrintContext, 
   const union = (names: readonly string[]): string => names.map(json).join(" | ") || "never";
   const shape = (fields: readonly string[]): string => `{ ${fields.join("; ")} }`;
   const bp = union(breakpoints.map((b) => b.name));
-  const interfaces = `import type { Interpolation, RuleSet } from "styled-components";\n\n${note(TAG_DOC)}export interface QueryTag {\n  <Props extends object = object>(strings: TemplateStringsArray, ...values: Interpolation<Props>[]): RuleSet<Props>;\n  readonly query: string;\n}\n`;
+  const interfaces = `import type { Interpolation, RuleSet } from "styled-components";\n\n${note(FIXED_DOC)}type Fixed<Props> = [Props][Props extends unknown ? 0 : never];\n${note(TAG_DOC)}export interface QueryTag {\n  <Props extends object = object>(strings: TemplateStringsArray, ...values: Interpolation<Props>[]): RuleSet<Fixed<Props>>;\n  readonly query: string;\n}\n`;
   const mediaType = shape([
     ...["up", "down", "only"].map((edge) => `readonly ${edge}: (name: ${bp}) => QueryTag`),
     `readonly between: (from: ${bp}, to: ${bp}) => QueryTag`,
