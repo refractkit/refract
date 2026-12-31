@@ -79,6 +79,9 @@ describe("peers", () => {
     expect(peers(await run([{ use: a }, { use: b }], { instances: ["b"] }))).toEqual(want);
     expect(peers(await run([{ use: b, native: true }]))).toEqual({ "react-native": ">=0.76.0" });
     expect(peers(await run([{ use: make("c") }]))).toEqual({});
+    // a package only the theme names, for an unrun instance too; `peers` wins over it
+    const d = make("d", { peers: { react: "^18.0.0 || ^19.0.0" }, themePeers: (raw: R) => (raw.colors.ink === "#111111" ? { clsx: "*", react: "^17.0.0" } : {}) });
+    expect(peers(await run([{ use: d }, { use: a }], { instances: ["a"] }))).toEqual({ clsx: "^2.0.0", react: "^18.0.0 || ^19.0.0" });
   });
   it("that leave no version fail the later instance alone, in any order of three", async () => {
     const of = (name: string, react: string): R => ({ use: make(name, { peers: { react } }) });

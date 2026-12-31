@@ -35,7 +35,7 @@ export function frame(model: ThemeModel, core: Core, ctx: PrintContext): Printed
   const { pieces, global } = printed(model, core, ctx, deepest);
   const components = componentsModule(model, core, ctx, deepest, ts, pieces, global);
   const parts = partNames(model, core, ctx);
-  const fragments = fragmentsModule(model, core, ctx, deepest, ts, pieces, parts);
+  const fragments = fragmentsModule(model, core, ctx, ts, pieces, parts);
   const trees = treesModule(model, core, ctx, ts);
   reportNames(core, ctx, parts, parts.filter((p) => model.context.instances?.[p] === undefined));
   const index = indexOf(core, ctx, parts);

@@ -390,6 +390,11 @@ export interface AdapterSpec<O extends ObjNode | undefined = ObjNode | undefined
    * each package, the versions every instance takes; an instance that leaves none fails (`adapter.peer-clash`). A range is written with `^`, `~`, `>=`, `>`, `<=`, `<`, `18.x` and `||`.
    */
   peers?: Readonly<Record<string, string>> | ((options: OptionsOf<O>) => Readonly<Record<string, string>>);
+  /**
+   * The packages the printed files import because the theme names them (a part's `element` of a library), with their ranges, `*` for any: listed with `peers`. Gets the raw theme as `ctx.raw` has it.
+   * @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note.
+   */
+  themePeers?: (raw: NonNullable<PrintContext["raw"]>) => Readonly<Record<string, string>>;
 }
 
 /** A browser floor: the version of each engine's line (Edge follows Chrome; three desktop engines for now), the feature that set each line, and every feature found with its own lines (a tie shows here). @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */

@@ -155,11 +155,6 @@ describe("the element", () => {
     const text = (await run([{ use: "styled-components" }], theme("section"))).outputs.styled["styled/components.js"] as string;
     expect([...text.matchAll(/part\("(\w+)", "([\w-]+)"/g)].map((m) => [m[1], m[2]])).toEqual([["Card", "section"], ["Menu", "div"], ["MenuItem", "li"]]);
   });
-  it("that names a library's component is a div for now, and the build says so", async () => {
-    const r = await run([{ use: "styled-components" }], theme({ import: "@radix-ui/react-dialog", export: "Content" }));
-    expect(r.messages.filter((m: R) => m.code === "styled-components.library-element").map((m: R) => [m.level, m.path])).toEqual([["warning", "components.card.element"]]);
-    expect(r.outputs.styled["styled/components.js"]).toContain('part("Card", "div"');
-  });
 });
 
 it("keeps a backslash, a backtick and `${` of the theme's CSS as written", async () => {

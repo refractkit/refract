@@ -24,6 +24,9 @@ export interface App {
 
 /** An app with the build's package installed. `instances` are the config's, in order; `styledComponents` puts another copy (a stub) where the real one is linked. */
 export function appOf(result: R, instances: readonly R[], styledComponents: Record<string, string> | string = "styled-components"): App {
+  // a theme the build refused prints no package: said here, not as a missing module later
+  const refused = (result["messages"] as R[]).filter((m) => m["level"] === "error");
+  if (refused.length > 0) throw new Error(refused.map((m) => `${m["path"]}: ${m["problem"]} (${m["fix"]})`).join("\n"));
   const root = mkdtempSync(join(tmpdir(), "refract-styled-"));
   const modules = join(root, "node_modules");
   const folder = join(modules, PACKAGE);

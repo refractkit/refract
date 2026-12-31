@@ -336,6 +336,21 @@ export function selectorOnRule(piece: RulePiece, part: RulePart, fixed: readonly
   const same = printPartOn(HERE, { ...part, condition }, context, prefix).filter((s) => s.wrappers.join("\0") === piece.wrappers.join("\0"));
   return same.length === 0 ? undefined : [...new Set(same.flatMap((s) => selectorItems(s.selector)).map(onRule))];
 }
+/** What a part's rule asks of its own component's axes, as [axis, value]: on the part itself, or on the component's root through `within` (a child part's rule for the root's `kind`). */
+export function axesAsked(part: RulePart): (readonly [axis: string, value: string])[] {
+  const { axis, within } = part.condition;
+  const all = [...Object.entries(axis ?? {}), ...(within?.part === `${part.component}.root` ? Object.entries(within.axis ?? {}) : [])].map(([a, v]) => [a, String(v)] as const);
+  return all.filter(([a, v], i) => all.findIndex(([b, w]) => a === b && v === w) === i);
+}
+/** The part with the `fixed` axes taken out of what it asks of its component's root. A relation that then asks nothing more goes too: the rule holds wherever the part stands. */
+export function withoutRootAxes(part: RulePart, fixed: readonly string[]): RulePart {
+  const { within, ...condition } = part.condition;
+  if (within?.axis === undefined || within.part !== `${part.component}.root` || !Object.keys(within.axis).some((a) => fixed.includes(a))) return part;
+  const { axis, ...others } = within;
+  const left = Object.entries(axis).filter(([a]) => !fixed.includes(a));
+  const rest = left.length === 0 ? others : { ...others, axis: Object.fromEntries(left) };
+  return { ...part, condition: Object.keys(rest).some((k) => k !== "part" && k !== "depth") ? { ...condition, within: rest } : condition };
+}
 /** The pieces that style a part, each with that part's own fields: a derived fix can hold several parts, each with its own selectors. */
 export const piecesOfPart = (pieces: readonly RulePiece[], component: string, part: string): { piece: RulePiece; part: RulePart }[] =>
   pieces.flatMap((piece) => (piece.sharedBy?.map((x) => x.part) ?? (piece.part === undefined ? [] : [piece.part])).filter((p) => p.component === component && p.part === part).map((p) => ({ piece, part: p })));

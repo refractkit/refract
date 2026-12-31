@@ -20,6 +20,7 @@ stable AdapterSpec.name | name: string;
 stable AdapterSpec.options | options?: O;
 stable AdapterSpec.peers | peers?: ((_: OptionsOf<O>) => Readonly<Record<string, string>>) | Readonly<Record<string, string>>;
 stable AdapterSpec.print | print(_: ThemeModel, _: Core, _: PrintContext<OptionsOf<O>>): Promise<readonly File[]> | readonly File[];
+experimental AdapterSpec.themePeers | themePeers?: (_: NonNullable<PrintContext["raw"]>) => Readonly<Record<string, string>>;
 stable AnyNode | type AnyNode = ArrNode | BoolNode | ChoiceNode | DefNode | LitNode | NilNode | NumNode | ObjNode | OneOfNode | StrNode | UnknownNode;
 stable ArrNode | interface ArrNode<T = unknown> extends NodeBase<readonly T[]>
 experimental ArrNode.item | readonly item: AnyNode;

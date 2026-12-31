@@ -14,6 +14,7 @@ import { compile } from "sass";
 import { errors, run } from "./built.js";
 import type { R } from "./built.js";
 import { appOf, PACKAGE } from "./render.js";
+import { OWN } from "../src/names.js";
 import type { App } from "./render.js";
 import { typecheck } from "./tsc.js";
 
@@ -226,12 +227,22 @@ describe("a name the index already has is an error", () => {
       const r = await run([{ use: "styled-components" }], { format: 2, components: { [component]: part } });
       expect(errors(r).map((m) => [m.code, m.path, m.problem])).toEqual([["name.reserved", `components.${component}`, expect.stringContaining(`as ${name},`)]]);
     });
-  for (const [component, name] of [["provider-theme", "ProviderTheme"], ["fragment", "Fragment"], ["fragment-options", "FragmentOptions"]] as const)
+  for (const [component, name] of [["provider-theme", "ProviderTheme"], ["style-fragment", "StyleFragment"], ["style-fragment-options", "StyleFragmentOptions"]] as const)
     it(component, async () => {
       const r = await run([{ use: "styled-components" }], { format: 2, components: { [component]: part } });
       expect(errors(r).map((m) => [m.code, m.path, m.problem])).toEqual([["name.clash", `components.${component}`, expect.stringContaining(`are both ${name} in styled/index`)]]);
       expect(errors(r)[0]!["fix"]).toMatch(/\(the name is taken only with the styled-components output\)$/);
     });
+  it("the list has every name the modules export that no component gives", async () => {
+    const element = { import: "@ui/dialog", export: "Content" };
+    const theme = { format: 2, colors: { ink: "#111111" }, typography: { mixins: { lead: { css: { fontSize: 20 } } } }, components: { xx: { axes: { kind: { a: { css: { order: 1 } } } }, parts: { root: { ...part, element }, yy: part } } } };
+    for (const js of [true, false]) {
+      const r = await run([{ use: "styled-components", js }], theme);
+      expect(errors(r)).toEqual([]);
+      const module = (name: string): string[] => [...(r.outputs["styled"] as Record<string, string>)[`styled/${name}.${js ? "d.ts" : "ts"}`]!.matchAll(/^export (?:declare )?(?:const|type|interface) (\w+)/gm)].map((m) => m[1]!).filter((n) => !/^xx/i.test(n));
+      for (const name of ["_layers", "components", "styles", "tokens"]) expect(new Set(module(name)), `${name} ${js}`).toEqual(new Set(OWN.filter(([m]) => m === name).flatMap(([, , names]) => names)));
+    }
+  });
   it("but a part and another part's props type share a module, and a type and a value can", async () => {
     const r = await run([{ use: "styled-components" }], { format: 2, components: { button: part, "button-props": part, "part-component": part } });
     expect(errors(r)).toEqual([]);

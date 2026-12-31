@@ -10,12 +10,12 @@ interface Export {
 }
 
 /** What the adapter itself exports. */
-const OWN: readonly [Module, "type" | "value", readonly string[]][] = [
+export const OWN: readonly [Module, "type" | "value", readonly string[]][] = [
   ["_layers", "value", ["LAYERS"]],
   ["components", "value", ["GlobalStyle"]],
-  ["components", "type", ["PartComponent"]],
+  ["components", "type", ["PartComponent", "LibraryPart"]],
   ["styles", "value", ["mixins"]],
-  ["styles", "type", ["Fragment", "FragmentOptions"]],
+  ["styles", "type", ["StyleFragment", "StyleFragmentOptions"]],
   ["tokens", "value", ["vars", "theme", "providerTheme"]],
   ["tokens", "type", ["Vars", "Theme", "ProviderTheme"]],
   ["index.js", "value", ["scope", "portalProps", "portalHost"]],

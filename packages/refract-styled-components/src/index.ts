@@ -4,6 +4,7 @@ import { bool, obj, opt } from "@refractkit/core/options";
 import { bannerComment, classMapOf, derivationsModule, tokenBlock } from "@refractkit/css-print";
 import { styledFloor } from "./floor.js";
 import { frame } from "./frame.js";
+import { libraryPeers } from "./library.js";
 
 export const styledComponentsAdapter = defineAdapter({
   name: "styled-components",
@@ -20,6 +21,8 @@ export const styledComponentsAdapter = defineAdapter({
   capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers", family: "css", strategies: ["composed"], rules: true, utilities: true, instanceParts: true, pseudoElements: true },
   // what the printed modules import, and will: the floor is the first 6.x that keeps a bare `&` inside `@media` and `@container` as the component's own class
   peers: { "styled-components": "^6.4.0", react: ">=18" },
+  // a library whose component a part wraps
+  themePeers: libraryPeers,
   print(model, core, ctx) {
     if (ctx.brand !== undefined) return [];
     const head = ctx.banner === undefined || ctx.banner === "" ? "" : `${bannerComment(ctx.banner)}\n`;

@@ -1285,7 +1285,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
         else if (isDefined(supplied) && !wrong.some(isError)) {
           const missed: Error[] = []; // `core.unknown`, caught by the adapter or not
           try {
-            const printed = printedOf(supplied, instance, s.model!, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems), missed), unrunCtx(instance, theme, config, s.model!, s.brandModels.map((b) => b.name), firstOf(s, instance, theme, config)), false);
+            const printed = printedOf(supplied, instance, s.model!, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems), missed), unrunCtx(instance, theme, config, s.model!, s.brandModels.map((b) => b.name), firstOf(s, instance, theme, config)), false, s.frozenAuthored);
             if (missed[0] !== undefined) throw missed[0];
             printedBy[instance.name] = printed;
           } catch (e) {
@@ -1710,7 +1710,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     }
     if (failed()) return { messages };
     // what the manifest lists of the instance (ADR 0005 decision 2): the subpaths it adds, its option defaults and its own contract; the theme's call is the last
-    const info = printedOf(adapter, instance, viewOf(s.model!), createCore(skip, caps.cascade, namespaceTable(s.grammars.subsystems), missed), last!, true);
+    const info = printedOf(adapter, instance, viewOf(s.model!), createCore(skip, caps.cascade, namespaceTable(s.grammars.subsystems), missed), last!, true, s.frozenAuthored);
     // the floor is a report: an adapter whose floor() throws or returns nonsense loses its line, not its files
     let floor: AdapterFloor | undefined;
     try {
@@ -1760,7 +1760,7 @@ const fixOf = (e: unknown, otherwise: string): string => {
   return typeof fix === "string" ? fix : otherwise;
 };
 /** What the manifest lists of one instance: its subpaths (`.` or `./…`, main first), its option defaults, and with `withContract` its own contract (a print-time hook: an instance that did not run has none). A bad subpath throws. */
-function printedOf(adapter: Adapter, instance: ResolvedInstance, model: ThemeModel, core: ReturnType<typeof createCore>, ctx: PrintContext, withContract: boolean): Printed {
+function printedOf(adapter: Adapter, instance: ResolvedInstance, model: ThemeModel, core: ReturnType<typeof createCore>, ctx: PrintContext, withContract: boolean, raw: PrintContext["raw"]): Printed {
   const targets = adapter.exports === undefined ? {} : adapter.exports(model as never, core as never, ctx);
   const exported = Object.keys(targets);
   const bad = exported.find((k) => k !== "." && !k.startsWith("./"));
@@ -1768,11 +1768,14 @@ function printedOf(adapter: Adapter, instance: ResolvedInstance, model: ThemeMod
   const contract = withContract && adapter.contract !== undefined ? adapter.contract(model as never, core as never, ctx) : undefined;
   const markup = adapter.markup?.(model as never, core as never, ctx);
   if (markup !== undefined) checkMarkup(markup, model);
-  const peers = typeof adapter.peers === "function" ? adapter.peers(instance.options) : adapter.peers;
+  const own = typeof adapter.peers === "function" ? adapter.peers(instance.options) : adapter.peers;
+  const named = raw === undefined ? undefined : adapter.themePeers?.(raw);
   const wrong = (problem: string): never => {
     throw Object.assign(new Error(problem), { fix: "this is a mistake in the adapter, not in your config: its author fixes its peers" });
   };
-  if (peers !== undefined && !isPlain(peers)) wrong("peers is not an object of package name to version range");
+  if (own !== undefined && !isPlain(own)) wrong("peers is not an object of package name to version range");
+  if (named !== undefined && !isPlain(named)) wrong("themePeers gives no object of package name to version range");
+  const peers = named === undefined ? own : { ...named, ...own };
   for (const [k, r] of Object.entries(peers ?? {})) {
     if (k.length > 214 || !PACKAGE_NAME.test(k)) wrong(`peers names ${JSON.stringify(k)}, which is not an npm package name`);
     if (typeof r !== "string" || !spansOf(r)?.length) wrong(`peers gives ${k} the range ${JSON.stringify(r)}: write one as ^18.2.0, ~1.4.0, ">=18 <20", 18.x or "^18.0.0 || ^19.0.0" (no prerelease, tag or workspace:)`);
