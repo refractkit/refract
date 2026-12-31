@@ -134,7 +134,8 @@ const visit = async (url: string, awaits: readonly RegExp[] = []) => {
 /** The dev server for one visit, and the files of the modules the browser asked it for. */
 const dev = async (ws: string, config: string, awaits: readonly RegExp[] = []) => {
   const app = join(ws, "app");
-  const server = await createServer({ root: app, configFile: join(app, config), logLevel: "silent", server: { port: await freePort(), host: "127.0.0.1" } });
+  // no watcher: macOS can report the config written just before as changed, and the restart drops the page's requests midway
+  const server = await createServer({ root: app, configFile: join(app, config), logLevel: "silent", server: { port: await freePort(), host: "127.0.0.1", watch: null } });
   try {
     await server.listen();
     const seen = await visit(server.resolvedUrls!.local[0]!, awaits);

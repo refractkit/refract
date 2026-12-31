@@ -7,8 +7,9 @@ import styled, { styledComponents, styledComponentsAdapter } from "../src/index.
 import { errors, run } from "./built.js";
 import type { R } from "./built.js";
 
-const JS = ["_layers", "components", "default-theme", "helpers", "index", "styles", "tokens"].flatMap((f) => [`styled/${f}.d.ts`, `styled/${f}.js`]);
-const TS = ["_layers", "components", "default-theme", "helpers", "index", "styles", "tokens"].map((f) => `styled/${f}.ts`);
+const FILES = ["_layers", "_part", "components", "components/button", "default-theme", "helpers", "index", "styles", "tokens"];
+const JS = FILES.flatMap((f) => [`styled/${f}.d.ts`, `styled/${f}.js`]).sort();
+const TS = FILES.map((f) => `styled/${f}.ts`).sort();
 /** What the family's first member brings: core's modules and the derivations module. */
 const SHARED = ["_runtime.js", "_runtime.d.ts", "index.js", "index.d.ts", "components/button.js", "components/button.d.ts"];
 const own = (files: R): string[] => Object.keys(files).filter((f) => f.startsWith("styled/")).sort();
@@ -26,10 +27,10 @@ describe("the adapter", () => {
     expect(own(r.outputs.styled)).toEqual(JS);
     expect(JSON.parse(r.files["manifest.json"]).outputs.styled).toMatchObject({ subpath: "./styled", subpaths: ["./styled", "./styled/*"], options: { js: true } });
   });
-  it("directs: components is a client module, the index and the layers are not, and the layers import nothing", async () => {
+  it("directs: each component and `_part` are client modules; the barrel, the index and the layers are not, and the layers import nothing", async () => {
     const { outputs } = await run([{ use: "styled-components" }]);
-    expect(outputs.styled["styled/components.js"]).toMatch(/^"use client";\n/);
-    for (const f of ["styled/index.js", "styled/styles.js", "styled/_layers.js"]) expect(outputs.styled[f], f).not.toContain("use client");
+    for (const f of ["styled/_part.js", "styled/components/button.js"]) expect(outputs.styled[f], f).toMatch(/^"use client";\n/);
+    for (const f of ["styled/index.js", "styled/components.js", "styled/styles.js", "styled/_layers.js"]) expect(outputs.styled[f], f).not.toContain("use client");
     expect(outputs.styled["styled/_layers.js"]).not.toMatch(/\bimport\b\s*[{*"\w]|\bfrom\s+["']/);
   });
   it("with `js: false` prints the TypeScript sources", async () => {
@@ -41,13 +42,13 @@ describe("the adapter", () => {
   it("puts the banner above each file, the directive staying first", async () => {
     const r = await run([{ use: "styled-components", banner: "mine" }]);
     for (const f of JS) expect(r.outputs.styled[f], f).toMatch(/^\/\*[\s\S]*?mine[\s\S]*?\*\/\n/);
-    expect(r.outputs.styled["styled/components.js"]).toMatch(/\*\/\n"use client";/);
+    expect(r.outputs.styled["styled/components/button.js"]).toMatch(/\*\/\n"use client";/);
   });
   it("minified, has no notes, and its statement is the minified theme.css's", async () => {
     const r = await run([{ use: css, minify: true }, { use: "styled-components", minify: true }]);
     expect(errors(r)).toEqual([]);
     for (const f of JS) expect(r.outputs.styled[f], f).not.toMatch(/^\s*(\/\/|\/\*)/m);
-    expect(r.outputs.styled["styled/components.js"]).toMatch(/^"use client";\n/);
+    expect(r.outputs.styled["styled/components/button.js"]).toMatch(/^"use client";\n/);
     expect(statement(r.outputs.styled["styled/_layers.js"])).toBe(statement(r.outputs.css["theme.css"]));
   });
   it("takes no option but its own", async () => {

@@ -9,7 +9,7 @@ export function styledFloor(files: Readonly<Record<string, string | Uint8Array>>
   const sheets = Object.entries(files).flatMap(([path, contents]) => {
     if (typeof contents !== "string") return [];
     if (path.endsWith(".css")) return [[path, contents] as const];
-    if (!/^styled\/components\.[jt]s$/.test(path)) return [];
+    if (!/^styled\/(_part|components\/[^/]+)\.[jt]s$/.test(path)) return [];
     return [[`${path}.css`, [...contents.matchAll(BLOCK)].map((m) => m[1]!.replace(/\\([\\`$])/g, "$1")).join("\n")] as const];
   });
   return floorOf(Object.fromEntries(sheets));

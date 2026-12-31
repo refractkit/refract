@@ -239,13 +239,29 @@ describe("a name the index already has is an error", () => {
     for (const js of [true, false]) {
       const r = await run([{ use: "styled-components", js }], theme);
       expect(errors(r)).toEqual([]);
-      const module = (name: string): string[] => [...(r.outputs["styled"] as Record<string, string>)[`styled/${name}.${js ? "d.ts" : "ts"}`]!.matchAll(/^export (?:declare )?(?:const|type|interface) (\w+)/gm)].map((m) => m[1]!).filter((n) => !/^xx/i.test(n));
+      const text = (name: string): string => (r.outputs["styled"] as Record<string, string>)[`styled/${name}.${js ? "d.ts" : "ts"}`]!;
+      // `components` declares nothing: what it gives of its own is what it names from `_part`
+      const module = (name: string): string[] =>
+        (name === "components"
+          ? [...text(name).matchAll(/^export (?:type )?\{ ([^}]+) \} from/gm)].flatMap((m) => m[1]!.split(", "))
+          : [...text(name).matchAll(/^export (?:declare )?(?:const|type|interface) (\w+)/gm)].map((m) => m[1]!)
+        ).filter((n) => !/^xx/i.test(n));
       for (const name of ["_layers", "components", "styles", "tokens", "helpers"]) expect(new Set(module(name)), `${name} ${js}`).toEqual(new Set(OWN.filter(([m]) => m === name).flatMap(([, , names]) => names)));
     }
   });
   it("but a part and another part's props type share a module, and a type and a value can", async () => {
-    const r = await run([{ use: "styled-components" }], { format: 2, components: { button: part, "button-props": part, "part-component": part } });
+    const list = [{ use: "styled-components" }, { use: "styled-components", name: "styled-ts", js: false }];
+    const r = await run(list, { format: 2, components: { button: part, "button-props": part, "part-component": part } });
     expect(errors(r)).toEqual([]);
+    // each component is a module of its own, and the barrel still gives each name as a value and as a type
+    const app = appOf(r, list);
+    try {
+      const use = ["styled", "styled-ts/styled"].map((path, i) => `import { ButtonProps as V${i}, PartComponent as P${i} } from "${PACKAGE}/${path}";\nimport type { ButtonProps as T${i}, PartComponent as C${i} } from "${PACKAGE}/${path}";\nexport const t${i}: T${i} = { instance: undefined };\nexport const c${i}: C${i}<"div", object> = V${i};\nexport const p${i} = <><V${i} /><P${i} /></>;\n`).join("");
+      writeFileSync(join(app.root, "use.tsx"), use);
+      for (const options of [{ module: "NodeNext", moduleResolution: "NodeNext" }, { module: "ESNext", moduleResolution: "Bundler" }]) expect(typecheck(app.root, ["use.tsx"], options)).toEqual([]);
+    } finally {
+      app.remove();
+    }
   });
 });
 

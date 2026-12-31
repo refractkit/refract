@@ -12,7 +12,7 @@ import { rollup } from "rollup";
 import { compileString } from "sass";
 import { golden } from "@theme-registry/theme-fixtures";
 import { byLayer, sheetOf } from "@theme-registry/theme-fixtures/rules-of";
-import { errors, run } from "./built.js";
+import { componentsText, errors, run } from "./built.js";
 import type { R } from "./built.js";
 import { appOf, PACKAGE, render } from "./render.js";
 import type { App } from "./render.js";
@@ -115,7 +115,7 @@ describe.each(COPIES)("with %s", async (copy) => {
   const r = await run([{ use: css }, { use: "styled-components" }], { format: 2, ...MORE, typography: { mixins: { lead: { css: { fontWeight: 700, fontSize: 20 } } } } });
   const app = appOf(r, [{ use: "css" }, ...STYLED], copy);
   it("with no axis it is the component's CSS", () => {
-    const names = [...(r.outputs.styled["styled/components.js"] as string).matchAll(/^export const (\w+) = \/\*#__PURE__\*\/ part\("\w+", "[\w-]+", \(\) => (\w+)Class\.(\w+)/gm)];
+    const names = [...componentsText(r.outputs.styled).matchAll(/^export const (\w+) = \/\*#__PURE__\*\/ part\("\w+", "[\w-]+", \(\) => (\w+)Class\.(\w+)/gm)];
     const sources = names.map((m) => `styled.${m[2]}Styles.${m[3]}()`);
     const page = render(app, `h("div", null, ${names.map((m) => `h(styled.${m[1]}, { key: "${m[1]}" })`).join(", ")})`);
     const hashes = [...page.html.matchAll(/class="[\w-]+ ([\w-]+)"/g)].map((m) => `.${m[1]}`);

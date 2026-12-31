@@ -29,7 +29,8 @@ Render `GlobalStyle` once, at the root: `overrides` and `instance` (below) have 
 
 A part takes its axes, `overrides` and `instance` as props. To preset one, wrap the component
 (`(props) => <Button kind="soft" {...props} overrides={{ padding: "md", ...props.overrides }} />`): the `attrs` of a
-`styled(Button)` run too late to reach it, and nothing warns. With `as={AnotherPart}` these props stay the outer part's.
+`styled(Button)` run too late to reach it, and nothing warns. With `as={AnotherPart}` these props stay the outer part's. The two parts' rules then tie,
+and the one the app imports later may win.
 
 `overrides` sets CSS properties of the utility families the theme lists, by token name:
 `<Button overrides={{ paddingInline: "lg" }}>`. It beats the part's own value and leaves its disabled and state feedback.
@@ -47,6 +48,10 @@ wraps it: its own props reach the library, the part's don't.
   its `as`, can't be checked.
 - `as` replaces the library's component; `forwardedAs` is the library's own `as`. A `className` function is dropped
   (styled-components takes text only): style the library's `data-*` attributes instead; a `style` function works.
+
+A page ships only the components it uses, and only their libraries. With Next's webpack build (not Turbopack, its default)
+a server component that imports from `refract/styled` brings them all: re-export what the app uses from a file of your own
+(`"use client"; export { Button, GlobalStyle } from "refract/styled";`) and import from that file.
 
 To put a part's styles on a styled component of your own, use its fragment:
 

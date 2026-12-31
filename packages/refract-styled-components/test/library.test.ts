@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { build as esbuild } from "esbuild";
-import { errors, run } from "./built.js";
+import { componentsText, errors, run } from "./built.js";
 import type { R } from "./built.js";
 import { appOf, PACKAGE, render } from "./render.js";
 import type { App } from "./render.js";
@@ -110,7 +110,7 @@ it("a path or an alias can't be imported from the package: said, and the part is
     const r = await run([{ use: "styled-components" }], { format: 2, components: { tip: { element: { import: path, export: "Tip" }, css: { order: 1 } } } });
     expect(errors(r), path).toEqual([]);
     expect(r.messages.filter((m: R) => m["code"] === "styled-components.library-element").map((m: R) => [m["path"], m["problem"]])).toEqual([["components.tip.element", `${JSON.stringify(path)} is not a package, and the printed module can import nothing else, so Tip renders a div`]]);
-    expect(r.outputs.styled["styled/components.js"]).not.toContain(path);
+    expect(componentsText(r.outputs.styled)).not.toContain(path);
   }
 });
 

@@ -11,7 +11,7 @@ import { golden } from "@theme-registry/theme-fixtures";
 import { RICH } from "@theme-registry/theme-fixtures/rich-components";
 import { byLayer, sheetOf } from "@theme-registry/theme-fixtures/rules-of";
 import type { Sheet } from "@theme-registry/theme-fixtures/rules-of";
-import { errors, run } from "./built.js";
+import { componentsText, errors, run } from "./built.js";
 import type { R } from "./built.js";
 import { appOf, PACKAGE, render } from "./render.js";
 import { safeSelector } from "../src/stylis.js";
@@ -77,7 +77,7 @@ const build = async (c: Case, adapters: R[] = ON): Promise<R> => {
   return r;
 };
 
-const componentsOf = (r: R): string[] => [...(r.outputs.styled["styled/components.js"] as string).matchAll(/^export const (\w+) = \/\*#__PURE__\*\/ part\(/gm)].map((m) => m[1]!);
+const componentsOf = (r: R): string[] => [...componentsText(r.outputs.styled).matchAll(/^export const (\w+) = \/\*#__PURE__\*\/ part\(/gm)].map((m) => m[1]!);
 const all = (names: readonly string[]): string => names.map((n) => `h(styled.${n}, { key: "${n}" })`).join(", ");
 const everything = (r: R): string => `h("div", null, h(styled.GlobalStyle), ${all(componentsOf(r))})`;
 
@@ -254,7 +254,7 @@ it("prints the font faces as fonts.css does, in a file the package exports besid
   const r = await build(c, [{ use: css }, { use: "styled-components" }, { use: "styled-components", name: "styled-ts", js: false }]);
   expect(r.outputs.styled["styled/fonts.css"]).toBe(r.outputs.css["fonts.css"]);
   expect(r.outputs["styled-ts"]["styled/fonts.css"]).toBe(r.outputs.css["fonts.css"]);
-  expect(r.outputs.styled["styled/components.js"]).not.toContain("@font-face");
+  expect(componentsText(r.outputs.styled) + r.outputs.styled["styled/_part.js"]).not.toContain("@font-face");
   expect(r.layout.exports.styled).toEqual({ "./styled": "styled/index.js", "./styled/fonts.css": "styled/fonts.css", "./styled/*": "styled/*.js" });
   const app = appOf(r, [{ use: "css" }, { use: "styled-components" }, { use: "styled-components", name: "styled-ts" }]);
   try {
@@ -296,7 +296,7 @@ describe("what the adapter reports", () => {
     const r = await run([{ use: "styled-components" }], { format: 2, globals: { elements: { a: { css: { color: "red" }, states: { hover: { css: { gap: { external: "gap" } } } } } } } });
     const mine = r.messages.filter((m: R) => m.code === "styled-components.no-form");
     expect(mine.map((m: R) => [m.level, m.problem.includes("styled/components")])).toEqual([["warning", true]]);
-    expect(r.outputs.styled["styled/components.js"]).toContain("color: red;");
+    expect(r.outputs.styled["styled/_part.js"]).toContain("color: red;");
   });
   it("says the theme's own once, as the family's first member", async () => {
     const theme = { format: 2, colors: { ink: "#111111" }, brands: { sun: { colors: { ink: "#222222" } } }, typography: { fontFaces: { A: "/fonts/a.woff2" } } };

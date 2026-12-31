@@ -7,7 +7,7 @@ import { css } from "@refractkit/css";
 import { build as esbuild } from "esbuild";
 import { rollup } from "rollup";
 import { sheetOf } from "@theme-registry/theme-fixtures/rules-of";
-import { errors, run } from "./built.js";
+import { componentsText, errors, run } from "./built.js";
 import type { R } from "./built.js";
 import { linesOf, MORE, onPart } from "./sheets.js";
 import { typecheck } from "./tsc.js";
@@ -25,7 +25,7 @@ describe("the CSS a page gets is theme.css's", () => {
     it(f.name, async () => {
       const r = await run(CSS_AND_STYLED, f.theme as R, f.themes === undefined ? {} : { themes: f.themes });
       expect(errors(r)).toEqual([]);
-      const names = [...(r.outputs.styled["styled/components.js"] as string).matchAll(/^export const (\w+) = /gm)].map((m) => m[1]!).filter((n) => n !== "GlobalStyle");
+      const names = [...componentsText(r.outputs.styled).matchAll(/^export const (\w+) = /gm)].map((m) => m[1]!);
       const app = appFor(r);
       try {
         const page = render(app, `h("div", null, ${names.map((n) => `h(styled.${n}, { key: "${n}" })`).join(", ") || '"none"'})`);
@@ -74,7 +74,7 @@ it("says which rule it can't print, and prints the others", async () => {
   const r = await run([{ use: "styled-components" }], { format: 2, components: { tip: { css: { color: "red" }, states: { hover: { css: { gap: { external: "gap" } } } } } } });
   expect(errors(r)).toEqual([]);
   expect(r.messages.filter((m: R) => m.code === "styled-components.no-form").map((m: R) => [m.level, m.path])).toEqual([["warning", "components.tip.states.hover"]]);
-  expect(r.outputs.styled["styled/components.js"]).toContain("color: red;");
+  expect(componentsText(r.outputs.styled)).toContain("color: red;");
 });
 
 describe("a bundle", async () => {
@@ -128,7 +128,7 @@ describe("the markup", async () => {
     const both = [{ use: "styled-components" }, { use: "styled-components", name: "styled-ts", js: false }, { use: "styled-components", name: "small", minify: true }];
     const x = await run([{ use: css }, ...both], worked);
     expect(errors(x)).toEqual([]);
-    expect(x.outputs["styled-ts"]["styled/components.ts"]).toContain('from "../../components/button.js"');
+    expect(x.outputs["styled-ts"]["styled/components/button.ts"]).toContain('from "../../../components/button.js"');
     const other = appFor(x, [{ use: "css" }, ...both]);
     try {
       const at = (path: string): R => {
@@ -141,7 +141,7 @@ describe("the markup", async () => {
       const main = at("styled");
       expect(main["rules"].length).toBeGreaterThan(10);
       expect(at("small/styled")).toEqual(main);
-      expect(x.outputs["small"]["styled/components.js"]).toContain("@layer refract.base.parts{&{");
+      expect(componentsText(x.outputs["small"])).toContain("@layer refract.base.parts{&{");
     } finally {
       other.remove();
     }
@@ -152,7 +152,7 @@ describe("the markup", async () => {
 describe("the element", () => {
   const theme = (element: unknown): R => ({ format: 2, components: { card: { element, css: { display: "block" } }, menu: { parts: { root: { css: { display: "block" } }, item: { element: "li", css: { display: "block" } } } } } });
   it("is the part's hint, on a component written as its root part too, and a div without one", async () => {
-    const text = (await run([{ use: "styled-components" }], theme("section"))).outputs.styled["styled/components.js"] as string;
+    const text = componentsText((await run([{ use: "styled-components" }], theme("section"))).outputs.styled);
     expect([...text.matchAll(/part\("(\w+)", "([\w-]+)"/g)].map((m) => [m[1], m[2]])).toEqual([["Card", "section"], ["Menu", "div"], ["MenuItem", "li"]]);
   });
 });

@@ -22,7 +22,9 @@ afterAll(async () => browser?.close());
 const ENTRY = `import { createElement as h, Fragment, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { Button, GlobalStyle as G } from "${PACKAGE}/styled";
+// the part's own module first: GlobalStyle is still defined before it
+import { Button } from "${PACKAGE}/styled/components/button";
+import { GlobalStyle as G } from "${PACKAGE}/styled";
 const Tie = () => h(Button, { className: "df-row" }, "tie");
 const tick = () => new Promise((r) => setTimeout(r, 30));
 const root = () => createRoot(document.body.appendChild(document.createElement("div")));
@@ -52,6 +54,41 @@ window.run = async (name) => {
 };
 `;
 
+// A page that imports parts first, as a server sends it and as the browser takes it over.
+const TREE = `import { createElement as h, useState } from "react";
+import { Button } from "${PACKAGE}/styled/components/button";
+import { GlobalStyle as G } from "${PACKAGE}/styled";
+export const Page = ({ hold = () => {} }) => {
+  const [on, set] = useState(true);
+  hold(set);
+  return h("main", null, on && h(G), h(Button, { className: "df-row" }, "tie"));
+};
+`;
+const SERVER = (mode: string): string => `process.env.NODE_ENV = "${mode}";
+const { createElement: h } = await import("react");
+const { renderToString } = await import("react-dom/server");
+const sc = await import("styled-components");
+const { Page } = await import("./tree.js");
+const sheet = new sc.ServerStyleSheet();
+const html = renderToString(sheet.collectStyles(h(Page)));
+process.stdout.write(JSON.stringify({ html, tags: sheet.getStyleTags() }));
+`;
+const HYDRATE = `import { createElement as h } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { Page } from "./tree.js";
+const tick = () => new Promise((r) => setTimeout(r, 30));
+const read = () => { const s = getComputedStyle(document.querySelector("button")); return { display: s.display, gap: s.columnGap, token: getComputedStyle(document.documentElement).getPropertyValue("--df-color-ink") !== "" }; };
+window.run = async () => {
+  let set;
+  hydrateRoot(document.getElementById("root"), h(Page, { hold: (s) => (set = s) }));
+  await tick();
+  const seen = [read()];
+  for (const on of [false, true]) { flushSync(() => set(on)); await tick(); seen.push(read()); }
+  return seen;
+};
+`;
+
 describe.skipIf(!BROWSER).each(["styled-components", "styled-components-floor"])("GlobalStyle in a browser, with %s", async (copy) => {
   const { default: structures } = (await import(pathToFileURL(golden("structures", "theme", "structures.ts")).href)) as { default: R };
   const r = await run([{ use: "styled-components" }], { format: 2, ...structures, colors: { ...(structures["colors"] as R), ink: "#111111" }, components: { button: { element: "button", css: { display: "inline-block", columnGap: "7px" } } } });
@@ -77,6 +114,32 @@ describe.skipIf(!BROWSER).each(["styled-components", "styled-components-floor"])
         } finally {
           await page.close();
         }
+      }
+    });
+  for (const mode of ["production", "development"])
+    it(`hydrates a server's page, parts imported first, and mounts GlobalStyle again (${mode})`, async () => {
+      writeFileSync(join(app.root, "tree.js"), TREE);
+      writeFileSync(join(app.root, "server.mjs"), SERVER(mode));
+      writeFileSync(join(app.root, "hydrate.js"), HYDRATE);
+      const server = app.node("run-server.mjs", `await import("./server.mjs");\n`);
+      expect(server.stderr).toBe("");
+      const { html, tags } = JSON.parse(server.stdout) as { html: string; tags: string };
+      const code = (await esbuild({ entryPoints: [join(app.root, "hydrate.js")], bundle: true, write: false, format: "iife", define: { "process.env.NODE_ENV": `"${mode}"` } })).outputFiles[0]!.text;
+      const page = await browser!.newPage();
+      try {
+        const said: string[] = [];
+        page.on("console", (m) => void (["error", "warning"].includes(m.type()) && said.push(m.text())));
+        page.on("pageerror", (e) => void said.push(e.message));
+        await page.setContent(`<!doctype html><html><head>${tags}</head><body><div id="root">${html}</div></body></html>`);
+        await page.addScriptTag({ content: code });
+        const got = await page.evaluate(() => (window as unknown as { run(): Promise<{ display: string; gap: string; token: boolean }[]> }).run());
+        const styled = { display: "inline-block", gap: "7px", token: true };
+        expect(got[0]).toEqual(styled);
+        expect(got[1]!.token).toBe(false);
+        expect(got[2]).toEqual(styled);
+        expect(said).toEqual([]);
+      } finally {
+        await page.close();
       }
     });
 });

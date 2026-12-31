@@ -1,8 +1,8 @@
-// The frame of the `styled` module: `_layers` (the layer-order statement, theme.css's text), `index` (server safe, no directive), `helpers`, `tokens`, `default-theme`, `styles` and `components` (`"use client"`), as JavaScript with declarations, or
+// The frame of the `styled` module: `_layers` (the layer-order statement, theme.css's text), `index` (server safe, no directive), `helpers`, `tokens`, `default-theme`, `styles`, `_part` and a module for each component (`"use client"`) behind `components`, as JavaScript with declarations, or
 // with `js: false` as the TypeScript sources.
 import type { Core, PrintContext, ThemeModel } from "@refractkit/core/adapter";
 import { fontsFile, layerStatement } from "@refractkit/css-print";
-import { componentsModule, partNames } from "./components.js";
+import { componentModules, partNames } from "./components.js";
 import { fragmentsModule } from "./fragments.js";
 import { printed } from "./global.js";
 import { helpersModule } from "./helpers.js";
@@ -15,7 +15,7 @@ export interface Printed {
 }
 
 const LAYERS_NOTE = "// The layer-order statement every component block and GlobalStyle starts with, the same text as theme.css's. No directive and no import.\n";
-const INDEX_NOTE = "// The server-safe entry: no directive. The components come from the client module.\n";
+const INDEX_NOTE = "// The server-safe entry: no directive. The components come from the client modules.\n";
 /** The index: the modules of `styled/`, and from the package's own modules `scope`, the portal helpers and each component's class helper (`theme` is not the main entry's). */
 function indexOf(core: Core, ctx: PrintContext, parts: readonly string[]): string {
   // from this instance's `styled/` to the package's own folder
@@ -34,7 +34,7 @@ export function frame(model: ThemeModel, core: Core, ctx: PrintContext): Printed
   const file = (name: string, contents: string): Printed => ({ path: `styled/${name}`, contents });
   const ext = ts ? "ts" : "js";
   const { pieces, global } = printed(model, core, ctx, deepest);
-  const components = componentsModule(model, core, ctx, deepest, ts, pieces, global);
+  const components = componentModules(model, core, ctx, deepest, ts, pieces, global);
   const parts = partNames(model, core, ctx);
   const fragments = fragmentsModule(model, core, ctx, ts, pieces, parts);
   const trees = treesModule(model, core, ctx, ts);
@@ -47,7 +47,7 @@ export function frame(model: ThemeModel, core: Core, ctx: PrintContext): Printed
   const modules = [
     file(`_layers.${ext}`, `${note(LAYERS_NOTE)}${note(ts ? LAYERS_DOC : "")}export const LAYERS${ts ? ": string" : ""} = \`${statement}\`;\n`),
     file(`index.${ext}`, `${note(INDEX_NOTE)}${index}`),
-    file(`components.${ext}`, components.module),
+    ...components.map((m) => file(`${m.name}.${ext}`, m.module)),
     file(`styles.${ext}`, fragments.module),
     file(`tokens.${ext}`, trees.module),
     file(`helpers.${ext}`, helpers.module),
@@ -59,7 +59,7 @@ export function frame(model: ThemeModel, core: Core, ctx: PrintContext): Printed
     ...modules,
     file("_layers.d.ts", `${note(LAYERS_DOC)}export declare const LAYERS: string;\n`),
     file("index.d.ts", index),
-    file("components.d.ts", components.dts),
+    ...components.map((m) => file(`${m.name}.d.ts`, m.dts)),
     file("styles.d.ts", fragments.dts),
     file("tokens.d.ts", trees.dts),
     file("helpers.d.ts", helpers.dts),

@@ -1,4 +1,4 @@
-// The check at the top of `styled/components`: which styled-components the module really got.
+// The check at the top of `styled/_part`: which styled-components the module really got.
 
 /**
  * The first version on which `GlobalStyle` can unmount and mount again: before 6.3 it came back after the components, whose ties it then won, and 6.3.0 to 6.3.8 dropped it. (Before 6.1.5 a bare `&` inside `@media`

@@ -1,4 +1,5 @@
-// `styled/components`: `GlobalStyle` and one styled component for each part (ADR 0010 decision 3). The rules are the shared printer's pieces, in the same layers and order as theme.css, each selector written on `&`; the axis attributes
+// `GlobalStyle` and one styled component for each part (ADR 0010 decision 3): `styled/_part` has what every component needs, `styled/components/<component>` the parts of one, and `styled/components` re-exports them
+// all. Each is a client module of its own, because a bundler that keeps a client module whole must not take the other components and their libraries with it. The rules are the shared printer's pieces, in the same layers and order as theme.css, each selector written on `&`; the axis attributes
 // are the class helper's (`components/<name>.js`), so the element carries the markup the CSS output has. Styles are static: no interpolation, so a class never depends on a prop.
 import type { Core, PrintContext, ThemeModel } from "@refractkit/core/adapter";
 import { declarationLine, emitFor, layerNames, piecesOfPart, selectorOnRule } from "@refractkit/css-print";
@@ -92,7 +93,7 @@ const PART_NOTE = `// A part as a component: its anchor class is the \`component
 // In `attrs`, the part's own class is the componentId: only what overrides and an instance part add after it is passed on.
 const partOf = (ts: boolean): string => {
   const t = (type: string): string => (ts ? type : "");
-  return `const part = ${t("<Part>")}(name${t(": string")}, given${t(": unknown")}, helperOf${t(": () => Helper")}, css${t(": string")}, instances${t(": Readonly<Record<string, string>>")} = {})${t(": Part")} => {
+  return `export const part = ${t("<Part>")}(name${t(": string")}, given${t(": unknown")}, helperOf${t(": () => Helper")}, css${t(": string")}, instances${t(": Readonly<Record<string, string>>")} = {})${t(": Part")} => {
   const tag = typeof given === "function" ? given() : given;
   if (!tag || typeof tag === "number") throw new Error(\`[refract] \${name}: its library gives \${String(tag)} for it: check import and export of the part's element in the theme\`);
   const helper = helperOf();
@@ -117,6 +118,8 @@ const partOf = (ts: boolean): string => {
 };
 `;
 };
+const PART_MODULE_NOTE = "// What every component's module needs: the version check, `GlobalStyle` and `part`. `GlobalStyle` is defined here, so before any component.\n";
+const BARREL_NOTE = "// `GlobalStyle` and the components, one for each part. No directive: each component is a client module of its own, so a page takes only what it uses.\n";
 // `GlobalStyle` is a call for the same reason a part is, and its CSS is one string: nothing in it is read when the module loads, so an unused one is dropped.
 const GLOBAL_NOTE = `// The theme's global styles: the tokens and their modes, keyframes, reset, globals, structures, utilities and instance parts. Render it once, at the root.\n`;
 const FACES = " The font faces are not in it: import `styled/fonts.css` too.";
@@ -138,9 +141,9 @@ const globalDoc = (faces: boolean): string => `/** The theme's global styles, a 
 const TYPES = `/** The props of a part's element, with the part's own: its axes, \`overrides\` and, on a component's root, \`instance\`. */
 export type PartComponent<Tag, Props extends object> = IStyledComponent<"web", Omit<Tag extends ElementType ? ComponentPropsWithRef<Tag> : ComponentPropsWithRef<"div">, keyof Props> & Props>;
 /** What a part helper takes as axes. */
-type Axes<Helper extends (...given: never[]) => unknown> = Omit<NonNullable<Parameters<Helper>[0]>, "className">;
+export type Axes<Helper extends (...given: never[]) => unknown> = Omit<NonNullable<Parameters<Helper>[0]>, "className">;
 /** The CSS properties of the utility families the theme lists, as the part helper takes them. */
-type Overrides<Helper extends (...given: never[]) => unknown> = Omit<NonNullable<Parameters<Helper>[1]>, "instance"> extends infer Given ? ([keyof Given] extends [never] ? Record<string, never> : Given) : never;
+export type Overrides<Helper extends (...given: never[]) => unknown> = Omit<NonNullable<Parameters<Helper>[1]>, "instance"> extends infer Given ? ([keyof Given] extends [never] ? Record<string, never> : Given) : never;
 `;
 const PART_TYPES = `type Styled = (tag: unknown) => { withConfig(options: object): { attrs(more: (props: Record<string, unknown>) => object): (css: string[]) => { displayName?: string } } };
 type Helper = { (props?: never, overrides?: never): { className: string }; readonly anchor: string; readonly className: string };
@@ -174,18 +177,47 @@ const alone = (instance: string, ts: boolean): string => `${ts ? PROCESS : ""}co
 };
 `;
 
-/** The module's text, and its declarations. `pieces` are the theme's rules and `global` is `GlobalStyle`'s CSS. */
-export function componentsModule(model: ThemeModel, core: Core, ctx: PrintContext, deepest: number, ts: boolean, pieces: readonly RulePiece[], global: string): { module: string; dts: string } {
+export interface Module {
+  /** Under `styled/`, without the extension. */
+  name: string;
+  module: string;
+  dts: string;
+}
+
+const SHARED: Readonly<Record<string, [declared: string, given: string]>> = {
+  PartComponent: ["<Tag, Props extends object>", "<Tag, Props>"],
+  LibraryPart: ['<Component extends import("react").ElementType, Own extends object, Props extends object, Name extends string>', "<Component, Own, Props, Name>"],
+};
+
+/**
+ * A part may be called like another component's props type (`button-props` beside `button`) or like a shared type: one name with a value and a type, which the barrel's two exports can't join, so it declares both.
+ */
+function joined(parts: readonly Part[], core: Core, ts: boolean): string {
+  return parts
+    .flatMap((p) => {
+      const owner = parts.find((o) => `${o.name}Props` === p.name && o.component !== p.component);
+      const [declared, given] = owner === undefined ? (SHARED[p.name] ?? []) : ["", ""];
+      if (declared === undefined) return [];
+      const from = owner === undefined ? "./_part.js" : `./components/${core.kebab(owner.component)}.js`;
+      const value = `value${p.name}`;
+      const type = `type${p.name}`;
+      return [
+        `import { ${p.name} as ${value} } from "./components/${core.kebab(p.component)}.js";\nimport type { ${p.name} as ${type} } from "${from}";\n${ts ? `export const ${p.name} = ${value};` : `export declare const ${p.name}: typeof ${value};`}\nexport type ${p.name}${declared} = ${type}${given};\n`,
+      ];
+    })
+    .join("");
+}
+
+/** `_part`, `components` and a module for each component. `pieces` are the theme's rules and `global` is `GlobalStyle`'s CSS. */
+export function componentModules(model: ThemeModel, core: Core, ctx: PrintContext, deepest: number, ts: boolean, pieces: readonly RulePiece[], global: string): Module[] {
   const note = (text: string): string => (ctx.minify === true ? "" : text);
   const parts = partsOf(model, core, ctx, deepest, pieces);
-  // from this instance's `styled/` to the package's own folder
-  const up = "../".repeat(1 + (ctx.subpath ?? "").split("/").filter((s) => s !== "").length);
+  // from this instance's `styled/components/` to the package's own folder
+  const up = "../".repeat(2 + (ctx.subpath ?? "").split("/").filter((s) => s !== "").length);
   const helper = (component: string): string => `${core.camel(component)}Class`;
-  const helpers = [...new Set(parts.map((p) => p.component))].map((c) => `import ${helper(c)} from "${up}components/${core.kebab(c)}.js";\n`).join("");
   const of = (p: Part): string => `${helper(p.component)}.${core.camel(p.part)}`;
-  const head = `${note("// The global styles and the components, one for each part. A module of its own, because it alone carries the directive.\n")}`;
-  const types = `import type { ComponentPropsWithRef, ElementType${parts.some((p) => p.library !== undefined) ? ", HTMLAttributes" : ""} } from "react";\nimport type { IStyledComponent } from "styled-components";\n`;
   const globalTypes = 'import type { ReactElement } from "react";\n';
+  const globalDecl = `\n${note(globalDoc(model.context.fontFaces.length > 0))}export declare const GlobalStyle: () => ReactElement | null;\n`;
   // the instance parts that sit on each component, by the name the prop takes
   const instances = (p: Part): [name: string, cls: string][] =>
     p.part !== "root" ? [] : Object.entries(model.context.instances ?? {}).filter(([, child]) => child === p.component).map(([q]) => {
@@ -194,39 +226,68 @@ export function componentsModule(model: ThemeModel, core: Core, ctx: PrintContex
     });
   // the library's components, each under a name no part's export has
   const base = (p: Part): string => `_${p.name}`;
-  const libraries = parts.flatMap((p) => (p.library === undefined ? [] : [`import { ${p.library.export} as ${base(p)} } from ${JSON.stringify(p.library.from)};\n`])).join("");
-  const typeOf = (p: Part): string => (p.library === undefined ? `PartComponent<"${p.tag}", ${p.name}Props>` : `LibraryPart<typeof ${base(p)}${p.library.members}, Axes<typeof ${of(p)}>, ${p.name}Props, ${JSON.stringify(p.library.shown)}>`);
+  // the shared types come as `types.`: an export is capitalised, so none of them can clash with it
+  const typeOf = (p: Part): string =>
+    p.library === undefined ? `types.PartComponent<"${p.tag}", ${p.name}Props>` : `types.LibraryPart<typeof ${base(p)}${p.library.members}, types.Axes<typeof ${of(p)}>, ${p.name}Props, ${JSON.stringify(p.library.shown)}>`;
   const made = (p: Part): string => {
     const on = instances(p);
     return `/*#__PURE__*/ part${ts ? `<${typeOf(p)}>` : ""}("${p.name}", ${p.library === undefined ? `"${p.tag}"` : `() => ${base(p)}${p.library.members}`}, () => ${of(p)}, \`${literal(p.css)}\`${on.length === 0 ? "" : `, ${JSON.stringify(Object.fromEntries(on))}`})`;
   };
   const props = (p: Part): string => {
     const names = instances(p).map(([n]) => JSON.stringify(n)).join(" | ");
-    return `Axes<typeof ${of(p)}> & { /** CSS properties of the families the theme's utilities list, by token name; none listed, none taken. */ overrides?: Overrides<typeof ${of(p)}> | undefined${p.part === "root" ? `; /** The parent's part that sits on this component. */ instance?: ${names === "" ? "never" : names} | undefined` : ""} }`;
+    return `types.Axes<typeof ${of(p)}> & { /** CSS properties of the families the theme's utilities list, by token name; none listed, none taken. */ overrides?: types.Overrides<typeof ${of(p)}> | undefined${p.part === "root" ? `; /** The parent's part that sits on this component. */ instance?: ${names === "" ? "never" : names} | undefined` : ""} }`;
   };
   const propsType = (p: Part): string => `export type ${p.name}Props = ${props(p)};\n`;
+
   const some = parts.length > 0;
-  const allTypes = libraries === "" ? TYPES : TYPES + LIBRARY_TYPES;
+  const libraryParts = parts.some((p) => p.library !== undefined);
+  const allTypes = libraryParts ? TYPES + LIBRARY_TYPES : TYPES;
   const partTypes = ctx.minify === true ? allTypes.replace(/^\/\*\*.*\n/gm, "") : allTypes;
-  const module = [
-    `"use client";\n${head}import * as sc from "styled-components";\n`,
-    ts ? globalTypes : "",
-    ts && some ? types : "",
-    libraries,
-    helpers,
-    some ? 'import { LAYERS } from "./_layers.js";\n' : "",
-    `\n${versionCheck(ts, note)}`,
-    // before the components: styled-components orders its style rules by definition, and a part wins a tie with a structure or a container's anchor by coming later
-    `\n${note(model.context.fontFaces.length > 0 ? GLOBAL_NOTE.replace(/\n$/, `${FACES}\n`) : GLOBAL_NOTE)}${ts ? globalTs : globalJs}\nexport const GlobalStyle = /*#__PURE__*/ globalStyle(\`${literal(global)}\`);\n`,
-    some ? `\n${note(ALONE_NOTE)}${alone(`${ctx.subpath === undefined || ctx.subpath === "" ? "" : `${ctx.subpath}/`}styled`, ts)}\nconst styled = ${ts ? "(ns.default.default ?? ns.default) as Styled" : "ns.default.default ?? ns.default"};\n${ts ? partTypes + PART_TYPES : ""}${note(PART_NOTE)}${partOf(ts)}` : "",
-    ...parts.map((p) => `\n${ts ? propsType(p) : ""}export const ${p.name} = ${made(p)};\n`),
-  ].join("");
-  const dts = [
-    globalTypes,
-    some ? `${types}${libraries}${helpers}` : "",
-    `\n${note(globalDoc(model.context.fontFaces.length > 0))}export declare const GlobalStyle: () => ReactElement | null;\n`,
-    some ? `\n${partTypes}` : "",
-    ...parts.map((p) => `\n${propsType(p)}export declare const ${p.name}: ${typeOf(p)};\n`),
-  ].join("");
-  return { module, dts };
+  const reactTypes = `import type { ComponentPropsWithRef, ElementType${libraryParts ? ", HTMLAttributes" : ""} } from "react";\nimport type { IStyledComponent } from "styled-components";\n`;
+  const shared: Module = {
+    name: "_part",
+    module: [
+      `"use client";\n${note(PART_MODULE_NOTE)}import * as sc from "styled-components";\n`,
+      ts ? globalTypes : "",
+      ts && some ? reactTypes : "",
+      some ? 'import { LAYERS } from "./_layers.js";\n' : "",
+      `\n${versionCheck(ts, note)}`,
+      // before `part`: styled-components orders its style rules by definition, and a part wins a tie with a structure or a container's anchor by coming later
+      `\n${note(model.context.fontFaces.length > 0 ? GLOBAL_NOTE.replace(/\n$/, `${FACES}\n`) : GLOBAL_NOTE)}${ts ? globalTs : globalJs}\nexport const GlobalStyle = /*#__PURE__*/ globalStyle(\`${literal(global)}\`);\n`,
+      some ? `\n${note(ALONE_NOTE)}${alone(`${ctx.subpath === undefined || ctx.subpath === "" ? "" : `${ctx.subpath}/`}styled`, ts)}\nconst styled = ${ts ? "(ns.default.default ?? ns.default) as Styled" : "ns.default.default ?? ns.default"};\n${ts ? partTypes + PART_TYPES : ""}${note(PART_NOTE)}${partOf(ts)}` : "",
+    ].join(""),
+    dts: [globalTypes, some ? reactTypes : "", globalDecl, some ? `\n${partTypes}` : ""].join(""),
+  };
+
+  // a module for each component, in the theme's order
+  const components = [...new Set(parts.map((p) => p.component))];
+  const modules = components.map((component): Module => {
+    const mine = parts.filter((p) => p.component === component);
+    const libraries = mine.flatMap((p) => (p.library === undefined ? [] : [`import { ${p.library.export} as ${base(p)} } from ${JSON.stringify(p.library.from)};\n`])).join("");
+    const imports = `${libraries}import ${helper(component)} from "${up}components/${core.kebab(component)}.js";\n`;
+    const types = 'import type * as types from "../_part.js";\n';
+    return {
+      name: `components/${core.kebab(component)}`,
+      module: `"use client";\n${ts ? types : ""}${imports}import { part } from "../_part.js";\n${mine.map((p) => `\n${ts ? propsType(p) : ""}export const ${p.name} = ${made(p)};\n`).join("")}`,
+      dts: `${types}${imports}${mine.map((p) => `\n${propsType(p)}export declare const ${p.name}: ${typeOf(p)};\n`).join("")}`,
+    };
+  });
+
+  // the shared types, but for one a part is called like
+  const shown = (libraryParts ? Object.keys(SHARED) : ["PartComponent"]).filter((n) => !parts.some((p) => p.name === n)).join(", ");
+  const globalExport = 'export { GlobalStyle } from "./_part.js";\n';
+  // declarations aren't bundled, so there a star says all a module has
+  const typed = `${globalExport}${some && shown !== "" ? `export type { ${shown} } from "./_part.js";\n` : ""}${modules.map((m) => `export * from "./${m.name}.js";\n`).join("")}${joined(parts, core, false)}`;
+  // The values are named: Next's Turbopack follows `export { X } from` to the one module a page uses, and takes every client module behind an `export *` on a server page
+  const two = joined(parts, core, true);
+  const named = (type: boolean): string =>
+    components
+      .map((component) => {
+        const names = parts.filter((p) => p.component === component).map((p) => (type ? `${p.name}Props` : p.name)).filter((n) => !two.includes(`const ${n} =`));
+        return names.length === 0 ? "" : `export ${type ? "type " : ""}{ ${names.join(", ")} } from "./components/${core.kebab(component)}.js";\n`;
+      })
+      .join("");
+  const source = `${globalExport}${some && shown !== "" ? `export type { ${shown} } from "./_part.js";\n` : ""}${named(false)}${named(true)}${two}`;
+  const barrel: Module = { name: "components", module: `${note(BARREL_NOTE)}${ts ? source : `${globalExport}${named(false)}`}`, dts: typed };
+  return [shared, barrel, ...modules];
 }

@@ -15,4 +15,8 @@ export const THEME: R = {
 export const run = async (adapters: R[], theme: R = THEME, more: R = {}, extra: R = {}, options: R = {}): Promise<R> =>
   (await build(theme as never, { prefix: "df", ...more, adapters } as never, { adapters: { "styled-components": styled, css, scss, ...extra }, ...options } as never)) as R;
 
+/** The text of the component modules, in the order `styled/components` has them. */
+export const componentsText = (files: R, dir = "styled", ext = "js"): string =>
+  [...new Set([...(files[`${dir}/components.${ext}`] as string).matchAll(/^export (?:\{[^}]*\}|\*) from "\.\/(components\/[\w-]+)\.js"/gm)].map((m) => m[1]!))].map((m) => files[`${dir}/${m}.${ext}`] as string).join("\n");
+
 export const errors = (r: R): R[] => r.messages.filter((m: R) => m.level === "error");
