@@ -12,7 +12,7 @@ const ALL = await fixtures();
 const ink = (modes: R) => ({ base: "#111111", modes });
 const EVERY: R = {
   format: 2,
-  breakpoints: { sm: "640px", md: "48rem", lg: "1024px", "2xl": "1536px" },
+  breakpoints: { xs: 0, sm: "640px", md: "48rem", lg: "1024px", "2xl": "1536px" },
   containers: { card: { sizes: { md: "440px", sm: "280px" } } },
   modes: {
     theme: { values: ["light", "dark"], bind: { dark: "(prefers-color-scheme: dark)" } },
@@ -163,10 +163,10 @@ const NESTED = [
 ];
 
 const ERRORS: [string, string][] = [
-  [`.a { @include df.media-up(xl) { k: v; } }`, `media-up(): unknown breakpoint "xl": this theme has "sm", "md", "lg", "2xl".`],
-  [`.a { @include df.media-down(xl) { k: v; } }`, `media-down(): unknown breakpoint "xl": this theme has "sm", "md", "lg", "2xl".`],
-  [`.a { @include df.media-only(xl) { k: v; } }`, `media-only(): unknown breakpoint "xl": this theme has "sm", "md", "lg", "2xl".`],
-  [`.a { @include df.media-between(sm, xl) { k: v; } }`, `media-between(): unknown breakpoint "xl": this theme has "sm", "md", "lg", "2xl".`],
+  [`.a { @include df.media-up(xl) { k: v; } }`, `media-up(): unknown breakpoint "xl": this theme has "xs", "sm", "md", "lg", "2xl".`],
+  [`.a { @include df.media-down(xl) { k: v; } }`, `media-down(): unknown breakpoint "xl": this theme has "xs", "sm", "md", "lg", "2xl".`],
+  [`.a { @include df.media-only(xl) { k: v; } }`, `media-only(): unknown breakpoint "xl": this theme has "xs", "sm", "md", "lg", "2xl".`],
+  [`.a { @include df.media-between(sm, xl) { k: v; } }`, `media-between(): unknown breakpoint "xl": this theme has "xs", "sm", "md", "lg", "2xl".`],
   [`.a { @include df.media-between(lg, md) { k: v; } }`, `media-between(): "lg" (1024px) is not below "md" (768px); write the lower breakpoint first.`],
   [`.a { @include df.media-between(md, md) { k: v; } }`, `media-between(): "md" (768px) is not below "md" (768px); write the lower breakpoint first.`],
   [`.a { @include df.establish(panel); }`, `establish(): unknown container "panel": this theme has "card".`],

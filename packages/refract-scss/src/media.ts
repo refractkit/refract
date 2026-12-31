@@ -32,7 +32,7 @@ const MEDIA = `@use "sass:list";
     @error string.unquote("media-between(): \\"#{$a}\\" (#{$low}) is not below \\"#{$b}\\" (#{$high}); write the lower breakpoint first.");
   }
   $query: "(#{$low} <= width < #{$high})";
-  @if map.get(maps.$queries, "up", $a) == "" { $query: "(width < #{$high})"; }
+  @if $low == $low * 0 { $query: "(width < #{$high})"; }
   @include _media($query) { @content; }
 }
 
@@ -60,7 +60,7 @@ const MEDIA = `@use "sass:list";
   @container #{"#{map.get($container, "name")} (width < #{$width})"} { @content; }
 }
 
-// a query that holds everywhere is "" in the maps: the content needs no \`@media\`
+// a query that holds everywhere is "" here: the content needs no \`@media\`
 @mixin _media($query) {
   @if $query == "" {
     @content;
@@ -79,7 +79,11 @@ const MEDIA = `@use "sass:list";
 
 @function _query($fn, $edge, $bp) {
   $key: _breakpoint($fn, $bp);
-  @return map.get(maps.$queries, $edge, $key);
+  $query: map.get(maps.$queries, $edge, $key);
+  // from 0 up is everywhere: no query, as in the CSS output
+  $low: map.get(maps.$breakpoints, $key);
+  @if $low == $low * 0 and $query == "(width >= #{$low})" { @return ""; }
+  @return $query;
 }
 
 @function _container($fn, $name) {

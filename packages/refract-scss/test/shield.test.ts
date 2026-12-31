@@ -5,7 +5,7 @@ import { build } from "@refractkit/core/build";
 import { fixtures } from "@refractkit/conformance";
 import { css } from "@refractkit/css";
 import { shield, shieldAtRule, shieldText } from "../src/shield.js";
-import { compile } from "./sass.js";
+import { compile, compileMany } from "./sass.js";
 import type { Version } from "./sass.js";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -187,21 +187,21 @@ const KEPT: readonly Case[] = [
   value("a long number", "0.123456789012345px"),
 ];
 
-const same = async (scss: string, css: string, version: Version): Promise<boolean> => {
-  const r = await compile({ "a.scss": scss }, "a.scss", version);
-  return r.ok && r.stderr === "" && JSON.stringify(normal(rulesOf(r.css))) === JSON.stringify(normal(rulesOf(css)));
-};
-
-describe.concurrent("what Sass would change or refuse", () => {
-  for (const c of BROKEN)
-    it(c.form, async ({ expect }) => {
-      expect(await Promise.all(ON.map((v) => same(c.scss, c.css, v))), c.scss).toEqual([true, true, true]);
-      expect(await Promise.all(ON.map((v) => same(c.css, c.css, v))), "without the shield").toContain(false);
-    });
-  for (const c of KEPT)
-    it(`keeps ${c.form}`, async ({ expect }) => {
-      expect(await Promise.all(ON.map((v) => same(c.scss, c.css, v))), c.scss).toEqual([true, true, true]);
-    });
+describe("what Sass would change or refuse", () => {
+  const all = [...BROKEN, ...KEPT];
+  /** Per version: whether each case comes back as its CSS, shielded and then not. */
+  const kept: boolean[][][] = [];
+  beforeAll(async () => {
+    const texts = [...all.map((c) => c.scss), ...all.map((c) => c.css)];
+    for (const { results } of await Promise.all(ON.map((v) => compileMany(Object.fromEntries(texts.map((t, i) => [`${i}.scss`, t])), texts.map((_, i) => `${i}.scss`), v)))) {
+      const same = results.map((r, i) => r.ok && r.said === "" && JSON.stringify(normal(rulesOf(r.css))) === JSON.stringify(normal(rulesOf(all[i % all.length]!.css))));
+      kept.push([same.slice(0, all.length), same.slice(all.length)]);
+    }
+  });
+  it.each(all.map((c, i) => [c.form, i] as const))("keeps %s", (_form, i) => {
+    expect(kept.map(([shielded]) => shielded![i]), all[i]!.scss).toEqual([true, true, true]);
+    if (i < BROKEN.length) expect(kept.map(([, plain]) => plain![i]), "without the shield").toContain(false);
+  });
 });
 
 describe("shield", () => {

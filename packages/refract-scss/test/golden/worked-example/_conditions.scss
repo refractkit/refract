@@ -99,21 +99,14 @@ $_sets: ();
     @error string.unquote("state(): there is no element to be in a state at the top level; include it inside a rule: .a { @include df.state(#{$key}) { … } }");
   }
   $_: _element("state()", &);
-  $state: map.get(maps.$states, $key);
-  @include _half($state) { @content; }
-  @if map.has-key($state, "guarded") {
-    @include _half(map.get($state, "guarded")) { @content; }
-  }
-}
-
-@mixin _half($half) {
-  $selector: map.get($half, "selector");
-  @if map.has-key($half, "media") {
-    @media #{map.get($half, "media")} {
-      &:where(#{$selector}) { @content; }
+  @each $half in map.get(maps.$states, $key) {
+    @if map.get($half, "media") {
+      @media #{map.get($half, "media")} {
+        &#{map.get($half, "selector")} { @content; }
+      }
+    } @else {
+      &#{map.get($half, "selector")} { @content; }
     }
-  } @else {
-    &:where(#{$selector}) { @content; }
   }
 }
 

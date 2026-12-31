@@ -17,17 +17,20 @@ export interface PackedAdapter {
   name: `@refractkit/${string}`;
   /** Every entry of its `exports` that is code (`"."`, `"./first-paint"`), with the names it exports, types included. A name added or removed is changed here by hand. */
   entries: Readonly<Record<string, readonly string[]>>;
+  /** Its optional peers: installing the package installs none of them and says nothing about peers. */
+  optionalPeers?: readonly string[];
 }
 
 /** The private package an adapter's build bundles. */
 const SHARED = "css-print";
 const PACKAGES = fileURLToPath(new URL("../..", import.meta.url));
 
-export function packedSuite({ folder, name, entries }: PackedAdapter): void {
+export function packedSuite({ folder, name, entries, optionalPeers = [] }: PackedAdapter): void {
   const short = name.slice("@refractkit/".length);
   const root = mkdtempSync(join(tmpdir(), `refract-${short}-packed-`));
   const app = join(root, "app");
   const installed = join(app, "node_modules", "@refractkit", short);
+  let said = "";
   const specifier = (entry: string): string => `${name}${entry.slice(1)}`;
   const run = (cmd: string, args: string[], cwd: string) => spawnSync(cmd, args, { cwd, encoding: "utf8", shell: process.platform === "win32" });
   const ok = (cmd: string, args: string[], cwd: string): void => {
@@ -56,7 +59,9 @@ export function packedSuite({ folder, name, entries }: PackedAdapter): void {
       ok("pnpm", ["pack", "--pack-destination", join(root, "tgz")], join(PACKAGES, f));
     }
     writeFileSync(join(app, "package.json"), JSON.stringify({ name: "packed-adapter", version: "1.0.0", type: "module" }));
-    ok("npm", ["install", "--offline", "--no-audit", "--no-fund", ...readdirSync(join(root, "tgz")).map((f) => join(root, "tgz", f))], app);
+    const install = run("npm", ["install", "--offline", "--no-audit", "--no-fund", "--strict-peer-deps", ...readdirSync(join(root, "tgz")).map((f) => join(root, "tgz", f))], app);
+    expect(install.status, `npm install\n${install.stdout}${install.stderr}`).toBe(0);
+    said = install.stderr;
   }, 120_000);
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
@@ -66,6 +71,11 @@ export function packedSuite({ folder, name, entries }: PackedAdapter): void {
       const { devDependencies: _dev, ...manifest } = JSON.parse(readFileSync(join(installed, "package.json"), "utf8"));
       expect(JSON.stringify(manifest)).not.toContain(SHARED);
       expect(readdirSync(join(app, "node_modules", "@refractkit")).sort()).toEqual(["core", short].sort());
+    });
+
+    it("installs no optional peer and says nothing about peers", () => {
+      expect(optionalPeers.filter((p) => existsSync(join(app, "node_modules", p)))).toEqual([]);
+      expect(said).not.toMatch(/peer|ERESOLVE/i);
     });
 
     it("exports the committed names from every code entry", () => {

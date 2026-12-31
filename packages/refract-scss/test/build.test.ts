@@ -11,7 +11,9 @@ const THEME: R = {
   colors: { ink: "#111111" },
   components: { button: { parts: { root: { css: { color: { ref: "colors.ink" } } }, icon: { css: { color: { ref: "colors.ink" } } } } } },
 };
-const FILES = ["scss/_api.scss", "scss/_conditions.scss", "scss/_errors.scss", "scss/_functions.scss", "scss/_guard.scss", "scss/_maps.scss", "scss/_media.scss", "scss/_theme.scss", "scss/_tokens.scss"];
+/** The files every theme gets; `THEME` adds its tokens' block and its component's partial. */
+const EVERY = ["_api", "_conditions", "_errors", "_functions", "_guard", "_layers", "_maps", "_media", "_theme", "_tokens"].map((n) => `scss/${n}.scss`);
+const FILES = [...EVERY, "scss/_root.scss", "scss/components/_button.scss"].sort();
 /** A build with the adapter supplied under its name, as the command line supplies an installed one. */
 const run = async (adapters: R[], theme: R = THEME, more: R = {}): Promise<R> => (await build(theme as never, { prefix: "df", ...more, adapters } as never, { adapters: { scss } } as never)) as R;
 const errors = (r: R): R[] => r.messages.filter((m: R) => m.level === "error");
@@ -27,9 +29,17 @@ describe("the adapter", () => {
     const r = await run([{ use: "scss" }]);
     expect(errors(r)).toEqual([]);
     expect(own(r.outputs.scss)).toEqual(FILES);
-    expect(JSON.parse(r.files["manifest.json"]).outputs.scss).toMatchObject({ subpath: "./scss/theme", subpaths: ["./scss/theme", "./scss/api"] });
+    expect(JSON.parse(r.files["manifest.json"]).outputs.scss).toMatchObject({ subpath: "./scss/theme", subpaths: ["./scss/theme", "./scss/api", "./scss/components/*"] });
   });
-  it("takes no option of its own yet", async () => {
+  it("a component has its partial where the css adapter has a file, so loading one never fails", async () => {
+    const names = (files: R): string[] => Object.keys(files).flatMap((f) => /components\/_?([^/]+)\.s?css$/.exec(f)?.[1] ?? []).sort();
+    for (const theme of [{ ...THEME, components: { ...THEME["components"], blank: { parts: { root: {} } }, boxed: { parts: { root: { container: true } } } } }, ...(await fixtures()).filter((f) => f.themes === undefined).map((f) => f.theme as R)]) {
+      const r = await run([{ use: css, files: "components" }, { use: "scss", out: "s" }], theme);
+      expect(errors(r)).toEqual([]);
+      expect(names(r.outputs.scss)).toEqual(names(r.outputs.css));
+    }
+  });
+  it("takes only the css adapter's options", async () => {
     const r = await run([{ use: "scss", readable: true }]);
     expect(errors(r).map((m) => [m.code, m.problem])).toEqual([["config.adapter-option", 'scss takes no option "readable"']]);
   });
@@ -63,6 +73,6 @@ describe("the conformance fixtures", async () => {
       const r = await run([{ use: "scss" }], f.theme, f.themes === undefined ? {} : { themes: f.themes });
       expect(errors(r)).toEqual([]);
       const files = Object.values(r.outputs as Record<string, R>).flatMap(own);
-      expect([...new Set(files)].sort()).toEqual(FILES);
+      expect(files).toEqual(expect.arrayContaining(EVERY));
     });
 });

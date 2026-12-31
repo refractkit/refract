@@ -1,7 +1,10 @@
 // The SCSS adapter (0.2): a Sass module with two entries (ADR 0010 decision 4). `scss/_theme.scss` emits the theme and is loaded once; `scss/_api.scss` emits nothing and is what other stylesheets load. Both start
-// with the version guard. The members so far are the tokens (`tokens.ts`), the registry's maps (`maps.ts`), the functions (`functions.ts`) and the condition mixins (`media.ts`, `conditions.ts`); no rules of its own yet. Written against `@refractkit/core/adapter` and `/options` only.
-import { className, defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
-import { obj } from "@refractkit/core/options";
+// with the version guard. The theme is printed in partials (`partials.ts`); the members are the tokens (`tokens.ts`), the registry's maps (`maps.ts`), the functions (`functions.ts`) and the condition mixins (`media.ts`,
+// `conditions.ts`). Written against the output interface and the shared printing code.
+import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
+import { bool, obj, opt } from "@refractkit/core/options";
+import { bannerComment, classMapOf, derivationsModule, tokenBlock } from "@refractkit/css-print";
+import { partials, scssFloor } from "./partials.js";
 import { guard } from "./guard.js";
 import { loudBanner, silentBanner } from "./banner.js";
 import { tokensFile } from "./tokens.js";
@@ -14,9 +17,11 @@ import { conditionsFile } from "./conditions.js";
 export const scssAdapter = defineAdapter({
   name: "scss",
   api: 1,
-  // no option of its own yet: any other key is `config.adapter-option`
-  options: obj({}),
+  // the css adapter's `forcedColors` and `derivations`; any other key is `config.adapter-option`
+  options: obj({ forcedColors: opt(bool()), derivations: opt(bool()) }),
   codes: {
+    "scss.brand-selector": { level: "note" },
+    "scss.fonts-base-doubled": { level: "warning" },
     "scss.no-form": { level: "warning" },
     "scss.unknown-value": { level: "note" },
   },
@@ -28,7 +33,7 @@ export const scssAdapter = defineAdapter({
     const use = '@use "guard";\n';
     const tokens = tokensFile(model, core, ctx.prefix, ctx.rootSize);
     for (const { entry, why } of tokens.notPrinted)
-      ctx.report({ code: "scss.no-form", path: entry.source, problem: `the scss adapter cannot print the ${entry.kind} token ${entry.path} (${why}), so it is left out of scss/_tokens.scss`, fix: "give it a value the adapter can write, or remove the token to silence this" });
+      ctx.report({ code: "scss.no-form", path: entry.source, problem: `the scss adapter cannot print the ${entry.kind} token ${entry.path} (${why}), so it is left out of scss/_${entry.kind === "keyframes" ? "keyframes" : "tokens"}.scss`, fix: "give it a value the adapter can write, or remove the token to silence this" });
     const [first] = tokens.unknown;
     if (first !== undefined) {
       const list = tokens.unknown.map(({ entry, scope }) => (scope === undefined ? entry.path : `${entry.path} (in ${scope})`));
@@ -40,8 +45,24 @@ export const scssAdapter = defineAdapter({
         sources: tokens.unknown.map(({ entry }) => ({ path: entry.source })),
       });
     }
+    // the class side's files are the first family member's to write: the css adapter's twin reports and its derivations module, byte for byte
+    const derivations: { path: string; contents: string; role?: "derivations" }[] = [];
+    if (ctx.first !== false) {
+      const plain = tokenBlock(model, core, ctx.prefix, ctx.rootSize);
+      for (const { brand, selector, bytes } of plain.selectors)
+        ctx.report({ code: "scss.brand-selector", path: `brands.${brand}.selector`, problem: `the brand ${brand} also prints as its own rule ${selector}, repeating its block: ${bytes} bytes in scss/_root.scss`, fix: "nothing to do: it is the cost of applying the brand with a class or an attribute of your own; remove the selector to apply the brand by data-<prefix>-brand only" });
+      const twice = model.context.fontFaces.flatMap((f) => f.faces.flatMap((x) => x.src.map((s) => s.url))).find((u) => /\/([^/]+)\/\1\//.test(u.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, "")));
+      if (twice !== undefined) ctx.report({ code: "scss.fonts-base-doubled", path: "typography.fontFaces", problem: `${twice} repeats a folder: fontsBase is the deploy root, not the fonts folder (scss/_fonts.scss)`, fix: "drop the folder from fontsBase or from the src" });
+      const module = ctx.options["derivations"] === false ? undefined : derivationsModule(model, core, ctx, plain, model.context.tokens === undefined ? plain : tokenBlock(model, core, ctx.prefix, ctx.rootSize, { untrimmed: true }));
+      const comment = ctx.banner === undefined ? "" : bannerComment(ctx.banner);
+      const head = comment === "" ? "" : `${comment}\n`;
+      if (module !== undefined) derivations.push({ path: "derivations.js", contents: `${head}${module.js}`, role: "derivations" }, { path: "derivations.d.ts", contents: `${head}${module.dts}` });
+    }
+    const theme = partials(model, core, ctx);
     return [
-      { path: "scss/_theme.scss", contents: `${loudBanner(ctx.banner)}${use}` },
+      { path: "scss/_theme.scss", contents: `${loudBanner(ctx.banner)}${use}${theme.entry}` },
+      ...theme.files,
+      ...derivations,
       // nothing this file loads may reach the CSS, so its banner is a silent comment
       { path: "scss/_api.scss", contents: `${silent}${use}@forward "tokens";\n@forward "maps";\n@forward "functions";\n@forward "media";\n@forward "conditions";\n` },
       { path: "scss/_tokens.scss", contents: `${silent}${tokens.text}` },
@@ -53,12 +74,17 @@ export const scssAdapter = defineAdapter({
       { path: "scss/_guard.scss", contents: `${silent}${guard}` },
     ];
   },
-  // the manifest's class side (ADR 0005 decision 1): each part's class string, the same as the CSS family's other members give
-  markup: (model, core, ctx) => ({
-    classes: Object.fromEntries(core.parts(model).map((p) => [p, className(p.slice(0, p.indexOf(".")), { prefix: ctx.prefix, part: p.slice(p.indexOf(".") + 1) })])),
+  // the manifest's class side (ADR 0005 decision 1): each part's class string, the css adapter's. No island file is printed yet, so no `scopes`
+  markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix) }),
+  floor: scssFloor,
+  defaults: { forcedColors: false },
+  // the partials the entries load are not subpaths; a component's partial is one, for a project that loads single components, and so are the font faces
+  exports: (model) => ({
+    "./scss/theme": "scss/_theme.scss",
+    "./scss/api": "scss/_api.scss",
+    ...(model.context.fontFaces.length > 0 && { "./scss/fonts": "scss/_fonts.scss" }),
+    ...(model.rules.some((r) => r.owner.kind === "part") && { "./scss/components/*": "scss/components/_*.scss" }),
   }),
-  // the partials the entries load are not subpaths
-  exports: () => ({ "./scss/theme": "scss/_theme.scss", "./scss/api": "scss/_api.scss" }),
 });
 export { scssAdapter as scss };
 export default scssAdapter;
