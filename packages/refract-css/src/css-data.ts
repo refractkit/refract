@@ -2,11 +2,11 @@
 // sheet prints them. The description comes from the model's resolved values, not from the declaration text (a mode's declaration is a toggle expression): the token's `$description`, its path (and the alias it points to,
 // chased to the end), its value at the defaults, then one line per mode value or island that changes the value, each at the other modes' defaults.
 import type { Core, ModeInfo, ThemeModel } from "@refractkit/core/adapter";
-import { exprText } from "./expression.js";
-import type { Names } from "./expression.js";
-import { oneLine } from "./emit.js";
-import { nameFormOf, resolvedText, seedUnitOf } from "./tokens.js";
-import type { Block } from "./tokens.js";
+import { exprText } from "@refractkit/css-print";
+import type { Names } from "@refractkit/css-print";
+import { oneLine } from "@refractkit/css-print";
+import { nameFormOf, resolvedText, seedUnitOf } from "@refractkit/css-print";
+import type { Block } from "@refractkit/css-print";
 
 /** A value as inline markdown code: a backtick inside it takes a longer fence. */
 const code = (v: string): string => (v.includes("`") ? `\`\` ${v} \`\`` : `\`${v}\``);

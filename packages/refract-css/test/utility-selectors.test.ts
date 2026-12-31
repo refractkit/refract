@@ -4,7 +4,7 @@ import { build } from "@refractkit/core/build";
 import type { Condition, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { css, selector } from "../src/index.ts";
 import type { PrintedSelector } from "../src/index.ts";
-import { selectorItems, specificityOf } from "../src/specificity.ts";
+import { selectorItems, specificityOf } from "@refractkit/css-print";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const CORE = { surfaceSubjects: () => { throw new Error("not a global rule"); } } as never;

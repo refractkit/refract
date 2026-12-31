@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
 import { css } from "../src/index.ts";
-import { cssPropertyName } from "../src/css-names.ts";
+import { cssPropertyName } from "@refractkit/css-print";
 
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

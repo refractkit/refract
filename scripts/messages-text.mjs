@@ -366,7 +366,7 @@ export { P as PAGES };
 // The generator takes the codes and levels of those areas from there and fails on a declared code with no row here, a row no package declares, and a literal in the sources that is not declared.
 // An area with no `declared` (migrate) takes its codes from the sources, and its rows carry the level. `internal` codes are never printed.
 export const PACKAGE_AREAS = {
-  css: { dir: "packages/refract-css/src", declared: "packages/refract-css/dist/index.esm.js", title: "The CSS adapter", package: "@refractkit/css" },
+  css: { dir: "packages/refract-css/src", also: ["packages/css-print/src"], declared: "packages/refract-css/dist/index.esm.js", title: "The CSS adapter", package: "@refractkit/css" },
   dtcg: { dir: "packages/refract-dtcg/src", declared: "packages/refract-dtcg/dist/index.esm.js", title: "The DTCG export", package: "@refractkit/dtcg" },
   import: { dir: "packages/refract-dtcg-import/src", declared: "packages/refract-dtcg-import/package.json", also: ["packages/refract/src/cli"], title: "The DTCG import", package: "@refractkit/dtcg-import", internal: ["import.value-unread-kept"] },
   migrate: { dir: "packages/refract-migrate/src", title: "refract migrate", package: "@refractkit/migrate" },

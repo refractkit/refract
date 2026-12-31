@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
 import type { Rule } from "@refractkit/core/adapter";
-import { printPartRule } from "../src/selectors.ts";
+import { printPartRule } from "@refractkit/css-print";
 
 describe("responsive axes print (S13)", () => {
   it("[data-<p>-<component>-<axis>-<bp>] inside @media (width >= <bp>)", async () => {

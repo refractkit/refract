@@ -8,8 +8,8 @@ import { build } from "@refractkit/core/build";
 import type { Condition, Context, Rule } from "@refractkit/core/adapter";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
-import { printPartRule, type PrintedSelector } from "../src/selectors.ts";
-import { selectorItems, specificityOf } from "../src/specificity.ts";
+import { printPartRule, type PrintedSelector } from "@refractkit/css-print";
+import { selectorItems, specificityOf } from "@refractkit/css-print";
 
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

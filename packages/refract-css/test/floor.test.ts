@@ -5,7 +5,7 @@ import { build } from "@refractkit/core/build";
 import { golden } from "@theme-registry/theme-fixtures";
 import { CORE_STATE_MEMBERS } from "@refractkit/core/adapter";
 import { css, FLOOR_BASE, FLOOR_FEATURES, floorOf } from "../src/index.ts";
-import { ENV_MEDIA } from "../src/selectors.ts";
+import { ENV_MEDIA } from "@refractkit/css-print";
 
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

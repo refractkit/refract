@@ -9,10 +9,10 @@ import { canonCss, golden } from "@theme-registry/theme-fixtures";
 import { defineAdapter } from "@refractkit/core/adapter";
 import { css } from "../src/index.ts";
 import { boundVariableName } from "./namespaces.ts";
-import { specificityOf } from "../src/specificity.ts";
-import { exprText, NoForm } from "../src/expression.ts";
-import { layerNames, layerStatement } from "../src/layers.ts";
-import { bindingSelector, modeSelector, tokenBlock } from "../src/tokens.ts";
+import { specificityOf } from "@refractkit/css-print";
+import { exprText, NoForm } from "@refractkit/css-print";
+import { layerNames, layerStatement } from "@refractkit/css-print";
+import { bindingSelector, modeSelector, tokenBlock } from "@refractkit/css-print";
 
 const PADDING_COMMENT = '/* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */';
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

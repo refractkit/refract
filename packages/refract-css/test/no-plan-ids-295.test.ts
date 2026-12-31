@@ -70,7 +70,7 @@ describe("no plan id in the strings of the source (step 305)", () => {
     expect(found).toEqual([]);
   });
   it("the mode-padding comment points at a heading the docs have", () => {
-    const text = readFileSync("src/tokens.ts", "utf8");
+    const text = readFileSync("../css-print/src/tokens.ts", "utf8");
     const m = /section "([^"]+)"/.exec(text.split("\n").find((l) => l.includes("padding: unread on purpose")) ?? "");
     expect(m).not.toBeNull();
     expect(readFileSync("../../docs/adapters/css/your-css.md", "utf8")).toContain(`### ${m![1]}`);

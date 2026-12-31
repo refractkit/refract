@@ -8,8 +8,8 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { canonCss, golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
-import { partDeclarations } from "../src/parts.ts";
-import { printGlobalRule } from "../src/selectors.ts";
+import { partDeclarations } from "@refractkit/css-print";
+import { printGlobalRule } from "@refractkit/css-print";
 
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

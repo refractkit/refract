@@ -8,7 +8,9 @@ import { css } from "../src/index.ts";
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 describe("the codes css declares", () => {
-  const found = scanReports(fileURLToPath(new URL("../src", import.meta.url)), "css");
+  // the adapter's own sources and the shared printing code it bundles
+  const scans = ["../src", "../../css-print/src"].map((d) => scanReports(fileURLToPath(new URL(d, import.meta.url)), "css"));
+  const found = { sites: scans.flatMap((s) => s.sites), built: scans.flatMap((s) => s.built), literals: scans.flatMap((s) => s.literals) };
   const declared = Object.keys(css.codes ?? {}).sort();
   it("are the codes its sources report, none built from parts", () => {
     expect(found.built).toEqual([]);

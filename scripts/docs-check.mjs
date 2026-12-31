@@ -513,6 +513,8 @@ const ensureDist = () => {
       }
     };
     visit(join(PKG, folder, "src"));
+    // the adapter bundles the shared printing code, so a change there makes its build stale too
+    if (folder === "refract-css") visit(join(PKG, "css-print", "src"));
     if (newest.t > built) {
       console.error(`docs:check: ${relative(PKG, newest.f)} is newer than packages/${folder}/dist; run \`pnpm -r build\` first`);
       process.exit(2);
