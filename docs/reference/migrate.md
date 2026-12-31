@@ -194,11 +194,11 @@ takes no `out` of its own: the adapter makes that folder itself. Lines for a `.s
 | `@media (min-width: 768px)` written by hand at a breakpoint | `@include dt.media-up(md)` |
 
 `dt.$x` is `var(…)`, so it is proposed only where the browser reads it: a plain declaration's value, also inside
-`calc()`, `clamp()`, `min()`, `var()` and other CSS functions, and as `#{$x}` there with no operator next to it. A
+`calc()` with no division, `clamp()`, `var()` and other CSS functions, and as `#{$x}` there with no operator next to it. A
 value given to another `$variable` or a map, `!default`, an argument of `@include`, `+name(` or a Sass or app
-function, a comparison, an operator, a `@media` query, a selector, a value that goes on over the next line, and anything
+function (`min()` and `max()` too), a declaration in `:export`, `@font-face`, `@property` or `@page`, a comparison, an operator, a `@media` query, a selector, a value that goes on over the next line, and anything
 `migrate` cannot classify take `dt.value("…")`. `value()` does not follow modes; use `dt.$x` where the value should.
-A `value()` in rem does not add to px in Sass, which stops the build. Comments and quoted strings hold no usage. A
+A `value()` in rem does not add to px in Sass, which stops the build, and never equals a px value (`==`), which does not. Comments and quoted strings hold no usage. A
 variable the app sets (`$dt-colors-brand: red`, `with (…)`) gets no line: 0.2's module is not set from Sass. With an
 empty 0.1 prefix, a variable the app declares is left alone.
 

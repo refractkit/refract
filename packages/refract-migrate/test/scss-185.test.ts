@@ -291,6 +291,16 @@ describe("185. a project on 0.1's SCSS", () => {
     expect(text).not.toContain("_old-names.scss");
   });
 
+  it("reads `0 -$x` as the subtraction Sass 1 makes of it, a Vue template as text, and names what the partial leaves out", () => {
+    const sheet = '@use "../generated/scss/variables" as *;\n.a { margin: 0 -$dt-layout-spacing-sm; }\n.b { margin: (9px)-$dt-layout-spacing-sm; }\n.c { margin: 0, -$dt-layout-spacing-sm; }\n@function f() { @return -$dt-layout-spacing-sm; }\n@media (min-width: $dt-breakpoints-md) { .d { top: 0; } }\n';
+    const other = migrated(scssTarget("generated/scss"), { "src/app.scss": sheet, "src/App.vue": "<template>\n<p>$dt-colors-brand</p>\n</template>\n" }, "--scan", "src/**/*");
+    const text = read(other, "migrate-report.md");
+    expect(text).toContain('before the - (src/app.scss:2, src/app.scss:3) write `- dt.value("spacing-sm")`');
+    expect(text).toContain('stands against it (src/app.scss:4, src/app.scss:5) write `-1 * dt.value("spacing-sm")`');
+    expect(text).toContain("0.2 has no name for it: $dt-breakpoints-md.");
+    expect(text).not.toContain("App.vue");
+  });
+
   it("looks for an installed package no higher than core does", () => {
     const above = mkdtempSync(join(tmpdir(), "refract-migrate-above-"));
     made.push(above);
@@ -310,16 +320,17 @@ describe("185. a project on 0.1's SCSS", () => {
 
   it("proposes a variable only where it stands directly in a plain CSS value", () => {
     for (const source of [
-      "a { margin: $x $x; }", "a { width: calc(100% - #{$x}); }", "a { width: calc($x * 2 + 1px); }", "a { width: calc(($x + 1px) / 2); }", "a { width: clamp($x, 5vw, 2 * $x) }",
-      "a { width: min(#{$x}, 10px); }", "a { b: var(--q, $x); }", "a { border: 1px solid $x !important; }", "a { b: drop-shadow(0 0 2px $x); }", "a { b: repeat(2, $x); }",
-      "a { margin-#{$side}: $x }", "a { --q: #{$x}; }", "a { b: v.$x, ns-2.$x; }", "a { b: 0 50% $x; }", "a { b: 0 -2px $x; }", "a:hover { b: $x; }",
+      "a { margin: $x $x; }", "a { width: calc(100% - #{$x}); }", "a { width: calc($x * 2 + 1px); }", "a { width: calc(($x + 1px) * 2); }", "a { width: clamp($x, 5vw, 2 * $x) }",
+      "a { b: var(--q, $x); }", "a { border: 1px solid $x !important; }", "a { b: drop-shadow(0 0 2px $x); }", "a { b: repeat(2, $x); }",
+      "a { margin-#{$side}: $x }", "a { --q: #{$x}; }", "a { b: v.$x, ns-2.$x; }", "a { b: 0 50% $x; }", "a { b: 0 -2px $x; }", "a:hover { b: $x; }", "@media print { a { b: $x; } }", "@font-face { src: url(a.woff); }\na { b: $x; }", "a { --site: http://x.test/a; b: $x; }",
     ])
       for (const use of uses(source)) expect(use, source).toBe("plain");
     for (const source of [
       "$o: $x;", "$o: (k: $x);", "$o: (\n  k: $x,\n);", "$o: $x !default;", "a { @include m($x); }", "@include m((k: $x));", "@mixin m($a: $x) {}", "a { b: darken($x, 10%); }", "a { b: math.div($x, 2); }",
       "a { b: half($x); }", "a { b: if($x == 1px, 1, 2); }", "a { b: $x == 1px; }", "a { b: 1px != $x; }", "a { b: $x < 2px; }", "a { b: $x and true; }", "a { b: $x * 2; }", "a { b: $x*2; }", "a { b: $x/2; }",
       "a { b: 12px/#{$x} serif; }", "a { b: $x+1px; }", "a { b: $x + v.$y; }", "a { b: v.$y + $x; }", "a { b: v.$y+v.$x; }", "a { b: $x - 2px; }", "a { b: 0 - $x; }", "a { b: -$x; }", "a { b: -#{$x}; }", "a { b: -($x); }", "a { b: ($x); }",
-      "a { b: #{$x}px; }", "a { b: calc(100% - #{$x * 2}); }", "a { b: calc(-$x); }", "a { b: calc(math.div($x, 2)); }", "a { b: min($x * 2, 1px); }",
+      "a { b: #{$x}px; }", "a { b: calc(100% - #{$x * 2}); }", "a { b: calc(-$x); }", "a { b: calc(math.div($x, 2)); }", "a { b: min($x * 2, 1px); }", "a { b: min($x, 0); }", "a { b: max(1px, $x); }",
+      "a { b: calc(1px / $x); }", "a { b: calc($x / v.$y); }", ":export { b: $x; }", "@font-face { size-adjust: $x; }", "@property --a { initial-value: $x; }", "@media print { @page { margin: $x; } }",
       "a { b: $x\n * 2; }", "a { b: 1px\n  $x; }", "@media (min-width: $x) {}", "@media (min-width: #{$x}) {}", "@if $x > 4px {}", "@each $a in ($x, 1px) {}", "@return $x;",
       ".t-#{$x} {}", "a:not(.#{$x}) {}", "a { #{$x}: 1px; }", 'a { content: "#{$x}"; }', "a { b: url($x); }", "a { b: url(#{$x}/a.png); }", "a { b: $x { c: d; } }",
     ])
@@ -328,6 +339,7 @@ describe("185. a project on 0.1's SCSS", () => {
     for (const source of ["// $x * 2", "/* a\n $x\n */", 'a { b: "$x"; }', "a { b: url(img/$x.png); }", "a { --q: $x; }"]) expect(uses(source).filter((u) => u !== "text"), source).toEqual([]);
     // the indented syntax: a statement is a line, a comment goes on over the lines under it
     expect(uses(".a\n  b: $x\n  +m($x)\n\n// no\n   $x\n/* no\n   $x\n.c\n  d: -$x\n", true)).toEqual(["plain", "value", "value"]);
+    expect(uses("@font-face\n  font-family: a\n  size-adjust: $x\n.a\n  b: $x\n", true)).toEqual(["value", "plain"]);
     expect(uses("@media (min-width: 1px)\n  .a:hover #{$x}\n    b: 1", true)).toEqual(["value"]);
   });
 });

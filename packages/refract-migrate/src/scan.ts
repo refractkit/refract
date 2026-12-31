@@ -241,6 +241,7 @@ export function scan(i: ScanInput): ScanResult {
   const assigned = new Map<string, string[]>();
   /** Where a `-` stands against the `$`: `-dt.value()` would read as a namespace `-dt`. */
   const negated = new Map<string, string[]>();
+  const subtracted = new Map<string, string[]>();
   const sassOnly = new Set<string>();
   /** The Sass files that read 0.1 variables: the places, and whether an import of the file already gives them `scss/api`. */
   const readers = new Map<string, { keys: Set<string>; line: number; api: boolean }>();
@@ -334,7 +335,8 @@ export function scan(i: ScanInput): ScanResult {
             if (isSass && !runtime && sigil === "$") {
               const at = starts[k]! + m.index!;
               const b = blockAt(at);
-              use = b === undefined ? "value" : sassUse(b.read, at - b.from, at - b.from + m[0].length);
+              if (b === undefined) continue; // a Vue file's template or script
+              use = sassUse(b.read, at - b.from, at - b.from + m[0].length);
               if (use === "text") continue;
               if (use !== "set") {
                 const r = readers.get(name) ?? { keys: new Set<string>(), line: k + 1, api: false };
@@ -345,7 +347,12 @@ export function scan(i: ScanInput): ScanResult {
             const map = runtime ? built : vplaces;
             map.set(key, [...(map.get(key) ?? []), place]);
             if (use === "value") literal.set(key, [...(literal.get(key) ?? []), place]);
-            if (sigil === "$" && isSass && /(?<![\w$)-])-$/.test(from.slice(0, m.index))) negated.set(key, [...(negated.get(key) ?? []), place]);
+            const before = from.slice(0, m.index);
+            if (sigil === "$" && isSass && use !== "set") {
+              // Sass 1 subtracts in `0 -$x` and `(1px)-$x`
+              if (/(?:[\w%"'\]]\s+|\)\s*)-$/.test(before) && !/(?:@[\w-]+|(?<![\w-])(?:and|or|not|in|from|through|to))\s+-$/.test(before)) subtracted.set(key, [...(subtracted.get(key) ?? []), place]);
+              else if (/(?<![\w$)-])-$/.test(before)) negated.set(key, [...(negated.get(key) ?? []), place]);
+            }
             if (use === "set") assigned.set(key, [...(assigned.get(key) ?? []), place]);
           }
       });
@@ -476,7 +483,9 @@ export function scan(i: ScanInput): ScanResult {
       const how = values.length === at.length ? `write \`${value}\` in its place (and in place of a namespace before it), the literal value: Sass reads it there, where var(…) can't stand` : `write \`${sass.ns}.$${bare}\` in its place (and in place of a namespace before it)${values.length === 0 ? "" : `; where it is not a plain CSS value (${values.join(", ")}) write \`${value}\` instead, the literal value`}`;
       const minus = once(negated.get(key));
       const against = minus.length === 0 ? "" : `; where a - stands against it (${minus.join(", ")}) write \`-1 * ${value}\` in place of \`-${key}\`, for Sass reads \`-${sass.ns}.\` as another namespace`;
-      put(key, `${sass.ns}.$${bare}`, `the 0.1 variable ${key} is $${bare} in 0.2's module: ${how}${against}, in a file that has ${line(apiUse(sass), at)}`, "rename it where it stands (migrate-classes.json maps every variable found)", at, "variables");
+      const less = once(subtracted.get(key));
+      const taken = less.length === 0 ? "" : `; where a value and a space stand before the - (${less.join(", ")}) write \`- ${value}\` in place of \`-${key}\`: Sass 1 subtracts there, and if two values were meant, write \`-1 * ${value}\``;
+      put(key, `${sass.ns}.$${bare}`, `the 0.1 variable ${key} is $${bare} in 0.2's module: ${how}${against}${taken}, in a file that has ${line(apiUse(sass), at)}`, "rename it where it stands (migrate-classes.json maps every variable found)", at, "variables");
     }
     else if (/^(breakpoints|containers)-/.test(rest)) put(key, null, `the 0.1 variable ${key} has no 0.2 variable: a ${rest.startsWith("b") ? "breakpoint" : "container size"} is a condition name in 0.2, not a token`, `write the query by its name (at: "${rest.split("-").slice(1).join("-")}" in the theme${sigil === "$" && rest.startsWith("b") ? `, or \`@include ${sass.ns}.media-up(${sassArg(rest.split("-").slice(1).join("-"))})\` in SCSS` : ""})`, at, "variables");
     else if (lead === "") put(key, null, `${key} has no 0.2 variable the written theme prints: 0.1 printed no prefix here, so migrate cannot tell whether it is 0.1's or your own`, "if it is 0.1's, use a variable the manifest lists, or write the token", at, "variables");
@@ -490,8 +499,9 @@ export function scan(i: ScanInput): ScanResult {
       const was = "a Sass file that reads 0.1 variables and has no import line that becomes scss/api";
       items.push({ kind: "call-site", path: "calls.import-add", source: { file }, what: `${file} reads 0.1 variables and no import line of its own becomes scss/api: add ${use} above its other rules${/\.s[ac]ss$/.test(file) ? "" : " (in its Sass <style> block)"}`, fix: "add the line the place names; an @use stands before every other rule of its file", entries: [], snippet: file, group: { was, now: "0.2's variables are read through the module, so each such file loads it" }, detail: `add ${use}` });
     }
+  const unnamed = [...vplaces.keys()].filter((k) => k.startsWith("$") && !named.has(k) && !assigned.has(k)).sort(byText);
   if (aliases.length > 0)
-    items.push({ kind: "call-site", path: "sass.old-names", source: {}, what: `to keep the old Sass names for a while, save these lines as _old-names.scss in the project root (the folder of the 0.1 config, which is on Sass's load paths), and where the old file was loaded write \`@use "old-names" as *;\` (or \`as\` your old namespace; \`@forward "old-names";\` where it was forwarded; no \`;\` in a .sass file). Each is the literal value, as 0.1's were.${lead === "" ? "" : ` \`@forward "${sass.base}/scss/api" as ${lead}*;\` does not do it: it makes 0.2's names with the prefix, not 0.1's`}`, fix: "write the new names where the old ones stand, then delete the partial", entries: [apiUse(sass), ...aliases] });
+    items.push({ kind: "call-site", path: "sass.old-names", source: {}, what: `to keep the old Sass names for a while, save these lines as _old-names.scss in the project root (the folder of the 0.1 config, which is on Sass's load paths), and where the old file was loaded write \`@use "old-names" as *;\` (or \`as\` your old namespace; \`@forward "old-names";\` where it was forwarded; no \`;\` in a .sass file). Each is the literal value, as 0.1's were.${unnamed.length === 0 ? "" : ` Not among them, for 0.2 has no name for it: ${unnamed.join(", ")}.`}${lead === "" ? "" : ` \`@forward "${sass.base}/scss/api" as ${lead}*;\` does not do it: it makes 0.2's names with the prefix, not 0.1's`}`, fix: "write the new names where the old ones stand, then delete the partial", entries: [apiUse(sass), ...aliases] });
   for (const cls of [...built.keys()].sort(byText)) {
     const what = cls.startsWith("*") ? `a class is built at run time with ${cls.slice(1, -1)} in it` : `a ${cls.startsWith("-") || cls.startsWith("$") ? "variable" : "class"} is built at run time from ${cls.slice(0, -1)}`;
     put(cls, null, `${what}: migrate cannot tell which 0.1 names it makes, and it is not listed as one`, "find the names it makes (the markup's own list, or the values the variable takes) and write their 0.2 names; a utility class built at run time also goes in utilities.keep; migrate-classes.json maps the literal start to null", built.get(cls)!, cls.startsWith("--") || cls.startsWith("$") ? "variables" : "classes");

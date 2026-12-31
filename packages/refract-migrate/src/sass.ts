@@ -24,6 +24,8 @@ export interface SassText {
   quoted: ReadonlySet<number>;
   /** The indented syntax (`.sass`). */
   indented: boolean;
+  /** Where the statement read last starts: a file is read from its start to its end, so the next one is looked for from there. */
+  last?: number;
 }
 
 const indentOf = (line: string): number => /^[ \t]*/.exec(line)![0].length;
@@ -44,13 +46,15 @@ export function readSass(text: string, indented: boolean): SassText {
     const k = text.indexOf("\n", at);
     return k === -1 ? text.length : k;
   };
+  /** A `//` in a custom property's value is text (`--site: https://…`). */
+  const customValue = (at: number): boolean => /(?:^|[;{\n])[ \t]*--[\w-]+[ \t]*:[^;{}\n]*$/.test(text.slice(Math.max(0, at - 500), at));
   /** Code from `at`; `inner` is an interpolation, which ends at its `}`. */
   const read = (at: number, inner: boolean, inString: boolean): number => {
     let braces = 0;
     for (let i = at; i < text.length; ) {
       const c = text[i]!;
       if (inString) quoted.add(i);
-      if (c === "/" && (text[i + 1] === "/" || text[i + 1] === "*")) {
+      if (c === "/" && (text[i + 1] === "*" || (text[i + 1] === "/" && !customValue(i)))) {
         const start = text.lastIndexOf("\n", i) + 1;
         if (indented && text.slice(start, i).trim() === "") {
           // in the indented syntax a comment that opens a line goes on over the lines indented deeper
@@ -127,10 +131,10 @@ interface Statement {
 
 function statementAt(s: SassText, at: number): Statement {
   const t = s.bare;
-  let from = 0;
+  let from = s.last !== undefined && s.last <= at ? s.last : 0;
   let parens = 0;
   let interp = 0;
-  for (let i = 0; i <= t.length; i++) {
+  for (let i = from; i <= t.length; i++) {
     const c = t[i];
     let end = c === undefined;
     if (c === "#" && t[i + 1] === "{") {
@@ -150,6 +154,7 @@ function statementAt(s: SassText, at: number): Statement {
         const next = /\n([ \t]*)\S/.exec(t.slice(i));
         opens = next !== null && next[1]!.length > indentOf(t.slice(from, i).replace(/^\n+/, ""));
       }
+      s.last = from;
       return { from, to: i, opens };
     }
     from = i + 1;
@@ -158,12 +163,32 @@ function statementAt(s: SassText, at: number): Statement {
   return { from, to: t.length, opens: false };
 }
 
-/** The functions the browser computes, so `var(--…)` can stand in them. Anything else (Sass's own, the app's) reads the value. */
-const CSS_FN = /^(?:calc|clamp|min|max|var|env|repeat|minmax|fit-content|translate(?:[XYZ]|3d)?|rotate(?:[XYZ]|3d)?|scale(?:[XYZ]|3d)?|skew[XY]?|matrix(?:3d)?|perspective|drop-shadow|blur|(?:repeating-)?(?:linear|radial|conic)-gradient|cubic-bezier|steps)$/;
+/** The blocks whose declarations take no `var()`: the browser drops it there, and `:export` hands its text to JavaScript. */
+const NO_VAR = /^\s*(?::export|@(?:property|font-face|counter-style|font-palette-values|font-feature-values|page))\b/;
+/** The header of the block a statement stands in, `""` at the top level. */
+function blockOf(s: SassText, st: Statement): string {
+  const t = s.bare;
+  if (s.indented) {
+    const depth = indentOf(t.slice(st.from).replace(/^\n+/, ""));
+    const above = t.slice(0, st.from).split("\n");
+    for (let k = above.length - 1; k >= 0; k--) if (above[k]!.trim() !== "" && indentOf(above[k]!) < depth) return above[k]!;
+    return "";
+  }
+  let depth = 0;
+  for (let i = st.from - 1; i >= 0; i--) {
+    if (t[i] === "}") depth++;
+    else if (t[i] === "{" && depth > 0) depth--;
+    else if (t[i] === "{") return t.slice(Math.max(t.lastIndexOf(";", i - 1), t.lastIndexOf("{", i - 1), t.lastIndexOf("}", i - 1)) + 1, i);
+  }
+  return "";
+}
+
+/** The functions the browser computes, so `var(--…)` can stand in them. Anything else (Sass's own, the app's) reads the value, and so do `min()` and `max()`: Sass computes them, and takes a bare number beside a length, which CSS refuses. */
+const CSS_FN = /^(?:calc|clamp|var|env|repeat|minmax|fit-content|translate(?:[XYZ]|3d)?|rotate(?:[XYZ]|3d)?|scale(?:[XYZ]|3d)?|skew[XY]?|matrix(?:3d)?|perspective|drop-shadow|blur|(?:repeating-)?(?:linear|radial|conic)-gradient|cubic-bezier|steps)$/;
 const CSS_CALC = /^(?:calc|clamp)$/;
 
 /**
- * What the variable at `start..end` stands in. `plain`: directly in a CSS declaration's value (also in `calc()`, `clamp()`, `min()`, `var()` and as `#{$x}` there, with no operator next to it), where `var(--…)` can stand.
+ * What the variable at `start..end` stands in. `plain`: directly in a CSS declaration's value (also in `calc()`, `clamp()`, `var()` and as `#{$x}` there, with no operator next to it), where `var(--…)` can stand.
  * `value`: everywhere else, and whatever can't be told. `set`: the file gives it a value there. `text`: the value of a custom property, which Sass does not read.
  */
 export type SassUse = "plain" | "value" | "set" | "text";
@@ -179,6 +204,7 @@ export function sassUse(s: SassText, start: number, end: number): SassUse {
   const prop = /^\s*(\*?-{0,2}(?:[A-Za-z_]|#\{[^{}]*\})(?:[\w-]|#\{[^{}]*\})*)[ \t]*:(?!:)/.exec(whole);
   if (s.quoted.has(start)) return "value";
   if (prop === null || st.opens || (s.indented && !/^\s/.test(whole.slice(prop[0].length)))) return "value";
+  if (NO_VAR.test(blockOf(s, st))) return "value";
   const valueFrom = st.from + prop[0].length;
   if (from < valueFrom) return "value";
   if (t.slice(valueFrom, st.to).trim().includes("\n")) return "value";
@@ -195,6 +221,8 @@ export function sassUse(s: SassText, start: number, end: number): SassUse {
   // a bare parenthesis groups inside calc() and clamp() only
   if (open.some((o, k) => !o.interp && !(CSS_FN.test(o.name) || (o.name === "" && calcAt !== -1 && k > calcAt)))) return "value";
   if (prop[1]!.startsWith("--") && !open.some((o) => o.interp)) return "text";
+  // Sass divides a length by a length in calc(); browsers at the build's floor don't
+  if (calcAt !== -1 && t.slice(open[calcAt]!.at, st.to).includes("/")) return "value";
   let to = end;
   let calc = calcAt !== -1;
   const inner = open.map((o) => o.interp).lastIndexOf(true);

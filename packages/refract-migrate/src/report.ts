@@ -161,7 +161,7 @@ export function renderReportParts(r: ReportInput): { text: string; summary: stri
       if (of.length === 0) continue;
       out.push(`### ${title}`, "");
       const ns = title === "0.1 variables" ? of.map((i) => /`([\w-]+)\.value\("/.exec(i.what)?.[1]).find((x) => x !== undefined) : undefined;
-      if (ns !== undefined) out.push(`\`value()\` does not follow modes; use \`${ns}.$x\` where the value should. A value() in rem (a font size) does not add to px in Sass: it stops with "incompatible units", and calc() takes it.`, "");
+      if (ns !== undefined) out.push(`\`value()\` does not follow modes; use \`${ns}.$x\` where the value should. A value() in rem (a font size) does not add to px in Sass: it stops with "incompatible units", and calc() takes it; compared with a px value (\`==\`) it is never equal, with no error.`, "");
       out.push(...of.flatMap(itemLines), "");
     }
   }
