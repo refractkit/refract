@@ -30,6 +30,18 @@ function nested(): R {
   return { theme, themes: [{ name: "main", theme }, { name: "isle", theme: isle, route: "island" }, { name: "innerOne", theme: inner, route: "island" }] };
 }
 
+/** Tokens the theme's mode blocks leave out and the island's changes reach: only the island's file says them. */
+function leftOut(): { theme: R; themes: R[] } {
+  const contrast = { ref: "colors.edge", modifiers: [{ contrast: [{ ref: "colors.white" }, { ref: "colors.black" }] }] };
+  const theme = {
+    format: 2,
+    modes: { palette: ["standard", "pastel"] },
+    colors: { white: "#ffffff", black: "#000000", edge: { base: "#336699", modes: { palette: { pastel: "#2a5580" } } }, on: contrast, label: { ref: "colors.on" }, tint: { base: "#101010", modes: { palette: { pastel: "#101010" } } }, tintAlias: { ref: "colors.tint" } },
+  };
+  const child = { format: 2, extends: theme, colors: { tint: { modes: { palette: { pastel: "#fefefe" } } } } };
+  return { theme, themes: [{ name: "main", theme }, { name: "blue", theme: child, route: "island" }] };
+}
+
 interface Case {
   name: string;
   theme: R;
@@ -42,6 +54,7 @@ async function cases(): Promise<Case[]> {
   return [
     { name: "islands", theme: islands.theme as R, themes: islands.themes as R[] },
     { name: "worked", theme: worked, themes: [{ name: "diffract", theme: worked }, { name: "blue", theme: await golden("brand-blue"), route: "island" }] },
+    { name: "left out", ...leftOut() },
     { name: "nested", ...(nested() as { theme: R; themes: R[] }) },
   ];
 }
@@ -52,6 +65,8 @@ async function run(c: Case, adapters: unknown[]): Promise<R> {
   return r;
 }
 
+/** The `readable` comments, which `sheetOf` skips. */
+const notes = (text: string): string[] => text.match(/\/\* [=≈] [\s\S]*?\*\//g) ?? [];
 const manifest = (r: R): R => JSON.parse(r.files["manifest.json"]) as R;
 const under = (files: R, folder: string): string[] => Object.keys(files).filter((f) => f.startsWith(folder));
 /** The island files of an scss output, by the island's printed name. */
@@ -88,7 +103,7 @@ describe.concurrent("an island's partial", () => {
       expect(results.filter((x) => x.said !== "").map((x) => x.said)).toEqual([]);
       let next = 0;
       let compared = 0;
-      for (const { name, r } of builds) {
+      for (const { name, readable, r } of builds) {
         const want = r.outputs.css as Record<string, string>;
         const [all, theme] = [results[next++]!.css, results[next++]!.css];
         expect(read(all), name).toEqual(together([want["theme.css"]!, ...under(want, "components/").filter((f) => f.endsWith(".css")).map((f) => want[f]!)]));
@@ -99,6 +114,8 @@ describe.concurrent("an island's partial", () => {
           const got = sheetOf(results[next++]!.css);
           expect(got.rules.length, `${name} ${n}`).toBeGreaterThan(0);
           expect(got, `${name} ${n}`).toEqual(sheetOf(want[`scopes/${n}.css`]!));
+          expect(notes(results[next - 1]!.css), `${name} ${n}`).toEqual(notes(want[`scopes/${n}.css`]!));
+          if (readable && name.startsWith("nested") && n === "isle") expect(notes(want[`scopes/${n}.css`]!).length).toBeGreaterThan(0);
           compared += got.rules.length;
         }
       }
@@ -110,10 +127,15 @@ describe("islands and files", () => {
   it("the theme's entry says where the islands are and does not load them", () => {
     const nestedRun = builds.find((b) => b.name === "nested")!.r;
     const entry = nestedRun.outputs.scss["scss/_theme.scss"] as string;
-    expect(entry).toMatch(/\/\/ A brand island's values are a file of their own/);
+    expect(entry).toContain('//   @use "<this folder>/components/box" as *;\n');
+    expect(entry).toContain('//   @use "<this folder>/scopes/inner-one" as *;\n');
     expect(entry).not.toMatch(/^@use "scopes\//m);
     expect(entry).not.toMatch(/^@use "components\//m);
     expect(islandsOf(nestedRun.outputs.scss)).toEqual(["inner-one", "isle"]);
+    // the file, its selector and the manifest agree on a name with capitals
+    const { innerOne } = manifest(nestedRun).scopes;
+    expect(innerOne.attributes).toEqual({ "data-df-brand": "inner-one" });
+    expect(nestedRun.outputs.scss["scss/scopes/_inner-one.scss"]).toContain('[data-df-brand="inner-one"] {');
   });
 
   it('"single" is the default: the theme loads the components, and a theme with no island says nothing of islands', async () => {
@@ -139,6 +161,7 @@ describe("islands and files", () => {
     const alone = manifest(await run(c!, ["scss"]));
     expect([alone.scopes.isle.file, alone.scopes.isle2.file]).toEqual(["./scss/scopes/isle", "./scss/scopes/isle2"]);
     expect(alone.outputs.scss.subpaths).toContain("./scss/scopes/*");
+    expect(manifest(await run({ name: "nested", ...(nested() as { theme: R; themes: R[] }) }, ["scss"])).scopes.innerOne.file).toBe("./scss/scopes/inner-one");
     for (const [first, second, file] of [["scss", "css", "./scss/scopes/isle"], ["css", "scss", "./scopes/isle.css"]] as const) {
       const r = await run(c!, [first, { use: second, out: "o" }]);
       expect(manifest(r).scopes.isle.file, first).toBe(file);

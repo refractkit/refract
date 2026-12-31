@@ -16,7 +16,8 @@ export const rewrite: PrintRewrite = {
   atRule: shieldAtRule,
 };
 
-const ISLANDS_NOTE = "// A brand island's values are a file of their own, as scopes/<name>.css is: add `@use \"<this folder>/scopes/<name>\";` on the pages that use it.\n";
+/** Files the entry doesn't load, each with the line that does. */
+const notLoaded = (what: string, names: readonly string[]): string => (names.length === 0 ? "" : `// ${what}\n${names.map((n) => `//   @use "<this folder>/${n}" as *;\n`).join("")}`);
 
 /** The file a rule would have been printed in. */
 function fileOf(rule: Rule): string {
@@ -42,11 +43,13 @@ export function partials(model: ThemeModel, core: Core, ctx: PrintContext): Part
   const deepest = (model.scopes ?? []).reduce((d, x) => Math.max(d, x.deepest), 1);
   const files: File[] = [];
   const loaded: string[] = [];
+  const left: string[] = [];
   /** `loads`: the `@use` of the theme entry, `null` for a file it doesn't load; `as *` for a component, so no component's name can clash with another partial's namespace. */
   const add = (name: string, contents: string, loads: string | null = `@use "${name}";`): void => {
     const slash = name.lastIndexOf("/") + 1;
     files.push({ path: `scss/${name.slice(0, slash)}_${name.slice(slash)}.scss`, contents: `${silent}${contents}` });
-    if (loads !== null) loaded.push(loads);
+    if (loads === null) left.push(name);
+    else loaded.push(loads);
   };
 
   add("layers", `${layerStatement(deepest)}\n`);
@@ -91,7 +94,7 @@ export function partials(model: ThemeModel, core: Core, ctx: PrintContext): Part
 
   const fonts = fontsFile(model, false, sassEmit);
   if (fonts !== undefined) files.push({ path: "scss/_fonts.scss", contents: `${silent}${fonts}` });
-  return { files, pieces: rules.pieces, entry: `${fonts === undefined ? "" : FONTS_NOTE}${islands.length === 0 ? "" : ISLANDS_NOTE}${loaded.join("\n")}\n` };
+  return { files, pieces: rules.pieces, entry: `${fonts === undefined ? "" : FONTS_NOTE}${notLoaded("The components are files of their own (files: \"components\"): add the line of each one the app uses, after the theme.", left)}${notLoaded("A brand island is a file of its own: add its line to the stylesheet of the pages that use it.", islands.map((x) => `scopes/${kebab(x.name)}`))}${loaded.join("\n")}\n` };
 }
 
 /** The partials that reach the compiled CSS. */

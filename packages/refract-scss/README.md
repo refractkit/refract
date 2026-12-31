@@ -7,7 +7,7 @@ The SCSS adapter for [refract](https://www.npmjs.com/package/@refractkit/core). 
 
 **Not released yet.** Put the project's root on Sass's load paths (`loadPaths: ["."]`), so both lines work from any folder.
 
-`_theme.scss` compiles to the CSS of `@refractkit/css` with a file per component, rule for rule, from partials under `scss/`. A component's partial can be loaded on its own, beside `root`, which holds the token values it reads. A theme with font faces also gets `scss/_fonts.scss`: add `@use "refract/scss/fonts";` beside the theme. Each brand island (`route: "island"`) is a file of its own, `scss/scopes/_<name>.scss`, which the theme doesn't load: `@use "refract/scss/scopes/<name>";` on the pages that use it. With `files: "components"` the theme doesn't load the component partials either, and the app loads the ones it needs.
+`_theme.scss` compiles to the CSS of `@refractkit/css` with a file per component, rule for rule, from partials under `scss/`. A component's partial can be loaded on its own, beside `root`, which holds the token values it reads. A theme with font faces also gets `scss/_fonts.scss`: add `@use "refract/scss/fonts";` beside the theme. Each brand island (`route: "island"`) is a file of its own: add `@use "refract/scss/scopes/<name>" as *;` to the stylesheet of the pages that use it, with the name in kebab case (`promo-banner`). With `files: "components"` so is each component: `@use "refract/scss/components/button" as *;`. `_theme.scss` lists the line of every file it doesn't load.
 
 `_api.scss` gives, under `df.`:
 
