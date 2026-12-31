@@ -1,6 +1,6 @@
 # Packages and versions
 
-Refract is nine packages that version on their own. This page says what each is, how settled it is, and what to pin.
+Refract is a set of packages that version on their own. This page says what each is, how settled it is, and what to pin.
 
 Coming from 0.1? The scope changed from `@theme-registry/refract` to `@refractkit/*`: [Migrate from 0.1](../guides/migrate-from-0.1.md) lists what moved and converts a theme in one command.
 
@@ -11,6 +11,7 @@ You install `@refractkit/core` (it has the `refract` command) and the adapter yo
 | --- | --- | --- |
 | `@refractkit/core` | the core and the `refract` command | stable, its output interface (`@refractkit/core/adapter`) included: [frozen](../adapters/custom/contract.md#rule-contract-freeze) from 0.2.4 |
 | `@refractkit/css` | the CSS adapter: `theme.css`, the typed helpers | stable |
+| `@refractkit/scss` | the SCSS adapter: a Sass module with variables and mixins ([SCSS](../adapters/scss/start.md)) | stable |
 | `@refractkit/json` | the JSON adapter ([JSON](../adapters/json.md)) | experimental |
 | `@refractkit/conformance` | the test suite for an adapter of your own ([Test it](../adapters/custom/test-it.md)) | experimental |
 | `@refractkit/dtcg` | the DTCG adapter ([Export](../adapters/dtcg/export.md)) | experimental |
@@ -27,7 +28,7 @@ You install `@refractkit/core` (it has the `refract` command) and the adapter yo
 **Which versions go together.** Each package has its own number, so there is no lock-step. Install packages of the same `0.2` line (a package states a peer range on core). `refract --version` prints core's version, and the `refract` field of every `--json` envelope has it ([CLI](../reference/cli.md#rule-cli-first-minute)). A theme package that other apps import gets a version of its own, set in the generated `package.json` ([Ship the output as a package](../adapters/ship-a-package.md)).
 
 <a id="rule-what-is-not-here"></a>
-**Not in 0.2.0, and where it is.** The SCSS adapter, the styled-components adapter, the MCP server, the Figma bridge and the skills are only in 0.1 for now (`@theme-registry/refract-scss`, `-styled-components`, `-mcp`, `-figma`). The 0.1 packages stay installable and get no new release; they are deprecated after 0.2.0. [What 0.2.0 does not build yet](../reference/cli.md#rule-cli-not-yet) lists the commands and keys that a build skips with a warning, and [Migrate from 0.1](../guides/migrate-from-0.1.md) covers the move.
+**Not in 0.2, and where it is.** The styled-components adapter, the MCP server, the Figma bridge and the skills are only in 0.1 for now (`@theme-registry/refract-styled-components`, `-mcp`, `-figma`). The 0.1 packages stay installable and get no new release; they are deprecated after 0.2.0. [What 0.2 does not build yet](../reference/cli.md#rule-cli-not-yet) lists the commands and keys that a build skips with a warning, and [Migrate from 0.1](../guides/migrate-from-0.1.md) covers the move.
 
 <a id="rule-js-floor"></a>
 **What the packages need.** Node 22.18 or later to run `refract`; Chrome 111, Safari 15.4 or Firefox 113 for the printed CSS; ES2020 for the JavaScript the packages ship ([Getting started](getting-started.md#rule-what-it-needs)).

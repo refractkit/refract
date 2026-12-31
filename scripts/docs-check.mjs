@@ -23,6 +23,9 @@
 //                     none before it, the worked example's build (`packages/theme-fixtures/golden`); a failure names which. A tsx block's JSX is checked for Refract's imports and calls only, not for element or prop names
 //   ```html           every `<prefix>-…` class and `data-<prefix>-…` attribute (and its value, where the manifest lists values) must be known to the manifest of that same build (failure kind `markup`)
 //   ```css output     must hold a contiguous run of rules of that build's `refract/theme.css`, rule by rule, same selector and declarations, same order (kind `output`)
+//   ```scss           compiled with Sass 2 against the nearest preceding theme block, built with the css and scss adapters (`@use "refract/scss/…"`); a Sass error or warning fails (kind `scss`)
+//   ```scss fails     a stylesheet Sass must reject; the next block, ```txt, shows the message
+//   ```css compiled   must hold a contiguous run of rules of what the scss block before it compiles to (kind `output`)
 //   ```ts theme fails  a theme the build must reject; the next block, ```txt, shows the message the build prints (each error's code, path, problem and fix appear in it, the theme's name left out)
 //   ```html preview  as html, and the site renders it with the CSS of the theme block before it (a theme block must come first)
 //   ```txt preview=wheel                  one static colour wheel per harmony scheme; the lines: the source token (colors.brand) and optionally schemes (none: the one the theme writes)
@@ -452,6 +455,7 @@ const parseInfo = (info) => {
       out.kind = t;
     } else if (t === "continues") out.continues = true;
     else if (t === "output") out.output = true;
+    else if (t === "compiled") out.compiled = true;
     else if (t === "fails") out.fails = true;
     else if (out.fails && out.kind === "config" && !out.failCode && /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$/.test(t)) out.failCode = t;
     else if (/^caption="[^"]*"$/.test(t)) out.caption = t.slice(9, -1);
@@ -466,7 +470,8 @@ const parseInfo = (info) => {
   if (out.continues && !(code && out.kind === "plain")) return { error: "continues goes on a plain ts or tsx block" };
   if (out.output && !(out.lang === "css" && out.kind === "plain" && !out.continues && out.expect.length === 0)) return { error: "output goes on a css block alone: ```css output" };
   if (out.caption !== undefined && !out.preview) return { error: "caption= goes on a preview block" };
-  if (out.fails && !((out.kind === "theme" || out.kind === "config") && out.lang === "ts")) return { error: "fails goes on a ts theme block (```ts theme fails) or a ts config block (```ts config fails <code>)" };
+  if (out.compiled && !(out.lang === "css" && out.kind === "plain" && !out.output && !out.continues && out.expect.length === 0)) return { error: "compiled goes on a css block alone: ```css compiled" };
+  if (out.fails && !((out.kind === "theme" || out.kind === "config") && out.lang === "ts") && !(out.lang === "scss" && out.kind === "plain")) return { error: "fails goes on a ts theme block (```ts theme fails), a ts config block (```ts config fails <code>) or a scss block (```scss fails)" };
   if (out.fails && out.kind === "config" && !out.failCode) return { error: "a ts config fails block names the code the check prints: ```ts config fails name.clash" };
   if (out.fails && out.expect.length) return { error: "a fails block has no expect=" };
   if (out.preview === "markup" && !(out.lang === "html" && out.kind === "plain")) return { error: "preview goes on an html block: ```html preview" };
@@ -480,6 +485,7 @@ process.on("exit", () => rmSync(TMP, { recursive: true, force: true }));
 const WORKSPACE = {
   core: "refract",
   css: "refract-css",
+  scss: "refract-scss",
   json: "refract-json",
   starter: "refract-starter",
   tools: "refract-tools",
@@ -522,6 +528,40 @@ const ensureDist = () => {
   }
 };
 
+/** The scss adapter's build and the Sass that compiles the `scss` blocks: asked for by the first of them. */
+let sass;
+const ensureSass = () => {
+  if (sass) return sass;
+  const dist = join(PKG, "refract-scss", "dist", "index.cjs");
+  if (!existsSync(dist)) {
+    console.error("docs:check: packages/refract-scss/dist/index.cjs is missing; run `pnpm -r build` first");
+    process.exit(2);
+  }
+  const built = statSync(dist).mtimeMs;
+  for (const src of [join(PKG, "refract-scss", "src"), join(PKG, "css-print", "src")]) {
+    const stale = existsSync(src) && readdirSync(src, { recursive: true }).find((e) => statSync(join(src, e)).mtimeMs > built);
+    if (stale) {
+      console.error(`docs:check: ${relative(PKG, join(src, stale))} is newer than packages/refract-scss/dist; run \`pnpm -r build\` first`);
+      process.exit(2);
+    }
+  }
+  sass = createRequire(join(PKG, "refract-scss", "package.json"))("sass-2");
+  return sass;
+};
+
+/** Compiles a `scss` block with the build of `dir` on the load path: `{ css }`, or `{ error, line }` (a warning is an error here). */
+const compileScss = (dir, text) => {
+  const { compileString, Logger } = ensureSass();
+  const url = pathToFileURL(join(dir, "block.scss"));
+  const warnings = [];
+  try {
+    const { css } = compileString(text, { url, loadPaths: [dir], logger: { ...Logger.silent, warn: (m) => warnings.push(m) } });
+    return warnings.length ? { error: warnings[0].split("\n")[0], line: 0 } : { css };
+  } catch (e) {
+    return { error: String(e.sassMessage ?? e.message ?? e), line: e.span?.url?.href === url.href ? e.span.start.line : -1 };
+  }
+};
+
 /** A project folder the CLI and Node can run in: its own package.json (the app `acme-web`, so the prefix is `acme`) and the workspace packages linked under their names. */
 const project = (name) => {
   const dir = join(TMP, name);
@@ -550,7 +590,7 @@ const buildTheme = (dir) => {
  * The JS and JSON forms of a `ts theme` block (the site shows them as tabs beside TS) must build to what the TS form builds: the same
  * `theme.css` and `manifest.json`. A form that cannot be made, or builds differently, fails at the block's line (kind `forms`).
  */
-const checkForms = (f, block, id, text, tsDir, tsBuild) => {
+const checkForms = (f, block, id, text, tsDir, tsBuild, adapters) => {
   const sig = (messages) => messages.map((m) => `${m.level} ${m.code} ${m.path ?? ""}`).sort().join("\n");
   const forms = themeForms(text, PKG);
   if (forms.json === null && !forms.exempt) return void fail(f, block.line, "forms", `the JSON form cannot be made: ${forms.why}`);
@@ -561,7 +601,7 @@ const checkForms = (f, block, id, text, tsDir, tsBuild) => {
     const dir = project(`theme-${id}-${name.toLowerCase()}`);
     writeFileSync(join(dir, "package.json"), '{"name":"acme-web","type":"module"}');
     writeFileSync(join(dir, file), body);
-    writeFileSync(join(dir, "refract.config.json"), JSON.stringify({ themes: [{ name: "docs", theme: `./${file}` }], adapters: [{ use: "css" }] }));
+    writeFileSync(join(dir, "refract.config.json"), JSON.stringify({ themes: [{ name: "docs", theme: `./${file}` }], adapters }));
     const r = buildTheme(dir);
     if (r.broke) { fail(f, block.line, "forms", `the ${name} form does not build: ${r.broke}`); continue; }
     const bad = r.messages.find((m) => m.level === "error");
@@ -657,24 +697,28 @@ const checkMarkup = (page, block, text, t) => {
 
 const requirePostcss = () => createRequire(join(PKG, "theme-fixtures", "package.json"))("postcss");
 /** The rules of a stylesheet in document order, each as `{ selector, decls }` with whitespace collapsed. */
-const rulesOf = (postcss, css) => {
+const rulesOf = (postcss, css, atRules = false) => {
   const out = [];
   postcss.parse(css).walkRules((r) => {
     const decls = [];
     r.each((n) => {
       if (n.type === "decl") decls.push(`${n.prop.trim()}: ${n.value.replace(/\s+/g, " ").trim()}${n.important ? " !important" : ""}`);
     });
-    out.push({ selector: r.selector.replace(/\s+/g, " ").replace(/\s*,\s*/g, ", ").trim(), decls });
+    let selector = r.selector.replace(/\s+/g, " ").replace(/\s*,\s*/g, ", ").trim();
+    // a compiled stylesheet is compared with its at-rules: the query or the layer is what a mixin is about
+    for (let p = r.parent; atRules && p?.type === "atrule"; p = p.parent) selector = `@${p.name} ${p.params.replace(/\s+/g, " ")} { ${selector}`;
+    out.push({ selector, decls });
   });
   return out;
 };
-const checkOutput = (page, block, text, t) => {
+/** `sheet`: the stylesheet the block is compared with; without one, the built theme.css. */
+const checkOutput = (page, block, text, t, sheet, name = "theme.css", whose = "the built theme.css") => {
   let want;
   let built;
   try {
     const postcss = requirePostcss();
-    want = rulesOf(postcss, text);
-    built = rulesOf(postcss, readFileSync(join(t.dir, "refract", "theme.css"), "utf8"));
+    want = rulesOf(postcss, text, sheet !== undefined);
+    built = rulesOf(postcss, sheet ?? readFileSync(join(t.dir, "refract", "theme.css"), "utf8"), sheet !== undefined);
   } catch (e) {
     fail(page.file, block.line, "output", `the CSS does not parse: ${String(e?.message ?? e).split("\n")[0]}`);
     return;
@@ -692,12 +736,12 @@ const checkOutput = (page, block, text, t) => {
     if (n > best.n) best = { n, at: i };
     if (n === want.length) return;
   }
-  const tag = ` (compared with theme.css of ${t.label})`;
-  if (best.at < 0) return void fail(page.file, block.line, "output", `rule 1 "${want[0].selector}" is not a rule of the built theme.css${tag}`);
+  const tag = ` (compared with ${name} of ${t.label})`;
+  if (best.at < 0) return void fail(page.file, block.line, "output", `rule 1 "${want[0].selector}" is not a rule of ${whose}${tag}`);
   const w = want[best.n];
   const b = built[best.at + best.n];
-  if (!b) fail(page.file, block.line, "output", `rule ${best.n + 1} "${w.selector}" has no counterpart: the built theme.css ends after rule ${best.n}${tag}`);
-  else if (w.selector !== b.selector) fail(page.file, block.line, "output", `rule ${best.n + 1} is "${w.selector}"; the built theme.css has "${b.selector}" there${tag}`);
+  if (!b) fail(page.file, block.line, "output", `rule ${best.n + 1} "${w.selector}" has no counterpart: ${whose} ends after rule ${best.n}${tag}`);
+  else if (w.selector !== b.selector) fail(page.file, block.line, "output", `rule ${best.n + 1} is "${w.selector}"; ${whose} has "${b.selector}" there${tag}`);
   else fail(page.file, block.line, "output", `rule ${best.n + 1} "${w.selector}" differs: the page has { ${w.decls.join("; ")} }, the build has { ${b.decls.join("; ")} }${tag}`);
 };
 
@@ -716,6 +760,7 @@ for (const f of pages) {
   let lastPlain = null; // { text, ext } of the previous plain ts/tsx block, with its own chain
   let lastTheme = null; // { dir, label } of the nearest preceding theme block that was built
   let pendingFail = null; // { line, errors } of a `ts theme fails` block whose message block is next
+  let lastScss = null; // { css, label } of the nearest preceding scss block that compiled
   for (const block of page.blocks) {
     const skip = block.skip;
     if (skip) {
@@ -739,7 +784,10 @@ for (const f of pages) {
       const want = pendingFail;
       pendingFail = null;
       if (info.lang !== "txt" || info.kind !== "plain") fail(f, want.line, "fails", `a ${want.what} fails block is followed by a txt block with the message it prints`);
-      else checkMessage(f, block, text, want.errors, want.who);
+      else if (want.sass !== undefined) {
+        const flat = (x) => x.replace(/\s+/g, " ").trim();
+        if (flat(text) === "" || !flat(want.sass).includes(flat(text))) fail(f, block.line, "message", `Sass prints: ${flat(want.sass)}`);
+      } else checkMessage(f, block, text, want.errors, want.who);
     }
     if (code && info.kind === "plain") {
       ensureDist();
@@ -783,7 +831,11 @@ for (const f of pages) {
       const file = json ? "theme.json" : "theme.ts";
       writeFileSync(join(dir, file), text + "\n");
       // the pages describe a TS project, so a message that names the config file names refract.config.ts; a JSON theme block gets the JSON config
-      const config = { themes: [{ name: "docs", theme: `./${file}` }], adapters: [{ use: "css" }] };
+      // the scss adapter prints too when a scss block reads this theme (up to the next theme block)
+      const next = page.blocks.find((b) => b.line > block.line && /^(?:ts|json) theme\b/.test(b.info));
+      const scss = page.blocks.some((b) => /^scss\b/.test(b.info) && !b.skip && b.line > block.line && b.line < (next?.line ?? Infinity));
+      if (scss) ensureSass();
+      const config = { themes: [{ name: "docs", theme: `./${file}` }], adapters: scss ? [{ use: "css" }, { use: "scss" }] : [{ use: "css" }] };
       if (json) writeFileSync(join(dir, "refract.config.json"), JSON.stringify(config));
       else writeFileSync(join(dir, "refract.config.ts"), `export default ${JSON.stringify(config)};\n`);
       const r = buildTheme(dir);
@@ -794,7 +846,7 @@ for (const f of pages) {
         else pendingFail = { line: block.line, errors, what: "ts theme", who: "build" };
       } else judge(page, block, r.messages, info.expect, "build");
       lastTheme = existsSync(join(dir, "refract", "manifest.json")) ? { dir, label: `the theme at line ${block.line}` } : null;
-      if (!json && !info.fails && !r.broke) checkForms(f, block, id, text, dir, r);
+      if (!json && !info.fails && !r.broke) checkForms(f, block, id, text, dir, r, config.adapters);
       page.themeLines = [...(page.themeLines ?? []), block.line];
     } else if (info.lang === "ts" && info.kind === "config") {
       ensureDist();
@@ -846,6 +898,26 @@ for (const f of pages) {
       if (!t) continue;
       compiled++;
       checkMarkup(page, block, text, t);
+    } else if (info.lang === "scss") {
+      lastScss = null;
+      if (!lastTheme) {
+        fail(f, block.line, "scss", themeSeen(page, block) ? "the theme block before it did not build" : "a scss block needs a theme block before it on the page");
+        continue;
+      }
+      compiled++;
+      const r = compileScss(lastTheme.dir, text);
+      if (info.fails) {
+        if (r.error === undefined) fail(f, block.line, "fails", "this stylesheet is marked `fails` but Sass compiles it");
+        else pendingFail = { line: block.line, sass: r.error, what: "scss" };
+      } else if (r.error !== undefined) fail(f, block.line + 1 + Math.max(r.line, -1), "scss", `${r.error.replace(/\s+/g, " ")} (compiled against ${lastTheme.label})`);
+      else lastScss = { css: r.css, label: lastTheme.label };
+    } else if (info.compiled) {
+      if (!lastScss) {
+        fail(f, block.line, "output", "a css compiled block follows a scss block that compiles");
+        continue;
+      }
+      compiled++;
+      checkOutput(page, block, text, lastScss, lastScss.css, "what the scss block before it compiles to, with", "the compiled stylesheet");
     } else if (info.output) {
       if (!lastTheme) {
         fail(f, block.line, "output", themeSeen(page, block) ? "the theme block before it did not build" : "a css output block needs a theme block before it on the page");

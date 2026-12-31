@@ -92,6 +92,7 @@ const P = {
   shadowdark: "theme/effects.md#name-a-shadow-for-its-use-and-darken-it-in-dark",
   modeadds: "theme/layout.md#add-a-density-mode",
   cssstart: "adapters/css/start.md",
+  scssref: "adapters/scss/reference.md",
   cssfonts: "adapters/css/loading-less.md#load-the-fonts",
   cssopts: "adapters/css/options.md",
   dtcgmsgs: "adapters/dtcg/export.md#read-the-adapters-messages",
@@ -367,6 +368,7 @@ export { P as PAGES };
 // An area with no `declared` (migrate) takes its codes from the sources, and its rows carry the level. `internal` codes are never printed.
 export const PACKAGE_AREAS = {
   css: { dir: "packages/refract-css/src", also: ["packages/css-print/src"], declared: "packages/refract-css/dist/index.esm.js", title: "The CSS adapter", package: "@refractkit/css" },
+  scss: { dir: "packages/refract-scss/src", declared: "packages/refract-scss/dist/index.esm.js", title: "The SCSS adapter", package: "@refractkit/scss" },
   dtcg: { dir: "packages/refract-dtcg/src", declared: "packages/refract-dtcg/dist/index.esm.js", title: "The DTCG export", package: "@refractkit/dtcg" },
   import: { dir: "packages/refract-dtcg-import/src", declared: "packages/refract-dtcg-import/package.json", also: ["packages/refract/src/cli"], title: "The DTCG import", package: "@refractkit/dtcg-import", internal: ["import.value-unread-kept"] },
   migrate: { dir: "packages/refract-migrate/src", title: "refract migrate", package: "@refractkit/migrate" },
@@ -381,6 +383,10 @@ export const PACKAGE_TEXT = {
   "css.fonts-base-doubled": ["a font `src` repeats a folder that `fontsBase` already names", "drop the folder from `fontsBase` or from the `src`", "cssfonts"],
   "css.no-form": ["a token uses a function or expression the CSS printer has no form for, so it is left out of the file", "give it a value the adapter can write, or remove the token", "cssopts"],
   "css.not-yet": ["a token kind or a rule the CSS adapter does not print yet is left out", "write what the adapter prints, or remove the item to silence it", "cssstart"],
+  "scss.brand-selector": ["a brand also prints as its own rule (it has a `selector`), repeating its block in `scss/_root.scss`", "nothing to do; remove the `selector` to apply the brand by its attribute only", "scssref"],
+  "scss.fonts-base-doubled": ["a font `src` repeats a folder that `fontsBase` already names (`scss/_fonts.scss`)", "drop the folder from `fontsBase` or from the `src`", "scssref"],
+  "scss.no-form": ["a token or a rule has nothing the SCSS adapter can write, so it is left out of its file", "give it a value the adapter can write, or remove the token or rule", "scssref"],
+  "scss.unknown-value": ["the build can't know a token's value (`currentColor`, a host's variable), so `$tokens-static` and `$scopes-static` leave it out; `$tokens` and the variables keep it", "nothing to do, unless a stylesheet needs the value while compiling: then give the token a value of its own", "scssref"],
   "dtcg.combination": ["a token has a value for a combination of modes that a resolver reader does not see", "export with `profile: true` so a profile reader restores it, or read it from the raw theme", "dtcgmsgs"],
   "dtcg.field-dropped": ["a plain DTCG file leaves out a field its type cannot carry (a gradient's type, angle, shape or position, a transition's property)", "export with `profile: true` so the profile carries it, or leave it if the stops or the timing are enough", "dtcgmsgs"],
   "dtcg.left-out": ["a token has no DTCG form and is left out of the token files", "nothing to do; the message names the reason and the fix per token", "dtcgmsgs"],

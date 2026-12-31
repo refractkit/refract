@@ -350,6 +350,39 @@ describe("docs:check", () => {
     assert.equal(check({ "start/a.md": "# A\n\nSet by ADR 0002, after the review.\n" }).code, 0, "only docs/theme is held to it");
   });
 
+  it("a scss block compiles against the page's theme; a wrong name, a wrong message and a wrong compiled rule fail at their lines", () => {
+    const theme = fence("ts theme", THEME);
+    const use = '@use "refract/scss/api" as acme;\n';
+    const good = check({
+      "start/a.md": "# A\n\n" + theme +
+        fence("scss", use + ".a { color: acme.$color-brand-600; @include acme.badge; }") +
+        fence("scss", use + ".b { margin: acme.$spacing-xs; }") +
+        fence("css compiled", ".b { margin: var(--acme-spacing-xs); }") +
+        fence("scss fails", use + '.c { color: acme.token("colors.brnd"); }') +
+        fence("txt", 'token(): unknown token "colors.brnd": "colors" has "brand".'),
+    });
+    assert.equal(good.code, 0, good.out);
+    const page = "# A\n\n" + theme + fence("scss", use + ".a { @include acme.bagde; }");
+    const at = page.split("\n").findIndex((l) => l.includes("bagde")) + 1;
+    const wrong = check({ "start/a.md": page });
+    assert.equal(wrong.code, 1, wrong.out);
+    assert.ok(failureAt(wrong, "docs/start/a.md", at, "scss"), wrong.out);
+    assert.match(wrong.out, /Undefined mixin/);
+    const bad = check({
+      "start/a.md": "# A\n\n" + theme +
+        fence("scss", use + ".b { margin: acme.$spacing-xs; }") +
+        fence("css compiled", "@media (width >= 768px) { .b { margin: var(--acme-spacing-xs); } }") +
+        fence("scss fails", use + '.c { color: acme.token("colors.brnd"); }') +
+        fence("txt", "token(): something else.") +
+        fence("scss fails", use + ".d { color: red; }") +
+        fence("txt", "nothing"),
+    });
+    assert.equal(bad.code, 1);
+    for (const kind of ["output", "message", "fails"]) assert.ok(bad.lines.some((l) => l.includes(`  ${kind}  `)), `${kind}: ${bad.out}`);
+    const alone = check({ "start/a.md": "# A\n\n" + fence("scss", ".a { color: red; }") });
+    assert.ok(failureAt(alone, "docs/start/a.md", 3, "scss"), alone.out);
+  });
+
   it("a stale or missing dist stops the run with exit 2 before any build", () => {
     const fake = mkdtempSync(join(tmpdir(), "docs-check-pkgs-"));
     made.push(fake);
@@ -386,7 +419,7 @@ describe("docs:check", () => {
   describe("config tables (step 267)", () => {
     const gen = (root, ...flags) => spawnSync(process.execPath, [join(REPO, "scripts", "config-docs.mjs"), "--root", root, ...flags], { encoding: "utf8" });
     const markers = (names) => names.map((n) => `<!-- config-docs: ${n} -->\n<!-- /config-docs -->\n`).join("\n");
-    const CONFIG = ["top", "entry", "budget", "shared", "adapters", "adapter:css", "adapter:json", "adapter:dtcg"];
+    const CONFIG = ["top", "entry", "budget", "shared", "adapters", "adapter:css", "adapter:scss", "adapter:json", "adapter:dtcg"];
     /** A temp docs folder holding reference/config.md with the given markers, empty. */
     const fixture = (names = CONFIG) => {
       const root = mkdtempSync(join(tmpdir(), "config-docs-test-"));
@@ -437,7 +470,8 @@ describe("docs:check", () => {
       assert.match(t["adapter:css"], /\| `values` .*`"baked"` and its object form.*the instance prints nothing \(`adapter\.not-yet`\)/);
       assert.match(t.top, /\| `root` .*Not built yet:\*\* `":host"` \(arrives in a later 0\.2 release\)/);
       assert.match(t["adapter:css"], /\| `shadow` .*Not built yet/);
-      assert.match(t.adapters, /\| `scss` \| no: a later 0\.2 release \|/);
+      assert.match(t.adapters, /\| `styled-components` \| no: a later 0\.2 release \|/);
+      assert.match(t.adapters, /\| `scss` \| built \| `@refractkit\/scss` \|/);
       assert.match(t.adapters, /\| `css` \| built \| `@refractkit\/css` \|/);
       assert.ok(!/\|\s*\|\s*\|/.test(t.top), "no empty cell");
     });

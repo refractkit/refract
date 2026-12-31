@@ -1,6 +1,6 @@
 # Refract docs
 
-Write one theme file and get it in any format: CSS variables, a class per component and attributes for their axes (the choices a component offers), plus JSON and DTCG when you ask, and any other format through an adapter. [What is Refract?](start/what-is-refract.md) explains it end to end. These are the pages for it, in five folders; [Getting started](start/getting-started.md) takes you from nothing to a styled button in three steps.
+Write one theme file and get it in any format: CSS variables, a class per component and attributes for their axes (the choices a component offers), plus SCSS, JSON and DTCG when you ask, and any other format through an adapter. [What is Refract?](start/what-is-refract.md) explains it end to end. These are the pages for it, in five folders; [Getting started](start/getting-started.md) takes you from nothing to a styled button in three steps.
 
 ## Start
 
@@ -9,12 +9,12 @@ Write one theme file and get it in any format: CSS variables, a class per compon
 - [The first hour](start/first-hour.md) — from the button to shades, dark values, a config and a second brand.
 - [Your framework](start/your-framework.md) — what `init` sets up for Next.js, Vite, Astro, Nuxt, SvelteKit, Remix, Angular and plain HTML.
 - [Who is Refract for?](start/who-is-it-for.md) — find the pages and sections that fit you.
-- [Packages and versions](start/packages-and-versions.md) — the nine packages, what each is, and what to pin.
+- [Packages and versions](start/packages-and-versions.md) — the packages, what each is, and what to pin.
 - [Glossary](start/glossary.md) — the words the docs use.
 
 Coming from 0.1? [Migrate from 0.1](guides/migrate-from-0.1.md) lists what changed and moves a theme in one command.
 
-Refract needs Node 22.18 or later to run `refract`, and a browser with Chrome 111, Safari 15.4 or Firefox 113 for the CSS it prints (ES2020 for the JavaScript the packages ship). [What 0.2.0 does not build yet](reference/cli.md#rule-cli-not-yet) lists the commands, adapters and keys that are 0.1 only or later, and the [changelog](https://github.com/refractkit/refract/blob/main/CHANGELOG.md#020) lists what changed.
+Refract needs Node 22.18 or later to run `refract`, and a browser with Chrome 111, Safari 15.4 or Firefox 113 for the CSS it prints (ES2020 for the JavaScript the packages ship). [What 0.2 does not build yet](reference/cli.md#rule-cli-not-yet) lists the commands, adapters and keys that are 0.1 only or later, and the [changelog](https://github.com/refractkit/refract/blob/main/CHANGELOG.md#020) lists what changed.
 
 ## Theme
 
@@ -52,6 +52,9 @@ What a build prints, by adapter, and how you use it. [CSS › Add it to your app
   - [Loading less](adapters/css/loading-less.md) — a file per component, fonts, a page with no bundler.
   - [Helpers and switching themes](adapters/css/helpers.md) — the typed helpers, `scope()`, brands and `retheme`.
   - [Options](adapters/css/options.md) — every option with an example.
+- SCSS (stable)
+  - [Add it to your app](adapters/scss/start.md) — the Sass module, a component three ways, each tool's setting.
+  - [Reference](adapters/scss/reference.md) — variables, maps, functions, mixins and options.
 - [JSON](adapters/json.md) (experimental) — the theme as data.
 - DTCG (experimental)
   - [Export](adapters/dtcg/export.md) — the files for a design tool, and the profile.

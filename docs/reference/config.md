@@ -144,13 +144,13 @@ For the 2.9 kB theme of the [CLI](cli.md) page this prints `theme.ts: warning[bu
 `adapters` lists what the build prints. Each entry is a name (`"css"`; the eight names, and which are built, are in [Values](values.md#values-adapters-use)), a package or a path, or an object `{ use: "css", ...options }` for an instance with options. The default is `["css"]`. The same adapter can be written twice, with a `name` each, to print one theme two ways; [Outputs](../adapters/configure-adapters.md#rule-adapters-key) shows how the folder is laid out.
 
 <a id="rule-config-adapters-built"></a>
-These adapters take part in 0.2.0. An instance of one that is not built yet fails the build with `adapter.not-yet` and writes nothing; the other instances still print. Take the instance out of the config until the adapter arrives.
+These adapters take part in 0.2. An instance of one that is not built yet fails the build with `adapter.not-yet` and writes nothing; the other instances still print. Take the instance out of the config until the adapter arrives.
 
 <!-- config-docs: adapters -->
-| `use` | In 0.2.0 | Package | Options beyond the shared keys |
+| `use` | In 0.2 | Package | Options beyond the shared keys |
 | --- | --- | --- | --- |
 | `css` | built | `@refractkit/css` | `files`, `values`, `sourceMap`, `forcedColors`, `readable`, `shadow`, `prefix`, `derivations`, `tokens` |
-| `scss` | no: a later 0.2 release | not published | `files`, `values`, `sourceMap`, `forcedColors`, `readable`, `derivations` |
+| `scss` | built | `@refractkit/scss` | `files`, `values`, `sourceMap`, `forcedColors`, `readable`, `derivations` |
 | `styled-components` | no: a later 0.2 release | not published | `js`, `forcedColors` |
 | `json` | built | `@refractkit/json` | `meta`, `modes` |
 | `dtcg` | built | `@refractkit/dtcg` | `partial`, `profile` |
@@ -209,6 +209,22 @@ export default {
 | `tokens` | `"used"`, `"all"`, `{ keep: string[] }` | `used` | `used` prints only the tokens a rule, an alias, a structure or a scanned file reads (and what they read); all prints every token; { keep: [paths or globs] } is used plus every token the entries match (\* one segment, \*\* any depth). Under package or link, or with no scan (content: []), every token is printed. |
 <!-- /config-docs -->
 
+### SCSS
+
+<a id="rule-config-scss"></a>
+[`scss`](../adapters/scss/reference.md) writes a Sass module in `scss/`. Its options:
+
+<!-- config-docs: adapter:scss -->
+| Key | Values | Default | What it does |
+| --- | --- | --- | --- |
+| `files` | `"components"` | not set | `components`: also print a file per component. |
+| `values` | `"baked"`, `{ baked: { <mode>: string } }` | not set | `baked`: print literal values resolved at the defaults, or { baked: { &lt;mode&gt;: &lt;value&gt; } } for one combination. **Not built yet:** `"baked"` and its object form (arrives in a later 0.2 release); the instance prints nothing (`adapter.not-yet`). |
+| `sourceMap` | `boolean` | `false` | Write a source map back to the raw theme's paths. **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
+| `forcedColors` | `boolean` | `false` | Print the forced-colors fix derived from each part's rules. |
+| `readable` | `boolean` | `false` (on in `refract dev`, `refract build --watch` and the dev server of the Vite and Next plugins, for a css or scss instance that does not set it) | Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Never printed with minify. |
+| `derivations` | `boolean` | `true` | css, scss: print derivations.js (the theme's derivation data and functions, for retheme) from the first instance of the two. Default: true; false turns it off. |
+<!-- /config-docs -->
+
 ### JSON
 
 <a id="rule-config-json"></a>
@@ -233,10 +249,10 @@ export default {
 | `profile` | `boolean` | `false` (plain DTCG 2025.10) | Add Refract's profile (`com.refractkit.profile`) to the files, so an import gives back the same raw theme (generators, derivations, combinations, the registry, the owners). |
 <!-- /config-docs -->
 
-### SCSS, styled-components and React Native
+### styled-components and React Native
 
 <a id="rule-config-notbuilt"></a>
-`scss`, `styled-components` and `react-native` are not built yet (`swift` and `kotlin` are further out). Their option lists are fixed already, so a config written for them checks today (the table under [Adapters](#adapters) lists them); an instance does not print until its adapter is built.
+`styled-components` and `react-native` are not built yet (`swift` and `kotlin` are further out). Their option lists are fixed already, so a config written for them checks today (the table under [Adapters](#adapters) lists them); an instance does not print until its adapter is built.
 
 ## Next steps
 

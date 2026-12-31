@@ -845,7 +845,7 @@ Keys: `adapters.use`, `adapters`.
 | Value | Built | What it does |
 | --- | --- | --- |
 | `"css"` | yes | custom properties and rules in CSS files (the default) |
-| `"scss"` | not yet (a later 0.2 release) | SCSS variables and mixins |
+| `"scss"` | yes | SCSS variables and mixins |
 | `"styled-components"` | not yet (a later 0.2 release) | a theme object and components for styled-components |
 | `"json"` | yes | the tokens as one JSON file |
 | `"dtcg"` | yes | a DTCG 2025.10 file set for a design tool |

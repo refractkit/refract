@@ -4,7 +4,7 @@
 [![npm](https://img.shields.io/npm/v/@refractkit/core)](https://www.npmjs.com/package/@refractkit/core)
 [![license](https://img.shields.io/npm/l/@refractkit/core)](LICENSE)
 
-Refract turns one theme file into the formats your stack needs; the CSS (stable), JSON and DTCG (experimental) adapters ship today. CSS has variables for your tokens, one class
+Refract turns one theme file into the formats your stack needs; the CSS and SCSS (stable), JSON and DTCG (experimental) adapters ship today. CSS has variables for your tokens, one class
 per component and attributes for its variations; JSON and DTCG are data for scripts and design tools (both
 experimental in 0.2), and any other format comes through an adapter. You write the theme once; the `refract` command builds it, and an adapter prints each format. Docs: **[refractkit.com](https://refractkit.com)**.
 
@@ -53,6 +53,7 @@ to a styled button.
 | --- | --- | --- |
 | `@refractkit/core` | core and the `refract` command; its output interface (`/adapter`) is frozen from 0.2.4 | 0.2.0 |
 | `@refractkit/css` | CSS adapter | 0.2.0 |
+| `@refractkit/scss` | SCSS adapter | 0.2 |
 | `@refractkit/json` | JSON adapter | 0.2.0, experimental through 0.2.x |
 | `@refractkit/conformance` | the test suite for an adapter of your own | 0.2.4, experimental through 0.2.x |
 | `@refractkit/dtcg` | DTCG adapter | 0.2.0, experimental through 0.2.x |
@@ -61,8 +62,7 @@ to a styled button.
 | `@refractkit/starter` | the starter theme | 0.2.0 |
 | `@refractkit/tools` | `refract audit` and `explain` | 0.2.0, experimental through 0.2.x |
 | `@refractkit/manifest` | a stub: importing it throws "link your theme's manifest: run `refract init`" | 0.2.0 |
-| `@theme-registry/refract-scss` | SCSS adapter | **0.1 only** (`@theme-registry/refract@^0.1`); `@refractkit/scss` planned |
-| `@theme-registry/refract-styled-components` | styled-components adapter | **0.1 only**; `@refractkit/styled-components` planned |
+| `@theme-registry/refract-styled-components` | styled-components adapter | **0.1 only** (`@theme-registry/refract@^0.1`); `@refractkit/styled-components` planned |
 | `@theme-registry/refract-mcp` | MCP server | **0.1 only**; `@refractkit/mcp` planned |
 | `@theme-registry/refract-figma` | Figma bridge | **0.1 only**; `@refractkit/figma` planned |
 
@@ -73,7 +73,7 @@ Each package versions on its own, all on the npm `latest` tag. Release history: 
 ## Documentation
 
 - **[Getting started](docs/start/getting-started.md)** and **[the first hour](docs/start/first-hour.md)**, the **[glossary](docs/start/glossary.md)**.
-- Adapters: [how they work](docs/adapters/how-adapters-work.md), [CSS](docs/adapters/css/start.md), [manifest](docs/adapters/every-build.md#the-manifest), [JSON](docs/adapters/json.md), [DTCG](docs/adapters/dtcg/export.md), [write an adapter](docs/adapters/custom/write-an-adapter.md).
+- Adapters: [how they work](docs/adapters/how-adapters-work.md), [CSS](docs/adapters/css/start.md), [SCSS](docs/adapters/scss/start.md), [manifest](docs/adapters/every-build.md#the-manifest), [JSON](docs/adapters/json.md), [DTCG](docs/adapters/dtcg/export.md), [write an adapter](docs/adapters/custom/write-an-adapter.md).
 - Reference: [CLI](docs/reference/cli.md), [config](docs/reference/config.md), [`refract migrate`](docs/reference/migrate.md).
 - Guides: [CI](docs/guides/ci.md), [migrate from 0.1](docs/guides/migrate-from-0.1.md), [monorepo and Docker](docs/guides/monorepo-deploy-docker.md).
 - **[docs/README.md](docs/README.md)** lists the pages; **[AGENTS.md](AGENTS.md)** is the orientation for AI coding agents.

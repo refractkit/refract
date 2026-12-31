@@ -1,6 +1,6 @@
 # Who is Refract for?
 
-One theme file prints your CSS, and the same file can print JSON and DTCG too, whether you write it alone by hand, grow it from a few seeds (a brand colour, a base spacing), or run a design system for many products. Find your row, follow its section, and stop when the theme does what you need.
+One theme file prints your CSS, and the same file can print SCSS, JSON and DTCG too, whether you write it alone by hand, grow it from a few seeds (a brand colour, a base spacing), or run a design system for many products. Find your row, follow its section, and stop when the theme does what you need.
 
 | You are | Refract gives you | Start with |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ npx refract audit
 Your team builds one or more products on top of one theme. You can swap the output format without touching the theme: when a platform or framework changes how it takes styles, you swap the [adapter](glossary.md#rule-glossary-adapter) (the part that prints the theme in one format) and the theme stays as it is.
 
 - **Read:** the Team badge on each page, as for a small team, and then [Build config](../theme/build-config.md#names-and-folders): the `adapters` key is where an output is added or swapped, and [the config](first-hour.md#3-the-config) in the first hour shows the first one.
-- **You end with:** a theme that does not know what prints it: the CSS, JSON and DTCG outputs are adapters, and a new platform is a new adapter, not a new theme.
+- **You end with:** a theme that does not know what prints it: the CSS, SCSS, JSON and DTCG outputs are adapters, and a new platform is a new adapter, not a new theme.
 - **Commands:**
 
 ```sh
@@ -70,7 +70,7 @@ npx refract build --only css
 npx refract export dtcg
 ```
 
-`--only` builds the named adapter instances alone. `export dtcg` builds the [DTCG](../adapters/dtcg/export.md) output (the design-tokens format design tools read); run `npm install -D @refractkit/dtcg` and add `adapters: ["css", "dtcg"]` to `refract.config.ts` first, or it stops and says so ([CLI reference](../reference/cli.md)). Today the CSS, JSON and DTCG adapters are built.
+`--only` builds the named adapter instances alone. `export dtcg` builds the [DTCG](../adapters/dtcg/export.md) output (the design-tokens format design tools read); run `npm install -D @refractkit/dtcg` and add `adapters: ["css", "dtcg"]` to `refract.config.ts` first, or it stops and says so ([CLI reference](../reference/cli.md)). Today the CSS, SCSS, JSON and DTCG adapters are built.
 
 ## A design-system team
 

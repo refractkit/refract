@@ -9,7 +9,7 @@ Move a Refract 0.1 theme to 0.2 in one command, then read its report. A 0.1 `the
 **What changed.**
 
 - The packages are under a new scope: `@theme-registry/refract*` is now `@refractkit/*` (core is `@refractkit/core`), and each package has its own version ([Packages and versions](../start/packages-and-versions.md)).
-- 0.1 gets no new releases and is deprecated after 0.2.0, but it stays installable. The SCSS adapter, the styled-components adapter, the MCP server, the Figma bridge and the skills are only in 0.1 for now.
+- 0.1 gets no new releases and is deprecated after 0.2.0, but it stays installable. The styled-components adapter, the MCP server, the Figma bridge and the skills are only in 0.1 for now. The SCSS adapter is in 0.2 ([SCSS](../adapters/scss/start.md)).
 - A theme is a `"format": 2` theme in TypeScript or JSON: variants are plain keys beside the base, a mode is the token's `modes` table, and a component with one recipe is one part.
 - `refract init` does the setup, and the output is the `./refract/` folder with the `@refract-theme` alias.
 - The commands `lint`, `diff`, `names`, `add`, `requires`, `skills` and `serve`, and the keys `presets` and `fluid`, are not in 0.2: [the list](../reference/cli.md#rule-cli-not-yet).

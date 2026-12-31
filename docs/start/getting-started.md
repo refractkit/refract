@@ -49,7 +49,7 @@ export default {
 A theme can be TypeScript, JavaScript or JSON. Every theme example on this site has TS · JS · JSON tabs showing the same theme as `theme.ts`, `theme.js` or `theme.json`; pick the one your project uses, and the choice is kept.
 
 <a id="rule-init-choose"></a>
-**Choose formats and adapters.** `init` writes TypeScript files and the CSS adapter unless you say otherwise: `--theme-format ts|js|json` picks the theme file, `--config-format ts|js|json` the config file, `--adapter css,json,dtcg` the adapters to install and list, and `--starter` starts from the starter theme. For example `npx @refractkit/core init --theme-format json --adapter css,dtcg`. `npx @refractkit/core init --help` lists every flag with its values and default; [the CLI reference](../reference/cli.md#rule-init-adapter) has the rules.
+**Choose formats and adapters.** `init` writes TypeScript files and the CSS adapter unless you say otherwise: `--theme-format ts|js|json` picks the theme file, `--config-format ts|js|json` the config file, `--adapter css,scss,json,dtcg` the adapters to install and list, and `--starter` starts from the starter theme. For example `npx @refractkit/core init --theme-format json --adapter css,dtcg`. `npx @refractkit/core init --help` lists every flag with its values and default; [the CLI reference](../reference/cli.md#rule-init-adapter) has the rules.
 
 <a id="rule-prefix"></a>
 The prefix comes from the `name` in your app's `package.json` (`acme-web` → `acme`); `init` prints it. Every class,

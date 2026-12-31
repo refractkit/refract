@@ -84,11 +84,11 @@ with stdio passed through and SIGINT and SIGTERM forwarded. A package that decla
 `cli.usage` warning that names it, and core's command runs. A declared bin that is missing, or outside its package, is
 a `cli.usage` error that names the package. An unknown command names the package to install when it is one of ours.
 
-### What is not in 0.2.0
+### What is not in 0.2
 
 <a id="rule-cli-not-yet"></a>
-Not in 0.2.0: the commands `lint`, `diff`, `names`, `add`, `requires`, `skills` and `serve`, the MCP server, `init
---from` and `init --commit`, the adapters `scss`, `styled-components`, `react-native`, `swift` and `kotlin`, and the
+Not in 0.2: the commands `lint`, `diff`, `names`, `add`, `requires`, `skills` and `serve`, the MCP server, `init
+--from` and `init --commit`, the adapters `styled-components`, `react-native`, `swift` and `kotlin`, and the
 theme and config keys `presets`, `fluid`, `root: ":host"`, the `shadow` option, `budget.classAtoms`,
 `sourceMap` and `strategy: "atomic"` ([the values of these keys](values.md#values-strategy)). A key not built yet is skipped with a warning that names it
 ([`--strict`](#rule-check-strict) makes that warning an error). A command in that list is a usage error (exit 2) that says
@@ -503,7 +503,8 @@ same list: each entry has a `kind` (`install`, `write`, `edit`, `keep`, `build`,
 - adds the theme's CSS import to your root layout or entry: `import "@refract-theme/theme.css"` (and
   `import "@refract-theme/fonts.css"` after it when the theme has font faces);
 - adds `/refract/` and `*.tokens.d.ts` to `.gitignore`;
-- adds the `@refract-theme` alias to the tsconfig that checks your app.
+- adds the `@refract-theme` alias to the tsconfig that checks your app;
+- with `--adapter scss`, loads the Sass theme from your root `.scss` file and adds the Sass load path in a Vite or Next.js config ([SCSS](../adapters/scss/start.md)).
 
 <a id="rule-init-rerun"></a>
 Running `init` again keeps your theme and finishes whatever is missing, so a run that stopped halfway, or a fresh
@@ -526,7 +527,7 @@ When `dev` is not one command refract can wrap, it is left alone and the closing
 ### Flags of `init`
 
 <a id="rule-init-adapter"></a>
-`--adapter <names>`: the adapters to install and list in the config (default `css`; [Values](values.md#values-cli-init-adapter)). Repeat the flag or separate the names with commas: `--adapter css,json,dtcg`. In 0.2.0 the names `css`, `json` and `dtcg` work; any other name (`scss`, `styled-components`, `react-native`) ends with exit 2 naming the three. Each name is installed (`@refractkit/css`, `@refractkit/json`, `@refractkit/dtcg`) and written to the config's `adapters`. Without `css` in the list `init` still writes the scripts and the `.gitignore` lines but wires no stylesheet: no import and no alias, because the other adapters print no stylesheet; a closing line says what the build writes (`refract/theme.json`, `refract/dtcg/`) and that you read it from your code.
+`--adapter <names>`: the adapters to install and list in the config (default `css`; [Values](values.md#values-cli-init-adapter)). Repeat the flag or separate the names with commas: `--adapter css,json,dtcg`. In 0.2 the names `css`, `scss`, `json` and `dtcg` work; any other name (`styled-components`, `react-native`) ends with exit 2 naming the four. Each name is installed (`@refractkit/css`, `@refractkit/scss`, `@refractkit/json`, `@refractkit/dtcg`) and written to the config's `adapters`; `scss` also installs `sass` when the project has no compiler, and wires the Sass theme ([SCSS](../adapters/scss/start.md)). Without `css` or `scss` in the list `init` still writes the scripts and the `.gitignore` lines but wires no stylesheet: no import and no alias, because the other adapters print no stylesheet; a closing line says what the build writes (`refract/theme.json`, `refract/dtcg/`) and that you read it from your code.
 
 <a id="rule-init-theme-format"></a>
 `--theme-format <ts|js|json>` (default `ts`): the theme file, `theme.ts`, `theme.js` (`export default {…}` with a JSDoc `@type` of `RawThemeInput`) or `theme.json` (the same values, with `format: 2` and a `$schema` line for the editor). With `--starter` a ts or js theme imports the starter; a json theme writes `"extends": "@refractkit/starter"`. A `js` theme is ESM (`export default {…}`) when `package.json` has `"type": "module"`, and CommonJS (`module.exports = {…}`, the starter by `require`) otherwise, so Node loads it without a warning in either kind of package. The starter's five component partials in `src/components/` are TypeScript files whatever the theme format. A wrong value is `cli.usage` (exit 2) naming `ts`, `js` and `json`.

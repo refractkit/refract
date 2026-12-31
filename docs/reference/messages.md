@@ -4,9 +4,9 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 317 codes: 240 of the core and 77 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 321 codes: 240 of the core and 81 of the adapter and importer packages.
 
-A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `dtcg` and `import` declare theirs; `migrate` does not.
+A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `scss`, `dtcg` and `import` declare theirs; `migrate` does not.
 
 ```ts theme fails
 export default {
@@ -56,6 +56,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | [check](#check-the-check-command) | The check command | 3 |
 | [cli](#cli-the-command-line) | The command line | 21 |
 | [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 4 |
+| [scss](#scss-the-scss-adapter) | The SCSS adapter (`@refractkit/scss`) | 4 |
 | [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 9 |
 | [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 50 |
 | [migrate](#migrate-refract-migrate) | refract migrate (`@refractkit/migrate`) | 21 |
@@ -370,6 +371,17 @@ Printed by `@refractkit/css`. The package declares them, so `messages` in the co
 | <a id="css.fonts-base-doubled"></a>`css.fonts-base-doubled` | warning | a font `src` repeats a folder that `fontsBase` already names | drop the folder from `fontsBase` or from the `src` | [loading less](../adapters/css/loading-less.md#load-the-fonts) |
 | <a id="css.no-form"></a>`css.no-form` | warning | a token uses a function or expression the CSS printer has no form for, so it is left out of the file | give it a value the adapter can write, or remove the token | [options](../adapters/css/options.md) |
 | <a id="css.not-yet"></a>`css.not-yet` | warning | a token kind or a rule the CSS adapter does not print yet is left out | write what the adapter prints, or remove the item to silence it | [start](../adapters/css/start.md) |
+
+## scss: The SCSS adapter
+
+Printed by `@refractkit/scss`. The package declares them, so `messages` in the config can set them while it is installed and listed in `adapters`.
+
+| Code | Level | When it appears | The fix | Learn it |
+| --- | --- | --- | --- | --- |
+| <a id="scss.brand-selector"></a>`scss.brand-selector` | note | a brand also prints as its own rule (it has a `selector`), repeating its block in `scss/_root.scss` | nothing to do; remove the `selector` to apply the brand by its attribute only | [reference](../adapters/scss/reference.md) |
+| <a id="scss.fonts-base-doubled"></a>`scss.fonts-base-doubled` | warning | a font `src` repeats a folder that `fontsBase` already names (`scss/_fonts.scss`) | drop the folder from `fontsBase` or from the `src` | [reference](../adapters/scss/reference.md) |
+| <a id="scss.no-form"></a>`scss.no-form` | warning | a token or a rule has nothing the SCSS adapter can write, so it is left out of its file | give it a value the adapter can write, or remove the token or rule | [reference](../adapters/scss/reference.md) |
+| <a id="scss.unknown-value"></a>`scss.unknown-value` | note | the build can't know a token's value (`currentColor`, a host's variable), so `$tokens-static` and `$scopes-static` leave it out; `$tokens` and the variables keep it | nothing to do, unless a stylesheet needs the value while compiling: then give the token a value of its own | [reference](../adapters/scss/reference.md) |
 
 ## dtcg: The DTCG export
 

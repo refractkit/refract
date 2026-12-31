@@ -1,7 +1,7 @@
 # How adapters work
 <!-- template: guide -->
 
-A build prints your theme in the formats you ask for, and each format is an adapter: CSS for an app, JSON and DTCG as data, or one you [write yourself](custom/write-an-adapter.md).
+A build prints your theme in the formats you ask for, and each format is an adapter: CSS or Sass for an app, JSON and DTCG as data, or one you [write yourself](custom/write-an-adapter.md).
 
 Every adapter reads the same [theme model](../start/glossary.md#rule-glossary-theme-model), the finished theme, so a token has one value in your stylesheet, your data files and your design tool's file, and you keep nothing in step by hand.
 
@@ -36,16 +36,17 @@ dtcg/tokens.json  "brand": { "$value": { …, "hex": "#3b5bdb" } }
 ## Pick an adapter
 
 <a id="rule-adapters-built"></a>
-An adapter prints the finished theme in one format; the [glossary](../start/glossary.md#rule-glossary-adapter) says what an adapter and an adapter instance are. These adapters are built in 0.2.0, each with its own pages:
+An adapter prints the finished theme in one format; the [glossary](../start/glossary.md#rule-glossary-adapter) says what an adapter and an adapter instance are. These adapters are built in 0.2, each with its own pages:
 
 | Adapter | Prints | Status | Pages |
 | --- | --- | --- | --- |
 | `css` | `theme.css`, the stylesheet, and the files beside it | stable | [CSS](css/start.md) |
+| `scss` | `scss/`, a Sass module: the stylesheet, variables and mixins | stable | [SCSS](scss/start.md) |
 | `json` | `theme.json`, the theme as data for a script or a pipeline | experimental | [JSON](json.md) |
 | `dtcg` | `dtcg/`, DTCG 2025.10 files for a design tool | experimental | [DTCG export](dtcg/export.md), [import](dtcg/import.md) |
 | your own | whatever you write | yours; the [contract](custom/contract.md#rule-contract-freeze) is frozen | [Custom](custom/write-an-adapter.md) |
 
-> **Not built yet:** `scss`, `styled-components` and `react-native`. An instance of one fails the build and writes nothing, so leave it out until it arrives ([the table](../reference/config.md#adapters) lists them).
+> **Not built yet:** `styled-components` and `react-native`. An instance of one fails the build and writes nothing, so leave it out until it arrives ([the table](../reference/config.md#adapters) lists them).
 
 <a id="rule-adapters-list"></a>
 The manifest, the checks and the diagnostics are the build's, not an adapter's. How to ask for one adapter, and for several, is in [Configure adapters](configure-adapters.md).
@@ -58,6 +59,7 @@ Everything is published under `@refractkit/*`, and each package has its own vers
 | --- | --- | --- | --- |
 | `@refractkit/core` | the core and the `refract` command | stable | [CLI](../reference/cli.md) |
 | `@refractkit/css` | the CSS adapter | stable | [CSS](css/start.md) |
+| `@refractkit/scss` | the SCSS adapter | stable | [SCSS](scss/start.md) |
 | `@refractkit/json` | the JSON adapter | experimental | [JSON](json.md) |
 | `@refractkit/dtcg` | the DTCG adapter | experimental | [DTCG export](dtcg/export.md) |
 | `@refractkit/dtcg-import` | reads DTCG files into a raw theme | experimental | [DTCG import](dtcg/import.md) |
@@ -96,7 +98,7 @@ refract/theme.css
 ```
 
 <a id="rule-file-more"></a>
-The JSON adapter writes `theme.json` ([JSON](json.md)); the DTCG adapter writes `dtcg/` ([DTCG](dtcg/export.md)). Neither writes helpers or CSS, because the helpers belong to the class-based adapter. A second instance of any adapter writes into `<name>/`. The `scss/`, `styled/` and `native/` outputs are not in 0.2.0.
+The JSON adapter writes `theme.json` ([JSON](json.md)); the DTCG adapter writes `dtcg/` ([DTCG](dtcg/export.md)). Neither writes helpers or CSS, because the helpers belong to the class-based adapter. A second instance of any adapter writes into `<name>/`. The SCSS adapter writes `scss/` ([SCSS](scss/start.md)). The `styled/` and `native/` outputs are not in 0.2.
 
 The files every build has are in [What every build writes](every-build.md); the CSS adapter's, and which of them an app loads, are in [CSS › Add it to your app](css/start.md#the-files-it-writes); the JSON and DTCG adapters' on their pages.
 
@@ -137,10 +139,10 @@ For several apps, or to publish the theme, build it as a package with `package` 
 
 ### Asking for an adapter that is not built
 
-The config is `adapters: ["css", "scss"]`. The other instances still print and the build exits 1.
+The config is `adapters: ["css", "styled-components"]`. The other instances still print and the build exits 1.
 
 ```txt
-error[adapter.not-yet] adapters[1]: the scss adapter is not supported yet (arrives in a later 0.2 release): the instance scss writes nothing; remove the instance for now
+error[adapter.not-yet] adapters[1]: the styled-components adapter is not supported yet (arrives in a later 0.2 release): the instance styled writes nothing; remove the instance for now
 ```
 
 ## Next steps

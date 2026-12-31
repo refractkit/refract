@@ -6,7 +6,7 @@ Refract turns one theme file into the formats your stack needs. You write the de
 A design system usually lives in several places at once: the CSS of the app, a token file for scripts, the file a design tool reads, sometimes a second platform. Each copy is kept in step by hand, so they drift, and every change is made again in each of them. With Refract there is one source, and the copies are printed from it.
 
 <a id="rule-what-pipeline"></a>
-The theme goes through four stages. The **raw theme** is what you write, in TypeScript, JavaScript or JSON. The [theme model](glossary.md#rule-glossary-theme-model) is that theme checked and resolved once, so every value is final. The **adapters** read the model: CSS, JSON, DTCG or your own. The **outputs** are the files they print: `theme.css`, `theme.json`, `dtcg/tokens.json` and the files of your adapter. A DTCG file from a design tool goes the other way, imported into a raw theme.
+The theme goes through four stages. The **raw theme** is what you write, in TypeScript, JavaScript or JSON. The [theme model](glossary.md#rule-glossary-theme-model) is that theme checked and resolved once, so every value is final. The **adapters** read the model: CSS, SCSS, JSON, DTCG or your own. The **outputs** are the files they print: `theme.css`, `theme.json`, `dtcg/tokens.json` and the files of your adapter. A DTCG file from a design tool goes the other way, imported into a raw theme.
 
 <!-- diagram: pipeline -->
 
@@ -81,14 +81,14 @@ The JSON and DTCG adapters print the same colours and spacing as data from the s
 Inside the core, the theme model is built by six **subsystems**, one for each part of the design: colors, typography, layout, borders, effects and animation. Each is a hook into the core that checks its own part of the theme and holds what it has: its tokens, the values it generates (a ladder of shades, a scale of sizes), its [mixins](glossary.md#rule-glossary-mixin) and its CSS variables. All six work the same way, so what you learn about one holds for the rest. In the theme file you meet them as the [foundations](glossary.md#rule-glossary-foundation) you write values into ([Anatomy of a theme](../theme/anatomy.md#foundations)).
 
 <a id="rule-what-packages"></a>
-Refract is nine packages. `@refractkit/core` holds the build and the `refract` command; each adapter is its own package (`@refractkit/css`, `@refractkit/json`, `@refractkit/dtcg`); `@refractkit/dtcg-import` reads a DTCG file into a raw theme; `@refractkit/migrate` converts a 0.1 theme; `@refractkit/tools` and `@refractkit/starter` add the audit and explain commands and a theme to extend; and `@refractkit/manifest` is a stub the build links over. The MCP server, the Figma bridge, the skills and the SCSS and styled-components adapters are 0.1 packages for now. Each package versions on its own: [Packages and versions](packages-and-versions.md) says what each is, how settled it is and what to pin.
+Refract is a set of packages. `@refractkit/core` holds the build and the `refract` command; each adapter is its own package (`@refractkit/css`, `@refractkit/scss`, `@refractkit/json`, `@refractkit/dtcg`); `@refractkit/dtcg-import` reads a DTCG file into a raw theme; `@refractkit/migrate` converts a 0.1 theme; `@refractkit/tools` and `@refractkit/starter` add the audit and explain commands and a theme to extend; and `@refractkit/manifest` is a stub the build links over. The MCP server, the Figma bridge, the skills and the styled-components adapter are 0.1 packages for now. Each package versions on its own: [Packages and versions](packages-and-versions.md) says what each is, how settled it is and what to pin.
 
 <!-- diagram: packages -->
 
 ## Status
 
 <a id="rule-what-status"></a>
-In 0.2 the CSS adapter is stable, and so is the contract your own adapter is written against ([frozen](../adapters/custom/contract.md#rule-contract-freeze) from 0.2.4). The JSON adapter and the DTCG adapter are experimental: they can change in a `0.2.x` release, with a changelog note. SCSS and styled-components are on 0.1 today and come to 0.2 as adapters in later 0.2 releases; React Native follows in a 0.2 release too, and Swift and Kotlin come later, possibly after 1.0. [What 0.2.0 does not build yet](../reference/cli.md#rule-cli-not-yet) lists the commands, adapters and keys that are missing.
+In 0.2 the CSS and SCSS adapters are stable, and so is the contract your own adapter is written against ([frozen](../adapters/custom/contract.md#rule-contract-freeze) from 0.2.4). The JSON adapter and the DTCG adapter are experimental: they can change in a `0.2.x` release, with a changelog note. styled-components is on 0.1 today and comes to 0.2 as an adapter in a later 0.2 release; React Native follows in a 0.2 release too, and Swift and Kotlin come later, possibly after 1.0. [What 0.2 does not build yet](../reference/cli.md#rule-cli-not-yet) lists the commands, adapters and keys that are missing.
 
 ## Next steps
 

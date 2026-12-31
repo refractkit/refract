@@ -136,10 +136,18 @@ const lit = (v) =>
 
 // ---------------------------------------------------------------------------------------------------- the tables
 
+/**
+ * Adapters the docs describe as built while their row of not-yet.ts is still there: `refract migrate` reads that row to write a 0.1 `scss` target commented out. The row goes with the migrate change, and this list with it.
+ * (A build with the adapter's package installed prints with it, row or not.)
+ */
+const DOCUMENTED_BUILT = ["scss"];
+export const documentedNotYet = (rows) => Object.fromEntries(Object.entries(rows).filter(([use]) => !DOCUMENTED_BUILT.includes(use)));
+
 /** The tables, from the sources: `{ name: markdown }`. */
 export async function buildTables() {
   const { docs, adapters, defaults, notYet, types } = await loadSources();
-  const { whenOf, NOT_YET_KEYS, NOT_YET_ADAPTERS, NOT_YET_BAKED, NOT_YET_ATOMIC } = notYet;
+  const { whenOf, NOT_YET_KEYS, NOT_YET_BAKED, NOT_YET_ATOMIC } = notYet;
+  const NOT_YET_ADAPTERS = documentedNotYet(notYet.NOT_YET_ADAPTERS);
 
   const top = typeProps(types, "RefractConfig");
   const entry = typeProps(types, "ThemeEntry");
@@ -210,7 +218,7 @@ export async function buildTables() {
     const builtName = (use) => (NOT_YET_ADAPTERS[use] ? `no: ${whenOf(NOT_YET_ADAPTERS[use])}` : "built");
   const use = (u) => `\`${u}\``;
   out.adapters =
-    "| `use` | In 0.2.0 | Package | Options beyond the shared keys |\n| --- | --- | --- | --- |\n" +
+    "| `use` | In 0.2 | Package | Options beyond the shared keys |\n| --- | --- | --- | --- |\n" +
     Object.entries(lists)
       .map(([u, keys]) => {
         const own = keys.filter((k) => !shared.includes(k));
@@ -230,7 +238,7 @@ export async function buildTables() {
 // ---------------------------------------------------------------------------------------------------- the pages
 
 /** The page that holds each adapter's options table (the Options page of CSS, the JSON page, the export page of DTCG); an adapter with none listed here holds it at `adapters/<use>.md`. */
-const ADAPTER_PAGES = { css: "adapters/css/options.md", json: "adapters/json.md", dtcg: "adapters/dtcg/export.md" };
+const ADAPTER_PAGES = { css: "adapters/css/options.md", scss: "adapters/scss/reference.md", json: "adapters/json.md", dtcg: "adapters/dtcg/export.md" };
 
 /** The pages that hold tables and the tables each must hold: the config page holds all of them, an adapter's page (ADAPTER_PAGES) its own. `built` is the built adapters with options, from the source. */
 const pagesFor = (built) => ({
