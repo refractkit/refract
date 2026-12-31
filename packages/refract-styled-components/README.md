@@ -52,8 +52,9 @@ wraps it: its own props reach the library, the part's don't.
 
 A page ships only the components it uses, and only their libraries. Next's webpack build (not Turbopack, its default) is
 the exception: once any server component, a layout included, imports from `refract/styled`, every page ships them all.
-There, import components in `"use client"` files only, and take `scope` and the portal helpers from the main entry
-(`refract`). Next's app router also needs styled-components'
+There, import components in `"use client"` files only, take `scope` and the portal helpers from the main entry
+(`refract`), and in a server component import the structures from `refract/styled/structures` and `<Scope>` from
+`refract/styled/scope`. Next's app router also needs styled-components'
 [style registry](https://styled-components.com/docs/advanced#nextjs), as any app with styled-components does.
 
 To put a part's styles on a styled component of your own, use its fragment:
@@ -174,7 +175,7 @@ export const Page = () => (
 );
 ```
 
-A setting (`span`, `offset`, a container's `variant`) is a prop; a breakpoint's prop holds the settings from that width up, and `span={{ base: 6, md: 4 }}` says the same. Each renders a `div`, or what `as` gives, and takes its props. Their rules are in `GlobalStyle`, so render it. A breakpoint named like a setting or an HTML attribute (`title`) has no prop of its own, and the build says so: write it inside the setting, `span={{ title: 4 }}`. One whose name JSX can't write (`2xl`) goes there too.
+A setting (`span`, `offset`, a container's `variant`) is a prop; a breakpoint's prop holds the settings from that width up, and `span={{ base: 6, md: 4 }}` says the same; with both, the breakpoint's prop wins. Each renders a `div`, or what `as` gives, and takes its props. Their rules are in `GlobalStyle`, so render it. In `styled(Col)`, use `forwardedAs` for `as`. A breakpoint named like a setting (`span`) has no prop of its own, and the build says so: write it inside the setting, `span={{ span: 4 }}`. One whose name JSX can't write (`2xl`) goes there too.
 
 ## Brands and modes for a subtree
 

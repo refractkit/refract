@@ -180,22 +180,32 @@ describe("a structure's element", async () => {
 });
 
 describe("a breakpoint named like a setting or an attribute", async () => {
-  const theme: R = { format: 2, breakpoints: { md: 700, title: 900, span: 1000, "2xl": 1200 }, layout: { columns: { size: 4 } } };
+  const theme: R = { format: 2, breakpoints: { md: 700, title: 900, offset: 1000, style: 1100, "2xl": 1200 }, layout: { columns: { size: 4 } } };
   const r = await run(LIST, theme);
   const app = appOf(r, APP);
   afterAll(() => app.remove());
 
-  it("gets no prop of its own, and the build says so", () => {
+  it("a setting's name gets no prop of its own, and the build says so", () => {
     expect(errors(r)).toEqual([]);
     const said = (r.messages as R[]).filter((m) => m["code"] === "styled-components.breakpoint-prop");
-    expect(said.map((m) => [m["level"], m["path"]])).toEqual([["note", "breakpoints.title"], ["note", "breakpoints.span"]]);
-    expect(said[0]!["fix"]).toContain("span={{ title: … }}");
+    expect(said.map((m) => [m["level"], m["path"]])).toEqual([["note", "breakpoints.offset"], ["note", "breakpoints.style"]]);
+    expect(said[0]!["fix"]).toContain("span={{ offset: … }}");
+  });
+  it("an attribute's name is the breakpoint with an object and the attribute with anything else", () => {
+    const { out, stderr } = inNode(app, `out = [{ title: { span: 3 } }, { title: "a tip" }, { md: false, title: undefined }, { md: null }, { md: { span: undefined, className: "x" } }, { span: { base: 1, md: 4 }, md: { span: undefined } }].map((props) => renderToString(h(styled.Col, { span: 1, ...props })));`);
+    expect(stderr).toBe("");
+    const base = { tag: "div", class: "df-col", "data-df-col-span": "1" };
+    expect((out as string[]).map(attributesOf)).toEqual([{ ...base, "data-df-col-span-title": "3" }, { ...base, title: "a tip" }, base, base, base, { ...base, "data-df-col-span-md": "4" }]);
+  });
+  it("the helper's attribute beats the caller's, and a ref reaches the element", () => {
+    const { out } = inNode(app, `out = [renderToString(h(styled.Col, { span: 2, "data-df-col-span": "9" })), styled.Col.render({ span: 2 }, "the ref").props.ref];`);
+    expect([attributesOf((out as string[])[0]!)["data-df-col-span"], (out as string[])[1]]).toEqual(["2", "the ref"]);
   });
   it("is written in the setting's prop, and the prop of that name stays what it was", () => {
-    const { out, stderr } = inNode(app, `out = [renderToString(h(styled.Col, { span: { base: 1, title: 2, span: 3 }, title: "a tip", md: { span: 4 }, ...{ "2xl": { offset: 1 } } })), renderToString(h(styled.Col, { span: 2 }))];`);
+    const { out, stderr } = inNode(app, `out = [renderToString(h(styled.Col, { span: { base: 1, title: 2, offset: 3 }, title: "a tip", md: { span: 4 }, ...{ "2xl": { offset: 1 } } })), renderToString(h(styled.Col, { span: 2 }))];`);
     expect(stderr).toBe("");
     const [all, plain] = out as [string, string];
-    expect(attributesOf(all)).toEqual({ tag: "div", class: "df-col", title: "a tip", "data-df-col-span": "1", "data-df-col-span-title": "2", "data-df-col-span-span": "3", "data-df-col-span-md": "4", "data-df-col-offset-2xl": "1" });
+    expect(attributesOf(all)).toEqual({ tag: "div", class: "df-col", title: "a tip", "data-df-col-span": "1", "data-df-col-span-title": "2", "data-df-col-span-offset": "3", "data-df-col-span-md": "4", "data-df-col-offset-2xl": "1" });
     expect(attributesOf(plain)).toEqual({ tag: "div", class: "df-col", "data-df-col-span": "2" });
   });
 });
@@ -207,8 +217,8 @@ describe("names", () => {
     expect((r.messages as R[]).filter((m) => m["code"] === "name.clash").map((m) => m["problem"])).toEqual([
       "components.scope and the adapter's own Scope are both Scope in styled/index",
       "components.scope and the adapter's own ScopeProps are both ScopeProps in styled/index",
-      "layout.grids.cards and components.grid.parts.cards are both GridCards in styled/index",
-      "layout.grids.cards and components.grid.parts.cards are both GridCardsProps in styled/index",
+      "components.grid.parts.cards and layout.grids.cards are both GridCards in styled/index",
+      "components.grid.parts.cards and layout.grids.cards are both GridCardsProps in styled/index",
     ]);
   });
   it("a theme with no structures has no module of them", async () => {
@@ -232,6 +242,7 @@ export const ok = [
   <Col span={6} offset={1} md={{ span: 4 }} lg={{ offset: 2 }} sm={{}} />,
   <Col span="6" md={{ span: "4", offset: "0" }} />,
   <Col span={{ base: 1, title: 2 }} title="a tip" />,
+  <Col title={{ span: 1 }} />,
   <Col as="a" href="/x" onClick={(e) => e.currentTarget.href} span={1} />,
   <Row as="section" id="r" className="x" ref={createRef<HTMLElement>()}>text</Row>,
   <Container variant="narrow" />,
@@ -248,8 +259,8 @@ export const wrong = [
   <Col xl={{ span: 1 }} />,
   // @ts-expect-error a setting the component has not
   <Col md={{ variant: "narrow" }} />,
-  // @ts-expect-error title is the attribute, not the breakpoint
-  <Col title={{ span: 1 }} />,
+  // @ts-expect-error a breakpoint's settings are single values
+  <Col md={{ span: { base: 2 } }} />,
   // @ts-expect-error a variant the theme has not
   <Container variant="wide" />,
   // @ts-expect-error a row has no span

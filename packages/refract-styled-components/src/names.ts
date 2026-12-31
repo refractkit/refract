@@ -40,7 +40,9 @@ export function reportNames(core: Core, ctx: PrintContext, parts: readonly strin
     if (other.module === module && (other.type !== type || !other.what.startsWith("the adapter's"))) return;
     if (said.has(name)) return;
     said.add(name);
-    ctx.report({ code: "name.clash", path, problem: `${path} and ${other.what} are both ${name} in styled/index`, fix: `rename ${path} (the name is taken only with the styled-components output)` });
+    // a structure's name is fixed (`Row`), so the component is the one to rename
+    const [here, there] = module === "structures" && other.what.startsWith("components.") ? [other.what, path] : [path, other.what];
+    ctx.report({ code: "name.clash", path: here, problem: `${here} and ${there} are both ${name} in styled/index`, fix: `rename ${here} (the name is taken only with the styled-components output)` });
   };
   const componentOf = (qualified: string): string => qualified.slice(0, qualified.indexOf("."));
   for (const qualified of own) {

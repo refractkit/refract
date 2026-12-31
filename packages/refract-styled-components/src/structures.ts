@@ -6,20 +6,8 @@ import type { Core, PrintContext, ThemeModel } from "@refractkit/core/adapter";
 const HEAD = "// The theme's structures as components: their settings are props, and a breakpoint's prop holds the settings from that width up. Their styles are in `GlobalStyle`.\n";
 const PROPS_DOC = "/** A structure's settings, and for each breakpoint a prop with the settings from that width up. */\n";
 
-/** The names React and HTML give an element's props: a breakpoint of one of these names gets no prop of its own, which would take the attribute's place. Compared without case. */
-const ATTRIBUTES = new Set(
-  (
-    "about accept acceptCharset accessKey action allow allowFullScreen allowTransparency alt as async autoCapitalize autoComplete autoCorrect autoFocus autoPlay autoSave capture cellPadding cellSpacing challenge charSet checked children cite classID className cols colSpan " +
-    "color content contentEditable contextMenu controls controlsList coords crossOrigin dangerouslySetInnerHTML data datatype dateTime decoding default defaultChecked defaultValue defer dir dirName disabled download draggable encType enterKeyHint exportparts fetchPriority form " +
-    "formAction formEncType formMethod formNoValidate formTarget frameBorder headers height hidden high href hrefLang htmlFor httpEquiv id imageSizes imageSrcSet inert inlist inputMode integrity is itemID itemProp itemRef itemScope itemType key keyParams keyType kind label " +
-    "lang list loading loop low manifest marginHeight marginWidth max maxLength media mediaGroup method min minLength multiple muted name nonce noValidate open optimum part pattern ping placeholder playsInline popover popoverTarget popoverTargetAction poster prefix preload " +
-    "property radioGroup readOnly ref referrerPolicy rel required resource results rev reversed role rows rowSpan sandbox scope scoped scrolling seamless security selected shape size sizes slot span spellCheck src srcDoc srcLang srcSet start step style summary " +
-    "suppressContentEditableWarning suppressHydrationWarning tabIndex target title translate type typeof unselectable useMap value vocab width wmode wrap"
-  )
-    .toLowerCase()
-    .split(" "),
-);
-const taken = (name: string): boolean => ATTRIBUTES.has(name.toLowerCase()) || /^(on[A-Z]|data-|aria-)/.test(name);
+/** The props a structure has whatever the theme, which are an object or are not the element's: a breakpoint of one of these names gets no prop of its own. Any other attribute (`title`) is told from a breakpoint by its value. */
+const OWN = ["as", "children", "className", "key", "ref", "style"];
 
 interface Structure {
   domain: string;
@@ -85,10 +73,10 @@ export function structuresModule(model: ThemeModel, core: Core, ctx: PrintContex
       s,
       order.filter((point) => {
         if (!s.points.has(point)) return false;
-        if (!s.settings.has(point) && !taken(point)) return true;
+        if (!s.settings.has(point) && !OWN.includes(point)) return true;
         const setting = [...s.settings][0]!;
         if (!said.has(point))
-          ctx.report({ code: "styled-components.breakpoint-prop", path: `breakpoints.${point}`, problem: `the breakpoint ${point} is also ${s.settings.has(point) ? "a setting" : "an attribute of the element"}, so <${s.name}> has no ${point} prop for it`, fix: `write it in the setting's prop, ${setting}={{ ${point}: … }}, or rename the breakpoint to silence this` });
+          ctx.report({ code: "styled-components.breakpoint-prop", path: `breakpoints.${point}`, problem: `the breakpoint ${point} is also ${s.settings.has(point) ? "a setting" : "a prop every structure has"}, so <${s.name}> has no ${point} prop for it`, fix: `write it in the setting's prop, ${setting}={{ ${/^[A-Za-z_$][\w$]*$/.test(point) ? point : json(point)}: … }}, or rename the breakpoint to silence this` });
         said.add(point);
         return false;
       }),
@@ -97,12 +85,13 @@ export function structuresModule(model: ThemeModel, core: Core, ctx: PrintContex
 
   const helpers = (type: boolean): string => domains.map((d) => `import ${type ? "type " : ""}${local(d)} from "${up}structures/${core.kebab(d)}.js";\n`).join("");
   const props = `${note(PROPS_DOC)}export type StructureProps<Helper extends (...given: never[]) => unknown, Point extends string = never> = Omit<NonNullable<Parameters<Helper>[0]>, "className"> extends infer Settings
-  ? Settings & { [P in Point]?: { [K in keyof Settings]?: Exclude<NonNullable<Settings[K]>, object> | undefined } | undefined }
+  ? Settings & { [P in Point]?: { [K in keyof Settings]?: Exclude<NonNullable<Settings[K]>, object> | undefined } | (P extends keyof HTMLAttributes<HTMLElement> ? HTMLAttributes<HTMLElement>[P] : never) | undefined }
   : never;
 ${all.map((s) => `export type ${s.name}Props = StructureProps<(typeof ${local(s.domain)})${s.path.map((p) => `[${json(p)}]`).join("")}${points.get(s)!.length === 0 ? "" : `, ${points.get(s)!.map(json).join(" | ")}`}>;\n`).join("")}`;
-  const typeImports = 'import type { AsComponent } from "./scope.js";\n';
+  const typeImports = 'import type { HTMLAttributes } from "react";\nimport type { AsComponent } from "./scope.js";\n';
 
-  const made = (s: Structure): string => `\nexport const ${s.name} = /*#__PURE__*/ structure${t(`<${s.name}Props>`)}(${json(s.name)}, () => ${local(s.domain)}${at(s)}, ${json(points.get(s))});\n`;
+  const doc = (s: Structure): string => note(`/** \`${s.source}\` as a component: its settings are props. */\n`);
+  const made = (s: Structure): string => `\n${doc(s)}export const ${s.name} = /*#__PURE__*/ structure${t(`<${s.name}Props>`)}(${json(s.name)}, () => ${local(s.domain)}${at(s)}, ${json(points.get(s))});\n`;
   const module = `${note(HEAD)}import { createElement, forwardRef } from "react";
 ${helpers(false)}${t(`${typeImports}\n${props}${"type Helper = ((given: object) => object) & Readonly<Record<symbol, object>>;\n"}`)}
 const structure = ${t("<Own>")}(name${t(": string")}, helperOf${t(": () => unknown")}, points${t(": readonly string[]")})${t(": AsComponent<Own>")} => {
@@ -111,11 +100,12 @@ const structure = ${t("<Own>")}(name${t(": string")}, helperOf${t(": () => unkno
     const settings = Object.keys(helper[Symbol.for("refract.axes")]${t("!")});
     const given${t(": Record<string, unknown>")} = {};
     const rest${t(": Record<string, unknown>")} = {};
+${note("    // a breakpoint's prop holds an object, and an attribute of the same name (`title`) doesn't\n")}    const from = (key${t(": string")}, value${t(": unknown")}) => points.includes(key) && (typeof value === "object" || value === false || value === undefined);
     for (const [key, value] of Object.entries(props))
-      if (!points.includes(key)) (key === "className" || settings.includes(key) ? given : rest)[key] = value;
+      if (!from(key, value)) (key === "className" || settings.includes(key) ? given : rest)[key] = value;
 ${note("    // a breakpoint's settings go into the helper's form, `{ span: { base: 6, md: 4 } }`, over what the setting's own prop says there\n")}    for (const point of points)
-      for (const [setting, value] of Object.entries((props[point] ?? {})${t(" as object")})) {
-        if (value == null) continue;
+      for (const [setting, value] of Object.entries((from(point, props[point]) && props[point] || {})${t(" as object")})) {
+        if (value == null || setting === "className") continue;
         const now = given[setting];
         given[setting] = { ...(typeof now === "object" ? now : { base: now }), [point]: value };
       }
@@ -125,7 +115,7 @@ ${note("    // a breakpoint's settings go into the helper's form, `{ span: { bas
   return Structure${t(" as unknown as AsComponent<Own>")};
 };
 ${all.map(made).join("")}`;
-  const dts = `${helpers(true)}${typeImports}\n${props}${all.map((s) => `export declare const ${s.name}: AsComponent<${s.name}Props>;\n`).join("")}`;
+  const dts = `${helpers(true)}${typeImports}\n${props}${all.map((s) => `${doc(s)}export declare const ${s.name}: AsComponent<${s.name}Props>;\n`).join("")}`;
   return { module, dts, values: all.map((s) => s.name), types: ["StructureProps", ...all.map((s) => `${s.name}Props`)] };
 }
 

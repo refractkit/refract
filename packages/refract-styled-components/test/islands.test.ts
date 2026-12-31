@@ -175,6 +175,7 @@ describe("the modules", async () => {
     };
     expect(await bundle(`export * from "${PACKAGE}/styled";\n`)).not.toContain('[data-df-brand="');
     const one = await bundle(`export { IsleGlobalStyle } from "${PACKAGE}/styled/scopes/isle";\n`);
+    expect(one, "its display name").toMatch(/,\s*"IsleGlobalStyle"\s*\)/);
     expect(one).toContain('[data-df-brand="isle"]');
     expect(one).not.toContain('[data-df-brand="inner-one"]');
     expect(one).not.toContain("--df-color-surface: light-dark(#ffffff");
