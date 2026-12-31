@@ -8,9 +8,9 @@
 //    A file of the app's that renders the theme's `GlobalStyle` already is left as it is.
 //  - Vite: in the file that calls `createRoot(…).render(…)` or `hydrateRoot(…)`, a sibling before the app: the first child of `StrictMode` or a fragment, else both in a new fragment (never inside another component,
 //    which may want a single child).
-//  - Next, app router: `app/refract-registry` (the style registry, with `GlobalStyle`) around `{children}` in the root layout, which imports nothing from the styled modules (under webpack a layout that does puts every
+//  - Next, app router: `app/refract-registry` (the style registry, with `GlobalStyle`) around everything in the root layout's `<body>`, which imports nothing from the styled modules (under webpack a layout that does puts every
 //    component on every page). An app with a registry keeps it: `GlobalStyle` goes into a client file of its own, `app/refract-global-style`, rendered inside the registry, where the layout shows that it is inside.
-//  - Next, pages router: `GlobalStyle` in `_app` (written when there is none), a missing `_document` with `ServerStyleSheet` written, an existing one left.
+//  - Next, pages router: `GlobalStyle` in `_app` (written when there is none), a missing `_document` with `ServerStyleSheet` written; an existing one with no `getInitialProps` gets one added, another shape is left and the lines are a warning.
 //  - Next: `compiler.styledComponents` in next.config (without it a dev server logs a hydration mismatch after an edit).
 //  - `styled/fonts.css` (a theme with font faces) is imported once when the css adapter does not do it.
 import { existsSync, readdirSync } from "node:fs";
@@ -82,6 +82,10 @@ export function styledBlocked(cwd: string, pkg: Record<string, unknown>): string
 /** The text with its comments blanked (same length, same line breaks). Strings are read over, so `//` in one stays. */
 function mask(t: string): string {
   return t.replace(/\/\*[\s\S]*?\*\/|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|(?<![:\\])\/\/[^\n]*/g, (m, str: string | undefined) => (str !== undefined ? m : m.replace(/[^\n]/g, " ")));
+}
+/** `mask`, with what is inside a string blanked too: a tag or a call written in a string is not one. For searching only. */
+function blank(t: string): string {
+  return mask(t).replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)/g, (s) => `${s[0]!}${s.slice(1, -1).replace(/[^\n]/g, " ")}${s[0]!}`);
 }
 /** The next index past whitespace and comments. */
 function skip(t: string, i: number): number {
@@ -203,7 +207,7 @@ function spec(th: Theme, file: string, leaf: string): string {
 const isStyled = (th: Theme, file: string, s: string): boolean => isThemeFile(s.replace(/\/index(?:\.\w+)?$/, ""), at(th, file), "styled");
 /** Does this file render the theme's `GlobalStyle`? */
 function rendersGlobal(th: Theme, file: string, text: string): boolean {
-  const bare = mask(text);
+  const bare = blank(text);
   return imports(text).some((i) => {
     if (!isStyled(th, file, i.spec)) return false;
     const ns = /\*\s*as\s+([A-Za-z_$][\w$]*)/.exec(i.statement)?.[1];
@@ -215,7 +219,7 @@ function rendersGlobal(th: Theme, file: string, text: string): boolean {
 /** The import of `GlobalStyle` for a file, under another name when the file uses that one already. */
 function globalImport(th: Theme, file: string, text: string): { local: string; line: string } {
   const st = scriptStyle(text);
-  const local = /\bGlobalStyle\b/.test(mask(text)) ? "ThemeGlobalStyle" : "GlobalStyle";
+  const local = /\bGlobalStyle\b/.test(blank(text)) ? "ThemeGlobalStyle" : "GlobalStyle";
   return { local, line: `import { GlobalStyle${local === "GlobalStyle" ? "" : ` as ${local}`} } from ${st.str(spec(th, file, "styled"))}${st.semi}` };
 }
 
@@ -266,8 +270,8 @@ function beside(text: string, el: Jsx, local: string): string {
 
 /** The tree a Vite entry renders: the one `render` or `hydrateRoot` call of `react-dom/client`, with JSX written in it. */
 function rootTree(text: string): Jsx | string {
-  const bare = mask(text);
-  if (!/from\s*["']react-dom\/client["']/.test(bare)) return "no `createRoot` or `hydrateRoot` of react-dom/client in it";
+  const bare = blank(text);
+  if (!/from\s*["']react-dom\/client["']/.test(mask(text))) return "no `createRoot` or `hydrateRoot` of react-dom/client in it";
   const calls = [...bare.matchAll(/\.render\s*\(|(?<![\w$])hydrateRoot\s*\(/g)];
   if (calls.length !== 1) return calls.length === 0 ? "no `render` call in it" : "more than one `render` call";
   const call = calls[0]!;
@@ -306,8 +310,10 @@ const todo = (c: Ctx, what: string): void => void c.items.push({ kind: "not-yet"
 const keep = (c: Ctx, path: string, reason: string): void => void c.items.push({ kind: "keep", path, reason });
 
 /** The lines to paste where `GlobalStyle` can't be placed. */
-const manualGlobal = (c: Ctx, file: string, why: string): void =>
-  todo(c, `${file}: add \`import { GlobalStyle } from "${spec(c.th, file, "styled")}";\` and render \`<GlobalStyle />\` once, at the app's root, beside your app (${why})`);
+const manualGlobal = (c: Ctx, file: string, why: string): void => {
+  const local = /\bGlobalStyle\b/.test(blank(c.cur(file) ?? "")) ? "ThemeGlobalStyle" : "GlobalStyle";
+  todo(c, `${file}: add \`import { GlobalStyle${local === "GlobalStyle" ? "" : ` as ${local}`} } from "${spec(c.th, file, "styled")}";\` and render \`<${local} />\` once, at the app's root, beside your app (${why})`);
+};
 
 /** The file of the app that renders the theme's `GlobalStyle` already, other than `except`. */
 const renderedIn = (c: Ctx, except?: string): string | undefined =>
@@ -318,11 +324,11 @@ const renderedIn = (c: Ctx, except?: string): string | undefined =>
 
 function wireViteRoot(c: Ctx): void {
   const names = entries("vite", undefined)!;
-  const mounts = (f: string): boolean => /\bcreateRoot\b|\bhydrateRoot\b|\.render\s*\(/.test(mask(c.cur(f) ?? ""));
+  const mounts = (f: string): boolean => /\bcreateRoot\b|\bhydrateRoot\b|\.render\s*\(/.test(blank(c.cur(f) ?? ""));
   const file = names.find((f) => existsSync(join(c.i.cwd, f)) && mounts(f)) ?? firstFile(c.i.cwd, names);
   const present = renderedIn(c);
   if (present !== undefined) return keep(c, present, "<GlobalStyle /> present");
-  if (file === undefined) return manualGlobal(c, "your entry", "no src/main file was found");
+  if (file === undefined) return manualGlobal(c, "your entry", "no src/main.tsx, .ts, .jsx or .js was found");
   const text = c.cur(file)!;
   const tree = rootTree(text);
   if (typeof tree === "string") return manualGlobal(c, file, tree);
@@ -361,17 +367,52 @@ function registryText(th: Theme, file: string, ext: string, global: boolean): st
   ]);
 }
 
+const CHILDREN = /^\{\s*(?:props\.)?children\s*\}$/;
 /** The `{children}` of the root layout's `<html>`, with the elements around it. */
 function childrenSlot(text: string): { start: number; end: number; above: readonly Jsx[] } | undefined {
-  const bare = mask(text);
+  const bare = blank(text);
   const found: { start: number; end: number; above: readonly Jsx[] }[] = [];
   const html = /<html(?![\w-])/.exec(bare);
   const tree = html === null ? undefined : jsx(text, html.index);
   if (tree === undefined) return undefined;
   walk(tree, (el, above) => {
-    for (const x of el.exprs) if (/^\{\s*(?:props\.)?children\s*\}$/.test(text.slice(x.start, x.end))) found.push({ ...x, above: [...above, el] });
+    for (const x of el.exprs) if (CHILDREN.test(text.slice(x.start, x.end))) found.push({ ...x, above: [...above, el] });
   });
   return found.length === 1 ? found[0] : undefined;
+}
+/** The layout's one `<body>`, when what it holds can be wrapped: all of it goes inside the registry, so what sits beside `{children}` gets its styles too. */
+function bodyOf(text: string): Jsx | undefined {
+  const bare = blank(text);
+  const all = [...bare.matchAll(/<body(?![\w-])/g)];
+  const body = all.length === 1 ? jsx(text, all[0]!.index) : undefined;
+  if (body === undefined || body.openEnd === body.end || /dangerouslySetInnerHTML/.test(text.slice(body.start, body.openEnd))) return undefined;
+  return /(?<![\w$-])children(?![\w$-])/.test(bare.slice(body.openEnd, body.end)) ? body : undefined;
+}
+/** `name` around everything in `<body>`; around `{children}` alone when there is nothing else in it. */
+function intoBody(c: Ctx, layout: string, body: Jsx, name: string, path: string): { text: string; lines: string[] } {
+  const text = c.cur(layout)!;
+  const close = text.lastIndexOf("</", body.end - 1);
+  const inner = text.slice(body.openEnd, close);
+  const only = body.exprs.find((x) => CHILDREN.test(text.slice(x.start, x.end)));
+  // comments are blanked, so a `{/* … */}` is an empty pair of braces
+  if (only !== undefined && mask(inner).replace(/\{\s*\}/g, "").trim() === text.slice(only.start, only.end)) return intoLayout(c, layout, only, name, path, true);
+  const st = scriptStyle(text);
+  const line = `import ${name} from ${st.str(path)}${st.semi}`;
+  let wrapped = `<${name}>${inner}</${name}>`;
+  if (inner.includes("\n")) {
+    const eol = eolOf(text);
+    const indent = indentAt(text, body.start);
+    const lines = inner.split(/\r?\n/);
+    if (lines[lines.length - 1]!.trim() === "") lines.pop();
+    if (lines[0]!.trim() === "") lines.shift();
+    else lines[0] = `${indent}${st.unit}${lines[0]!.trim()}`;
+    const child = /^[ \t]*/.exec(lines.find((l) => l.trim() !== "") ?? "")![0];
+    // a string over several lines keeps its spaces: nothing is indented then
+    const shift = !inner.includes("`") && !/=\s*(?:"[^"]*\n[^"]*"|'[^']*\n[^']*')/.test(inner);
+    const held = lines.map((l) => (shift && l.trim() !== "" ? `${st.unit}${l}` : l)).join(eol);
+    wrapped = `${eol}${child}<${name}>${eol}${held}${eol}${child}</${name}>${eol}${indent}`;
+  }
+  return { text: addImport(`${text.slice(0, body.openEnd)}${wrapped}${text.slice(close)}`, line), lines: [line, `<${name}> … </${name}> around everything in <body>`] };
 }
 /** The file an import of `spec` in `from` is: relative or `@/`, with or without an extension. */
 function importedFile(cwd: string, from: string, s: string): string | undefined {
@@ -410,7 +451,7 @@ function wireAppRouter(c: Ctx, global: boolean): void {
   const registries = sources(c.i.cwd, c.th.out).filter((f) => /\bServerStyleSheet\b/.test(c.cur(f) ?? "") && /\buseServerInsertedHTML\b/.test(c.cur(f) ?? ""));
   const text = c.cur(layout)!;
   const slot = childrenSlot(text);
-  const wrapped = /<RefractRegistry[\s/>]/.test(mask(text));
+  const wrapped = /<RefractRegistry[\s/>]/.test(blank(text));
 
   if (registries.length === 0 || (registries.length === 1 && registries[0] === own && !wrapped)) {
     // none yet: one of our own
@@ -419,10 +460,11 @@ function wireAppRouter(c: Ctx, global: boolean): void {
       edit(c, own, body, `the style registry${body.includes("<GlobalStyle />") ? ", with <GlobalStyle />" : ""}`, body.trimEnd().split("\n"), true);
     }
     const line = `import RefractRegistry from "./refract-registry";`;
-    const out = slot === undefined ? undefined : intoLayout(c, layout, slot, "RefractRegistry", "./refract-registry", true);
+    const body = bodyOf(text);
+    const out = body === undefined ? undefined : intoBody(c, layout, body, "RefractRegistry", "./refract-registry");
     if (out === undefined || !parses(c.ts, layout, out.text))
-      return todo(c, `${layout}: add \`${line}\` and wrap the children: \`<RefractRegistry>{children}</RefractRegistry>\` (no one \`{children}\` inside <html> was found to wrap)`);
-    return edit(c, layout, out.text, "the style registry around {children}", out.lines);
+      return todo(c, `${layout}: add \`${line}\` and wrap everything in <body>: \`<RefractRegistry>{children}</RefractRegistry>\`, with whatever else <body> holds inside it too; components outside it get no server styles (init found no one <body> holding the children that it could wrap)`);
+    return edit(c, layout, out.text, `the style registry around ${out.lines[1]!.includes("<body>") ? "everything in <body>" : "{children}"}`, out.lines);
   }
   keep(c, registries.includes(own) ? own : registries[0]!, "style registry present");
   if (!global) return;
@@ -441,6 +483,18 @@ function wireAppRouter(c: Ctx, global: boolean): void {
 }
 
 // ---- Next: pages router ----
+/** The body of `getInitialProps`, as styled-components' guide has it. A `.ts` file holds no JSX. */
+const collect = (base: string, jsxFile: boolean, unit: string): string[] => [
+  "const sheet = new ServerStyleSheet();",
+  "const renderPage = ctx.renderPage;",
+  "try {",
+  `${unit}ctx.renderPage = () => renderPage({ enhanceApp: (App) => (props) => sheet.collectStyles(${jsxFile ? "<App {...props} />" : "createElement(App, props)"}) });`,
+  `${unit}const initialProps = await ${base}.getInitialProps(ctx);`,
+  `${unit}return { ...initialProps, styles: [initialProps.styles, sheet.getStyleElement()] };`,
+  "} finally {",
+  `${unit}sheet.seal();`,
+  "}",
+];
 const documentText = (ts: boolean): string =>
   [
     `import Document${ts ? ", { type DocumentContext, type DocumentInitialProps }" : ""} from "next/document";`,
@@ -449,19 +503,65 @@ const documentText = (ts: boolean): string =>
     "// the server's styled-components styles go out with the HTML",
     "export default class RefractDocument extends Document {",
     `  static async getInitialProps(ctx${ts ? ": DocumentContext" : ""})${ts ? ": Promise<DocumentInitialProps>" : ""} {`,
-    "    const sheet = new ServerStyleSheet();",
-    "    const renderPage = ctx.renderPage;",
-    "    try {",
-    "      ctx.renderPage = () => renderPage({ enhanceApp: (App) => (props) => sheet.collectStyles(<App {...props} />) });",
-    "      const initialProps = await Document.getInitialProps(ctx);",
-    "      return { ...initialProps, styles: [initialProps.styles, sheet.getStyleElement()] };",
-    "    } finally {",
-    "      sheet.seal();",
-    "    }",
+    ...collect("Document", true, "  ").map((l) => `    ${l}`),
     "  }",
     "}",
     "",
   ].join("\n");
+
+/** What an existing `_document` needs: the imports and `getInitialProps`, for a function as a property of it, for a class as a static method. `edit`: the shape is one init can put them into. */
+function documentParts(text: string, file: string): { imports: string[]; method: string[]; inClass: boolean; edit?: { open?: number } } {
+  const bare = blank(text);
+  const st = scriptStyle(text);
+  const typed = /\.tsx?$/.test(file);
+  const jsxFile = !file.endsWith(".ts");
+  const fromNext = imports(text).filter((i) => i.spec === "next/document");
+  const imported = fromNext.map((i) => /^\s*import\s+(?!type[\s{])([A-Za-z_$][\w$]*)\s*(?:,|from\b)/.exec(i.statement)?.[1]).find((n) => n !== undefined);
+  const exportsName = (name: string): boolean => new RegExp(`(?:^|\\n)[ \\t]*export\\s+default\\s+${name}[ \\t]*;?[ \\t]*(?=\\r?\\n|$)`).test(bare);
+  const cls = /(?:^|\n)[ \t]*(export\s+default\s+)?class\s+([A-Za-z_$][\w$]*)\s+extends\s+([A-Za-z_$][\w$.]*)\s*/.exec(bare);
+  const inline = /(?:^|\n)[ \t]*export\s+default\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/.exec(bare)?.[1];
+  const named = [...bare.matchAll(/(?:^|\n)(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]!).find(exportsName);
+  const fn = cls === null ? (inline ?? named) : undefined;
+  let base = cls?.[3] ?? imported;
+  const lines: string[] = [];
+  const add = (l: string): void => void lines.push(`${l}${st.semi}`);
+  add(`import { ServerStyleSheet } from ${st.str("styled-components")}`);
+  const context = typed && !/\bDocumentContext\b/.test(mask(text));
+  if (base === undefined) {
+    base = /\bNextDocument\b/.test(bare) ? "RefractBaseDocument" : "NextDocument";
+    add(`import ${base}${context ? ", { type DocumentContext }" : ""} from ${st.str("next/document")}`);
+  } else if (context) add(`import type { DocumentContext } from ${st.str("next/document")}`);
+  if (!jsxFile && !/\bcreateElement\b/.test(mask(text))) add(`import { createElement } from ${st.str("react")}`);
+  const unit = st.unit;
+  const inner = collect(base, jsxFile, unit).map((l) => `${unit}${l}`);
+  const ctx = `ctx${typed ? ": DocumentContext" : ""}`;
+  const inClass = cls !== null;
+  const method = inClass ? [`static async getInitialProps(${ctx}) {`, ...inner, "}"] : [`${fn ?? "Document"}.getInitialProps = async (${ctx}) => {`, ...inner, "};"];
+  // only into a shape init knows: no `getInitialProps` yet, and a class that extends Next's own Document
+  let into: { open?: number } | undefined;
+  if (!/\bgetInitialProps\b/.test(bare)) {
+    const open = cls === null ? -1 : cls.index + cls[0].length;
+    if (cls !== null && cls[3] === imported && bare[open] === "{" && (cls[1] !== undefined || exportsName(cls[2]!))) into = { open };
+    else if (cls === null && fn !== undefined) into = {};
+  }
+  return { imports: lines, method, inClass, ...(into !== undefined && { edit: into }) };
+}
+function wireDocument(c: Ctx, file: string): void {
+  const text = c.cur(file)!;
+  if (/\bServerStyleSheet\b/.test(blank(text))) return keep(c, file, "ServerStyleSheet present");
+  const d = documentParts(text, file);
+  if (d.edit !== undefined) {
+    const eol = eolOf(text);
+    const unit = indentUnit(text);
+    const open = d.edit.open;
+    let next = open === undefined ? `${text.trimEnd()}${eol}${eol}${d.method.join(eol)}${eol}` : `${text.slice(0, open + 1)}${eol}${d.method.map((l) => `${unit}${l}`).join(eol)}${eol}${text.slice(open + 1)}`;
+    for (const line of d.imports) next = addImport(next, line);
+    if (parses(c.ts, file, next)) return edit(c, file, next, "the server's styles in the HTML (ServerStyleSheet)", [...d.imports, ...d.method]);
+  }
+  const where = d.inClass ? "the imports at the top, the method in your class" : "the imports at the top, the rest after your component";
+  const block = [...d.imports, "", ...d.method].map((l) => (l === "" ? "" : `      ${l}`)).join("\n");
+  c.items.push({ kind: "warn", what: `${file}: init did not edit it, and the server HTML has no styles until these lines are in it (${where}; with a getInitialProps of your own, merge the two; ${DOCS}):\n${block}` });
+}
 
 /** The tree `_app` returns: the one outermost element after `return` or `=>` that holds `<Component`. */
 function appTree(text: string): Jsx | string {
@@ -519,19 +619,8 @@ function wirePages(c: Ctx, global: boolean): void {
   if (document === undefined) {
     const body = documentText(typed);
     edit(c, `${dir}/_document.${ext}`, body, "created: the server's styles in the HTML (ServerStyleSheet)", body.trimEnd().split("\n"), true);
-  } else if (/\bServerStyleSheet\b/.test(c.cur(document)!)) keep(c, document, "ServerStyleSheet present");
-  else todo(c, documentLines(c.cur(document)!, document));
+  } else wireDocument(c, document);
 }
-/** The lines to paste into an existing `_document`: for a function (create-next-app's) `getInitialProps` is a property of it, for a class a static method. */
-function documentLines(text: string, file: string): string {
-  const fn = /export\s+default\s+function\s+([A-Za-z_$][\w$]*)/.exec(mask(text))?.[1];
-  const base = fn !== undefined ? "NextDocument" : "Document";
-  const body = `const sheet = new ServerStyleSheet(); const renderPage = ctx.renderPage; try { ctx.renderPage = () => renderPage({ enhanceApp: (App) => (props) => sheet.collectStyles(<App {...props} />) }); const initialProps = await ${base}.getInitialProps(ctx); return { ...initialProps, styles: [initialProps.styles, sheet.getStyleElement()] }; } finally { sheet.seal(); }`;
-  const imports = `\`import { ServerStyleSheet } from "styled-components";\`${fn !== undefined ? ' and `import NextDocument from "next/document";`' : ""}`;
-  const where = fn !== undefined ? `after the component: \`${fn}.getInitialProps = async (ctx) => { ${body} };\`` : `in the class: \`static async getInitialProps(ctx) { ${body} }\``;
-  return `${file}: collect the server's styles, or pages flash unstyled: add ${imports}, and ${where} (${DOCS})`;
-}
-
 // ---- next.config: compiler.styledComponents ----
 /** The object literal that opens at `open`, as `insertMember` reads it, with the text of each member. */
 function objectAt(t: string, open: number): { box: Box; members: string[] } | undefined {
@@ -558,19 +647,43 @@ function objectAt(t: string, open: number): { box: Box; members: string[] } | un
   }
   return { box, members };
 }
+/** Is the object closed at `close` the whole config: followed by closing brackets, `satisfies`, `as` or the end of the statement, and by no `)(` (then it is a plugin's own options)? */
+function endsConfig(bare: string, close: number): boolean {
+  let i = close + 1;
+  let newline = false;
+  for (;;) {
+    const space = /^\s*/.exec(bare.slice(i))![0];
+    newline ||= space.includes("\n");
+    i += space.length;
+    const rest = bare.slice(i);
+    const type = /^(?:satisfies|as)\s+[\w$.]+(?:<[^<>()]*>)?/.exec(rest);
+    if (rest === "" || rest.startsWith(";")) return true;
+    if (rest.startsWith(")") || rest.startsWith("]") || /^,\s*\)/.test(rest)) {
+      i++;
+      newline = false;
+    } else if (type !== null) i += type[0].length;
+    else return newline && /^[A-Za-z_$}]/.test(rest);
+  }
+}
 /** The `{` of the config a next.config exports: written there, or held by the variable that is, through wrappers. */
 function configAt(text: string): number | undefined {
-  const bare = mask(text);
+  const bare = blank(text);
+  const whole = (open: number): number | undefined => {
+    const end = skipBracket(text, open);
+    return end > 0 && endsConfig(bare, end - 1) ? open : undefined;
+  };
   const exported = /(?:export\s+default|module\.exports\s*=)\s*/.exec(bare);
   if (exported === null) return undefined;
   const from = exported.index + exported[0].length;
   const chain = /^(?:[A-Za-z_$][\w$]*\s*\(\s*)*/.exec(bare.slice(from))![0].length;
   const i = from + chain;
-  if (bare[i] === "{") return i;
+  if (bare[i] === "{") return whole(i);
   const name = /^[A-Za-z_$][\w$]*/.exec(bare.slice(i))?.[0];
   if (name === undefined) return undefined;
-  const decl = new RegExp(`\\b(?:const|let|var)\\s+${name}\\s*(?::[^=;]+)?=\\s*(?=\\{)`).exec(bare);
-  return decl === null ? undefined : decl.index + decl[0].length;
+  // the declaration at the top level: one inside a function is another variable
+  const depth = (to: number): number => [...bare.slice(0, to)].reduce((d, ch) => d + ("([{".includes(ch) ? 1 : ")]}".includes(ch) ? -1 : 0), 0);
+  const decl = [...bare.matchAll(new RegExp(`\\b(?:const|let|var)\\s+${name}\\s*(?::[^=;]+)?=\\s*(?=\\{)`, "g"))].find((m) => depth(m.index) === 0);
+  return decl === undefined ? undefined : whole(decl.index + decl[0].length);
 }
 function wireCompiler(c: Ctx): void {
   const file = [...c.files.keys()].find((f) => NEXT_CONFIG_FILES.includes(f)) ?? firstFile(c.i.cwd, NEXT_CONFIG_FILES);
@@ -589,7 +702,8 @@ function wireCompiler(c: Ctx): void {
     const brace = config.box.starts[at]! + /^["']?compiler["']?\s*:\s*/.exec(config.members[at]!)![0].length;
     const inner = text[brace] === "{" ? objectAt(text, brace) : undefined;
     if (inner === undefined) return manual("compiler is not a plain object");
-    if (inner.members.some((m) => /^["']?styledComponents["']?(?![\w$])/.test(m))) return keep(c, file, "compiler.styledComponents present");
+    const set = inner.members.find((m) => /^["']?styledComponents["']?(?![\w$])/.test(m));
+    if (set !== undefined) return keep(c, file, /:\s*false$/.test(set) ? "compiler.styledComponents is false: switched off, so `next dev` can log a hydration mismatch after an edit" : "compiler.styledComponents present");
     target = inner;
     member = () => "styledComponents: true";
   } else if (config.members.some((m) => /^compiler\s*(?:$|\()/.test(m))) return manual("compiler is not a plain property");
@@ -654,7 +768,7 @@ export async function planStyled(i: WireInput, base: WirePlan, d: StyledDecision
   if (d.loadedBy !== undefined) {
     const from = d.loadedBy === "css" ? "theme.css" : "the Sass theme";
     part("styled-components", manual, (c) => {
-      keep(c, from, `the theme's global styles load once, from ${from}, which is listed too: <GlobalStyle /> is not rendered`);
+      keep(c, from, `the theme's global styles load once, from ${from}, as the ${d.loadedBy === "css" ? "css" : "scss"} adapter is listed too: <GlobalStyle /> is not rendered`);
       const twice = renderedIn(c);
       if (twice !== undefined) c.items.push({ kind: "warn", what: `the theme's global styles load twice, from ${from} and from <GlobalStyle /> in ${twice}: remove one` });
     });

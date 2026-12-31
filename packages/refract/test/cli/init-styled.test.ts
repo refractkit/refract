@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
 import { main } from "../../src/cli/index";
 
@@ -335,17 +336,11 @@ describe("init --adapter styled-components: Next pages router", () => {
     await init(dir);
     expect(rd(dir, "pages/_app.tsx")).toContain("=> (\n  <>\n    <GlobalStyle />\n    <Provider>\n      <Component {...pageProps} />\n    </Provider>\n  </>\n);");
   });
-  it("an existing _document is left, with the lines to add; a class _app is left, with the lines to add", async () => {
-    const doc = 'import { Html, Head, Main, NextScript } from "next/document";\nexport default function Document() {\n  return <Html><Head /><body><Main /><NextScript /></body></Html>;\n}\n';
+  it("a class _app is left, with the lines to add", async () => {
     const app = 'import App from "next/app";\nexport default class MyApp extends App {\n  render() {\n    const { Component, pageProps } = this.props;\n    return <Component {...pageProps} />;\n  }\n}\n';
-    const dir = pages({ "pages/_document.tsx": doc, "pages/_app.tsx": app });
+    const dir = pages({ "pages/_app.tsx": app });
     const r = await init(dir);
-    expect(rd(dir, "pages/_document.tsx")).toBe(doc);
     expect(rd(dir, "pages/_app.tsx")).toBe(app);
-    expect(r.out).toContain("ServerStyleSheet");
-    // a function `_document` takes `getInitialProps` as a property
-    expect(r.out).toContain("`Document.getInitialProps = async (ctx) => {");
-    expect(r.out).toContain('`import NextDocument from "next/document";`');
     expect(r.out).toContain("<GlobalStyle />");
   });
   it("no _app: one is written", async () => {
@@ -395,5 +390,227 @@ describe("init --adapter styled-components: a theme that wraps a library", () =>
     const theme = 'export default { colors: { ink: "#111111" }, components: { sheet: { parts: { root: { element: { import: "@radix-ui/react-dialog", export: "Content", component: "Dialog" }, css: { color: "#111111" } } } } } };\n';
     const r = await init(vite(STRICT, "tsx", { "theme.ts": theme }));
     expect(r.out).toContain("your theme's parts wrap @radix-ui/react-dialog");
+  });
+});
+
+// ---- step 205b: the fixes of the blind review ----
+
+/** A strict type check of `files`, with the real types of next, react and styled-components (borrowed from the packages of this repository that have them). */
+const typeErrors = (dir: string, files: string[]): string[] => {
+  const from: Record<string, string> = { next: "next", react: "next", "@types/react": "next", "styled-components": "next", "@types/node": "refract" };
+  for (const [name, pkg] of Object.entries(from)) {
+    const to = join(dir, "node_modules", name);
+    mkdirSync(dirname(to), { recursive: true });
+    if (!existsSync(to)) symlinkSync(join(PKG, "..", pkg, "node_modules", name), to, "dir");
+  }
+  const program = ts.createProgram(
+    files.map((f) => join(dir, f)),
+    { strict: true, noEmit: true, skipLibCheck: true, esModuleInterop: true, jsx: ts.JsxEmit.Preserve, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022, types: [] },
+  );
+  return ts.getPreEmitDiagnostics(program).map((d) => `${d.file?.fileName.split("/").pop() ?? ""}: ${ts.flattenDiagnosticMessageText(d.messageText, " ")}`);
+};
+const HTML = "    <Html>\n      <Head />\n      <body>\n        <Main />\n        <NextScript />\n      </body>\n    </Html>\n";
+const DOC_IMPORT = 'import { Html, Head, Main, NextScript } from "next/document";\n';
+const FN_DOC = `${DOC_IMPORT}\nexport default function Document() {\n  return (\n${HTML}  );\n}\n`;
+const CLASS_DOC = `import Document, { Html, Head, Main, NextScript } from "next/document";\n\nexport default class MyDocument extends Document {\n  render() {\n    return (\n${HTML}    );\n  }\n}\n`;
+
+describe("205b: an existing _document with no getInitialProps is edited", () => {
+  it("a function: the imports and `getInitialProps` after it, typed; it type-checks and a second run is nothing to do", async () => {
+    const dir = pages({ "pages/_document.tsx": FN_DOC });
+    await init(dir);
+    const doc = rd(dir, "pages/_document.tsx");
+    expect(doc).toContain('import { ServerStyleSheet } from "styled-components";');
+    expect(doc).toContain('import NextDocument, { type DocumentContext } from "next/document";');
+    expect(doc.indexOf("Document.getInitialProps = async (ctx: DocumentContext) => {")).toBeGreaterThan(doc.indexOf("<NextScript />"));
+    expect(doc).toContain("await NextDocument.getInitialProps(ctx)");
+    expect(typeErrors(dir, ["pages/_document.tsx"])).toEqual([]);
+    await rerun(dir);
+  });
+  it("a class: the static method is its first member, typed", async () => {
+    const dir = pages({ "pages/_document.tsx": CLASS_DOC });
+    await init(dir);
+    const doc = rd(dir, "pages/_document.tsx");
+    expect(doc).toContain("extends Document {\n  static async getInitialProps(ctx: DocumentContext) {");
+    expect(doc).toContain('import type { DocumentContext } from "next/document";');
+    expect(typeErrors(dir, ["pages/_document.tsx"])).toEqual([]);
+    await rerun(dir);
+  });
+  it("JavaScript, a named function exported below: no types; a .ts document holds no JSX", async () => {
+    const js = pages({ "pages/_document.js": `${DOC_IMPORT}\nfunction Doc() {\n  return (\n${HTML}  );\n}\n\nexport default Doc;\n` });
+    rmSync(join(js, "tsconfig.json"));
+    await init(js);
+    expect(rd(js, "pages/_document.js")).toContain("Doc.getInitialProps = async (ctx) => {");
+    expect(rd(js, "pages/_document.js")).not.toContain("DocumentContext");
+    const plain = 'import { createElement } from "react";\nimport { Html, Head, Main, NextScript } from "next/document";\n\nexport default function Document() {\n  return createElement(Html, null, createElement(Head), createElement("body", null, createElement(Main), createElement(NextScript)));\n}\n';
+    const dir = pages({ "pages/_document.ts": plain });
+    await init(dir);
+    expect(rd(dir, "pages/_document.ts")).toContain("sheet.collectStyles(createElement(App, props))");
+    expect(typeErrors(dir, ["pages/_document.ts"])).toEqual([]);
+  });
+  it("another shape is left, the lines are a warning that --json counts, and pasted they type-check: both forms", async () => {
+    const fnDoc = `${DOC_IMPORT}\nfunction Document() {\n  return (\n${HTML}  );\n}\n\nconst wrap = <T,>(x: T): T => x;\nexport default wrap(Document);\n`;
+    const classDoc = `import Base, { Html, Head, Main, NextScript } from "next/document";\n\nclass Mine extends Base {\n  render() {\n    return (\n${HTML}    );\n  }\n}\n\nexport default Object.assign(Mine, {});\n`;
+    for (const [before, form] of [[fnDoc, "fn"], [classDoc, "class"]] as const) {
+      const dir = pages({ "pages/_document.tsx": before });
+      const r = await run(dir, ["init", "--adapter", "styled-components", "--json"]);
+      expect(rd(dir, "pages/_document.tsx"), form).toBe(before);
+      const json = (JSON.parse(r.out) as R)["result"] as R;
+      expect(json["warnings"], form).toBe(1);
+      const what = (json["changes"] as R[]).find((c) => c["kind"] === "warn" && String(c["what"]).includes("_document"))!["what"] as string;
+      expect(what, form).toContain("no styles until");
+      const block = what.split("\n").slice(1).map((l) => l.slice(6));
+      const gap = block.indexOf("");
+      const [head, method] = [block.slice(0, gap).join("\n"), block.slice(gap + 1).join("\n")];
+      const pasted = `${head}\n${form === "fn" ? `${before}\n${method}\n` : before.replace("extends Base {\n", `extends Base {\n${method}\n`)}`;
+      writeFileSync(join(dir, "pages", "_document.tsx"), pasted);
+      expect(typeErrors(dir, ["pages/_document.tsx"]), `${form}\n${pasted}`).toEqual([]);
+    }
+  });
+  it("a _document with a getInitialProps of its own is left and warned about; one with ServerStyleSheet is kept, not told to add it again", async () => {
+    const own = CLASS_DOC.replace("  render() {", "  static async getInitialProps(ctx: any) {\n    return Document.getInitialProps(ctx);\n  }\n  render() {");
+    const dir = pages({ "pages/_document.tsx": own });
+    const r = await init(dir);
+    expect(rd(dir, "pages/_document.tsx")).toBe(own);
+    expect(r.out).toContain("warning   pages/_document.tsx");
+    const has = `import { ServerStyleSheet } from "styled-components";\n${FN_DOC}`;
+    const kept = pages({ "pages/_document.tsx": has });
+    const k = await init(kept);
+    expect(rd(kept, "pages/_document.tsx")).toBe(has);
+    expect(k.out).toMatch(/keep +pages\/_document\.tsx +\(ServerStyleSheet present\)/);
+    expect(k.out).not.toContain("warning   ");
+  });
+});
+
+const body = (inner: string, top = ""): string => LAYOUT.replace("export default function", `${top}export default function`).replace("<body>{children}</body>", `<body>${inner}</body>`);
+
+describe("205b: the registry goes around everything in <body>", () => {
+  it("a header beside <main>{children}</main>", async () => {
+    const dir = appRouter({ "app/layout.tsx": body("\n        {/* top */}\n        <Header />\n\n        <main>{children}</main>\n      ") });
+    const r = await init(dir);
+    expect(rd(dir, "app/layout.tsx")).toContain("<body>\n        <RefractRegistry>\n          {/* top */}\n          <Header />\n\n          <main>{children}</main>\n        </RefractRegistry>\n      </body>");
+    expect(r.out).toContain("around everything in <body>");
+    await rerun(dir);
+  });
+  it("providers around both; one line; two {children} in one body; a template literal is not indented", async () => {
+    const providers = appRouter({ "app/layout.tsx": body("\n        <Providers>\n          <Header />\n          <main>{children}</main>\n        </Providers>\n      ") });
+    await init(providers);
+    expect(rd(providers, "app/layout.tsx")).toContain("<body>\n        <RefractRegistry>\n          <Providers>\n            <Header />");
+    const line = appRouter({ "app/layout.tsx": body("<Header /> <main>{children}</main>") });
+    await init(line);
+    expect(rd(line, "app/layout.tsx")).toContain("<body><RefractRegistry><Header /> <main>{children}</main></RefractRegistry></body>");
+    const two = appRouter({ "app/layout.tsx": body("{children}<footer>{children}</footer>") });
+    await init(two);
+    expect(rd(two, "app/layout.tsx")).toContain("<body><RefractRegistry>{children}<footer>{children}</footer></RefractRegistry></body>");
+    const literal = appRouter({ "app/layout.tsx": body("\n        <pre>{`a\nb`}</pre>\n        <main>{children}</main>\n      ") });
+    await init(literal);
+    expect(rd(literal, "app/layout.tsx")).toContain("{`a\nb`}");
+  });
+  it("comments beside {children} alone: the result stays as small as before", async () => {
+    const dir = appRouter({ "app/layout.tsx": body("\n        {/* app */}\n        {children}\n      ") });
+    await init(dir);
+    expect(rd(dir, "app/layout.tsx")).toContain("<body>\n        {/* app */}\n        <RefractRegistry>{children}</RefractRegistry>\n      </body>");
+  });
+  it("two returns with their own <body>, or none: the line is printed and says what goes unstyled", async () => {
+    for (const layout of [
+      "export default function RootLayout({ children, x }) {\n  if (x) return (\n    <html><body>{children}</body></html>\n  );\n  return (\n    <html><body><b />{children}</body></html>\n  );\n}\n",
+      "export default function RootLayout({ children }) {\n  return (\n    <html><Body>{children}</Body></html>\n  );\n}\n",
+    ]) {
+      const dir = appRouter({ "app/layout.tsx": layout });
+      const r = await init(dir);
+      expect(rd(dir, "app/layout.tsx")).toBe(layout);
+      expect(r.out).toContain("components outside it get no server styles");
+    }
+  });
+  it("a tag written in a string is not the layout's", async () => {
+    const note = 'const note = "<html><body>{children}</body></html> <RefractRegistry>";\n\n';
+    const dir = appRouter({ "app/layout.tsx": body("{children}", note) });
+    await init(dir);
+    const layout = rd(dir, "app/layout.tsx");
+    expect(layout).toContain(note);
+    expect(layout).toContain('<html lang="en">\n      <body><RefractRegistry>{children}</RefractRegistry></body>');
+    const vit = vite(`${STRICT}console.log("calling .render( now <GlobalStyle />")\n`);
+    await init(vit);
+    expect(rd(vit, "src/main.tsx")).toContain("<GlobalStyle />\n    <App />");
+  });
+});
+
+describe("205b: compiler.styledComponents goes into the config itself", () => {
+  const config = async (text: string): Promise<{ text: string; out: string }> => {
+    const dir = appRouter({ "next.config.ts": text });
+    const r = await init(dir);
+    return { text: rd(dir, "next.config.ts"), out: r.out };
+  };
+  it("never into a plugin's own options, never into an object inside a function", async () => {
+    const inline = await config("const config = {};\nexport default a(b({ x: 1 })(config));\n");
+    expect(inline.text).not.toContain("styledComponents");
+    expect(inline.out).toContain("compiler: { styledComponents: true }");
+    const inner = await config("function f() {\n  const nextConfig = { a: 1 };\n  return nextConfig;\n}\nconst nextConfig = { b: 2 };\nexport default nextConfig;\n");
+    expect(inner.text).toContain("const nextConfig = { a: 1 };");
+    expect(inner.text).toContain("const nextConfig = { b: 2, compiler: { styledComponents: true } };");
+  });
+  it("wrapped inline, `satisfies`, no semicolon: still edited", async () => {
+    for (const t of ["export default withA(withB({ a: 1 }));\n", "export default { a: 1 } satisfies Record<string, unknown>;\n", "const nextConfig = { a: 1 }\n\nexport default nextConfig\n", "export default withA(\n  { a: 1 },\n);\n"]) expect((await config(t)).text, t).toContain("styledComponents: true");
+  });
+  it("styledComponents: false is reported as switched off", async () => {
+    const r = await config("export default { compiler: { styledComponents: false } };\n");
+    expect(r.out).toContain("switched off");
+    expect(r.out).not.toContain("compiler.styledComponents present");
+  });
+});
+
+describe("205b: the low findings and the mutations that passed", () => {
+  it("a comment holding .render( is not a second call", async () => {
+    const dir = vite(`${HEAD}// was: ReactDOM.render(<App />)\n/* root.render(x) */\ncreateRoot(document.body).render(<App />)\n`);
+    await init(dir);
+    expect(rd(dir, "src/main.tsx")).toContain("render(<><GlobalStyle /><App /></>)");
+  });
+  it("an edit that would not parse is not written (JSX in a .ts entry)", async () => {
+    const dir = vite(STRICT, "ts");
+    const r = await init(dir);
+    expect(rd(dir, "src/main.ts")).toBe(STRICT);
+    expect(r.out).toContain("would not parse");
+  });
+  it("CRLF with semicolons: the added import ends with both", async () => {
+    const dir = vite("import { createRoot } from 'react-dom/client';\r\nimport App from './App';\r\n\r\ncreateRoot(document.body).render(<App />);\r\n");
+    await init(dir);
+    const main = rd(dir, "src/main.tsx");
+    expect(main).toContain("import { GlobalStyle } from '@refract-theme/styled';\r\n");
+    expect(main.replace(/\r\n/g, "")).not.toContain("\n");
+  });
+  it("the printed line of a file with its own GlobalStyle imports the theme's under another name", async () => {
+    const dir = vite("import { createRoot } from 'react-dom/client'\nimport { GlobalStyle } from './global'\ncreateRoot(a).render(<A />)\ncreateRoot(b).render(<B />)\n");
+    const r = await init(dir);
+    expect(r.out).toContain(`import { GlobalStyle as ThemeGlobalStyle } from "${STYLED}";`);
+    expect(r.out).toContain("<ThemeGlobalStyle />");
+  });
+  it("a kept config that lists only css: css is wired, no styled-components install, no wrong sentence", async () => {
+    const dir = vite(STRICT, "tsx", { "refract.config.ts": 'export default { adapters: ["css"] };\n' });
+    const r = await init(dir);
+    expect(r.out).not.toContain("no css adapter");
+    expect(r.out).not.toContain("refract/styled-components/");
+    expect(rd(dir, "src/main.tsx")).toContain("theme.css");
+    expect(r.calls.flat().filter((a) => a.startsWith("styled-components"))).toEqual([]);
+    const json = vite(STRICT, "tsx", { "refract.config.ts": 'export default { adapters: ["json"] };\n' });
+    expect((await run(json, ["init", "--adapter", "styled-components", "--dry-run"])).out).toContain("the build writes refract/theme.json");
+  });
+  it("no React, or React 17: no styled-components install either", async () => {
+    const none = project(undefined, { "package.json": '{"name":"acme-web","devDependencies":{"vite":"^8.0.0"}}', "vite.config.ts": VITE_CONFIG, "index.html": "<html></html>", "src/main.ts": "console.log(1)\n" });
+    const old = vite(STRICT, "tsx", { "node_modules/react/package.json": '{"name":"react","version":"17.0.2"}' });
+    for (const dir of [none, old]) expect((await init(dir)).calls.flat().filter((a) => a.startsWith("styled-components"))).toEqual([]);
+  });
+  it("the messages: the entry files that were looked for, the css adapter listed too", async () => {
+    const dir = vite(STRICT);
+    rmSync(join(dir, "src", "main.tsx"));
+    expect((await init(dir)).out).toContain("src/main.tsx, .ts, .jsx or .js");
+    expect((await init(vite(STRICT), "css,styled-components")).out).toContain("the css adapter is listed too");
+  });
+  it("the plugin's import stays above the config's JSDoc type", async () => {
+    const config = "// @ts-check\n/** @type {import('next').NextConfig} */\nconst nextConfig = {};\n\nexport default nextConfig;\n";
+    const dir = appRouter({ "next.config.ts": NEXT_TS });
+    rmSync(join(dir, "next.config.ts"));
+    writeFileSync(join(dir, "next.config.mjs"), config);
+    await init(dir);
+    expect(rd(dir, "next.config.mjs")).toContain("/** @type {import('next').NextConfig} */\nconst nextConfig");
+    expect(rd(dir, "next.config.mjs")).toContain('import { withRefract } from "@refractkit/next";\n\n/** @type');
   });
 });

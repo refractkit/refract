@@ -2126,7 +2126,7 @@ describe("13. the bundler plugin for Next (M2.8.T1.S3; ADR 0006 decision 1): @re
     withDeps(dir);
     const r = await run(dir, ["init"], { noTypescript: false });
     expect(r.code, r.out + r.err).toBe(0);
-    expect(rd(dir, "next.config.mjs")).toBe(`/** @type {import('next').NextConfig} */\nimport { withRefract } from "${PLUGIN}";\n\nconst nextConfig = {\n  /* config options here */\n};\n\nexport default withRefract(nextConfig);\n`);
+    expect(rd(dir, "next.config.mjs")).toBe(`import { withRefract } from "${PLUGIN}";\n\n/** @type {import('next').NextConfig} */\nconst nextConfig = {\n  /* config options here */\n};\n\nexport default withRefract(nextConfig);\n`);
     const snap = snapshot(dir);
     const again = await run(dir, ["init"]);
     expect(again.out).toMatch(/nothing to (do|change)/);

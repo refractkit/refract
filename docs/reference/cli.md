@@ -508,13 +508,13 @@ same list: each entry has a `kind` (`install`, `write`, `edit`, `keep`, `build`,
 - with `--adapter styled-components`, wires a Vite or Next.js app for the styled modules ([below](#rule-init-styled)).
 
 <a id="rule-init-styled"></a>
-`--adapter styled-components` (alone, beside `css` or others, or listed in a config you keep) installs `@refractkit/styled-components`, and `styled-components` as a dependency of the app when it has none. It needs React 18 or later and styled-components 6.4.0 or later: without them `init` edits no file of yours for it and prints why.
+`--adapter styled-components` (alone, beside `css` or others, or listed in a config you keep) installs `@refractkit/styled-components`, and `styled-components` as a dependency of the app when it has none. It needs React 18 or later and styled-components 6.4.0 or later: without them `init` edits no file of yours for it, installs no `styled-components` and prints why.
 
 | App | What `init` does |
 | --- | --- |
 | Vite | renders `<GlobalStyle />` from `@refract-theme/styled` in the file that calls `createRoot(…).render(…)` or `hydrateRoot(…)`, before your app: inside `StrictMode`, else with your tree in a fragment |
-| Next.js, app router | writes `app/refract-registry` (styled-components' style registry, with `<GlobalStyle />`), wraps `{children}` with it in the root layout, and sets `compiler: { styledComponents: true }` in `next.config`. An app with a registry keeps it: `<GlobalStyle />` goes into `app/refract-global-style`, rendered inside it |
-| Next.js, pages router | renders `<GlobalStyle />` in `_app`, writes `_document` with `ServerStyleSheet` when there is none, and sets the same compiler option. An existing `_document` is left, and the lines to add are printed (`create-next-app` writes one) |
+| Next.js, app router | writes `app/refract-registry` (styled-components' style registry, with `<GlobalStyle />`), wraps everything in the root layout's `<body>` with it, so that a header beside `{children}` has its styles in the server HTML too, and sets `compiler: { styledComponents: true }` in `next.config`. An app with a registry keeps it: `<GlobalStyle />` goes into `app/refract-global-style`, rendered inside it |
+| Next.js, pages router | renders `<GlobalStyle />` in `_app`, writes `_document` with `ServerStyleSheet` when there is none, and sets the same compiler option. An existing `_document` with no `getInitialProps` gets one added (`create-next-app` writes such a file). Any other shape is left, and the lines to add are printed as a warning: until they are in, the server HTML has no styles |
 
 When `css` is listed too, or your root Sass file loads the theme, the theme's global styles come from the stylesheet: `<GlobalStyle />` is not rendered, and one line says so (Next.js still gets the style registry, for the components' styles). A file of a shape `init` can't edit safely is left as it is and the lines to paste are printed; other frameworks get the lines too.
 

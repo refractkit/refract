@@ -482,7 +482,7 @@ function notYet(framework: Framework, router: "app" | "pages" | undefined, cwd: 
       if (framework === "library") out.push({ kind: "not-yet", what: `add \`${outFolder}/\` to .gitignore${hasBuild ? " and `refract build` before your build script" : ""}`, step: STEP });
       return out;
     }
-    const files = adapters.map((a) => (a === "json" ? `${outFolder}/theme.json` : `${outFolder}/${a}/`)).join(", ");
+    const files = adapters.map((a) => (a === "json" ? `${outFolder}/theme.json` : `${outFolder}/${a === "styled-components" ? "styled" : a}/`)).join(", ");
     return [{ kind: "not-yet", what: `no css adapter, so no stylesheet is built or linked: the build writes ${files}: read it from your code${framework === "library" ? `, and add \`${outFolder}/\` to .gitignore${hasBuild ? " and `refract build` before your build script" : ""}` : ""}`, step: STEP }];
   }
   const entry = (names: string[]): string | undefined => firstExisting(cwd, names);
@@ -904,7 +904,7 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
       const styled = listed?.includes("styled-components") === true;
       const install = needs(a.dir, a.pkg, m, changes, true, styled ? [ADAPTERS["styled-components"]!] : []);
       let runtime: InstallPlan | undefined;
-      if (styled) {
+      if (styled && styledBlocked(a.dir, a.pkg) === undefined) {
         if ({ ...deps(a.pkg), ...(a.pkg["peerDependencies"] as Record<string, string> | undefined) }["styled-components"] !== undefined) changes.push({ kind: "keep", package: "styled-components", reason: "present" });
         else {
           const name = typeof a.pkg["name"] === "string" ? a.pkg["name"] : undefined;
@@ -1089,7 +1089,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   if (!flags.adapterGiven && kept?.some((a) => a === "scss" || a === "styled-components") === true) flags.adapters = kept.filter((a) => ADAPTERS[a] !== undefined);
   const withScss = kept !== undefined ? kept.includes("scss") : flags.adapters.includes("scss");
   const withStyled = kept !== undefined ? kept.includes("styled-components") : flags.adapters.includes("styled-components");
-  const withCss = (withScss || withStyled) && kept !== undefined ? kept.includes("css") : flags.adapters.includes("css");
+  const withCss = (withScss || withStyled || flags.adapters.includes("styled-components")) && kept !== undefined ? kept.includes("css") : flags.adapters.includes("css");
   const adapterPkgs = flags.adapters.map((a) => ADAPTERS[a]!);
   if (flags.force && themes.includes(themeFile) && others.length > 0) return ctx.finish(2, [msg("cli.init-exists", `${others.join(" and ")} exists next to the ${themeFile} init would replace: two theme files fail the build`, `remove ${others.join(" and ")}, or run refract init without --force`)]);
   const replace = flags.force && themes.includes(themeFile);
@@ -1127,7 +1127,8 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   }
   // styled-components is what the app's own code runs on: a dependency, never a dev one. One that is declared is kept (too old a one is the wiring's to say)
   let runtime: string | undefined;
-  if (flags.adapters.includes("styled-components") || withStyled) {
+  // a kept config that does not list it gets no library (the warning says to list it), and an app init can't wire gets none either
+  if (withStyled && styledBlocked(cwd, pkg) === undefined) {
     const all = { ...have, ...(pkg["peerDependencies"] as Record<string, string> | undefined) };
     if (all["styled-components"] !== undefined) changes.push({ kind: "keep", package: "styled-components", reason: "present" });
     else runtime = "styled-components";
@@ -1181,8 +1182,8 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
       else if (it.kind === "warn") todo.push(it);
       else changes.push(it);
     }
-    if (!withCss && !withScss && !withStyled) todo.push(...notYet(framework, router, cwd, flags.adapters, ((await readFoundConfig(cwd))?.out ?? "refract").replace(/^\.\//, ""), hasScript(pkg, "build")));
-  } else todo.push(...notYet(framework, router, cwd, flags.adapters, ((await readFoundConfig(cwd))?.out ?? "refract").replace(/^\.\//, ""), hasScript(pkg, "build")));
+    if (!withCss && !withScss && !withStyled) todo.push(...notYet(framework, router, cwd, kept ?? flags.adapters, ((await readFoundConfig(cwd))?.out ?? "refract").replace(/^\.\//, ""), hasScript(pkg, "build")));
+  } else todo.push(...notYet(framework, router, cwd, kept ?? flags.adapters, ((await readFoundConfig(cwd))?.out ?? "refract").replace(/^\.\//, ""), hasScript(pkg, "build")));
   // a re-run with a flag that differs from what exists: the file is kept, so each flag not applied is a line saying the edit to make
   if (themeKept && flags.themeFormatGiven && themes[0] !== themeFile) todo.push({ kind: "warn", what: `--theme-format ${flags.themeFormat} not applied: ${themes[0]} exists and is kept; to change the format, move it to ${themeFile} and point \`themes\` in ${configs[0] ?? configFile} at it` });
   if (themeKept && flags.starter) todo.push({ kind: "warn", what: `--starter not applied: ${themes[0]} exists and is kept; to start from the starter add \`extends\` (the starter's package ${STARTER}) to it, or run refract init --starter --force` });
@@ -1202,7 +1203,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   changes.push({ kind: "build", command: "refract build" });
   changes.push(...todo);
 
-  const result: Record<string, unknown> = { ...base, changes, dryRun: flags.dryRun };
+  const result: Record<string, unknown> = { ...base, changes, dryRun: flags.dryRun, ...(warnings > 0 && { warnings }) };
   if (!ctx.json) {
     io.stdout.write(`refract init: ${place}\n${prefixLine}\nchanges:\n${changes.filter((c) => c.kind !== "not-yet").map((c) => `  ${describe(c)}`).join("\n")}\n`);
     if (flags.dryRun) io.stdout.write(`${changes.filter((c) => c.kind === "not-yet").map((c) => `${describe(c)}\n`).join("")}dry run: nothing installed or written\n`);

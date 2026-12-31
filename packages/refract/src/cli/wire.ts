@@ -144,7 +144,7 @@ export function render(v: unknown, indent: string | null, s: Style): string {
 }
 /** The quote and the semicolon a script file uses, read from its first import line (double quotes and semicolons when it has none). */
 export function scriptStyle(text: string): Style & { semi: string } {
-  const line = /^[ \t]*import\b[^\n]*$/m.exec(text)?.[0] ?? "";
+  const line = (/^[ \t]*import\b[^\n]*$/m.exec(text)?.[0] ?? "").replace(/\r$/, "");
   const q = /(["'])[^"']*\1[ \t]*;?[ \t]*(?:\/\/.*)?$/.exec(line)?.[1] ?? '"';
   const semi = line === "" || /;[ \t]*(?:\/\/.*)?$/.test(line) ? ";" : "";
   return { key: (k) => (/^[A-Za-z_$][\w$]*$/.test(k) ? k : `${q}${k}${q}`), str: (s) => `${q}${s}${q}`, trailing: /,\s*\n\s*[}\]]/.test(text), unit: indentUnit(text), semi };
@@ -658,11 +658,15 @@ export function insertFirstImport(text: string, line: string): string {
   let inBlock = false;
   let after = 0;
   let sawDirective = false;
+  // where the JSDoc type of the first statement starts: it stays on that statement, so the import goes above it
+  let typed: number | undefined;
   while (pos <= text.length) {
     const nl = text.indexOf("\n", pos);
     const end = nl === -1 ? text.length : nl;
     const t = text.slice(pos, end).replace(/\r$/, "").trim();
     const next = nl === -1 ? text.length + 1 : nl + 1;
+    if (t === "" && !inBlock) typed = undefined;
+    if (!inBlock && t.startsWith("/**") && /@(?:type|satisfies)\b/.test(text.slice(pos, text.indexOf("*/", pos)))) typed = pos;
     if (inBlock) {
       if (t.includes("*/")) inBlock = false;
     } else if (t === "" || t.startsWith("//") || t.startsWith("#!")) {
@@ -676,7 +680,8 @@ export function insertFirstImport(text: string, line: string): string {
       return `${text.slice(0, pos)}${line}${eol}${text.slice(pos)}`;
     } else {
       // code with no import before it
-      return sawDirective ? `${text.slice(0, after)}${eol}${line}${text.slice(after)}` : `${text.slice(0, pos)}${line}${eol}${eol}${text.slice(pos)}`;
+      if (sawDirective) return `${text.slice(0, after)}${eol}${line}${text.slice(after)}`;
+      return `${text.slice(0, typed ?? pos)}${line}${eol}${eol}${text.slice(typed ?? pos)}`;
     }
     pos = next;
   }
