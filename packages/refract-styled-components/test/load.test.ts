@@ -24,11 +24,11 @@ afterAll(() => app.remove());
 describe("the printed module", () => {
   it("loads in plain Node ESM, by the package's exports", () => {
     const r = app.node("esm.mjs", `import * as m from "${PACKAGE}/styled";\nimport { LAYERS } from "${PACKAGE}/styled/_layers";\nawait import("${PACKAGE}/styled/components");\nif (m.LAYERS !== LAYERS) throw new Error("two constants");\nprocess.stdout.write(Object.keys(m).join());\n`);
-    expect([r.status, r.stderr, r.stdout]).toEqual([0, "", "Button,ButtonIcon,LAYERS"]);
+    expect([r.status, r.stderr, r.stdout]).toEqual([0, "", "Button,ButtonIcon,GlobalStyle,LAYERS"]);
   });
   it("loads with `require` too: it is ESM, which this Node requires", () => {
     const r = app.node("cjs.cjs", `process.stdout.write(Object.keys(require("${PACKAGE}/styled")).join());\n`);
-    expect([r.status, r.stderr, r.stdout]).toEqual([0, "", "Button,ButtonIcon,LAYERS"]);
+    expect([r.status, r.stderr, r.stdout]).toEqual([0, "", "Button,ButtonIcon,GlobalStyle,LAYERS"]);
   });
   it("loads in Vitest", async () => {
     const m = (await import(pathToFileURL(join(app.folder, "styled", "index.js")).href)) as { LAYERS: string };
@@ -61,7 +61,7 @@ describe("types", () => {
 describe("another styled-components", () => {
   const stub = (version: string): Record<string, string> => ({
     "package.json": JSON.stringify({ name: "styled-components", version, main: "index.js" }),
-    "index.js": `"use strict";\nObject.defineProperty(exports, "__esModule", { value: true });\nexports.default = () => ({ withConfig: () => ({ attrs: () => () => ({}) }) });\nexports.version = "${version}";\n`,
+    "index.js": `"use strict";\nObject.defineProperty(exports, "__esModule", { value: true });\nexports.default = () => ({ withConfig: () => ({ attrs: () => () => ({}) }) });\nexports.createGlobalStyle = () => () => null;\nexports.version = "${version}";\n`,
   });
   for (const version of ["5.0.0", "5.3.11", "6.0.9", "6.1.4"])
     it(`is an error naming it, for ${version}`, () => {

@@ -1,18 +1,16 @@
 // The components as an app gets them, rendered by the real styled-components: on every conformance fixture the CSS stylis injects is theme.css's part rules, rule by rule; the markup is the class helper's; the types.
-import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fixtures } from "@refractkit/conformance";
 import { css } from "@refractkit/css";
 import { build as esbuild } from "esbuild";
 import { rollup } from "rollup";
-import { RICH } from "@theme-registry/theme-fixtures/rich-components";
 import { sheetOf } from "@theme-registry/theme-fixtures/rules-of";
-import type { Sheet } from "@theme-registry/theme-fixtures/rules-of";
 import { errors, run } from "./built.js";
 import type { R } from "./built.js";
+import { linesOf, MORE, onPart } from "./sheets.js";
+import { typecheck } from "./tsc.js";
 import { appOf, PACKAGE, render } from "./render.js";
 
 const ALL = await fixtures();
@@ -20,47 +18,6 @@ const worked = ALL.find((f) => f.name === "worked-example")!.theme as R;
 const CSS_AND_STYLED = [{ use: css }, { use: "styled-components" }];
 const appFor = (r: R, list: readonly R[] = [{ use: "css" }, { use: "styled-components" }], sc?: Record<string, string>): ReturnType<typeof appOf> => appOf(r, list, sc);
 
-/** The items of a selector list. */
-function items(selector: string): string[] {
-  const out = [""];
-  let depth = 0;
-  for (const c of selector) {
-    if (c === "(" || c === "[") depth++;
-    if (c === ")" || c === "]") depth--;
-    if (c === "," && depth === 0) out.push("");
-    else out[out.length - 1] += c;
-  }
-  return out.map((s) => s.trim());
-}
-/** Without the white space and quotes each writer chooses for itself. A space before `:` stays: `& :where(…)` is another selector than `&:where(…)`. */
-const plain = (s: string): string => s.replace(/"([\w-]+)"/g, "$1").replace(/\s*([,>+~])\s*/g, "$1").replace(/([:(])\s+/g, "$1").replace(/\s+\)/g, ")").replace(/\s+/g, " ").trim();
-/** One line per selector item, in order: the layer, the at-rules, the selector, the declarations. */
-const linesOf = (sheet: Sheet): { item: string; line: (selector: string) => string }[] =>
-  sheet.rules.flatMap((r) => items(r.selector).map((item) => ({ item, line: (s: string) => plain(`${r.layer} | ${r.wrappers.join(" ")} | ${s} | ${r.declarations.map((d) => d.join(":")).join(";")}`) })));
-
-/** A theme.css part selector as the component writes it on `&`: the relation to another element goes behind the part. */
-function onPart(item: string, anchor: string): string | undefined {
-  const own = new RegExp(`\\.${anchor}(?![\\w-])`, "g");
-  if (item.startsWith(`.${anchor}`) && !/^[\w-]/.test(item.slice(anchor.length + 1))) return `&${item.slice(anchor.length + 1)}`;
-  for (const m of item.matchAll(own)) {
-    const before = item.slice(0, m.index);
-    const depth = [...before].reduce((d, c) => d + (c === "(" ? 1 : c === ")" ? -1 : 0), 0);
-    // what the selector asks of the part itself behind it (`:not(.p > .p-item)`) is asked of `*` too
-    if (depth === 0 && /[\s>+~]$/.test(before)) return `&:where(${before}*)${item.slice(m.index + anchor.length + 1).replace(own, "*")}`;
-  }
-  return undefined;
-}
-
-/** `RICH`, and what it lacks: `has`, pseudo-elements, a responsive axis, a part with no rule that another looks at, a root that is only a container. */
-const MORE: R = {
-  ...RICH,
-  components: {
-    ...RICH["components"],
-    menu: { parts: { root: { css: { display: "block" } }, icon: {}, item: { css: { order: 1 }, when: [{ if: { has: { part: "icon", state: "hover" } }, css: { order: 2 } }], pseudo: { before: { css: { content: '"x"' } } } } } },
-    shell: { parts: { root: { container: true }, body: { css: { order: 3 } } } },
-    field: { axes: { size: { $default: "sm", $responsive: ["md"], sm: { css: { height: 1 } }, lg: { css: { height: 2 } } } }, element: "input", css: { color: "red" } },
-  },
-};
 const THEMES: { name: string; theme: unknown; themes?: unknown }[] = [{ name: "every condition", theme: MORE }, ...ALL];
 
 describe("the CSS a page gets is theme.css's", () => {
@@ -68,7 +25,7 @@ describe("the CSS a page gets is theme.css's", () => {
     it(f.name, async () => {
       const r = await run(CSS_AND_STYLED, f.theme as R, f.themes === undefined ? {} : { themes: f.themes });
       expect(errors(r)).toEqual([]);
-      const names = [...(r.outputs.styled["styled/components.js"] as string).matchAll(/^export const (\w+) = /gm)].map((m) => m[1]!);
+      const names = [...(r.outputs.styled["styled/components.js"] as string).matchAll(/^export const (\w+) = /gm)].map((m) => m[1]!).filter((n) => n !== "GlobalStyle");
       const app = appFor(r);
       try {
         const page = render(app, `h("div", null, ${names.map((n) => `h(styled.${n}, { key: "${n}" })`).join(", ") || '"none"'})`);
@@ -223,7 +180,7 @@ describe("the types", async () => {
   const r = await run([{ use: css }, ...both], worked);
   const app = appFor(r, [{ use: "css" }, ...both]);
   const use = (path: string): string => `import type { ComponentProps } from "react";
-import { Button, ButtonIcon } from "${PACKAGE}/${path}";
+import { Button, ButtonIcon, GlobalStyle } from "${PACKAGE}/${path}";
 import type { ButtonProps } from "${PACKAGE}/${path}";
 const kind: ButtonProps["kind"] = "soft";
 export const ok = (
@@ -237,15 +194,15 @@ export const loud = <Button kind="loud" />;
 // @ts-expect-error the icon has no kind
 export const icon = <ButtonIcon kind="soft" />;
 export const props: ComponentProps<typeof Button> = { kind: "solid", disabled: true };
+export const global = <GlobalStyle />;
+// @ts-expect-error it takes no props
+export const wrong = <GlobalStyle theme="dark" />;
 `;
   for (const [name, options] of [["NodeNext", { module: "NodeNext", moduleResolution: "NodeNext" }], ["Bundler", { module: "ESNext", moduleResolution: "Bundler" }]] as const)
     it(`${name}: the axes are typed, on the declarations and on the TypeScript sources`, () => {
       writeFileSync(join(app.root, "use.tsx"), use("styled"));
       writeFileSync(join(app.root, "use-ts.tsx"), use("styled-ts/styled"));
-      writeFileSync(join(app.root, "tsconfig.json"), JSON.stringify({ compilerOptions: { ...options, target: "ES2022", jsx: "react-jsx", strict: true, noUnusedLocals: true, noUnusedParameters: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, noEmit: true, skipLibCheck: false, types: [] }, files: ["use.tsx", "use-ts.tsx"] }));
-      const t = spawnSync(process.execPath, [createRequire(import.meta.url).resolve("typescript/bin/tsc"), "-p", "tsconfig.json"], { cwd: app.root, encoding: "utf8" });
-      // every declaration is checked (no skipLibCheck); what is wrong inside styled-components' own, for want of its peers' types, is not this module's
-      expect(t.stdout.split(/\n(?=\S)/).filter((l) => l.trim() !== "" && !l.includes("node_modules/styled-components/dist/"))).toEqual([]);
+      expect(typecheck(app.root, ["use.tsx", "use-ts.tsx"], options)).toEqual([]);
     });
   it("cleans up", () => app.remove());
 });

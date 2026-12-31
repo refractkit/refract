@@ -55,7 +55,7 @@ export function appOf(result: R, instances: readonly R[], styledComponents?: Rec
 /**
  * Renders a page on the server. `page` is the source of an expression over `styled` (the printed module), `sc` (styled-components' namespace), `component` (its `styled` function) and `h` (`createElement`).
  */
-export function render(app: App, page: string): { html: string; css: Sheet; text: string } {
+export function render(app: App, page: string): { html: string; css: Sheet; text: string; stderr: string } {
   const run = app.node(
     "page.mjs",
     `import * as styled from "${PACKAGE}/styled";
@@ -73,5 +73,5 @@ process.stdout.write(JSON.stringify({ html, tags: sheet.getStyleTags() }));
   const text = tags.replace(/<\/?style[^>]*>/g, "");
   const css = sheetOf(text);
   // styled-components keeps its own registry in the sheet as `data-styled` blocks: they are no rules
-  return { html, text, css: { ...css, rules: css.rules.filter((r) => !r.selector.startsWith("data-styled")) } };
+  return { html, text, stderr: run.stderr, css: { ...css, rules: css.rules.filter((r) => !r.selector.startsWith("data-styled")) } };
 }

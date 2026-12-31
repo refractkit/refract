@@ -1,8 +1,9 @@
 // The frame of the `styled` module: `_layers` (the layer-order statement, theme.css's text), `index` (server safe, no directive) and `components` (`"use client"`), as JavaScript with declarations, or
 // with `js: false` as the TypeScript sources.
 import type { Core, PrintContext, ThemeModel } from "@refractkit/core/adapter";
-import { layerStatement } from "@refractkit/css-print";
+import { fontsFile, layerStatement } from "@refractkit/css-print";
 import { componentsModule } from "./components.js";
+import { printed } from "./global.js";
 
 export interface Printed {
   path: string;
@@ -22,11 +23,16 @@ export function frame(model: ThemeModel, core: Core, ctx: PrintContext): Printed
   const ts = ctx.options["js"] === false;
   const file = (name: string, contents: string): Printed => ({ path: `styled/${name}`, contents });
   const ext = ts ? "ts" : "js";
-  const components = componentsModule(model, core, ctx, deepest, ts);
+  const { pieces, global } = printed(model, core, ctx, deepest);
+  const components = componentsModule(model, core, ctx, deepest, ts, pieces, global);
+  // the font faces are a file of their own, as fonts.css is: inside a runtime style block they would be loaded again on every injection
+  const fonts = fontsFile(model, min);
+  const faces = fonts === undefined ? [] : [file("fonts.css", fonts)];
   const modules = [
     file(`_layers.${ext}`, `${note(LAYERS_NOTE)}${note(ts ? LAYERS_DOC : "")}export const LAYERS${ts ? ": string" : ""} = \`${statement}\`;\n`),
     file(`index.${ext}`, `${note(INDEX_NOTE)}${INDEX}`),
     file(`components.${ext}`, components.module),
+    ...faces,
   ];
   if (ts) return modules;
   return [

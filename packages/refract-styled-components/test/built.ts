@@ -12,7 +12,7 @@ export const THEME: R = {
   components: { button: { parts: { root: { css: { color: { ref: "colors.ink" } } }, icon: { css: { color: { ref: "colors.ink" } } } } } },
 };
 
-export const run = async (adapters: R[], theme: R = THEME, more: R = {}, extra: R = {}): Promise<R> =>
-  (await build(theme as never, { prefix: "df", ...more, adapters } as never, { adapters: { "styled-components": styled, css, scss, ...extra } } as never)) as R;
+export const run = async (adapters: R[], theme: R = THEME, more: R = {}, extra: R = {}, options: R = {}): Promise<R> =>
+  (await build(theme as never, { prefix: "df", ...more, adapters } as never, { adapters: { "styled-components": styled, css, scss, ...extra }, ...options } as never)) as R;
 
 export const errors = (r: R): R[] => r.messages.filter((m: R) => m.level === "error");
