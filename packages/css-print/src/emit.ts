@@ -13,6 +13,23 @@ export interface Emit {
   comment(text: string, block: string, depth: number): string;
 }
 
+/** One declaration as the printer writes it, as data: `property: value;`, `!important` kept apart from the value, and the `readable` comment that follows the semicolon (with its leading space). */
+export interface PrintedDeclaration {
+  readonly property: string;
+  readonly value: string;
+  readonly important?: true;
+  readonly note?: string;
+}
+
+/** A printed value as a declaration: a trailing ` !important` (written exactly so) is taken off the value. */
+export function printedDeclaration(property: string, value: string, note = ""): PrintedDeclaration {
+  const important = /^(.*\S) !important$/s.exec(value);
+  return { property, value: important === null ? value : important[1]!, ...(important !== null && { important: true as const }), ...(note !== "" && { note }) };
+}
+
+/** The declaration's line; `value` is what is written for the value (default: the value itself). */
+export const declarationLine = (d: PrintedDeclaration, value: string = d.value): string => `${d.property}: ${value}${d.important === true ? " !important" : ""};${d.note ?? ""}`;
+
 const pad = (depth: number): string => "  ".repeat(depth);
 
 /** A value with every run of white space holding a line break written as one space; a string and a comment are left as written. */
