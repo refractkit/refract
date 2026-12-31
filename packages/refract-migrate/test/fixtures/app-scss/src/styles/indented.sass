@@ -1,0 +1,17 @@
+@use "../../generated/scss/variables" as v
+@use "../../generated/scss/styles"
+
+=box($s)
+  padding: $s * 2
+
+// $dt-colors-brand * 2
+   v.$dt-colors-ink in the same comment
+.app-indented
+  color: v.$dt-colors-brand
+  margin: v.$dt-layout-spacing-md * 2
+  +box(v.$dt-layout-spacing-sm)
+  @extend .dt-components-button-loud
+
+@media (min-width: 768px)
+  .app-indented
+    color: v.$dt-colors-ink

@@ -1,30 +1,64 @@
 @use "sass:math";
 @use "../../generated/scss/variables" as v;
 @use "../../generated/scss/styles";
+@use "parts/reader";
+@use "parts/negated";
+@use "indented";
+
+// $dt-colors-brand * 2 is not code, and neither is v.$dt-layout-spacing-md
+/* v.$dt-colors-ink in a block comment
+   margin: v.$dt-layout-spacing-md * 2; */
+.app-strings { content: "$dt-colors-brand"; background: url("img/$dt-colors-brand.png"); }
 
 $tones: (brand: v.$dt-colors-brand, ink: v.$dt-colors-ink);
+$gaps: (sm: v.$dt-layout-spacing-sm);
+$gap: v.$dt-layout-spacing-md;
+$tint: v.$dt-colors-brand !default;
 
+@mixin inset($s) { margin: -$s; padding: $s + 2px; top: math.div($s, 2); left: $s/2; }
 @mixin card($tone: v.$dt-colors-brand) {
   border-color: $tone;
   padding: v.$dt-layout-spacing-md;
 }
+@function half($n) { @return math.div($n, 2); }
 
-.card {
+.app-card {
   @include card;
   background: rgba(v.$dt-colors-brand, 0.5);
   margin: v.$dt-layout-spacing-md * 2;
   top: 0 - v.$dt-layout-spacing-sm;
   width: calc(100% - #{v.$dt-layout-spacing-md});
 }
+.app-inset { @include inset(v.$dt-layout-spacing-sm); }
+.app-through { margin: -$gap; width: $gap + 4px; gap: half(v.$dt-layout-spacing-md); }
+.app-if { opacity: if($gap == 16px, 1, 0.5); border-color: darken($tint, 10%); }
+.app-glued { width: v.$dt-layout-spacing-md + v.$dt-layout-spacing-sm; height: v.$dt-layout-spacing-md+v.$dt-layout-spacing-sm; }
+.app-twice { height: calc(v.$dt-layout-spacing-md * 2); }
+.app-calc { width: calc(100% - #{v.$dt-layout-spacing-md * 2}); margin: v.$dt-layout-spacing-md
+    * 2; }
+.app-minus { margin: -(v.$dt-layout-spacing-sm) v.$dt-layout-spacing-md; top: -1 * v.$dt-layout-spacing-sm; }
+.app-plain { padding: v.$dt-layout-spacing-md v.$dt-layout-spacing-sm; border: 1px solid v.$dt-colors-ink; width: clamp(v.$dt-layout-spacing-sm, 5vw, v.$dt-layout-spacing-md); font-size: v.$dt-typography-fontsize-sm; }
 
 @each $name, $tone in $tones {
-  .tone-#{$name} { color: $tone; }
+  .app-tone-#{$name} { color: $tone; }
+}
+@each $name, $g in $gaps {
+  .app-gap-#{$name} { gap: $g; margin: -$g; }
 }
 
 @media (min-width: 768px) {
-  .card { padding: v.$dt-layout-spacing-sm; }
+  .app-card { padding: v.$dt-layout-spacing-sm; }
+}
+@media (min-width: v.$dt-breakpoints-md) {
+  .app-card { gap: v.$dt-layout-spacing-sm; }
+}
+@media (min-width: 576px) and (max-width: 767px) {
+  .app-card { gap: 3px; }
 }
 
-.action { @extend .dt-components-button-root; }
-.action-loud { @extend .dt-components-button-loud; }
-.caption { @extend .dt-typography-text-label; }
+.app-action { @extend .dt-components-button-root; }
+.app-loud { @extend .dt-components-button-loud; }
+.app-caption { @extend .dt-typography-text-label; }
+.app-cta { @extend .dt-components-pill-solid; }
+.app-quiet { @extend .dt-components-pill-soft; }
+.app-tag { @extend .dt-components-chip-root; @extend .dt-components-chip-root-size-lg; }

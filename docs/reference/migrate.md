@@ -178,26 +178,45 @@ compiler, `sass`.
 <a id="rule-migrate-scss"></a>
 0.1's SCSS gave an app `$` variables, classes and files. It had no maps, mixins, functions or media helpers, so an
 app's own maps and mixins change only in the variables they read. With `--scan` (name the stylesheets:
-`--scan "src/**/*.scss"`), each place gets the line that replaces it. The folder below is the config's `out` with the
-instance's own, and `dt` is the prefix, the namespace `refract init` prints; the project root is on Sass's load paths.
+`--scan "src/**/*.scss"`), each place gets the line that replaces it; a run that scanned nothing prints that command.
+The folder below is the config's `out` with the instance's own, and `dt` is the prefix, the namespace `refract init`
+prints; the project root is on Sass's load paths. A target whose folder is `scss` directly under the config's `out`
+takes no `out` of its own: the adapter makes that folder itself. Lines for a `.sass` file have no `;`.
 
 | In 0.1 | In 0.2 |
 | --- | --- |
 | `@use` of the variables file | `@use "refract/scss/api" as dt;` (prints nothing) |
 | `@use` of the rules file, or of the single `theme.scss` | `@use "refract/scss/theme";` once, in the root stylesheet, and the `api` line where variables are read |
-| `$dt-colors-brand` | `dt.$color-brand`: no prefix, and the namespace 0.2 gives the token |
-| a variable Sass calculates with (`* 2`, `rgba()`, `-$x`, `@media`) | `dt.value("color-brand")`: the variable is `var(…)`, this is its value at the defaults |
+| `$dt-colors-brand`, directly in a CSS declaration's value | `dt.$color-brand`: no prefix, and the namespace 0.2 gives the token |
+| `$dt-colors-brand` anywhere else | `dt.value("color-brand")`: the value at the defaults, a literal as 0.1's variable was |
 | `@extend` of a component's class | `@include dt.button;`, with the axis as an argument where 0.1's recipe became an axis value |
 | `@extend` of a typography class the theme lists as a mixin class | `@include dt.typography("text.label");` |
 | `@media (min-width: 768px)` written by hand at a breakpoint | `@include dt.media-up(md)` |
 
-The report also lists the lines of a partial, `_old-names.scss`, that defines each old name found, for a move in two
-steps. A prefixed `@forward "refract/scss/api" as dt-*;` does not do that: it makes `$dt-color-brand`, not
-`$dt-colors-brand`, on Sass 1.50 and 2.
+`dt.$x` is `var(…)`, so it is proposed only where the browser reads it: a plain declaration's value, also inside
+`calc()` with no division, `clamp()`, `var()` and other CSS functions, and as `#{$x}` there with no operator next to it. A
+value given to another `$variable` or a map, `!default`, an argument of `@include`, `+name(` or a Sass or app
+function (`min()` and `max()` too), a declaration in `:export`, `@font-face`, `@property` or `@page`, a comparison, an operator, a `@media` query, a selector, a value that goes on over the next line, and anything
+`migrate` cannot classify take `dt.value("…")`. `value()` does not follow modes; use `dt.$x` where the value should.
+A `value()` in rem does not add to px in Sass, which stops the build, and never equals a px value (`==`), which does not. Comments and quoted strings hold no usage. A
+variable the app sets (`$dt-colors-brand: red`, `with (…)`) gets no line: 0.2's module is not set from Sass. With an
+empty 0.1 prefix, a variable the app declares is left alone.
+
+A media query is matched only when it is one `min-width` or `max-width` in px at a theme breakpoint, or such a pair
+(`media-between`). With `screen and`, a second condition or an `em` width, nothing is proposed.
+
+The mixin of an `@extend` writes the whole part on your selector, inside the theme's layers, so your unlayered CSS
+wins over it; `$unlayered: true` keeps it out of the layers. A file that reads the variables through a partial of your
+own is told which `@use` to add.
+
+The report also lists the lines of a partial, `_old-names.scss`, that defines each old name found as its literal value,
+for a move in two steps: save it in the project root. A prefixed `@forward "refract/scss/api" as dt-*;` does not do
+that: it makes `$dt-color-brand`, not `$dt-colors-brand`, on Sass 1.50 and 2.
 
 No line is proposed for an `@extend` of a colour, layout, border, effect or animation recipe class (0.2 has no Sass
 mixin for them), and a variable the written theme does not print (a tone nothing reads) has no 0.2 name. A theme written
-with check errors has no names yet: fix them and run again.
+with check errors has no names yet: fix them and run again. Where the 0.2 module lands in the folder 0.1 wrote to,
+delete 0.1's files there first.
 
 ## The report
 

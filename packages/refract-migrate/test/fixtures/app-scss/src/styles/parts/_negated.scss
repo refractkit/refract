@@ -1,0 +1,3 @@
+@use "../../../generated/scss/variables" as *;
+
+.app-negated { margin-left: -$dt-layout-spacing-sm; margin-top: -#{$dt-layout-spacing-md}; }
