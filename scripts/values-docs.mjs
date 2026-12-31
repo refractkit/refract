@@ -28,7 +28,6 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import ts from "typescript";
-import { documentedNotYet } from "./config-docs.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const NAMES_PAGE = "reference/utility-names.md";
@@ -85,7 +84,7 @@ async function loadSources() {
       BIND: conditions.BIND_FEATURES,
       NOT_YET_KEYS: notYet.NOT_YET_KEYS,
       NOT_YET_BAKED: notYet.NOT_YET_BAKED,
-      NOT_YET_ADAPTERS: documentedNotYet(notYet.NOT_YET_ADAPTERS),
+      NOT_YET_ADAPTERS: notYet.NOT_YET_ADAPTERS,
       KINDS: [...adapterMod.FIRST_PARTY_KINDS],
       CONDITIONS: conditionMod.MODEL_CONDITION_KEYS.filter((k) => k !== "pseudo"),
       SKIP_FEATURES: (/"pseudoElements", "utilities", "instanceParts", "rules"/.test(text("core/build/build.ts")) ? ["pseudoElements", "utilities", "instanceParts", "rules"] : []),
