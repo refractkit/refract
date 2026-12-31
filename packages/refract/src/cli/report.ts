@@ -95,9 +95,9 @@ export const overridesText = (o: HelperOverrides): string =>
 /** Whether an instance's classes have a line: some print and others don't, or all print and the line says why. Who uses none is told nothing. */
 export const countsClasses = (c: ClassReport): boolean => (c.kept > 0 && c.kept < c.total) || c.noneIn !== undefined;
 
-/** The one line of an instance's utility classes: `utility classes: 12 of 843 printed (831 in no scanned file; tokens: "all" prints them, utilities.keep names some)`, or that all printed because no file uses the theme. */
+/** The one line of an instance's utility classes: `utility classes: 12 of 843 printed (831 in no scanned file; utilities.keep names some)`, or that all printed because no file uses the theme. */
 export const classText = (c: ClassReport): string =>
-  `${c.instance === "css" ? "" : `${c.instance} `}utility classes: ${c.noneIn === undefined ? `${c.kept} of ${c.total} printed (${c.total - c.kept} in no scanned file; tokens: "all" prints them, utilities.keep names some)` : `all ${c.total} printed (no class, variable or import of the theme in the ${c.noneIn === 1 ? "one file" : `${c.noneIn} files`} read; if the app is in another folder, name its files in content)`}`;
+  `${c.instance === "css" ? "" : `${c.instance} `}utility classes: ${c.noneIn === undefined ? `${c.kept} of ${c.total} printed (${c.total - c.kept} in no scanned file; utilities.keep names some)` : `all ${c.total} printed (no class, variable or import of the theme in the ${c.noneIn === 1 ? "one file" : `${c.noneIn} files`} read; if the app is in another folder, name its files in content)`}`;
 
 /** The one line for an instance that left tokens out: `tokens: 2 of 5 printed (3 unread; content scan: walk, 3 files; tokens: "all" keeps them, tokens: { keep } keeps some; refract check --list=trimmed names them)`. The instance is named when it is not `css`; `scan` is where the scan read from, when the caller has it. */
 export const trimText = (t: TrimReport, scan = ""): string =>

@@ -1308,10 +1308,11 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
         );
       }
       if (!isDefined(adapter)) return void found.push(msg("adapter.failed", at, `the instance ${instance.name} is not made by defineAdapter`, 'wrap the adapter in defineAdapter({ name, capabilities, print }) from "@refractkit/core/adapter"'));
-      // only the CSS adapter honours the set so far; M2.2: scss joins when it prints
+      // only the CSS adapter leaves tokens out: an app on styled components reads them as `vars.…`, which the scan does not see
       let trim: ReadonlySet<string> | undefined;
       const tokens = ((s.written?.adapters ?? [])[i] as { tokens?: unknown } | undefined)?.tokens;
-      const classes = use === "css" && adapter.name === "css" ? classRules(instance) : undefined;
+      // the styled output leaves the classes out too: its `GlobalStyle` is in every server response, not in a file a browser caches
+      const classes = adapter.name === use && (use === "css" || use === "styled-components") ? classRules(instance) : undefined;
       if (instance.tokens === "used" && use === "css" && adapter.name === "css") {
         const keep = keptBy(instance.keep ?? [], s.model!.tokens.map((t) => t.path));
         keep.unmatched.forEach((e) => found.push(msg("config.tokens-keep-unmatched", formatPath(["adapters", i, "tokens", "keep"]), `the keep entry ${JSON.stringify(e)} of the instance ${instance.name} matches no token`, "fix the path or the glob, or remove it")));

@@ -292,6 +292,8 @@ The build of an app reads your project's files and prints the utility classes it
 - **An override** in a component call: `button({}, { padding: "lg" })` prints `acme-p-lg`. The build looks for the words `padding` and `lg`, and they may be in two files. So it also prints some classes you don't use. A property written only with a value it doesn't take (`padding: 8`, `padding: "8px 12px"`) doesn't count, and neither does a `.json` file.
 - **Several prefixes** on one class: `acme-md:hover:bg-ink`.
 
+The CSS and the styled-components output leave the others out; SCSS prints them all.
+
 The build line counts them: `utility classes: 16 of 893 printed`; with none used there is no such line. `refract check --list=utilities` lists the classes the theme makes and which your files use.
 
 Until a file has a class of the theme (a component's counts: `acme-button`), a variable or an import of it, **every class prints**, and the build line says why. That is so in a new project. If it stays so in your app, the build looks in the wrong folder: name the app's files in [`content`](build-config.md). A theme you publish (`package` or `link`) always prints them all, and so do the manifest and the types.
