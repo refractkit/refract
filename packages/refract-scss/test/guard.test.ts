@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { build } from "@refractkit/core/build";
 import scss from "../src/index.js";
-import { compile, VERSIONS } from "./sass.js";
+import { compile, VERSIONS, versionOf } from "./sass.js";
 import type { Version } from "./sass.js";
 
 const THEME = { format: 2, colors: { ink: "#111111" } };
@@ -12,6 +12,12 @@ const printed = async (instance: Record<string, unknown> = {}): Promise<Record<s
 };
 const ENTRIES = ["scss/_theme.scss", "scss/_api.scss"];
 const PASSING = (Object.keys(VERSIONS) as Version[]).filter((v) => v !== "1.49.11");
+
+it("each alias is the compiler it says", () => {
+  expect([versionOf("1.49.11"), versionOf("1.50.0")]).toEqual(["1.49.11", "1.50.0"]);
+  expect(versionOf("1.x")).toMatch(/^1\.(?!49\.|50\.)\d+\./);
+  expect(versionOf("2.x")).toMatch(/^2\./);
+});
 
 describe("the version guard", () => {
   it("both entries load it first", async () => {
@@ -24,7 +30,7 @@ describe("the version guard", () => {
       const r = await compile(files, e, "1.49.11");
       expect(r.ok, e).toBe(false);
       expect(r.stderr, e).toContain("Refract's SCSS needs Dart Sass 1.50.0 or later");
-      expect(r.stderr, e).toContain("npm i -D sass@latest");
+      expect(r.stderr, e).toContain("npm i -D sass@latest, or npm i -D sass-embedded@latest");
     }
   });
   for (const version of PASSING)
@@ -35,6 +41,11 @@ describe("the version guard", () => {
 });
 
 describe("banner", () => {
+  it("one that is a comment already is kept; one that only starts and ends like a comment can't add a rule", async () => {
+    expect((await printed({ banner: "/* done */" }))["scss/_theme.scss"]).toMatch(/^\/\* done \*\/\n/);
+    const r = await compile(await printed({ banner: "/* a */ .x{y:z} /* b */" }), "scss/_theme.scss", "2.x");
+    expect(r.css.replace(/\/\*[\s\S]*?\*\//g, "").trim()).toBe("");
+  });
   const banner = "Acme #{1 + 1} */ theme\nsecond line";
   it("reaches the theme's CSS, unevaluated, and nothing of it the API's", async () => {
     const files = await printed({ banner });

@@ -27,20 +27,18 @@ const nodeBan = {
 const ADAPTERS = ["refract-css", "refract-scss", "refract-styled-components", "refract-json", "refract-dtcg"];
 const TOOLS = ["refract-tools", "refract-migrate", "refract-starter", "refract-dtcg-import", "refract-mcp", "refract-figma", "create-refract-theme"];
 const pkgGlob = (names, dir) => names.map((n) => `packages/${n}/${dir}/**/*.ts`);
-const ADAPTER_MSG = "An adapter imports `@refractkit/core/adapter` only (the output interface and naming helper): no root, no deep path, no other package.";
+const ADAPTER_MSG = "An adapter imports `@refractkit/core/adapter` (the output interface and naming helpers) and `@refractkit/core/options` (its options schema) only: no root, no deep path, no other package.";
 const TOOL_MSG = "A tool package imports core's public entries and adapter packages' roots: no deep path.";
 // Regexes, not globs: gitignore-style groups can't both exclude a package and re-include its `/adapter`.
 const rx = (regex, message) => ({ regex, message });
 const adapterPatterns = (root, friends = []) => [
-  // The other package of each family, and any deep path; `/adapter` (and, for tests, the core root and `/build`, which runs the theme to print) is the way in.
-  rx(root ? `^@refractkit/(?!(core(/adapter|/build)?${friends.map((f) => `|${f}`).join("")})$)` : `^@refractkit/(?!(core/adapter${friends.map((f) => `|${f}`).join("")})$)`, ADAPTER_MSG),
+  // The other package of each family, and any deep path; `/adapter` and `/options` (and, for tests, the core root and `/build`, which runs the theme to print) is the way in.
+  rx(root ? `^@refractkit/(?!(core(/adapter|/build)?${friends.map((f) => `|${f}`).join("")})$)` : `^@refractkit/(?!(core/(adapter|options)${friends.map((f) => `|${f}`).join("")})$)`, ADAPTER_MSG),
 ];
 const packageBlocks = [
   { files: pkgGlob(ADAPTERS, "src"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(false) }] } },
   // The JSON adapter follows the value shapes the DTCG adapter owns (step 204, Q1116): it imports that one package's root (both scopes), and nothing else.
   { files: pkgGlob(["refract-json"], "src"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(false, ["dtcg"]) }] } },
-  // The SCSS adapter checks its options with `/options` (step 169).
-  { files: pkgGlob(["refract-scss"], "src"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(false, ["core/options"]) }] } },
   // Adapter tests may also use the core root (to build a theme to print).
   { files: pkgGlob(ADAPTERS, "test"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(true) }] } },
   // The SCSS tests run it beside the real CSS adapter and over the conformance fixtures, by package name (dev dependencies; its `src` imports neither).

@@ -1,5 +1,5 @@
 // The Sass harness: files into a temp folder, one entry compiled by a real Dart Sass of the given version (aliased dev dependencies, exact versions).
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -17,6 +17,9 @@ export interface Compiled {
 }
 
 const RUNNER = fileURLToPath(new URL("./compile.cjs", import.meta.url));
+
+/** The version a compiler says it is: what an alias really installs. */
+export const versionOf = (version: Version): string => execFileSync(process.execPath, [RUNNER, VERSIONS[version]], { encoding: "utf8" });
 
 export async function compile(files: Readonly<Record<string, string | Uint8Array>>, entry: string, version: Version): Promise<Compiled> {
   const dir = mkdtempSync(join(tmpdir(), "refract-sass-"));

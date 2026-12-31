@@ -4,6 +4,6 @@ export const guard = `@use "sass:meta";
 @use "sass:string";
 
 @if string.index(meta.inspect(selector.nest(".refract-probe", ":where(:not(.a > &))")), "&") {
-  @error "Refract's SCSS needs Dart Sass 1.50.0 or later (sass or sass-embedded), and this one is older. Update it: npm i -D sass@latest";
+  @error "Refract's SCSS needs Dart Sass 1.50.0 or later, and this one is older. Update the one your project uses: npm i -D sass@latest, or npm i -D sass-embedded@latest";
 }
 `;
