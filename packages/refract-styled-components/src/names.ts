@@ -18,8 +18,8 @@ export const OWN: readonly [Module, "type" | "value", readonly string[]][] = [
   ["styles", "type", ["StyleFragment", "StyleFragmentOptions"]],
   ["tokens", "value", ["vars", "theme", "providerTheme"]],
   ["tokens", "type", ["Vars", "Theme", "ProviderTheme"]],
-  ["helpers", "value", ["media", "container"]],
-  ["helpers", "type", ["QueryTag"]],
+  ["helpers", "value", ["media", "container", "mode", "state", "alpha", "mix"]],
+  ["helpers", "type", ["BlockTag", "QueryTag", "ModeTag", "StateTag"]],
   ["index.js", "value", ["scope", "portalProps", "portalHost"]],
 ];
 

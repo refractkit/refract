@@ -1,9 +1,9 @@
 // `scss/_maps.scss` (ADR 0010 decision 4): the theme's registry as maps an app can loop over and the mixins check names against. No query, selector, attribute or name is spelled here: each one is what the
 // shared CSS printer (or a naming helper of core's) writes for the same condition, so it is the one `theme.css` holds.
-import { className, containerAnchorName } from "@refractkit/core/adapter";
-import type { Condition, Core, ModeInfo, Rule, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
-import { bindingSelector, boundBy, containerDeclaration, keyframesRef, modeSelector, nameFormOf, printPartRule, printUtilityRule, seedUnitOf, typographyPresets } from "@refractkit/css-print";
-import type { Mode, Names, PrintedSelector } from "@refractkit/css-print";
+import { containerAnchorName } from "@refractkit/core/adapter";
+import type { Condition, Core, Rule, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
+import { appModes, appStates, bindingSelector, containerDeclaration, keyframesRef, nameFormOf, printPartRule, seedUnitOf, typographyPresets } from "@refractkit/css-print";
+import type { Names, PrintedSelector } from "@refractkit/css-print";
 import { cssText, quoted, sassValue } from "./sass.js";
 import type { Node } from "./sass.js";
 
@@ -56,28 +56,19 @@ function containerMap(model: ThemeModel, prefix: string): Node {
   );
 }
 
-/** The query a value is bound to, as a utility's mode prefix prints it. */
-function boundMedia(model: ThemeModel, prefix: string, mode: string, value: Mode): string {
-  const rule = probe({ mode: { [mode]: value } } as Condition, { owner: { kind: "utility", path: "utilities.x", selector: ".x" } as Rule["owner"] });
-  return cut(printUtilityRule(rule, { ...model, rules: [] }, prefix).find((p) => p.wrappers.length > 0)?.wrappers[0], /^@media (.*)$/);
-}
-
-/** The theme's modes (not the generated `brand`, as in the manifest). `selectors` is each value's block selector, for an on/off mode too (`"true"`, `"false"`); `media` and `unset` are a bound value's query and the selector its media block starts from. */
+/** The theme's modes. `selectors` is each value's block selector, for an on/off mode too (`"true"`, `"false"`); `media` and `unset` are a bound value's query and the selector its media block starts from. */
 function modeMap(model: ThemeModel, core: Core, prefix: string): Node {
-  const modes = Object.entries(model.context.modes).filter(([, m]: [string, ModeInfo]) => m.generated !== true);
   return new Map(
-    modes.map(([name, info]) => {
-      const values: readonly Mode[] = info.kind === "values" ? info.values : [false, true];
-      const key = (v: Mode): string => (typeof v === "string" ? core.kebab(v) : String(v));
-      const bound = values.filter((v) => boundBy(info, v) !== undefined);
+    appModes(model, core, prefix).map(({ name, attribute, default: initial, values }) => {
+      const bound = values.filter((v) => v.media !== undefined);
       const entry = new Map<string, Node>([
-        ["attribute", quoted(core.modeAttributeName(name, { prefix }))],
-        ["default", quoted(key(info.kind === "values" ? info.default : false))],
-        ["values", values.map((v) => quoted(key(v)))],
-        ["selectors", new Map(values.map((v) => [key(v), quoted(modeSelector(core, prefix, name, v))]))],
+        ["attribute", quoted(attribute)],
+        ["default", quoted(initial)],
+        ["values", values.map((v) => quoted(v.key))],
+        ["selectors", new Map(values.map((v) => [v.key, quoted(v.selector)]))],
       ]);
       if (bound.length > 0) {
-        entry.set("media", new Map(bound.map((v) => [key(v), quoted(boundMedia(model, prefix, name, v))])));
+        entry.set("media", new Map(bound.map((v) => [v.key, quoted(v.media!)])));
         entry.set("unset", quoted(bindingSelector(core, prefix, name)));
       }
       return [name, entry];
@@ -85,27 +76,9 @@ function modeMap(model: ThemeModel, core: Core, prefix: string): Node {
   );
 }
 
-/** The states core guards against `disabled` itself (core's `POINTER`). */
-const POINTER = ["hover", "active"];
-
-/**
- * Every state the theme may use, under its printed (kebab) name: a list of one entry, or of two for an alias of hover and other members (the others, then hover in its query). `selector` is the part's whole `:where(…)`.
- */
-function stateMap(model: ThemeModel, core: Core, prefix: string): Node {
-  const base = `.${className("x", { prefix, part: "root" })}`;
-  const entry = (p: PrintedSelector): Map<string, Node> => {
-    if (!p.selector.startsWith(`${base}:where(`)) throw new Error(`scss/_maps.scss: the state selector ${p.selector} is not one :where() on ${base}`);
-    return new Map([["selector", quoted(p.selector.slice(base.length))], ["media", p.wrappers.length === 0 ? "null" : quoted(cut(p.wrappers[0], /^@media (.*)$/))]]);
-  };
-  return new Map(
-    model.context.vocabulary.states.map((s) => {
-      // the condition as core places it on a part that has a disabled entry: `not: disabled` on hover and active, the flag on an alias that holds one
-      const pointer = POINTER.includes(s.name);
-      const halves = printed(model, prefix, { state: { all: [s.name], ...(pointer && { not: ["disabled"] }) } } as Condition, pointer ? {} : { negatesDisabled: true });
-      return [core.kebab(s.name), halves.map(entry)];
-    }),
-  );
-}
+/** Every state the theme may use: a list of one entry, or of two for an alias of hover and other members. */
+const stateMap = (model: ThemeModel, core: Core, prefix: string): Node =>
+  new Map(appStates(model, core, prefix).map(({ name, halves }) => [name, halves.map((h) => new Map([["selector", quoted(h.selector)], ["media", h.media === null ? "null" : quoted(h.media)]]))]));
 
 function keyframesMap(entries: readonly ValueEntry[], n: Names, core: Core): Node {
   return new Map(

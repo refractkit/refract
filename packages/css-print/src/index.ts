@@ -1,5 +1,6 @@
 // The CSS printing code the CSS-family adapters share: the same selectors, layers and values from one source. Private and never published:
 // each adapter's build bundles what it uses (and ships the declarations of what it re-exports).
+export * from "./app-css.js";
 export * from "./css-names.js";
 export * from "./derivations.js";
 export * from "./emit.js";

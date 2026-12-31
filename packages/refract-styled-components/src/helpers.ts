@@ -1,14 +1,16 @@
-// `styled/helpers`: the theme's own media and container queries for an app's styled component (ADR 0010 decision 3, "Helpers for app CSS"), the twin of SCSS's `media-up()` and `container-up()`. A tag gives a
+// `styled/helpers`: the theme's own queries for an app's styled component (ADR 0010 decision 3, "Helpers for app CSS"), the twin of SCSS's `media-up()` and `container-up()`; modes, states and colours are in `conditions.ts`. A tag gives a
 // flat list of strings and the caller's interpolations, which styled-components reads as `css`'s result, so the module imports nothing of it (only its types) and an app that reads `media.widths` ships none.
 // Every width is the shared printer's text for a breakpoint or a size, and every query form is its `windowText`.
 import { containerAnchorName } from "@refractkit/core/adapter";
 import type { Condition, Core, PrintContext, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { containerDeclaration, printPartRule, windowText } from "@refractkit/css-print";
+import { conditionsModule } from "./conditions.js";
 import { PROCESS } from "./version.js";
 
-const HEAD = `// The theme's media and container queries for your own styled components: \`\${media.up("md")\`…\`}\`. No directive, and no import of styled-components.\n`;
+const HEAD = `// The theme's queries, modes and states for your own styled components: \`\${media.up("md")\`…\`}\`. No directive, and no import of styled-components.\n`;
 const FIXED_DOC = "/** Keeps the block around from choosing the props, as `css` does: without it they are `any` inside the block. */\n";
-const TAG_DOC = "/** Wraps its block in the query. `.query` is the condition alone, for `matchMedia` or a query of your own. */\n";
+const BLOCK_DOC = "/** Wraps its block in the helper's query or selectors. */\n";
+const TAG_DOC = "/** `.query` is the condition alone, for `matchMedia` or a query of your own. */\n";
 const MEDIA_DOC = "/** The theme's breakpoints, with the edges of its own rules: `up` from the breakpoint, `down` below it, `only` up to the next one, `between` from the first up to the second. `widths` are in px. */\n";
 const CONTAINER_DOC = "/** The theme's containers: `up` and `down` query one by its sizes, `establish` is the declaration that makes an element one, `anchor` the class that does. */\n";
 
@@ -137,8 +139,9 @@ export function helpersModule(model: ThemeModel, core: Core, ctx: PrintContext, 
 
   const union = (names: readonly string[]): string => names.map(json).join(" | ") || "never";
   const shape = (fields: readonly string[]): string => `{ ${fields.join("; ")} }`;
+  const conditions = conditionsModule(model, core, ctx, ts);
   const bp = union(breakpoints.map((b) => b.name));
-  const interfaces = `import type { Interpolation, RuleSet } from "styled-components";\n\n${note(FIXED_DOC)}type Fixed<Props> = [Props][Props extends unknown ? 0 : never];\n${note(TAG_DOC)}export interface QueryTag {\n  <Props extends object = object>(strings: TemplateStringsArray, ...values: Interpolation<Props>[]): RuleSet<Fixed<Props>>;\n  readonly query: string;\n}\n`;
+  const interfaces = `import type { Interpolation, RuleSet } from "styled-components";\n\n${note(FIXED_DOC)}type Fixed<Props> = [Props][Props extends unknown ? 0 : never];\n${note(BLOCK_DOC)}export interface BlockTag {\n  <Props extends object = object>(strings: TemplateStringsArray, ...values: Interpolation<Props>[]): RuleSet<Fixed<Props>>;\n}\n${note(TAG_DOC)}export interface QueryTag extends BlockTag {\n  readonly query: string;\n}\n${conditions.interfaces}`;
   const mediaType = shape([
     ...["up", "down", "only"].map((edge) => `readonly ${edge}: (name: ${bp}) => QueryTag`),
     `readonly between: (from: ${bp}, to: ${bp}) => QueryTag`,
@@ -171,7 +174,8 @@ export function helpersModule(model: ThemeModel, core: Core, ctx: PrintContext, 
     typed("media", MEDIA_DOC, mediaType, `${methods}${ts ? ` as ${mediaType}` : ""}`),
     mediaChecks(ts, note, unit),
     typed("container", CONTAINER_DOC, containerType, `/*#__PURE__*/ containers(${literal(boxes.map((b) => [b.key, `[${json(b.anchor)},${json(b.establish)},${literal(b.sizes)}]`]))}${ts ? " as const" : ""})${ts ? ` as unknown as ${containerType}` : ""}`),
+    conditions.module,
   ].join("");
-  const dts = `${interfaces}\n${note(MEDIA_DOC)}export declare const media: ${mediaType};\n\n${note(CONTAINER_DOC)}export declare const container: ${containerType};\n`;
+  const dts = `${interfaces}\n${note(MEDIA_DOC)}export declare const media: ${mediaType};\n\n${note(CONTAINER_DOC)}export declare const container: ${containerType};\n${conditions.dts}`;
   return { module, dts };
 }

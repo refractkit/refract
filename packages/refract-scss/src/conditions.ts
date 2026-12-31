@@ -1,29 +1,15 @@
 // `scss/_conditions.scss` (ADR 0010 decision 4): `mode()` and `state()`. A mode's attribute selectors and bound queries and a state's selector come from `_maps.scss`; the parts whose `sets` fixes a mode are a
 // private map here, written from the shared printer's own selectors. The floor is Sass 1.50: no `string.split`, no `@elseif`, no `if()`, and `not all and (…)` for a negated query.
-import type { Core, ModeInfo, ThemeModel } from "@refractkit/core/adapter";
-import { setsSelectors } from "@refractkit/css-print";
-import type { Mode } from "@refractkit/css-print";
+import type { Core, ThemeModel } from "@refractkit/core/adapter";
+import { appModes, nearestDefault, nearestValue, whereNotSet } from "@refractkit/css-print";
 import { quoted, sassValue } from "./sass.js";
 import type { Node } from "./sass.js";
 
-/**
- * Per mode and value, the selectors of the parts whose `sets` fixes it, each matching only where the part's value is the one in force: the mode's own attribute on the same element beats a `sets` (the tokens
- * print the value blocks after it), and a conditioned `sets` beats an unconditioned one (printed after it). `$modes` in `_maps.scss` holds the attribute selectors alone.
- */
+/** Per mode and value, the parts whose `sets` fixes it, each guarded as `appModes` says; `$modes` in `_maps.scss` holds the attribute selectors alone. */
 function setsMap(model: ThemeModel, core: Core, prefix: string): Node {
   const out = new Map<string, Node>();
-  for (const [name, info] of Object.entries(model.context.modes) as [string, ModeInfo][]) {
-    if (info.generated === true) continue;
-    const values: readonly Mode[] = info.kind === "values" ? info.values : [false, true];
-    const attribute = `[${core.modeAttributeName(name, { prefix })}]`;
-    const byValue = new Map<string, Node>();
-    for (const value of values) {
-      const beating = values.filter((v) => v !== value).flatMap((v) => setsSelectors(model, prefix, name, v, true));
-      const guarded = (conditioned: boolean): string[] =>
-        setsSelectors(model, prefix, name, value, conditioned).map((s) => quoted(`${s}:where(:not(${[attribute, ...(conditioned ? [] : beating)].join(", ")}))`));
-      const list = [...guarded(false), ...guarded(true)];
-      if (list.length > 0) byValue.set(typeof value === "string" ? core.kebab(value) : String(value), list);
-    }
+  for (const { name, values } of appModes(model, core, prefix)) {
+    const byValue = new Map<string, Node>(values.filter((v) => v.sets.length > 0).map((v) => [v.key, v.sets.map(quoted)]));
     if (byValue.size > 0) out.set(name, byValue);
   }
   return out;
@@ -75,10 +61,9 @@ const CONDITIONS = `/// The rules inside apply where the mode has the value: the
       $o: _one($others);
       // an ancestor is a setter further out, so \`D O\` is another value inside this one; three levels say which is nearest
       @if $default and list.length($queries) == 0 {
-        &:not(:where(#{$o}, #{$o} *):not(:where(#{$o} #{$d}, #{$o} #{$d} *))):not(:where(#{$o} #{$d} #{$o}, #{$o} #{$d} #{$o} *)) { @content; }
+        ${nearestDefault("#{$d}", "#{$o}")} { @content; }
       } @else {
-        &:where(#{$d}, #{$d} *):not(:where(#{$d} #{$o}, #{$d} #{$o} *)),
-        &:where(#{$d} #{$o} #{$d}, #{$d} #{$o} #{$d} *) { @content; }
+        ${nearestValue("#{$d}", "#{$o}").join(",\n        ")} { @content; }
       }
     }
     // where nothing sets the mode: no attribute of it, no part that fixes it
@@ -90,13 +75,13 @@ const CONDITIONS = `/// The rules inside apply where the mode has the value: the
     @if $bound != null {
       @include _unless($later) {
         @media #{$bound} {
-          &:not(:where(#{$any}, #{$any} *)) { @content; }
+          ${whereNotSet("#{$any}")} { @content; }
         }
       }
     }
     @if $default and list.length($queries) > 0 {
       @include _unless($queries) {
-        &:not(:where(#{$any}, #{$any} *)) { @content; }
+        ${whereNotSet("#{$any}")} { @content; }
       }
     }
   } @else {

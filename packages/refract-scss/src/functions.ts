@@ -1,6 +1,7 @@
 // `scss/_functions.scss` (ADR 0010 decision 4): `token()`, `value()`, `alpha()`, `mix()`, `keyframe()`. The text is fixed but for two private maps: the variable names by their paths, and the tokens whose value in a scope
 // core can't know. Members that start with `_` are private to the module. The floor is Sass 1.50: no `string.split`, no `@elseif`, no global colour or map function.
 import type { Core, ThemeModel } from "@refractkit/core/adapter";
+import { alphaText, mixText } from "@refractkit/css-print";
 import { quoted, sassValue } from "./sass.js";
 import type { Node } from "./sass.js";
 import type { TokensFile } from "./tokens.js";
@@ -39,7 +40,7 @@ const FUNCTIONS = `/// The variable of a token, \`var(--…)\`, for a name built
   $ok: _at-runtime($a);
   @if meta.type-of($a) == "number" { $ok: math.is-unitless($a) or math.unit($a) == "%"; }
   @if not $ok { @error string.unquote("alpha(): the alpha #{meta.inspect($a)} is no number or percentage; write 0.2 or 20%."); }
-  @return string.unquote("oklch(from #{$color} l c h / #{$a})");
+  @return string.unquote("${alphaText("#{$color}", "#{$a}")}");
 }
 
 /// \`$pct\` of \`$a\` mixed into \`$b\`, as \`color-mix()\` in oklch: Chrome 111, Safari 16.2, Firefox 113.
@@ -51,7 +52,7 @@ const FUNCTIONS = `/// The variable of a token, \`var(--…)\`, for a name built
     @if math.unit($pct) == "%" { $ok: $pct >= 0% and $pct <= 100%; }
   }
   @if not $ok { @error string.unquote("mix(): #{meta.inspect($pct)} is no percentage from 0% to 100%; write 30%."); }
-  @return string.unquote("color-mix(in oklch, #{$a} #{$pct}, #{$b})");
+  @return string.unquote("${mixText("#{$a}", "#{$pct}", "#{$b}")}");
 }
 
 /// The name the theme's \`@keyframes\` block is printed under.

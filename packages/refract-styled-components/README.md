@@ -133,3 +133,21 @@ export const wide = (): boolean => matchMedia(media.up("md").query).matches;
 
 `media.up`, `down`, `only` and `between` have the same edges as the theme's own rules. Put a helper's block anywhere `css` is taken (`styled`, `css`, `createGlobalStyle`); for typed props inside it, give the tag a generic: ``media.up("md")<{ wide: boolean }>`…` ``. `container.card.anchor` is the class that makes an element the container.
 
+## Modes, states and colours
+
+The same tags for your theme's modes and states, and two colour functions on its variables.
+
+```tsx
+import { styled } from "styled-components";
+import { alpha, mix, mode, state, vars } from "./refract/styled";
+
+export const Card = styled.article`
+  border: 1px solid ${alpha(vars.colors.ink, 0.2)};
+  ${mode.theme.dark`background: ${mix(vars.colors.ink, "black", "30%")};`}
+  ${state.hover`border-color: ${vars.colors.ink};`}
+`;
+```
+
+`mode.<mode>.<value>` applies where the value is in force: the nearest element that sets the mode wins (itself, an ancestor, or a part that fixes it), exact for three setting elements inside one another, and the bound media query counts where nothing sets the mode. Your selector keeps its specificity. `.global` is the form for the top level of a `createGlobalStyle` block, and `.selector` the selector that sets the value. `state.<state>` is the theme's own selector at a real pseudo-class's specificity (hover under `(hover: hover)`, off when disabled).
+
+`alpha()` is relative colour (Chrome 131, Safari 18, Firefox 133) and `mix()` is `color-mix()` (Chrome 111, Safari 16.2, Firefox 113); both follow the modes, being written on the variables.
