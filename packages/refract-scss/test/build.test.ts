@@ -31,7 +31,15 @@ describe("the adapter", () => {
     expect(own(r.outputs.scss)).toEqual(FILES);
     expect(JSON.parse(r.files["manifest.json"]).outputs.scss).toMatchObject({ subpath: "./scss/theme", subpaths: ["./scss/theme", "./scss/api", "./scss/components/*"] });
   });
-  it("takes no option of its own yet", async () => {
+  it("a component has its partial where the css adapter has a file, so loading one never fails", async () => {
+    const names = (files: R): string[] => Object.keys(files).flatMap((f) => /components\/_?([^/]+)\.s?css$/.exec(f)?.[1] ?? []).sort();
+    for (const theme of [{ ...THEME, components: { ...THEME["components"], blank: { parts: { root: {} } }, boxed: { parts: { root: { container: true } } } } }, ...(await fixtures()).filter((f) => f.themes === undefined).map((f) => f.theme as R)]) {
+      const r = await run([{ use: css, files: "components" }, { use: "scss", out: "s" }], theme);
+      expect(errors(r)).toEqual([]);
+      expect(names(r.outputs.scss)).toEqual(names(r.outputs.css));
+    }
+  });
+  it("takes only the css adapter's options", async () => {
     const r = await run([{ use: "scss", readable: true }]);
     expect(errors(r).map((m) => [m.code, m.problem])).toEqual([["config.adapter-option", 'scss takes no option "readable"']]);
   });

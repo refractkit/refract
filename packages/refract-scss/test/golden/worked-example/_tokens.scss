@@ -1,5 +1,10 @@
-// The theme's tokens. Each variable is always `var(--…)`, so it follows modes, scopes and `retheme`; `$tokens` is the same as a map by the theme's paths (a token that is also a group keeps its own value under
-// "base"). `$tokens-static` holds the values at the defaults, for Sass's colour and number functions, and `$scopes-static` what an island or a brand changes of them: neither follows modes, scopes or `retheme`.
+// The theme's tokens.
+// - A variable per token, always `var(--…)`: it follows modes, scopes and `retheme`. Use these first.
+// - $tokens: the same by the theme's own paths, to loop over.
+// - $tokens-static: the literal values at the default modes, for Sass's colour and number functions. They follow nothing. A token whose value the build can't know is left out.
+// - $scopes-static: what each island and brand changes of them; `null` is a value the build can't know.
+// Map keys are quoted strings, one for each step of the path; a token that is also a group has its own value under "base":
+//   map.get($tokens, "colors", "neutral", "50")
 
 $color-neutral: var(--df-color-neutral);
 $color-neutral-50: var(--df-color-neutral-50);

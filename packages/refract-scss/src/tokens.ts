@@ -7,23 +7,17 @@ import type { Names } from "@refractkit/css-print";
 /** A map's entries: a value's Sass text, or a map of its own. */
 type Tree = Map<string, Tree | string>;
 
-/** Set `path`'s value; a token that is also a parent keeps its value under `base` (core refuses a child written `base`). */
-function put(tree: Tree, path: string, value: string): void {
+/** Set `path`'s value; a token that is also a parent (`parents`) keeps its value under `base` (core refuses a child written `base`), so every map has the same shape. */
+function put(tree: Tree, path: string, value: string, parents: ReadonlySet<string>): void {
   const keys = path.split(".");
+  if (parents.has(path)) keys.push("base");
   const last = keys.pop()!;
   let at = tree;
   for (const k of keys) {
-    const next = at.get(k);
-    if (next instanceof Map) at = next;
-    else {
-      const made: Tree = new Map(next === undefined ? [] : [["base", next]]);
-      at.set(k, made);
-      at = made;
-    }
+    if (!at.has(k)) at.set(k, new Map());
+    at = at.get(k) as Tree;
   }
-  const there = at.get(last);
-  if (there instanceof Map) there.set("base", value);
-  else at.set(last, value);
+  at.set(last, value);
 }
 
 /** A quoted Sass string: the quote, the backslash and `#{` escaped. */
@@ -35,8 +29,8 @@ const map = (tree: Tree, depth: number): string => {
   return `(\n${[...tree].map(([k, v]) => `${pad}  ${quoted(k)}: ${typeof v === "string" ? v : map(v, depth + 1)}`).join(",\n")}\n${pad})`;
 };
 
-/** A plain number or length Sass reads and prints unchanged: at most 10 decimals. */
-const NUMBER = /^-?(\d+(\.\d{1,10})?|\.\d{1,10})([a-zA-Z]+|%)?$/;
+/** A plain number or length: Sass calculates with all its decimals, and prints ten. */
+const NUMBER = /^-?(\d+(\.\d+)?|\.\d+)([a-zA-Z]+|%)?$/;
 
 /** Core with colours spelled for Sass, which can't calculate with `oklch()`: hex, or `rgb()` with alpha (ADR 0008 decision 3). The shared value code asks for `oklch`, also inside a shadow or a gradient. */
 const sassColours = (core: Core): Core => ({
@@ -74,6 +68,13 @@ function staticText(e: ValueEntry | undefined, n: Names, byPath: ReadonlyMap<str
   return e.value!.kind === "color" || NUMBER.test(text) ? text : `#{${quoted(text)}}`;
 }
 
+/** The header's example: how the theme's first nested token is read from the map. */
+function example(entries: readonly ValueEntry[], parents: ReadonlySet<string>): string {
+  const e = entries.find((x) => x.path.split(".").length > 2) ?? entries[0];
+  const keys = e === undefined ? ["colors"] : [...e.path.split("."), ...(parents.has(e.path) ? ["base"] : [])];
+  return `map.get($tokens, ${keys.map(quoted).join(", ")})`;
+}
+
 export interface TokensFile {
   text: string;
   /** The tokens left out of the file: core can't print them. */
@@ -89,7 +90,11 @@ export function tokensFile(model: ThemeModel, core: Core, prefix: string, rootSi
   const names = namesOf(model);
   const all = core.values(model);
   const byPath = new Map(all.map((e) => [e.path, e] as const));
-  const entries = all.filter((e) => block.decls.has(e.path));
+  // a token only an island has (a font family it adds) is declared in the island's file: it has a variable too, which says nothing outside the island
+  const islands = (model.scopes ?? []).flatMap((s) => (s.model === undefined ? [] : [{ name: s.name, model: s.model, own: core.values(s.model).filter((e) => e.kind !== "keyframes") }]));
+  const added = new Map(islands.flatMap((s) => s.own.filter((e) => !byPath.has(e.path)).map((e) => [e.path, e] as const)));
+  const entries = [...all.filter((e) => block.decls.has(e.path)), ...added.values()];
+  const parents = new Set(entries.flatMap((e) => e.path.split(".").slice(1).map((_, i) => e.path.split(".").slice(0, i + 1).join("."))));
 
   const variables: string[] = [];
   const tokens: Tree = new Map();
@@ -101,12 +106,13 @@ export function tokensFile(model: ThemeModel, core: Core, prefix: string, rootSi
     const name = core.variableName(e.path, { prefix: "" }).slice(2);
     const ref = `var(${core.variableName(e.path, { prefix })})`;
     variables.push(`$${name}: ${ref};`);
-    put(tokens, e.path, ref);
+    put(tokens, e.path, ref, parents);
+    if (added.has(e.path)) continue;
     const value = staticText(e, names, byPath);
     if (value === undefined) unknown.push({ entry: e });
     else {
       theme.set(e.path, value);
-      put(statics, e.path, value);
+      put(statics, e.path, value, parents);
     }
   }
 
@@ -114,28 +120,32 @@ export function tokensFile(model: ThemeModel, core: Core, prefix: string, rootSi
   const scope = (name: string, list: readonly (ValueEntry | undefined)[], n: Names, of: ReadonlyMap<string, ValueEntry>): void => {
     const tree: Tree = new Map();
     for (const e of list) {
-      if (e === undefined || e.kind === "keyframes") continue;
+      if (e === undefined) continue;
       const value = staticText(e, n, of);
       if (value === undefined) {
-        // unknown in the theme too: said once
-        if (theme.has(e.path)) unknown.push({ entry: e, scope: name });
-      } else if (value !== theme.get(e.path)) put(tree, e.path, value);
+        // unknown in the theme too: said once. Else a key with no value, since a missing one means the theme's
+        if (theme.has(e.path) || added.has(e.path)) {
+          unknown.push({ entry: e, scope: name });
+          put(tree, e.path, "null", parents);
+        }
+      } else if (value !== theme.get(e.path)) put(tree, e.path, value, parents);
     }
     scopes.set(name, tree);
   };
   // the brand-mode brands are values of the generated mode, the default being the theme itself
   for (const [mode, info] of Object.entries(model.context.modes))
     if (info.generated === true && info.kind === "values")
-      for (const value of info.values) if (value !== info.default) scope(value, entries.map((e) => core.entryAt(model, e.path, { [mode]: value })), names, byPath);
-  for (const s of model.scopes ?? []) {
-    if (s.model === undefined) continue;
-    const own = core.values(s.model);
-    scope(s.name, own, namesOf(s.model), new Map(own.map((e) => [e.path, e] as const)));
-  }
+      for (const value of info.values) if (value !== info.default) scope(value, entries.filter((e) => !added.has(e.path)).map((e) => core.entryAt(model, e.path, { [mode]: value })), names, byPath);
+  for (const s of islands) scope(s.name, s.own, namesOf(s.model), new Map(core.values(s.model).map((e) => [e.path, e] as const)));
 
   const text = [
-    "// The theme's tokens. Each variable is always `var(--…)`, so it follows modes, scopes and `retheme`; `$tokens` is the same as a map by the theme's paths (a token that is also a group keeps its own value under",
-    "// \"base\"). `$tokens-static` holds the values at the defaults, for Sass's colour and number functions, and `$scopes-static` what an island or a brand changes of them: neither follows modes, scopes or `retheme`.",
+    "// The theme's tokens.",
+    "// - A variable per token, always `var(--…)`: it follows modes, scopes and `retheme`. Use these first.",
+    "// - $tokens: the same by the theme's own paths, to loop over.",
+    "// - $tokens-static: the literal values at the default modes, for Sass's colour and number functions. They follow nothing. A token whose value the build can't know is left out.",
+    "// - $scopes-static: what each island and brand changes of them; `null` is a value the build can't know.",
+    "// Map keys are quoted strings, one for each step of the path; a token that is also a group has its own value under \"base\":",
+    `//   ${example(entries, parents)}`,
     "",
     ...variables,
     "",
