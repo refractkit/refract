@@ -1,7 +1,7 @@
 // `styled/index` re-exports several modules, and `export *` drops a name two of them have without a word. So a name the theme makes that another export already has is an error.
 import type { Core, PrintContext } from "@refractkit/core/adapter";
 
-type Module = "_layers" | "components" | "styles" | "tokens" | "helpers" | "index.js" | "components/*.js";
+type Module = "_layers" | "components" | "structures" | "scope" | "styles" | "tokens" | "helpers" | "index.js" | "components/*.js";
 interface Export {
   module: Module;
   /** A type and a value of one name can stand together in one module. */
@@ -14,6 +14,9 @@ export const OWN: readonly [Module, "type" | "value", readonly string[]][] = [
   ["_layers", "value", ["LAYERS"]],
   ["components", "value", ["GlobalStyle"]],
   ["components", "type", ["PartComponent", "LibraryPart"]],
+  ["structures", "type", ["StructureProps"]],
+  ["scope", "value", ["Scope"]],
+  ["scope", "type", ["ScopeProps", "AsComponent"]],
   ["styles", "value", ["mixins"]],
   ["styles", "type", ["StyleFragment", "StyleFragmentOptions"]],
   ["tokens", "value", ["vars", "theme", "providerTheme"]],
@@ -25,8 +28,8 @@ export const OWN: readonly [Module, "type" | "value", readonly string[]][] = [
 
 const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** `parts` are the qualified names of the theme's parts, `own` those that are components (two of them with one name are the components module's to report). */
-export function reportNames(core: Core, ctx: PrintContext, parts: readonly string[], own: readonly string[]): void {
+/** `parts` are the qualified names of the theme's parts, `own` those that are components (two of them with one name are the components module's to report), `structures` the structure components with their place in the theme. */
+export function reportNames(core: Core, ctx: PrintContext, parts: readonly string[], own: readonly string[], structures: readonly (readonly [name: string, path: string])[]): void {
   const exported = new Map<string, Export>();
   for (const [module, meaning, names] of OWN) for (const name of names) exported.set(name, { module, type: meaning === "type", what: `the adapter's own ${name}` });
   const said = new Set<string>();
@@ -47,6 +50,10 @@ export function reportNames(core: Core, ctx: PrintContext, parts: readonly strin
     const path = `components.${component}${part === "root" ? "" : `.parts.${part}`}`;
     add(name, "components", false, path);
     add(`${name}Props`, "components", true, path);
+  }
+  for (const [name, path] of structures) {
+    add(name, "structures", false, path);
+    add(`${name}Props`, "structures", true, path);
   }
   for (const component of new Set(parts.map(componentOf))) {
     add(`${core.camel(component)}Styles`, "styles", false, `components.${component}`);

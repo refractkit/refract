@@ -1,4 +1,4 @@
-// The styled-components adapter (0.2, ADR 0010 decision 3): the `styled` module, printed against the output interface and the shared printing code. So far `GlobalStyle`, a component for each part, its fragments, the token trees and the layer constant.
+// The styled-components adapter (0.2, ADR 0010 decision 3): the `styled` module, printed against the output interface and the shared printing code. So far `GlobalStyle`, a component for each part and structure, `<Scope>`, the islands, the fragments, the helpers, the token trees and the layer constant.
 import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import { bool, obj, opt } from "@refractkit/core/options";
 import { bannerComment, classMapOf, derivationsModule, tokenBlock } from "@refractkit/css-print";
@@ -13,6 +13,7 @@ export const styledComponentsAdapter = defineAdapter({
   options: obj({ js: opt(bool()) }),
   codes: {
     "styled-components.brand-selector": { level: "note" },
+    "styled-components.breakpoint-prop": { level: "note" },
     "styled-components.fonts-base-doubled": { level: "warning" },
     "styled-components.library-element": { level: "warning" },
     "styled-components.no-form": { level: "warning" },
@@ -39,14 +40,14 @@ export const styledComponentsAdapter = defineAdapter({
     }
     return files;
   },
-  // the manifest's class side (ADR 0005 decision 1): each part's class string, the css adapter's
-  markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix) }),
+  // the manifest's class side (ADR 0005 decision 1): each part's class string, the css adapter's, and the module of each island that prints one
+  markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter((x) => x.changed.length > 0).map((x) => [x.name, `./styled/scopes/${core.kebab(x.name)}`])) }),
   floor: styledFloor,
   defaults: { js: true },
   exports: (model, _core, ctx) => {
     const ext = ctx.options["js"] === false ? "ts" : "js";
     // an exact entry wins over the pattern, so the fonts file resolves beside the modules
-    return { "./styled": `styled/index.${ext}`, ...(model.context.fontFaces.length > 0 && { "./styled/fonts.css": "styled/fonts.css" }), "./styled/*": `styled/*.${ext}` };
+    return { "./styled": `styled/index.${ext}`, ...(model.context.fontFaces.length > 0 && { "./styled/fonts.css": "styled/fonts.css" }), "./styled/*": `styled/*.${ext}`, ...((model.scopes ?? []).some((x) => x.changed.length > 0) && { "./styled/scopes/*": `styled/scopes/*.${ext}` }) };
   },
 });
 export { styledComponentsAdapter as styledComponents };

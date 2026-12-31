@@ -2,7 +2,7 @@
 // block with its toggles, mode blocks and keyframes, then the reset, the globals, the containers' anchors, the structures, the utilities and the instance parts' rules. The rules are printed here once, for
 // `GlobalStyle` and the components both, and what can't be written is reported here.
 import type { Core, PrintContext, Rule, ThemeModel } from "@refractkit/core/adapter";
-import { declarationLine, emitFor, layerStatement, printRulePieces, rulePieces, tokenBlock } from "@refractkit/css-print";
+import { declarationLine, emitFor, islandBlocks, layerStatement, printRulePieces, rulePieces, tokenBlock } from "@refractkit/css-print";
 import type { Emit, RulePiece } from "@refractkit/css-print";
 import { cutByStylis, safeSelector } from "./stylis.js";
 
@@ -15,7 +15,13 @@ const emit = (min: boolean, keep: (line: string) => boolean): Emit => {
   return { ...out, rule: (selectors, lines, depth, oneLine) => out.rule(typeof selectors === "string" ? safeSelector(selectors) : selectors.map(safeSelector), lines.filter(keep), depth, oneLine) };
 };
 
-export function printed(model: ThemeModel, core: Core, ctx: PrintContext, deepest: number): { pieces: readonly RulePiece[]; global: string } {
+/** An island that changes something: its name, and the CSS of `scopes/<name>.css`. */
+export interface Island {
+  name: string;
+  css: string;
+}
+
+export function printed(model: ThemeModel, core: Core, ctx: PrintContext, deepest: number): { pieces: readonly RulePiece[]; global: string; islands: Island[] } {
   const min = ctx.minify === true;
   const cut = new Set<string>();
   /** Reports a declaration styled-components would cut, once, and says whether it stays. */
@@ -26,7 +32,8 @@ export function printed(model: ThemeModel, core: Core, ctx: PrintContext, deepes
     cut.add(`${path}\0${line}`);
     return false;
   };
-  const tokenAt = new Map(core.values(model).map((e) => [core.variableName(e.path, { prefix: ctx.prefix }), e.path]));
+  // an island may add a font family, so its tokens are named too
+  const tokenAt = new Map([model, ...(model.scopes ?? []).flatMap((s) => s.model ?? [])].flatMap((m) => core.values(m)).map((e) => [core.variableName(e.path, { prefix: ctx.prefix }), e.path]));
   const block = tokenBlock(model, core, ctx.prefix, ctx.rootSize, { min, out: emit(min, (line) => keep(tokenAt.get(line.slice(0, line.indexOf(":"))) ?? "animation.keyframes", line)) });
   for (const { entry, why } of block.notYet)
     ctx.report({ code: "styled-components.no-form", path: entry.source, problem: `the styled-components adapter cannot print the ${entry.kind} token ${entry.path} (${why}), ${LEFT}`, fix: "give it a value the adapter can write, or remove the token to silence this" });
@@ -42,5 +49,10 @@ export function printed(model: ThemeModel, core: Core, ctx: PrintContext, deepes
   // an instance part is a class on another component's root, so it is no component's rule: its own stays here
   const rules = printRulePieces(pieces.filter((p) => p.part === undefined || model.context.instances?.[`${p.part.component}.${p.part.part}`] !== undefined), { deepest, min, rewrite: { selector: safeSelector } }).text;
   const sep = min ? "" : "\n\n";
-  return { pieces, global: `${layerStatement(deepest, min)}${sep}${block.text}${rules === "" ? "" : `${min ? "" : "\n"}${rules}`}` };
+  const islands = islandBlocks(model, core, ctx.prefix, ctx.rootSize, { min, pruned: block.pruned, out: emit(min, (line) => keep(tokenAt.get(line.slice(0, line.indexOf(":"))) ?? "globals.themeSurface", line)) }).map(({ name, deepest, file }) => {
+    for (const { entry, why } of file.notYet)
+      ctx.report({ code: "styled-components.no-form", path: entry.source, problem: `the styled-components adapter cannot print the ${entry.kind} token ${entry.path} (${why}), so it is left out of styled/scopes/${core.kebab(name)}`, fix: "give it a value the adapter can write, or remove the token to silence this" });
+    return { name, css: `${layerStatement(deepest, min)}${sep}${file.text}` };
+  });
+  return { pieces, global: `${layerStatement(deepest, min)}${sep}${block.text}${rules === "" ? "" : `${min ? "" : "\n"}${rules}`}`, islands };
 }

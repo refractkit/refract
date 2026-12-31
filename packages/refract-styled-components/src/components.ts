@@ -123,17 +123,17 @@ const BARREL_NOTE = "// `GlobalStyle` and the components, one for each part. No 
 // `GlobalStyle` is a call for the same reason a part is, and its CSS is one string: nothing in it is read when the module loads, so an unused one is dropped.
 const GLOBAL_NOTE = `// The theme's global styles: the tokens and their modes, keyframes, reset, globals, structures, utilities and instance parts. Render it once, at the root.\n`;
 const FACES = " The font faces are not in it: import `styled/fonts.css` too.";
-const globalJs = `const globalStyle = (css) => {
+const globalJs = `export const globalStyle = (css, name = "GlobalStyle") => {
   const Global = (ns.createGlobalStyle ?? ns.default.createGlobalStyle)([css]);
-  Global.displayName = "GlobalStyle";
+  Global.displayName = name;
   return Global;
 };
 `;
 const globalTs = `type MakeGlobal = (css: string[]) => (() => ReactElement | null) & { displayName?: string };
-const globalStyle = (css: string): (() => ReactElement | null) => {
+export const globalStyle = (css: string, name = "GlobalStyle"): (() => ReactElement | null) => {
   const make = (ns as unknown as { createGlobalStyle?: MakeGlobal }).createGlobalStyle ?? (ns.default as unknown as { createGlobalStyle: MakeGlobal }).createGlobalStyle;
   const Global = make([css]);
-  Global.displayName = "GlobalStyle";
+  Global.displayName = name;
   return Global;
 };
 `;
@@ -208,8 +208,8 @@ function joined(parts: readonly Part[], core: Core, ts: boolean): string {
     .join("");
 }
 
-/** `_part`, `components` and a module for each component. `pieces` are the theme's rules and `global` is `GlobalStyle`'s CSS. */
-export function componentModules(model: ThemeModel, core: Core, ctx: PrintContext, deepest: number, ts: boolean, pieces: readonly RulePiece[], global: string): Module[] {
+/** `_part`, `components` and a module for each component. `pieces` are the theme's rules and `global` is `GlobalStyle`'s CSS; `structures` are the barrel's names from `styled/structures`. */
+export function componentModules(model: ThemeModel, core: Core, ctx: PrintContext, deepest: number, ts: boolean, pieces: readonly RulePiece[], global: string, structures?: { values: readonly string[]; types: readonly string[] }): Module[] {
   const note = (text: string): string => (ctx.minify === true ? "" : text);
   const parts = partsOf(model, core, ctx, deepest, pieces);
   // from this instance's `styled/components/` to the package's own folder
@@ -277,7 +277,7 @@ export function componentModules(model: ThemeModel, core: Core, ctx: PrintContex
   const shown = (libraryParts ? Object.keys(SHARED) : ["PartComponent"]).filter((n) => !parts.some((p) => p.name === n)).join(", ");
   const globalExport = 'export { GlobalStyle } from "./_part.js";\n';
   // declarations aren't bundled, so there a star says all a module has
-  const typed = `${globalExport}${some && shown !== "" ? `export type { ${shown} } from "./_part.js";\n` : ""}${modules.map((m) => `export * from "./${m.name}.js";\n`).join("")}${joined(parts, core, false)}`;
+  const typed = `${globalExport}${some && shown !== "" ? `export type { ${shown} } from "./_part.js";\n` : ""}${modules.map((m) => `export * from "./${m.name}.js";\n`).join("")}${structures === undefined ? "" : 'export * from "./structures.js";\n'}${joined(parts, core, false)}`;
   // The values are named: Next's Turbopack follows `export { X } from` to the one module a page uses, and takes every client module behind an `export *` on a server page
   const two = joined(parts, core, true);
   // JavaScript has no type to join a value with, so it names every part; and a part called `props` (`DialogProps`) brings its type of that name with the value
@@ -289,7 +289,9 @@ export function componentModules(model: ThemeModel, core: Core, ctx: PrintContex
         return names.length === 0 ? "" : `export ${type ? "type " : ""}{ ${names.join(", ")} } from "./components/${core.kebab(component)}.js";\n`;
       })
       .join("");
-  const source = `${globalExport}${some && shown !== "" ? `export type { ${shown} } from "./_part.js";\n` : ""}${named(false)}${named(true)}${two}`;
-  const barrel: Module = { name: "components", module: `${note(BARREL_NOTE)}${ts ? source : `${globalExport}${named(false, "")}`}`, dts: typed };
+  const laid = structures === undefined ? "" : `export { ${structures.values.join(", ")} } from "./structures.js";\n`;
+  const laidTypes = structures === undefined ? "" : `export type { ${structures.types.join(", ")} } from "./structures.js";\n`;
+  const source = `${globalExport}${some && shown !== "" ? `export type { ${shown} } from "./_part.js";\n` : ""}${named(false)}${named(true)}${laid}${laidTypes}${two}`;
+  const barrel: Module = { name: "components", module: `${note(BARREL_NOTE)}${ts ? source : `${globalExport}${named(false, "")}${laid}`}`, dts: typed };
   return [shared, barrel, ...modules];
 }

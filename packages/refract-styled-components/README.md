@@ -156,3 +156,45 @@ export const Card = styled.article`
 Write a pseudo-element inside the helper (``${mode.theme.dark`&::before { … }`}``), not around it. A bundle that uses one mode holds them all, about 0.6 KB compressed for light and dark and 1.2 KB for four modes; without `mode` and `state` it holds none.
 
 `alpha()` is relative colour (Chrome 131, Safari 18, Firefox 133) and `mix()` is `color-mix()` (Chrome 111, Safari 16.2, Firefox 113); both follow the modes, being written on the variables.
+
+## Structures
+
+The theme's rows and columns, stacks, grids and container are components: `Row`, `Col`, `Stack<Name>`, `Grid<Name>` and `Container`.
+
+```tsx
+import { Col, Container, Row } from "./refract/styled";
+
+export const Page = () => (
+  <Container>
+    <Row>
+      <Col span={6} md={{ span: 4 }}>side</Col>
+      <Col as="main" span={6} md={{ span: 8 }}>text</Col>
+    </Row>
+  </Container>
+);
+```
+
+A setting (`span`, `offset`, a container's `variant`) is a prop; a breakpoint's prop holds the settings from that width up, and `span={{ base: 6, md: 4 }}` says the same. Each renders a `div`, or what `as` gives, and takes its props. Their rules are in `GlobalStyle`, so render it. A breakpoint named like a setting or an HTML attribute (`title`) has no prop of its own, and the build says so: write it inside the setting, `span={{ title: 4 }}`. One whose name JSX can't write (`2xl`) goes there too.
+
+## Brands and modes for a subtree
+
+```tsx
+import { Scope } from "./refract/styled";
+
+<Scope value="blue">…</Scope>;
+<Scope value={{ brand: "blue", theme: "dark" }} as="section">…</Scope>;
+```
+
+`value` is what `scope()` takes, and the element is the same as `<div {...scope(value)}>`. It works in a server component.
+
+A brand that is an island has its styles in a module of its own. Render its component once on a page that uses it; other pages don't load it.
+
+```tsx
+import { Scope } from "./refract/styled";
+import { BlueGlobalStyle } from "./refract/styled/scopes/blue";
+
+<>
+  <BlueGlobalStyle />
+  <Scope value="blue">…</Scope>
+</>;
+```

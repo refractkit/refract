@@ -7,7 +7,7 @@ import styled, { styledComponents, styledComponentsAdapter } from "../src/index.
 import { errors, run } from "./built.js";
 import type { R } from "./built.js";
 
-const FILES = ["_layers", "_part", "components", "components/button", "default-theme", "helpers", "index", "styles", "tokens"];
+const FILES = ["_layers", "_part", "components", "components/button", "default-theme", "helpers", "index", "scope", "styles", "tokens"];
 const JS = FILES.flatMap((f) => [`styled/${f}.d.ts`, `styled/${f}.js`]).sort();
 const TS = FILES.map((f) => `styled/${f}.ts`).sort();
 /** What the family's first member brings: core's modules and the derivations module. */
@@ -30,7 +30,7 @@ describe("the adapter", () => {
   it("directs: each component and `_part` are client modules; the barrel, the index and the layers are not, and the layers import nothing", async () => {
     const { outputs } = await run([{ use: "styled-components" }]);
     for (const f of ["styled/_part.js", "styled/components/button.js"]) expect(outputs.styled[f], f).toMatch(/^"use client";\n/);
-    for (const f of ["styled/index.js", "styled/components.js", "styled/styles.js", "styled/_layers.js"]) expect(outputs.styled[f], f).not.toContain("use client");
+    for (const f of ["styled/index.js", "styled/components.js", "styled/styles.js", "styled/scope.js", "styled/_layers.js"]) expect(outputs.styled[f], f).not.toContain("use client");
     expect(outputs.styled["styled/_layers.js"]).not.toMatch(/\bimport\b\s*[{*"\w]|\bfrom\s+["']/);
   });
   it("with `js: false` prints the TypeScript sources", async () => {
