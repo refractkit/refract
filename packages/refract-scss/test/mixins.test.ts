@@ -12,7 +12,7 @@ import { rulePieces } from "@refractkit/css-print";
 import type { RulePiece } from "@refractkit/css-print";
 import { built, compileAll, message, VERSIONS } from "./built.js";
 import type { Built, Case, R, Result } from "./built.js";
-import { sheetOf } from "./rules-of.js";
+import { sheetOf } from "@theme-registry/theme-fixtures/rules-of";
 import { scss } from "../src/index.js";
 
 const ALL = await fixtures();

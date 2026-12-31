@@ -47,6 +47,8 @@ const packageBlocks = [
   { files: pkgGlob(CSS_FAMILY, "test"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(true, ["css-print"]) }] } },
   // The SCSS tests also run it beside the real CSS adapter and over the conformance fixtures, by package name (dev dependencies; its `src` imports neither).
   { files: pkgGlob(["refract-scss"], "test"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(true, ["css-print", "css", "conformance"]) }] } },
+  // The styled-components tests build the whole CSS family at once, so they use the SCSS adapter too.
+  { files: pkgGlob(["refract-styled-components"], "test"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(true, ["css-print", "css", "scss", "conformance"]) }] } },
   { files: [...pkgGlob(TOOLS, "src"), ...pkgGlob(TOOLS, "test")], rules: { "no-restricted-imports": ["error", { patterns: [
     rx("^@refractkit/(?!core/(adapter|node|query|slots\\.json)$)[^/]+/", TOOL_MSG),
   ] }] } },

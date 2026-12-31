@@ -6,8 +6,8 @@ import { build } from "@refractkit/core/build";
 import { fixtures } from "@refractkit/conformance";
 import { css } from "@refractkit/css";
 import scss from "../src/index.js";
-import { byLayer, sheetOf } from "./rules-of.js";
-import type { Sheet } from "./rules-of.js";
+import { byLayer, sheetOf } from "@theme-registry/theme-fixtures/rules-of";
+import type { Sheet } from "@theme-registry/theme-fixtures/rules-of";
 import { compileMany } from "./sass.js";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

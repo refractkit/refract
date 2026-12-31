@@ -8,8 +8,8 @@ import { build } from "@refractkit/core/build";
 import { css } from "@refractkit/css";
 import { golden } from "@theme-registry/theme-fixtures";
 import scss from "../src/index.js";
-import { byLayer, sheetOf } from "./rules-of.js";
-import type { Rule, Sheet } from "./rules-of.js";
+import { byLayer, sheetOf } from "@theme-registry/theme-fixtures/rules-of";
+import type { Rule, Sheet } from "@theme-registry/theme-fixtures/rules-of";
 import { compileMany } from "./sass.js";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any

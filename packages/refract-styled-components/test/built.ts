@@ -1,0 +1,18 @@
+// A theme built with the adapter beside (or without) its family, the adapter supplied under its name as the command line supplies an installed one.
+import { build } from "@refractkit/core/build";
+import { css } from "@refractkit/css";
+import { scss } from "@refractkit/scss";
+import styled from "../src/index.js";
+
+export type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+export const THEME: R = {
+  format: 2,
+  colors: { ink: "#111111" },
+  components: { button: { parts: { root: { css: { color: { ref: "colors.ink" } } }, icon: { css: { color: { ref: "colors.ink" } } } } } },
+};
+
+export const run = async (adapters: R[], theme: R = THEME, more: R = {}, extra: R = {}): Promise<R> =>
+  (await build(theme as never, { prefix: "df", ...more, adapters } as never, { adapters: { "styled-components": styled, css, scss, ...extra } } as never)) as R;
+
+export const errors = (r: R): R[] => r.messages.filter((m: R) => m.level === "error");
