@@ -296,4 +296,7 @@ describe("lint: adapter and tool packages", () => {
   ])("%s imports %s", async (file, spec, fires) => {
     expect(await ruleIds(file, imp(spec))).toEqual(fires ? ["no-restricted-imports"] : []);
   });
+  it.each([T, "packages/refract/src/core/a.ts"])("%s can't import the private printing package", async (file) => {
+    expect(await ruleIds(file, imp("@refractkit/css-print"))).toEqual(["@typescript-eslint/no-restricted-imports"]);
+  });
 });

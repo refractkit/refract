@@ -62,6 +62,11 @@ const packageBlocks = [
 packageBlocks.push({ files: pkgGlob(["refract-dtcg-import", "refract-migrate"], "src"), rules: { "no-restricted-imports": ["error", { patterns: [
   rx("^@refractkit/(?!core/(adapter|build|config|node|query|slots\\.json)$)[^/]+/", TOOL_MSG),
 ] }] } });
+// The private printing package is bundled by the CSS family's builds only: anywhere else the import would stay in the published code and name a package nobody can install.
+// (A rule of its own name, so it adds to the blocks above and replaces none. The other adapters are already held to core above.)
+packageBlocks.push({ files: ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts"], ignores: [...pkgGlob(ADAPTERS, "src"), ...pkgGlob(ADAPTERS, "test")], rules: { "@typescript-eslint/no-restricted-imports": ["error", { patterns: [
+  rx("^@refractkit/css-print(/|$)", "Only the CSS-family adapters import `@refractkit/css-print`: it is private, and only their builds bundle it."),
+] }] } });
 const boundaries = [nodeBan, ...packageBlocks];
 
 export default tseslint.config(
