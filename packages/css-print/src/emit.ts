@@ -17,6 +17,7 @@ export interface Emit {
 export interface PrintedDeclaration {
   readonly property: string;
   readonly value: string;
+  /** Written exactly ` !important`; another spelling (`!IMPORTANT`) stays in the value. */
   readonly important?: true;
   readonly note?: string;
 }
@@ -27,8 +28,15 @@ export function printedDeclaration(property: string, value: string, note = ""): 
   return { property, value: important === null ? value : important[1]!, ...(important !== null && { important: true as const }), ...(note !== "" && { note }) };
 }
 
-/** The declaration's line; `value` is what is written for the value (default: the value itself). */
-export const declarationLine = (d: PrintedDeclaration, value: string = d.value): string => `${d.property}: ${value}${d.important === true ? " !important" : ""};${d.note ?? ""}`;
+/** How a declaration's text is rewritten on its way out: its value, and its `readable` comment. */
+export interface DeclarationRewrite {
+  value?: (value: string, declaration: PrintedDeclaration) => string;
+  note?: (note: string) => string;
+}
+
+/** The declaration's line. */
+export const declarationLine = (d: PrintedDeclaration, rewrite: DeclarationRewrite = {}): string =>
+  `${d.property}: ${rewrite.value?.(d.value, d) ?? d.value}${d.important === true ? " !important" : ""};${d.note === undefined ? "" : (rewrite.note?.(d.note) ?? d.note)}`;
 
 const pad = (depth: number): string => "  ".repeat(depth);
 

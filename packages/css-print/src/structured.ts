@@ -6,7 +6,7 @@ import { keyframesName, kebab } from "@refractkit/core/adapter";
 import { exprText, literalText, NoForm } from "./expression.js";
 import type { Names } from "./expression.js";
 import { declarationLine, pretty, printedDeclaration } from "./emit.js";
-import type { Emit, PrintedDeclaration } from "./emit.js";
+import type { Emit, DeclarationRewrite, PrintedDeclaration } from "./emit.js";
 
 type Fields = Readonly<Record<string, Expr>>;
 const digits = (n: number): string => String(Math.round(n * 1e4) / 1e4 || n);
@@ -169,8 +169,8 @@ export function keyframesPiece(e: ValueEntry, n: Names): KeyframesPiece {
 }
 
 /** The `@keyframes` block of a piece at `depth`, one block per offset; `value` is what is written for a declaration's value. */
-export function printKeyframes(k: KeyframesPiece, depth: number, out: Emit = pretty, value?: (value: string, declaration: PrintedDeclaration) => string): string {
-  return out.at(`@keyframes ${k.name}`, k.stops.map((s) => out.rule(s.selector, s.declarations.map((d) => declarationLine(d, value?.(d.value, d))), depth + 1)), depth);
+export function printKeyframes(k: KeyframesPiece, depth: number, out: Emit = pretty, rewrite?: DeclarationRewrite): string {
+  return out.at(`@keyframes ${k.name}`, k.stops.map((s) => out.rule(s.selector, s.declarations.map((d) => declarationLine(d, rewrite)), depth + 1)), depth);
 }
 
 /** A keyframes token as an `@keyframes` block at `depth`. */

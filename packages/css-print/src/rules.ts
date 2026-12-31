@@ -3,7 +3,7 @@
 // Written against the output interface only. `rulePieces` gives the rules as data and `printRulePieces` writes them (the SCSS adapter prints the same pieces in partials and mixins); `ruleBlocks` is the two together. The utility classes print last, each layer's in the model's order. An island's file prints its token side and the page colour of its scope element (`themeSurface`), no part rules: they have no carrier yet (step 162 Open 2).
 // A rule that cannot be written (a selector over a state the context lacks, a value with no CSS form) is reported and left out; the tokens and the other rules still print (Q949).
 import { className } from "@refractkit/core/adapter";
-import type { Condition, Core, PrintContext, Rule, ThemeModel } from "@refractkit/core/adapter";
+import type { Condition, Core, PrintContext, ReadForm, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { layerNames } from "./layers.js";
 import { declarationsOf } from "./parts.js";
 import { containerRules } from "./selectors.js";
@@ -15,12 +15,12 @@ import { checkLayers, layerOf, sharedRules, strategySplit } from "./strategy.js"
 import { NoForm } from "./expression.js";
 import type { Names } from "./expression.js";
 import { declarationLine, emitFor, printedDeclaration } from "./emit.js";
-import type { Emit, PrintedDeclaration } from "./emit.js";
+import type { DeclarationRewrite, Emit, PrintedDeclaration } from "./emit.js";
 
 type Print = Pick<PrintContext, "prefix" | "rootSize" | "options" | "report"> & Partial<Pick<PrintContext, "root">>;
 
 /** What a rule is: the reset's, a global element's (or `themeSurface`'s, the motion floor's), a layout structure's, a container's anchor class, a component part's, a utility class. */
-export type RuleKind = "reset" | "global" | "structure" | "anchor" | "part" | "utility";
+export type RuleKind = "reset" | "global" | "structure" | "container" | "part" | "utility";
 
 /** The component part a rule styles, with what a mixin needs to write the rule on a selector of the app's. */
 export interface RulePart {
@@ -30,6 +30,9 @@ export interface RulePart {
   className: string;
   /** The rule's condition as the model names it: axis values, state, `at`, `container`, `env`, `aria`, `data`, `has`, `within`, `pseudo`. */
   condition: Condition;
+  /** With `condition`, what `selector()` needs to write the rule's selector again under a changed condition (an axis taken out): the model rule's own fields. */
+  read?: ReadForm;
+  negatesDisabled?: true;
   /** The other parts (`button.root`) whose class the selectors name too, through `within` or `has`; empty when the rule needs its own part's class only. */
   otherParts: readonly string[];
 }
@@ -69,8 +72,7 @@ export interface RulePieces {
 }
 
 /** How the text of a piece is rewritten on its way out; grouping is decided on the pieces as they are. */
-export interface PrintRewrite {
-  value?: (value: string, declaration: PrintedDeclaration, piece: RulePiece) => string;
+export interface PrintRewrite extends DeclarationRewrite {
   selector?: (selector: string) => string;
   atRule?: (atRule: string) => string;
 }
@@ -82,7 +84,7 @@ function blocksOf(wrappers: readonly string[], rules: readonly RulePiece[], dept
   return rules.map((r) =>
     out.rule(
       rewrite.selector === undefined ? r.selectors : r.selectors.map(rewrite.selector),
-      r.declarations.map((d) => declarationLine(d, rewrite.value?.(d.value, d, r))),
+      r.declarations.map((d) => declarationLine(d, rewrite)),
       depth,
       r.oneLine === true,
     ),
@@ -146,7 +148,7 @@ function piecesOf(selectors: readonly PrintedSelector[], rest: Omit<RulePiece, "
   return [...lists.values()].map((g) => ({ ...rest, selectors: g.items, wrappers: g.wrappers, ...(g.oneLine && { oneLine: true as const }) }));
 }
 
-function rulePart(name: string, condition: Condition, prefix: string): RulePart {
+function rulePart(name: string, { condition, read, negatesDisabled }: Pick<Rule, "condition" | "read" | "negatesDisabled">, prefix: string): RulePart {
   const component = name.slice(0, name.indexOf("."));
   const part = name.slice(name.indexOf(".") + 1);
   const of = (p: string, c: string): string => (p.includes(".") ? p : `${c}.${p}`);
@@ -158,7 +160,7 @@ function rulePart(name: string, condition: Condition, prefix: string): RulePart 
     if (condition.within.has?.part !== undefined) others.add(of(condition.within.has.part, subject.slice(0, subject.indexOf("."))));
   }
   others.delete(name);
-  return { component, part, className: className(component, { prefix, part }), condition, otherParts: [...others] };
+  return { component, part, className: className(component, { prefix, part }), condition, ...(read !== undefined && { read }), ...(negatesDisabled !== undefined && { negatesDisabled }), otherParts: [...others] };
 }
 
 /** A rule's declarations; a value with no CSS form leaves the rule out, reported by the caller (a bug of the printer is thrown, not reported). */
@@ -216,7 +218,7 @@ export function rulePieces(model: ThemeModel, core: Core, ctx: Print, options: {
     for (const r of containerRules(c, prefix)) {
       const own = (c.establishedBy ?? []).find((e) => `.${className(e.component, { prefix, part: e.part })}` === r.selector);
       if (own !== undefined) established.set(`${own.component}.${own.part}`, containerOf(r.declaration));
-      else anchors.push({ kind: "anchor", layer: "refract.base.parts", selectors: [r.selector], wrappers: [], declarations: [containerOf(r.declaration)], source: `containers.${c.name}`, owner: `containers.${c.name}` });
+      else anchors.push({ kind: "container", layer: "refract.base.parts", selectors: [r.selector], wrappers: [], declarations: [containerOf(r.declaration)], source: `containers.${c.name}`, owner: `containers.${c.name}` });
     }
   }
   pieces.push(...anchors);
@@ -243,19 +245,19 @@ export function rulePieces(model: ThemeModel, core: Core, ctx: Print, options: {
     const declarations = declared(() => declarationsOf(r.rule, model, core, n), r.rule, skipped);
     if (declarations === undefined || (declarations.length === 0 && !base)) continue;
     if (base) established.delete(r.part);
-    const part = rulePart(r.part, r.rule.condition, prefix);
+    const part = rulePart(r.part, r.rule, prefix);
     const shared = sharedRules.get(r);
     for (const piece of piecesOf(r.selectors, { kind: "part", layer: r.layer, declarations: base ? [mine, ...declarations] : declarations, source: r.rule.source, owner: part.component, part, ...(r.derived !== undefined && { derived: r.derived }) })) {
       const sharedBy = (shared ?? []).flatMap((x) => {
         const theirs = x.selectors.flatMap((s) => selectorItems(s.selector)).filter((i) => piece.selectors.includes(i));
-        return theirs.length === 0 ? [] : [{ part: rulePart(x.part, x.rule.condition, prefix), selectors: theirs }];
+        return theirs.length === 0 ? [] : [{ part: rulePart(x.part, x.rule, prefix), selectors: theirs }];
       });
       pieces.push(shared === undefined ? piece : { ...piece, sharedBy });
     }
   }
   // a part that establishes a container and has no base rule: its own rule, so the container still exists
   for (const [name, declaration] of established) {
-    const part = rulePart(name, {}, prefix);
+    const part = rulePart(name, { condition: {} }, prefix);
     pieces.push({ kind: "part", layer: "refract.base.parts", selectors: [`.${part.className}`], wrappers: [], declarations: [declaration], source: `containers.${name}`, owner: part.component, part });
   }
 

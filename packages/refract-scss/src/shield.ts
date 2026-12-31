@@ -8,8 +8,11 @@ const LONE_VAR = /^var\(--[A-Za-z0-9_-]+\)$/;
 const KEYWORD = /^-?[A-Za-z][A-Za-z-]*$/;
 /** Words Sass reads as its own: `null` drops the declaration, the others are its operators and booleans. */
 const SASS_WORDS: ReadonlySet<string> = new Set(["null", "true", "false", "not", "and", "or"]);
-/** A number or length as Sass writes it back: no leading or trailing zero to drop, at most 10 decimals, no exponent. */
-const PLAIN = /^(?!-0(?![.\d]))-?(?:0|[1-9]\d{0,14})(?:\.\d{0,9}[1-9])?(?:px|rem|em|ex|ch|lh|rlh|cm|mm|in|pt|pc|vw|vh|vmin|vmax|dvw|dvh|svw|svh|lvw|lvh|cqw|cqh|cqi|cqb|cqmin|cqmax)?$/;
+/** A number or length as Sass writes it back: no leading or trailing zero to drop, at most 10 decimals and 15 digits in all, no exponent. */
+const PLAIN = /^(?!-0(?![.\d]))(?!(?:\D?\d){16})-?(?:0|[1-9]\d{0,14})(?:\.\d{0,9}[1-9])?(?:px|rem|em|ex|ch|lh|rlh|cm|mm|in|pt|pc|vw|vh|vmin|vmax|dvw|dvh|svw|svh|lvw|lvh|cqw|cqh|cqi|cqb|cqmin|cqmax|%|ms|s|deg|turn|fr)?$/;
+
+/** A media query of words alone (`@media (hover: hover)`): nothing in it for Sass to read. */
+const WORDS = /^@media \([a-z-]+(?:: [a-z-]+)?\)$/;
 
 /** `#{"…"}` around the text: `"`, `\` and `#{` escaped; a line break, which a Sass string can't hold, is a space. */
 function quoted(text: string): string {
@@ -38,10 +41,11 @@ export function shieldText(text: string): string {
 }
 
 /**
- * A whole at-rule (`@media (width >= 768px)`): its condition as one string, so Sass neither does its maths, rounds its numbers nor misreads it. What it can't help: Dart Sass 1.50.0 reads
+ * A whole at-rule (`@media (width >= 768px)`): its condition as one string (words alone stay as they are), so Sass neither does its maths, rounds its numbers nor misreads it. What it can't help: Dart Sass 1.50.0 reads
  * a media query again after interpolation and has no `not (…)` there.
  */
 export function shieldAtRule(atRule: string): string {
+  if (WORDS.test(atRule)) return atRule;
   const m = /^(@[\w-]+)\s+([\s\S]+)$/.exec(atRule);
   return m === null ? shieldText(atRule) : `${m[1]} ${quoted(m[2]!.trim())}`;
 }

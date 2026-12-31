@@ -172,6 +172,7 @@ const BROKEN: readonly Case[] = [
   value("@ in a value", "foo(@x)"),
   value("Sass maths", "7px % 2"),
   value("a word Sass drops", "null"),
+  value("a number of more than 15 digits", "1234567.1234567891"),
 ];
 /** The rest of the forms: Sass reads these as written today, and the shield keeps them. */
 const KEPT: readonly Case[] = [
@@ -205,13 +206,14 @@ describe.concurrent("what Sass would change or refuse", () => {
 
 describe("shield", () => {
   it("leaves a lone var(), a keyword and a plain number or length as they are", () => {
-    for (const v of ["var(--df-a)", "inherit", "revert-layer", "currentColor", "-moz-none", "0", "-1.5rem", "12px", "0.0625"]) expect(shield(v)).toBe(v);
+    for (const v of ["var(--df-a)", "inherit", "revert-layer", "currentColor", "-moz-none", "0", "-1.5rem", "12px", "0.0625", "100%", "150ms", "1fr"]) expect(shield(v)).toBe(v);
   });
   it("shields everything else, !important outside", () => {
-    for (const v of ["null", "not", "var(--a, b)", "var(--a) var(--b)", "0.12345678901px", ".5", "1.0", "-0", "1e3", "50%", "#fff", "a b"]) expect(shield(v)).toBe(`#{"${v.replace("#{", "\\#{")}"}`);
+    for (const v of ["null", "not", "var(--a, b)", "var(--a) var(--b)", "0.12345678901px", ".5", "1.0", "-0", "1e3", "1234567.1234567891", "#fff", "a b"]) expect(shield(v)).toBe(`#{"${v.replace("#{", "\\#{")}"}`);
     expect(shield('"a\\b"')).toBe('#{"\\"a\\\\b\\""}');
     expect(shield("0 !important")).toBe("0 !important");
     expect(shield("1px solid!important")).toBe('#{"1px solid"} !important');
+    expect(shield('"a\\\nb"')).toBe('#{"\\"ab\\""}');
     expect(shield('"a\nb"\n"c"')).toBe('#{"\\"a b\\" \\"c\\""}');
   });
 });
