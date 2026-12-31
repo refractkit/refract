@@ -11,6 +11,7 @@ import { OLD_ADAPTER_PACKAGES } from "./load.js";
 import type { OldConfig } from "./load.js";
 import { clone, isObj } from "./path.js";
 import { fileMoves } from "./files.js";
+import { apiUse, sassNames, themeUse } from "./sass.js";
 import { keepName } from "./passes/utilities.js";
 import type { UtilityNames } from "./types.js";
 import { unitSlots } from "./units.js";
@@ -87,6 +88,8 @@ export interface ConfigResult {
   next: string[];
   /** The scope's entries, when the config had one. */
   plan?: Plan;
+  /** The folder, from the project's, that each scss instance prints into, by the folder 0.1's target wrote to (absolute). */
+  sass: { base: string; outAbs?: string }[];
   /** The parent, as loaded (a 0.2 theme's data is there for the added-tokens check). */
   parent: ParentInfo;
   /** What 0.1 printed and what 0.2's prefix is, for the rename items of `naming.ts`. */
@@ -129,6 +132,24 @@ export function nearestPackage(dir: string): { file: string; json: Dict } | unde
     }
     if (dirname(d) === d) return undefined;
   }
+}
+
+/** The Sass compiler a folder has (`sass` or `sass-embedded`, installed or declared), and whether it is older than the theme needs. */
+function sassInstalled(dir: string): { name: string; version: string; old: boolean } | undefined {
+  const names = ["sass", "sass-embedded"];
+  for (let d = resolve(dir); ; d = dirname(d)) {
+    for (const name of names) {
+      const version = nearestPackage(join(d, "node_modules", name))?.file === join(d, "node_modules", name, "package.json") ? String(nearestPackage(join(d, "node_modules", name))!.json["version"]) : undefined;
+      if (version !== undefined) {
+        const [major = 0, minor = 0] = version.split(".").map(Number);
+        return { name, version, old: major < 1 || (major === 1 && minor < 50) };
+      }
+    }
+    if (dirname(d) === d) break;
+  }
+  const pkg = nearestPackage(dir)?.json;
+  const declared = names.find((n) => ["dependencies", "devDependencies"].some((k) => isObj(pkg?.[k]) && (pkg![k] as Dict)[n] !== undefined));
+  return declared === undefined ? undefined : { name: declared, version: "", old: false };
 }
 
 /** The line 0.1 printed for `banner: true` (or an object): the package's name, version and licence, from the `package.json` nearest the target's `outDir` (as 0.1 read it). 0.1 added `built with Refract <version>`. */
@@ -175,6 +196,12 @@ function installedFrom(dir: string, pkgs: readonly string[]): boolean {
     if (dirname(d) === d) return false;
   }
 }
+
+/** The prefix the written config will have, as the targets say it (a target that set none printed `dt`). */
+const prefix0 = (prefixes: readonly { value: string | undefined }[]): string => {
+  const values = new Set(prefixes.map((p) => p.value ?? OLD_DEFAULT_PREFIX));
+  return values.size === 1 ? [...values][0]! : "df";
+};
 
 export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   const { config, file } = i;
@@ -446,9 +473,13 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     }
   }
 
+  /** The folder an instance prints into, from the project's folder (the 0.1 config's), which the report's load path names. */
+  const folderOf = (x: Instance): string => posix(relative(i.inputDir, landing.get(x) ?? (topOut === undefined ? defaultOut : resolve(i.outDir, topOut)))) || ".";
+  const nsNow = sassNames(prefix0(prefixes));
+
   // the files: each target's 0.1 files and the 0.2 files in their place (ADR 0006 decision 3, ADR 0010 decisions 2-5)
   for (const x of instances) {
-    const moves = fileMoves(x.use, x.emit, x.options ?? {}, x.fields["files"] === "components", x.flags ?? {});
+    const moves = fileMoves(x.use, x.emit, x.options ?? {}, x.fields["files"] === "components", x.flags ?? {}, { ...nsNow, base: folderOf(x) });
     if (moves.length === 0) continue;
     const dir = landed(posix(relative(i.inputDir, landing.get(x) ?? defaultOut)));
     const was = x.outDirText === undefined ? "" : `${x.outDirText.replace(/\/$/, "")}/`;
@@ -581,6 +612,16 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   // looked for from the folder the config is written to (that is where the project builds), under the 0.2 name only (an installed 0.1 adapter is not the 0.2 one)
   const missing = [...new Set(instances.filter((y) => y.comment === undefined && Object.prototype.hasOwnProperty.call(OLD_ADAPTER_PACKAGES, y.use)).map((y) => y.use))].filter((use) => !installedFrom(i.outDir, [`@refractkit/${use}`])).map((use) => `@refractkit/${use}`);
   if (missing.length > 0) next.push(`install the adapters the written config names: ${missing.map((m) => `npm install -D ${m}`).join("; ")}`);
+  // a live scss instance: the compiler (the adapter's optional peer), and how a stylesheet loads the output
+  const scss = instances.filter((y) => y.use === "scss" && y.comment === undefined);
+  if (scss.length > 0) {
+    const have = sassInstalled(i.outDir);
+    if (have === undefined) next.push("install the Sass compiler, the scss adapter's peer (1.50.0 or later): npm install -D sass@^1.50.0");
+    else if (have.old) next.push(`${have.name} ${have.version} is older than the Sass theme needs (1.50.0): npm install -D ${have.name}@^1.50.0`);
+    const s = sassNames(resolved.config?.prefix ?? prefix ?? "df", folderOf(scss[0]!));
+    next.push(`Sass: \`${themeUse(s.base)}\` once, in the root stylesheet, and \`${apiUse(s)}\` in each stylesheet that reads variables or mixins, with the project root on Sass's load paths (Vite: css.preprocessorOptions.scss.loadPaths, and .sass for the indented syntax; Next: sassOptions.loadPaths; the sass CLI: --load-path=.)`);
+    next.push(`0.1's SCSS had variables, classes and files, and no maps, mixins, functions or media helpers of its own, so none of those is renamed; 0.2 has ${s.ns}.$tokens, ${s.ns}.value(), a mixin per component part, ${s.ns}.typography() and ${s.ns}.media-up()`);
+  }
   if (plan !== undefined && !unscopedChild) {
     const where = topOut ?? "./refract";
     const child = plan.entries.find((e) => e.own === true)!;
@@ -604,7 +645,7 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
     ...(modePrefixes[0] !== undefined && { modePrefix: modePrefixes[0] }),
     now: resolved.config?.prefix ?? prefix ?? "df",
   };
-  return { text: lines.join("\n"), items, theme, instances, messages, next, ...(plan !== undefined && { plan }), parent: parentInfo, naming, contentGlobs, outputs: [defaultOut, ...instances.flatMap((x) => [...(x.outAbs === undefined ? [] : [x.outAbs]), ...(landing.get(x) === undefined ? [] : [landing.get(x)!])])], targets: instances.map((x) => ({ use: x.use, emit: x.emit, options: x.options ?? {}, flags: x.flags ?? {}, ...(x.outAbs !== undefined && { outAbs: x.outAbs }) })) };
+  return { text: lines.join("\n"), items, theme, instances, messages, next, sass: instances.filter((x) => x.use === "scss").map((x) => ({ base: folderOf(x), ...(x.outAbs !== undefined && { outAbs: x.outAbs }) })), ...(plan !== undefined && { plan }), parent: parentInfo, naming, contentGlobs, outputs: [defaultOut, ...instances.flatMap((x) => [...(x.outAbs === undefined ? [] : [x.outAbs]), ...(landing.get(x) === undefined ? [] : [landing.get(x)!])])], targets: instances.map((x) => ({ use: x.use, emit: x.emit, options: x.options ?? {}, flags: x.flags ?? {}, ...(x.outAbs !== undefined && { outAbs: x.outAbs }) })) };
 }
 
 /** `refract build` as a script runs it: bare, through npx, pnpm (exec) or yarn, or by the library's package name. */

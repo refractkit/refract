@@ -2,6 +2,8 @@
 // `variables.css -> <out>/theme.css`. The 0.1 names are the ones the adapters printed (`emit.ts` of 0.1's core: `theme.css`, `styles.css` + `variables.css`, `<subsystem>.css`, `<group>-<variant>.css`; the SCSS adapter's
 // `.scss`; styled-components' `theme.ts`, `recipes.ts`, `global.ts`, `media.ts`, `scheme.ts`, `styled.d.ts`; JSON's `theme.json`), so the `names` a scan reads in an import are the same words.
 import { isObj } from "./path.js";
+import { apiUse, sassNames, themeUse } from "./sass.js";
+import type { SassNames } from "./sass.js";
 import type { Dict } from "./types.js";
 
 export interface FileMove {
@@ -32,14 +34,14 @@ export interface TargetFlags {
 }
 
 /** What 0.1's target wrote, and where each file is in 0.2. Checked against real 0.1 builds (test/fixtures/0.1-written.json). */
-export function fileMoves(use: string, emit: unknown, options: Dict, filesComponents: boolean, target: TargetFlags = {}): FileMove[] {
-  const out = adapterMoves(use, emit, options, filesComponents);
+export function fileMoves(use: string, emit: unknown, options: Dict, filesComponents: boolean, target: TargetFlags = {}, sass?: SassNames): FileMove[] {
+  const out = adapterMoves(use, emit, options, filesComponents, sass);
   if (target.preview === true && use === "css") out.push({ was: "preview.html", now: "(none)", note: "0.2 writes no preview page" });
   if (target.guide === true) out.push({ was: "llms.txt", now: "(none)", note: "0.2 writes no llms.txt" }, { was: "manifest.json", now: "manifest.json", note: "0.2's manifest is the build's own, in the theme folder, with another shape" });
   return out;
 }
 
-function adapterMoves(use: string, emit: unknown, options: Dict, filesComponents: boolean): FileMove[] {
+function adapterMoves(use: string, emit: unknown, options: Dict, filesComponents: boolean, sass: SassNames = sassNames("df")): FileMove[] {
   const p = emitPlan(emit);
   const out: FileMove[] = [];
   if (use === "css") {
@@ -59,9 +61,11 @@ function adapterMoves(use: string, emit: unknown, options: Dict, filesComponents
     return out;
   }
   if (use === "scss") {
-    if (p.type === "single") out.push({ was: ext(p.file ?? "theme.scss", ".scss"), now: "scss/_theme.scss", note: 'loaded once from the root stylesheet: @use "refract/scss/theme"' });
+    const root = `loaded once from the root stylesheet: ${themeUse(sass.base)}`;
+    const api = `the variables and mixins of every other stylesheet: ${apiUse(sass)}`;
+    if (p.type === "single") out.push({ was: ext(p.file ?? "theme.scss", ".scss"), now: "scss/_theme.scss", note: `${root}; its variables are in scss/_api.scss, ${apiUse(sass)}` });
     else if (p.type === "split") {
-      out.push({ was: ext(p.file ?? "styles.scss", ".scss"), now: "scss/_theme.scss", note: 'loaded once from the root stylesheet: @use "refract/scss/theme"' }, { was: `_${ext(typeof p.variables === "string" ? p.variables : "variables.scss", ".scss")}`, now: "scss/_api.scss", note: 'the variables and mixins of every other stylesheet: @use "refract/scss/api" as *' });
+      out.push({ was: ext(p.file ?? "styles.scss", ".scss"), now: "scss/_theme.scss", note: root }, { was: `_${ext(typeof p.variables === "string" ? p.variables : "variables.scss", ".scss")}`, now: "scss/_api.scss", note: api });
       if (p.utilities !== undefined) out.push({ was: ext(p.utilities, ".scss"), now: "scss/_theme.scss" });
       if (p.base !== undefined) out.push({ was: ext(p.base, ".scss"), now: "scss/_theme.scss" });
     } else if (p.type === "components") {

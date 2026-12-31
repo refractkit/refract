@@ -2,6 +2,9 @@
 // report read the same words. The 0.2 names are the examples' (`brands/08-brands-at-runtime.ts`): `retheme.apply(document, seeds)` puts a partial theme's seeds on the page, `retheme(seeds, { selector })` gives the
 // scope of a section as `{ css, vars }`, and a brand known at build time is a child theme (`extends`), not a runtime call. `retheme` takes seeds (a literal token, a pair, a generator parameter): a token that reads another
 // (`colors.accent: ref("colors.brand.700")`) is no seed and it rejects it.
+import { apiUse, sassNames, themeUse } from "./sass.js";
+import type { SassNames } from "./sass.js";
+
 // A theme expression the scan accepts as a receiver: `theme`, `<name>Theme`, `$theme` and `useTheme()`, after any chain (`this.props.`, `app.`), and any access to a member of it: `.x`, `?.x`, `!.x`, `["x"]`.
 const ID = String.raw`[A-Za-z_$][\w$]*`;
 export const RECV = String.raw`(?:(?:${ID}(?:\(\s*\))?)(?:\?\.|!\.|\.))*(?:theme|\$theme|${ID}Theme|useTheme\(\s*\))`;
@@ -81,6 +84,8 @@ export interface OutDir {
   rel: string;
   /** The adapter: `css`, `scss`, `styled-components`, `json`. */
   use: string;
+  /** Of a scss folder: the folder 0.2 prints into in its place, from the project root. */
+  sass?: string;
 }
 /** What the scan knows of the project (the 0.1 config): the names 0.1 gave its files, the folders it wrote them to and the adapters it used. */
 export interface ScanNames {
@@ -94,6 +99,8 @@ export interface ScanNames {
   roots?: readonly string[];
   /** The adapters the written config has commented out ("not supported yet"): their `@refract-theme/...` module needs the adapter enabled. */
   disabled?: ReadonlySet<string>;
+  /** How the app's stylesheets load the 0.2 SCSS; the default is the default folder and prefix. */
+  sass?: SassNames;
 }
 
 /** What a row says of one match: its own words, built from what the call holds (the literal arguments of `getClass`). */
@@ -158,7 +165,7 @@ export const GET_CLASS: ScanRow = {
 
 const IMPORT_ROWS: ScanRow[] = [
   { id: "import-css", was: "an import of a 0.1 stylesheet (a <link>, an import, @import, a dynamic import, ?inline)", pattern: /(?!)/, via: "imports", now: 'the theme\'s one stylesheet: import "@refract-theme/theme.css" (a component\'s own file, with files: "components", is @refract-theme/components/<name>.css)', fix: "write the import the 0.2 path names; 0.1's variables file and rules file are one file in 0.2, so two imports become one" },
-  { id: "import-scss", was: "an @use, @import or @forward of a 0.1 Sass file", pattern: /(?!)/, via: "imports", now: 'the 0.2 entries: @use "refract/scss/theme" once from the root stylesheet, and @use "refract/scss/api" as * in every other stylesheet', fix: "write the line the 0.2 path names (the folder is the config's out; with link or package the path is @refractkit/manifest/scss/theme)" },
+  { id: "import-scss", was: "an @use, @import or @forward of a 0.1 Sass file", pattern: /(?!)/, via: "imports", now: "the 0.2 entries: scss/theme once from the root stylesheet (it prints the rules), and scss/api as a module in every other stylesheet (it prints nothing)", fix: "write the line each place names, with the project root on Sass's load paths; an @use stands before every other rule of its file" },
   { id: "import-styled", was: "an import of a 0.1 styled-components file (theme, recipes, global, media, scheme, color-math)", pattern: /(?!)/, via: "imports", now: 'the styled module: import { ... } from "@refract-theme/styled"', fix: "import what the line used from the styled subpath" },
   { id: "import-json", was: "an import of a 0.1 JSON file", pattern: /(?!)/, via: "imports", now: 'theme.json of the JSON adapter: import tokens from "@refract-theme/theme.json" (its shape is 0.2\'s: tokens and rules as data)', fix: "import the 0.2 file and re-check the keys the code reads" },
   { id: "import-other", was: "a path to a file 0.1 wrote (a string in angular.json, styleUrls, a Vue src, tsconfig paths, new URL(...), meta.load-css)", pattern: /(?!)/, via: "imports", now: "0.2 writes its own files (the Renames section says where each of 0.1's went)", fix: "see the Renames section" },
@@ -282,7 +289,7 @@ export function packageNow(pkg: string, sub: string): string {
 }
 
 /** What an import (or a path in a string) of a 0.1 file becomes, by the kind of file; `useOf` is the adapter of the folder it resolved into. */
-function importSay(spec: string, stmt: string, useOf: string | undefined, names: ScanNames): { row: string; said: Said } | undefined {
+function importSay(spec: string, stmt: string, useOf: string | undefined, names: ScanNames, folder?: string): { row: string; said: Said } | undefined {
   const clean = spec.replace(/[?#].*$/, "");
   const ext = extOf(clean);
   const base = clean.split(/[\\/]/).pop() ?? clean;
@@ -308,8 +315,16 @@ function importSay(spec: string, stmt: string, useOf: string | undefined, names:
   }
   if (kind === "scss") {
     const vars = /(?:^|\.)(?:variables|tokens)$/.test(name);
-    const rule = /^@forward/.test(stmt) ? "@forward" : "@use";
-    return { row: "import-scss", said: { now: (vars ? `${rule} "refract/scss/api"${rule === "@use" ? " as *" : ""} in place of ${at}: the variables and the mixins; the variables carry 0.2's names (--<prefix>-color-brand is $<prefix>-color-brand): see the variables map of migrate-classes.json` : `@use "refract/scss/theme" in place of ${at} (the rules 0.1 printed), loaded once from the root stylesheet`) + need("scss", "refract/scss") } };
+    const sass = names.sass ?? sassNames("df");
+    const base = folder ?? sass.base;
+    const api = apiUse(sass, base);
+    const forward = `@forward "${base}/scss/api";`;
+    let now: string;
+    if (!/^@/.test(stmt)) now = `the path "${base}/scss/theme" in place of ${at} for the rules, "${base}/scss/api" for the variables and mixins`;
+    else if (/^@forward/.test(stmt)) now = vars ? `\`${forward}\` in place of ${at}: the variables and mixins, under 0.2's names` : `\`${forward}\` in place of ${at} for the variables and mixins (0.2's names); the rules are \`${themeUse(base)}\`, once, in the root stylesheet`;
+    else if (vars) now = `\`${api}\` in place of ${at}: the variables and mixins, printing nothing; each variable takes its 0.2 name through ${sass.ns}. (the variables list)`;
+    else now = `\`${themeUse(base)}\` in place of ${at} (the rules 0.1 printed), once, from the root stylesheet; where the file also read variables of it, add \`${api}\``;
+    return { row: "import-scss", said: { now: now + need("scss", "scss/api") } };
   }
   if (kind === "json") return { row: "import-json", said: { now: (base === ".refract-build.json" ? "no file: 0.2 has no build stamp, refract build --check is the freshness test" : `import tokens from "@refract-theme/theme.json" in place of ${at}: the JSON adapter's shape is 0.2's (tokens and rules as data), so re-check the keys the code reads`) + need("json", "theme.json") } };
   if (kind === "styled") {
@@ -477,7 +492,7 @@ export function scanText(text: string, names: ScanNames = { files: new Set() }, 
     if (viaTail && !names.files.has(stem(clean)) && !/(?:^|\/)(?:theme|recipes|global|media|scheme|color-math|styled\.d|styles|variables|\.refract-build)\.[\w.]+$/.test(clean) && !/\.(?:css|scss|json)$/.test(clean)) return;
     // a path in a string is 0.1's only when it points into a folder 0.1 wrote to: a file name alone (src/styles.css) is not
     if (str && dir === undefined) return;
-    const r = importSay(path, stmt, dir?.use, names);
+    const r = importSay(path, stmt, dir?.use, names, dir?.sass);
     if (r === undefined) return;
     seen.add(key);
     const row = str && !/^(?:from|import|require|@(?:use|import|forward)|<link)/.test(stmt) ? ROW("import-other") : ROW(r.row);
@@ -507,7 +522,7 @@ function noted(now: string, names: ScanNames): string {
   if (d.has("styled-components") && now.includes("@refract-theme/styled") && !now.includes("commented out")) add.push("styled-components");
   if (d.has("css") && now.includes("@refract-theme/theme.css") && !now.includes("commented out")) add.push("css");
   if (d.has("json") && now.includes("@refract-theme/theme.json") && !now.includes("commented out")) add.push("json");
-  if (d.has("scss") && now.includes("refract/scss") && !now.includes("commented out")) add.push("scss");
+  if (d.has("scss") && now.includes("/scss/") && !now.includes("commented out")) add.push("scss");
   return add.length === 0 ? now : `${now} (the ${add.join(" and ")} adapter${add.length > 1 ? "s are" : " is"} written commented out in refract.config.ts: enable ${add.length > 1 ? "them" : "it"} for this module to exist)`;
 }
 /** `rel` against the folder of `file`, both as `/` paths. */

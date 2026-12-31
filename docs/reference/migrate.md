@@ -168,9 +168,36 @@ alone cannot tell such a layer from a part.
 ### Adapter instances not built yet
 
 <a id="rule-migrate-adapters"></a>
-An adapter instance that is not built yet (SCSS, styled-components, a baked-values instance from 0.1's `inline` targets)
-is written commented out in `refract.config.ts` and listed in the report, so a ported theme builds with exit 0 and
-warnings.
+An adapter instance that is not built yet (styled-components, a baked-values instance from 0.1's `inline` targets) is
+written commented out in `refract.config.ts` and listed in the report, so a ported theme builds with exit 0 and
+warnings. A 0.1 `scss` target is written live; "Next steps" names `@refractkit/scss` and, when the project has no
+compiler, `sass`.
+
+### A project on 0.1's SCSS
+
+<a id="rule-migrate-scss"></a>
+0.1's SCSS gave an app `$` variables, classes and files. It had no maps, mixins, functions or media helpers, so an
+app's own maps and mixins change only in the variables they read. With `--scan` (name the stylesheets:
+`--scan "src/**/*.scss"`), each place gets the line that replaces it. The folder below is the config's `out` with the
+instance's own, and `dt` is the prefix, the namespace `refract init` prints; the project root is on Sass's load paths.
+
+| In 0.1 | In 0.2 |
+| --- | --- |
+| `@use` of the variables file | `@use "refract/scss/api" as dt;` (prints nothing) |
+| `@use` of the rules file, or of the single `theme.scss` | `@use "refract/scss/theme";` once, in the root stylesheet, and the `api` line where variables are read |
+| `$dt-colors-brand` | `dt.$color-brand`: no prefix, and the namespace 0.2 gives the token |
+| a variable Sass calculates with (`* 2`, `rgba()`, `-$x`, `@media`) | `dt.value("color-brand")`: the variable is `var(…)`, this is its value at the defaults |
+| `@extend` of a component's class | `@include dt.button;`, with the axis as an argument where 0.1's recipe became an axis value |
+| `@extend` of a typography class the theme lists as a mixin class | `@include dt.typography("text.label");` |
+| `@media (min-width: 768px)` written by hand at a breakpoint | `@include dt.media-up(md)` |
+
+The report also lists the lines of a partial, `_old-names.scss`, that defines each old name found, for a move in two
+steps. A prefixed `@forward "refract/scss/api" as dt-*;` does not do that: it makes `$dt-color-brand`, not
+`$dt-colors-brand`, on Sass 1.50 and 2.
+
+No line is proposed for an `@extend` of a colour, layout, border, effect or animation recipe class (0.2 has no Sass
+mixin for them), and a variable the written theme does not print (a tone nothing reads) has no 0.2 name. A theme written
+with check errors has no names yet: fix them and run again.
 
 ## The report
 

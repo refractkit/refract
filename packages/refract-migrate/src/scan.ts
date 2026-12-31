@@ -4,6 +4,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { NO_CLASS, componentHelper, scanText } from "./call-sites.js";
 import type { ScanNames } from "./call-sites.js";
+import { apiUse, sassArg, sassMaths, sassNames } from "./sass.js";
+import type { SassNames } from "./sass.js";
 import { mixinMoves } from "./passes/mixin-classes.js";
 import { keepName } from "./passes/utilities.js";
 import { byText } from "./path.js";
@@ -151,6 +153,51 @@ const VAR_SUBS = "colors|typography|layout|effects|borders|animation|globals|com
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const kebab = (s: string): string => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 
+const SASS_FILE = /\.(?:s[ac]ss|vue|svelte|astro)$/;
+/** A `@media` of one width, the only query a mixin can replace whole; `screen and` in front of it goes. */
+const MEDIA = /^\s*(@media\s+(?:(?:only\s+)?screen\s+and\s+)?\(\s*(min|max)-width\s*:\s*(?:#\{\s*)?([^(){}]+?)(?:\s*\})?\s*\))\s*(?=\{|$)/;
+
+/** The mixin that prints what a hand-written `@media` of a theme breakpoint asks for, or undefined: `min-width` at the breakpoint is `media-up`, `max-width` just under it `media-down`. */
+function mediaMixin(line: string, raw: Dict, was: string, sass: SassNames): { query: string; include: string } | undefined {
+  const m = MEDIA.exec(line);
+  if (m === null) return undefined;
+  const widths = Object.entries((raw["breakpoints"] ?? {}) as Record<string, unknown>).flatMap(([name, v]) => {
+    const px = typeof v === "number" ? v : typeof v === "string" && /^\d+(\.\d+)?px$/.test(v) ? Number.parseFloat(v) : undefined;
+    return px === undefined ? [] : [[name, px] as const];
+  });
+  const written = m[3]!.trim();
+  const named = new RegExp(String.raw`^(?:[\w-]+\.)?\$${was === "" ? "" : `${esc(was)}-`}breakpoints-([\w-]+)$`).exec(written)?.[1]?.toLowerCase();
+  const length = /^(\d+(?:\.\d+)?)(px|em|rem)$/.exec(written);
+  const px = length === null ? undefined : Number(length[1]) * (length[2] === "px" ? 1 : 16);
+  const min = m[2] === "min";
+  const hit = widths.find(([name, at]) => (named !== undefined ? min && name.toLowerCase() === named : px !== undefined && (min ? px === at : Math.abs(at - px - 1) < 0.001 || Math.abs(at - px - 0.02) < 0.001)));
+  return hit === undefined ? undefined : { query: m[1]!, include: `@include ${sass.ns}.media-${min ? "up" : "down"}(${sassArg(hit[0])})` };
+}
+
+/** The mixin that writes on an app's own selector what a 0.1 class printed, for a Sass `@extend` of it. */
+function classMixin(cls: string, lead: string, i: ScanInput, moves: ReadonlyMap<string, string>, sass: SassNames): string | undefined {
+  const man = i.manifest;
+  const own = (c: string): string => (i.prefix !== "" && c.startsWith(`${i.prefix}-`) ? c.slice(i.prefix.length + 1) : c);
+  const rest = cls.slice(lead.length).toLowerCase();
+  const grouped = (i.axisClasses ?? []).find((g) => `components-${g.was?.component ?? g.component}-${g.recipe}`.toLowerCase() === rest);
+  if (grouped !== undefined) {
+    const part = man?.components[grouped.component]?.[grouped.part];
+    return part === undefined ? undefined : `@include ${sass.ns}.${own(part)}($${kebab(grouped.axis)}: ${grouped.value === true ? "true" : JSON.stringify(String(grouped.value))})`;
+  }
+  const mixin = moves.get(rest);
+  if (mixin !== undefined) {
+    const groups = ((i.raw["typography"] as { mixins?: Record<string, unknown> } | undefined)?.mixins ?? {}) as Record<string, unknown>;
+    for (const [group, items] of Object.entries(groups))
+      for (const name of Object.keys((items ?? {}) as object)) if (`typography-${kebab(group)}-${kebab(name)}` === mixin) return `@include ${sass.ns}.typography(${sassArg(`${group}.${name}`)})`;
+    return undefined;
+  }
+  const segs = rest.split("-");
+  if (segs[0] !== "components") return undefined;
+  const key = Object.keys(man?.components ?? {}).find((k) => k.toLowerCase() === segs[1]);
+  const part = key === undefined ? undefined : Object.entries(man!.components[key]!).find(([p]) => p.toLowerCase() === segs.slice(2).join("-") || kebab(p) === segs.slice(2).join("-"));
+  return part === undefined ? undefined : `@include ${sass.ns}.${own(part[1])}`;
+}
+
 /** Reads the files and lists every call site, and every 0.1 class and variable (once each, with the places it stands), with its 0.2 name or why it has none. */
 export function scan(i: ScanInput): ScanResult {
   const empty: string[] = [];
@@ -175,6 +222,10 @@ export function scan(i: ScanInput): ScanResult {
   const places = new Map<string, string[]>();
   const vplaces = new Map<string, string[]>();
   const built = new Map<string, string[]>();
+  const sass = i.names.sass ?? sassNames(i.prefix);
+  /** The places where Sass calculates with a 0.1 variable, and the classes it extends. */
+  const maths = new Map<string, string[]>();
+  const extended = new Map<string, string[]>();
   let hits = 0;
   for (const file of list) {
     let text: string;
@@ -190,8 +241,19 @@ export function scan(i: ScanInput): ScanResult {
       const specific = h.now !== h.row.now;
       items.push({ kind: "call-site", path: `calls.${h.row.id}`, source: { file: name, line: h.line }, what: `${h.was}. In 0.2: ${h.now}`, fix: h.fix, entries: [], snippet: h.snippet, group: { was: h.row.was, now: h.row.now }, ...(specific && { detail: h.now }) });
     }
+    if (SASS_FILE.test(file) && i.names.adapters?.has("scss") === true) {
+      text.split("\n").forEach((l, k) => {
+        const m = mediaMixin(l, i.raw, i.was, sass);
+        if (m === undefined) return;
+        hits++;
+        const was = "a hand-written media query at a theme breakpoint (0.1's SCSS had no media helpers)";
+        const now = "the media mixins of scss/api, which print the query the theme's own rules use";
+        items.push({ kind: "call-site", path: "calls.media-query", source: { file: name, line: k + 1 }, what: `${was}. In 0.2: \`${m.include}\` in place of \`${m.query}\``, fix: `write the include, in a file that has \`${apiUse(sass)}\``, entries: [], snippet: l.trim(), group: { was, now }, detail: `\`${m.include}\` in place of \`${m.query}\`` });
+      });
+    }
     if (!i.customNaming) {
       const lines = text.split("\n");
+      const isSass = SASS_FILE.test(file);
       lines.forEach((l, k) => {
         const matched: [number, number][] = [];
         for (const m of l.matchAll(classRe)) {
@@ -201,6 +263,7 @@ export function scan(i: ScanInput): ScanResult {
           const map = runtime ? built : places;
           const key = runtime ? `${m[0]}*` : m[0];
           map.set(key, [...(map.get(key) ?? []), `${name}:${k + 1}`]);
+          if (isSass && !runtime && /(^|\s)@extend\b/.test(l)) extended.set(key, [...(extended.get(key) ?? []), `${name}:${k + 1}`]);
         }
         // a class whose prefix is a variable or a concatenation (`${prefix}-utilities-...`, `PFX + "-components-..."`) is built at run time
         for (const m of l.matchAll(anyRe)) {
@@ -223,6 +286,7 @@ export function scan(i: ScanInput): ScanResult {
           const key = `${m[1]!}${lead}${m[2]!}${runtime ? "*" : ""}`;
           const map = runtime ? built : vplaces;
           map.set(key, [...(map.get(key) ?? []), `${name}:${k + 1}`]);
+          if (isSass && !runtime && m[1] === "$" && sassMaths(l, key)) maths.set(key, [...(maths.get(key) ?? []), `${name}:${k + 1}`]);
         }
       });
     }
@@ -302,16 +366,33 @@ export function scan(i: ScanInput): ScanResult {
     byOld.set(path.split(".").map((x) => x.toLowerCase()).join("-"), v);
     byOld.set(path.split(".").map(kebab).join("-"), v);
   }
+  for (const [cls, at] of [...extended].sort((a, b) => byText(a[0], b[0]))) {
+    const it = items.find((x) => x.path === `classes.${cls}`);
+    if (it === undefined) continue;
+    const include = classMixin(cls, lead, i, moves, sass);
+    it.what += include !== undefined ? `; Sass extends it (${at.join(", ")}): write \`${include};\` there in place of the @extend, in a file that has \`${apiUse(sass)}\` (the mixin writes the rules on your own selector)` : `; Sass extends it (${at.join(", ")}): 0.2 has no Sass mixin for it, only the class in the markup`;
+  }
+  /** The alias line of each 0.1 Sass variable found, for a partial that keeps the old names. */
+  const aliases: string[] = [];
   for (const key of [...vplaces.keys()].sort(byText)) {
     const at = vplaces.get(key)!;
     const sigil = key.startsWith("--") ? "--" : "$";
     const rest = key.slice(sigil.length + lead.length).toLowerCase();
     const now = byOld.get(rest);
-    if (man === undefined) put(key, null, `the 0.1 variable ${key} is spelled another way in 0.2 (the trial build did not run, so the name is not known): 0.2 prints --<prefix>-<namespace>-<path> in kebab case (--${full("color")}-brand for colors.brand)`, "read the name from manifest.json (tokens.<path>.variable) after refract build", at, "variables");
-    else if (now !== undefined) put(key, sigil === "--" ? now : `$${now.slice(2)}`, `the 0.1 variable ${key} is ${sigil === "--" ? now : `$${now.slice(2)}`} in 0.2`, "rename it where it stands (migrate-classes.json maps every variable found)", at, "variables");
-    else if (/^(breakpoints|containers)-/.test(rest)) put(key, null, `the 0.1 variable ${key} has no 0.2 variable: a ${rest.startsWith("b") ? "breakpoint" : "container size"} is a condition name in 0.2, not a token`, `write the query by its name (at: "${rest.split("-").slice(1).join("-")}" in the theme, or the media mixins of refract/scss/api in SCSS)`, at, "variables");
+    if (man === undefined) put(key, null, `the 0.1 variable ${key} is spelled another way in 0.2 (the trial build did not run, so the name is not known): 0.2 prints ${sigil === "--" ? `--<prefix>-<namespace>-<path> in kebab case (--${full("color")}-brand for colors.brand)` : `$<namespace>-<path> in kebab case, read through the module (${sass.ns}.$color-brand for colors.brand)`}`, sigil === "--" ? "read the name from manifest.json (tokens.<path>.variable) after refract build" : "fix the written theme's errors and run migrate again, or read the name from scss/_tokens.scss after refract build", at, "variables");
+    else if (now !== undefined && sigil === "--") put(key, now, `the 0.1 variable ${key} is ${now} in 0.2`, "rename it where it stands (migrate-classes.json maps every variable found)", at, "variables");
+    else if (now !== undefined && now.startsWith(i.prefix === "" ? "--" : `--${i.prefix}-`)) {
+      // the module's variable has no prefix: `--acme-color-brand` is `$color-brand`
+      const bare = now.slice(i.prefix === "" ? 2 : i.prefix.length + 3);
+      const calc = maths.get(key);
+      aliases.push(`${key}: ${calc === undefined ? `${sass.ns}.$${bare}` : `${sass.ns}.value("${bare}")`};`);
+      put(key, `${sass.ns}.$${bare}`, `the 0.1 variable ${key} is $${bare} in 0.2's module: write \`${sass.ns}.$${bare}\` in its place (and in place of a namespace before it), in a file that has \`${apiUse(sass)}\`${calc === undefined ? "" : `; it is var(…), so where Sass calculates with it (${calc.join(", ")}) write \`${sass.ns}.value("${bare}")\`, the literal value`}`, "rename it where it stands (migrate-classes.json maps every variable found)", at, "variables");
+    }
+    else if (/^(breakpoints|containers)-/.test(rest)) put(key, null, `the 0.1 variable ${key} has no 0.2 variable: a ${rest.startsWith("b") ? "breakpoint" : "container size"} is a condition name in 0.2, not a token`, `write the query by its name (at: "${rest.split("-").slice(1).join("-")}" in the theme${sigil === "$" && rest.startsWith("b") ? `, or \`@include ${sass.ns}.media-up(${sassArg(rest.split("-").slice(1).join("-"))})\` in SCSS` : ""})`, at, "variables");
     else put(key, null, `the 0.1 variable ${key} has no 0.2 variable the written theme prints: 0.1 printed a tone or a derived value for every token, and 0.2 prints the tokens that are written`, "use a variable the manifest lists, or write the token", at, "variables");
   }
+  if (aliases.length > 0)
+    items.push({ kind: "call-site", path: "sass.old-names", source: {}, what: `to keep the old Sass names for a while, save these lines as _old-names.scss and load it where the old file was loaded (\`@use "old-names" as *;\`, or as your old namespace). \`@forward "${sass.base}/scss/api" as ${lead}*;\` does not do it: it makes 0.2's names with the prefix, not 0.1's`, fix: "write the new names where the old ones stand, then delete the partial", entries: [apiUse(sass), ...aliases] });
   for (const cls of [...built.keys()].sort(byText)) {
     const what = cls.startsWith("*") ? `a class is built at run time with ${cls.slice(1, -1)} in it` : `a ${cls.startsWith("-") || cls.startsWith("$") ? "variable" : "class"} is built at run time from ${cls.slice(0, -1)}`;
     put(cls, null, `${what}: migrate cannot tell which 0.1 names it makes, and it is not listed as one`, "find the names it makes (the markup's own list, or the values the variable takes) and write their 0.2 names; a utility class built at run time also goes in utilities.keep; migrate-classes.json maps the literal start to null", built.get(cls)!, cls.startsWith("--") || cls.startsWith("$") ? "variables" : "classes");
