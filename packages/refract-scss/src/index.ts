@@ -1,5 +1,5 @@
 // The SCSS adapter (0.2): a Sass module with two entries (ADR 0010 decision 4). `scss/_theme.scss` emits the theme and is loaded once; `scss/_api.scss` emits nothing and is what other stylesheets load. Both start
-// with the version guard. The members so far are the tokens (`tokens.ts`), the registry's maps (`maps.ts`) and the functions (`functions.ts`); no rules yet. Written against `@refractkit/core/adapter` and `/options` only.
+// with the version guard. The members so far are the tokens (`tokens.ts`), the registry's maps (`maps.ts`), the functions (`functions.ts`) and the condition mixins (`media.ts`, `conditions.ts`); no rules of its own yet. Written against `@refractkit/core/adapter` and `/options` only.
 import { className, defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import { obj } from "@refractkit/core/options";
 import { guard } from "./guard.js";
@@ -8,6 +8,8 @@ import { tokensFile } from "./tokens.js";
 import { mapsFile } from "./maps.js";
 import { functionsFile } from "./functions.js";
 import { errorsScss } from "./errors.js";
+import { mediaScss } from "./media.js";
+import { conditionsFile } from "./conditions.js";
 
 export const scssAdapter = defineAdapter({
   name: "scss",
@@ -41,10 +43,12 @@ export const scssAdapter = defineAdapter({
     return [
       { path: "scss/_theme.scss", contents: `${loudBanner(ctx.banner)}${use}` },
       // nothing this file loads may reach the CSS, so its banner is a silent comment
-      { path: "scss/_api.scss", contents: `${silent}${use}@forward "tokens";\n@forward "maps";\n@forward "functions";\n` },
+      { path: "scss/_api.scss", contents: `${silent}${use}@forward "tokens";\n@forward "maps";\n@forward "functions";\n@forward "media";\n@forward "conditions";\n` },
       { path: "scss/_tokens.scss", contents: `${silent}${tokens.text}` },
       { path: "scss/_maps.scss", contents: `${silent}${mapsFile(model, core, ctx.prefix, ctx.rootSize, new Set(tokens.notPrinted.map((x) => x.entry.path)))}` },
       { path: "scss/_functions.scss", contents: `${silent}${functionsFile(model, core, tokens)}` },
+      { path: "scss/_media.scss", contents: `${silent}${mediaScss}` },
+      { path: "scss/_conditions.scss", contents: `${silent}${conditionsFile(model, core, ctx.prefix)}` },
       { path: "scss/_errors.scss", contents: `${silent}${errorsScss}` },
       { path: "scss/_guard.scss", contents: `${silent}${guard}` },
     ];
