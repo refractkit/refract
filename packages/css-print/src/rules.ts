@@ -5,12 +5,13 @@
 import { className } from "@refractkit/core/adapter";
 import type { Condition, Core, PrintContext, ReadForm, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { layerNames } from "./layers.js";
-import { declarationsOf } from "./parts.js";
+import { declarationsOf, partDeclarations } from "./parts.js";
 import { containerRules } from "./selectors.js";
 import { printStructuralRule, selector } from "./selectors.js";
 import type { PrintedSelector } from "./selectors.js";
 import { selectorItems } from "./specificity.js";
-import { layerText, nameFormOf } from "./tokens.js";
+import { layerText, nameFormOf, scopeBlock } from "./tokens.js";
+import type { ScopeFile } from "./tokens.js";
 import { checkLayers, layerOf, sharedRules, strategySplit } from "./strategy.js";
 import { NoForm } from "./expression.js";
 import type { Names } from "./expression.js";
@@ -298,4 +299,20 @@ export function rulePieces(model: ThemeModel, core: Core, ctx: Print, options: {
     ctx.report({ code: "css.not-yet", path: rule.source, problem: `the css adapter does not print the rule ${rule.source}: ${why}`, fix: "it is printed when the state or value reaches what the adapter can write; remove the rule to silence this" });
   checkLayers(pieces.map((p) => ({ layer: p.layer, rule: { source: p.source } })), deepest);
   return { pieces, skipped, components: split ? strategies.flatMap((x) => (x.component === undefined ? [] : [x.component])) : [] };
+}
+
+/**
+ * The body of each island's file, for the islands that change something (core said build.scope-empty of the others): its token side and the page colour of its scope element (`globals.themeSurface`; its part rules
+ * have no carrier yet). `opts.pruned` is what the theme's own blocks leave out (`tokenBlock`): an island's file says it again where its changes reach.
+ */
+export function islandBlocks(model: ThemeModel, core: Core, prefix: string, rootSize: number, opts: NonNullable<Parameters<typeof scopeBlock>[5]> = {}): { name: string; deepest: number; file: ScopeFile }[] {
+  return (model.scopes ?? []).flatMap((s) => {
+    const island = s.model;
+    if (island === undefined || island.scope === undefined || s.changed.length === 0) return [];
+    const surface = s.themeSurface === true ? island.rules.find((r) => r.owner.path === "globals.themeSurface") : undefined;
+    const names: Names = { core, prefix, rootSize, ...(opts.readable === true && opts.min !== true && { readable: true }), ...(island.context.external !== undefined && { externalPrefix: island.context.external.prefix }) };
+    const lines = surface === undefined ? [] : partDeclarations(surface, island, core, names);
+    const file = scopeBlock(island, core, prefix, rootSize, lines, { ...opts, ...(model.context.tokens !== undefined && { tokens: model.context.tokens }) });
+    return [{ name: s.name, deepest: s.deepest, file }];
+  });
 }

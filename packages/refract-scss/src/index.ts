@@ -1,8 +1,8 @@
 // The SCSS adapter (0.2): a Sass module with two entries (ADR 0010 decision 4). `scss/_theme.scss` emits the theme and is loaded once; `scss/_api.scss` emits nothing and is what other stylesheets load. Both start
 // with the version guard. The theme is printed in partials (`partials.ts`); the members are the tokens (`tokens.ts`), the registry's maps (`maps.ts`), the functions (`functions.ts`) and the condition mixins (`media.ts`,
 // `conditions.ts`), and a mixin per component part (`mixins.ts`). Written against the output interface and the shared printing code.
-import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
-import { bool, obj, opt } from "@refractkit/core/options";
+import { defineAdapter, FIRST_PARTY_KINDS, kebab } from "@refractkit/core/adapter";
+import { bool, obj, oneOf, opt } from "@refractkit/core/options";
 import { bannerComment, classMapOf, derivationsModule, tokenBlock } from "@refractkit/css-print";
 import { partials, scssFloor } from "./partials.js";
 import { guard } from "./guard.js";
@@ -19,7 +19,7 @@ export const scssAdapter = defineAdapter({
   name: "scss",
   api: 1,
   // the css adapter's; any other key is `config.adapter-option`
-  options: obj({ forcedColors: opt(bool()), readable: opt(bool()), derivations: opt(bool()) }),
+  options: obj({ files: opt(oneOf(["single", "components"])), forcedColors: opt(bool()), readable: opt(bool()), derivations: opt(bool()) }),
   codes: {
     "scss.brand-selector": { level: "note" },
     "scss.fonts-base-doubled": { level: "warning" },
@@ -79,16 +79,17 @@ export const scssAdapter = defineAdapter({
       { path: "scss/_guard.scss", contents: `${silent}${guard}` },
     ];
   },
-  // the manifest's class side (ADR 0005 decision 1): each part's class string, the css adapter's. No island file is printed yet, so no `scopes`
-  markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix) }),
+  // the manifest's class side (ADR 0005 decision 1): each part's class string, the css adapter's, and the partial of each island that prints one
+  markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter((x) => x.changed.length > 0).map((x) => [x.name, `./scss/scopes/${kebab(x.name)}`])) }),
   floor: scssFloor,
-  defaults: { forcedColors: false },
-  // the partials the entries load are not subpaths; a component's partial is one, for a project that loads single components, and so are the font faces
-  exports: (model) => ({
+  defaults: { files: "single", forcedColors: false },
+  // the partials the entries load are not subpaths; a component's partial is one, for a project that loads single components, and so are the font faces and the islands
+  exports: (model, _core, ctx) => ({
     "./scss/theme": "scss/_theme.scss",
     "./scss/api": "scss/_api.scss",
     ...(model.context.fontFaces.length > 0 && { "./scss/fonts": "scss/_fonts.scss" }),
-    ...(model.rules.some((r) => r.owner.kind === "part") && { "./scss/components/*": "scss/components/_*.scss" }),
+    ...((model.scopes ?? []).some((x) => x.changed.length > 0) && { "./scss/scopes/*": "scss/scopes/_*.scss" }),
+    ...((ctx.options["files"] === "components" || model.rules.some((r) => r.owner.kind === "part")) && { "./scss/components/*": "scss/components/_*.scss" }),
   }),
 });
 export { scssAdapter as scss };

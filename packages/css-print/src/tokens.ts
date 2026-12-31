@@ -696,11 +696,11 @@ export interface ScopeFile {
  * expression over all of its `dep` (no default to fall back on: the island's block is the only place the token is declared at this element), then a copy of each mode block the changed tokens need, under `:where(…)` so the
  * specificity stays (0,1,0). What is printed is `model.scope` (core decided it, once, for every adapter): this function only spells it.
  */
-export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, surface: readonly string[] = [], opts: { min?: boolean; readable?: boolean; pruned?: Block["pruned"]; tokens?: ReadonlySet<string> } = {}): ScopeFile {
+export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, surface: readonly string[] = [], opts: TokenPrint & { pruned?: Block["pruned"]; tokens?: ReadonlySet<string> } = {}): ScopeFile {
   const pruned = opts.pruned ?? new Map<string, ReadonlySet<string>>();
   const { min = false } = opts;
   const readable = opts.readable === true && !min;
-  const out: Emit = emitFor(min);
+  const out: Emit = opts.out ?? emitFor(min);
   const scope = model.scope;
   if (scope === undefined) throw new Error("scopeBlock needs the model of an island's call");
   const n: Names = { core, prefix, rootSize, seedUnit: (path) => seedUnitOf(model, core, path), nameForm: nameFormOf(core.values(model)), ...(model.context.external !== undefined && { externalPrefix: model.context.external.prefix }) };

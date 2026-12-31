@@ -2,7 +2,7 @@
 // per component, written straight out (not through mixins), so the order and the winners are the CSS adapter's; every value, selector and at-rule goes through the shield, so Sass evaluates none.
 import { kebab } from "@refractkit/core/adapter";
 import type { AdapterFloor, Core, File, PrintContext, Rule, ThemeModel } from "@refractkit/core/adapter";
-import { floorOf, fontsFile, layerStatement, layerText, printKeyframes, printRulePieces, rulePieces, tokenBlockAndKeyframes } from "@refractkit/css-print";
+import { floorOf, fontsFile, islandBlocks, layerStatement, layerText, printKeyframes, printRulePieces, rulePieces, tokenBlockAndKeyframes } from "@refractkit/css-print";
 import type { PrintRewrite, RulePiece } from "@refractkit/css-print";
 import { silentBanner } from "./banner.js";
 import { sassEmit, shieldValue } from "./emit.js";
@@ -15,6 +15,8 @@ export const rewrite: PrintRewrite = {
   selector: shieldText,
   atRule: shieldAtRule,
 };
+
+const ISLANDS_NOTE = "// A brand island's values are a file of their own, as scopes/<name>.css is: add `@use \"<this folder>/scopes/<name>\";` on the pages that use it.\n";
 
 /** The file a rule would have been printed in. */
 function fileOf(rule: Rule): string {
@@ -40,11 +42,11 @@ export function partials(model: ThemeModel, core: Core, ctx: PrintContext): Part
   const deepest = (model.scopes ?? []).reduce((d, x) => Math.max(d, x.deepest), 1);
   const files: File[] = [];
   const loaded: string[] = [];
-  /** `loads`: the `@use` of the theme entry; `as *` for a component, so no component's name can clash with another partial's namespace. */
-  const add = (name: string, contents: string, loads = `@use "${name}";`): void => {
+  /** `loads`: the `@use` of the theme entry, `null` for a file it doesn't load; `as *` for a component, so no component's name can clash with another partial's namespace. */
+  const add = (name: string, contents: string, loads: string | null = `@use "${name}";`): void => {
     const slash = name.lastIndexOf("/") + 1;
     files.push({ path: `scss/${name.slice(0, slash)}_${name.slice(slash)}.scss`, contents: `${silent}${contents}` });
-    loaded.push(loads);
+    if (loads !== null) loaded.push(loads);
   };
 
   add("layers", `${layerStatement(deepest)}\n`);
@@ -74,16 +76,26 @@ export function partials(model: ThemeModel, core: Core, ctx: PrintContext): Part
     const mine = rules.pieces.filter((p) => p.part?.component === component);
     const name = `components/${kebab(component)}`;
     // a component with no rule still has its file, so loading it never fails (as the css adapter's, Q955)
-    add(name, `@use "../layers";\n${mine.length === 0 ? "" : `\n${text(mine)}`}`, `@use "${name}" as *;`);
+    // under `files: "components"` the entry doesn't load it, as theme.css leaves the component rules out
+    add(name, `@use "../layers";\n${mine.length === 0 ? "" : `\n${text(mine)}`}`, ctx.options["files"] === "components" ? null : `@use "${name}" as *;`);
+  }
+
+  // an island's partial is loaded by the page that uses it, not by the entry
+  const islands = islandBlocks(model, core, ctx.prefix, ctx.rootSize, { readable, out: sassEmit, pruned: tokens.pruned });
+  for (const { name, file } of islands) {
+    const path = `scss/scopes/_${kebab(name)}.scss`;
+    for (const { entry, why } of file.notYet)
+      ctx.report({ code: "scss.no-form", path: entry.source, problem: `the scss adapter cannot print the ${entry.kind} token ${entry.path} (${why}), so it is left out of ${path}`, fix: "give it a value the adapter can write, or remove the token to silence this" });
+    files.push({ path, contents: `${silent}@use "../layers";\n\n${file.text}` });
   }
 
   const fonts = fontsFile(model, false, sassEmit);
   if (fonts !== undefined) files.push({ path: "scss/_fonts.scss", contents: `${silent}${fonts}` });
-  return { files, pieces: rules.pieces, entry: `${fonts === undefined ? "" : FONTS_NOTE}${loaded.join("\n")}\n` };
+  return { files, pieces: rules.pieces, entry: `${fonts === undefined ? "" : FONTS_NOTE}${islands.length === 0 ? "" : ISLANDS_NOTE}${loaded.join("\n")}\n` };
 }
 
 /** The partials that reach the compiled CSS. */
-const PRINTED = /^scss\/(?:_(?:root|keyframes|reset|globals|structures|utilities|fonts)|components\/_[^/]+)\.scss$/;
+const PRINTED = /^scss\/(?:_(?:root|keyframes|reset|globals|structures|utilities|fonts)|(?:components|scopes)\/_[^/]+)\.scss$/;
 
 /** The floor of the CSS the partials compile to, from the CSS adapter's table: each shielded string is read back as the CSS it holds (the table looks past strings). */
 export function scssFloor(files: Readonly<Record<string, string | Uint8Array>>): AdapterFloor | undefined {

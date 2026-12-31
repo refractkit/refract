@@ -5,11 +5,9 @@ import { defineAdapter, FIRST_PARTY_KINDS, kebab } from "@refractkit/core/adapte
 import type { Core, File, PrintContext, ThemeModel } from "@refractkit/core/adapter";
 import { layerStatement } from "@refractkit/css-print";
 import { derivationsModule } from "@refractkit/css-print";
-import { scopeBlock, tokenBlock } from "@refractkit/css-print";
+import { islandBlocks, tokenBlock } from "@refractkit/css-print";
 import { ruleBlocks } from "@refractkit/css-print";
 import { classMapOf } from "@refractkit/css-print";
-import { partDeclarations } from "@refractkit/css-print";
-import type { Names } from "@refractkit/css-print";
 import { bannerComment } from "@refractkit/css-print";
 import { cssDataFile } from "./css-data.js";
 import { floorOf } from "@refractkit/css-print";
@@ -62,15 +60,9 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
     const block = min ? tokenBlock(model, core, ctx.prefix, ctx.rootSize, { min: true }) : readableOn ? tokenBlock(model, core, ctx.prefix, ctx.rootSize, { readable: true }) : plain;
     const block0 = plain;
     // each island's file in `refract.scopes.dN`, the layer statement as long as the deepest island's depth (ADR 0010 decision 8, C38); it says again what the theme's blocks leave out and its changes reach (`plain.pruned`, ADR 0003 decision 4: goal 6)
-    // the island's own scope element carries the page colour (`globals.themeSurface`, Q408); its part rules have no carrier yet (step 162 Open 2): the file keeps the token side and this one rule
-    const islandFiles = (model.scopes ?? []).flatMap((s) => {
-      const island = s.model;
-      if (island === undefined || island.scope === undefined || s.changed.length === 0) return [];
-      const surfaceRule = s.themeSurface === true ? island.rules.find((r) => r.owner.path === "globals.themeSurface") : undefined;
-      const names: Names = { core, prefix: ctx.prefix, rootSize: ctx.rootSize, ...(readableOn && { readable: true }), ...(island.context.external !== undefined && { externalPrefix: island.context.external.prefix }) };
-      const file = scopeBlock(island, core, ctx.prefix, ctx.rootSize, surfaceRule === undefined ? [] : partDeclarations(surfaceRule, island, core, names), { min, readable: readableOn, pruned: plain.pruned, ...(model.context.tokens !== undefined && { tokens: model.context.tokens }) });
-      unprinted(file.notYet, `scopes/${kebab(s.name)}.css`);
-      return [{ path: `scopes/${kebab(s.name)}.css`, contents: `${layerStatement(s.deepest, min)}${sep}${file.text}` }];
+    const islandFiles = islandBlocks(model, core, ctx.prefix, ctx.rootSize, { min, readable: readableOn, pruned: plain.pruned }).map(({ name, deepest, file }) => {
+      unprinted(file.notYet, `scopes/${kebab(name)}.css`);
+      return { path: `scopes/${kebab(name)}.css`, contents: `${layerStatement(deepest, min)}${sep}${file.text}` };
     });
     unprinted(block.notYet, "theme.css");
     // the brand selectors' bytes, one note per brand (the build's summary lists the tokens a brand changes; what the adapter prints beside them is reported here)

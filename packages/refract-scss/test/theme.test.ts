@@ -178,6 +178,7 @@ describe("scss in the CSS family", () => {
         "./scss/theme",
         "./scss/api",
         ...(has("scss/_fonts.scss") ? ["./scss/fonts"] : []),
+        ...(Object.keys(b.outputs.scss).some((f) => f.startsWith("scss/scopes/")) ? ["./scss/scopes/*"] : []),
         ...(Object.keys(b.outputs.scss).some((f) => f.startsWith("scss/components/")) ? ["./scss/components/*"] : []),
       ]);
     }
