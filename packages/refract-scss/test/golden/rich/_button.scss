@@ -4,7 +4,8 @@
 /// $kind: red (the default), 2xl, null. Left out, the attribute `data-df-button-kind` decides, as on the class.
 /// $is-open: true, false. Left out, the attribute `data-df-button-is-open` decides, as on the class.
 /// $\32 d: a (the default), b. Left out, the attribute `data-df-button-2d` decides, as on the class.
-/// $unlayered: true prints the rules outside the layers: they then beat every layered rule, also the theme's disabled and forced-colors ones.
+/// $unlayered: true prints the rules outside the layers: they then beat every layered rule, also the theme's disabled and forced-colors ones. Pass it inside a `@layer` of your own.
+/// `.df-button-icon` follows this part's states and attributes by its class: keep `df-button` on your element where the markup has it.
 @mixin button($kind: null, $is-open: null, $\32 d: null, $unlayered: false) {
   $_: part.on("button()", &, true);
   $kind: part.axis("button()", "kind", $kind, ("red", "2xl", "null",));
@@ -104,8 +105,8 @@
 }
 
 /// The rules of `.df-button-icon` on your own selector, with its states and in its layers: `.a { @include df.button-icon; }`.
-/// $unlayered: true prints the rules outside the layers: they then beat every layered rule, also the theme's disabled and forced-colors ones.
-/// Some rules look at another element of the markup, which needs its class: `.df-button`.
+/// $unlayered: true prints the rules outside the layers: they then beat every layered rule, also the theme's disabled and forced-colors ones. Pass it inside a `@layer` of your own.
+/// Some rules look at another element of the markup, which needs its class: `.df-button`. In a CSS module, write the include inside `:global { … }`, or the class is renamed.
 @mixin button-icon($unlayered: false) {
   $_: part.on("button-icon()", &, true);
   @include part.layer("refract.base.parts", $unlayered) {

@@ -2,11 +2,13 @@
 // them is compared in `browser-tests/test/scss-mixins.test.ts`.
 import { beforeAll, describe, expect, it } from "vitest";
 import { fixtures } from "@refractkit/conformance";
+import { build } from "@refractkit/core/build";
 import { rulePieces } from "@refractkit/css-print";
 import type { RulePiece } from "@refractkit/css-print";
 import { built, compileAll, message, VERSIONS } from "./built.js";
 import type { Built, Case, R, Result } from "./built.js";
 import { sheetOf } from "./rules-of.js";
+import { scss } from "../src/index.js";
 
 const ALL = await fixtures();
 /** What the fixtures don't have: rules under two axes, an on/off axis, names Sass could read as something else, relations of every form, an instance part, a pseudo-element, conditions of each kind. */
@@ -36,6 +38,16 @@ export const RICH: R = {
         bare: {},
       },
     },
+    // an axis on a child, an axis the root doesn't read, a component inside itself, a fix three parts share
+    card: {
+      nests: true,
+      axes: { size: { $part: "body", s: { css: { width: 1 } }, l: { css: { width: 2 } } } },
+      parts: {
+        root: { css: { background: "red", border: "none" }, states: { focusVisible: { css: { outline: "none", boxShadow: "0 0 0 2px red" } } }, at: { md: { css: { padding: 1 }, states: { disabled: { css: { padding: 2 } } } } } },
+        body: { css: { background: "blue" }, when: [{ if: { within: { part: "root", state: "hover" } }, css: { left: 1 } }] },
+        foot: { css: { background: "blue" } },
+      },
+    },
     "2col": { parts: { root: { css: { columns: 2 } } } },
   },
 };
@@ -63,10 +75,15 @@ const items = (list: string): string[] => {
   }
   return out.map((s) => s.trim());
 };
-function want(b: Built, name: string, layered = true): Rule[] {
-  const { pieces } = rulePieces(b.model, b.core, { prefix: "df", rootSize: b.model.context.rootSize, options: {}, report: () => {} }, { split: true });
+function want(b: Built, name: string, layered = true, options: R = {}): Rule[] {
+  const { pieces } = rulePieces(b.model, b.core, { prefix: "df", rootSize: b.model.context.rootSize, options, report: () => {} }, { split: true });
   const own = `.${b.core.className(name.split(".")[0]!, { prefix: "df", part: name.split(".")[1]! })}`;
-  const mine = pieces.filter((p: RulePiece) => p.part !== undefined && `${p.part.component}.${p.part.part}` === name);
+  const is = (p: { component: string; part: string }): boolean => `${p.component}.${p.part}` === name;
+  const mine = pieces.flatMap((p: RulePiece) => {
+    const shared = p.sharedBy?.filter((x) => is(x.part));
+    if (shared !== undefined) return shared.map((x) => ({ ...p, selectors: x.selectors }));
+    return p.part !== undefined && is(p.part) ? [p] : [];
+  });
   const text = mine.map((p) => {
     const rule = `${p.selectors.map((x) => turned(x, own)).join(", ")} { ${p.declarations.map((d) => `${d.property}: ${d.value};`).join(" ")} }`;
     return [...(layered ? [`@layer ${p.layer}`] : []), ...p.wrappers].reduceRight((inner, at) => `${at} { ${inner} }`, rule);
@@ -77,22 +94,22 @@ const sorted = (rules: Rule[]): string[] => rules.map((r) => r.join(" | "));
 const mixinOf = (b: Built, name: string): string => b.core.className(name.split(".")[0]!, { prefix: "", part: name.split(".")[1]! }).replace(/^\d/, (d) => `\\3${d} `);
 
 describe("a mixin on its part's class", () => {
-  const THEMES = [["rich", RICH, undefined] as const, ...ALL.map((f) => [f.name, f.theme as R, f.themes] as const)];
-  const cases: (Case & { b: Built; name: string; layered: boolean })[] = [];
+  const THEMES: (readonly [string, R, unknown, R?])[] = [["rich", RICH, undefined], ["rich, forced colors", RICH, undefined, { forcedColors: true }], ...ALL.map((f) => [f.name, f.theme as R, f.themes] as const)];
+  const cases: (Case & { b: Built; name: string; layered: boolean; options?: R | undefined })[] = [];
   let got: Result[][];
   beforeAll(async () => {
-    for (const [, theme, themes] of THEMES) {
-      const b = await built(theme, themes as never);
+    for (const [, theme, themes, options] of THEMES) {
+      const b = await built(theme, themes as never, options);
       for (const name of b.core.parts(b.model))
         for (const layered of [true, false])
-          cases.push({ b, name, layered, files: b.files, body: `.${b.core.className(name.split(".")[0]!, { prefix: "df", part: name.split(".")[1]! }).replace(/#/g, "")} { @include df.${mixinOf(b, name)}(${layered ? "" : "$unlayered: true"}); }` });
+          cases.push({ b, name, layered, options, files: b.files, body: `.${b.core.className(name.split(".")[0]!, { prefix: "df", part: name.split(".")[1]! }).replace(/#/g, "")} { @include df.${mixinOf(b, name)}(${layered ? "" : "$unlayered: true"}); }` });
     }
     got = await Promise.all(VERSIONS.map((v) => compileAll(cases, v)));
   }, 60_000);
   it("prints the part's rules, in their layers and order, on every Sass", () => {
     expect(cases.length).toBeGreaterThan(8);
     cases.forEach((c, i) => {
-      for (const results of got) expect(sorted(read(results[i]!)), `${c.name} ${c.layered}`).toEqual(sorted(want(c.b, c.name, c.layered)));
+      for (const results of got) expect(sorted(read(results[i]!)), `${c.name} ${c.layered}`).toEqual(sorted(want(c.b, c.name, c.layered, c.options)));
     });
   });
 });
@@ -125,6 +142,35 @@ describe("what an include says", () => {
     expect(has(open, "z-index: 3;")).toEqual([".a"]);
     expect(has(closed, "z-index: 3;")).toEqual([]);
     expect(has(closed, "color: red;")).toEqual([".a:where(:not([data-df-button-kind]), [data-df-button-kind=red])"]);
+  });
+  it("a fixed value of one axis drops a rule that asks another value of it", async () => {
+    for (const r of await run(".a { @include df.button($kind: 2xl, $is-open: true); }")) expect(read(r).filter((x) => x[2] === "top: 1px;")).toEqual([]);
+  });
+  it("the arguments of a part are the axes it carries, and the comment says what an include misses", () => {
+    const card = b.files["scss/mixins/_card.scss"]!;
+    expect(card).toContain("@mixin card-body($size: null, $unlayered: false)");
+    expect(card).toContain("/// $size: nothing here depends on it.\n");
+    expect(card).toContain("/// `.df-card-body` follows this part's states and attributes by its class: keep `df-card` on your element where the markup has it.\n");
+    expect(card).toContain("@mixin card-foot($unlayered: false)");
+  });
+  it.each([
+    ["df.button($kind: 010)", /^button\(\): unknown value "10": "kind" has .* write the value in quotes\.$/],
+    ['df.button($unlayered: "false")', /^\$unlayered is true or false, not "false"\.$/],
+  ])("%s says how to write it", async (include, text) => {
+    for (const r of await run(`.a { @include ${include}; }`)) expect(message(r)).toMatch(text);
+  });
+  it("names Sass reads alike stop the build, not the app's stylesheets", async () => {
+    const css = { css: { top: 1 } };
+    const theme = { format: 2, components: { foo_bar: { parts: { root: css } }, "foo-bar": { parts: { root: css } }, x: { axes: { a_b: { s: css }, "a-b": { s: css } }, parts: { root: css } } } };
+    const r = (await build(theme as never, { prefix: "df", adapters: ["scss"] } as never, { adapters: { scss } } as never)) as unknown as R;
+    const said = r.messages.filter((m: R) => m.code === "name.clash" && m.level === "error").map((m: R) => m.problem);
+    expect(said).toEqual([expect.stringContaining("the mixin foo-bar in Sass"), expect.stringContaining("the argument a-b in Sass")]);
+  });
+  it("`readable` notes stand in the theme's files and in no include", async () => {
+    const theme = { format: 2, modes: { tone: ["a", "b"] }, layout: { spacing: { base: 4, scale: { md: 4 }, live: true } }, components: { button: { css: { marginInlineStart: { join: ["calc(-1 * ", { ref: "layout.spacing.md" }, ")"] }, width: 1 }, when: [{ if: { mode: { tone: "b" } }, css: { width: 2 } }] } } };
+    const { files } = await built(theme, undefined, { readable: true });
+    expect(files["scss/components/_button.scss"]).toMatch(/\/\* [=≈] /);
+    expect(files["scss/mixins/_button.scss"]).not.toMatch(/\/\* [=≈] /);
   });
   it("a relation stands behind any selector of the app's", async () => {
     for (const r of await run(".nav a, .b { @include df.button-icon; }")) {

@@ -177,6 +177,7 @@ describe("scss in the CSS family", () => {
       expect(n.outputs.scss.subpaths, c.name).toEqual([
         "./scss/theme",
         "./scss/api",
+        "./scss/layers",
         ...(has("scss/_fonts.scss") ? ["./scss/fonts"] : []),
         ...(Object.keys(b.outputs.scss).some((f) => f.startsWith("scss/scopes/")) ? ["./scss/scopes/*"] : []),
         ...(Object.keys(b.outputs.scss).some((f) => f.startsWith("scss/components/")) ? ["./scss/components/*"] : []),

@@ -24,6 +24,12 @@ The SCSS adapter for [refract](https://www.npmjs.com/package/@refractkit/core). 
 .link { @include df.button; }              // every kind, by the attribute, as .df-button does
 ```
 
+Three things to know about these mixins:
+
+- **Load the theme first.** Where a page can load your stylesheet before it, start yours with `@use "refract/scss/layers";`, which fixes the order of the layers.
+- **Inside a `@layer` of your own**, pass `$unlayered: true`, or the rules' own layers end up nested in yours, in another order.
+- **Parts find each other by class.** An icon that changes when its button is hovered looks for `.df-button`: keep the class on the button there. The comment over each mixin says when this matters.
+
 `df.typography(heading)` does the same with a typography preset of the theme.
 
 An unknown name stops the compile and lists the names there are.

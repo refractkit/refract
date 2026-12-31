@@ -13,10 +13,12 @@ const ident = (name: string): string => name.replace(/^\d/, (d) => `\\3${d} `);
 /** What the mixins share. Not forwarded by `_api.scss`. */
 export const partScss = `@use "errors";
 @use "sass:list";
+@use "sass:meta";
 @use "sass:string";
 
 /// The rules in their layer, or as they stand.
 @mixin layer($name, $unlayered) {
+  @if $unlayered != true and $unlayered != false { @error string.unquote("$unlayered is true or false, not #{meta.inspect($unlayered)}."); }
   @if $unlayered {
     @content;
   } @else {
@@ -35,6 +37,10 @@ export const partScss = `@use "errors";
 @function axis($fn, $axis, $value, $known) {
   @if $value == null { @return null; }
   @if not list.index($known, "#{$value}") {
+    // 010 is the number 10 to Sass, 1e3 is 1000
+    @if meta.type-of($value) == "number" {
+      @error string.unquote("#{$fn}: unknown value \\"#{$value}\\": \\"#{$axis}\\" has #{errors.names($known)}. Sass reads an unquoted number its own way; write the value in quotes.");
+    }
     $_: errors.unknown($fn, "value", $value, $known, "\\"#{$axis}\\" has");
   }
   @return "#{$value}";
@@ -81,6 +87,23 @@ function onRule(item: string): string {
   const at = item.indexOf(HERE);
   const [before, after] = [item.slice(0, at), item.slice(at + 1).split(HERE).join("*")];
   return before === "" ? `&${after}` : `&:where(${before}*)${after}`;
+}
+
+/** The names two parts, or two axes of a component, share once Sass reads them (`_` is `-` to it): each would stop every stylesheet that loads the module. */
+export function clashes(model: ThemeModel, core: Core): { path: string; problem: string }[] {
+  const out: { path: string; problem: string }[] = [];
+  const once = (names: readonly (readonly [path: string, name: string])[], what: string): void => {
+    const seen = new Map<string, string>();
+    for (const [path, name] of names) {
+      const key = name.replace(/_/g, "-");
+      const other = seen.get(key);
+      if (other === undefined) seen.set(key, path);
+      else out.push({ path, problem: `${path} and ${other} are both the ${what} ${key} in Sass, which reads "_" as "-"` });
+    }
+  };
+  once(core.parts(model).map((p) => [`components.${p.replace(".", ".parts.")}`, className(p.slice(0, p.indexOf(".")), { prefix: "", part: p.slice(p.indexOf(".") + 1) })]), "mixin");
+  for (const [owner, axes] of Object.entries(model.context.axes)) if (owner.startsWith("components.")) once(Object.keys(axes).map((a) => [`${owner}.axes.${a}`, core.kebab(a)]), "argument");
+  return out;
 }
 
 export function mixinFiles(model: ThemeModel, core: Core, prefix: string, pieces: readonly RulePiece[]): { files: File[]; index: string } {
@@ -165,17 +188,22 @@ export function mixinFiles(model: ThemeModel, core: Core, prefix: string, pieces
 
     const cls = className(component, { prefix, part });
     const name = className(component, { prefix: "", part });
-    const others = [...new Set(mine.flatMap((m) => m.part.otherParts))].map((q) => `\`.${className(q.slice(0, q.indexOf(".")), { prefix, part: q.slice(q.indexOf(".") + 1) })}\``);
-    const modes = [...new Set(model.rules.filter((r) => r.owner.path === `components.${component}` && r.owner.kind === "part" && (r.part ?? "root") === part).flatMap((r) => Object.keys(r.sets ?? {})))];
+    const classOf = (q: string): string => `\`.${className(q.slice(0, q.indexOf(".")), { prefix, part: q.slice(q.indexOf(".") + 1) })}\``;
+    const others = [...new Set(mine.flatMap((m) => m.part.otherParts))].map(classOf);
+    // the parts whose rules look at this one: they find it by its class alone
+    const followers = [...new Set(pieces.flatMap((x) => x.sharedBy?.map((y) => y.part) ?? (x.part === undefined ? [] : [x.part])).filter((p) => p.otherParts.includes(`${component}.${part}`)).map((p) => classOf(`${p.component}.${p.part}`)))];
+    const modes = [...new Set(model.rules.filter((r) => r.owner.path === `components.${component}` && r.owner.kind === "part" && (r.part ?? "root") === part).flatMap((r) => Object.entries(r.sets ?? {}).map(([m, v]) => `\`${core.modeAttributeName(m, { prefix })}="${typeof v === "string" ? core.kebab(v) : String(v)}"\``)))];
     const about = [
       `The rules of \`.${cls}\` on your own selector, with its states and in its layers: \`.a { @include df.${ident(name)}; }\`.${mine.length === 0 ? " This part has no rules of its own." : ""}`,
       ...axes.map((a) => {
         const { default: base } = info[a]!;
+        if (!read.has(a)) return `${arg(a)}: nothing here depends on it.`;
         return `${arg(a)}: ${valuesOf(a).map((v) => (base !== undefined && String(base) === v ? `${v} (the default)` : v)).join(", ")}. Left out, the attribute \`${core.attributeName(component, a, { prefix })}\` decides, as on the class.`;
       }),
-      "$unlayered: true prints the rules outside the layers: they then beat every layered rule, also the theme's disabled and forced-colors ones.",
-      ...(others.length > 0 ? [`Some rules look at another element of the markup, which needs its class: ${others.join(", ")}.`] : []),
-      ...modes.map((m) => `The class also fixes the mode \`${m}\`; your element needs \`${core.modeAttributeName(m, { prefix })}\` for that.`),
+      "$unlayered: true prints the rules outside the layers: they then beat every layered rule, also the theme's disabled and forced-colors ones. Pass it inside a `@layer` of your own.",
+      ...(others.length > 0 ? [`Some rules look at another element of the markup, which needs its class: ${others.join(", ")}. In a CSS module, write the include inside \`:global { … }\`, or the class is renamed.`] : []),
+      ...(followers.length > 0 ? [`${followers.join(", ")} ${followers.length === 1 ? "follows" : "follow"} this part's states and attributes by its class: keep \`${cls}\` on your element where the markup has ${followers.length === 1 ? "it" : "them"}.`] : []),
+      ...(modes.length > 0 ? [`The class also sets a mode for what is inside; an include can't, so write the attribute: ${modes.join(", ")}.`] : []),
     ];
     const args = [...axes.map((a) => `${arg(a)}: null`), "$unlayered: false"].join(", ");
     return [

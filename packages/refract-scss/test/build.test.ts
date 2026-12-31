@@ -29,7 +29,7 @@ describe("the adapter", () => {
     const r = await run([{ use: "scss" }]);
     expect(errors(r)).toEqual([]);
     expect(own(r.outputs.scss)).toEqual(FILES);
-    expect(JSON.parse(r.files["manifest.json"]).outputs.scss).toMatchObject({ subpath: "./scss/theme", subpaths: ["./scss/theme", "./scss/api", "./scss/components/*"] });
+    expect(JSON.parse(r.files["manifest.json"]).outputs.scss).toMatchObject({ subpath: "./scss/theme", subpaths: ["./scss/theme", "./scss/api", "./scss/layers", "./scss/components/*"] });
   });
   it("a component has its partial where the css adapter has a file, so loading one never fails", async () => {
     const names = (files: R): string[] => Object.keys(files).flatMap((f) => /components\/_?([^/]+)\.s?css$/.exec(f)?.[1] ?? []).sort();

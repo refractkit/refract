@@ -20,7 +20,7 @@ export interface Built {
   model: ThemeModel;
   core: Core;
 }
-export async function built(theme: R, themes?: Fixture["themes"]): Promise<Built> {
+export async function built(theme: R, themes?: Fixture["themes"], options: R = {}): Promise<Built> {
   let seen: { model: ThemeModel; core: Core } | undefined;
   const spy = defineAdapter({
     name: "model-spy",
@@ -30,7 +30,7 @@ export async function built(theme: R, themes?: Fixture["themes"]): Promise<Built
       return [];
     },
   });
-  const r = (await build(theme as never, { prefix: "df", ...(themes && { themes }), adapters: [{ use: css }, { use: "scss" }, { use: "model-spy" }] } as never, { adapters: { css, scss, "model-spy": spy } } as never)) as R;
+  const r = (await build(theme as never, { prefix: "df", ...(themes && { themes }), adapters: [{ use: css }, { use: "scss", ...options }, { use: "model-spy" }] } as never, { adapters: { css, scss, "model-spy": spy } } as never)) as R;
   expect(r.messages.filter((m: R) => m.level === "error")).toEqual([]);
   return { r, files: r.outputs.scss, sheet: r.outputs.css["theme.css"], manifest: JSON.parse(r.files["manifest.json"]), ...seen! };
 }

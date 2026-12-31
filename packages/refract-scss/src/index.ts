@@ -12,7 +12,7 @@ import { mapsFile } from "./maps.js";
 import { functionsFile } from "./functions.js";
 import { errorsScss } from "./errors.js";
 import { mediaScss } from "./media.js";
-import { mixinFiles, partScss } from "./mixins.js";
+import { clashes, mixinFiles, partScss } from "./mixins.js";
 import { conditionsFile } from "./conditions.js";
 
 export const scssAdapter = defineAdapter({
@@ -60,6 +60,7 @@ export const scssAdapter = defineAdapter({
       if (module !== undefined) derivations.push({ path: "derivations.js", contents: `${head}${module.js}`, role: "derivations" }, { path: "derivations.d.ts", contents: `${head}${module.dts}` });
     }
     const theme = partials(model, core, ctx);
+    for (const { path, problem } of clashes(model, core)) ctx.report({ code: "name.clash", path, problem, fix: "rename one of them" });
     const mixins = mixinFiles(model, core, ctx.prefix, theme.pieces);
     return [
       { path: "scss/_theme.scss", contents: `${loudBanner(ctx.banner)}${use}${theme.entry}` },
@@ -87,6 +88,8 @@ export const scssAdapter = defineAdapter({
   exports: (model, _core, ctx) => ({
     "./scss/theme": "scss/_theme.scss",
     "./scss/api": "scss/_api.scss",
+    // the order of the layers alone, for a stylesheet of includes that a page loads before the theme
+    "./scss/layers": "scss/_layers.scss",
     ...(model.context.fontFaces.length > 0 && { "./scss/fonts": "scss/_fonts.scss" }),
     ...((model.scopes ?? []).some((x) => x.changed.length > 0) && { "./scss/scopes/*": "scss/scopes/_*.scss" }),
     ...((ctx.options["files"] === "components" || model.rules.some((r) => r.owner.kind === "part")) && { "./scss/components/*": "scss/components/_*.scss" }),
