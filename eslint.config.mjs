@@ -39,8 +39,12 @@ const packageBlocks = [
   { files: pkgGlob(ADAPTERS, "src"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(false) }] } },
   // The JSON adapter follows the value shapes the DTCG adapter owns (step 204, Q1116): it imports that one package's root (both scopes), and nothing else.
   { files: pkgGlob(["refract-json"], "src"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(false, ["dtcg"]) }] } },
+  // The SCSS adapter checks its options with `/options` (step 169).
+  { files: pkgGlob(["refract-scss"], "src"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(false, ["core/options"]) }] } },
   // Adapter tests may also use the core root (to build a theme to print).
   { files: pkgGlob(ADAPTERS, "test"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(true) }] } },
+  // The SCSS tests run it beside the real CSS adapter and over the conformance fixtures, by package name (dev dependencies; its `src` imports neither).
+  { files: pkgGlob(["refract-scss"], "test"), rules: { "no-restricted-imports": ["error", { patterns: adapterPatterns(true, ["css", "conformance"]) }] } },
   { files: [...pkgGlob(TOOLS, "src"), ...pkgGlob(TOOLS, "test")], rules: { "no-restricted-imports": ["error", { patterns: [
     rx("^@refractkit/(?!core/(adapter|node|query|slots\\.json)$)[^/]+/", TOOL_MSG),
   ] }] } },

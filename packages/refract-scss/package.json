@@ -1,8 +1,8 @@
 {
-  "name": "@theme-registry/refract-scss",
-  "version": "0.1.66",
+  "name": "@refractkit/scss",
+  "version": "0.2.0",
   "private": true,
-  "description": "The SCSS output adapter for @theme-registry/refract — lowers a ThemeModel to SCSS variables + mixins.",
+  "description": "The SCSS output adapter for @refractkit/core (0.2, not released yet): a Sass module with a theme entry and an API entry, written against the output interface.",
   "keywords": [
     "refract",
     "design-tokens",
@@ -27,42 +27,60 @@
   },
   "homepage": "https://refractkit.com",
   "license": "MIT",
-  "main": "./dist/index.cjs.js",
+  "type": "module",
+  "main": "./dist/index.cjs",
   "module": "./dist/index.esm.js",
   "types": "./dist/index.d.ts",
   "files": [
     "/dist"
   ],
   "sideEffects": false,
+  "engines": {
+    "node": ">=22.18"
+  },
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.esm.js",
-      "require": "./dist/index.cjs.js"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.esm.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "rimraf dist && rollup -c",
-    "typecheck": "tsc -p tsconfig.typecheck.json",
+    "build": "rimraf dist && rollup -c && node ../../scripts/gen-dcts.mjs",
+    "typecheck": "tsc -p tsconfig.json",
     "clean": "rimraf dist",
-    "test": "vitest run",
-    "prepublishOnly": "npm run build"
-  },
-  "dependencies": {
-    "@theme-registry/refract-css": "^0.1"
+    "test": "vitest run"
   },
   "peerDependencies": {
-    "@theme-registry/refract": "^0.1"
+    "@refractkit/core": "workspace:^",
+    "sass": ">=1.50.0"
+  },
+  "peerDependenciesMeta": {
+    "sass": {
+      "optional": true
+    }
   },
   "devDependencies": {
+    "@refractkit/conformance": "workspace:^",
+    "@refractkit/core": "workspace:^",
+    "@refractkit/css": "workspace:^",
     "@rollup/plugin-terser": "^0.4.4",
     "@rollup/plugin-typescript": "^11.1.6",
-    "@theme-registry/refract": "^0.1",
-    "@theme-registry/theme-fixtures": "workspace:^",
+    "@types/node": "^24",
     "rimraf": "^5.0.5",
     "rollup": "^3.29.4",
     "rollup-plugin-peer-deps-external": "^2.2.4",
+    "sass": "1.109.0",
+    "sass-1": "npm:sass@1.109.0",
+    "sass-1.49.11": "npm:sass@1.49.11",
+    "sass-1.50.0": "npm:sass@1.50.0",
+    "sass-2": "npm:sass@2.3.0",
     "typescript": "^5.4.2",
     "vitest": "^4.1.10"
   }

@@ -5,7 +5,6 @@
 # README, CHANGELOG, LICENSE; its 0.1 source is in legacy/<package>-0.1/; checklist in legacy/README.md):
 #   (packages/refract-css is back: the 0.2 thin path, step 117b)
 #   (packages/refract-json is back: the 0.2 token-only JSON adapter, step 123)
-#   packages/refract-scss                0.1 SCSS adapter
 #   packages/refract-styled-components   0.1 styled-components adapter
 #   packages/refract-mcp                 0.1 MCP server
 #   packages/refract-figma               0.1 Figma bridge
@@ -16,6 +15,7 @@ packages:
   - "packages/theme-fixtures"
   - "packages/refract-css"
   - "packages/refract-json"
+  - "packages/refract-scss"
   - "packages/refract-dtcg"
   - "packages/refract-dtcg-import"
   - "packages/refract-tools"

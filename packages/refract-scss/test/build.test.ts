@@ -1,0 +1,68 @@
+// The adapter in a build: its files and subpaths, beside `css` and alone (the family's shared files, step 154), and the conformance fixtures.
+import { describe, expect, it } from "vitest";
+import { build } from "@refractkit/core/build";
+import { fixtures } from "@refractkit/conformance";
+import { css } from "@refractkit/css";
+import scss, { scss as named, scssAdapter } from "../src/index.js";
+
+type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const THEME: R = {
+  format: 2,
+  colors: { ink: "#111111" },
+  components: { button: { parts: { root: { css: { color: { ref: "colors.ink" } } }, icon: { css: { color: { ref: "colors.ink" } } } } } },
+};
+const FILES = ["scss/_api.scss", "scss/_guard.scss", "scss/_theme.scss"];
+/** A build with the adapter supplied under its name, as the command line supplies an installed one. */
+const run = async (adapters: R[], theme: R = THEME, more: R = {}): Promise<R> => (await build(theme as never, { prefix: "df", ...more, adapters } as never, { adapters: { scss } } as never)) as R;
+const errors = (r: R): R[] => r.messages.filter((m: R) => m.level === "error");
+const own = (files: R): string[] => Object.keys(files).filter((f) => f.startsWith("scss/")).sort();
+
+describe("the adapter", () => {
+  it("is one object under the default export and both names", () => {
+    expect([scssAdapter, named]).toEqual([scss, scss]);
+    expect(scss.api).toBe(1);
+    expect(scss.capabilities).toMatchObject({ cascade: "layers", family: "css", rules: true, utilities: true, instanceParts: true, pseudoElements: true });
+  });
+  it("a supplied adapter wins over the not-yet row, by its name in the config", async () => {
+    const r = await run([{ use: "scss" }]);
+    expect(errors(r)).toEqual([]);
+    expect(own(r.outputs.scss)).toEqual(FILES);
+    expect(JSON.parse(r.files["manifest.json"]).outputs.scss).toMatchObject({ subpath: "./scss/theme", subpaths: ["./scss/theme", "./scss/api"] });
+  });
+  it("takes no option of its own yet", async () => {
+    const r = await run([{ use: "scss", readable: true }]);
+    expect(errors(r).map((m) => [m.code, m.problem])).toEqual([["config.adapter-option", 'scss takes no option "readable"']]);
+  });
+});
+
+describe("the CSS family", () => {
+  it("alone, the shared files are written, with the class strings a css build gives", async () => {
+    const a = await run([{ use: css }]);
+    const b = await run([{ use: "scss" }]);
+    for (const f of ["_runtime.js", "_runtime.d.ts", "index.js", "index.d.ts", "components/button.js", "components/button.d.ts"]) {
+      expect(a.outputs.css[f], f).toBeDefined();
+      expect(b.outputs.scss[f], f).toBe(a.outputs.css[f]);
+    }
+    expect(JSON.parse(b.files["manifest.json"]).components).toEqual(JSON.parse(a.files["manifest.json"]).components);
+  });
+  it("beside css, the first of the family writes the shared files and the other its own files only", async () => {
+    const second = await run([{ use: css }, { use: "scss", out: "s" }]);
+    expect(errors(second)).toEqual([]);
+    expect(Object.keys(second.outputs.scss).sort()).toEqual(FILES);
+    expect("_runtime.js" in second.outputs.css).toBe(true);
+    const first = await run([{ use: "scss" }, { use: css, out: "c" }]);
+    expect(errors(first)).toEqual([]);
+    expect(["_runtime.js" in first.outputs.scss, "_runtime.js" in first.outputs.css]).toEqual([true, false]);
+    expect("theme.css" in first.outputs.css).toBe(true);
+  });
+});
+
+describe("the conformance fixtures", async () => {
+  for (const f of await fixtures())
+    it(`${f.name} builds with no error`, async () => {
+      const r = await run([{ use: "scss" }], f.theme, f.themes === undefined ? {} : { themes: f.themes });
+      expect(errors(r)).toEqual([]);
+      const files = Object.values(r.outputs as Record<string, R>).flatMap(own);
+      expect([...new Set(files)].sort()).toEqual(FILES);
+    });
+});
