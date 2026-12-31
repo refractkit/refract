@@ -1,6 +1,7 @@
 // `styled/tokens`: the trees against SCSS's maps read through Sass, the variables against theme.css, an app's types, loading without a client, what a bundle keeps, and the names the index exports.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -22,7 +23,23 @@ const worked = ALL.find((f) => f.name === "worked-example")!.theme as R;
 /** An island that can't know a value the theme knows, adds a font family, and changes a token that is also a group. */
 const BASE = { format: 2, colors: { accent: "#0a0b0c", ext: "currentColor", red: { base: "#ff0000", "500": "#ee0000" } }, typography: { fontFamily: { base: "serif" } } };
 const ISLE = { format: 2, extends: BASE, colors: { accent: { var: "--host" }, red: "#aa0000" }, typography: { fontFamily: { brandy: "Brandy, serif" } } };
-const THEMES: { name: string; theme: unknown; themes?: unknown }[] = [{ name: "an island", theme: BASE, themes: [{ name: "base", theme: BASE }, { name: "isle", theme: ISLE, route: "island" }] }, ...ALL];
+/** Keyframes that read a token leave their animation with no value in the model: its text is made from its fields. `slow` is an alias, and each scope changes a duration. */
+const MOVING = {
+  format: 2,
+  layout: { spacing: { md: 16 } },
+  animation: {
+    duration: { base: 200 },
+    keyframes: { k: { from: { opacity: 0 }, to: { transform: { join: ["translateY(", { ref: "layout.spacing.md" }, ")"] } } } },
+    // times written as text print in ms, as theme.css has them
+    animations: { a: { keyframes: "k", duration: { ref: "animation.duration" } }, slow: { ref: "animation.animations.a" }, late: { keyframes: "k", duration: "0.3s", delay: "-1s", iterationCount: 2 } },
+  },
+};
+const scoped = (route: "island" | "mode", ms: number): object => ({ name: `${route}-one`, theme: { format: 2, extends: MOVING, animation: { duration: { base: ms } } }, route });
+const THEMES: { name: string; theme: unknown; themes?: unknown }[] = [
+  { name: "an island", theme: BASE, themes: [{ name: "base", theme: BASE }, { name: "isle", theme: ISLE, route: "island" }] },
+  { name: "moving keyframes", theme: MOVING, themes: [{ name: "moving", theme: MOVING }, scoped("island", 300), scoped("mode", 400)] },
+  ...ALL,
+];
 
 /** `|`-joined path to leaf; `undefined` is a leaf, an empty map none. */
 type Flat = Map<string, string | undefined>;
@@ -133,6 +150,65 @@ it("an unknown value is left out of theme, undefined in a scope, and said once",
   expect(notes[0].problem).toContain("the value of colors.ext, colors.accent (in isle), so theme");
 });
 
+it("an animation whose keyframes read a token has its text, at the defaults and in each scope", async () => {
+  const r = await run([{ use: "styled-components" }], MOVING, { themes: THEMES[1]!.themes });
+  expect(errors(r)).toEqual([]);
+  expect(r.messages.filter((x: R) => x.code === "styled-components.unknown-value")).toEqual([]);
+  const { theme } = await load(r.outputs.styled["styled/tokens.js"]);
+  expect(theme.animation.animations).toEqual({ a: "200ms df-k", slow: "200ms df-k", late: "300ms -1000ms df-k 2" });
+  expect(theme.scopes["island-one"].animation.animations).toEqual({ a: "300ms df-k", slow: "300ms df-k" });
+  expect(theme.scopes["mode-one"].animation.animations).toEqual({ a: "400ms df-k", slow: "400ms df-k" });
+});
+
+it("the unknown-value note names three tokens and counts the rest, with every one in its sources", async () => {
+  const colors = Object.fromEntries(["a", "b", "c", "d", "e"].map((n) => [n, "currentColor"]));
+  const r = await run([{ use: "styled-components" }], { format: 2, colors });
+  const [note] = r.messages.filter((x: R) => x.code === "styled-components.unknown-value");
+  expect(note.problem).toContain("the value of colors.a, colors.b, colors.c and 2 more, so theme");
+  expect(note.sources.map((x: R) => x.path)).toEqual(["colors.a", "colors.b", "colors.c", "colors.d", "colors.e"]);
+});
+
+// ---- the declarations against the module
+
+/** A value as TypeScript writes it, `undefined` too. */
+const literal = (v: unknown): string => (v === null || typeof v !== "object" ? (v === undefined ? "undefined" : JSON.stringify(v)) : `{${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}:${literal(x)}`).join(",")}}`);
+
+describe("the declarations are the module's values", () => {
+  for (const f of THEMES)
+    it(f.name, async () => {
+      const list = [{ use: "styled-components" }];
+      const r = await run([{ use: css }, ...list], f.theme as R, f.themes === undefined ? {} : { themes: f.themes });
+      expect(errors(r)).toEqual([]);
+      const m = await load(r.outputs.styled["styled/tokens.js"]);
+      const app = appOf(r, [{ use: "css" }, ...list]);
+      try {
+        const [path, value] = [...flat(m["vars"])][0]!;
+        const at = path.split("|").map((k) => `[${JSON.stringify(k)}]`).join("");
+        // both ways, so neither has a key or a wider type the other lacks
+        writeFileSync(
+          join(app.root, "check.ts"),
+          `import type { DefaultTheme } from "styled-components";
+import type { ProviderTheme, Theme, Vars } from "${PACKAGE}/styled";
+import "${PACKAGE}/styled/default-theme";
+const vars = ${literal(m["vars"])} as const;
+const theme = ${literal(m["theme"])} as const;
+const provider = { ...theme, vars };
+declare const declared: { vars: Vars; theme: Theme; provider: ProviderTheme; styled: DefaultTheme };
+export const there: [Vars, Theme, ProviderTheme, DefaultTheme] = [vars, theme, provider, provider];
+export const back: [typeof vars, typeof theme, typeof provider, typeof provider] = [declared.vars, declared.theme, declared.provider, declared.styled];
+type Is<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+export const leaf: Is<Vars${at}, ${JSON.stringify(value)}> = true;
+// @ts-expect-error the declared trees are readonly, as the sources are
+declared.vars${at} = ${JSON.stringify(value)};
+`,
+        );
+        expect(typecheck(app.root, ["check.ts"], { module: "ESNext", moduleResolution: "Bundler" })).toEqual([]);
+      } finally {
+        app.remove();
+      }
+    });
+});
+
 it("minified has the same values and no comment", async () => {
   const list = THEMES[0]!.themes;
   const [a, b] = await Promise.all([false, true].map((minify) => run([{ use: "styled-components", minify }], BASE, { themes: list })));
@@ -154,10 +230,52 @@ describe("a name the index already has is an error", () => {
     it(component, async () => {
       const r = await run([{ use: "styled-components" }], { format: 2, components: { [component]: part } });
       expect(errors(r).map((m) => [m.code, m.path, m.problem])).toEqual([["name.clash", `components.${component}`, expect.stringContaining(`are both ${name} in styled/index`)]]);
+      expect(errors(r)[0]!["fix"]).toMatch(/\(the name is taken only with the styled-components output\)$/);
     });
   it("but a part and another part's props type share a module, and a type and a value can", async () => {
     const r = await run([{ use: "styled-components" }], { format: 2, components: { button: part, "button-props": part, "part-component": part } });
     expect(errors(r)).toEqual([]);
+  });
+});
+
+// ---- default-theme in an app whose tsconfig includes the theme's folder
+
+describe("default-theme under an include that matches the theme's folder", () => {
+  let root: string;
+  let apps: App[];
+  beforeAll(async () => {
+    // two themes' folders inside the app's own, as `./refract/` is; their tokens differ
+    const list = [{ use: "styled-components" }];
+    apps = [];
+    for (const colors of [{ ink: "#111111" }, { paper: "#eeeeee" }]) apps.push(appOf(await run(list, { format: 2, colors }), list));
+    root = apps[0]!.root;
+    cpSync(apps[0]!.folder, join(root, "refract"), { recursive: true });
+  });
+  afterAll(() => apps.forEach((a) => a.remove()));
+
+  const tsc = (source: string, exclude?: string[]): string => {
+    writeFileSync(join(root, "page.ts"), source);
+    writeFileSync(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { module: "ESNext", moduleResolution: "Bundler", target: "ES2022", strict: true, noEmit: true, skipLibCheck: true, types: [] }, include: ["**/*.ts", "**/*.tsx"], ...(exclude && { exclude: ["node_modules", ...exclude] }) }));
+    return spawnSync(process.execPath, [createRequire(import.meta.url).resolve("typescript/bin/tsc"), "-p", "tsconfig.json"], { cwd: root, encoding: "utf8" }).stdout;
+  };
+  const page = (token: string, from?: string): string => `import { styled } from "styled-components";
+${from === undefined ? "" : `import "./${from}/styled/default-theme";\n`}export const Note = styled.p\`
+  color: \${(p) => p.theme.vars.colors.${token}};
+\`;
+`;
+
+  it("types props.theme with no import, and not once the folder is excluded", () => {
+    expect(tsc(page("ink"))).toBe("");
+    expect(tsc(page("ink"), ["refract"])).toContain("TS2339");
+    expect(tsc(page("ink", "refract"), ["refract"])).toBe("");
+  });
+  it("with two themes, an import picks one only when the folders are excluded", () => {
+    cpSync(apps[1]!.folder, join(root, "second"), { recursive: true });
+    // both load: one theme's tokens are lost, with no word of it under skipLibCheck
+    expect(tsc(page("ink"))).toBe("");
+    expect(tsc(page("paper"))).toContain("TS2339");
+    expect(tsc(page("paper", "second"), ["refract", "second"])).toBe("");
+    expect(tsc(page("ink", "second"), ["refract", "second"])).toContain("TS2339");
   });
 });
 

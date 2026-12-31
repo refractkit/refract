@@ -56,9 +56,12 @@ const Card = styled.article`
 ```
 
 Use `vars`: each leaf is the token's `var(--…)`, so it follows modes, scopes and `retheme`. `theme` is the same tree with
-the literal values at the default modes (colours in hex or `rgb()`), for code that needs the value itself: it follows
-no mode, and `theme.scopes.<name>` holds what a brand or island changes. A token that is also a group has its own value
-under `base`.
+the literal values (colours in hex or `rgb()`), for code that needs the value itself. They are the values at the default
+modes, with no breakpoint applied, and follow nothing; `theme.scopes.<name>` holds what a brand or island changes. A
+colour made live from a seed (a ladder) is the build's value, fitted to sRGB, so the page's can differ slightly.
+
+A token that is also a group has its own value under `base`: write `vars.colors.accent.base`. Interpolating the group
+itself (`${vars.colors.accent}`) type-checks and prints broken CSS.
 
 If your code reads `props.theme`, give `ThemeProvider` the ready `providerTheme` (`theme` with `vars` beside it) and
 import its type once. Code that imports `vars` needs no provider.
@@ -70,6 +73,10 @@ import "refract/styled/default-theme"; // types `props.theme`
 
 <ThemeProvider theme={providerTheme}>…</ThemeProvider>;
 ```
+
+A tsconfig whose `include` matches the theme's folder (Next's default does) types `props.theme` with no import. With two
+themes in one app, list the theme folders in `exclude` and import the one you want: an excluded file still loads when
+imported.
 
 The printed modules need styled-components 6.4.0 or later (an older one is an error when they load) and React 18 or
 later. Option: `js` (default `true`); with `js: false` the modules are TypeScript sources.

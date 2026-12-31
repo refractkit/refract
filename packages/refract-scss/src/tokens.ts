@@ -12,7 +12,7 @@ type Tree = ValueTree<string>;
 const NUMBER = /^-?(\d+(\.\d+)?|\.\d+)([a-zA-Z]+|%)?$/;
 
 /** A value as a map value: a colour and a plain number are written bare, so Sass can calculate with them; anything else is an interpolated string, which Sass neither evaluates nor splits and prints as written. */
-const sassText = (text: string, e: ValueEntry): string => (e.value!.kind === "color" || NUMBER.test(text) ? text : `#{${quoted(text)}}`);
+const sassText = (text: string, e: ValueEntry): string => (e.value?.kind === "color" || NUMBER.test(text) ? text : `#{${quoted(text)}}`);
 
 /** The header's example: how the theme's first nested token is read from the map. */
 function example(entries: readonly ValueEntry[], parents: ReadonlySet<string>): string {
