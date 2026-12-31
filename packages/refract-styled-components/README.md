@@ -104,3 +104,27 @@ imported.
 
 The printed modules need styled-components 6.4.0 or later (an older one is an error when they load) and React 18 or
 later. Option: `js` (default `true`); with `js: false` the modules are TypeScript sources.
+
+## Media and container queries
+
+In a styled component of your own, write your theme's queries by name. No import of styled-components comes with them, so reading `media.widths` in a client bundle costs nothing else.
+
+```tsx
+import { styled } from "styled-components";
+import { container, media, vars } from "./refract/styled";
+
+export const Card = styled.article`
+  ${container.card.establish}
+  ${media.up("md")`padding: ${vars.layout.spacing.lg};`}
+`;
+
+export const CardTitle = styled.h3`
+  ${container.card.up("md")`color: ${vars.colors.ink};`}
+`;
+
+/** The condition alone, for `matchMedia`. */
+export const wide = (): boolean => matchMedia(media.up("md").query).matches;
+```
+
+`media.up`, `down`, `only` and `between` have the same edges as the theme's own rules. Put a helper's block anywhere `css` is taken (`styled`, `css`, `createGlobalStyle`); for typed props inside it, give the tag a generic: ``media.up("md")<{ wide: boolean }>`…` ``. `container.card.anchor` is the class that makes an element the container.
+

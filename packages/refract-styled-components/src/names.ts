@@ -1,7 +1,7 @@
 // `styled/index` re-exports several modules, and `export *` drops a name two of them have without a word. So a name the theme makes that another export already has is an error.
 import type { Core, PrintContext } from "@refractkit/core/adapter";
 
-type Module = "_layers" | "components" | "styles" | "tokens" | "index.js" | "components/*.js";
+type Module = "_layers" | "components" | "styles" | "tokens" | "helpers" | "index.js" | "components/*.js";
 interface Export {
   module: Module;
   /** A type and a value of one name can stand together in one module. */
@@ -18,6 +18,8 @@ export const OWN: readonly [Module, "type" | "value", readonly string[]][] = [
   ["styles", "type", ["StyleFragment", "StyleFragmentOptions"]],
   ["tokens", "value", ["vars", "theme", "providerTheme"]],
   ["tokens", "type", ["Vars", "Theme", "ProviderTheme"]],
+  ["helpers", "value", ["media", "container"]],
+  ["helpers", "type", ["QueryTag"]],
   ["index.js", "value", ["scope", "portalProps", "portalHost"]],
 ];
 

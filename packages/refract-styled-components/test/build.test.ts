@@ -7,8 +7,8 @@ import styled, { styledComponents, styledComponentsAdapter } from "../src/index.
 import { errors, run } from "./built.js";
 import type { R } from "./built.js";
 
-const JS = ["_layers", "components", "default-theme", "index", "styles", "tokens"].flatMap((f) => [`styled/${f}.d.ts`, `styled/${f}.js`]);
-const TS = ["_layers", "components", "default-theme", "index", "styles", "tokens"].map((f) => `styled/${f}.ts`);
+const JS = ["_layers", "components", "default-theme", "helpers", "index", "styles", "tokens"].flatMap((f) => [`styled/${f}.d.ts`, `styled/${f}.js`]);
+const TS = ["_layers", "components", "default-theme", "helpers", "index", "styles", "tokens"].map((f) => `styled/${f}.ts`);
 /** What the family's first member brings: core's modules and the derivations module. */
 const SHARED = ["_runtime.js", "_runtime.d.ts", "index.js", "index.d.ts", "components/button.js", "components/button.d.ts"];
 const own = (files: R): string[] => Object.keys(files).filter((f) => f.startsWith("styled/")).sort();

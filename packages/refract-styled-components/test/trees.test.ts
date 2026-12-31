@@ -240,7 +240,7 @@ describe("a name the index already has is an error", () => {
       const r = await run([{ use: "styled-components", js }], theme);
       expect(errors(r)).toEqual([]);
       const module = (name: string): string[] => [...(r.outputs["styled"] as Record<string, string>)[`styled/${name}.${js ? "d.ts" : "ts"}`]!.matchAll(/^export (?:declare )?(?:const|type|interface) (\w+)/gm)].map((m) => m[1]!).filter((n) => !/^xx/i.test(n));
-      for (const name of ["_layers", "components", "styles", "tokens"]) expect(new Set(module(name)), `${name} ${js}`).toEqual(new Set(OWN.filter(([m]) => m === name).flatMap(([, , names]) => names)));
+      for (const name of ["_layers", "components", "styles", "tokens", "helpers"]) expect(new Set(module(name)), `${name} ${js}`).toEqual(new Set(OWN.filter(([m]) => m === name).flatMap(([, , names]) => names)));
     }
   });
   it("but a part and another part's props type share a module, and a type and a value can", async () => {
