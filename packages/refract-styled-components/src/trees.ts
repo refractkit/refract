@@ -15,7 +15,7 @@ const THEME_DOC =
   "/** The literal values at the default modes, with no breakpoint applied: they follow no mode, breakpoint, scope or `retheme`. `scopes` holds what each brand and island changes. A colour made live from a seed (a ladder) is the build's value, fitted to sRGB, so the page's can differ slightly. A value the build can't know is left out. */\n";
 const PROVIDER_DOC = "/** For styled-components' `ThemeProvider`: `theme`, with `vars` beside it. */\n";
 const AUGMENT =
-  "// Import this once to type `props.theme` as `providerTheme`: `import \"refract/styled/default-theme\"`.\n// A tsconfig whose `include` matches this folder (Next's default does) types it with no import. An app with two themes lists their folders in `exclude` and imports the one it wants.\n";
+  "// Import this once to type `props.theme` as `providerTheme`: `import type {} from \"refract/styled/default-theme\"`.\n// A tsconfig whose `include` matches this folder (Next's default does) types it with no import. An app with two themes lists their folders in `exclude` and imports the one it wants.\n";
 
 const keyOf = (k: string): string => (k === "__proto__" ? '["__proto__"]' : /^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k));
 

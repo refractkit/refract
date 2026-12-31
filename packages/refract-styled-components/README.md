@@ -11,7 +11,8 @@ In `refract.config.ts`:
 export default { adapters: [{ use: "styled-components" }] };
 ```
 
-In the app, after a build:
+In the app, after a build (`refract/styled` stands for the styled module of your output: `./refract/styled`, or
+`@refract-theme/styled` with the alias `refract init` writes):
 
 ```jsx
 import { Button, ButtonIcon, GlobalStyle } from "refract/styled";
@@ -49,9 +50,11 @@ wraps it: its own props reach the library, the part's don't.
 - `as` replaces the library's component; `forwardedAs` is the library's own `as`. A `className` function is dropped
   (styled-components takes text only): style the library's `data-*` attributes instead; a `style` function works.
 
-A page ships only the components it uses, and only their libraries. With Next's webpack build (not Turbopack, its default)
-a server component that imports from `refract/styled` brings them all: re-export what the app uses from a file of your own
-(`"use client"; export { Button, GlobalStyle } from "refract/styled";`) and import from that file.
+A page ships only the components it uses, and only their libraries. Next's webpack build (not Turbopack, its default) is
+the exception: once any server component, a layout included, imports from `refract/styled`, every page ships them all.
+There, import components in `"use client"` files only, and take `scope` and the portal helpers from the main entry
+(`refract`). Next's app router also needs styled-components'
+[style registry](https://styled-components.com/docs/advanced#nextjs), as any app with styled-components does.
 
 To put a part's styles on a styled component of your own, use its fragment:
 
@@ -98,7 +101,7 @@ import its type once. Code that imports `vars` needs no provider.
 ```jsx
 import { ThemeProvider } from "styled-components";
 import { providerTheme } from "refract/styled";
-import "refract/styled/default-theme"; // types `props.theme`
+import type {} from "refract/styled/default-theme"; // types `props.theme`
 
 <ThemeProvider theme={providerTheme}>…</ThemeProvider>;
 ```

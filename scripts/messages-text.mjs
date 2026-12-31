@@ -118,7 +118,7 @@ export const TEXT = {
   "import.resolver-beside": ["the file is a token file that a resolver.json beside it names, so its modes and brands are not read", "import the resolver: `refract import <folder>/resolver.json`", "impdesign"],
   "import.ref-refused": ["a token file's `$ref` is refused (it reaches outside the file's folder)", "keep the referenced files beside the token file", "imprun"],
   "import.too-big": ["a token file is larger than 50 MB", "split the tokens into smaller files", "imprun"],
-  "build.package-json-kept": ["the out folder already holds a `package.json` the build did not write, without `\"type\": \"module\"`; the build leaves it", "add `\"type\": \"module\"` to it, or pick another `out`", "everybuild"],
+  "build.package-json-kept": ["the out folder already holds a `package.json` the build did not write, without `\"type\": \"module\"` or without `\"sideEffects\"`; the build leaves it", "add what the note names, or pick another `out`", "everybuild"],
   "config.out-project-root": ["`out` is the project folder itself (`\".\"`)", "write a folder inside the project, such as `\"refract\"`", "config"],
   "config.message-package": ["`messages` names a code in a package's area (css, dtcg, import, migrate) that no installed package declares: the package is not installed, or does not declare its codes yet; or the run loads no adapter (`loadProject`) and could not check an adapter's code", "install the package that declares it, or remove the line; until then the message prints at its own level. For a code that was not checked, run `refract check`", "checks"],
   // ---- shape: the form of a key or a value
