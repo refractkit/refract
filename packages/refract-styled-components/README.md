@@ -118,9 +118,9 @@ Options:
 
 - `js` (default `true`): with `js: false` the modules are TypeScript sources.
 - `forcedColors` (default `false`): a focus ring drawn with a shadow and a background without a border also print a transparent outline, so they show under forced colors.
-- `readable` (default `false`): a comment after each expression with the value it resolves to, for reading the printed files; never in a fragment or with `minify`, and styled-components drops it when it runs.
+- `readable` (default `false`; on under `refract dev`, `--watch` and the Vite and Next dev servers): a comment after each expression with the value it resolves to, for reading the printed files; never in a fragment or with `minify`, and styled-components drops it when it runs.
 
-The build's `manifest.json` lists the components under `outputs.styled.contract`: for each part its export, element and props with their values, for tools.
+The build's `manifest.json` lists the components for tools, under `outputs.styled.contract` (`styled` is the instance's name): for each part its export, element and props with their values, the default of each prop, and the breakpoints of a prop that takes a value per breakpoint.
 
 ## Media and container queries
 

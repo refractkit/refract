@@ -101,12 +101,14 @@ const styleOf = (page: Page, of: Injected): string => (typeof page === "function
 interface Total {
   lines: string[];
   checks: number;
+  /** The checks of each fixture, by its name. */
+  each: Record<string, number>;
   fixtures: number;
   islands: number;
 }
 /** The suite over its own fixtures, each with an adapter that prints what the page got for it. */
 async function suite(engine: Engine, way: Way, page: Page = "styled", only?: string, scopes = true): Promise<Total> {
-  const total: Total = { lines: [], checks: 0, fixtures: 0, islands: 0 };
+  const total: Total = { lines: [], checks: 0, each: {}, fixtures: 0, islands: 0 };
   for (const fx of (await layersFixtures()).filter((f) => only === undefined || f.name === only)) {
     const got = await injected(fx, way, scopes);
     const contents = styleOf(page, got);
@@ -114,11 +116,24 @@ async function suite(engine: Engine, way: Way, page: Page = "styled", only?: str
     const report = await layersConformance({ adapter, fixtures: [fx], run: joined(layersRunner(engine), got.hashes) });
     total.lines.push(...layerLines(report));
     total.checks += report.counts["checks"]!;
+    total.each[fx.name] = report.counts["checks"]!;
     total.fixtures++;
     total.islands += got.islands.length;
   }
   return total;
 }
+
+const counted = new Map<Engine, Promise<Record<string, number>>>();
+/** What the suite checks of the CSS adapter's own output, per fixture. */
+const cssChecks = (engine: Engine): Promise<Record<string, number>> => {
+  const known = counted.get(engine) ?? (async () => {
+    const each: Record<string, number> = {};
+    for (const fx of await layersFixtures()) each[fx.name] = (await layersConformance({ adapter: css, fixtures: [fx], run: layersRunner(engine) })).counts["checks"]!;
+    return each;
+  })();
+  counted.set(engine, known);
+  return known;
+};
 
 describe.each(ENGINES)("styled-components' CSS, %s", (engine) => {
   it.each([
@@ -129,6 +144,7 @@ describe.each(ENGINES)("styled-components' CSS, %s", (engine) => {
   ] as const)("%s computes what the model says, per element, state, mode and scope", async (_, way, page) => {
     const total = await suite(engine, way, page);
     expect(total.lines).toEqual([]);
+    expect(total.each).toEqual(await cssChecks(engine)); // as many as theme.css gets, fixture by fixture
     expect(total.checks).toBeGreaterThan(10000);
     expect(total.fixtures).toBeGreaterThan(5);
     expect(total.islands).toBeGreaterThan(1);

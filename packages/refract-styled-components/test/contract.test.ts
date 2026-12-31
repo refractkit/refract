@@ -46,13 +46,14 @@ describe("the contract", () => {
   it("lists each component with its export, element and props, in the types' order", () => {
     expect(errors(r)).toEqual([]);
     const c = contractOf(r);
-    expect(Object.keys(c)).toEqual(["import", "parts", "types"]);
+    expect(Object.keys(c)).toEqual(["import", "global", "parts", "types"]);
+    expect(c["global"]).toBe("GlobalStyle");
     expect(c["import"]).toBe("./styled");
     expect(c["types"]).toBe("./styled/index.d.ts");
     expect(Object.keys(c["parts"])).toEqual(["card.root", "card.footer", "button.root", "modal.content", "modal.odd", "rail.root", "bar.root"]);
-    expect(c["parts"]["card.root"]).toEqual({ export: "Card", element: "article", props: { kind: ["solid", "soft"], size: ["sm", "lg"], raised: [false, true], edgeTone: ["warm", "coolGrey"], level: ["1", "2"], both: ["near", "far"], instance: ["rail.tile"] } });
+    expect(c["parts"]["card.root"]).toMatchObject({ export: "Card", element: "article", props: { kind: ["solid", "soft"], size: ["sm", "lg"], raised: [false, true], edgeTone: ["warm", "coolGrey"], level: ["1", "2"], both: ["near", "far"], instance: ["rail.tile"] } });
     expect(Object.keys(c["parts"]["card.root"]["props"])).toEqual(["kind", "size", "raised", "edgeTone", "level", "both", "instance"]);
-    expect(c["parts"]["card.footer"]).toEqual({ export: "CardFooter", element: "div", props: { tail: ["short", "long"], both: ["near", "far"] } });
+    expect(c["parts"]["card.footer"]).toEqual({ export: "CardFooter", element: "div", props: { tail: ["short", "long"], both: ["near", "far"] }, defaults: { tail: "short", both: "near" } });
     expect(c["parts"]["button.root"]).toEqual({ export: "Button", element: "button", props: { instance: ["rail.item", "bar.item"] } });
     // a library's component as the theme names it; one the module can't import renders a div
     expect(c["parts"]["modal.content"]["element"]).toEqual({ import: "@radix-ui/react-dialog", export: "Content", component: "Dialog.Content" });
@@ -62,6 +63,34 @@ describe("the contract", () => {
     const short = structuredClone(manifestOf(r));
     delete short["components"]["modal"]["parts"]["content"]["element"]["component"];
     expect(validateSchema(schema, short)).toEqual([]);
+  });
+
+  it("gives a prop its default, its breakpoints and the theme's spelling where the module's is another", async () => {
+    const c = contractOf(r)["parts"];
+    expect(c["card.root"]).toMatchObject({ defaults: { size: "sm", edgeTone: "coolGrey", level: "1" }, responsive: { size: ["md"] } });
+    expect(c["card.root"]).not.toHaveProperty("names");
+    expect(Object.keys(c["button.root"])).toEqual(["export", "element", "props"]);
+    const kebab = await run([{ use: "styled-components" }], {
+      format: 2,
+      breakpoints: { md: "768px" },
+      components: {
+        "pill-box": { axes: { "edge-tone": { $default: "extra-warm", $responsive: ["md"], "extra-warm": { css: { order: 1 } }, cool: { css: { order: 2 } } } }, css: { display: "block" } },
+        "nav-rail": { parts: { root: { css: { display: "block" } }, "rail-item": { instance: "pill-box", css: { order: 7 } } } },
+      },
+    });
+    expect(errors(kebab)).toEqual([]);
+    expect(contractOf(kebab)["parts"]["pill-box.root"]).toEqual({
+      export: "PillBox",
+      element: "div",
+      props: { edgeTone: ["extra-warm", "cool"], instance: ["navRail.railItem"] },
+      defaults: { edgeTone: "extra-warm" },
+      responsive: { edgeTone: ["md"] },
+      names: { edgeTone: "edge-tone", "navRail.railItem": "nav-rail.rail-item" },
+    });
+  });
+
+  it("the manifest says the options a plain instance has", () => {
+    expect(manifestOf(r)["outputs"]["styled"]["options"]).toMatchObject({ js: true, forcedColors: false });
   });
 
   it("says what the print says once: the contract reports nothing again", () => {

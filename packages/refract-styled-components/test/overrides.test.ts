@@ -59,8 +59,8 @@ describe("the classes", async () => {
     it("an unknown instance adds nothing and is said in development", () => {
       const { html, stderr } = page('h("div", null, h(styled.Button, { instance: "rail.nope" }), h(styled.Button, { instance: "toString" }), h(styled.ButtonIcon, { instance: "rail.item" }))');
       expect(classes(html)).toEqual([["df-button"], ["df-button"], ["df-button-icon"]]);
-      expect(stderr).toContain('[refract] ButtonIcon: unknown instance "rail.item" (known: none)');
-      expect(stderr).toContain('[refract] Button: unknown instance "rail.nope" (known: rail.item, rail.itemFilled)');
+      expect(stderr).toContain('refract: ButtonIcon: unknown instance "rail.item" (known: none)');
+      expect(stderr).toContain('refract: Button: unknown instance "rail.nope" (known: rail.item, rail.itemFilled)');
       expect(stderr).toContain('unknown instance "toString"');
     });
     it("says an unknown instance once, however often it renders", () => {

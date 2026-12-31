@@ -59,7 +59,7 @@ describe("the wrapped component", async () => {
     const other = appOf(await run(LIST, theme("scale", {}, from("Dialog.Nope"))), LIST);
     install(other);
     try {
-      expect(other.node("load.mjs", `import "${PACKAGE}/styled";\n`).stderr).toContain("[refract] Dialog: its library gives undefined for it: check import and export of the part's element in the theme");
+      expect(other.node("load.mjs", `import "${PACKAGE}/styled";\n`).stderr).toContain("refract: Dialog: its library gives undefined for it: check import and export of the part's element in the theme");
     } finally {
       other.remove();
     }

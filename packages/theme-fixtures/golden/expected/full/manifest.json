@@ -324,8 +324,9 @@
       "options": { "js": true, "forcedColors": true },
       "contract": {
         "import": "./styled",
+        "global": "GlobalStyle",
         "parts": {
-          "button.root": { "export": "Button", "element": "button", "props": { "kind": ["solid", "soft", "outline"], "position": ["none", "first", "middle", "last"] } },
+          "button.root": { "export": "Button", "element": "button", "props": { "kind": ["solid", "soft", "outline"], "position": ["none", "first", "middle", "last"] }, "defaults": { "kind": "solid", "position": "none" } },
           "button.icon": { "export": "ButtonIcon", "element": "span", "props": {} }
         },
         "types": "./styled/index.d.ts"

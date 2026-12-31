@@ -442,7 +442,7 @@ const styled = ns.default.default ?? ns.default;
 // A part as a component: its anchor class is the `componentId`, its axes become the attributes the class helper gives, and neither reaches the element as a prop.
 export const part = (name, given, helperOf, css, instances = {}) => {
   const tag = typeof given === "function" ? given() : given;
-  if (!tag || typeof tag === "number") throw new Error(`[refract] ${name}: its library gives ${String(tag)} for it: check import and export of the part's element in the theme`);
+  if (!tag || typeof tag === "number") throw new Error(`refract: ${name}: its library gives ${String(tag)} for it: check import and export of the part's element in the theme`);
   const helper = helperOf();
   alone(helper.anchor);
   const axes = Object.keys(helper[Symbol.for("refract.axes")]);
@@ -450,7 +450,7 @@ export const part = (name, given, helperOf, css, instances = {}) => {
   const said = new Set();
   const instanceClass = (instance) => {
     if (instance == null || Object.prototype.hasOwnProperty.call(instances, String(instance))) return instances[String(instance)];
-    try { if (process.env.NODE_ENV !== "production" && !said.has(String(instance)) && said.add(String(instance))) console.warn(`[refract] ${name}: unknown instance "${instance}" (known: ${Object.keys(instances).join(", ") || "none"})`); } catch {}
+    try { if (process.env.NODE_ENV !== "production" && !said.has(String(instance)) && said.add(String(instance))) console.warn(`refract: ${name}: unknown instance "${instance}" (known: ${Object.keys(instances).join(", ") || "none"})`); } catch {}
     return undefined;
   };
   const Part = styled(tag)

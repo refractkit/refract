@@ -84,10 +84,10 @@ export function entriesOf(model: ThemeModel, core: Core, ctx: PrintContext): Ent
 }
 
 /** The instance parts that sit on a component's root, by the name the `instance` prop takes, with their class. */
-export function instancesOn(model: ThemeModel, core: Core, prefix: string, component: string): [name: string, cls: string][] {
+export function instancesOn(model: ThemeModel, core: Core, prefix: string, component: string): [name: string, cls: string, path: string][] {
   return Object.entries(model.context.instances ?? {}).filter(([, child]) => child === component).map(([q]) => {
     const at = q.indexOf(".");
-    return [`${core.camel(q.slice(0, at))}.${core.camel(q.slice(at + 1))}`, core.className(q.slice(0, at), { prefix, part: q.slice(at + 1) })];
+    return [`${core.camel(q.slice(0, at))}.${core.camel(q.slice(at + 1))}`, core.className(q.slice(0, at), { prefix, part: q.slice(at + 1) }), q];
   });
 }
 
@@ -119,7 +119,7 @@ const partOf = (ts: boolean): string => {
   const t = (type: string): string => (ts ? type : "");
   return `export const part = ${t("<Part>")}(name${t(": string")}, given${t(": unknown")}, helperOf${t(": () => Helper")}, css${t(": string")}, instances${t(": Readonly<Record<string, string>>")} = {})${t(": Part")} => {
   const tag = typeof given === "function" ? given() : given;
-  if (!tag || typeof tag === "number") throw new Error(\`[refract] \${name}: its library gives \${String(tag)} for it: check import and export of the part's element in the theme\`);
+  if (!tag || typeof tag === "number") throw new Error(\`refract: \${name}: its library gives \${String(tag)} for it: check import and export of the part's element in the theme\`);
   const helper = helperOf();
   alone(helper.anchor);
   const axes = Object.keys(${ts ? '(helper as unknown as Record<symbol, object>)[Symbol.for("refract.axes")]!' : 'helper[Symbol.for("refract.axes")]'});
@@ -127,7 +127,7 @@ const partOf = (ts: boolean): string => {
   const said = new Set${t("<string>")}();
   const instanceClass = (instance${t(": unknown")})${t(": string | undefined")} => {
     if (instance == null || Object.prototype.hasOwnProperty.call(instances, String(instance))) return instances[String(instance)];
-    try { if (process.env.NODE_ENV !== "production" && !said.has(String(instance)) && said.add(String(instance))) console.warn(\`[refract] \${name}: unknown instance "\${instance}" (known: \${Object.keys(instances).join(", ") || "none"})\`); } catch {}
+    try { if (process.env.NODE_ENV !== "production" && !said.has(String(instance)) && said.add(String(instance))) console.warn(\`refract: \${name}: unknown instance "\${instance}" (known: \${Object.keys(instances).join(", ") || "none"})\`); } catch {}
     return undefined;
   };
   const Part = styled(tag)
@@ -243,7 +243,7 @@ export function componentModules(model: ThemeModel, core: Core, ctx: PrintContex
   const globalTypes = 'import type { ReactElement } from "react";\n';
   const globalDecl = `\n${note(globalDoc(model.context.fontFaces.length > 0))}export declare const GlobalStyle: () => ReactElement | null;\n`;
   // the instance parts that sit on each component, by the name the prop takes
-  const instances = (p: Part): [name: string, cls: string][] => (p.part !== "root" ? [] : instancesOn(model, core, ctx.prefix, p.component));
+  const instances = (p: Part): [name: string, cls: string, path: string][] => (p.part !== "root" ? [] : instancesOn(model, core, ctx.prefix, p.component));
   // the library's components, each under a name no part's export has
   const base = (p: Part): string => `_${p.name}`;
   // the shared types come as `types.`: an export is capitalised, so none of them can clash with it

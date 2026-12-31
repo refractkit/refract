@@ -9,7 +9,8 @@ import { build as esbuild } from "esbuild";
 import { golden } from "@theme-registry/theme-fixtures";
 import { errors, run } from "./built.js";
 import type { R } from "./built.js";
-import { appOf, PACKAGE } from "./render.js";
+import { appOf, PACKAGE, render } from "./render.js";
+import { sheetOf } from "@theme-registry/theme-fixtures/rules-of";
 import { MORE } from "./sheets.js";
 
 const load = async (...path: string[]): Promise<R> => ((await import(pathToFileURL(golden(...path)).href)) as { default: R }).default;
@@ -51,6 +52,26 @@ describe("readable", () => {
       expect(r.outputs["styled"]["styled/styles.js"]).toBe(plain.outputs["styled"]["styled/styles.js"]);
     });
   it("had comments to compare", () => expect(said).toBeGreaterThan(20));
+
+  it("a value that holds the end of a comment keeps the component's rules", async () => {
+    const theme = { format: 2, modes: { theme: ["light", "dark"] }, components: { button: { element: "button", css: { color: "red" }, pseudo: { before: { css: { content: '"A */ b"' }, when: [{ if: { mode: { theme: "dark" } }, css: { content: '"D */ e"' } }] } } } } };
+    const rules = async (readable: boolean): Promise<[styled: unknown, css: unknown]> => {
+      const r = await run([{ use: css, readable }, { ...STYLED, readable }], theme);
+      expect(errors(r)).toEqual([]);
+      if (readable) expect(r.outputs.css["theme.css"]).toMatch(/\/\* = .*\*\\\/ b/);
+      const app = appOf(r, [{ use: "css" }, { use: "styled-components" }]);
+      try {
+        const page = render(app, `h(styled.Button)`);
+        expect(page.stderr).toBe("");
+        return [page.css.rules.map((x) => x.declarations), sheetOf(r.outputs.css["theme.css"]).rules.map((x) => x.declarations)];
+      } finally {
+        app.remove();
+      }
+    };
+    const plain = await rules(false);
+    expect((plain[0] as unknown[]).length).toBeGreaterThan(1);
+    expect(await rules(true)).toEqual(plain);
+  });
 
   it("says nothing with minify", async () => {
     for (const c of CASES.slice(0, 3)) {
