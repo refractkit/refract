@@ -68,7 +68,7 @@ describe("raw.js and raw.d.ts", () => {
 describe("the folder", () => {
   it("the default folder has only a package.json of type module and no raw.js; modules, runtime and manifest sit at the root", async () => {
     const { packaged } = await worked({ use: "css", forcedColors: true }, {});
-    expect(JSON.parse(packaged.files["package.json"] as string)).toEqual({ type: "module" });
+    expect(JSON.parse(packaged.files["package.json"] as string)).toEqual({ type: "module", sideEffects: ["**/*.css", "**/*.scss"] });
     expect(Object.keys(packaged.files)).not.toContain("raw.js");
     for (const f of ["theme.css", "scopes/blue.css", "_runtime.js", "_runtime.d.ts", "index.js", "index.d.ts", "components/button.js", "components/button.d.ts", "manifest.json", "diagnostics.json", "derivations.js"]) expect(Object.keys(packaged.files), f).toContain(f);
   });
