@@ -49,6 +49,8 @@ export interface ReportInput {
   tonesReadByUtilities?: boolean;
   /** The command that scans a Sass project's stylesheets: said when nothing was scanned. */
   sassScan?: string;
+  /** A styled-components project: the scanned files are read as text, and the report says so. */
+  readAsText?: boolean;
   /** What the call-site scan read (`--scan`, or the targets' `content`); `undefined` says nothing, and `false` is a run that scanned nothing: the report says to pass `--scan`. */
   scan?: { files: number; hits: number; empty?: readonly string[] } | false;
   /** The closing table of the 0.1 abilities the input used. */
@@ -121,6 +123,7 @@ export function renderReportParts(r: ReportInput): { text: string; summary: stri
     const others = calls.length - r.scan.hits;
     out.push(`call sites scanned: ${r.scan.files} ${r.scan.files === 1 ? "file" : "files"}, ${r.scan.hits} ${r.scan.hits === 1 ? "match" : "matches"}${(r.scan.empty ?? []).length > 0 ? `; no file matched ${(r.scan.empty ?? []).map((g) => JSON.stringify(g)).join(", ")}` : ""}`);
     if (calls.length > 0) out.push(`(the ${calls.length} call sites counted above are those ${r.scan.hits} matches${others > 0 ? ` and ${others} more in the same section (each distinct class found in the files is one item, listed with its places; the config and package.json raise their own)` : ""})`);
+    if (r.readAsText === true) out.push("The files are read as text, so a usage can be missed: type-check the app after the move (in a JavaScript project: open each file listed).");
     out.push("");
   }
   if (r.shades !== undefined) out.push(`shades follow modes: ${r.shades}`, "");

@@ -8,7 +8,9 @@ import { apiUse, readSass, sassArg, sassBlocks, sassNames, sassUse } from "./sas
 import type { SassNames, SassText, SassUse } from "./sass.js";
 import { mixinMoves } from "./passes/mixin-classes.js";
 import { keepName } from "./passes/utilities.js";
-import { styledFile } from "./styled.js";
+import { appImports } from "./app-imports.js";
+import type { Graph } from "./app-imports.js";
+import { recipeNames, styledFile } from "./styled.js";
 import type { StyledFacts } from "./styled.js";
 import { byText } from "./path.js";
 import type { AxisClass, Dict, ReportItem, UtilityNames } from "./types.js";
@@ -215,8 +217,8 @@ function classMixin(cls: string, lead: string, i: ScanInput, moves: ReadonlyMap<
   return part === undefined ? undefined : `@include ${sass.ns}.${own(part[1])}`;
 }
 
-/** The rows a styled line stands in place of, wherever on the line they matched. */
-const GENERAL = new Set(["css-recipe", "theme-media", "theme-scheme", "theme-modes", "theme-provider", "theme-tokens", "global-style"]);
+/** The rows that name a member of 0.1's theme where it is read. */
+const MEMBERS = new Set(["get-class", "classes", "destructure", "override", "override-other", "override-scope", "theme-output", "theme-tokens", "resolve-token"]);
 const rowOf = (id: string): CallSiteRow => STYLED_ROWS.find((r) => r.id === id) ?? SCAN_ROWS.find((r) => r.id === id)!;
 
 /** Reads the files and lists every call site, and every 0.1 class and variable (once each, with the places it stands), with its 0.2 name or why it has none. */
@@ -230,6 +232,7 @@ export function scan(i: ScanInput): ScanResult {
     for (const f of found) if (i.wrote?.(f) !== true) files.add(f);
   }
   const list = [...files].sort(byText);
+  const graph: Graph | undefined = i.styled === undefined ? undefined : { names: i.names, files: list.map((f) => f.split(sep).join("/")), recipes: recipeNames(i.styled), cache: new Map() };
   const items: ReportItem[] = [];
   const lead = i.was === "" ? "" : `${i.was}-`;
   const classRe = new RegExp(String.raw`(?<![\w$-])${esc(lead)}(${CLASS_SUBS})-([A-Za-z0-9_-]*)`, "g");
@@ -281,21 +284,32 @@ export function scan(i: ScanInput): ScanResult {
     let api = false;
     let found = scanText(text, i.names, file.split(sep).join("/"));
     // the lines of 0.1's styled output, with the theme's own names, stand in place of the rows' general words
-    if (i.styled !== undefined && /\.[cm]?[jt]sx?$/.test(file)) {
-      const own = styledFile(text, new Set(found.filter((h) => h.row.id === "import-styled").map((h) => h.line)), i.styled);
+    let names = i.names;
+    if (graph !== undefined && /\.[cm]?[jt]sx?$/.test(file)) {
+      const stmts = appImports(text, file.split(sep).join("/"), graph, new Set(found.filter((h) => h.row.id === "import-styled").map((h) => h.line)));
+      // the instance whose 0.1 folder the file's names come from
+      const dir = stmts.find((s) => s.dir !== undefined)?.dir;
+      const styled = i.names.modules?.folders?.find((f) => f.abs === dir)?.styled;
+      const modules = { ...i.styled!.modules, ...(styled !== undefined && { styled }) };
+      names = { ...i.names, modules: { ...i.names.modules, ...modules } };
+      const own = styledFile(text, { stmts, js: /\.[cm]?jsx?$/.test(file), linksCss: found.some((h) => h.row.id === "import-css"), modules }, i.styled!);
+      // a line said exactly leaves no general one behind for the same usage
       const said = new Set(own.map((h) => `${h.id}|${h.line}`));
-      // a line said exactly leaves no general one behind for the same place
-      const lines = new Set(own.map((h) => h.line));
+      const statements = new Set(own.filter((h) => h.id === "import-styled").map((h) => h.line));
+      found = found.filter((h) => !said.has(`${h.row.id}|${h.line}`) && !(h.row.id === "global-style" && statements.has(h.line)));
+      // a member the general rows list has its item: neither the net nor the names taken apart say it twice
+      const listed = new Set(found.filter((h) => MEMBERS.has(h.row.id)).map((h) => h.line));
+      const apart = new Set(found.filter((h) => h.row.id === "destructure").map((h) => h.line));
       found = [
-        ...found.filter((h) => !said.has(`${h.row.id}|${h.line}`) && !(lines.has(h.line) && GENERAL.has(h.row.id))),
-        ...own.map((h) => ({ row: rowOf(h.id), line: h.line, snippet: h.snippet, was: rowOf(h.id).was, now: h.now, fix: rowOf(h.id).fix })),
+        ...found,
+        ...own.filter((h) => !(h.id === "not-converted" && listed.has(h.line)) && !(h.id === "theme-token" && apart.has(h.line))).map((h) => ({ row: rowOf(h.id), line: h.line, snippet: h.snippet, was: rowOf(h.id).was, now: h.now, fix: rowOf(h.id).fix })),
       ];
     }
     for (let h of found) {
       // an import or an extend a comment holds is no call site
       if (isSass && h.row.id === "import-scss" && !/@(?:use|import|forward)|url\(|["']/.test(code[h.line - 1] ?? "")) continue;
       hits++;
-      const now = noted(h.row.now, i.names);
+      const now = noted(h.row.now, names);
       const specific = h.now !== now;
       if (h.row.id === "import-scss") {
         // an import line that only says to add scss/api where variables are read is not one that loads it

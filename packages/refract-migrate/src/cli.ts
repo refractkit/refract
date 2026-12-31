@@ -760,8 +760,9 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
   // the instance's own folder is in the module's name
   if (styledModules !== undefined) for (const it of items) if (it.path === "theme.media") it.fix = it.fix.split("@refract-theme/styled").join(styledModules.styled);
   // 0.1's styled-components: what an app can have written and the 0.2 line of each, with this theme's names; the scan says them place by place
-  const styled: StyledFacts | undefined = styledModules === undefined || manifestFacts === undefined ? undefined : { modules: styledModules, tokens: Object.keys(manifestFacts.tokens), components: manifestFacts.components, raw: result.merged ?? raw, old: loaded.data, axisClasses: result.axisClasses };
-  if (styled !== undefined) items.push({ ...styledTable(styled), source: { file: named } });
+  const styled: StyledFacts | undefined = styledModules === undefined || manifestFacts === undefined ? undefined : { modules: styledModules, tokens: Object.keys(manifestFacts.tokens), components: manifestFacts.components, raw: result.merged ?? raw, old: loaded.data, axisClasses: result.axisClasses, guessed: items.filter((x) => x.kind === "axis-guess").map((x) => x.path) };
+  const table = styled === undefined ? undefined : { ...styledTable(styled), source: { file: named } };
+  if (table !== undefined) items.push(table);
   else if (styledModules !== undefined) items.push({ kind: "call-site", path: "styled.usages", source: { file: named }, what: "the lines that replace 0.1's styled-components usages are not listed, and the scan leaves out reads of a token (theme.colors.brand): the written theme has errors, so its names are not known", fix: "fix the errors and run migrate again", entries: [] });
   // the call-site scan (Q1236, Q1283): `--scan` globs, else the targets' content globs; no file is edited
   const globs = flags.scan.length > 0 ? flags.scan : contentGlobs;
@@ -793,6 +794,16 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
       return printed(a) || wroters.some((w) => a.startsWith(`${w.dir}/`) && w.is(a.slice(w.dir.length + 1).split("/")[0] ?? "") && !a.slice(w.dir.length + 1).includes("/"));
     };
     scanned = scan({ globs, cwd: o.cwd, skip, wrote, names: { files: oldNames, adapters: new Set(outTargets.map((t) => t.use)), outDirs, roots: [...new Set([project, resolve(o.cwd)])].map(asPosix), disabled, sass, ...(styledModules !== undefined && { modules: styledModules }) }, ...(styled !== undefined && { styled }), was: naming.classPrefix ?? naming.was, prefix: naming.now, customNaming, utilityNames: result.utilityNames, axisClasses: result.axisClasses, raw: result.merged ?? raw, ...(manifestFacts !== undefined && { manifest: manifestFacts }) });
+    // beside the places, the table holds only what no place says
+    if (styled !== undefined && table !== undefined) {
+      const said = new Set(scanned.items.flatMap((x) => (x.path.startsWith("calls.") && x.source.line !== undefined ? [x.path.slice("calls.".length)] : [])));
+      if (said.size > 0) {
+        const rest = styledTable(styled, said);
+        const at = items.indexOf(table);
+        if (rest.entries.length === 0) items.splice(at, 1);
+        else items[at] = { ...rest, source: { file: named } };
+      }
+    }
     items.push(...scanned.items);
     for (const g of scanned.empty) {
       const what = `the glob ${JSON.stringify(g)} matches no file`;
@@ -830,7 +841,7 @@ export async function runMigrate(args: readonly string[], o: MigrateCliOptions, 
   const was = naming.classPrefix ?? naming.was;
   const headline = counted === undefined || was === naming.now ? counted : `${counted}. The class prefix is ${naming.now === "" ? "empty" : `${naming.now}-`} now (0.1: ${was === "" ? "none" : `${was}-`}): set prefix in refract.config.ts to keep ${was === "" ? "none" : was}`;
   const rows = coverage({ old: loaded.data, raw, rewrites: rewritesAll, items: ordered, ...(kids.length > 0 && { children: kids.length }), ...(configFacts !== undefined && { config: configFacts }), ...(loaded.child === true && { child: true }), ...(scanned !== undefined && { scan: { files: scanned.files, listed: callsListed } }), renamed: ordered.filter((x) => x.kind === "rename" && x.path.endsWith(".files")).reduce((n, x) => n + x.entries.filter(realRename).length, 0) });
-  const { text: report, summary: reportSummary } = renderReportParts({ file: named, items: ordered, scan: scanned === undefined ? false : { files: scanned.files, hits: scanned.hits, empty: scanned.empty }, ...(scanned === undefined && outTargets.some((t) => t.use === "scss") && { sassScan: `refract migrate ${shown}${[["--out", flags.out], ["--axes", flags.axes], ["--parent", flags.parent]].map(([f, v]) => (v === undefined ? "" : ` ${f} ${v}`)).join("")} --scan "src/**/*.scss" --force` }), coverage: rows, colours: coloursAll, rewrites: rewritesAll, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped, shades: result.shades, next, ...(headline !== undefined && { headline }), ...(result.tonesReadByUtilities === true && { tonesReadByUtilities: true }) });
+  const { text: report, summary: reportSummary } = renderReportParts({ file: named, items: ordered, scan: scanned === undefined ? false : { files: scanned.files, hits: scanned.hits, empty: scanned.empty }, ...(scanned === undefined && outTargets.some((t) => t.use === "scss") && { sassScan: `refract migrate ${shown}${[["--out", flags.out], ["--axes", flags.axes], ["--parent", flags.parent]].map(([f, v]) => (v === undefined ? "" : ` ${f} ${v}`)).join("")} --scan "src/**/*.scss" --force` }), coverage: rows, ...(styledModules !== undefined && { readAsText: true }), colours: coloursAll, rewrites: rewritesAll, deltaE: options.deltaE ?? DEFAULT_DELTA_E, dropped, shades: result.shades, next, ...(headline !== undefined && { headline }), ...(result.tonesReadByUtilities === true && { tonesReadByUtilities: true }) });
   const text = themeText(raw, format, format === "ts" ? corePackage() : "");
   const written: string[] = [];
   const files: (readonly [string, string, string])[] = [[outPath, out, text], ...kids.map((k) => [k.outPath, k.out, k.text] as const), [reportPath, reportShown, report], ...(configText === undefined ? [] : [[configPath, configShown, configText] as const]), ...(scanned === undefined ? [] : [[classesPath, shownPath(o.cwd, classesPath), `${JSON.stringify({ classes: scanned.classes, variables: scanned.variables, ...(scanned.markers !== undefined && { markers: scanned.markers }) }, null, 2)}\n`] as const])];

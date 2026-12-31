@@ -583,8 +583,8 @@ export function compareWinners(plans: readonly WinnerPlan[], raw: Dict, model: u
           ...(total > 0 ? [`${total} entr${total === 1 ? "y" : "ies"} not compared (${kinds.join(", ")})`] : []),
           ...(mix.length > 0 ? [`the conditioned entries of ${mix.length === 1 ? "a mixin" : "mixins"} it uses are not compared (${mix.join(" | ")}): 0.1 printed them in the mixin's own class`] : []),
           ...(walked.twoClass > 0 ? [`${walked.twoClass} configuration${walked.twoClass === 1 ? "" : "s"} where two variant classes of one recipe both apply are not compared`] : []),
-          ...(mixinLonghands.size > 0 ? [`${mixinLonghands.size} longhand${mixinLonghands.size === 1 ? "" : "s"} won by a mixin's declaration (${[...mixinLonghands].join(", ")})`] : []),
-          ...(unset.size > 0 ? [`${unset.size} longhand${unset.size === 1 ? "" : "s"} 0.1 left unset that 0.2 sets (${[...unset.values()].slice(0, 6).join("; ")}${unset.size > 6 ? `; and ${unset.size - 6} more` : ""})`] : []),
+          ...(mixinLonghands.size > 0 ? [`${mixinLonghands.size} CSS propert${mixinLonghands.size === 1 ? "y" : "ies"} whose value comes from a mixin the part uses (${[...mixinLonghands].join(", ")})`] : []),
+          ...(unset.size > 0 ? [`${unset.size} CSS propert${unset.size === 1 ? "y" : "ies"} 0.1 left unset that 0.2 sets (${[...unset.values()].slice(0, 6).join("; ")}${unset.size > 6 ? `; and ${unset.size - 6} more` : ""})`] : []),
         ];
         const hs = walked.hasSkipped;
         if (hs.rules + hs.entries > 0)

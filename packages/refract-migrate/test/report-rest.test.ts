@@ -91,7 +91,7 @@ describe("1. the scan reads app code with the call-site table (Q1236)", () => {
     expect(sites.find((i) => i.snippet!.includes('getClass("colors"'))!.what).toContain("no markup helper");
     expect(sites.find((i) => i.snippet!.includes("getClass(props.group"))!.what).toContain("the component's helper from the manifest");
     expect(said("classes").what).toContain("button.root.className");
-    expect(said("css-recipe").what).toContain("buttonStyles.root");
+    expect(said("css-recipe").what).toContain("<component>Styles.root()");
     expect(said("global-style").what).toContain('import { GlobalStyle } from "@refract-theme/styled"');
     expect(said("theme-media").what).toContain("media.up(name)");
     expect(said("theme-scheme").what).toContain("modes.theme.dark");
@@ -421,6 +421,8 @@ describe("5. a 0.1 project: imports resolved against the output folders, receive
       "import-scss src/styles/app.scss:5",
       "import-scss src/styles/vars.scss:2",
       "import-styled src/Alias.tsx:2",
+      // an extensionless path into the styled folder (step 206b)
+      "import-styled src/Alias.tsx:3",
       "import-styled src/Styled.tsx:2",
       "import-styled src/Styled.tsx:3",
       "import-styled src/Styled.tsx:4",
@@ -428,6 +430,8 @@ describe("5. a 0.1 project: imports resolved against the output folders, receive
       "import-styled src/Styled.tsx:6",
       "import-styled src/Styled.tsx:7",
       "media-query src/styles/vars.scss:5",
+      // names taken apart from the theme, read further down: no line, and said
+      "not-converted src/Alias.tsx:17",
       "override src/runtime.ts:13",
       "override-other src/Alias.tsx:15",
       "override-scope src/runtime.ts:14",
@@ -439,6 +443,7 @@ describe("5. a 0.1 project: imports resolved against the output folders, receive
       "package-import src/runtime.ts:3",
       "render-recipe src/runtime.ts:12",
       "resolve-token src/runtime.ts:9",
+      "theme-media src/Alias.tsx:17",
       "theme-media src/Card.tsx:14",
       "theme-media src/Card.tsx:15",
       "theme-media src/Styled.tsx:14",

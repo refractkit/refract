@@ -228,8 +228,8 @@ The `styled-components` instance is written live, with `js: false` where 0.1 wro
   0.1 needed none;
 - `css` listed too: import `theme.css` once and render no `<GlobalStyle />`.
 
-The report lists this table with your theme's names, and with `--scan` (`--scan "src/**/*.{ts,tsx}"`) each place gets
-the line that replaces it. The helpers are described in [the reference](../adapters/styled-components/reference.md), the
+The report lists this table with your theme's names, and with `--scan` (`--scan "src/**/*.{js,jsx,ts,tsx}"`) each place
+gets the line that replaces it; the table then keeps only what no place covers. The helpers are described in [the reference](../adapters/styled-components/reference.md), the
 setup in [the start page](../adapters/styled-components/start.md).
 
 | In 0.1 | In 0.2 |
@@ -238,7 +238,7 @@ setup in [the start page](../adapters/styled-components/start.md).
 | `theme.colors.brandText` in a template | `${vars.colors.brand.text}`: it follows modes |
 | `theme.colors.brandText` elsewhere | `theme.colors.brand.text`: the value at the defaults, a string |
 | `props.theme` | `<ThemeProvider theme={providerTheme}>` and `import type {} from "@refract-theme/styled/default-theme"` |
-| a component recipe (`componentsButtonsPrimary`, `recipes.components.buttons.primary`) | `${buttonsStyles.root({ kind: "primary" })}`, or `<Buttons kind="primary">` where the `styled()` holds nothing else |
+| a component recipe (`componentsButtonsPrimary`, `recipes.components.buttons.primary`) | `${buttonsStyles.root({ kind: "primary" })}`, or `${buttonsStyles.primary()}` where each recipe is a part of its own; `<Buttons kind="primary">` where the `styled()` holds nothing else |
 | a typography recipe | `${mixins.typography("text.label")}` |
 | `media.md.min`, `media.min("md")`, `theme.media.md.min` | `media.up("md")` |
 | `max("md")` | `media.down(<the next breakpoint>)`; at the last breakpoint `css`, as 0.1 printed no query |
@@ -254,9 +254,19 @@ towards white or black in oklch, so compare the result.
 
 No line exists for `theme.modes.…`, a media query with an orientation, `setL`, `rotateHue`, `complement`, `adjust` and
 the colour converters, a recipe of colours, layout, borders, effects or animation, a token name made at run time, names
-taken apart from `theme`, and a token the written theme does not print. Those places are listed and say so. The files are
-read as text: a usage reached through a name of your own (the theme handed to a function, then read there) is not found,
-so type-check after the move.
+taken apart from `theme`, and a token the written theme does not print. Those places are listed and say so, and so is
+each later read of a name taken apart.
+
+A file of yours that re-exports 0.1's names (a barrel) is followed: the files that import from it are told to import
+those names from the styled module, and the barrel is told to delete the re-exports. A value the barrel makes from the
+theme is listed, not converted. With more than one styled-components instance, a file is told the module of the one
+whose 0.1 folder it imported from. Delete the files 0.1 wrote (the report names them): `tsc` fails while they are there.
+
+0.2's styles are in cascade layers, so your app's own unlayered rules win over them, where 0.1's recipe sat in your
+component's class.
+
+The files are read as text: a usage reached through a name of your own (the theme handed to a function, then read there)
+is not found, so type-check after the move, and in a JavaScript project open each file listed.
 
 ## The report
 

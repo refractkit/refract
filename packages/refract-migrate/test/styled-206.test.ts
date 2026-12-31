@@ -1,133 +1,11 @@
 // Step 206: `refract migrate` of a project on 0.1's styled-components. The instance is written live, and every line the report proposes for the fixture is pasted into its files, which then type-check
 // against the written output and render on the server.
-import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
 import { allowsLess } from "../src/config.ts";
-import type { ReportItem } from "../src/index.ts";
-
-const PKG = join(__dirname, "..");
-const PACKAGES = join(PKG, "..");
-const SC = join(PACKAGES, "refract-styled-components/node_modules");
-const ts = createRequire(join(SC, "typescript/package.json"))("typescript") as typeof import("typescript");
-const made: string[] = [];
-afterAll(() => {
-  for (const d of made) rmSync(d, { recursive: true, force: true });
-});
-
-const read = (dir: string, f: string): string => readFileSync(join(dir, f), "utf8");
-const node = (dir: string, bin: string, ...args: string[]) => spawnSync(process.execPath, [join(PACKAGES, bin), ...args], { cwd: dir, encoding: "utf8" });
-
-function project(edit?: (dir: string) => void, range = "^6.1.0"): string {
-  const dir = mkdtempSync(join(tmpdir(), "refract-migrate-styled-"));
-  made.push(dir);
-  cpSync(join(__dirname, "fixtures/app-styled"), dir, { recursive: true });
-  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "acme-web", type: "module", dependencies: { "styled-components": range } }));
-  for (const d of ["@theme-registry", "@refractkit", "@types"]) mkdirSync(join(dir, "node_modules", d), { recursive: true });
-  for (const n of ["refract", "refract-css", "refract-styled-components"]) symlinkSync(join(PACKAGES, n), join(dir, "node_modules/@theme-registry", n), "dir");
-  for (const [n, folder] of [["core", "refract"], ["css", "refract-css"], ["styled-components", "refract-styled-components"]] as const) symlinkSync(join(PACKAGES, folder), join(dir, "node_modules/@refractkit", n), "dir");
-  for (const n of ["styled-components", "react", "react-dom", "@types/react", "@types/node"]) symlinkSync(join(SC, n), join(dir, "node_modules", n), "dir");
-  edit?.(dir);
-  return dir;
-}
-
-interface Run {
-  dir: string;
-  items: ReportItem[];
-  report: string;
-  status: number | null;
-  output: string;
-}
-function migrate(dir: string): Run {
-  const r = node(dir, "refract-migrate/dist/bin.cjs", "migrate", "theme.config.ts", "--json", "--scan", "src/**/*");
-  expect(r.status, r.stderr + r.stdout).toBe(0);
-  const items = (JSON.parse(r.stdout) as { result: { items: ReportItem[] } }).result.items;
-  const b = node(dir, "refract/dist/cli/bin.cjs", "build");
-  return { dir, items, report: read(dir, "migrate-report.md"), status: b.status, output: b.stderr + b.stdout };
-}
-
-const places = (items: readonly ReportItem[]) => items.filter((i) => i.kind === "call-site" && i.source.line !== undefined).map((i) => ({ file: i.source.file!, line: i.source.line!, path: i.path, said: i.what.slice(i.what.indexOf("In 0.2: ") + 8) }));
-const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** The app's files with each line the report proposes put where it says, as a reader of the report would. */
-function paste(run: Run, skip: readonly string[] = []): void {
-  const all = places(run.items).filter((p) => !skip.includes(p.file));
-  for (const file of new Set(all.map((p) => p.file))) {
-    const lines: (string | undefined)[] = read(run.dir, file).split("\n");
-    const added: string[] = [];
-    for (const p of all.filter((x) => x.file === file)) {
-      const k = p.line - 1;
-      const addLine = /^add `([\s\S]*)` to the file's imports$/.exec(p.said);
-      const swapped = /^write `([\s\S]*)` in place of this import$/.exec(p.said);
-      const written = /^write `([^`]*)` in place of `([^`]*)`/.exec(p.said);
-      if (addLine !== null) added.push(addLine[1]!);
-      else if (swapped !== null) lines[k] = swapped[1]!;
-      else if (p.said.startsWith("delete this import")) lines[k] = undefined;
-      else if (p.said.startsWith("delete `")) lines[k] = lines[k]!.replace("<GlobalStyle />", "");
-      else if (written !== null) {
-        const at = new RegExp(`(?<![\\w$.])${escape(written[2]!)}(?![\\w$])`);
-        expect(lines[k], `${file}:${p.line} ${p.said}`).toMatch(at);
-        lines[k] = lines[k]!.replace(at, () => written[1]!);
-      } else expect(p.path, `${file}:${p.line} has no line to paste: ${p.said}`).toBe("calls.global-style");
-    }
-    writeFileSync(join(run.dir, file), [...added, ...lines.filter((l) => l !== undefined)].join("\n"));
-  }
-}
-
-/** Type errors of `files` against the written output, with the alias the report names. */
-function types(dir: string, out: string, files: readonly string[]): string[] {
-  const program = ts.createProgram(files.map((f) => join(dir, f)), {
-    strict: true,
-    noEmit: true,
-    jsx: ts.JsxEmit.ReactJSX,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    target: ts.ScriptTarget.ES2022,
-    allowArbitraryExtensions: true,
-    noUncheckedSideEffectImports: false,
-    skipLibCheck: true,
-    types: ["node"],
-    typeRoots: [join(dir, "node_modules/@types")],
-    baseUrl: dir,
-    paths: { "@refract-theme": [`${out}/index`], "@refract-theme/*": [`${out}/*`] },
-  });
-  return ts.getPreEmitDiagnostics(program).map((d) => `${d.file === undefined ? "" : `${relative(dir, d.file.fileName)}:${d.file.getLineAndCharacterOfPosition(d.start ?? 0).line + 1} `}${ts.flattenDiagnosticMessageText(d.messageText, " ")}`);
-}
-
-/** `entry`'s `App` rendered on the server: the markup and the styles styled-components collected. */
-function render(dir: string, out: string, files: readonly string[], entry: string): { html: string; css: string } {
-  const dist = join(dir, "dist-test");
-  rmSync(dist, { recursive: true, force: true });
-  const walk = (d: string): string[] => readdirSync(join(dir, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : /(?<!\.d)\.[tj]sx?$/.test(e.name) ? [`${d}/${e.name}`] : []));
-  for (const file of [...walk(out), ...files]) {
-    const to = join(dist, file.replace(/\.[tj]sx?$/, ".mjs"));
-    mkdirSync(dirname(to), { recursive: true });
-    const js = ts.transpileModule(read(dir, file), { fileName: file, compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, verbatimModuleSyntax: false } }).outputText;
-    writeFileSync(
-      to,
-      // Node reads the library's CommonJS build, whose default is the module: a bundler gives the app `styled`
-      js.replace(/import styled(?:, \{([^}]*)\})? from "styled-components";/, (_, rest?: string) => `import { styled${rest === undefined ? "" : `,${rest}`} } from "styled-components";`).replace(/((?:from|import)\s*)(["'])([^"']+)\2/g, (all, lead: string, q: string, spec: string) => {
-        if (spec.endsWith(".css")) return `${lead}${q}data:text/javascript,${q}`;
-        const base = spec.startsWith("@refract-theme/") ? join(dir, out, spec.slice(15)) : spec.startsWith(".") ? join(dir, dirname(file), spec) : undefined;
-        if (base === undefined) return all;
-        const found = ["", ".ts", ".tsx", ".js", "/index.ts", "/index.js"].map((e) => base.replace(/\.js$/, "") + e).find((f) => /\.[tj]sx?$/.test(f) && existsSync(f));
-        if (found === undefined) throw new Error(`${file} imports ${spec}`);
-        const rel = relative(dirname(to), join(dist, relative(dir, found).replace(/\.[tj]sx?$/, ".mjs")));
-        return `${lead}${q}${rel.startsWith(".") ? rel : `./${rel}`}${q}`;
-      }),
-    );
-  }
-  writeFileSync(
-    join(dist, "run.mjs"),
-    `import { createElement as h } from "react";\nimport { renderToString } from "react-dom/server";\nimport { ServerStyleSheet } from "styled-components";\nimport { App } from "./${entry.replace(/\.tsx?$/, ".mjs")}";\nconst sheet = new ServerStyleSheet();\nconst html = renderToString(sheet.collectStyles(h(App)));\nprocess.stdout.write(JSON.stringify({ html, css: sheet.getStyleTags() }));\n`,
-  );
-  const r = spawnSync(process.execPath, [join(dist, "run.mjs")], { cwd: dir, encoding: "utf8" });
-  expect(r.status, r.stderr).toBe(0);
-  return JSON.parse(r.stdout) as { html: string; css: string };
-}
+import { escape, migrate, node, paste, places, project, read, render, types } from "./helpers/styled-app.ts";
+import type { Run } from "./helpers/styled-app.ts";
 
 /** `Gone.tsx` holds the usages that have no 0.2 line. */
 const APP = ["src/App.tsx", "src/Card.tsx", "src/Tools.tsx"];
@@ -183,7 +61,7 @@ describe("206. a project on 0.1's styled-components, the only target", () => {
   });
 
   it("each proposed line type-checks and renders where the report puts it", () => {
-    paste(run, ["src/Gone.tsx"]);
+    paste(run, APP);
     expect(types(run.dir, OUT, APP)).toEqual([]);
     const { html, css } = render(run.dir, OUT, APP, "src/App.tsx");
     expect(html).toContain("Menu&#x27;s title");
@@ -196,7 +74,8 @@ describe("206. a project on 0.1's styled-components, the only target", () => {
   it("the component it offers in place of a styled() that held one recipe, and every fragment of the table, type-check and render", () => {
     const offered = run.items.flatMap((i) => /render (<[^>]+>) where it stands, with import \{ ([^}]+) \}/.exec(i.what)?.slice(1).join("|") ?? []);
     expect(offered.length).toBeGreaterThan(2);
-    const table = run.items.find((i) => i.path === "styled.usages")!;
+    // beside the places the table is short: the whole of it is a run with no scan's
+    const table = migrate(project(), []).items.find((i) => i.path === "styled.usages")!;
     const recipes = table.entries.flatMap((e) => /^components\S+ → \$\{(.+?)\}(?:, or (<.+>))?$/.exec(e)?.slice(1).join("|") ?? []);
     const names = new Set(["GlobalStyle"]);
     const styled: string[] = [];
@@ -226,13 +105,13 @@ describe("206. with the css adapter listed too", () => {
   let run: Run;
   beforeAll(() => {
     run = migrate(
-      project((dir) => {
+      project({ edit: (dir) => {
         const file = join(dir, "theme.config.ts");
         const config = readFileSync(file, "utf8")
           .replace("import ", 'import { createCssAdapter } from "@theme-registry/refract-css";\nimport ')
           .replace('{ name: "sc",', '{ name: "css", adapter: createCssAdapter(), outDir: "generated/css" },\n    { name: "sc",');
         writeFileSync(file, config);
-      }),
+      } }),
     );
   });
 
@@ -244,10 +123,10 @@ describe("206. with the css adapter listed too", () => {
     expect(run.report).not.toContain("render <GlobalStyle />");
     const [, out] = /"paths": \{ "@refract-theme": \["\.\/([^"]+)\/index"\]/.exec(run.report)!;
     expect(existsSync(join(run.dir, out!, css!.slice("@refract-theme/".length))), `${css} under ${out}\n${config}`).toBe(true);
-    paste(run, ["src/Gone.tsx"]);
+    paste(run, APP);
     const app = read(run.dir, "src/App.tsx");
     expect(app).not.toContain("<GlobalStyle />");
-    expect(app).toContain(`import "${css}";`);
+    expect(app.split(`import "${css}";`)).toHaveLength(2);
     expect(types(run.dir, out!, APP)).toEqual([]);
     expect(render(run.dir, out!, APP, "src/App.tsx").html).toContain("one");
   });
@@ -260,13 +139,13 @@ describe("206. the styled-components range", () => {
     for (const r of ["workspace:*", "catalog:", "latest"]) expect(allowsLess(r, [6, 4, 0]), r).toBeUndefined();
   });
   it("names the 0.2 adapter to install where it is not installed", () => {
-    const dir = project((d) => rmSync(join(d, "node_modules/@refractkit/styled-components")));
+    const dir = project({ edit: (d) => rmSync(join(d, "node_modules/@refractkit/styled-components")) });
     const r = node(dir, "refract-migrate/dist/bin.cjs", "migrate", "theme.config.ts");
     expect(r.status, r.stderr + r.stdout).toBe(0);
     expect(read(dir, "migrate-report.md")).toContain("npm install -D @refractkit/styled-components");
   });
   it("is left alone when it does not", () => {
-    const run = migrate(project(undefined, "^6.4.0"));
+    const run = migrate(project({ range: "^6.4.0" }));
     expect(run.report).not.toContain("npm install styled-components@");
   });
 });

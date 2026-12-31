@@ -602,7 +602,7 @@ export function draftAxes(raw01: unknown, options: DraftOptions = {}): Draft {
     }
     for (const [m, to] of rule4) {
       (entry.modifiers ??= {})[m] = { part: to };
-      guess("4 (modifier)", [...compPath, "parts", partOf(to)], recipeFrom(m), `the properties of ${JSON.stringify(m)} are a subset of ${JSON.stringify(to)}'s only and it sets no display, position or size: an on/off axis on ${partOf(to)}`, edit(`modifiers.${m}`));
+      guess("4 (an on/off switch)", [...compPath, "parts", partOf(to)], recipeFrom(m), `the properties of ${JSON.stringify(m)} are a subset of ${JSON.stringify(to)}'s only and it sets no display, position or size: an on/off axis on ${partOf(to)}`, edit(`modifiers.${m}`));
     }
     // a component with no root and no modifier matched no rule: its parts keep their variants as one axis each
     const bare = root.size === 0 && joins.size === 0;

@@ -102,7 +102,7 @@ export interface ScanNames {
   /** How the app's stylesheets load the 0.2 SCSS; the default is the default folder and prefix. */
   sass?: SassNames;
   /** Where the app imports the styled module and `theme.css` from, when they are not at the alias's root. */
-  modules?: { styled?: string; css?: string };
+  modules?: { styled?: string; css?: string; folders?: readonly { abs: string; styled: string }[] };
 }
 
 /** What a row says of one match: its own words, built from what the call holds (the literal arguments of `getClass`). */
@@ -188,8 +188,8 @@ const ROWS_NEW: ScanRow[] = [
     id: "css-recipe",
     was: "a styled-components css recipe (theme.recipes.<subsystem>.<group>.<variant>, the flat const componentsButtonsPrimary, a namespace import's member)",
     pattern: new RegExp(String.raw`(?<![\w$/-])${RECV}${MEM("recipes")}|(?<![\w$.])recipes\.(?:${SUBSYSTEMS})\b|(?<![\w$.])(?:${SUBSYSTEMS})[A-Z][A-Za-z0-9]*(?![\w$(])|(?<![\w$])${ID}\.(?:${SUBSYSTEMS})[A-Z][A-Za-z0-9]*(?![\w$(])`),
-    now: "the generated component (import { Button } from \"@refract-theme/styled\", <Button kind=\"solid\">), or the component's css fragment for a styled component of your own: import { buttonStyles } from \"@refract-theme/styled\" and write ${buttonStyles.root()} (an axis value as its argument: buttonStyles.root({ kind: \"soft\" })); 0.1's recipe was one class per variant, and 0.2's fragment holds the part's whole look with its axes as props of the generated component",
-    fix: "import the component from the styled subpath and render it with its axis props; for a styled(...) of your own, interpolate the component's fragment; a recipe of another subsystem (colors, typography, layout) is a mixin a part uses, with no fragment",
+    now: "from the styled module, a generated component for each of yours, and for a styled() of your own its style fragment: ${<component>Styles.root()}, with a variant as an argument",
+    fix: "render the component, or write its fragment inside your template; a colors, typography or layout recipe has no fragment of its own",
   },
   {
     id: "global-style",
@@ -223,7 +223,7 @@ const ROWS_NEW: ScanRow[] = [
       return { now: hasSc && hasCss ? `${sc}; for the css adapter: ${css}` : hasSc ? sc : css };
     },
   },
-  member("theme-scheme", "theme.scheme (theme.scheme.dark`...`)", "scheme", "no tagged template: a dark value is the token's own (modes.theme.dark), which the generated components and the var(--...) of your own styles follow with no rule of yours; a rule that must differ in dark selects the theme mode's attribute, [data-<prefix>-theme=\"dark\"], which scope({ theme: \"dark\" }) writes", "move the dark value into the token (a modes table), or write the rule under the attribute selector"),
+  member("theme-scheme", "theme.scheme (theme.scheme.dark`...`)", "scheme", "mode.theme.dark`...` of the styled module; a value that is a token's own dark value (modes.theme.dark) needs no rule, var(--...) follows the mode", "move the dark value into the token (a modes table), or write the rule in mode.theme.dark`...`"),
   member("theme-modes", "theme.modes (theme.modes.dark.colors.brand)", "modes", "the token's own modes table: the generated components read var(--...), which follows the mode; the values per mode are in theme.json (the JSON adapter with `modes: true`) and in the manifest", "read the value from a variable (vars.colors.brand of the styled module) and let the mode switch it"),
   {
     id: "theme-provider",
@@ -254,6 +254,7 @@ export const STYLED_ROWS: readonly CallSiteRow[] = ([
   ["color-math", "lighten, darken or alpha of color-math", "mix() and alpha() of the styled module, written on the colour", "write what the place says, and compare the colour"],
   ["class-names", "the classNames export (a recipe's `within`)", "the part's own class", "write what the place says"],
   ["styled-types", "a DefaultTheme augmentation of the app's own", "the styled module's default-theme types props.theme", "write what the place says"],
+  ["not-converted", "a read of 0.1's names that no line above covers", "no 0.2 line was written for it: 0.2's theme is keyed by the theme's own paths", "rewrite it by hand"],
   ["import-add", "a file that reads props.theme with no import of 0.1's to change", "the names its new lines use are imports of the styled module", "add the line the place says"],
 ] as const).map(([id, was, now, fix]) => ({ id, was, now, fix, pattern: /(?!)/ }));
 /** Every row the scan matches: the `override` rows, then these. */
@@ -343,7 +344,7 @@ function importSay(spec: string, stmt: string, useOf: string | undefined, names:
   if (kind === "styled") {
     const words: Record<string, string> = {
       media: 'media is an export of the styled module: import { media } from "@refract-theme/styled" (media.up, media.only, media.down, media.between)',
-      scheme: "no module and no scheme tagged templates: a dark value is the token's own (modes.theme.dark), and a rule that must differ in dark selects [data-<prefix>-theme=\"dark\"]",
+      scheme: "no module: a dark value is the token's own (modes.theme.dark), and a rule that differs in dark goes in mode.theme.dark`...` of the styled module",
       "color-math": "no module: the helpers option is dropped; retheme from @refract-theme/derivations does the colour work at run time",
       styled: "the types come with the styled module (styled/index.d.ts)",
     };
@@ -357,7 +358,7 @@ const SEP = /[\\/]/;
 /** An alias in front of a specifier (`@/`, `~/`, `~`, `#/`), taken off, to match what is left against the tail of an output folder. */
 const unalias = (spec: string): string => spec.replace(/^(?:@\/|~\/|#\/|~|@(?=[^/@]+\/[^/]))/, "").replace(/^\.\//, "");
 /** The output folder a non-relative specifier ends in the same way as: `ui/theme/theme` and `@/ui/theme/theme` against `src/ui/theme`, `styles/theme.css` against `src/styles`. */
-function tailMatch(spec: string, dirs: readonly OutDir[]): OutDir | undefined {
+export function tailMatch(spec: string, dirs: readonly OutDir[]): OutDir | undefined {
   const parts = unalias(spec.replace(/[?#].*$/, "")).split("/").filter((x) => x !== "");
   for (const d of dirs) {
     const rel = d.rel.split("/").filter((x) => x !== "" && x !== "." && x !== "..");
@@ -482,6 +483,13 @@ export function scanText(text: string, names: ScanNames = { files: new Set() }, 
     const line = lineOf(text, index);
     const key = `${line}|${path.replace(/[?#].*$/, "")}`;
     if (seen.has(key)) return;
+    // the package 0.1's `theme.ts` took the colour functions from: the color-math file under another name
+    if (path === "@theme-registry/refract/color-math" && names.adapters?.has("styled-components") === true && !str) {
+      seen.add(key);
+      const said = importSay("./color-math", stmt, "styled-components", names);
+      if (said !== undefined) push(ROW(said.row), { index }, said.said, SCAN_ROWS.indexOf(ROW(said.row)));
+      return;
+    }
     const pkg = PKG.exec(path);
     if (pkg !== null) {
       seen.add(key);
@@ -502,7 +510,9 @@ export function scanText(text: string, names: ScanNames = { files: new Set() }, 
       viaTail = dir !== undefined;
     }
     // a tail match names a file only when its last part is a file 0.1 wrote (a package that happens to hold the same folder names is not one)
-    if (viaTail && !names.files.has(stem(clean)) && !/(?:^|\/)(?:theme|recipes|global|media|scheme|color-math|styled\.d|styles|variables|\.refract-build)\.[\w.]+$/.test(clean) && !/\.(?:css|scss|json)$/.test(clean)) return;
+    // (an extensionless path into the styled folder names one of its modules: `generated/sc/media`)
+    const module = dir?.use === "styled-components" && /(?:^|\/)(?:theme|recipes|global|media|scheme|color-math)$/.test(clean);
+    if (viaTail && !module && !names.files.has(stem(clean)) && !/(?:^|\/)(?:theme|recipes|global|media|scheme|color-math|styled\.d|styles|variables|\.refract-build)\.[\w.]+$/.test(clean) && !/\.(?:css|scss|json)$/.test(clean)) return;
     // a path in a string is 0.1's only when it points into a folder 0.1 wrote to: a file name alone (src/styles.css) is not
     if (str && dir === undefined) return;
     const r = importSay(path, stmt, dir?.use, names, dir?.sass);

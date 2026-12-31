@@ -111,6 +111,12 @@ const num = (v: unknown): number | undefined => (typeof v === "number" && Number
 const posix = (p: string): string => p.split(sep).join("/");
 /** A folder as the config writes it: `.`, `./x` or `../x`. */
 const landed = (rel: string): string => (rel === "" ? "." : rel.startsWith(".") ? rel : `./${rel}`);
+/** The files 0.1's styled-components target wrote into a folder: those that are there, else those its emit names. The app's own `theme.ts` (a raw theme) is not one. */
+function oldScFiles(dir: string, emit: unknown, options: Dict): string[] {
+  const there = ["theme", "recipes", "global", "media", "scheme", "color-math", "styled.d"].flatMap((n) => [`${n}.ts`, `${n}.js`]).filter((f) => existsSync(join(dir, f)) && (!/^theme\./.test(f) || /export const theme\s*=/.test(readFileSync(join(dir, f), "utf8"))));
+  if (there.length > 0) return there;
+  return fileMoves("styled-components", emit, options, false).flatMap((m) => m.was.split(/,\s*|\s+and\s+|\s*\(/).map((x) => x.trim()).filter((x) => /^[\w.-]+\.[tj]s$/.test(x)));
+}
 
 /** The keys of an instance that come first, in this order; the rest follow as they were added. */
 const FIRST = ["use", "name", "out", "files"];
@@ -471,7 +477,7 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   // ---- `theme.media`: the styled-components output had it (`theme.media.md.min`, `theme.media.min("md")`, `max`, `between`, `exact`); it is code that calls the generated helpers, not theme (Q1229)
   const scTargets = instances.filter((x) => x.use === "styled-components");
   if (scTargets.length > 0)
-    items.push(item("call-site", "theme.media", file, "0.1's styled-components output put media helpers on the theme (theme.media.min(\"md\"), theme.media.md.min, max, between, exact), and code that calls them is not migrated", "import media from \"@refract-theme/styled\" and call media.up(name) for 0.1's min (from the breakpoint up), media.only(name) for exact (the breakpoint up to the next one), media.down(name) for below a breakpoint (0.1's max(name) reached up to the next breakpoint, so write media.down(<the next breakpoint>) for the same query) and media.between(a, b) from a up to below b", scTargets.map((x) => `target ${x.from} (${typeof x.fields["name"] === "string" ? `${x.fields["name"]}, ` : ""}styled-components)`)));
+    items.push(item("call-site", "theme.media", file, "0.1's styled-components output put media helpers on the theme (theme.media.min(\"md\"), theme.media.md.min, max, between, exact), and each call is rewritten by hand (--scan names them, with the line of each)", "import media from \"@refract-theme/styled\" and call media.up(name) for 0.1's min (from the breakpoint up), media.only(name) for exact (the breakpoint up to the next one), media.down(name) for below a breakpoint (0.1's max(name) reached up to the next breakpoint, so write media.down(<the next breakpoint>) for the same query) and media.between(a, b) from a up to below b", scTargets.map((x) => `target ${x.from} (${typeof x.fields["name"] === "string" ? `${x.fields["name"]}, ` : ""}styled-components)`)));
 
   // ---- names: a second instance of one adapter needs a name of its own, made from its outDir when 0.1's target had none
   const seen = new Map<string, number>();
@@ -680,7 +686,14 @@ export async function migrateConfig(i: ConfigInput): Promise<ConfigResult> {
   if (scLive !== undefined) {
     const at = (x: Instance, file: string): string => ["@refract-theme", ...(typeof x.fields["out"] === "string" ? [(x.fields["out"] as string).replace(/^\.\//, "")] : []), file].join("/");
     const css = instances.find((y) => y.use === "css" && y.comment === undefined && y.fields["values"] === undefined);
-    styled = { styled: at(scLive, "styled"), ...(css !== undefined && { css: at(css, "theme.css") }) };
+    const folders = instances.flatMap((y) => (y.use === "styled-components" && y.comment === undefined && y.outAbs !== undefined ? [{ abs: posix(resolve(y.outAbs)), styled: at(y, "styled"), name: typeof y.fields["name"] === "string" ? (y.fields["name"] as string) : String(y.from), outAbs: y.outAbs, emit: y.emit, options: y.options ?? {} }] : []));
+    const modules: Modules = { styled: at(scLive, "styled"), ...(css !== undefined && { css: at(css, "theme.css") }), folders: folders.map(({ abs, styled: module, name }) => ({ abs, styled: module, name })) };
+    styled = modules;
+    for (const x of folders) {
+      const old = oldScFiles(x.outAbs, x.emit, x.options);
+      next.push(`delete 0.1's styled-components files in ${landed(posix(relative(i.outDir, x.outAbs)))}: ${old.join(", ")}; 0.2 writes none of them, and \`tsc\` fails while they are there`);
+    }
+    for (const x of folders.filter((y) => y.styled !== modules.styled)) next.push(`styled-components: the instance ${x.name} is "${x.styled}": a file that imported from ${posix(relative(i.outDir, x.outAbs))} is told that module`);
     const pkg = nearestPackage(i.outDir)?.json;
     const declared = ["dependencies", "devDependencies", "peerDependencies"].map((k) => (isObj(pkg?.[k]) ? (pkg![k] as Dict)["styled-components"] : undefined)).find((v) => typeof v === "string") as string | undefined;
     if (declared === undefined) next.push("install styled-components 6.4.0 or later, the adapter's peer: npm install styled-components@^6.4.0");
