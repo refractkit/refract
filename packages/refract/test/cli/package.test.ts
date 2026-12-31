@@ -53,7 +53,7 @@ describe("the folder and the package", () => {
     expect(r.code).toBe(0);
     const files = tree(dir, "refract");
     expect(files).toContain("package.json");
-    expect(JSON.parse(readFileSync(join(dir, "refract", "package.json"), "utf8"))).toEqual({ type: "module" });
+    expect(JSON.parse(readFileSync(join(dir, "refract", "package.json"), "utf8"))).toEqual({ type: "module", sideEffects: ["**/*.css", "**/*.scss"] });
     expect(files).not.toContain("raw.js");
     expect(files).not.toContain("raw.d.ts");
     for (const f of ["theme.css", "derivations.js", ...MODULES.filter((m) => !m.startsWith("raw."))]) expect(files, f).toContain(f);
@@ -103,7 +103,7 @@ describe("the folder and the package", () => {
     expect(pkg).toEqual({
       name: "@refractkit/manifest",
       type: "module",
-      sideEffects: ["**/*.css"],
+      sideEffects: ["**/*.css", "**/*.scss"],
       exports: {
         ".": { types: "./index.d.ts", default: "./index.js" },
         "./theme.css": "./theme.css",
@@ -308,7 +308,7 @@ suite("the build-config examples", () => {
       for (const x of ["theme.css", ...MODULES]) expect(files, `${f}/${x}`).toContain(x);
     }
     // only the kit is a package; the others are folders whose package.json says only type module
-    for (const f of ["refract", "refract-admin", "site-theme"]) expect(pkgOf(dir, f), f).toEqual({ type: "module" });
+    for (const f of ["refract", "refract-admin", "site-theme"]) expect(pkgOf(dir, f), f).toEqual({ type: "module", sideEffects: ["**/*.css", "**/*.scss"] });
     expect(pkgOf(dir, "refract-kit", "manifest")).toMatchObject({ name: "@acme/kit", version: "0.0.0", type: "module" });
     // each theme's own values: its raw theme and its sheet (colours are printed as computed values, so the sheets are compared, not searched for the hex)
     for (const [f, hex] of [["refract", "#6d28d9"], ["refract-admin", "#1d4ed8"], ["site-theme", "#166534"]] as const) expect(read(dir, f, "raw.js")).toContain(hex);

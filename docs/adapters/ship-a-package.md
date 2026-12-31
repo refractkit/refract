@@ -43,7 +43,7 @@ theme/out/manifest/manifest.json, css-data.json
   "name": "@acme/theme",
   "version": "0.0.0",
   "type": "module",
-  "sideEffects": ["**/*.css"],
+  "sideEffects": ["**/*.css", "**/*.scss"],
   "exports": {
     ".": { "types": "./index.d.ts", "default": "./index.js" },
     "./theme.css": "./theme.css",

@@ -19,6 +19,8 @@ export interface PackageOptions {
   keep?: ReadonlySet<string>;
 }
 
+/** Without it a bundler keeps every module of the folder a page touches: only a stylesheet does something by being imported. */
+const SIDE_EFFECTS = ["**/*.css", "**/*.scss"];
 const RAW_HEADER = "// The raw theme this package was built from, so an app can `extends` it.\n";
 const RAW_TYPES = "/** The raw theme as data (format 2). The build writes the schema's `RawTheme` type here; this stand-in is loose. */\ndeclare const raw: { readonly format: 2; readonly [domain: string]: unknown };\nexport default raw;\n";
 
@@ -75,7 +77,7 @@ export function packageFiles(result: BuildResult, config: ResolvedConfig, theme:
   }
   // no package folder: the output folder still says its `.js` files are modules, so Node prints no MODULE_TYPELESS_PACKAGE_JSON (R37)
   if (theme.packageDir === undefined) {
-    if (Object.keys(files).some((f) => f.endsWith(".js"))) put("package.json", `${JSON.stringify({ type: "module" }, null, 2)}\n`, "core", "package.json");
+    if (Object.keys(files).some((f) => f.endsWith(".js"))) put("package.json", `${JSON.stringify({ type: "module", sideEffects: SIDE_EFFECTS }, null, 2)}\n`, "core", "package.json");
     return { files, messages };
   }
 
@@ -119,7 +121,7 @@ export function packageFiles(result: BuildResult, config: ResolvedConfig, theme:
     ...(published !== undefined && { version: finalVersion }),
     ...others,
     type: "module",
-    sideEffects: ["**/*.css"],
+    sideEffects: SIDE_EFFECTS,
     exports: Object.fromEntries(ordered),
     ...(published !== undefined && { files: tops }),
   };

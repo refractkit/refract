@@ -43,7 +43,7 @@ One file is written outside the folder: `theme.tokens.d.ts`, the types of the th
 
 <a id="rule-file-package"></a>
 <a id="rule-file-package-json"></a>
-`package.json`: written whenever the build writes `.js` files. It is `{ "type": "module" }`, so Node reads them as modules and prints no `MODULE_TYPELESS_PACKAGE_JSON` warning. With `link` or `package` set in the config the package is written to a folder of its own, `<out>/manifest/`, with a whole package.json; the task is [Ship the output as a package](ship-a-package.md). A `package.json` that is already there and is not in `.refract-files` is yours: the build leaves it and prints a note when it lacks `"type": "module"`.
+`package.json`: written whenever the build writes `.js` files. It is `{ "type": "module", "sideEffects": ["**/*.css", "**/*.scss"] }`, so a bundler leaves out the modules a page doesn't use, and Node reads them as modules and prints no `MODULE_TYPELESS_PACKAGE_JSON` warning. With `link` or `package` set in the config the package is written to a folder of its own, `<out>/manifest/`, with a whole package.json; the task is [Ship the output as a package](ship-a-package.md). A `package.json` that is already there and is not in `.refract-files` is yours: the build leaves it and prints a note when it lacks `"type": "module"`.
 
 <a id="rule-file-diagnostics"></a>
 `diagnostics.json`: what the contract leaves out. It is for tools and is not an export; its schema is in [the schemas](#rule-file-schemas). Four keys:

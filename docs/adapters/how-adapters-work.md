@@ -78,7 +78,7 @@ build` runs, which `prepare`, `prebuild` and your `dev` script do.
 <a id="rule-folder-files"></a>
 The files of an app named `acme-web` (prefix `acme`) with the default adapter, CSS, and one `button` component with a `kind` axis:
 
-`package.json` holds `{ "type": "module" }` so Node reads the `.js` files as modules; `raw.js` and `raw.d.ts` are written only with `package` or `link`.
+`package.json` holds `{ "type": "module", "sideEffects": ["**/*.css", "**/*.scss"] }`, so Node reads the `.js` files as modules and a bundler leaves out what a page doesn't use; `raw.js` and `raw.d.ts` are written only with `package` or `link`.
 
 ```txt
 refract/.refract-files
