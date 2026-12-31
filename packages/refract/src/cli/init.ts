@@ -4,7 +4,7 @@
 // to keep the output fresh and the lines the app still needs. The app wiring (step 197, M1.T8.S15) is planned in `wire.ts`: for a single app built to CSS the scripts (`prepare`, `prebuild`, `pretypecheck`, `theme:build`, the `dev`
 // wrapper), the `@refract-theme` alias and the token types in the tsconfig, `resolve.alias` for Vite, the CSS import, the ignores and `sort-keys` are each listed with the lines they add before anything is written (`--dry-run`
 // writes nothing), and a re-run finds them "present" and changes nothing. What could not be wired (an unknown entry, a config of another shape) stays a "do this yourself for now" line naming the file. Other adapters and
-// headless libraries keep the old printed lines; styled-components wiring is a later step's. SCSS (`--adapter scss`, or a kept config listing it) is planned in `wire-sass.ts`: the Sass load path, the `@use` line in the root
+// headless libraries keep the old printed lines; styled-components (`--adapter styled-components`) is planned in `wire-styled.ts`: `<GlobalStyle />` at a Vite app's root, the style registry and the compiler option in a Next app. SCSS (`--adapter scss`, or a kept config listing it) is planned in `wire-sass.ts`: the Sass load path, the `@use` line in the root
 // stylesheet (the theme loads once, so no `theme.css` import then), and `sass` installed when the project has no compiler. Step 198b (`wire-more.ts`, run after `planWiring` by `planApp`) adds Jest's `moduleNameMapper` and style stub, the warning about unlayered element rules in the app's stylesheets, the
 // `.dockerignore` warnings (init writes no line, Q1102) and, for a config with `link: true`, the linked devDependency with the printed bundler helper lines. Monorepos (`--theme`/`--app`, step 198a, M1.T8.S5 part a) are below.
 //
@@ -44,7 +44,7 @@
 //  - An existing theme file is kept (Q1089): a re-run installs what is missing, builds and prints the next steps, so a fresh clone or a run that stopped halfway is repaired by running `init` again. Everything present and
 //    built is "nothing to do", exit 0. `--force` replaces `theme.ts` after saving `theme.ts.bak` (`.bak2` …), never a config; another theme file next to it is exit 2 (two theme files fail the build).
 //  - R66-R68: a config is always written (`refract.config.ts|js|json`, `--config-format`; `themes`, `adapters` by name, and `prefix` when the package name gives none: `resolveConfig`'s `prefixSuggestion`); an existing one is kept, never
-//    replaced. `--theme-format ts|js|json` picks the theme file; `--adapter css,scss,json,dtcg` (repeatable, comma separated; `styled-components` and the rest have no working package yet: exit 2). Scripts: one per job (`wire.ts`, `jobScripts`).
+//    replaced. `--theme-format ts|js|json` picks the theme file; `--adapter css,scss,styled-components,json,dtcg` (repeatable, comma separated; `react-native`, `swift` and `kotlin` have no working package yet: exit 2). Scripts: one per job (`wire.ts`, `jobScripts`).
 //  - `--starter`: the five templates come from the starter's own `templates` and `templatesDir` exports, resolved from this package's location first and then the project (so Yarn PnP, which has no `node_modules`, still
 //    finds a starter this CLI ships with); neither resolving after the install is exit 1 (`cli.init-starter-missing`).
 //  - The change list is printed before any write or install; `--json` gives `{ framework, router?, packageManager, prefix, changes }` (plus `dryRun`, `yarnPnp`, `build`) and the plan's step ids; the text never names a plan
@@ -66,21 +66,40 @@ import type { WireInput, WirePlan } from "./wire.js";
 import { needsNextPlugin, needsVitePlugin, nextConfigHasPlugin, NEXT_PLUGIN, NEXT_PLUGIN_RANGE, outInfo, planDeployFiles, planLinkOnly, planMore, viteConfigHasPlugin, VITE_PLUGIN, VITE_PLUGIN_RANGE } from "./wire-more.js";
 import { listCommand } from "./nearest.js";
 import { apiLine, noCssEntry, planSass, rootStylesheet, sassDecision } from "./wire-sass.js";
+import { planStyled, styledBlocked, STYLED_RANGE } from "./wire-styled.js";
 
-/** The wiring of an app: the single-app plan, then the monorepo one (Jest, unlayered rules, `.dockerignore`, `link: true`) built on it; with `sass`, the Sass one on top (`css`: the css adapter is wired too). */
-const planApp = async (i: WireInput, sass?: { css: boolean }): Promise<WirePlan> => {
+/** Which of the adapters that change the wiring the app is on. */
+interface Wanted {
+  /** The css adapter is wired too (read with `sass` or `styled`). */
+  css: boolean;
+  sass?: boolean;
+  styled?: boolean;
+}
+/** The wiring of an app: the single-app plan, then the monorepo one (Jest, unlayered rules, `.dockerignore`, `link: true`) built on it; with `sass`, the Sass one on top, and with `styled`, the styled-components one. */
+const planApp = async (i: WireInput, want?: Wanted): Promise<WirePlan> => {
   const info = await outInfo(i.cwd, i.pkg);
-  const full: WireInput = { ...i, ...(info.outDir !== undefined && { outDir: info.outDir }), ...(info.link !== undefined && { link: info.link }), ...(info.published !== undefined && { published: info.published }) };
-  if (sass === undefined) return planMore(full, await planWiring(full));
-  const decision = sassDecision(full, sass.css);
+  const styled = want?.styled === true;
+  const full: WireInput = { ...i, ...(info.outDir !== undefined && { outDir: info.outDir }), ...(info.link !== undefined && { link: info.link }), ...(info.published !== undefined && { published: info.published }), ...(styled && !want.css && want.sass !== true && { noCssEntry: true, styledOnly: true }) };
+  /** Is `@refract-theme` read (the last plan's)? */
+  let alias = false;
+  const wiring = async (w: WireInput): Promise<WirePlan> => {
+    const plan = await planWiring(w);
+    alias = plan.alias === true;
+    return planMore(w, plan);
+  };
+  const withStyled = async (plan: WirePlan, loadedBy: "css" | "sass" | undefined): Promise<WirePlan> => ({ ...(styled ? await planStyled(full, plan, { alias, ...(loadedBy !== undefined && { loadedBy }) }) : plan), alias });
+  if (want?.sass !== true) return withStyled(await wiring(full), want?.css === true ? "css" : undefined);
+  const decision = sassDecision(full, want.css);
   const plan = async (d: typeof decision): ReturnType<typeof planSass> => {
     const wired: WireInput = noCssEntry(d) ? { ...full, noCssEntry: true } : full;
-    return planSass(wired, await planMore(wired, await planWiring(wired)), d);
+    return planSass(wired, await wiring(wired), d);
   };
   const first = await plan(decision);
   // no load path to write: the root stylesheet takes no line, so the css adapter's theme.css must be wired: planned again
   const without = { ...decision, noLoadPath: true };
-  return first.noLoadPath && noCssEntry(decision) && !noCssEntry(without) ? plan(without) : first;
+  const sassPlan = first.noLoadPath && noCssEntry(decision) && !noCssEntry(without) ? await plan(without) : first;
+  const bySass = decision.sheet !== undefined && decision.sheet.syntax !== "css" && (decision.hasTheme || (decision.blocked === undefined && !first.noLoadPath && decision.cssLoadedBy === undefined));
+  return withStyled(sassPlan, want.css ? "css" : bySass ? "sass" : undefined);
 };
 
 /** Test hooks of `init` (MainOptions.init): what runs an install command, and the user agent to read. */
@@ -126,7 +145,7 @@ export function lineRange(version: string): string {
 }
 
 /** The range one package is installed at: the plugin has its own release line, every other package takes core's. */
-const rangeOf = (name: string, coreRange: string): string => (name === "sass" ? SASS_RANGE : name === VITE_PLUGIN ? VITE_PLUGIN_RANGE : name === NEXT_PLUGIN ? NEXT_PLUGIN_RANGE : coreRange);
+const rangeOf = (name: string, coreRange: string): string => (name === "sass" ? SASS_RANGE : name === "styled-components" ? STYLED_RANGE : name === VITE_PLUGIN ? VITE_PLUGIN_RANGE : name === NEXT_PLUGIN ? NEXT_PLUGIN_RANGE : coreRange);
 
 function ownPackage(): { name: string; version: string; range: string } {
   const j = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "package.json"), "utf8")) as { name?: string; version?: string };
@@ -134,12 +153,12 @@ function ownPackage(): { name: string; version: string; range: string } {
   return { name: j.name, version: j.version, range: lineRange(j.version) };
 }
 
-/** The adapters this repo has a working package for (0.1's names, as `build` loads them); `css` is the default and needs no config. `styled-components` is a package.json stub with no source yet (the build says
- *  `adapter.not-yet` for it), so it is refused like any other name until its step lands: add it here then. */
+/** The adapters this repo has a working package for (0.1's names, as `build` loads them); `css` is the default and needs no config. */
 const ADAPTERS: Readonly<Record<string, string>> = {
   css: "@refractkit/css",
   json: "@refractkit/json",
   scss: "@refractkit/scss",
+  "styled-components": "@refractkit/styled-components",
   dtcg: "@refractkit/dtcg",
 };
 /** The range `sass` is installed at when the project has no compiler: the adapter's optional peer is `>=1.50.0`. */
@@ -301,8 +320,9 @@ export const execOf = (m: Manager): string => ({ npm: "npx", pnpm: "pnpm exec", 
 /** The package runner a project uses, as `init` prints it (`npx`, `pnpm exec`, `yarn`, `bunx`): its lockfile or `packageManager`, else the user agent, else npm. */
 export const runnerOf = (cwd: string): string => execOf(detectManager(cwd, process.env["npm_config_user_agent"]).manager);
 /** The install command for packages (name with range): the plain manager name and its arguments, and the text shown. */
-export function installCommand(manager: Manager, packages: readonly string[]): { cmd: string; args: string[]; display: string } {
-  const args = [...INSTALL[manager], ...packages];
+export function installCommand(manager: Manager, packages: readonly string[], runtime = false): { cmd: string; args: string[]; display: string } {
+  // `runtime`: the app's own code imports it (styled-components), so it is not a dev dependency
+  const args = [...(runtime ? INSTALL[manager].slice(0, 1) : INSTALL[manager]), ...packages];
   return { cmd: manager, args, display: [manager, ...args].join(" ") };
 }
 /**
@@ -406,9 +426,9 @@ function parseFlags(args: readonly string[]): Flags | string {
     else if (a === "--yes") continue; // accepted and ignored: init never prompts (forward-compatible with prompts later)
     else if (a === "--adapter" || a.startsWith("--adapter=")) {
       const v = a === "--adapter" ? args[++i] : a.slice("--adapter=".length);
-      if (v === undefined || v === "" || v.startsWith("-")) return "--adapter needs a name: css, scss, json or dtcg (repeat the flag or separate with commas)";
+      if (v === undefined || v === "" || v.startsWith("-")) return "--adapter needs a name: css, scss, styled-components, json or dtcg (repeat the flag or separate with commas)";
       const names = v.split(",").map((n) => n.trim());
-      if (names.some((n) => n === "")) return `--adapter ${v}: an empty name (css, scss, json or dtcg, separated by commas)`;
+      if (names.some((n) => n === "")) return `--adapter ${v}: an empty name (css, scss, styled-components, json or dtcg, separated by commas)`;
       if (!f.adapterGiven) f.adapters = [];
       f.adapterGiven = true;
       for (const n of names) if (!f.adapters.includes(n)) f.adapters.push(n);
@@ -450,6 +470,12 @@ const NAMES: Partial<Record<Framework, string>> = { astro: "Astro", nuxt: "Nuxt"
 function notYet(framework: Framework, router: "app" | "pages" | undefined, cwd: string, adapters: readonly string[] = ["css"], outFolder = "refract", hasBuild = true): Change[] {
   const out: Change[] = [];
   const scss = adapters.includes("scss");
+  const styled = adapters.includes("styled-components");
+  if (styled && framework !== "vite" && framework !== "next" && !adapters.includes("css")) {
+    // planApp says what a plain project or another framework still needs; a library has no root of its own
+    if (framework === "library") out.push({ kind: "not-yet", what: `the app that uses the library renders \`<GlobalStyle />\` from its styled module once, at its root; add \`${outFolder}/\` to .gitignore${hasBuild ? " and `refract build` before your build script" : ""}`, step: STEP });
+    return out;
+  }
   if (scss && framework === "library") out.push({ kind: "not-yet", what: `load the Sass theme once, from the app that uses the library: \`@use "${outFolder}/scss/theme";\` (the project root on Sass's load paths)`, step: STEP });
   if (!adapters.includes("css")) {
     if (scss) {
@@ -654,22 +680,23 @@ function workspaceRootAbove(dir: string): string | undefined {
  * package's folder. A package with no workspace above it, or (pnpm, Yarn) no name, is installed from its own folder, as a single app is. `selector` is the part that names the package (`--filter <name>`, `-w <path>`), for the managers
  * that take several in one command.
  */
-export function packageInstall(manager: Manager, root: string | undefined, dir: string, name: string | undefined, packages: readonly string[]): { cmd: string; args: string[]; display: string; cwd: string; selector?: string[]; list: string[] } {
+export function packageInstall(manager: Manager, root: string | undefined, dir: string, name: string | undefined, packages: readonly string[], runtime = false): { cmd: string; args: string[]; display: string; cwd: string; selector?: string[]; list: string[] } {
+  const add = runtime ? INSTALL[manager].slice(0, 1) : INSTALL[manager];
   let args: string[];
   let cwd = dir;
   let selector: string[] | undefined;
   if (root !== undefined && manager === "npm") {
     selector = ["-w", posixPath(relative(root, dir))];
-    args = [...INSTALL.npm, ...selector, ...packages];
+    args = [...add, ...selector, ...packages];
     cwd = root;
   } else if (root !== undefined && manager === "pnpm" && name !== undefined) {
     selector = ["--filter", name];
-    args = [...INSTALL.pnpm, ...selector, ...packages];
+    args = [...add, ...selector, ...packages];
     cwd = root;
   } else if (root !== undefined && manager === "yarn" && name !== undefined) {
-    args = ["workspace", name, "add", "-D", ...packages];
+    args = ["workspace", name, ...add, ...packages];
     cwd = root;
-  } else args = [...INSTALL[manager], ...packages];
+  } else args = [...add, ...packages];
   return { cmd: manager, args, display: [manager, ...args].join(" "), cwd, ...(selector !== undefined && { selector }), list: [...packages] };
 }
 
@@ -708,6 +735,8 @@ interface PackagePlan {
   /** The new text of each file to write, by path relative to the package. */
   writes: Map<string, string>;
   install?: InstallPlan;
+  /** styled-components: a dependency, installed by a command of its own. */
+  runtime?: InstallPlan;
 }
 
 /** Installs of the same list into several packages, by a manager that takes several packages in one command (pnpm `--filter`, npm `-w`), become one command, shown at the first package. */
@@ -804,10 +833,10 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
       return { manager: m.manager, yarnPnp: m.yarnPnp, root: workspaceRootAbove(dir) };
     };
     /** The dev dependencies a package is missing (the core and the CSS adapter), as `keep` lines and one install. */
-    const needs = (dir: string, pkg: Record<string, unknown>, m: ReturnType<typeof room>, changes: Change[], app = false): InstallPlan | undefined => {
+    const needs = (dir: string, pkg: Record<string, unknown>, m: ReturnType<typeof room>, changes: Change[], app = false, more: readonly string[] = []): InstallPlan | undefined => {
       const have = deps(pkg);
       const missing: string[] = [];
-      for (const n of [core, adapterPkg, ...(app && needsVitePlugin(dir, pkg, detectFramework(dir, pkg).framework) ? [VITE_PLUGIN] : []), ...(app && needsNextPlugin(detectFramework(dir, pkg).framework, dir, pkg) ? [NEXT_PLUGIN] : [])]) {
+      for (const n of [core, adapterPkg, ...more, ...(app && needsVitePlugin(dir, pkg, detectFramework(dir, pkg).framework) ? [VITE_PLUGIN] : []), ...(app && needsNextPlugin(detectFramework(dir, pkg).framework, dir, pkg) ? [NEXT_PLUGIN] : [])]) {
         const range = rangeOf(n, own.range);
         if (have[n] !== undefined && satisfies(have[n], range) && (m.yarnPnp || installedOk(dir, n, range))) changes.push({ kind: "keep", package: n, reason: "present" });
         else missing.push(n);
@@ -870,7 +899,19 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
       const m = room(a.dir);
       const changes: Change[] = [];
       const writes = new Map<string, string>();
-      const install = needs(a.dir, a.pkg, m, changes, true);
+      // the app's kept config says whether it is on styled-components: its adapter and the library are installed, and its root is wired
+      const listed = CONFIG_FILES.some((f) => existsSync(join(a.dir, f))) ? await configAdapters(a.dir) : undefined;
+      const styled = listed?.includes("styled-components") === true;
+      const install = needs(a.dir, a.pkg, m, changes, true, styled ? [ADAPTERS["styled-components"]!] : []);
+      let runtime: InstallPlan | undefined;
+      if (styled) {
+        if ({ ...deps(a.pkg), ...(a.pkg["peerDependencies"] as Record<string, string> | undefined) }["styled-components"] !== undefined) changes.push({ kind: "keep", package: "styled-components", reason: "present" });
+        else {
+          const name = typeof a.pkg["name"] === "string" ? a.pkg["name"] : undefined;
+          runtime = packageInstall(m.manager, m.root, a.dir, name, [`styled-components@${STYLED_RANGE}`], true);
+          changes.push({ kind: "install", command: runtime.display, packages: ["styled-components"] });
+        }
+      }
       const themeFile = themeOf.get(a.dir)!;
       // the theme package's folder: the nearest folder holding a package.json, from the theme file up
       let tdir = dirname(themeFile);
@@ -904,7 +945,7 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
       if (themeName !== undefined && tdir !== a.dir) themeDep = { name: themeName, spec: workspaceSpec({ cwd: a.dir, pkg: a.pkg, manager: m.manager, ...(m.root !== undefined && { root: m.root }) }) };
       else if (tdir !== a.dir) changes.push({ kind: "warn", what: `the theme package ${pathIn(cwd, tdir)} has no name: ${pathIn(cwd, a.dir)} cannot depend on it, so a task runner sees no edge` });
       const buildInputs = [...new Set([actual, themeFile, join(a.dir, "refract.config.ts")])];
-      const w = await planApp({ cwd: a.dir, pkg: a.pkg, framework, ...(router !== undefined && { router }), manager: m.manager, exec: execOf(m.manager), ...(m.root !== undefined && { root: m.root }), ...(hooks.noTypescript === true && { noTypescript: true }), ...(sharedTheme && { sharedTheme: true }), ...(themeDep !== undefined && { themeDep }), buildInputs });
+      const w = await planApp({ cwd: a.dir, pkg: a.pkg, framework, ...(router !== undefined && { router }), manager: m.manager, exec: execOf(m.manager), ...(m.root !== undefined && { root: m.root }), ...(hooks.noTypescript === true && { noTypescript: true }), ...(sharedTheme && { sharedTheme: true }), ...(themeDep !== undefined && { themeDep }), buildInputs }, styled ? { css: listed!.includes("css"), styled } : undefined);
       wired(w.items, changes);
       for (const [k, v] of w.files) writes.set(k, v);
       // `pnpm deploy` drops the gitignored output unless the app's `files` lists it
@@ -913,7 +954,7 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
         wired(d.items, changes);
         for (const [k, v] of d.files) writes.set(k, v);
       }
-      out.push({ path: pathIn(cwd, a.dir), role: "app", framework, packageManager: m.manager, prefix, changes, writes, ...(install !== undefined && { install }) });
+      out.push({ path: pathIn(cwd, a.dir), role: "app", framework, packageManager: m.manager, prefix, changes, writes, ...(install !== undefined && { install }), ...(runtime !== undefined && { runtime }) });
     }
     groupInstalls(out);
     return out;
@@ -930,7 +971,7 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
   const at = (p: PackagePlan, rel: string): string => (p.path === "." ? rel : `${p.path}/${rel}`);
   const shown = (p: PackagePlan): Change[] => p.changes.map((c) => (c.kind === "write" || c.kind === "edit" ? { ...c, path: at(p, c.path) } : c.kind === "keep" && c.path !== undefined ? { ...c, path: at(p, c.path) } : c));
   const flat = [...plans.flatMap(shown), ...extra];
-  const nothingToDo = plans.every((p) => p.writes.size === 0 && p.install === undefined);
+  const nothingToDo = plans.every((p) => p.writes.size === 0 && p.install === undefined && p.runtime === undefined);
   const warnings = flat.filter((c) => c.kind === "warn").length;
   const result: Record<string, unknown> = {
     monorepo: true,
@@ -950,15 +991,14 @@ async function runMonorepo(flags: Flags, io: InitIo, ctx: InitCtx, own: { name: 
 
   // install: one command per package (one for all packages that take the same list, where the manager allows it)
   const run = hooks.run ?? spawnRun;
-  for (const p of plans) {
-    if (p.install === undefined) continue;
+  for (const one of plans.flatMap((p) => [p.install, p.runtime]).filter((x): x is InstallPlan => x !== undefined)) {
     let code: number;
     try {
-      code = await run(p.install.cmd, p.install.args, p.install.cwd, io.stderr);
+      code = await run(one.cmd, one.args, one.cwd, io.stderr);
     } catch {
       code = 127;
     }
-    if (code !== 0) return ctx.finish(1, [msg("cli.init-install-failed", `${p.install.display} failed (exit ${code})`, `run it by hand: ${p.install.display}, then run refract init again; no file was written`)], result);
+    if (code !== 0) return ctx.finish(1, [msg("cli.init-install-failed", `${one.display} failed (exit ${code})`, `run it by hand: ${one.display}, then run refract init again; no file was written`)], result);
   }
   // write: planned again from the files now, since the installs changed the package.json files
   const written: string[] = [];
@@ -1012,7 +1052,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   if (flags.theme !== undefined || flags.apps.length > 0) return runMonorepo(flags, io, ctx, own, hooks);
   const unknown = flags.adapters.filter((a) => ADAPTERS[a] === undefined);
   if (unknown.length > 0)
-    return ctx.finish(2, [msg("cli.init-adapter", `no package for the adapter ${unknown.map((a) => JSON.stringify(a)).join(", ")} in this version (usable now: ${Object.keys(ADAPTERS).join(", ")}; styled-components and the rest are not built yet)`, "run refract init --adapter css,scss,json,dtcg with the ones you want, and add another adapter when its package exists")]);
+    return ctx.finish(2, [msg("cli.init-adapter", `no package for the adapter ${unknown.map((a) => JSON.stringify(a)).join(", ")} in this version (usable now: ${Object.keys(ADAPTERS).join(", ")}; react-native, swift and kotlin are not built yet)`, "run refract init --adapter css,scss,styled-components,json,dtcg with the ones you want, and add another adapter when its package exists")]);
   const pkgFile = join(cwd, "package.json");
   if (!existsSync(pkgFile)) return ctx.finish(2, [msg("cli.init-no-package", "no package.json in this folder", "run `npm init -y` first, then refract init")]);
   const pkg = readJson(pkgFile);
@@ -1046,9 +1086,10 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   const others = themes.filter((f) => f !== themeFile);
   // the adapters a kept config lists. An app on `scss` is wired by its config: a re-run without the flag adds no CSS, and a flag the config lacks wires no Sass
   const kept = configs.length > 0 ? await configAdapters(cwd) : undefined;
-  if (!flags.adapterGiven && kept?.includes("scss") === true) flags.adapters = kept.filter((a) => ADAPTERS[a] !== undefined);
+  if (!flags.adapterGiven && kept?.some((a) => a === "scss" || a === "styled-components") === true) flags.adapters = kept.filter((a) => ADAPTERS[a] !== undefined);
   const withScss = kept !== undefined ? kept.includes("scss") : flags.adapters.includes("scss");
-  const withCss = withScss && kept !== undefined ? kept.includes("css") : flags.adapters.includes("css");
+  const withStyled = kept !== undefined ? kept.includes("styled-components") : flags.adapters.includes("styled-components");
+  const withCss = (withScss || withStyled) && kept !== undefined ? kept.includes("css") : flags.adapters.includes("css");
   const adapterPkgs = flags.adapters.map((a) => ADAPTERS[a]!);
   if (flags.force && themes.includes(themeFile) && others.length > 0) return ctx.finish(2, [msg("cli.init-exists", `${others.join(" and ")} exists next to the ${themeFile} init would replace: two theme files fail the build`, `remove ${others.join(" and ")}, or run refract init without --force`)]);
   const replace = flags.force && themes.includes(themeFile);
@@ -1084,8 +1125,17 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
       if (old !== undefined) sassWarning = `${old} is older than the Sass theme needs (1.50.0): set ${compiler} to ${JSON.stringify(SASS_RANGE)} and install it (init changes no dependency of yours)`;
     } else missing.push("sass");
   }
+  // styled-components is what the app's own code runs on: a dependency, never a dev one. One that is declared is kept (too old a one is the wiring's to say)
+  let runtime: string | undefined;
+  if (flags.adapters.includes("styled-components") || withStyled) {
+    const all = { ...have, ...(pkg["peerDependencies"] as Record<string, string> | undefined) };
+    if (all["styled-components"] !== undefined) changes.push({ kind: "keep", package: "styled-components", reason: "present" });
+    else runtime = "styled-components";
+  }
   const install = installCommand(manager, missing.map((n) => `${n}@${rangeOf(n, own.range)}`));
   if (missing.length > 0) changes.push({ kind: "install", command: install.display, packages: missing });
+  const runtimeInstall = runtime === undefined ? undefined : installCommand(manager, [`${runtime}@${rangeOf(runtime, own.range)}`], true);
+  if (runtimeInstall !== undefined) changes.push({ kind: "install", command: runtimeInstall.display, packages: [runtime!] });
   // the config (R66): always written, holding what init chose; an existing one is kept
   const configFile = `refract.config.${flags.configFormat}`;
   const themeInConfig = themeKept ? themes[0]! : themeFile;
@@ -1113,17 +1163,17 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   }
   const built = existsSync(join(cwd, LEDGER));
   const place = (framework === "next" ? `Next.js (${router} router)` : NAMES[framework] ?? (framework === "vite" ? "Vite" : framework === "library" ? "a headless library" : "a plain project")) + `, ${manager}${yarnPnp ? " (Yarn PnP)" : ""}`;
-  const prefixLine = `prefix: ${prefix.value} (${prefix.from === "package" ? `from the package name ${JSON.stringify(prefix.name)}` : prefix.from === "config" ? `written to ${configs[0] ?? configFile}: the package name ${JSON.stringify(prefix.name)} gives none` : "no package name: the default"})${withCss || withScss ? `: your CSS variables are named --${prefix.value}-…` : ""}; set \`prefix\` in ${configs[0] ?? configFile} to change it`;
+  const prefixLine = `prefix: ${prefix.value} (${prefix.from === "package" ? `from the package name ${JSON.stringify(prefix.name)}` : prefix.from === "config" ? `written to ${configs[0] ?? configFile}: the package name ${JSON.stringify(prefix.name)} gives none` : "no package name: the default"})${withCss || withScss || withStyled ? `: your CSS variables are named --${prefix.value}-…` : ""}; set \`prefix\` in ${configs[0] ?? configFile} to change it`;
   const base = { framework, ...(router !== undefined && { router }), packageManager: manager, ...(yarnPnp && { yarnPnp: true }), prefix: { value: prefix.value, from: prefix.from } };
   // the app wiring: planned from the files as they are, written below with the rest
   let wiredFiles = new Map<string, string>();
   let wired = false;
   const todo: Change[] = [];
   if (sassWarning !== undefined) todo.push({ kind: "warn", what: sassWarning });
-  const wireBase = (from: Record<string, unknown>): WireInput => ({ cwd, pkg: from, framework, jobScripts: true, ...(!withCss && !withScss && { noCss: true }), ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }) });
-  const sassWiring = withScss ? { css: withCss } : undefined;
+  const wireBase = (from: Record<string, unknown>): WireInput => ({ cwd, pkg: from, framework, jobScripts: true, ...(!withCss && !withScss && !withStyled && { noCss: true }), ...(router !== undefined && { router }), manager, exec, ...(hooks.noTypescript === true && { noTypescript: true }) });
+  const wanting: Wanted | undefined = withScss || withStyled ? { css: withCss, sass: withScss, styled: withStyled } : undefined;
   if (framework !== "library") {
-    const plan = await planApp({ ...wireBase(pkg), ...(configs.length === 0 && { writesConfig: true }) }, sassWiring);
+    const plan = await planApp({ ...wireBase(pkg), ...(configs.length === 0 && { writesConfig: true }) }, wanting);
     wiredFiles = plan.files;
     wired = true;
     for (const it of plan.items) {
@@ -1131,7 +1181,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
       else if (it.kind === "warn") todo.push(it);
       else changes.push(it);
     }
-    if (!withCss && !withScss) todo.push(...notYet(framework, router, cwd, flags.adapters, ((await readFoundConfig(cwd))?.out ?? "refract").replace(/^\.\//, ""), hasScript(pkg, "build")));
+    if (!withCss && !withScss && !withStyled) todo.push(...notYet(framework, router, cwd, flags.adapters, ((await readFoundConfig(cwd))?.out ?? "refract").replace(/^\.\//, ""), hasScript(pkg, "build")));
   } else todo.push(...notYet(framework, router, cwd, flags.adapters, ((await readFoundConfig(cwd))?.out ?? "refract").replace(/^\.\//, ""), hasScript(pkg, "build")));
   // a re-run with a flag that differs from what exists: the file is kept, so each flag not applied is a line saying the edit to make
   if (themeKept && flags.themeFormatGiven && themes[0] !== themeFile) todo.push({ kind: "warn", what: `--theme-format ${flags.themeFormat} not applied: ${themes[0]} exists and is kept; to change the format, move it to ${themeFile} and point \`themes\` in ${configs[0] ?? configFile} at it` });
@@ -1160,15 +1210,15 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   if (flags.dryRun) return ctx.json ? ctx.finish(0, [], result) : 0;
 
   // install
-  if (missing.length > 0) {
+  for (const one of [...(missing.length > 0 ? [install] : []), ...(runtimeInstall !== undefined ? [runtimeInstall] : [])]) {
     const run = hooks.run ?? spawnRun;
     let code: number;
     try {
-      code = await run(install.cmd, install.args, cwd, io.stderr);
+      code = await run(one.cmd, one.args, cwd, io.stderr);
     } catch {
       code = 127;
     }
-    if (code !== 0) return ctx.finish(1, [msg("cli.init-install-failed", `${install.display} failed (exit ${code})`, `run it by hand: ${install.display}, then run refract init again; nothing was written`)], result);
+    if (code !== 0) return ctx.finish(1, [msg("cli.init-install-failed", `${one.display} failed (exit ${code})`, `run it by hand: ${one.display}, then run refract init again; nothing was written`)], result);
   }
   // the starter's templates, read from the package (this CLI's copy or the installed one)
   if (starterOn) {
@@ -1195,7 +1245,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
         if (!existsSync(join(cwd, rel))) put(rel, readFileSync(join(starter.dir, basename(t)), "utf8"));
       }
     // planned again from the files now: the install changed package.json since the plan above
-    if (wiredFiles.size > 0 && framework !== "library") wiredFiles = (await planApp(wireBase(readJson(pkgFile) ?? pkg), sassWiring)).files;
+    if (wiredFiles.size > 0 && framework !== "library") wiredFiles = (await planApp(wireBase(readJson(pkgFile) ?? pkg), wanting)).files;
     for (const [rel, text] of wiredFiles) put(rel, text);
   } catch (e) {
     return ctx.finish(1, [msg("cli.init-write-failed", `could not write: ${e instanceof Error ? e.message : String(e)}${written.length > 0 ? ` (written before it: ${written.join(", ")})` : " (nothing was written)"}`, "fix the folder or its permissions, then run refract init again: it keeps what exists")], result);
@@ -1212,7 +1262,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
   }
   // the build says whether the theme has font faces (`fonts.css`, ADR 0002 decision 9): a theme kept from before has them, a new one has none. The wiring is planned again from the files now, so it links the fonts beside the theme's sheet
   if (wiredFiles.size > 0 && framework !== "library") {
-    const again = (await planApp(wireBase(readJson(pkgFile) ?? pkg), sassWiring)).files;
+    const again = (await planApp(wireBase(readJson(pkgFile) ?? pkg), wanting)).files;
     const more = [...again].filter(([rel, text]) => readFileSync(join(cwd, rel), "utf8") !== text);
     for (const [rel, text] of more) {
       writeFileSync(join(cwd, rel), text);
@@ -1220,10 +1270,17 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
     }
     if (!ctx.json && more.length > 0) io.stdout.write(`wrote ${more.map(([rel]) => rel).join(", ")} (the theme's font faces)\n`);
   }
+  // a theme whose parts wrap a library's components: the styled modules import it, so the app needs it installed
+  if (withStyled && !ctx.json) {
+    const peers = readJson(join(cwd, (await outInfo(cwd, pkg)).outDir ?? "refract", "manifest.json"))?.["peers"];
+    const absent = Object.entries(typeof peers === "object" && peers !== null ? (peers as Record<string, string>) : {}).filter(([n]) => !["react", "react-dom", "styled-components"].includes(n) && deps(readJson(pkgFile) ?? pkg)[n] === undefined);
+    if (absent.length > 0) io.stdout.write(`do this yourself for now: your theme's parts wrap ${absent.map(([n]) => n).join(", ")}, which the styled modules import: install ${absent.map(([n, r]) => `${n}@${r}`).join(" ")}\n`);
+  }
   const sassInfo = withScss ? await outInfo(cwd, pkg) : {};
   // the indented syntax takes no semicolon
   const indented = withScss && rootStylesheet({ cwd, pkg, framework, ...(router !== undefined && { router }), ...(sassInfo.outDir !== undefined && { outDir: sassInfo.outDir }) })?.syntax === "sass";
   const sassUse = apiLine(sassInfo.link?.name ?? sassInfo.published?.name ?? sassInfo.outDir ?? "refract", prefix.value, indented ? "" : ";");
+  const styledFrom = withStyled ? `${(await planApp(wireBase(readJson(pkgFile) ?? pkg), wanting)).alias === true ? "@refract-theme" : "./refract"}/styled` : "";
   // the command that keeps the output fresh is one init wrote: the wrapped dev, else theme:dev, else the watch itself
   const finalScripts = ((): Record<string, unknown> => {
     const sc = readJson(pkgFile)?.["scripts"];
@@ -1238,7 +1295,7 @@ export async function runInit(args: readonly string[], io: InitIo, ctx: InitCtx)
     for (const c of jobs) io.stdout.write(`script ${c.what.slice(7)}: ${SCRIPT_JOBS[c.what.slice(7)] ?? "added"}\n`);
     for (const c of changes) if (c.kind === "not-yet") io.stdout.write(`${describe(c)}\n`);
     if (wired && buildsBefore) io.stdout.write(`note: \`${manager} ${manager === "npm" ? "ci && npm run build" : "install && " + manager + " run build"}\` builds twice, once from the install script and once before the build script; the second is cheap (nothing changed, nothing written)\n`);
-    io.stdout.write(`the variable names (--${prefix.value}-…) are listed by \`${listCommand(exec)}\` and in the "tokens" of the manifest.json beside the output; an unknown one in your CSS is a \`check.unknown-variable\` warning with the nearest name\nnext: run \`${watchCmd}\` to keep the output and token types fresh${withCss ? `, and use var(--${prefix.value}-…) in your CSS` : ""}${withScss ? `${withCss ? "; in your Sass files" : ", and in your Sass files"} add \`${sassUse}\`` : ""}\n`);
+    io.stdout.write(`the variable names (--${prefix.value}-…) are listed by \`${listCommand(exec)}\` and in the "tokens" of the manifest.json beside the output; an unknown one in your CSS is a \`check.unknown-variable\` warning with the nearest name\nnext: run \`${watchCmd}\` to keep the output and token types fresh${withCss ? `, and use var(--${prefix.value}-…) in your CSS` : ""}${withScss ? `${withCss ? "; in your Sass files" : ", and in your Sass files"} add \`${sassUse}\`` : ""}${withStyled && styledBlocked(cwd, pkg) === undefined ? `; import components from \`${styledFrom}\`` : ""}\n`);
     // the build printed its own counts line: init adds none
     return 0;
   }

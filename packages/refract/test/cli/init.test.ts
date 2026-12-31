@@ -352,7 +352,7 @@ describe("4. refusals", () => {
     const nuxt = await run(project({ "package.json": '{"name":"acme-web","dependencies":{"nuxt":"1"}}' }, { link: true }), ["init", "--dry-run"]);
     expect(nuxt.out).toContain("`css` list of `nuxt.config.ts`");
   });
-  it("--adapter json writes the config, installs the json package, and the first build writes theme.json; styled-components (a stub package) and unknown adapters are exit 2", async () => {
+  it("--adapter json writes the config, installs the json package, and the first build writes theme.json; unknown adapters are exit 2", async () => {
     const dir = project({ "package.json": '{"name":"acme-web"}' }, { link: true });
     const r = await run(dir, ["init", "--adapter", "json"]);
     expect(r.code, r.out + r.err).toBe(0);
@@ -360,7 +360,7 @@ describe("4. refusals", () => {
     const pkgs = r.calls[0]!.args.filter((a) => a.startsWith("@refractkit/"));
     expect(pkgs.map((p) => p.replace(/@\^.*$/, ""))).toEqual(["@refractkit/core", "@refractkit/json"]);
     expect(existsSync(join(dir, "refract", "theme.json"))).toBe(true);
-    for (const name of ["styled-components", "swift"]) {
+    for (const name of ["react-native", "swift"]) {
       const bad = project({ "package.json": '{"name":"acme-web"}' });
       const b = await run(bad, ["init", "--adapter", name]);
       expect(b.code, name).toBe(2);
@@ -1857,9 +1857,9 @@ describe("S76: config file, one script per job, format and adapter flags (R66-R6
     expect(t.err).toContain("ts, js or json");
     const c = await run(dir, ["init", "--config-format"]);
     expect(c.code).toBe(2);
-    const a = await run(dir, ["init", "--adapter", "styled-components"]);
+    const a = await run(dir, ["init", "--adapter", "react-native"]);
     expect(a.code).toBe(2);
-    expect(a.err).toContain("css, json, scss, dtcg");
+    expect(a.err).toContain("css, json, scss, styled-components, dtcg");
     expect(a.err).not.toContain("wait for");
     const u = await run(dir, ["init", "--nope"]);
     expect(u.err).toContain("refract init --help");

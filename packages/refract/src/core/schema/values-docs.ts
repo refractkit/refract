@@ -834,6 +834,7 @@ export const VALUE_DOCS: readonly ValueSetDoc[] = [
     values: {
       css: "installs the CSS adapter: `@refractkit/css`",
       scss: "installs the SCSS adapter, `@refractkit/scss`, and `sass` when the project has none",
+      "styled-components": "installs the styled-components adapter, `@refractkit/styled-components`, and `styled-components` when the project has none, and wires a Vite or Next.js app",
       json: "installs the JSON adapter: `@refractkit/json`",
       dtcg: "installs the DTCG adapter: `@refractkit/dtcg`",
     },

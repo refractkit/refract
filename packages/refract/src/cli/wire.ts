@@ -49,6 +49,8 @@ export interface WirePlan {
   items: WireItem[];
   /** The new text of each changed or created file, by path relative to the app folder. */
   files: Map<string, string>;
+  /** `@refract-theme` is read by the bundler and the type check (planWiring says). */
+  alias?: boolean;
 }
 export interface WireInput {
   cwd: string;
@@ -81,6 +83,8 @@ export interface WireInput {
   noCss?: boolean;
   /** The `theme.css` import (or link) is not this run's to write: the app loads the theme from Sass, or no css adapter builds it (wire-sass.ts). */
   noCssEntry?: boolean;
+  /** styled-components alone: no stylesheet of the theme's is loaded at all. */
+  styledOnly?: boolean;
   /** Under `package` (not `link`): the published package's name and the folder it is written to. */
   published?: { name: string; dir: string };
 }
@@ -1169,11 +1173,12 @@ export async function planWiring(i: WireInput): Promise<WirePlan> {
 
   // the alias and the token types: Next and Vite; the other frameworks are printed with their entry
   let aliasRead = false;
+  let typesRead = true;
   if (i.noCss !== true && (i.framework === "next" || i.framework === "vite")) {
     const manual = `map ${ALIAS} in its paths and add ${TOKENS} to its include`;
     const tsconfig = part("tsconfig", manual, () => findTsconfig(cwd, i.framework));
     if (tsconfig === undefined) items.push({ kind: "keep", path: "tsconfig.json", reason: `none found (a plain JS app): the ${ALIAS} alias and the token types are not wired` });
-    else aliasRead = part(tsconfig, manual, (f, it) => wireTsconfig(cwd, tsconfig, f, it, true, i.sharedTheme === true ? [] : [TOKENS], i.outDir)) ?? false;
+    else aliasRead = typesRead = part(tsconfig, manual, (f, it) => wireTsconfig(cwd, tsconfig, f, it, true, i.sharedTheme === true ? [] : [TOKENS], i.outDir)) ?? false;
     if (i.framework === "vite") aliasRead = part("vite.config", `add resolve.alias["${ALIAS}"]`, (f, it) => wireVite(ts, cwd, f, it, i.outDir)) ?? false;
   }
 
@@ -1195,7 +1200,7 @@ export async function planWiring(i: WireInput): Promise<WirePlan> {
     for (const b of bad) items.splice(items.indexOf(b), 1);
     items.push({ kind: "not-yet", what: `${rel}: add ${bad.flatMap((b) => (b.kind === "edit" ? b.lines : [])).join("; ")} (the edit would not parse, so nothing was changed)` });
   }
-  return { items, files };
+  return { items, files, alias: aliasRead && typesRead };
 }
 
 /** What the wiring of a theme package needs: its folder, its package.json and the package manager. */

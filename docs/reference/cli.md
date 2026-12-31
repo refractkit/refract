@@ -88,7 +88,7 @@ a `cli.usage` error that names the package. An unknown command names the package
 
 <a id="rule-cli-not-yet"></a>
 Not in 0.2: the commands `lint`, `diff`, `names`, `add`, `requires`, `skills` and `serve`, the MCP server, `init
---from` and `init --commit`, the adapters `styled-components`, `react-native`, `swift` and `kotlin`, and the
+--from` and `init --commit`, the adapters `react-native`, `swift` and `kotlin`, and the
 theme and config keys `presets`, `fluid`, `root: ":host"`, the `shadow` option, `budget.classAtoms`,
 `sourceMap` and `strategy: "atomic"` ([the values of these keys](values.md#values-strategy)). A key not built yet is skipped with a warning that names it
 ([`--strict`](#rule-check-strict) makes that warning an error). A command in that list is a usage error (exit 2) that says
@@ -504,7 +504,19 @@ same list: each entry has a `kind` (`install`, `write`, `edit`, `keep`, `build`,
   `import "@refract-theme/fonts.css"` after it when the theme has font faces);
 - adds `/refract/` and `*.tokens.d.ts` to `.gitignore`;
 - adds the `@refract-theme` alias to the tsconfig that checks your app;
-- with `--adapter scss`, loads the Sass theme from your root `.scss` file and adds the Sass load path in a Vite or Next.js config ([SCSS](../adapters/scss/start.md)).
+- with `--adapter scss`, loads the Sass theme from your root `.scss` file and adds the Sass load path in a Vite or Next.js config ([SCSS](../adapters/scss/start.md));
+- with `--adapter styled-components`, wires a Vite or Next.js app for the styled modules ([below](#rule-init-styled)).
+
+<a id="rule-init-styled"></a>
+`--adapter styled-components` (alone, beside `css` or others, or listed in a config you keep) installs `@refractkit/styled-components`, and `styled-components` as a dependency of the app when it has none. It needs React 18 or later and styled-components 6.4.0 or later: without them `init` edits no file of yours for it and prints why.
+
+| App | What `init` does |
+| --- | --- |
+| Vite | renders `<GlobalStyle />` from `@refract-theme/styled` in the file that calls `createRoot(…).render(…)` or `hydrateRoot(…)`, before your app: inside `StrictMode`, else with your tree in a fragment |
+| Next.js, app router | writes `app/refract-registry` (styled-components' style registry, with `<GlobalStyle />`), wraps `{children}` with it in the root layout, and sets `compiler: { styledComponents: true }` in `next.config`. An app with a registry keeps it: `<GlobalStyle />` goes into `app/refract-global-style`, rendered inside it |
+| Next.js, pages router | renders `<GlobalStyle />` in `_app`, writes `_document` with `ServerStyleSheet` when there is none, and sets the same compiler option. An existing `_document` is left, and the lines to add are printed (`create-next-app` writes one) |
+
+When `css` is listed too, or your root Sass file loads the theme, the theme's global styles come from the stylesheet: `<GlobalStyle />` is not rendered, and one line says so (Next.js still gets the style registry, for the components' styles). A file of a shape `init` can't edit safely is left as it is and the lines to paste are printed; other frameworks get the lines too.
 
 <a id="rule-init-rerun"></a>
 Running `init` again keeps your theme and finishes whatever is missing, so a run that stopped halfway, or a fresh
@@ -527,7 +539,7 @@ When `dev` is not one command refract can wrap, it is left alone and the closing
 ### Flags of `init`
 
 <a id="rule-init-adapter"></a>
-`--adapter <names>`: the adapters to install and list in the config (default `css`; [Values](values.md#values-cli-init-adapter)). Repeat the flag or separate the names with commas: `--adapter css,json,dtcg`. In 0.2 the names `css`, `scss`, `json` and `dtcg` work; any other name (`styled-components`, `react-native`) ends with exit 2 naming the four. Each name is installed (`@refractkit/css`, `@refractkit/scss`, `@refractkit/json`, `@refractkit/dtcg`) and written to the config's `adapters`; `scss` also installs `sass` when the project has no compiler, and wires the Sass theme ([SCSS](../adapters/scss/start.md)). Without `css` or `scss` in the list `init` still writes the scripts and the `.gitignore` lines but wires no stylesheet: no import and no alias, because the other adapters print no stylesheet; a closing line says what the build writes (`refract/theme.json`, `refract/dtcg/`) and that you read it from your code.
+`--adapter <names>`: the adapters to install and list in the config (default `css`; [Values](values.md#values-cli-init-adapter)). Repeat the flag or separate the names with commas: `--adapter css,json,dtcg`. In 0.2 the names `css`, `scss`, `styled-components`, `json` and `dtcg` work; any other name (`react-native`, `swift`) ends with exit 2 naming the five. Each name is installed (`@refractkit/css`, `@refractkit/scss`, `@refractkit/styled-components`, `@refractkit/json`, `@refractkit/dtcg`) and written to the config's `adapters`; `scss` also installs `sass` when the project has no compiler, and wires the Sass theme ([SCSS](../adapters/scss/start.md)); `styled-components` also installs `styled-components` and [wires the app](#rule-init-styled). Without `css`, `scss` or `styled-components` in the list `init` still writes the scripts and the `.gitignore` lines but wires no stylesheet: no import and no alias, because the other adapters print no stylesheet; a closing line says what the build writes (`refract/theme.json`, `refract/dtcg/`) and that you read it from your code.
 
 <a id="rule-init-theme-format"></a>
 `--theme-format <ts|js|json>` (default `ts`): the theme file, `theme.ts`, `theme.js` (`export default {…}` with a JSDoc `@type` of `RawThemeInput`) or `theme.json` (the same values, with `format: 2` and a `$schema` line for the editor). With `--starter` a ts or js theme imports the starter; a json theme writes `"extends": "@refractkit/starter"`. A `js` theme is ESM (`export default {…}`) when `package.json` has `"type": "module"`, and CommonJS (`module.exports = {…}`, the starter by `require`) otherwise, so Node loads it without a warning in either kind of package. The starter's five component partials in `src/components/` are TypeScript files whatever the theme format. A wrong value is `cli.usage` (exit 2) naming `ts`, `js` and `json`.

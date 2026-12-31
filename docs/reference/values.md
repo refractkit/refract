@@ -82,7 +82,7 @@ export default {
 - [`config link`](#values-link): `true`. Key: `link`.
 - [`--list`](#values-refract-check-list): `"modes"`, `"seeds"`, `"tokens"`, `"mapped"` and 5 more. Key: `refract check --list`.
 - [`--format`](#values-refract-import-format): `"json"`, `"ts"`. Key: `refract import --format` and 1 more.
-- [`--adapter`](#values-refract-init-adapter): `"css"`, `"scss"`, `"json"`, `"dtcg"`. Key: `refract init --adapter`.
+- [`--adapter`](#values-refract-init-adapter): `"css"`, `"scss"`, `"styled-components"`, `"json"`, `"dtcg"`. Key: `refract init --adapter`.
 - [`--with`](#values-refract-import-with): `"dtcg"`. Key: `refract import --with`.
 <!-- /values-docs -->
 
@@ -1002,6 +1002,7 @@ Keys: `refract init --adapter`.
 | --- | --- |
 | `"css"` | installs the CSS adapter: `@refractkit/css` |
 | `"scss"` | installs the SCSS adapter, `@refractkit/scss`, and `sass` when the project has none |
+| `"styled-components"` | installs the styled-components adapter, `@refractkit/styled-components`, and `styled-components` when the project has none, and wires a Vite or Next.js app |
 | `"json"` | installs the JSON adapter: `@refractkit/json` |
 | `"dtcg"` | installs the DTCG adapter: `@refractkit/dtcg` |
 
