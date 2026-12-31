@@ -1,7 +1,7 @@
 {
   "name": "@refractkit/json",
   "version": "0.2.3",
-  "description": "The JSON output adapter for @refractkit/core (0.2, experimental): theme.json with version, modes, registry, tokens and rules, and its JSON Schema, written against the output interface.",
+  "description": "The JSON output adapter for @refractkit/core: theme.json with version, modes, registry, tokens and rules, and its JSON Schema, written against the output interface.",
   "keywords": [
     "refract",
     "design-tokens",
@@ -65,6 +65,7 @@
     "@rollup/plugin-terser": "^0.4.4",
     "@rollup/plugin-typescript": "^11.1.6",
     "@refractkit/core": "workspace:^",
+    "@refractkit/dtcg": "workspace:^",
     "@theme-registry/theme-fixtures": "workspace:^",
     "@types/node": "^24",
     "rimraf": "^5.0.5",
@@ -72,8 +73,5 @@
     "rollup-plugin-peer-deps-external": "^2.2.4",
     "typescript": "^5.4.2",
     "vitest": "^4.1.10"
-  },
-  "dependencies": {
-    "@refractkit/dtcg": "workspace:^"
   }
 }

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "theme.v0.schema.json",
-  "title": "Refract theme.json (version 0, experimental until M2.1)",
-  "description": "The JSON adapter's file, version 0 (experimental until M2.1): a theme file (version, rootSize, modes, registry, tokens, rules) or an island file (scopes/<name>.json: route, name, depth, no registry, no rules).",
+  "$id": "theme.v1.schema.json",
+  "title": "Refract theme.json (version 1)",
+  "description": "The JSON adapter's file, version 1: a theme file (version, rootSize, modes, registry, tokens, rules) or an island file (scopes/<name>.json: route, name, depth, no registry, no rules).",
   "$defs": {
     "scalar": {
       "anyOf": [
@@ -248,12 +248,21 @@
           "enum": [
             "keyword",
             "external",
-            "var"
+            "var",
+            "css"
           ]
         },
         "var": {
           "type": "string",
           "description": "With `unknown: \"var\"`: the CSS variable the token is (or a plain alias of); absent for a value derived from one (`--host-fg`)."
+        },
+        "css": {
+          "type": "string",
+          "description": "With `unknown: \"css\"`: the CSS text written, when the token is that text or a plain alias of it; absent for a value that only holds or derives from one."
+        },
+        "keyword": {
+          "type": "string",
+          "description": "With `unknown: \"keyword\"`: the colour keyword (`currentColor`), when the token is it or a plain alias of it; absent for a value that only holds or derives from one."
         },
         "value": true,
         "responsive": {
@@ -273,11 +282,20 @@
                 "enum": [
                   "keyword",
                   "external",
-                  "var"
+                  "var",
+                  "css"
                 ]
               },
               "var": {
                 "type": "string"
+              },
+              "css": {
+                "type": "string",
+                "description": "With `unknown: \"css\"`: the CSS text written, when the token is that text or a plain alias of it; absent for a value that only holds or derives from one."
+              },
+              "keyword": {
+                "type": "string",
+                "description": "With `unknown: \"keyword\"`: the colour keyword (`currentColor`), when the token is it or a plain alias of it; absent for a value that only holds or derives from one."
               }
             },
             "oneOf": [
@@ -316,11 +334,20 @@
                 "enum": [
                   "keyword",
                   "external",
-                  "var"
+                  "var",
+                  "css"
                 ]
               },
               "var": {
                 "type": "string"
+              },
+              "css": {
+                "type": "string",
+                "description": "With `unknown: \"css\"`: the CSS text written, when the token is that text or a plain alias of it; absent for a value that only holds or derives from one."
+              },
+              "keyword": {
+                "type": "string",
+                "description": "With `unknown: \"keyword\"`: the colour keyword (`currentColor`), when the token is it or a plain alias of it; absent for a value that only holds or derives from one."
               },
               "in": {
                 "type": "array",
@@ -347,7 +374,7 @@
           "minItems": 1
         }
       },
-      "description": "By default `{ value }` (or `{ unknown, derivation? }`); the adapter option `meta: true` adds kind, $description, $extensions, source, alias, derivation.",
+      "description": "By default `{ value }` (or `{ unknown }`, with `var`, `css` or `keyword` when the token is that thing); the adapter option `meta: true` adds kind, $description, $extensions, source, alias, derivation.",
       "oneOf": [
         {
           "required": [
@@ -1188,7 +1215,7 @@
       "additionalProperties": false,
       "properties": {
         "version": {
-          "const": 0
+          "const": 1
         },
         "rootSize": {
           "type": "number"
@@ -1246,7 +1273,7 @@
       "additionalProperties": false,
       "properties": {
         "version": {
-          "const": 0
+          "const": 1
         },
         "rootSize": {
           "type": "number"

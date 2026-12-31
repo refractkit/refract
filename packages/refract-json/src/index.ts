@@ -1,7 +1,7 @@
 // The 0.2 JSON adapter, token part (ADR 0010 decisions 5 and 10): `theme.json` = `{ version, rootSize, modes, tokens }`, keyed by path as written (Q760). Values follow DTCG 2025.10's shapes (Q779), which `@refractkit/dtcg` owns (Q1116).
 // The rules half (step 167, T6.S7; step 159 §1): `registry` (what a custom renderer needs to rebuild a selector) and `rules` (`core.compose(model)`: every owner's rules, canonical conditions, bands, no class strings).
 // A token prints its default `value` and nothing else; `meta: true` adds kind, description, extensions, source, alias, derivation; `modes: true` adds `values`, one entry per distinct non-default cell with the combinations (`in`) that hold it (step 250).
-// Written against `@refractkit/core/adapter` only. Experimental until M2.1 (`version: 0`). A token's breakpoint (`at`) entries print as `responsive`: `[{ condition, value }]`, each value resolved like the default.
+// Written against `@refractkit/core/adapter` only. `version: 1`: within 0.2.x fields are only added (docs/adapters/json.md, "What stays the same"). A token's breakpoint (`at`) entries print as `responsive`: `[{ condition, value }]`, each value resolved like the default.
 import { CORE_STATE_MEMBERS, defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import type { Core, EntryValue, Expr, Rule, ThemeModel, Token, ValueEntry } from "@refractkit/core/adapter";
 import { dtcgShape as plain, slotValue } from "@refractkit/dtcg";
@@ -91,43 +91,77 @@ const hasNonLiteral = (core: Core, e: Expr): boolean => {
   return found;
 };
 
-/** The first `external` or `var` an expression holds or reads (through `{ ref }`s to other tokens' written values): what makes it unknowable. */
-const unknowable = (core: Core, e: Expr, tokenOf: Map<string, Token>, seen = new Set<string>()): { kind: "external" | "var"; name: string } | undefined => {
-  let found: { kind: "external" | "var"; name: string } | undefined;
+/** What keeps the build from a value, through `{ ref }`s to other tokens: the first `external` or `var` it holds or reads, else a `css` literal, else a colour keyword. A token it reads is looked at as written, its width and mode entries only when that says nothing. */
+const unknowable = (core: Core, e: Expr, tokenOf: Map<string, Token>, seen = new Set<string>()): "external" | "var" | "css" | "keyword" | undefined => {
+  const found = new Set<string>();
   core.walk(e, (n) => {
-    if (found !== undefined) return;
-    if (n.kind === "external" || n.kind === "var") found = { kind: n.kind, name: n.name };
-    else if (n.kind === "ref" && !seen.has(n.path)) {
+    if (n.kind === "external" || n.kind === "var") found.add(n.kind);
+    else if (n.kind === "literal") {
+      const v = n.value as { kind: string; value?: unknown };
+      if (v.kind === "css") found.add("css");
+      else if (v.kind === "color" && typeof v.value === "string" && v.value.toLowerCase() === "currentcolor") found.add("keyword");
+    } else if (n.kind === "ref" && !seen.has(n.path)) {
       seen.add(n.path);
       const t = tokenOf.get(n.path);
-      if (t !== undefined) found = unknowable(core, t.value, tokenOf, seen);
+      if (t === undefined) return;
+      let why = unknowable(core, t.value, tokenOf, seen);
+      for (const o of t.overrides) why ??= unknowable(core, o.value, tokenOf, seen);
+      if (why !== undefined) found.add(why);
     }
   });
-  return found;
+  return (["external", "var", "css", "keyword"] as const).find((k) => found.has(k));
 };
-/** The variable an expression is: the `{ var }` itself, or a plain `{ ref }` (no modifiers) to a token that is, through any chain of plain refs. A derived value (`alpha` over a variable) is not the variable, so it names none. */
-const plainVar = (e: Expr | undefined, tokenOf: Map<string, Token>, seen = new Set<string>()): string | undefined => {
-  if (e === undefined) return undefined;
-  if (e.kind === "var") return e.name;
-  if (e.kind !== "ref" || seen.has(e.path)) return undefined;
+/** The expression a token writes for a combination, at a width when one is given: of its entries that hold, the one with the most modes, then the narrowest; undefined is the base. */
+const writtenAt = (model: ThemeModel, t: Token | undefined, m: Combo, px?: number): Expr | undefined => {
+  let own: Expr | undefined, best: readonly [number, number, number] = [0, 0, Infinity];
+  for (const o of t?.overrides ?? []) {
+    const { at } = o.condition;
+    const [lo, hi] = at === undefined ? [0, Infinity] : spanOf(model, at as never);
+    const n = namedIn(o.condition.mode, m);
+    if (o.condition.container !== undefined || n < best[0] || (at !== undefined && (px === undefined || px < lo || px >= hi))) continue;
+    if (n === best[0] && (lo < best[1] || (lo === best[1] && hi > best[2]))) continue;
+    own = o.value; best = [n, lo, hi];
+  }
+  return own;
+};
+/** A plain `{ ref }` followed to what the token it names writes there, under the combination and at the width: the expression that says why there is no value. */
+const readThere = (model: ThemeModel, e: Expr | undefined, tokenOf: Map<string, Token>, m: Combo, px: number, seen = new Set<string>()): Expr | undefined => {
+  if (e === undefined || e.kind !== "ref" || seen.has(e.path)) return e;
   seen.add(e.path);
   const t = tokenOf.get(e.path);
-  return t === undefined ? undefined : plainVar(t.value, tokenOf, seen);
+  return t === undefined ? e : readThere(model, writtenAt(model, t, m, px) ?? t.value, tokenOf, m, px, seen);
+};
+/** The expression a chain of plain `{ ref }`s (no modifiers) ends at: the one written, when it is no reference. */
+const sourceOf = (e: Expr | undefined, tokenOf: Map<string, Token>, seen = new Set<string>()): Expr | undefined => {
+  if (e === undefined || e.kind !== "ref" || seen.has(e.path)) return e;
+  seen.add(e.path);
+  const t = tokenOf.get(e.path);
+  return t === undefined ? undefined : sourceOf(t.value, tokenOf, seen);
+};
+/**
+ * What stands in place of a `value` the build does not have: `unknown` (why), and what it is when it is that thing itself or a plain alias of it: `var` the variable, `css` the text as written, `keyword` the colour keyword.
+ * A value derived from one (an `alpha` over a variable) is not the thing, so it names none.
+ */
+const whyUnknown = (core: Core, e: Expr | undefined, tokenOf: Map<string, Token>): { unknown: string; var?: string; css?: string; keyword?: string } => {
+  const unknown = (e === undefined ? undefined : unknowable(core, e, tokenOf)) ?? "keyword";
+  const src = sourceOf(e, tokenOf);
+  if (src?.kind === "var") return { unknown, var: src.name };
+  const v = src?.kind === "literal" ? (src.value as { kind: string; value?: unknown; text?: string }) : undefined;
+  if (v?.kind === "css" && unknown === "css") return { unknown, css: v.text! };
+  if (v?.kind === "color" && typeof v.value === "string" && unknown === "keyword") return { unknown, keyword: v.value };
+  return { unknown };
 };
 
-/** What a token or one of its mode entries says about itself: its alias, or its derivation (only when it holds a non-literal node), or what makes it unknowable. */
+/** What a token or one of its mode entries says about itself: its alias, or its derivation (only when it holds a non-literal node), and its value or why it has none. */
 const describe = (core: Core, e: ValueEntry, tokenOf: Map<string, Token>, rootSize: number, written?: Expr): Record<string, Json> => {
   const out: Record<string, Json> = {};
   const d = e.derivation;
   if (e.alias !== undefined) out["alias"] = e.alias;
   else if (d !== undefined && hasNonLiteral(core, d)) out["derivation"] = exprData(core, d);
   if (e.value === undefined) {
-    const cause = (d !== undefined ? unknowable(core, d, tokenOf) : undefined) ?? (written !== undefined ? unknowable(core, written, tokenOf) : undefined);
-    const why = cause?.kind ?? "keyword";
-    out["unknown"] = why;
-    const name = cause?.kind === "var" ? plainVar(d ?? written, tokenOf) : undefined;
-    if (name !== undefined) out["var"] = name; // the variable it is (or a plain alias of), so a reader can name it; a value derived from one names none
-    if (why === "keyword" && out["derivation"] === undefined) { const k = d ?? written; if (k !== undefined) out["derivation"] = exprData(core, k); }
+    // the entry's own expression says why; the one written for it names it when the derivation does not
+    const source = d !== undefined && unknowable(core, d, tokenOf) !== undefined ? d : (written ?? d);
+    Object.assign(out, whyUnknown(core, source, tokenOf));
   } else out["value"] = plain(core, slotValue(tokenOf.get(e.path), e.value, rootSize), undefined, e.kind); // a live step as a length in its slot's unit (R-08)
   return out;
 };
@@ -256,13 +290,13 @@ export const json = defineAdapter({
     const changed = model.scope === undefined ? undefined : new Set(model.scope.changed);
     for (const t of (core.values(model) as ValueEntry[]).filter((e) => changed === undefined || changed.has(e.path))) {
       const model_t = tokenOf.get(t.path);
-      // default: the value and nothing else (a token with no computable value: why, and the keyword it is); `meta` adds what the entry says about itself; `modes` adds the distinct non-default cells (`in`: the combinations that hold each)
+      // default: the value and nothing else (a token with no computable value: why, and what it is); `meta` adds what the entry says about itself; `modes` adds the distinct non-default cells (`in`: the combinations that hold each)
       const shape = (e: ValueEntry, written?: Expr): Record<string, Json> => {
         const d = describe(core, e, tokenOf, ctx.rootSize, written);
         if (meta) return d;
         const out: Record<string, Json> = {};
         if ("value" in d) out["value"] = d["value"];
-        else { out["unknown"] = d["unknown"]; if (typeof d["var"] === "string") out["var"] = d["var"]; if (typeof d["derivation"] === "string") out["derivation"] = d["derivation"]; } // only what makes the value unknowable (the keyword, or the variable it reads), not metadata
+        else for (const k of ["unknown", "var", "css", "keyword"]) if (k in d) out[k] = d[k]; // only what makes the value unknowable (and the variable, text or keyword it is), not metadata
         return out;
       };
       const entry: Record<string, unknown> = {};
@@ -282,35 +316,22 @@ export const json = defineAdapter({
       const ownKeys = new Set(responsive.filter((o) => o.condition.at !== undefined).map((o) => `${modeKey(o.condition.mode)}|${spanOf(model, o.condition.at as never).join("-")}`));
       const read = t.when.filter((w) => w.condition.kind === "at" && w.via !== t.path && (w.via !== undefined || (w.combo !== undefined && !ownKeys.has(`${modeKey(w.combo)}|${[w.condition.min ?? 0, w.condition.max ?? Infinity].join("-")}`)))).map((w) => ({
         condition: { ...(w.combo !== undefined && { mode: w.combo }), at: { ...(w.condition.min !== undefined && { min: bound(w.condition.min) }), ...(w.condition.max !== undefined && { max: bound(w.condition.max) }) } },
-        ...(w.value === undefined ? { unknown: (w.derivation && unknowable(core, w.derivation, tokenOf)?.kind) ?? "keyword" } : { value: plain(core, slotValue(model_t, w.value, ctx.rootSize), undefined, t.kind) }),
+        ...(w.value === undefined ? whyUnknown(core, readThere(model, w.derivation ?? model_t?.value, tokenOf, w.combo ?? {}, (w.condition.kind === "at" ? w.condition.min : 0) ?? 0), tokenOf) : { value: plain(core, slotValue(model_t, w.value, ctx.rootSize), undefined, t.kind) }),
       }));
       if (responsive.length > 0 || read.length > 0)
         entry["responsive"] = [...responsive.map((o) => {
           const c = o.computed as { kind: string; value?: unknown; unit?: string; from?: string } | undefined;
           const slot = (t.value as { kind?: string; unit?: string } | undefined)?.unit === "rem" && c?.kind === "length" && c.unit === "px" && c.from !== "literal";
-          return { condition: o.condition, ...(c === undefined ? (() => { const u = unknowable(core, o.value, tokenOf); return { unknown: u?.kind ?? "keyword", ...(u?.kind === "var" && plainVar(o.value, tokenOf) !== undefined && { var: plainVar(o.value, tokenOf) }) }; })() : { value: plain(core, (slot ? { kind: "length", value: Math.round(((c.value as number) / ctx.rootSize) * 1e4) / 1e4, unit: "rem" } : c) as EntryValue, undefined, t.kind) }) };
+          return { condition: o.condition, ...(c === undefined ? whyUnknown(core, o.value, tokenOf) : { value: plain(core, (slot ? { kind: "length", value: Math.round(((c.value as number) / ctx.rootSize) * 1e4) / 1e4, unit: "rem" } : c) as EntryValue, undefined, t.kind) }) };
         }), ...read];
       if (Array.isArray(entry["responsive"])) entry["responsive"] = byWidth(model, entry["responsive"] as { condition: { at?: { min?: string; max?: string; only?: string } } }[]);
       const vary = model_t?.vary ?? [];
       const wide = entry["responsive"] as Wide[] | undefined;
       if ((withModes && vary.length > 0) || wide !== undefined) {
-        /** The expression written for a combination, at a width when one is given: of the token's entries that hold, the one with the most modes, then the narrowest; undefined is the base. */
-        const writtenAt = (m: Combo, px?: number): Expr | undefined => {
-          let own: Expr | undefined, best: readonly [number, number, number] = [0, 0, Infinity];
-          for (const o of model_t?.overrides ?? []) {
-            const { at } = o.condition;
-            const [lo, hi] = at === undefined ? [0, Infinity] : spanOf(model, at as never);
-            const n = namedIn(o.condition.mode, m);
-            if (o.condition.container !== undefined || n < best[0] || (at !== undefined && (px === undefined || px < lo || px >= hi))) continue;
-            if (n === best[0] && (lo < best[1] || (lo === best[1] && hi > best[2]))) continue;
-            own = o.value; best = [n, lo, hi];
-          }
-          return own;
-        };
         const cellAt = (m: Combo): Record<string, Json> => {
           const e = core.entryAt(model, t.path, m);
           if (e === undefined) throw new Error(`json: no entry for ${t.path} under ${JSON.stringify(m)}`);
-          return shape(e, writtenAt(m)); // the cell's written expression (the keyword of a mode entry)
+          return shape(e, writtenAt(model, model_t, m)); // the cell's written expression (the keyword of a mode entry)
         };
         const base = JSON.stringify(cellAt(defaultsOf(model, vary)));
         const groups = new Map<string, { cell: Record<string, Json>; in: Combo[] }>();
@@ -327,13 +348,12 @@ export const json = defineAdapter({
         }
         if (wide !== undefined) {
           const branded = vary.includes(BRAND);
-          const held = (x: Record<string, Json>): string => JSON.stringify([x["value"], x["unknown"], x["var"]]);
+          const held = (x: Record<string, Json>): string => JSON.stringify([x["value"], x["unknown"], x["var"], x["css"], x["keyword"]]);
           const at = (m: Combo, px?: number): Record<string, Json> => {
             const v = core.valueAt(model, t.path, m, px === undefined ? undefined : { width: px });
             if (v !== undefined) return { value: plain(core, slotValue(model_t, v, ctx.rootSize), undefined, t.kind) };
-            const e = writtenAt(m, px) ?? model_t!.value;
-            const name = plainVar(e, tokenOf);
-            return { unknown: unknowable(core, e, tokenOf)?.kind ?? "keyword", ...(name !== undefined && { var: name }) };
+            const written = writtenAt(model, model_t, m, px) ?? model_t!.value;
+            return whyUnknown(core, px === undefined ? written : readThere(model, written, tokenOf, m, px), tokenOf);
           };
           const readAt = (list: readonly Wide[], m: Combo, px: number): string => held(entryFor(model, list, m, px, listed.has(m)) ?? at(m));
           const edges = [...new Set([0, ...wide.flatMap((x) => (x.condition.at === undefined ? [] : spanOf(model, x.condition.at))), ...t.when.flatMap((w) => (w.condition.kind === "at" ? [w.condition.min ?? 0, w.condition.max ?? Infinity] : []))])].filter((x) => x < Infinity).sort((x, y) => x - y);
@@ -375,6 +395,6 @@ export const json = defineAdapter({
     const printedWith = meta || withModes ? { ...(meta && { meta: true }), ...(withModes && { modes: true }) } : undefined;
     const fonts = model.scope === undefined && model.context.fontFaces.length > 0 ? fontsOf(model) : undefined;
     const { registry, ...afterTokens } = rest;
-    return [{ path: ctx.brand === undefined ? "theme.json" : `scopes/${ctx.brand}.json`, contents: `${JSON.stringify({ version: 0, ...scope, rootSize: ctx.rootSize, modes, ...(printedWith !== undefined && { options: printedWith }), ...(registry !== undefined && { registry }), ...(fonts !== undefined && { fonts }), tokens, ...afterTokens }, null, 2)}\n` }];
+    return [{ path: ctx.brand === undefined ? "theme.json" : `scopes/${ctx.brand}.json`, contents: `${JSON.stringify({ version: 1, ...scope, rootSize: ctx.rootSize, modes, ...(printedWith !== undefined && { options: printedWith }), ...(registry !== undefined && { registry }), ...(fonts !== undefined && { fonts }), tokens, ...afterTokens }, null, 2)}\n` }];
   },
 });

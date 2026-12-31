@@ -55,7 +55,7 @@ What a build prints, by adapter, and how you use it. [CSS › Add it to your app
 - SCSS (stable)
   - [Add it to your app](adapters/scss/start.md) — the Sass module, a component three ways, each tool's setting.
   - [Reference](adapters/scss/reference.md) — variables, maps, functions, mixins and options.
-- [JSON](adapters/json.md) (experimental) — the theme as data.
+- [JSON](adapters/json.md) — the theme as data.
 - DTCG (experimental)
   - [Export](adapters/dtcg/export.md) — the files for a design tool, and the profile.
   - [Import](adapters/dtcg/import.md) — a design tool's file back into a raw theme.

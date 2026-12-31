@@ -442,7 +442,7 @@ describe("what the published schema refuses (the reviewer's mutations)", () => {
   });
 
   it("has an id with a version and no unowned domain", () => {
-    expect(schema["$id"]).toBe("theme.v0.schema.json");
+    expect(schema["$id"]).toBe("theme.v1.schema.json");
   });
 });
 

@@ -12,7 +12,7 @@ import { json } from "../src/index.ts";
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Reader = (path: string, combo?: R, width?: number) => unknown;
 const page = readFileSync(new URL("../../../docs/adapters/json.md", import.meta.url), "utf8");
-const code = /```js\nimport theme from[^\n]*\n([\s\S]*?)\nconsole\.log/.exec(page)![1]!.replace("export function", "function");
+const code = /```js\nimport theme from[^\n]*\n([\s\S]*?)\nconsole\.log/.exec(page)![1]!.replaceAll("export function", "function");
 const readerOf = (theme: R): Reader => new Function("theme", `${code}\nreturn tokenAt;`)(theme) as Reader;
 
 async function printed(theme: R, modes: boolean): Promise<{ data: R; model: ThemeModel; core: Core }> {

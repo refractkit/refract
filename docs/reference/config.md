@@ -228,7 +228,7 @@ export default {
 ### JSON
 
 <a id="rule-config-json"></a>
-[`json`](../adapters/json.md) (experimental) writes `theme.json`. Its options:
+[`json`](../adapters/json.md) writes `theme.json`. Its options:
 
 <!-- config-docs: adapter:json -->
 | Key | Values | Default | What it does |

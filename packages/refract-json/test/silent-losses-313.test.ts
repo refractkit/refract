@@ -62,7 +62,7 @@ describe("7. the file says which options printed it", () => {
     expect((await run(theme)).options).toBeUndefined();
   });
   it("the schema leaves `options` open: a later option does not fail a 0.2.2 reader", () => {
-    const file = { version: 0, rootSize: 16, modes: {}, options: { meta: true, later: true }, registry: { queryUnit: "px", breakpoints: [], containers: [], states: [], axes: {} }, tokens: {}, rules: {} };
+    const file = { version: 1, rootSize: 16, modes: {}, options: { meta: true, later: true }, registry: { queryUnit: "px", breakpoints: [], containers: [], states: [], axes: {} }, tokens: {}, rules: {} };
     expect(validateSchema(schema, file)).toEqual([]);
   });
   it("meta, modes, both", async () => {

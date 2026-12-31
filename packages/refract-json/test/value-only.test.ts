@@ -29,7 +29,7 @@ describe("value-only token part (step 250)", () => {
     const { doc } = await run(theme());
     for (const p of ["colors.ink", "colors.alias", "colors.plain", "colors.grid"]) expect(Object.keys(doc.tokens[p])).toEqual(["value"]);
     expect(doc.tokens["colors.ink"]).toEqual({ value: { colorSpace: "srgb", components: [expect.any(Number), expect.any(Number), expect.any(Number)], alpha: 1, hex: "#111111" } });
-    expect(doc.tokens["colors.kw"]).toEqual({ unknown: "keyword", derivation: "currentColor" });
+    expect(doc.tokens["colors.kw"]).toEqual({ unknown: "keyword", keyword: "currentColor" });
   });
 
   it("2. meta: true adds kind, $description, source, alias and derivation back", async () => {
@@ -39,7 +39,7 @@ describe("value-only token part (step 250)", () => {
     expect(ink.$description).toBe("Body text");
     expect(ink.values).toBeUndefined();
     expect(doc.tokens["colors.alias"]).toMatchObject({ kind: "color", source: "colors.alias", alias: "colors.ink" });
-    expect(doc.tokens["colors.kw"]).toMatchObject({ kind: "color", unknown: "keyword", derivation: "currentColor" });
+    expect(doc.tokens["colors.kw"]).toMatchObject({ kind: "color", unknown: "keyword", keyword: "currentColor" });
   });
 
   it("3. modes: true lists the distinct non-default cells with the combinations that hold them", async () => {
@@ -87,10 +87,10 @@ describe("value-only token part (step 250)", () => {
     for (const instance of [{}, { meta: true }, { modes: true }, { meta: true, modes: true }]) expect(validateSchema(schema, (await run(theme(), instance)).doc)).toEqual([]);
   });
 
-  it("a keyword in a mode cell names the keyword as its derivation", async () => {
+  it("a keyword in a mode cell names the keyword", async () => {
     const t = { format: 2, modes: { theme: ["light", "dark"] }, colors: { k2: { base: "#111111", modes: { theme: { dark: "currentColor" } } } } };
     const { doc } = await run(t, { modes: true });
-    expect(doc.tokens["colors.k2"].values).toEqual([{ unknown: "keyword", derivation: "currentColor", in: [{ theme: "dark" }] }]);
+    expect(doc.tokens["colors.k2"].values).toEqual([{ unknown: "keyword", keyword: "currentColor", in: [{ theme: "dark" }] }]);
   });
 
   it("a token that reads an unknowable token: the reason is what it reads, and the default prints no derivation tree", async () => {
@@ -98,7 +98,7 @@ describe("value-only token part (step 250)", () => {
     const { doc } = await run(t);
     expect(doc.tokens["colors.v"]).toEqual({ unknown: "var", var: "--host" }); // step 313: names the variable
     expect(doc.tokens["colors.av"]).toEqual({ unknown: "var", var: "--host" });
-    expect(doc.tokens["colors.k"]).toEqual({ unknown: "keyword", derivation: "currentColor" });
+    expect(doc.tokens["colors.k"]).toEqual({ unknown: "keyword", keyword: "currentColor" });
     expect(doc.tokens["colors.dk"]).toEqual({ unknown: "keyword" });
     const meta = (await run(t, { meta: true })).doc;
     expect(meta.tokens["colors.av"]).toMatchObject({ unknown: "var", alias: "colors.v" });

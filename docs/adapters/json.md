@@ -3,7 +3,7 @@
 
 The JSON adapter prints the built theme as data, `refract/theme.json`.
 
-Use it from a script, a design-token pipeline or any tool that wants your values without parsing CSS. It is **experimental** through 0.2.x: the shape can change in a 0.2.x release, with a changelog note, and the page's CSS and the markup contract do not depend on it.
+Use it from a script, a design-token pipeline or any tool that wants your values without parsing CSS. The file says `version: 1`, and a script written against it keeps working on every later 0.2.x release ([what stays the same](#rule-json-stable)).
 
 ## Quick start
 
@@ -38,7 +38,7 @@ What each holds:
 
 | Key | Holds |
 | --- | --- |
-| `version` | the format version of the file (`0` while it is experimental) |
+| `version` | the format version of the file, `1` |
 | `rootSize` | the root font size in px, which `rem` values are measured against |
 | `modes` | each mode with its `values` and its `default` |
 | `options` | the adapter options that printed the file: `{ "meta": true }`, `{ "modes": true }` or both; absent when neither is on (the default shape) |
@@ -63,6 +63,21 @@ A token prints its default value and nothing else (a token with values per width
 
 (The file itself is indented one value to a line; the lists are folded here.)
 
+<a id="rule-json-shapes"></a>
+What a `value` is depends on the token's kind:
+
+| Kind | `value` |
+| --- | --- |
+| `color` | `{ colorSpace, components, alpha, hex }` |
+| `length` | `{ value, unit }`, or a CSS keyword as text (`"auto"`, `"normal"`) |
+| `time` | `{ value, unit }` |
+| `number`, `integer`, `opacity`, `lineHeight`, `fontWeight`, `ratio` | a number, or text (`"normal"`, `"bolder"`, `"16/9"`) |
+| `string`, `textTransform`, `strokeStyle` | text |
+| `fontFamily` | a list of family names |
+| `easing` | four numbers, or text for a curve four numbers cannot say (`"steps(4, end)"`) |
+| `shadow`, `transition`, `gradient`, `animation` | a list of layers, or `"none"`. In a layer a length or a time is `{ value, unit }`, a colour is as above (or `"currentColor"` as text) and a timing keyword is text (`"ease"`) |
+| `keyframes` | a list of frames, `{ selector, declarations }` ([below](#rule-json-keyframes)) |
+
 A step of a `live` scale prints as the length the CSS resolves to, in the slot's unit, as a `{ value, unit }` length like the base: px, or rem in a rem slot such as a font size.
 
 <a id="rule-json-responsive"></a>
@@ -72,7 +87,16 @@ A token with a breakpoint entry, or one made from such a token, lists its values
 A keyframes block travels as data: its value is the list of frames, `[{ "selector": "to", "declarations": [{ "transform": { "css": "rotate(45deg)" } }] }]`, a number or a colour as any token prints it and a CSS text as `{ "css": "<text as written>" }`. It is known, so it gets no `adapter.unknowable` warning. The DTCG adapter has no type for keyframes and leaves them out of its token files with a `dtcg.left-out` note ([DTCG export](dtcg/export.md)); read them from `theme.json`.
 
 <a id="rule-json-unknown"></a>
-A token whose value the build cannot know (written `{ var }` or `{ external }`) has no value to print. It prints `{ "unknown": "var", "var": "--host-fg" }` (`unknown` is `"var"`, or `"external"`, or `"keyword"`) in place of `value`; `var` names the variable when the token is the variable or a plain alias of it, and a value derived from one (an `alpha` over it) prints only `{ "unknown": "var" }`, and the build warns with `adapter.unknowable` naming the token and the instance. A colour written `"currentColor"` is the exception: it prints `{ "unknown": "keyword", "derivation": "currentColor" }` and raises no warning, for CSS reads it as written. A theme that reads a variable owned by another system gets these. To silence the warning, set `messages: { "adapter.unknowable": "off" }` in the config ([Config](../reference/config.md#rule-config-messages)) or write a literal; `skip` is not a way to quiet it, because it leaves out every token of the kind, the known ones too.
+A token whose value the build cannot work out has no value to print. It prints `unknown`, which says why, in place of `value`:
+
+| Written | Prints |
+| --- | --- |
+| `{ var: "--host-fg" }` | `{ "unknown": "var", "var": "--host-fg" }` |
+| `{ external: "…" }` | `{ "unknown": "external" }` |
+| CSS text the build does not read (`"calc(100% - 2px)"`) | `{ "unknown": "css", "css": "calc(100% - 2px)" }` |
+| the colour `"currentColor"` | `{ "unknown": "keyword", "keyword": "currentColor" }` |
+
+`var`, `css` and `keyword` are there when the token is that thing or a plain alias of it. A value that is derived from one (an `alpha` over a variable) or holds one (a shadow with a `calc()` length) prints only `unknown`. So does, in this release, a `transition` or an `animation` whose timing function is a `cubic-bezier()`, written or read from an easing token: it prints `{ "unknown": "css" }`. The build warns with `adapter.unknowable`, naming the token and the instance; `currentColor` is the exception and raises no warning, for CSS reads it as written. To silence the warning, set `messages: { "adapter.unknowable": "off" }` in the config ([Config](../reference/config.md#rule-config-messages)) or write a literal; `skip` is not a way to quiet it, because it leaves out every token of the kind, the known ones too.
 
 <a id="rule-json-brand-mode"></a>
 A brand that switches like a mode (the default) is a mode named `brand`, with the values `default` and the brand names, so with `modes: true` a token a brand changes lists its value per brand:
@@ -85,10 +109,24 @@ A brand that switches like a mode (the default) is a mode named `brand`, with th
 "values": [{ "value": { "…": "…", "hex": "#0b7285" }, "in": [{ "brand": "ocean" }] }, { "value": { "…": "…", "hex": "#2b8a3e" }, "in": [{ "brand": "forest" }] }]
 ```
 
+## What stays the same
+
+<a id="rule-json-stable"></a>
+Within 0.2.x no field of `theme.json` or of an island's file changes its meaning, goes away or changes type. A later release may add new fields, new values of `kind`, `fn`, `unknown` and `env`, and new condition keys. A token that prints `unknown` today may print a `value` once the build can work it out.
+
+<a id="rule-json-reader"></a>
+So a reader has three things to do:
+
+- Ignore a field it does not know.
+- Skip a rule or an entry whose condition has a key it does not know, at any depth, or an `env` value it does not know. Read as if that key were not there, it would apply a style or a value where it should not.
+- Validate with the schema of the version it has installed, because the schema refuses fields it does not list.
+
+What is not promised: the order of an object's keys beyond the order this page states, whitespace, the `source` texts, and the numbers of `order` and of a state's `position` (only the order they give).
+
 ## Read it from code
 
 <a id="rule-json-read"></a>
-A native app, a build script or a design pipeline reads `theme.json` as plain JSON. A token's value for a combination of modes is the entry of `values` whose `in` holds that combination, else `value`; at a width, an entry of `responsive` may replace it. Print the file with `modes: true` to read anything but the default of each mode:
+A native app, a build script or a design pipeline reads `theme.json` as plain JSON. A token's value for a combination of modes is the entry of `values` whose `in` holds that combination, else `value`; at a width, an entry of `responsive` may replace it. Print the file with `modes: true` to read anything but the default of each mode. `styleOf` reads a part's rules for its axis values:
 
 <!-- docs-check: skip plain JavaScript run by node, outside the project's theme files -->
 ```js
@@ -98,6 +136,8 @@ const widths = theme.registry.breakpoints;
 const px = (bound, none) => (bound === undefined ? none : (widths.find((b) => b.name === bound)?.px ?? parseFloat(bound)));
 const next = (name) => widths[widths.findIndex((b) => b.name === name) + 1]?.px ?? Infinity; // `only` ends at the next breakpoint
 const holds = (at, width) => width >= px(at.min ?? at.only, 0) && width < (at.only ? next(at.only) : px(at.max, Infinity));
+// whether this code reads a condition: it has only the keys named, and a range only the bounds known here; a later release may add others
+const reads = (condition, keys) => Object.keys(condition).every((k) => keys.includes(k)) && Object.keys(condition.at ?? {}).every((k) => ["min", "max", "only"].includes(k));
 
 export function tokenAt(path, combo = {}, width = 0) {
   const t = theme.tokens[path];
@@ -107,10 +147,20 @@ export function tokenAt(path, combo = {}, width = 0) {
   let [cell, most] = hit ? [hit, 1] : [t, 0]; // a value of a mode is not replaced by an entry that names none
   for (const r of t.responsive ?? []) {
     const n = named(r.condition.mode);
-    if (n >= most && r.condition.at && holds(r.condition.at, width)) [cell, most] = [r, n];
+    if (reads(r.condition, ["mode", "at"]) && n >= most && r.condition.at && holds(r.condition.at, width)) [cell, most] = [r, n];
   }
   if (cell.unknown === "var" && cell.var) return `var(${cell.var})`; // a value the build cannot know: the variable it is
-  return cell.value;
+  return cell.value ?? cell.css ?? cell.keyword; // else the CSS text or the keyword, when that is what the token is
+}
+
+export function styleOf(owner, part, axes = {}) {
+  const style = {};
+  for (const rule of theme.rules[owner].parts[part]) { // in cascade order: the later wins
+    if (!reads(rule.condition, ["axis"])) continue; // the base and the axis rules; hover, widths and the rest are left out
+    if (!Object.entries(rule.condition.axis ?? {}).every(([axis, value]) => axes[axis] === value)) continue;
+    for (const d of rule.declarations) if ("value" in d) style[d.property] = d.value; // a literal, or { ref } to a token
+  }
+  return style;
 }
 
 console.log(tokenAt("colors.surface", { theme: "dark" }).hex); // "#0e1117"

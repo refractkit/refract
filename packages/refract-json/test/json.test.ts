@@ -51,9 +51,9 @@ describe("the JSON token adapter", () => {
     }
   });
 
-  it("version 0 while experimental, rootSize, and a minimal modes block in registry order", async () => {
+  it("version 1, rootSize, and a minimal modes block in registry order", async () => {
     const { doc } = await run(small());
-    expect(doc.version).toBe(0);
+    expect(doc.version).toBe(1);
     expect(doc.rootSize).toBe(16);
     expect(doc.modes).toEqual({ theme: { values: ["light", "dark"], default: "light" }, density: { values: ["cozy", "compact"], default: "cozy" } });
   });
@@ -65,15 +65,15 @@ describe("the JSON token adapter", () => {
     expect(doc.tokens["colors.b"].value.hex).toBe("#336699");
   });
 
-  it("a keyword colour is unknown, with the keyword as its derivation", async () => {
+  it("a keyword colour is unknown, with the keyword named", async () => {
     const { doc } = await run(small({ colors: { c: "currentColor" } }), {}, { meta: true, modes: true });
-    expect(doc.tokens["colors.c"]).toEqual({ kind: "color", source: "colors.c", unknown: "keyword", derivation: "currentColor" });
+    expect(doc.tokens["colors.c"]).toEqual({ kind: "color", source: "colors.c", unknown: "keyword", keyword: "currentColor" });
   });
 
   it("a keyword colour raises no adapter.unknowable, nor does a token that reads it; a `{ var }` still does (step 314)", async () => {
     const { r, doc } = await run(small({ colors: { plain: "#336699", c: "currentColor", v: { var: "--host-fg" } }, effects: { gradient: { g: { type: "linear", stops: [{ color: { ref: "colors.c" } }, { color: { ref: "colors.plain" } }] } } } }));
     expect(r.messages.filter((m) => m.code === "adapter.unknowable").map((m) => m.path)).toEqual(["colors.v"]);
-    expect(doc.tokens["colors.c"]).toEqual({ unknown: "keyword", derivation: "currentColor" });
+    expect(doc.tokens["colors.c"]).toEqual({ unknown: "keyword", keyword: "currentColor" });
     expect(doc.tokens["effects.gradient.g"].unknown).toBe("keyword");
   });
 
@@ -187,7 +187,7 @@ describe("the JSON token adapter", () => {
     const paths = Object.keys(r.outputs["json"] ?? {}).sort();
     expect(paths).toEqual(["scopes/blue.json", "theme.json"]);
     const island = JSON.parse(r.outputs["json"]!["scopes/blue.json"] as string) as R;
-    expect([island.route, island.name, island.depth, island.version]).toEqual(["island", "blue", 1, 0]);
+    expect([island.route, island.name, island.depth, island.version]).toEqual(["island", "blue", 1, 1]);
     // ink changes, alias reads it through var(): both are in the island's block; plain and camelCase are the theme's and are not here
     expect(Object.keys(island.tokens)).toEqual(["colors.ink", "colors.alias"]);
     expect(island.tokens["colors.ink"].values.map((v: R) => v.in)).toEqual([[{ theme: "dark" }]]);

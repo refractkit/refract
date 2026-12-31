@@ -19,4 +19,4 @@ export default {
 
 Docs: <https://refractkit.com>. Coming from 0.1: [MIGRATING.md](https://github.com/refractkit/refract/blob/main/MIGRATING.md).
 
-**Stability.** Experimental through 0.2.x: it can change in a 0.2.x release, with a changelog note.
+**Stability.** `theme.json` says `version: 1`: within 0.2.x no field changes its meaning, goes away or changes type, and new fields and values may come ([what a reader does about it](https://github.com/refractkit/refract/blob/main/docs/adapters/json.md#rule-json-stable)).
