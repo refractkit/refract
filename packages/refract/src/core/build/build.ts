@@ -1285,7 +1285,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
         else if (isDefined(supplied) && !wrong.some(isError)) {
           const missed: Error[] = []; // `core.unknown`, caught by the adapter or not
           try {
-            const printed = printedOf(supplied, instance, s.model!, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems), missed), unrunCtx(instance, theme, config, s.model!, s.brandModels.map((b) => b.name), firstOf(s, instance, theme, config)), false, s.frozenAuthored);
+            const printed = printedOf(supplied, instance, s.model!, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems), missed), unrunCtx(instance, theme, config, s.model!, s.brandModels.map((b) => b.name), firstOf(s, instance, theme, config)), false, frozenRawOf(s));
             if (missed[0] !== undefined) throw missed[0];
             printedBy[instance.name] = printed;
           } catch (e) {
@@ -1636,9 +1636,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     let measured: { path: string; contents: string | Uint8Array } | undefined;
     let last: PrintContext | undefined;
     const prefix = adapter.name + ".";
-    const authored = s.authored ?? s.merged;
-    if (s.frozenAuthored === undefined && authored !== undefined) s.frozenAuthored = frozenCopy(authored); // once per build, shared by every instance and call (Q1122)
-    const frozenRaw = s.frozenAuthored;
+    const frozenRaw = frozenRawOf(s);
     // the layers an adapter reads what a child wrote from (Q1126, Q1131-Q1133): the theme's own layer as its file wrote it (no `format` the build added), and the layers of the scoped `themes` children it builds, in config order, each frozen once
     if (s.frozenLayers === undefined) {
       const layer = (written: unknown): { own: Record<string, unknown>; extends?: string | true } | undefined => {
@@ -1710,7 +1708,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     }
     if (failed()) return { messages };
     // what the manifest lists of the instance (ADR 0005 decision 2): the subpaths it adds, its option defaults and its own contract; the theme's call is the last
-    const info = printedOf(adapter, instance, viewOf(s.model!), createCore(skip, caps.cascade, namespaceTable(s.grammars.subsystems), missed), last!, true, s.frozenAuthored);
+    const info = printedOf(adapter, instance, viewOf(s.model!), createCore(skip, caps.cascade, namespaceTable(s.grammars.subsystems), missed), last!, true, frozenRaw);
     // the floor is a report: an adapter whose floor() throws or returns nonsense loses its line, not its files
     let floor: AdapterFloor | undefined;
     try {
@@ -1778,10 +1776,18 @@ function printedOf(adapter: Adapter, instance: ResolvedInstance, model: ThemeMod
   const peers = named === undefined ? own : { ...named, ...own };
   for (const [k, r] of Object.entries(peers ?? {})) {
     if (k.length > 214 || !PACKAGE_NAME.test(k)) wrong(`peers names ${JSON.stringify(k)}, which is not an npm package name`);
-    if (typeof r !== "string" || !spansOf(r)?.length) wrong(`peers gives ${k} the range ${JSON.stringify(r)}: write one as ^18.2.0, ~1.4.0, ">=18 <20", 18.x or "^18.0.0 || ^19.0.0" (no prerelease, tag or workspace:)`);
+    if (typeof r === "string" && spansOf(r)?.length) continue;
+    const problem = `the range ${JSON.stringify(r)}: write one as ^18.2.0, ~1.4.0, ">=18 <20", 18.x or "^18.0.0 || ^19.0.0" (no prerelease, tag or workspace:)`;
+    if (own === undefined || !hasOwn(own, k)) throw Object.assign(new Error(`the theme gives ${k} ${problem}`), { fix: "change it in the preset's library" });
+    wrong(`peers gives ${k} ${problem}`);
   }
   return { instance, adapter: adapter.name, exports: exported, targets, defaults: adapter.defaults ?? {}, ...(contract !== undefined && { contract }), ...(markup !== undefined && { markup }), ...(peers !== undefined && { peers }), ...(adapter.capabilities.family !== undefined && { family: adapter.capabilities.family }) };
 }
+/** The raw theme for adapters, frozen once per build and shared by every instance and call (Q1122). */
+const frozenRawOf = (s: State): State["frozenAuthored"] => {
+  const authored = s.authored ?? s.merged;
+  return (s.frozenAuthored ??= authored && frozenCopy(authored));
+};
 /** The print context of an instance that does not print (`--only`), for `exports` alone: no report, no brand. */
 const unrunCtx = (instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, model: ThemeModel, brands: readonly string[], first: boolean): PrintContext => ({
   out: folder(theme.out ?? config.out, instance.subpath),

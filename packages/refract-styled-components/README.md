@@ -36,8 +36,17 @@ A part takes its axes, `overrides` and `instance` as props. To preset one, wrap 
 `instance` names a parent's part that sits on this component: `<Button instance="rail.itemFilled">`.
 
 A part whose `element` names a library's component (`element: { import: "@radix-ui/react-dialog", export: "Content" }`)
-wraps it: its own props reach the library, the part's don't. Name no axis like one of the library's props (`side`,
-`size`): the component's type then says so, and using it is a type error.
+wraps it: its own props reach the library, the part's don't.
+
+- Install the library in the app; the manifest's `peers` lists it. `import` is a package or a subpath of one: a path or
+  alias of the app (`./`, `@/`) renders a `div`, so pass such a component with `as`.
+- `export` may be `default`, or dotted (`Dialog.Content`). `component` is only the name messages use. A library's root that
+  renders no element (`Dialog.Root`) is no part: use the library's own.
+- Name no axis like one of the library's props (`side`, `size`). Using the component is then a type error: "the axis side is
+  also a prop of Content of @radix-ui/react-popover: rename the axis in the theme". Props a library types as `any`, or by
+  its `as`, can't be checked.
+- `as` replaces the library's component; `forwardedAs` is the library's own `as`. A `className` function is dropped
+  (styled-components takes text only): style the library's `data-*` attributes instead; a `style` function works.
 
 To put a part's styles on a styled component of your own, use its fragment:
 

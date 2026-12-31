@@ -23,10 +23,10 @@ export function libraryOf(element: unknown): Library | string | undefined {
   const { import: from, export: name, component } = dict(element) as Record<string, string>;
   const own = PACKAGE.exec(from!)?.[0];
   // the printed module lies in its own package, where an app's path or alias means nothing
-  if (own === undefined) return `${JSON.stringify(from)} is not a package, and the printed module can import nothing else`;
+  if (own === undefined || /\/\.{0,2}(?:\/|$)/.test(from!)) return `${JSON.stringify(from)} is not a package, and the printed module can import nothing else`;
   if (!EXPORT.test(name!)) return `${JSON.stringify(name)} is not a name a module can export`;
   const [first, ...members] = name!.split(".");
-  return { from: from!, package: own, export: first!, members: members.map((m) => `.${m}`).join(""), shown: `${component ?? name!} of ${from!}` };
+  return { from: from!, package: own, export: first!, members: members.map((m) => `.${m}`).join(""), shown: `${component ?? (name === "default" ? "the default export" : name!)} of ${from!}` };
 }
 
 /** Every library package the theme's parts name, with the range its preset gives, else any version: the build reads none of the app's, so one theme prints the same on every machine. */
@@ -37,7 +37,8 @@ export function libraryPeers(raw: unknown): Record<string, string> {
     if (name === "mixins") continue;
     const parts = dict(c)["parts"];
     for (const p of parts === undefined ? [c] : Object.values(dict(parts))) {
-      const lib = libraryOf(dict(p)["element"]);
+      // an instance part is a class on another component: nothing imports its element
+      const lib = dict(p)["instance"] === undefined ? libraryOf(dict(p)["element"]) : undefined;
       if (typeof lib === "object") out[lib.package] = ranges[lib.package] ?? "*";
     }
   }

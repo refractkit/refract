@@ -88,18 +88,21 @@ function partsOf(model: ThemeModel, core: Core, ctx: PrintContext, deepest: numb
 // `part` is a call, so a bundler drops an unused component by its `PURE` mark: a tagged template can't carry one, and its helper is a function, because reading `buttonClass.root` in the call would keep it. The styles are passed as styled-components takes a template's: a list with one string.
 // `displayName` is set afterwards, because `withConfig` would put it in the class.
 const PART_NOTE = `// A part as a component: its anchor class is the \`componentId\`, its axes become the attributes the class helper gives, and neither reaches the element as a prop.\n`;
+// A library's component comes behind a function, as the helper does: a bundler keeps a `Dialog.Title` read in the call, and the library with it, though the part is unused.
 // In `attrs`, the part's own class is the componentId: only what overrides and an instance part add after it is passed on.
 const partOf = (ts: boolean): string => {
   const t = (type: string): string => (ts ? type : "");
-  return `const part = ${t("<Part>")}(name${t(": string")}, tag${t(": unknown")}, helperOf${t(": () => Helper")}, css${t(": string")}, instances${t(": Readonly<Record<string, string>>")} = {})${t(": Part")} => {
+  return `const part = ${t("<Part>")}(name${t(": string")}, given${t(": unknown")}, helperOf${t(": () => Helper")}, css${t(": string")}, instances${t(": Readonly<Record<string, string>>")} = {})${t(": Part")} => {
+  const tag = typeof given === "function" ? given() : given;
+  if (!tag || typeof tag === "number") throw new Error(\`[refract] \${name}: its library gives \${String(tag)} for it: check import and export of the part's element in the theme\`);
   const helper = helperOf();
   alone(helper.anchor);
   const axes = Object.keys(${ts ? '(helper as unknown as Record<symbol, object>)[Symbol.for("refract.axes")]!' : 'helper[Symbol.for("refract.axes")]'});
   const own = [...axes, "overrides", "instance"];
   const said = new Set${t("<string>")}();
-  const instanceClass = (given${t(": unknown")})${t(": string | undefined")} => {
-    if (given == null || Object.prototype.hasOwnProperty.call(instances, String(given))) return instances[String(given)];
-    try { if (process.env.NODE_ENV !== "production" && !said.has(String(given)) && said.add(String(given))) console.warn(\`[refract] \${name}: unknown instance "\${given}" (known: \${Object.keys(instances).join(", ") || "none"})\`); } catch {}
+  const instanceClass = (instance${t(": unknown")})${t(": string | undefined")} => {
+    if (instance == null || Object.prototype.hasOwnProperty.call(instances, String(instance))) return instances[String(instance)];
+    try { if (process.env.NODE_ENV !== "production" && !said.has(String(instance)) && said.add(String(instance))) console.warn(\`[refract] \${name}: unknown instance "\${instance}" (known: \${Object.keys(instances).join(", ") || "none"})\`); } catch {}
     return undefined;
   };
   const Part = styled(tag)
@@ -145,8 +148,11 @@ type Helper = { (props?: never, overrides?: never): { className: string }; reado
 
 const LIBRARY_TYPES = `type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Global = HTMLAttributes<HTMLElement>;
+/** The named props, of each member of a union; an index signature and \`any\` name none. */
+type Known<Given> = Given extends unknown ? keyof { [K in keyof Given as string extends K ? never : number extends K ? never : symbol extends K ? never : K]: 1 } : never;
+type At<Given, K> = Given extends unknown ? (K extends keyof Given ? Given[K] : never) : never;
 /** The axes that are also props of the library's component, but for an attribute every element has (color, title). */
-type Shared<Own, Given> = { [K in keyof Own & keyof Given]-?: string extends keyof Given ? never : K extends keyof Global ? (Same<Given[K], Global[K]> extends true ? never : K) : K }[keyof Own & keyof Given];
+type Shared<Own, Given> = { [K in keyof Own & Known<Given>]-?: K extends keyof Global ? (Same<At<Given, K>, Global[K]> extends true ? never : K) : K }[keyof Own & Known<Given>];
 /** A library's component as a part. An axis named like one of its props would keep that prop from it: the type is then a text that says so, and using the component is an error. */
 export type LibraryPart<Component extends ElementType, Own extends object, Props extends object, Name extends string> = [Shared<Own, ComponentPropsWithRef<Component>>] extends [never] ? PartComponent<Component, Props> : \`the axis \${Shared<Own, ComponentPropsWithRef<Component>> & string} is also a prop of \${Name}: rename the axis in the theme\`;
 `;
@@ -192,7 +198,7 @@ export function componentsModule(model: ThemeModel, core: Core, ctx: PrintContex
   const typeOf = (p: Part): string => (p.library === undefined ? `PartComponent<"${p.tag}", ${p.name}Props>` : `LibraryPart<typeof ${base(p)}${p.library.members}, Axes<typeof ${of(p)}>, ${p.name}Props, ${JSON.stringify(p.library.shown)}>`);
   const made = (p: Part): string => {
     const on = instances(p);
-    return `/*#__PURE__*/ part${ts ? `<${typeOf(p)}>` : ""}("${p.name}", ${p.library === undefined ? `"${p.tag}"` : `${base(p)}${p.library.members}`}, () => ${of(p)}, \`${literal(p.css)}\`${on.length === 0 ? "" : `, ${JSON.stringify(Object.fromEntries(on))}`})`;
+    return `/*#__PURE__*/ part${ts ? `<${typeOf(p)}>` : ""}("${p.name}", ${p.library === undefined ? `"${p.tag}"` : `() => ${base(p)}${p.library.members}`}, () => ${of(p)}, \`${literal(p.css)}\`${on.length === 0 ? "" : `, ${JSON.stringify(Object.fromEntries(on))}`})`;
   };
   const props = (p: Part): string => {
     const names = instances(p).map(([n]) => JSON.stringify(n)).join(" | ");
