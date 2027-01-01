@@ -1,6 +1,6 @@
 // Step 110 (M1.T3.S10): layout's `structures` hook. The golden's rules (golden/structures/expected/theme.css, TRACE.md P1-P10) against the
 // model's rules. There is no printer yet, so the model's rules are written as the printer will (a small function in this file) and
-// compared with the rules PARSED from `refract.base.parts` of the golden's theme.css, and with the non-column rules transcribed below as data.
+// compared with the rules PARSED from `refract.base.parts.structures` of the golden's theme.css, and with the non-column rules transcribed below as data.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it, vi } from "vitest";
@@ -43,9 +43,9 @@ const sel = (r: Rule): string => {
 const media = (c: Condition, px: Record<string, number>): string => (c.at?.min ? `(width >= ${px[c.at.min]}px)` : c.at?.max ? `(width < ${px[c.at.max]}px)` : "");
 const text = (rules: readonly Rule[], px: Record<string, number> = BP): string[] => rules.map((r) => `${media(r.condition, px)}|${sel(r)}|${r.declarations.map((d) => `${d.property}: ${val(d.value)}`).join("; ")}`);
 
-/** The rules of `refract.base.parts` in the golden's theme.css, in the same form. */
+/** The rules of `refract.base.parts.structures` in the golden's theme.css, in the same form. */
 function parsed(css: string): string[] {
-  const body = css.slice(css.indexOf("@layer refract.base.parts {") + 1);
+  const body = css.slice(css.indexOf("@layer refract.base.parts.structures {") + 1);
   const out: string[] = [];
   let m = "";
   let s = "";

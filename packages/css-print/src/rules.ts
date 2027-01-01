@@ -212,7 +212,7 @@ export function rulePieces(model: ThemeModel, core: Core, ctx: Print, options: {
   const anchors: RulePiece[] = [];
   // every free anchor class (`.cq-<name>`) stays in theme.css (Q953, ADR 0007 d1: a component file holds only its own part rules); only a part's own `container:` declaration travels with the part. theme.css loads before
   // the component files: the anchor and the establishing part tie in refract.base.parts, and the part, later, wins (a follow-up for the manifest and the docs, L3)
-  // Structural rules print in the pass below (before the part rules, Q1347), in a pass with `component === undefined`, so they stay in theme.css (L7).
+  // Structural rules print in the pass below, in a pass with `component === undefined`, so they stay in theme.css (L7).
   // declared containers' anchors first, then those a component's `container: true` named after itself, in component order (the extras golden's P15)
   const named = (c: { name: string; establishedBy?: readonly { component: string }[] }): boolean => (c.establishedBy ?? []).length > 0 && (c.establishedBy ?? []).every((e) => e.component === c.name);
   for (const c of [...model.context.containers].sort((a, b) => Number(named(a)) - Number(named(b)))) {

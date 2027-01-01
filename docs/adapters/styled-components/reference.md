@@ -341,7 +341,7 @@ export const Page = () => (
 
 Each renders a `div`, or what `as` gives, and takes its props. Their rules are in `GlobalStyle`. In a `styled(Col)`, use `forwardedAs` for `as`. A breakpoint named like a setting (`span`) has no prop of its own ([`styled-components.breakpoint-prop`](../../reference/messages.md#styled-components.breakpoint-prop)); write it inside the setting.
 
-A part and a structure class on one element weigh the same, and the part wins.
+On one element, a part's rule wins over a structure's: structures print in `refract.base.parts.structures`, a layer under the parts.
 
 ## Brands and modes for a subtree
 

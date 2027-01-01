@@ -56,7 +56,7 @@ describe("item 1: one routing function, every rule kind to one leaf layer", () =
       b: { parts: { root: { use: ["components.mixins.ring"], css: { color: "red" }, states: { hover: { css: { color: "blue" } }, pressed: { css: { color: "navy" } }, disabled: { css: { opacity: 0.5 } } }, when: [{ if: { env: "reduced-motion" }, css: { transition: "none" } }, { if: { env: "print" }, css: { color: "black" } }] } } },
     },
   };
-  it("parts by band (print in its band, an accessibility env in refract.env.parts), structures in base.parts, globals in reset / globals.rules / env.globals / env.floor; a mixin has none", async () => {
+  it("parts by band (print in its band, an accessibility env in refract.env.parts), structures in base.parts.structures, globals in reset / globals.rules / env.globals / env.floor; a mixin has none", async () => {
     const { model } = await run(theme, { prefix: "df" });
     const got = new Set<string>();
     for (const r of model.rules) {
@@ -82,7 +82,7 @@ describe("item 1: one routing function, every rule kind to one leaf layer", () =
         "part|interactive||refract.interactive.parts",
         "part|selected||refract.selected.parts",
         "part|invalid-disabled||refract.invalid-disabled.parts",
-        "structural|base||refract.base.parts",
+        "structural|base||refract.base.parts.structures",
       ]
         .map((k) => (k.startsWith("global|") ? k.replace("global|", "globals.elements|") : k))
         .sort(),
@@ -97,7 +97,7 @@ describe("item 1: one routing function, every rule kind to one leaf layer", () =
 });
 
 describe("item 1 (L2): an instance part's states and environments", () => {
-  it("hover, pressed and disabled go to their bands' instances, print stays in its band's instances, reduced-motion goes to refract.env.parts", async () => {
+  it("hover, pressed and disabled go to their bands' instances, print stays in its band's instances, reduced-motion goes to refract.env.instances", async () => {
     const theme = {
       format: 2,
       components: {
@@ -108,8 +108,8 @@ describe("item 1 (L2): an instance part's states and environments", () => {
     const { model, core } = await run(theme, { prefix: "df" });
     const item = model.rules.filter((r) => r.owner.path === "components.rail" && r.part === "item");
     const got = item.map((r) => `${r.condition.state?.all?.join() ?? (r.condition.env ?? []).join() ?? ""}|${layerOf(r, model)}`).sort();
-    expect(got).toEqual(["disabled|refract.invalid-disabled.instances", "hover|refract.interactive.instances", "pressed|refract.selected.instances", "print|refract.base.instances", "reduced-motion|refract.env.parts", "|refract.base.instances"].sort());
-    expect(strategyResult(model, core, { prefix: "df" }).rules.filter((r) => r.part === "rail.item").every((r) => /instances$|^refract\.env\.parts$/.test(r.layer))).toBe(true);
+    expect(got).toEqual(["disabled|refract.invalid-disabled.instances", "hover|refract.interactive.instances", "pressed|refract.selected.instances", "print|refract.base.instances", "reduced-motion|refract.env.instances", "|refract.base.instances"].sort());
+    expect(strategyResult(model, core, { prefix: "df" }).rules.filter((r) => r.part === "rail.item").every((r) => /instances$/.test(r.layer))).toBe(true);
   });
 });
 

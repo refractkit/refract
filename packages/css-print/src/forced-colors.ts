@@ -1,6 +1,6 @@
 // The forced-colors fix (A0004.7, A0007.6; step 159 §4, ported from 0.1's `forcedColorsFix`; M1.T6.S4): derived from the composed part rules, off unless the instance sets `forcedColors: true`. For a rule that
 // draws a focus ring with a `boxShadow` and no outline: a transparent outline as wide as the ring (forced colours drop shadows; the outline stays); for a rule that paints a background where the part has no
-// border or outline: a transparent 1px edge. The fixes are rules of the `forced-colors` env: `layerOf` routes them to `refract.env.parts` (an instance part's to `refract.env.instances`). A part's own `forced-colors` entry replaces the derived
+// border or outline: a transparent 1px edge. The fixes are rules of the `forced-colors` env: they print in `refract.env.parts`, an instance part's too. A part's own `forced-colors` entry replaces the derived
 // declarations for the properties it sets (E13). Values are read at the mode defaults; anything unknown counts as painting, as 0.1's unresolved `var()` did.
 import type { Condition, Core, EntryValue, Expr, Rule, StateInfo, ThemeModel } from "@refractkit/core/adapter";
 import { CORE_STATE_MEMBERS } from "@refractkit/core/adapter";
@@ -57,7 +57,7 @@ const LENGTH = /^(-?\d*\.?\d+)(px|rem|em)?$/;
 
 /**
  * The fixes of the composed part rules, in `composed` order, each with its selectors. A fix is a `Rule` of the part's owner whose condition is the entry's plus `env: ["forced-colors"]`
- * and whose declarations are the derived ones, so `layerOf` routes it to `refract.env.parts` and `selector` prints it. `rootSize` converts a `rem` spread for the comparison (D14).
+ * and whose declarations are the derived ones, and `selector` prints it. `rootSize` converts a `rem` spread for the comparison (D14).
  *
  * D13 and the `selected` core state: `selected` is `[aria-selected="true"]` and `option:checked`; only a member that is a plain pseudo-class (`:hover`, `:required`) makes the state print as one, so a `selected` entry
  * keeps its edge (0.1's `[aria-selected]` case; names it). A headless library's own elements (`guard`, `native: "outside"`) are handled with the composed part rules.

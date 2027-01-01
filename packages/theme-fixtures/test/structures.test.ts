@@ -39,11 +39,11 @@ const layer = (name: string): postcss.AtRule =>
   postcss.parse(css).nodes.find((n): n is postcss.AtRule => n.type === "atrule" && n.name === "layer" && n.params === name)!;
 
 describe("structures golden: theme.css", () => {
-  it("parses with canonCss and starts with the layer statement of 32 names (C38)", () => {
+  it("parses with canonCss and starts with the layer statement of 34 names (C38)", () => {
     const lines = canonCss(css);
     expect(lines.length).toBeGreaterThan(10);
     expect(lines[0]).toMatch(/^@layer! (?!MISPLACED)/);
-    expect(statement()).toHaveLength(32);
+    expect(statement()).toHaveLength(34);
     expect(lines[0]).toBe(`@layer! ${statement().join(", ")}`);
   });
 });
@@ -110,7 +110,7 @@ describe("structures golden: manifest.json", () => {
 describe("structures golden: column rules derive from the theme", () => {
   const size = theme.layout.columns.size;
   const bps = Object.entries(theme.breakpoints);
-  const base = layer("refract.base.parts");
+  const base = layer("refract.base.parts.structures");
   /** `.st-col:where([<attr>="<n>"])` rules under one at-rule (or none): attr value to declaration value. */
   const colRules = (parent: postcss.Container, attr: string, prop: string): [string, string][] => {
     const out: [string, string][] = [];
@@ -175,7 +175,7 @@ describe("structures golden: column rules derive from the theme", () => {
 });
 
 describe("structures golden: manifest properties match the rules (review M1)", () => {
-  const base = layer("refract.base.parts");
+  const base = layer("refract.base.parts.structures");
   const l = manifest.structures.layout;
   /** The rules of an owner's anchor, in print order, with their at-rule params ("" when none). */
   const rulesOf = (anchor: string): { rule: postcss.Rule; media: string }[] => {

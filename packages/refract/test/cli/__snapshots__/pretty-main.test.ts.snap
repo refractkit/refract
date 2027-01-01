@@ -61,7 +61,7 @@ exports[`build, check and the errors, on a terminal > a usage error has no file 
 exports[`build, check and the errors, on a terminal > check: the rows of what was checked and the notes 1`] = `
 "refract <version> check  theme.json → ./refract
 
-  ✓ CSS          theme.css  1.6 kB · 0.4 kB gzip · 0.4 kB brotli · 4 rules
+  ✓ CSS          theme.css  1.7 kB · 0.5 kB gzip · 0.4 kB brotli · 4 rules
     Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
   ✓ Derivations  derivations.js  13.8 kB · 6.4 kB gzip
   ✓ Checked      11 files for refract/
@@ -82,13 +82,13 @@ exports[`build, check and the errors, on a terminal > two themes and two adapter
 "refract <version> build  2 themes
 
   theme  theme.json → ./refract
-  ✓ CSS          theme.css  1.6 kB · 0.4 kB gzip · 0.4 kB brotli · 4 rules
+  ✓ CSS          theme.css  1.7 kB · 0.5 kB gzip · 0.4 kB brotli · 4 rules
     Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
   ✓ Types        theme.tokens.d.ts
   ✓ Derivations  derivations.js  13.8 kB · 6.4 kB gzip
 
   winter  winter.json → ./winter
-  ✓ CSS          theme.css  1.6 kB · 0.4 kB gzip · 0.4 kB brotli · 4 rules
+  ✓ CSS          theme.css  1.7 kB · 0.5 kB gzip · 0.4 kB brotli · 4 rules
     Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
   ✓ Types        winter.tokens.d.ts
   ✓ Derivations  derivations.js  13.8 kB · 6.4 kB gzip
@@ -114,7 +114,7 @@ exports[`build, check and the errors, on a terminal > two themes and two adapter
 exports[`the form is picked by the terminal > a TTY, NO_COLOR: the pretty form without escape codes 1`] = `
 "refract <version> build  theme.json → ./refract
 
-  ✓ CSS          theme.css  1.6 kB · 0.4 kB gzip · 0.4 kB brotli · 4 rules
+  ✓ CSS          theme.css  1.7 kB · 0.5 kB gzip · 0.4 kB brotli · 4 rules
     Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
   ✓ Types        theme.tokens.d.ts
   ✓ Derivations  derivations.js  13.8 kB · 6.4 kB gzip

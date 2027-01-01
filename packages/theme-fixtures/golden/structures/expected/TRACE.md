@@ -16,7 +16,7 @@ Line numbers are `theme.css` lines. Run 1 (step 61a, in session) covers `theme.c
 | spacing `4px … 24px` | A0002.9 multiples curve, computed values by default (Q302); the seed prints its own value |
 | gutters, `sizes.wide` | plain literals, printed as written (A0002.6) |
 | no variable for any structure setting | pick P1 (finding F1) |
-| `@layer refract.base.parts` (22) | A0005.8 "They print in `refract.base.parts` (and the band of any state they name), like a part"; A0007.6 "Structures … print in `refract.base.parts`"; A0008.3 "Its rules print in the base band's parts layer". No state anywhere, so no other band |
+| `@layer refract.base.parts.structures` (22) | M2.4 (user, 2027-01-01; amends A0007.6): structures print in the sub-layer under the parts, so a part on the same element wins by layer, whichever sheet loads first. No state anywhere, so no other band |
 | anchors `.st-row`, `.st-col`, `.st-grid-cards`, `.st-stack-<name>`, `.st-container` | A0005.8 "Structure anchors (`<prefix>-row`, `<prefix>-col`, `<prefix>-container`, `<prefix>-stack-<name>`, `<prefix>-grid-<name>`)" |
 | `.st-row` (23-28): `display: grid`, `grid-template-columns: repeat(4, minmax(0, 1fr))` | A0002.13 "a column grid of `size` columns"; 0.1 `buildColumns` (`repeat(${size}, minmax(0, 1fr))`) |
 | `column-gap`, `row-gap` from one ref | A0002.13 `gap?: <ref> \| { x?, y? }`; pick P2 |

@@ -280,7 +280,7 @@ function instanceSize(files: Readonly<Record<string, string | Uint8Array>>, coun
       }
       if (layer === "refract.tokens" || layer.startsWith("refract.scopes")) tokenBlocks(path, contents, b.children, [], out.tokens);
       // a component file's blocks are ranked as one component; the main sheet's layers one by one
-      if (path === "theme.css") rank.push({ name: `layer ${layer}`, kind: layer === "refract.tokens" ? "tokens" : layer.endsWith(".parts") ? "parts" : "other", raw });
+      if (path === "theme.css") rank.push({ name: `layer ${layer}`, kind: layer === "refract.tokens" ? "tokens" : layer.includes(".parts") ? "parts" : "other", raw });
     }
     add(layerText, "(statement)", m.raw - inBlocks, 0);
   }

@@ -44,7 +44,7 @@ weakest   your CSS in a layer named before refract
           refract.tokens             the variables
           refract.reset              the reset
           refract.globals.*          rules on elements (body, headings and the like)
-          refract.base.*             the parts of a component, in their plain state
+          refract.base.*             layout's rows, columns and stacks, then the parts of a component, in their plain state
           refract.interactive.*      hover, focus, active
           refract.selected.*         checked, open, pressed
           refract.invalid-disabled.* invalid, disabled
@@ -119,7 +119,7 @@ The list is the layer stack in print. From the weakest to the strongest the grou
 - `refract.invalid-disabled.*`: invalid, disabled;
 - `refract.selected.*`: checked, open, pressed;
 - `refract.interactive.*`: hover, focus, active;
-- `refract.base.*`: the parts of a component, plain state;
+- `refract.base.*`: the parts of a component, plain state; under them the layout structures (rows, columns, stacks, grids, container);
 - `refract.globals.*`: rules on elements, such as body and headings;
 - `refract.reset`: the reset;
 - `refract.tokens`: the variables;
@@ -128,7 +128,7 @@ The list is the layer stack in print. From the weakest to the strongest the grou
 <!-- diagram: css-layers -->
 
 <a id="rule-css-layer-list"></a>
-Open `theme.css` and the first thing in it is one `@layer` statement, before any rule, even for a theme with two colours. It is the theme's layer list: every layer the theme can print into, weakest first, 32 names (wrapped here; the build prints it on fewer lines). This is the whole statement for this theme, with its first rule below it:
+Open `theme.css` and the first thing in it is one `@layer` statement, before any rule, even for a theme with two colours. It is the theme's layer list: every layer the theme can print into, weakest first, 34 names (wrapped here; the build prints it on fewer lines). This is the whole statement for this theme, with its first rule below it:
 
 ```ts theme
 import type { RawThemeInput } from "@refractkit/core";
@@ -140,7 +140,8 @@ export default {
 
 ```css output
 @layer refract.tokens, refract.reset, refract.globals.rules,
-       refract.globals.scopes, refract.globals.scopes.d1, refract.base.parts,
+       refract.globals.scopes, refract.globals.scopes.d1,
+       refract.base.parts.structures, refract.base.parts,
        refract.base.instances, refract.base.scopes, refract.base.scopes.d1,
        refract.base.utilities, refract.interactive.parts,
        refract.interactive.instances, refract.interactive.scopes,
@@ -152,7 +153,7 @@ export default {
        refract.invalid-disabled.scopes.d1, refract.invalid-disabled.utilities,
        refract.scopes, refract.scopes.runtime, refract.scopes.d1,
        refract.env.floor, refract.env.globals, refract.env.parts,
-       refract.env.utilities;
+       refract.env.instances, refract.env.utilities;
 
 
 @layer refract.tokens {
@@ -174,10 +175,11 @@ Every name is in every build, whether the build prints into it or not, because t
 | `refract.tokens`, `refract.reset` | one each | the variables and the mode rules; the reset |
 | `refract.globals` | `rules`, `scopes.d1` | rules on elements; an island's changes to them |
 | each band (`base`, `interactive`, `selected`, `invalid-disabled`) | `parts`, `instances`, `scopes.d1`, `utilities` | a component's parts; a part placed on another component's element (it beats that element's own part rules); an island's changes; utility words |
+| `refract.base.parts.structures` | one, inside the base parts | layout's rows, columns, stacks, grids and container. A part's rule on the same element wins, whichever sheet loads first. It is the only sub-layer whose parent also holds rules |
 | `refract.scopes` | `runtime`, `d1` | what `retheme` adds at run time; an island's own values (the island wins) |
-| `refract.env` | `floor`, `globals`, `parts`, `utilities` | the reduced-motion floor; accessibility rules of elements, of parts and of utility words |
+| `refract.env` | `floor`, `globals`, `parts`, `instances`, `utilities` | the reduced-motion floor; accessibility rules of elements, of parts, of parts placed on another component's element (they beat that element's own, its states too: if the component has a rule for disabled under forced colours and yours sets the same property, write the disabled one too) and of utility words |
 
-A name ending in `scopes` with no `.d1` is only the parent: islands print in `.d1` (`.d2` for an island that extends another). The same list tops every CSS file except `fonts.css`, about 0.9 kB as printed (0.8 kB with `minify: true`, about 230 bytes gzipped) each time: a one-rule `components/button.css` is 964 B, of which 868 B is the list. You never write it; you order your own CSS against `refract`, [above](#order-your-css-against-the-theme).
+A name ending in `scopes` with no `.d1` is only the parent: islands print in `.d1` (`.d2` for an island that extends another). The same list tops every CSS file except `fonts.css`, about 0.9 kB as printed (0.8 kB with `minify: true`, about 240 bytes gzipped) each time: a one-rule `components/button.css` is 1,025 B, of which 929 B is the list. You never write it; you order your own CSS against `refract`, [above](#order-your-css-against-the-theme).
 
 ## The mode switches
 

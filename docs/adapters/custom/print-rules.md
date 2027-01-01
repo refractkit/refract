@@ -67,7 +67,7 @@ This adapter prints the rules of components' parts. A mixin's rules are already 
 
 ### Declare the layers
 
-Refract's rules win by cascade layer, not by the specificity of their selectors. `layerNames` gives the statement that fixes the order of the layers. Which layer a rule goes in is yours to work out. For the rules this adapter takes, it is the rule's `band`: base, interactive, selected or invalid-disabled. Accessibility settings (`env`) and parts that style another component (`instance:`) have layers of their own; `capabilities` [turns both down](#put-it-together).
+Refract's rules win by cascade layer, not by the specificity of their selectors. `layerNames` gives the statement that fixes the order of the layers. Which layer a rule goes in is yours to work out. For the rules this adapter takes, it is the rule's `band`: base, interactive, selected or invalid-disabled. Accessibility settings (`env`) and parts that style another component (`instance:`) have layers of their own, and so have layout structures, `refract.base.parts.structures`, which sits under the parts. This adapter's `capabilities` [turn down `env` and `instance`](#put-it-together).
 
 ```ts continues
 const layerStatement = (depth: number): string => `@layer ${layerNames(depth).join(", ")};`;

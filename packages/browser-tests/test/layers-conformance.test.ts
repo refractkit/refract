@@ -60,7 +60,8 @@ describe("the layers form catches a wrong adapter (chromium; engine-independent 
     ["the base utilities above every band (refract.env.utilities)", utilities, sub("@layer refract.base.utilities {", "@layer refract.env.utilities {")],
     ["the hover utilities below their own band (refract.base.utilities)", utilities, sub("@layer refract.interactive.utilities {", "@layer refract.base.utilities {")],
     ["the setting's utilities below the parts' env rules (refract.base.utilities)", utilities, sub("@layer refract.env.utilities {", "@layer refract.base.utilities {")],
-    ["a layer order: base.parts after interactive.parts", golden, (_p, t) => t.replace("refract.base.parts,", "XX,").replace("refract.interactive.parts,", "refract.base.parts,").replace("XX,", "refract.interactive.parts,")],
+    // the sub-layer's name goes too: naming it is what creates `refract.base.parts`, so moving the parent's name alone reorders nothing
+    ["a layer order: base.parts after interactive.parts", golden, (_p, t) => t.replace("refract.base.parts.structures,", "").replace("refract.base.parts,", "XX,").replace("refract.interactive.parts,", "refract.base.parts,").replace("XX,", "refract.interactive.parts,")],
     ["a layer order: interactive.parts after selected.parts", golden, (_p, t) => t.replace("refract.interactive.parts,", "XX,").replace("refract.selected.parts,", "refract.interactive.parts,").replace("XX,", "refract.selected.parts,")],
     ["the hover rule reads another variable", golden, sub("background: var(--df-color-tone-fill-hover);", "background: var(--df-color-tone-fill-pressed);")],
     ["the focus-visible rule is dropped", golden, sub(/\.df-button:where\(:focus-visible\) \{[\s\S]*?\}/, "")],

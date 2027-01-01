@@ -298,8 +298,6 @@ export const Page = () => (
 
 **Importing `GlobalStyle` in a server layout does the same.** Keep it in a client file, as `init` does in the style registry.
 
-**After a theme edit, Next's dev server can order rules differently until you restart it.** Where a part and a structure class sit on one element (`<Button className="acme-stack-bar">`), the part wins on a fresh start. With Turbopack, after you save the theme the structure's rule can win, and reloading the page does not put it back: restart the dev server before you chase such a difference. Vite and `next dev --webpack` reload the page and keep the order. Production builds are not affected.
-
 **A `mode.*` block beats the plain declarations of its template, wherever it stands.** The template's plain declarations are written first, whatever order you write them in. Put both values in conditions, or neither:
 
 ```tsx
@@ -354,7 +352,7 @@ export const Content = () => <Main forwardedAs="main" span={{ base: 12, md: 8 }}
 
 In Next's app router, write `@layer refract, app;` as the first line of your global stylesheet instead: React puts the stylesheet's link above an inline style.
 
-**`theme.css` beside the styled components loads the theme twice.** `init` picks one. If you load both, rules of the same weight in the same layer go by the order of the two sheets, so a fragment on your own element can lose to a structure class that it beats under CSS.
+**`theme.css` beside the styled components loads the theme twice.** `init` picks one. If you load both, rules of the same weight in the same layer go by the order of the two sheets.
 
 **Plain Node (no bundler) needs the file name,** `import { vars } from "./refract/styled/index.js"`. Node does not import a folder.
 

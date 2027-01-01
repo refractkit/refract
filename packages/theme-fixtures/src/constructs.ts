@@ -12,7 +12,7 @@ export type ConstructKind =
   | "token-block" // a block of `refract.tokens`: `:root`, the mode value blocks, the binding `@media` block, `@keyframes`
   | "reset" // a block of `refract.reset`
   | "globals" // a block of `refract.globals.*`, `refract.env.floor`, `refract.env.globals`
-  | "composed-part-rule" // a block of a `refract.<band>.parts|instances` layer or `refract.env.parts`: the composed strategy's rules
+  | "composed-part-rule" // a block of a `refract.<band>.parts|instances` layer, `env` among the bands: the composed strategy's rules
   | "nests-chain" // a part rule of a `nests: true` component: the child chain `:where(.P[C]) > .X, :where(.P[C]) > :where(:not(.P)) > .X`
   | "island-block" // a block of a scope layer (`refract.scopes.dN`, `refract.<band>.scopes.dN`) on the island's scope element
   | "scope-mode-block" // a block of a scope layer whose selector reaches a mode inside the scope (`[scope] :where([mode])`)

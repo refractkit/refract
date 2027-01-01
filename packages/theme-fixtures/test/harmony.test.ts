@@ -47,11 +47,11 @@ type Palette = { base: string; harmony?: string | Record<string, string[]> };
 const palettes = (harmony as unknown as { colors: Record<string, Palette> }).colors;
 
 describe("harmony golden: theme.css and manifest.json", () => {
-  it("parses with canonCss and starts with the layer statement of 32 names (C38)", () => {
+  it("parses with canonCss and starts with the layer statement of 34 names (C38)", () => {
     const lines = canonCss(css);
     expect(lines.length).toBeGreaterThan(10);
     expect(lines[0]).toMatch(/^@layer! (?!MISPLACED)/);
-    expect(statement()).toHaveLength(32);
+    expect(statement()).toHaveLength(34);
     expect(lines[0]).toBe(`@layer! ${statement().join(", ")}`);
     expect(manifest.theme.layers).toEqual(statement());
   });

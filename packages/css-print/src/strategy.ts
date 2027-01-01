@@ -85,14 +85,14 @@ function varsFirst(r: Rule): Rule {
 export type StrategyContext = Pick<PrintContext, "prefix"> & Partial<Pick<PrintContext, "rootSize" | "options">>;
 
 /**
- * The derived forced-colors fixes in print order within `refract.env.parts` and, for an instance part's, `refract.env.instances`: the rules are sorted with the entries of the theme (a fix before an own `forced-colors` entry of its situation,
+ * The derived forced-colors fixes in print order, all of them in `refract.env.parts` (an instance part's too, so a focus ring beats an edge whichever part has it): the rules are sorted with the entries of the theme (a fix before an own `forced-colors` entry of its situation,
  * so the own colour comes after), the edge fixes move before the first `forced-colors` rule, the rings keep their place, and fixes with one body and one wrapper share a selector list.
  */
 function withForcedColors(model: ThemeModel, core: Core, composed: readonly Rule[], ctx: StrategyContext, skipped: { rule: Rule; why: string }[]): StrategyRule[] {
   const fixes = forcedColorsFixes(model, core, composed, { prefix: ctx.prefix, ...(ctx.rootSize !== undefined && { rootSize: ctx.rootSize }) });
   const rows = printOrder(model, core, [...composed, ...fixes.map((f) => f.rule)], ctx.prefix, new Map(fixes.map((f) => [f.rule, f.kind])), skipped);
-  // one selector list for fixes with one layer, one body, one wrapper and one cascade key: a ring never moves across keys (Q948), so a per-component file orders alike
-  const body = (r: StrategyRule): string => `${r.layer}|${r.derived}|${core.cascadeKey(model, r.rule).join(".")}|${r.rule.declarations.map((d) => `${d.property}:${JSON.stringify(d.value)}`).join(";")}|${r.selectors.map((s) => s.wrappers.join(">")).join(",")}`;
+  // one selector list for fixes with one body, one wrapper and one cascade key: a ring never moves across keys (Q948), so a per-component file orders alike
+  const body = (r: StrategyRule): string => `${r.derived}|${core.cascadeKey(model, r.rule).join(".")}|${r.rule.declarations.map((d) => `${d.property}:${JSON.stringify(d.value)}`).join(";")}|${r.selectors.map((s) => s.wrappers.join(">")).join(",")}`;
   const groups = new Map<string, StrategyRule>();
   const rest: StrategyRule[] = [];
   const edges: StrategyRule[] = [];
@@ -112,11 +112,8 @@ function withForcedColors(model: ThemeModel, core: Core, composed: readonly Rule
     sharedRules.set(group, [row]);
     (row.derived === "edge" ? edges : rest).push(group);
   }
-  const out = [...new Set(rows.map((r) => r.layer))].flatMap((layer) => {
-    const own = rest.filter((r) => r.layer === layer);
-    const at = own.findIndex((r) => (r.rule.condition.env ?? []).includes("forced-colors"));
-    return [...own.slice(0, at < 0 ? own.length : at), ...edges.filter((r) => r.layer === layer), ...(at < 0 ? [] : own.slice(at))];
-  });
+  const at = rest.findIndex((r) => r.layer === "refract.env.instances" || (r.rule.condition.env ?? []).includes("forced-colors"));
+  const out = at < 0 ? [...rest, ...edges] : [...rest.slice(0, at), ...edges, ...rest.slice(at)];
   checkLayers(out);
   return out;
 }
@@ -186,7 +183,8 @@ export function printOrder(model: ThemeModel, core: Core, composed: readonly Rul
       skipped.push({ rule, why: e instanceof Error ? e.message : String(e) });
       continue;
     }
-    const layer = layerOf(rule, model);
+    // a derived fix stays under every entry a theme writes, an instance part's too: over the component's layer its edge would hide the component's focus ring
+    const layer = derived?.has(rule) ? "refract.env.parts" : layerOf(rule, model);
     if (selectors !== undefined) rows.push({ layer, part, selectors, rule: varsFirst(rule), ...(derived?.has(rule) && { derived: derived.get(rule)! }), at: parts.indexOf(part), key: core.cascadeKey(model, rule), layerAt: names.indexOf(layer) });
   }
   // the axes a rule reads (own, and a `within` of its own component) as [axis order, value index], in axis order

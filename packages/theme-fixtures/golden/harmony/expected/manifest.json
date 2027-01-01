@@ -11,7 +11,7 @@
       "refract.globals.rules",
       "refract.globals.scopes",
       "refract.globals.scopes.d1",
-      "refract.base.parts",
+      "refract.base.parts.structures", "refract.base.parts",
       "refract.base.instances",
       "refract.base.scopes",
       "refract.base.scopes.d1",
@@ -37,7 +37,7 @@
       "refract.env.floor",
       "refract.env.globals",
       "refract.env.parts",
-      "refract.env.utilities"
+      "refract.env.instances", "refract.env.utilities"
     ]
   },
   "fonts": [],

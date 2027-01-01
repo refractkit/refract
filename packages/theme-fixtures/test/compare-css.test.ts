@@ -28,7 +28,7 @@ describe("canonCss on the goldens", () => {
     expectCssEqual(full, read("expected", "css-only", "theme.css"));
   });
   it("the first line is the layer statement", () => {
-    expect(canonFull[0]).toMatch(/^@layer! refract\.tokens, refract\.reset, .*refract\.scopes\.d1, refract\.env\.floor, refract\.env\.globals, refract\.env\.parts, refract\.env\.utilities$/);
+    expect(canonFull[0]).toMatch(/^@layer! refract\.tokens, refract\.reset, .*refract\.scopes\.d1, refract\.env\.floor, refract\.env\.globals, refract\.env\.parts, refract\.env\.instances, refract\.env\.utilities$/);
   });
 });
 
@@ -59,12 +59,12 @@ describe("canonCss mutations of full/theme.css", () => {
   });
 
   it("(d) the statement's last two names swapped changes only the statement line", () => {
-    const bad = canonCss(mutate(full, "refract.env.parts, refract.env.utilities;", "refract.env.utilities, refract.env.parts;"));
+    const bad = canonCss(mutate(full, "refract.env.instances,\n       refract.env.utilities;", "refract.env.utilities,\n       refract.env.instances;"));
     const d = delta(canonFull, bad);
     expect(d.only).toHaveLength(1);
-    expect(d.only[0]).toMatch(/^@layer! .*refract\.scopes\.d1, refract\.env\.floor, refract\.env\.globals, refract\.env\.parts, refract\.env\.utilities$/);
+    expect(d.only[0]).toMatch(/^@layer! .*refract\.scopes\.d1, refract\.env\.floor, refract\.env\.globals, refract\.env\.parts, refract\.env\.instances, refract\.env\.utilities$/);
     expect(d.added).toHaveLength(1);
-    expect(d.added[0]).toMatch(/^@layer! .*refract\.env\.utilities, refract\.env\.parts$/);
+    expect(d.added[0]).toMatch(/^@layer! .*refract\.env\.utilities, refract\.env\.instances$/);
   });
 
   it("(e) !important added shows (F1)", () => {
