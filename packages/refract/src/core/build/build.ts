@@ -1686,10 +1686,16 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     const grown = knowsGrowth(adapter) ? [] : [...new Set(layers.flatMap((l) => growing(l.model, skip)))];
     if (grown.length > 0) {
       const which = `${grown.slice(0, 3).join(", ")}${grown.length > 3 ? ` and ${grown.length - 3} more` : ""} ${grown.length > 1 ? "grow" : "grows"} with the window or a container`;
-      const [them, ends] = grown.length > 1 ? ["them", "their small ends"] : ["it", "its small end"];
-      const sources = { sources: grown.map((path) => ({ path })) };
-      if (caps.cascade === "layers") messages.push({ ...msg("adapter.capability", at, `${which}, and the adapter ${adapter.name} is written for level ${adapter.api ?? 1} of the adapter contract: printing ${them} needs level 2 (the instance ${instance.name})`, "update the adapter (its author states api: 2 once it prints both ends), or list length in the instance's skip to leave every length token out"), ...sources });
-      else messages.push({ ...msg("adapter.level", at, `${which}, and the instance ${instance.name} prints ${ends}: the adapter ${adapter.name} is written for level ${adapter.api ?? 1} of the adapter contract, and the large ends need level 2`, "update the adapter (its author states api: 2 once it prints both ends)"), ...sources });
+      const page = caps.cascade === "layers"; // a page needs both ends, so nothing prints
+      messages.push({
+        ...msg(
+          page ? "adapter.capability" : "adapter.level",
+          at,
+          `${which}, which takes level 2 of the adapter contract, and ${adapter.name} is written for level ${adapter.api ?? 1}${page ? "" : ": it gets the small end"} (the instance ${instance.name})`,
+          `update the adapter (its author states api: 2 once it prints both ends)${page ? ", or list length in the instance's skip to leave every length token out" : ""}`,
+        ),
+        sources: grown.map((path) => ({ path })),
+      });
     }
     const copies = new Map<object, unknown>();
     // one answer for the instance: an island that does not grow is copied with the theme that holds it

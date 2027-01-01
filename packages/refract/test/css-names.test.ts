@@ -30,25 +30,32 @@ describe("the rule", () => {
     expect(cssNameProblem("colr")).toEqual({
       code: "name.misspelled-property",
       problem: '"colr" is not a CSS property',
-      fix: 'did you mean "color"? Or if "colr" is a new property, add it to the config: cssProperties: ["colr"]',
+      fix: 'did you mean "color"? Or if it is new, add it to the config: cssProperties: ["colr"]',
     });
     for (const [typo, real] of [["backgroud", "background"], ["paddingLef", "paddingLeft"], ["zindex", "zIndex"], ["boderRadius", "borderRadius"], ["dislpay", "display"]]) expect(cssNameProblem(typo!)?.fix, typo).toContain(`did you mean "${real}"?`);
   });
   it("a name near none is a warning", () => {
     expect(cssNameProblem("quantumSpin")).toEqual({
       code: "name.unknown-property",
-      problem: '"quantumSpin" is no CSS property Refract knows, and prints as written',
-      fix: 'check the name, or if "quantumSpin" is a new property, add it to the config: cssProperties: ["quantumSpin"]',
+      problem: '"quantumSpin" is not a CSS property Refract knows',
+      fix: 'check it, or if it is new, add it to the config: cssProperties: ["quantumSpin"]',
     });
   });
   it("new properties csstype has not got yet, and native ones, are warnings and not typos", () => {
-    for (const n of ["ruleColor", "rowRuleWidth", "itemFlow", "flowTolerance", "lineFitEdge", "textGrow", "blockEllipsis", "paddingHorizontal", "elevation", "tintColor"]) expect(cssNameProblem(n)?.code, n).toBe("name.unknown-property");
+    for (const n of ["itemFlow", "lineFitEdge", "textGrow", "paddingHorizontal", "elevation", "tintColor"]) expect(cssNameProblem(n)?.code, n).toBe("name.unknown-property");
   });
   it("known, prefixed and listed names pass; a listed name is a name a typo can be near", () => {
     for (const n of ["color", "WebkitFontSmoothing", "WebkitMadeUp", "MozOsxFontSmoothing", "OTransition", "msOverflowStyle", "gridGap"]) expect(cssNameProblem(n), n).toBeUndefined();
     expect(cssNameProblem("colr", ["colr"])).toBeUndefined();
     expect(cssNameProblem("quantumSpni", ["quantumSpin"])?.fix).toBe('did you mean "quantumSpin"?');
     for (const n of ["speak", "appRegion", "viewTransitionGroup"]) expect(cssNameProblem(n), n).toBeUndefined();
+  });
+  it("properties of one browser that csstype does not list are known, and close to another name or not", () => {
+    for (const n of ["corner", "cornerTop", "cornerInlineEnd", "maskPositionX", "perspectiveOriginY", "transformOriginZ", "ruleColor", "rowRuleWidth", "cornerTopLeft", "borderTopRadius"]) expect(cssNameProblem(n), n).toBeUndefined();
+  });
+  it("a name of @page is an error that says so", () => {
+    expect(cssNameProblem("size")).toEqual({ code: "name.misspelled-property", problem: '"size" is for @page only', fix: "remove it" });
+    expect(cssNameProblem("pageOrientation")?.problem).toContain("is for @page");
   });
   it("one or two letters are near everything, so they are a warning; a lower-case prefix is the prefix", () => {
     expect(["z", "b", "ct"].map((n) => cssNameProblem(n)?.code)).toEqual(Array(3).fill("name.unknown-property"));
@@ -88,9 +95,9 @@ describe("where a theme writes a property name", () => {
 describe("the config's cssProperties", () => {
   it("lets a new name through, near a known one or not, in a brand too", async () => {
     const quick = (property: string) => ({ animation: { transitions: { quick: { property, duration: 200 } } } });
-    const theme = { ...box({ colr: "red", ruleColor: "red" }), ...quick("color"), brands: { acme: quick("colr") } };
-    expect(await found(theme)).toEqual(["error name.misspelled-property components.box.css.colr", "warning name.unknown-property components.box.css.ruleColor", "error name.misspelled-property brands.acme.animation.transitions.quick.property"]);
-    expect(await found(theme, { cssProperties: ["colr", "ruleColor"] })).toEqual([]);
+    const theme = { ...box({ colr: "red", itemFlow: "red" }), ...quick("color"), brands: { acme: quick("colr") } };
+    expect(await found(theme)).toEqual(["error name.misspelled-property components.box.css.colr", "warning name.unknown-property components.box.css.itemFlow", "error name.misspelled-property brands.acme.animation.transitions.quick.property"]);
+    expect(await found(theme, { cssProperties: ["colr", "itemFlow"] })).toEqual([]);
   });
   it("messages can silence the warning, and not the error", async () => {
     expect(await found(box({ quantumSpin: 1 }), { messages: { "name.unknown-property": "off" } })).toEqual([]);

@@ -72,7 +72,7 @@ Every key is optional. With no `themes`, the build uses the first of `theme.ts`,
 | `adapters` | `(string or adapter instance)[]` | `[{ use: "css" }]` | The adapter instances to print with: names, or { use, ...options }. An empty list prints no CSS or JS: the theme is checked and only its token types and the declarations of the import alias are written (a monorepo's theme package). |
 | `budget` | `budget` | not set | Size budgets for the output. They warn unless strict is true. |
 | `messages` | `map of code to level` | not set | Changes a message code's level: off, note, warning or error. A code that is an error can't be lowered. |
-| `cssProperties` | `string[]` | not set | New CSS properties the build does not know yet, in camelCase (["ruleColor"]). A name listed here is never reported as a typo. |
+| `cssProperties` | `string[]` | not set | New CSS properties the build does not know yet, in camelCase (["itemFlow"]). A name listed here is never reported as a typo. |
 | `strictTokens` | `boolean` | `true` | Type ref() as the generated token paths only, so an unknown path is a TypeScript error. |
 <!-- /config-docs -->
 
@@ -104,7 +104,7 @@ list gives a warning, or an error when its name is a letter or two from another 
 
 ```ts config
 export default {
-  cssProperties: ["ruleColor"],
+  cssProperties: ["itemFlow"],
 };
 ```
 

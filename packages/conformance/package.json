@@ -109,7 +109,7 @@
     "@rollup/plugin-typescript": "^11.1.6",
     "@theme-registry/toy-adapter": "workspace:^",
     "@types/node": "^24",
-    "playwright-core": "1.59.1",
+    "playwright-core": "1.66.1",
     "rimraf": "^5.0.5",
     "rollup": "^3.29.4",
     "typescript": "^5.4.2",

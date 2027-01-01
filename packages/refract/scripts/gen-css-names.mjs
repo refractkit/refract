@@ -7,8 +7,22 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const require = createRequire(import.meta.url);
-/** Real properties (Chromium 147 takes them) that csstype does not list. */
-const MORE = ["appRegion", "bufferedRendering", "speak", "viewTransitionGroup"];
+/**
+ * Real properties csstype does not list: what an element takes in Chromium 161, Firefox 162 or WebKit 27.2 (and four of Chromium 147). packages/browser-tests/test/css-names.test.ts
+ * reads the browsers' own lists and names what is missing here, so a Playwright update shows what to add.
+ */
+const MORE = `
+  appRegion blockEllipsis borderBlockEndRadius borderBlockStartRadius borderBottomRadius borderInlineEndRadius borderInlineStartRadius
+  borderLeftRadius borderRightRadius borderTopRadius bufferedRendering columnRuleBreak columnRuleInset columnRuleInsetCap columnRuleInsetCapEnd
+  columnRuleInsetCapStart columnRuleInsetEnd columnRuleInsetJunction columnRuleInsetJunctionEnd columnRuleInsetJunctionStart columnRuleInsetStart
+  columnRuleVisibilityItems continue corner cornerBlockEnd cornerBlockStart cornerBottom cornerBottomLeft cornerBottomRight cornerEndEnd
+  cornerEndStart cornerInlineEnd cornerInlineStart cornerLeft cornerRight cornerStartEnd cornerStartStart cornerTop cornerTopLeft cornerTopRight
+  displayVisibility fitTolerance flowTolerance hyphenateLimitLines maskPositionX maskPositionY pageMarginSafety perspectiveOriginX perspectiveOriginY
+  rowRule rowRuleBreak rowRuleColor rowRuleInset rowRuleInsetCap rowRuleInsetCapEnd rowRuleInsetCapStart rowRuleInsetEnd rowRuleInsetJunction
+  rowRuleInsetJunctionEnd rowRuleInsetJunctionStart rowRuleInsetStart rowRuleStyle rowRuleVisibilityItems rowRuleWidth rule ruleBreak ruleColor
+  ruleInset ruleInsetCap ruleInsetEnd ruleInsetJunction ruleInsetStart ruleOverlap ruleStyle ruleVisibilityItems ruleWidth speak supportedColorSchemes
+  transformOriginX transformOriginY transformOriginZ viewTransitionGroup whiteSpaceTrim wrapInside
+`.trim().split(/\s+/);
 const INTERFACES = ["StandardLonghandProperties", "StandardShorthandProperties", "SvgProperties", "ObsoleteProperties"];
 
 /** csstype's names, sorted, each once. */
@@ -24,7 +38,7 @@ export function names() {
   return [...found].sort();
 }
 
-/** `border(,Block(,Color))` is border, borderBlock and borderBlockColor: a name ends at a comma or a bracket. */
+/** `border(Block(Color)),accent[Color)`: a word goes on from the one it stands in; after `(` the word itself is a name too, after `[` only what is in it. A comma parts the first words. */
 export function tree(list) {
   const root = new Map();
   for (const name of list) {
@@ -35,8 +49,13 @@ export function tree(list) {
     }
     n.set("", new Map());
   }
-  const print = (n) => [...n].sort(([a], [b]) => (a < b ? -1 : 1)).map(([w, kids]) => (w === "" || (kids.size === 1 && kids.has("")) ? w : `${w}(${print(kids)})`)).join(",");
-  return print(root);
+  const print = (n, between = "") =>
+    [...n]
+      .filter(([w]) => w !== "")
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([w, kids]) => (kids.size === 1 && kids.has("") ? w : `${w}${kids.has("") ? "(" : "["}${print(kids)})`))
+      .join(between);
+  return print(root, ",");
 }
 
 export const source = () => {

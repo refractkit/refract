@@ -5,35 +5,36 @@ import { nearest } from "../schema/nearest.js";
 import { CSS_NAMES } from "./css-names.generated.js";
 
 let known: ReadonlySet<string> | undefined;
-/** Every property name core knows: the tree read back (`border(,Block)` is border and borderBlock). */
+/** Every property name core knows: the tree read back (`border(Block(Color))` is border, borderBlock and borderBlockColor; `accent[Color)` is accentColor alone). */
 export function cssNames(): ReadonlySet<string> {
   if (known !== undefined) return known;
   const out = new Set<string>();
   const open: string[] = [];
   let lead = "";
-  let closed = false;
-  for (const [, word, sign] of `${CSS_NAMES},`.matchAll(/(\w*)([(),])/g)) {
-    if (sign === "(") {
-      open.push(lead);
-      lead += word;
-    } else {
-      if (!closed) out.add(lead + word);
-      if (sign === ")") lead = open.pop()!;
+  for (const [all, word, sign] of CSS_NAMES.matchAll(/([A-Za-z][a-z]*)([([]?)|\)/g)) {
+    if (all === ")") lead = open.pop()!;
+    else {
+      if (sign !== "[") out.add(lead + word);
+      if (sign) {
+        open.push(lead);
+        lead += word;
+      }
     }
-    closed = sign === ")";
   }
   return (known = out);
 }
 
-const VENDOR = /^(?:Webkit|Moz|O|ms)[A-Z]/;
+/** A vendor prefix, or a custom property. */
+const VENDOR = /^(?:Webkit|Moz|O|ms)[A-Z]|^-/;
 
 /** What is wrong with a property name; undefined: it is known, listed, prefixed, or no property name at all (the grammar says that). */
 export function cssNameProblem(name: string, listed: readonly string[] = []): { code: Code; problem: string; fix: string } | undefined {
-  if (name.startsWith("-") || VENDOR.test(name) || cssNames().has(name) || listed.includes(name)) return undefined;
+  if (VENDOR.test(name) || cssNames().has(name) || listed.includes(name)) return undefined;
   const q = JSON.stringify(name);
-  const list = `if ${q} is a new property, add it to the config: cssProperties: [${q}]`;
+  if (/^(?:size|pageOrientation)$/.test(name)) return { code: "name.misspelled-property", problem: `${q} is for @page only`, fix: "remove it" };
+  const list = `if it is new, add it to the config: cssProperties: [${q}]`;
   // `webkitLineClamp` would print without its first dash; one or two letters are near every other short name, so they name nothing
   const near = /^(?:webkit|moz)[A-Z]/.test(name) ? name[0]!.toUpperCase() + name.slice(1) : name.length < 3 ? undefined : nearest(name, [...cssNames(), ...listed]);
-  if (near === undefined) return { code: "name.unknown-property", problem: `${q} is no CSS property Refract knows, and prints as written`, fix: `check the name, or ${list}` };
+  if (near === undefined) return { code: "name.unknown-property", problem: `${q} is not a CSS property Refract knows`, fix: `check it, or ${list}` };
   return { code: "name.misspelled-property", problem: `${q} is not a CSS property`, fix: `did you mean ${JSON.stringify(near)}?${listed.includes(near) || VENDOR.test(near) ? "" : ` Or ${list}`}` };
 }

@@ -19,7 +19,7 @@
     "cssnano": "10.2.0",
     "esbuild": "0.28.2",
     "lightningcss": "1.32.0",
-    "playwright-core": "1.59.1",
+    "playwright-core": "1.66.1",
     "postcss": "^8.5.35",
     "typescript": "^5.4.2",
     "vitest": "^4.1.10"

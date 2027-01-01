@@ -1,4 +1,4 @@
-// The browser helper: `withPage(engine, source, fn)` runs `fn` on a headless page of one engine, then closes it. Chromium, Firefox and WebKit come from playwright-core 1.59.1 and the browsers the machine already caches
+// The browser helper: `withPage(engine, source, fn)` runs `fn` on a headless page of one engine, then closes it. Chromium, Firefox and WebKit come from playwright-core 1.66.1 and the browsers the machine already caches
 // (`~/Library/Caches/ms-playwright`: this package downloads none). An engine that cannot launch throws an error naming it: there is no silent skip.
 import { readFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";

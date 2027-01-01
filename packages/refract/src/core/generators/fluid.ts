@@ -52,10 +52,8 @@ export function fluidForm(data: Written, context: Pick<Context, "breakpoints" | 
   if (from >= to) {
     const runs = `the range runs from ${from}px to ${to}px`;
     if (defaulted.length === 0) return { problem: `${runs}: from has to be the smaller width`, fix: "write the range from the smaller width to the larger" };
-    const key = data["from"] === undefined ? "from" : "to";
-    const why = defaulted.length === 2 ? "the theme has one breakpoint" : `${key} is not written, so it is the theme's ${key === "from" ? "first" : "last"} breakpoint`;
-    const example = key === "from" ? `from as a smaller width (from: ${to > 320 ? 320 : Math.round(to / 2)})` : `to as a larger width (to: ${from < 1280 ? 1280 : from * 2})`;
-    return { problem: `${runs}: ${why}`, fix: `write ${example}, or declare another breakpoint` };
+    const [key, end, size] = data["from"] === undefined ? ["from", "first", "smaller"] : ["to", "last", "larger"];
+    return { problem: `${runs}: ${defaulted.length === 2 ? "the theme has one breakpoint" : `${key} is not written, so it is the theme's ${end} breakpoint`}`, fix: `write ${key} as a ${size} width, or declare another breakpoint` };
   }
   const ratio = ratioOf(data["ratio"]);
   return { range: { from, to, ...(container && { follow: "container" as const }) }, ...(typeof data["base"] === "number" && { base: data["base"] }), ...(ratio !== undefined && { ratio }), defaulted };

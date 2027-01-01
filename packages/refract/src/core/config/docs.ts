@@ -20,7 +20,7 @@ const TOP: Record<string, string> = {
   adapters: "The adapter instances to print with: names, or { use, ...options }. Default: css. An empty list prints no CSS or JS: the theme is checked and only its token types and the declarations of the import alias are written (a monorepo's theme package).",
   budget: "Size budgets for the output. They warn unless strict is true.",
   messages: "Changes a message code's level: off, note, warning or error. A code that is an error can't be lowered.",
-  cssProperties: "New CSS properties the build does not know yet, in camelCase ([\"ruleColor\"]). A name listed here is never reported as a typo.",
+  cssProperties: "New CSS properties the build does not know yet, in camelCase ([\"itemFlow\"]). A name listed here is never reported as a typo.",
   strictTokens: "Type ref() as the generated token paths only, so an unknown path is a TypeScript error. Default: true.",
 };
 const ENTRY: Record<string, string> = {

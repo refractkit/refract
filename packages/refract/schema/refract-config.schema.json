@@ -187,7 +187,7 @@
             "pattern": "^[a-z][A-Za-z0-9]*$",
             "description": "a CSS property name"
           },
-          "description": "New CSS properties the build does not know yet, in camelCase ([\"ruleColor\"]). A name listed here is never reported as a typo."
+          "description": "New CSS properties the build does not know yet, in camelCase ([\"itemFlow\"]). A name listed here is never reported as a typo."
         },
         "strictTokens": {
           "type": "boolean",

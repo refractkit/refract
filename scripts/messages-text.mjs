@@ -152,7 +152,7 @@ export const TEXT = {
   "name.hash-lengthened": ["a global element's mode variable takes a longer hash because another selector's hash starts the same", "nothing: it is a note", "globals"],
   "name.kebab-property": ["a `css` key is written in kebab-case (`padding-top`)", "write it in camelCase (`paddingTop`); `--fix` renames it", "declvalues"],
   "name.css-case": ["a `css` key starts with a capital that is not a vendor prefix", "start it in lower case, or use `Webkit`, `Moz`, `O`, `ms`", "declvalues"],
-  "name.misspelled-property": ["a CSS property name is one or two letters from a real one (`colr`)", "write the name the message suggests; a new property is listed in `refract.config.ts`: `cssProperties: [\"ruleColor\"]`", "declvalues"],
+  "name.misspelled-property": ["a CSS property name is one or two letters from a real one (`colr`)", "write the name the message suggests; a new property is listed in `refract.config.ts`: `cssProperties: [\"itemFlow\"]`", "declvalues"],
   "name.unknown-property": ["a CSS property name is none the build knows, and close to none; it prints as written", "check the name, or list it in the config's `cssProperties`", "declvalues"],
   "name.custom-property": ["a `css` key is a custom property (`--x`)", "declare it under the part's `vars` and read it with `local()`", "declvalues"],
   // ---- ref: references and the forms of a value
