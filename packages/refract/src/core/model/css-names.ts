@@ -29,11 +29,11 @@ const VENDOR = /^(?:Webkit|Moz|O|ms)[A-Z]/;
 
 /** What is wrong with a property name; undefined: it is known, listed, prefixed, or no property name at all (the grammar says that). */
 export function cssNameProblem(name: string, listed: readonly string[] = []): { code: Code; problem: string; fix: string } | undefined {
-  if (!/^[a-z]\w*$/i.test(name) || VENDOR.test(name) || cssNames().has(name) || listed.includes(name)) return undefined;
-  const near = nearest(name, [...cssNames(), ...listed]);
+  if (name.startsWith("-") || VENDOR.test(name) || cssNames().has(name) || listed.includes(name)) return undefined;
   const q = JSON.stringify(name);
-  const list = `cssProperties: [${q}] in the config`;
-  return near !== undefined
-    ? { code: "name.misspelled-property", problem: `${q} is not a CSS property`, fix: `did you mean ${JSON.stringify(near)}? If ${q} is a new property, list it: ${list}` }
-    : { code: "name.unknown-property", problem: `${q} is not a CSS property Refract knows; it prints as written`, fix: `check the name; if it is a new property, list it: ${list}` };
+  const list = `if ${q} is a new property, add it to the config: cssProperties: [${q}]`;
+  // `webkitLineClamp` would print without its first dash; one or two letters are near every other short name, so they name nothing
+  const near = /^(?:webkit|moz)[A-Z]/.test(name) ? name[0]!.toUpperCase() + name.slice(1) : name.length < 3 ? undefined : nearest(name, [...cssNames(), ...listed]);
+  if (near === undefined) return { code: "name.unknown-property", problem: `${q} is no CSS property Refract knows, and prints as written`, fix: `check the name, or ${list}` };
+  return { code: "name.misspelled-property", problem: `${q} is not a CSS property`, fix: `did you mean ${JSON.stringify(near)}?${listed.includes(near) || VENDOR.test(near) ? "" : ` Or ${list}`}` };
 }

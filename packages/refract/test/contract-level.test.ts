@@ -13,6 +13,14 @@ const said = (r: R): string[] => r.messages.filter((m: R) => m.code !== "config.
 const peers = (r: R): R => JSON.parse(r.files["manifest.json"]).peers;
 
 describe("the contract level", () => {
+  it("an island that does not grow is the same model in its theme and in its own print", async () => {
+    const met: R[] = [];
+    const spy = defineAdapter({ name: "spy", capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "tokens" }, print: (model: R, _c: R, ctx: R) => { met.push({ brand: ctx["brand"], model }); return []; } } as never);
+    const r = await build({ format: 2, breakpoints: { sm: 400, xl: 1200 }, typography: { fontSize: { base: 16, scale: { lg: 2 }, fluid: { base: 20 } } }, brands: { isle: { route: "island", typography: { fontSize: { fluid: null } } } } } as never, { adapters: [{ use: spy }] } as never);
+    expect(r.messages.filter((m) => m.level === "error")).toEqual([]);
+    const own = met.find((m) => m["brand"] === "isle")!["model"];
+    expect((met.find((m) => m["brand"] === undefined)!["model"] as R)["scopes"][0].model === own).toBe(true);
+  });
   it("level 1 is what no level is; a level above the core's fails that instance alone and names both", async () => {
     const one = await run([{ use: make("a", { api: 1 }) }, { use: make("b") }]);
     expect([said(one), Object.keys(one.outputs)]).toEqual([[], ["a", "b"]]);

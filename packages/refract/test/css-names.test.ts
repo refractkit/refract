@@ -30,15 +30,15 @@ describe("the rule", () => {
     expect(cssNameProblem("colr")).toEqual({
       code: "name.misspelled-property",
       problem: '"colr" is not a CSS property',
-      fix: 'did you mean "color"? If "colr" is a new property, list it: cssProperties: ["colr"] in the config',
+      fix: 'did you mean "color"? Or if "colr" is a new property, add it to the config: cssProperties: ["colr"]',
     });
     for (const [typo, real] of [["backgroud", "background"], ["paddingLef", "paddingLeft"], ["zindex", "zIndex"], ["boderRadius", "borderRadius"], ["dislpay", "display"]]) expect(cssNameProblem(typo!)?.fix, typo).toContain(`did you mean "${real}"?`);
   });
   it("a name near none is a warning", () => {
     expect(cssNameProblem("quantumSpin")).toEqual({
       code: "name.unknown-property",
-      problem: '"quantumSpin" is not a CSS property Refract knows; it prints as written',
-      fix: 'check the name; if it is a new property, list it: cssProperties: ["quantumSpin"] in the config',
+      problem: '"quantumSpin" is no CSS property Refract knows, and prints as written',
+      fix: 'check the name, or if "quantumSpin" is a new property, add it to the config: cssProperties: ["quantumSpin"]',
     });
   });
   it("new properties csstype has not got yet, and native ones, are warnings and not typos", () => {
@@ -47,7 +47,12 @@ describe("the rule", () => {
   it("known, prefixed and listed names pass; a listed name is a name a typo can be near", () => {
     for (const n of ["color", "WebkitFontSmoothing", "WebkitMadeUp", "MozOsxFontSmoothing", "OTransition", "msOverflowStyle", "gridGap"]) expect(cssNameProblem(n), n).toBeUndefined();
     expect(cssNameProblem("colr", ["colr"])).toBeUndefined();
-    expect(cssNameProblem("quantumSpni", ["quantumSpin"])?.fix).toContain('did you mean "quantumSpin"?');
+    expect(cssNameProblem("quantumSpni", ["quantumSpin"])?.fix).toBe('did you mean "quantumSpin"?');
+    for (const n of ["speak", "appRegion", "viewTransitionGroup"]) expect(cssNameProblem(n), n).toBeUndefined();
+  });
+  it("one or two letters are near everything, so they are a warning; a lower-case prefix is the prefix", () => {
+    expect(["z", "b", "ct"].map((n) => cssNameProblem(n)?.code)).toEqual(Array(3).fill("name.unknown-property"));
+    expect([cssNameProblem("webkitLineClamp")?.fix, cssNameProblem("mozAppearance")?.fix]).toEqual(['did you mean "WebkitLineClamp"?', 'did you mean "MozAppearance"?']);
   });
 });
 
@@ -89,9 +94,9 @@ describe("the config's cssProperties", () => {
   });
   it("messages can silence the warning, and not the error", async () => {
     expect(await found(box({ quantumSpin: 1 }), { messages: { "name.unknown-property": "off" } })).toEqual([]);
-    expect((await found(box({ colr: "red" }), { messages: { "name.misspelled-property": "off" } })).some((m) => m.startsWith("error"))).toBe(true);
+    expect((await found(box({ colr: "red" }), { messages: { "name.misspelled-property": "off" } }))).toEqual(['error config.message-level messages["name.misspelled-property"]']);
   });
   it("takes camelCase names only", async () => {
-    expect((await found(box({ color: "red" }), { cssProperties: ["font-width"] })).length).toBe(1);
+    expect((await found(box({ color: "red" }), { cssProperties: ["rule-color"] }))).toEqual(["error shape.pattern cssProperties[0]"]);
   });
 });

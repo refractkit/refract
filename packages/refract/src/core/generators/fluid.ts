@@ -50,9 +50,12 @@ export function fluidForm(data: Written, context: Pick<Context, "breakpoints" | 
   if (typeof from !== "number") return from;
   if (typeof to !== "number") return to;
   if (from >= to) {
-    const fix = "write the range from the smaller width to the larger";
-    if (defaulted.length === 0 || from > to) return { problem: `the range runs from ${from}px to ${to}px: from has to be the smaller width`, fix };
-    return { problem: `the range starts and ends at ${from}px: ${defaulted.length === 2 ? "the theme has one breakpoint" : `${data["from"] === undefined ? "from" : "to"} is not written, and defaults to the theme's ${data["from"] === undefined ? "first" : "last"} breakpoint`}`, fix: `write ${data["from"] === undefined ? "from as a smaller width (from: 320)" : "to as a larger width (to: 1280)"}, or declare another breakpoint` };
+    const runs = `the range runs from ${from}px to ${to}px`;
+    if (defaulted.length === 0) return { problem: `${runs}: from has to be the smaller width`, fix: "write the range from the smaller width to the larger" };
+    const key = data["from"] === undefined ? "from" : "to";
+    const why = defaulted.length === 2 ? "the theme has one breakpoint" : `${key} is not written, so it is the theme's ${key === "from" ? "first" : "last"} breakpoint`;
+    const example = key === "from" ? `from as a smaller width (from: ${to > 320 ? 320 : Math.round(to / 2)})` : `to as a larger width (to: ${from < 1280 ? 1280 : from * 2})`;
+    return { problem: `${runs}: ${why}`, fix: `write ${example}, or declare another breakpoint` };
   }
   const ratio = ratioOf(data["ratio"]);
   return { range: { from, to, ...(container && { follow: "container" as const }) }, ...(typeof data["base"] === "number" && { base: data["base"] }), ...(ratio !== undefined && { ratio }), defaulted };
@@ -115,8 +118,8 @@ export function liveEnds(tokens: readonly Token[], report: (path: string, proble
     if (e.kind !== "fluid" || t.source !== t.path || !refsIn(e).some((p) => live(p))) return e;
     const [small, large] = [bare(e.small, "small"), bare(e.large, "large")];
     if (small && large) return { ...e, small, large };
-    const fixed = [e.small, e.large].flatMap(refsIn).find((p) => !live(p));
-    if (fixed !== undefined) report(source, `${t.path} runs between a size of a live scale and ${fixed}, which is not live: a seed set at runtime would move one end only`, `add live: true to the scale of ${fixed}, or point both ends at sizes that are not live`);
+    const fixed = [e.small, e.large].flatMap(refsIn).map((p) => byPath.get(p)).find((x) => x !== undefined && x.kind !== "number" && !live(x.path));
+    if (fixed !== undefined) report(source, `${t.path} runs between a size of a live scale and ${fixed.path}, which is not live: a seed set at runtime would move one end only`, `${fixed.source !== undefined && fixed.source !== fixed.path ? `add live: true to the scale of ${fixed.path}` : `point that end at a step of a live scale`}, or point both ends at sizes that are not live`);
     else report(source, `${t.path} runs between two sizes of a live tree, and an end is one only the browser can work out`, "point both ends at steps of a live scale that rounds (write precision on the scale), or remove live from the seed");
     return e;
   };

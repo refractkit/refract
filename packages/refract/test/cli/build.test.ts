@@ -442,6 +442,7 @@ describe("6. review fixes (Q768-Q773)", () => {
       const r = await run(dir, ...args);
       expect([r.code, r.err], args.join(" ")).toEqual([2, expect.stringContaining("it would slow every rebuild")]);
     }
+    expect((await run(dir, "export", "dtcg", "--brotli")).err).toContain("export takes no --brotli");
   });
   it("Q791: the --json result.summary is always { themes: [{ theme, modes, live, brands, scopes }] }: one theme, two themes, --only", async () => {
     const one = project({ "refract.config.json": CONFIG, "theme.json": SIZED, "package.json": '{"name":"app"}' });

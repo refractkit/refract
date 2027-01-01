@@ -106,11 +106,14 @@ describe("one token between two", () => {
       "layout.sizes.mix: layout.sizes.mix runs between a size of a live scale and layout.sizes.a, which is not live: a seed set at runtime would move one end only | add live: true to the scale of layout.sizes.a, or point both ends at sizes that are not live",
     ]);
     expect((await make(sizes({ live: true }))).errors).toEqual([]);
+    const own = { layout: { spacing: { base: 4, live: true, scale: { sm: 2 } }, sizes: { hero: "40px", mix: { ref: "layout.spacing.sm", fluid: { value: { ref: "layout.sizes.hero" } } } } } };
+    expect((await make(own, false)).messages.filter((m) => m.level === "error").map((m) => m.fix)).toEqual(["point that end at a step of a live scale, or point both ends at sizes that are not live"]);
   });
   it("says when a range has no length, and which end was left out", async () => {
     const said = async (fluid: R) => (await make({ breakpoints: { md: 700 }, typography: { fontSize: { base: 10, scale: "major-third", fluid: { base: 12, ...fluid } } } }, false)).messages.filter((m) => m.level === "error").map((m) => `${m.problem} | ${m.fix}`);
-    expect(await said({})).toEqual(["the range starts and ends at 700px: the theme has one breakpoint | write from as a smaller width (from: 320), or declare another breakpoint"]);
-    expect(await said({ to: "md" })).toEqual(["the range starts and ends at 700px: from is not written, and defaults to the theme's first breakpoint | write from as a smaller width (from: 320), or declare another breakpoint"]);
+    expect(await said({})).toEqual(["the range runs from 700px to 700px: the theme has one breakpoint | write from as a smaller width (from: 320), or declare another breakpoint"]);
+    expect(await said({ to: "md" })).toEqual(["the range runs from 700px to 700px: from is not written, so it is the theme's first breakpoint | write from as a smaller width (from: 320), or declare another breakpoint"]);
+    expect(await said({ from: 2000 })).toEqual(["the range runs from 2000px to 700px: to is not written, so it is the theme's last breakpoint | write to as a larger width (to: 4000), or declare another breakpoint"]);
     expect(await said({ from: 900, to: 800 })).toEqual(["from (900px) is after to (800px) | write the range from the smaller width to the larger"]);
   });
   it("says which end is no length, and how to turn round a pair that shrinks", async () => {

@@ -125,7 +125,7 @@ A value in `css` takes every form a token value takes ([Anatomy](anatomy.md#the-
 
 A property takes one string, or a list for the properties that repeat (`boxShadow`, `textShadow`, `backgroundImage`, `transition`, `animation`): `transition: ["color 1s", "opacity 2s"]` prints `transition: color 1s, opacity 2s`. The key is camelCase (`paddingTop`, and `WebkitLineClamp` for a vendor prefix), and `"padding-top"` is an error that says so (`name.kebab-property`). A custom property is not a `css` key: declare it under the part's `vars` and read it with `local()` (`name.custom-property`).
 
-A misspelled property stops the build: `colr` is `name.misspelled-property`, "did you mean "color"?". A name close to no property the build knows prints as written, with a warning (`name.unknown-property`). When the browser has a new property before Refract does, list it in the config, `cssProperties: ["ruleColor"]`, and neither is said ([Use a new CSS property](../reference/config.md#rule-config-css-properties)).
+A misspelled property stops the build: `colr` is `name.misspelled-property`, "did you mean "color"?". A name close to no property the build knows prints as written, with a warning (`name.unknown-property`). When the browser has a new property before Refract does, list it in the config, `cssProperties: ["ruleColor"]`, and neither message appears ([Use a new CSS property](../reference/config.md#rule-config-css-properties)).
 
 A variable that holds a bare number and is read by a length needs its unit, `gap: "4px"` (`value.unitless-var`).
 

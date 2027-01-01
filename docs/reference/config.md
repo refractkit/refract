@@ -108,7 +108,7 @@ export default {
 };
 ```
 
-The list holds for every theme of the config, and for `css`, keyframes and transitions alike. Vendor-prefixed names need no entry.
+The list holds for every theme of the config, and for `css`, keyframes and transitions alike. Vendor-prefixed names need no entry. This list is the only way to let such a name through: `messages` cannot lower an error.
 
 ## Theme entries
 

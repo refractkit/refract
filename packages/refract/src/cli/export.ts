@@ -35,8 +35,8 @@ export async function runExport(args: readonly string[], cwd: string, build: (ar
   const usage = (problem: string, fix: string): number => fail(2, [{ code: "cli.usage", level: "error", path: "", problem, fix }]);
   if (target === undefined || target.startsWith("-")) return usage("export needs what to export", "write refract export dtcg");
   if (target !== "dtcg") return usage(`unknown export target ${target}`, "the target is dtcg: refract export dtcg");
-  const refused = rest.find((a) => a === "--only" || a.startsWith("--only=") || a === "--watch");
-  if (refused !== undefined) return usage(`export takes no ${refused.split("=")[0]}: it builds the dtcg instances of the config`, refused === "--watch" ? "run refract build --only dtcg --watch" : "run refract build --only <names> to build others");
+  const refused = rest.find((a) => a === "--only" || a.startsWith("--only=") || a === "--watch" || a === "--brotli");
+  if (refused !== undefined) return usage(`export takes no ${refused.split("=")[0]}: it builds the dtcg instances of the config`, refused === "--brotli" ? "run refract build --brotli for the size of the CSS" : refused === "--watch" ? "run refract build --only dtcg --watch" : "run refract build --only <names> to build others");
   const loaded = await loadConfig(cwd);
   if (loaded.config === undefined) return fail(loaded.messages.some((m) => UNREADABLE.has(m.code)) ? 2 : 1, loaded.messages);
   const names = dtcgInstances((loaded.config as RefractConfig & { adapters?: unknown }).adapters);

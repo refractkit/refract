@@ -1692,10 +1692,11 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
       else messages.push({ ...msg("adapter.level", at, `${which}, and the instance ${instance.name} prints ${ends}: the adapter ${adapter.name} is written for level ${adapter.api ?? 1} of the adapter contract, and the large ends need level 2`, "update the adapter (its author states api: 2 once it prints both ends)"), ...sources });
     }
     const copies = new Map<object, unknown>();
+    // one answer for the instance: an island that does not grow is copied with the theme that holds it
+    const lowers = !knowsGrowth(adapter) && layers.some((l) => growing(l.model, new Set()).length > 0);
     const viewOf = (m: ThemeModel): ThemeModel => {
       const view = shownOf(m);
-      if (knowsGrowth(adapter) || growing(m, new Set()).length === 0) return view;
-      return atSmallEnds(view, copies);
+      return lowers ? atSmallEnds(view, copies) : view;
     };
     const shownOf = (m: ThemeModel): ThemeModel => {
       if (trim === undefined && shown === undefined && !m.rules.some((r) => ruleSkipped(r, out0))) return m;

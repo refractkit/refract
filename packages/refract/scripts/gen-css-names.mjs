@@ -7,12 +7,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const require = createRequire(import.meta.url);
+/** Real properties (Chromium 147 takes them) that csstype does not list. */
+const MORE = ["appRegion", "bufferedRendering", "speak", "viewTransitionGroup"];
 const INTERFACES = ["StandardLonghandProperties", "StandardShorthandProperties", "SvgProperties", "ObsoleteProperties"];
 
 /** csstype's names, sorted, each once. */
 export function names() {
   const text = readFileSync(join(dirname(require.resolve("csstype/package.json")), "index.d.ts"), "utf8");
-  const found = new Set();
+  const found = new Set(MORE);
   for (const i of INTERFACES) {
     const body = new RegExp(`export interface ${i}<[^{]*\\{([\\s\\S]*?)\\n\\}`).exec(text)?.[1];
     const keys = [...(body ?? "").matchAll(/^ {2}(\w+)\?:/gm)].map((m) => m[1]);
