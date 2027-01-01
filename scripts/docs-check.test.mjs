@@ -482,8 +482,8 @@ describe("docs:check", () => {
       assert.match(t.top, /\| `adapters` \|.*\| `\[\{ use: "css" \}\]` \|/);
       assert.match(t["adapter:css"], /\| `sourceMap` \| `boolean` \| `false` \|.*skipped with a warning, an error with `--strict`/);
       assert.match(t["adapter:css"], /\| `values` .*`"baked"` and its object form.*the instance prints nothing \(`adapter\.not-yet`\)/);
-      assert.match(t.top, /\| `root` .*Not built yet:\*\* `":host"` \(arrives in a later 0\.2 release\)/);
-      assert.match(t["adapter:css"], /\| `shadow` .*Not built yet/);
+      assert.match(t.top, /\| `root` \| `string` \| `":root"` \| [^|]*:host for shadow DOM/);
+      assert.match(t["adapter:css"], /\| `shadow` .*`"isolated"`/);
       assert.match(t.adapters, /\| `styled-components` \| built \| `@refractkit\/styled-components` \|/);
       assert.match(t.adapters, /\| `react-native` \| no: a later 0\.2 release \|/);
       assert.match(t.adapters, /\| `scss` \| built \| `@refractkit\/scss` \|/);
@@ -511,7 +511,7 @@ describe("docs:check", () => {
       assert.match(changed.stderr, /docs\.ts says the default of out is "refract", CONFIG_DEFAULTS says "dist"/);
       const rows = copy();
       const g = join(rows, "messages", "not-yet.ts");
-      writeFileSync(g, readFileSync(g, "utf8").replace("  prefix: {", '  newThing: { feature: "a new thing", milestone: "M9" },\n  prefix: {'));
+      writeFileSync(g, readFileSync(g, "utf8").replace("  sourceMap: {", '  newThing: { feature: "a new thing", milestone: "M9" },\n  sourceMap: {'));
       const added = run(rows);
       assert.notEqual(added.status, 0);
       assert.match(added.stderr, /not-yet\.ts row newThing has no mark in a config table/);

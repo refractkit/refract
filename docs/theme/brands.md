@@ -129,7 +129,7 @@ The card reads the same three variables in every brand, so it needs no rule of i
 <!-- level: start personas=1 -->
 ## Switch a brand
 
-The brand is one attribute, on any element: everything inside it reads the brand's values, and the rest of the page keeps the theme's. A brand inside a brand wins, whichever way round; an island wins inside another island only when its theme `extends` that one's. To go back to the theme's own values inside a brand, set the brand `default`: `data-acme-brand="default"` (`scope("default")` writes it). Nothing is recomputed in a script: switching a brand is setting an attribute, as for a [mode](modes.md).
+The brand is one attribute, on any element: everything inside it reads the brand's values, and the rest of the page keeps the theme's. A brand inside a brand wins, whichever way round; an island wins inside another island only when its theme `extends` that one's. To go back to the theme's own values inside a brand that is not an island, set the brand `default`: `data-acme-brand="default"` (`scope("default")` writes it). Nothing is recomputed in a script: switching a brand is setting an attribute, as for a [mode](modes.md).
 
 The Quick start markup shows it: the first button is violet, and the one inside `data-acme-brand="ocean"` is blue.
 
@@ -579,8 +579,9 @@ export default {
 
 The child's rules keep their order: a `soft` button still has its soft background when the partner changes the plain one, and hover still wins over both. To make that so, an island's file repeats the other rules of a property it changes.
 
-Two things to know:
+Three things to know:
 
+- An island inside an island it does not `extend` mixes the two: what only the outer one changes stays, and of what both change the file loaded last wins. Inside an island, `data-acme-brand="default"` keeps the island's values. When brands stand inside each other, use `route: "mode"`, where the nearest one wins and `default` brings the theme back.
 - An island cannot take a declaration away. Its file is added to `theme.css`, so the parent's value would come back: write the value you want (`outline: "none"`), or use `route: "mode"`.
 - With `route: "mode"`, a property the parent sets only through a shorthand or at another width needs a value in the parent first. The build stops and names it. Say the parent's button has `padding: 8` and the child adds `paddingLeft: 12`: write `paddingLeft: 8` beside the `padding` in the parent, which changes nothing there, and the child's value prints.
 

@@ -78,20 +78,22 @@ const ruleKeys = (root: Container): string[][] => {
   });
   return out;
 };
-/** Where the minified rules stand against the source's. A rule of the output may join neighbours with one body (`.a{x} .b{x}` as `.a,.b{x}`) and may sort its selector list; it may not move a selector past another rule's. Returns the first break, or undefined. */
+/** Where the minified rules stand against the source's. A rule of the output may join neighbours with one body (`.a{x} .b{x}` as `.a,.b{x}`) and may sort its selector list; it may not move a selector past another rule's of its layer. Returns the first break, or undefined. */
 const orderBreak = (before: Container, after: Container): string | undefined => {
   const seen = new Map<string, number>();
   const at = new Map<string, number>();
   ruleKeys(before).flat().forEach((k, i) => { const n = (seen.get(k) ?? 0) + 1; seen.set(k, n); at.set(`${k}#${n}`, i); });
   const used = new Map<string, number>();
-  let last = -1;
+  const lasts = new Map<string, number>(); // by layer: between two layers their order decides, not the rules' (Lightning CSS moves a block up to the statement that names its layer)
   for (const rule of ruleKeys(after)) {
+    const layer = /@layer[^>|]*/.exec(rule[0]!)?.[0] ?? "";
+    const last = lasts.get(layer) ?? -1;
     const pos = rule.map((k) => { const n = (used.get(k) ?? 0) + 1; used.set(k, n); return at.get(`${k}#${n}`); });
     if (pos.some((x) => x === undefined)) return `a selector the source has not: ${rule[pos.indexOf(undefined)]}`;
     const p = (pos as number[]).sort((x, y) => x - y);
     if (p[0]! <= last) return `${rule.join(", ")} stands before a rule that was above it`;
     if (p[p.length - 1]! - p[0]! + 1 !== p.length) return `${rule.join(", ")} joins rules that were not neighbours`;
-    last = p[p.length - 1]!;
+    lasts.set(layer, p[p.length - 1]!);
   }
   return undefined;
 };

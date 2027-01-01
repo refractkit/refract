@@ -20,7 +20,6 @@ export const NOT_YET_KEYS: Readonly<Record<string, NotYet>> = {
   fluid: { feature: "fluid scales", milestone: "M2.6" },
   classAtoms: { feature: "budget.classAtoms (atomic output)", milestone: "M4.1" },
   sourceMap: { feature: "source maps", milestone: "M4.4" },
-  // ADR 0010 decision 8 (line 529): changed rules come with the island rule carrier (M2.4); ADR 0001 decision 9
 };
 
 /** An adapter instance that is not built yet: it writes nothing and the others print (`adapter.not-yet`). Keyed by `use`. */
