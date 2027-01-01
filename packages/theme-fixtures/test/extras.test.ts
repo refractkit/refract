@@ -120,9 +120,9 @@ describe("extras golden: messages.json", () => {
     expect(Array.isArray(messages)).toBe(true);
     for (const m of messages) for (const k of ["code", "level", "path", "problem", "fix"]) expect(m).toHaveProperty(k);
   });
-  it("is one build.not-yet warning at a path that exists in extras.ts", () => {
+  it("is one note on the fluid range, at a path that exists in extras.ts", () => {
     expect(messages).toHaveLength(1);
-    expect(messages[0]).toMatchObject({ code: "build.not-yet", level: "warning", path: "layout.spacing.fluid" });
+    expect(messages[0]).toMatchObject({ code: "value.fluid-range", level: "note", path: "layout.spacing.fluid" });
     let node: unknown = extras;
     for (const k of (messages[0].path as string).split(".")) {
       expect(node).toHaveProperty(k);
@@ -186,14 +186,14 @@ describe("extras golden: derived checks", () => {
     expect(printed).toEqual(expected);
   });
 
-  it("words the not-yet warning by C33's template", () => {
-    const [m] = JSON.parse(read("expected", "messages.json")) as Record<string, string>[];
-    expect(m.problem).toBe("fluid scales is not built in 0.2.0 (arrives in a later 0.2 release)");
-    expect(m.fix).toBe("remove it, or keep it: it is skipped until then");
-  });
-
-  it("skips the fluid key: no clamp() and no fluid name in theme.css", () => {
-    expect(css).not.toMatch(/clamp\(|fluid/);
+  it("prints each spacing step as the line between its two ends", () => {
+    for (const [name, factor] of Object.entries({ xs: 1, sm: 2, md: 4, lg: 6 })) {
+      const [small, large] = [4 * factor, 5 * factor];
+      const m = new RegExp(`--ex-spacing-${name}: clamp\\((\\d+)px, ([\\d.]+)px \\+ ([\\d.]+)vw, (\\d+)px\\)`).exec(css);
+      expect(m, name).not.toBeNull();
+      expect([Number(m![1]), Number(m![4])]).toEqual([small, large]);
+      for (const [width, size] of [[640, small], [1024, large]] as const) expect(Number(m![2]) + (Number(m![3]) * width) / 100).toBeCloseTo(size, 2);
+    }
   });
 
   it("lists on each part the axes it carries, then the modes its component reacts to (run 2's attributes row)", () => {

@@ -139,8 +139,10 @@ const tokenProperties = (b: Built): string[] => {
 const known = (e: ValueEntry): boolean => e.value !== undefined && !(e.kind === "color" && e.value.kind === "css");
 /** A known value against the entry core gives, for the kinds a test can spell itself. */
 const againstEntry = (got: string, e: ValueEntry, core: Core): boolean => {
-  const v = e.value as { kind: string; value?: unknown; unit?: string; text?: string };
+  const v = e.value as { kind: string; value?: unknown; unit?: string; text?: string; fluid?: { max: number } };
   if (v.kind === "color") expect(near(channels(got), channels(core.spell(e.value!, "rgb"))), `${e.path}: ${got}`).toBe(true);
+  // a size that grows with the width: its `clamp()`, whose bounds are the two ends (the line between them is the kit's to read)
+  else if (v.fluid !== undefined) expect([/^clamp\((\S+), /, /, (\S+)\)$/].map((x) => x.exec(got)?.[1]), e.path).toEqual([Math.min(v.value as number, v.fluid.max), Math.max(v.value as number, v.fluid.max)].map((n) => `${n}${v.unit}`));
   else if (v.kind === "length" || v.kind === "time") expect(got, e.path).toBe(`${v.value as number}${v.unit}`);
   else if (v.kind === "number" && e.kind !== "length") expect(Number(got), e.path).toBe(v.value);
   // a live scale step: a bare number of px, printed in its seed's unit (the root size is 16)

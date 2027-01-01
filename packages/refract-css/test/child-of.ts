@@ -17,7 +17,7 @@ export function winnerAt(form: R, values: Record<string, unknown>, px: number, b
   const read = (f: R, keys: number): void => {
     const list: Omit<Won, "keys">[] = [
       // (an entry with a ladder or a scale and no value has the token's own)
-      ...(["base", "ladder", "scale"].some((k) => k in f) ? [{ range: [0, Infinity] as [number, number], value: f["base"] ?? form["base"], wide: false }] : []),
+      ...(["base", "ladder", "scale", "fluid"].some((k) => k in f) ? [{ range: [0, Infinity] as [number, number], value: f["base"] ?? form["base"], wide: false }] : []),
       ...Object.entries((f["at"] ?? {}) as R).map(([k, value]) => ({ range: rangeOf(k, bps), value, wide: true })),
       ...((f["when"] ?? []) as R[]).map((w) => ({ range: rangeOf(w["if"]["at"], bps), value: w["value"], wide: true })),
     ];
@@ -35,7 +35,7 @@ export function winnerAt(form: R, values: Record<string, unknown>, px: number, b
 function settingsAt(form: R, combo: Record<string, string>, wide: boolean): R {
   let best: { keys: number; settings: R } = { keys: 0, settings: {} };
   const read = (f: unknown, keys: number): void => {
-    if (keys > best.keys && (wide || !isForm(f) || ["base", "ladder", "scale"].some((k) => k in f))) best = { keys, settings: isForm(f) ? Object.fromEntries(["ladder", "scale"].flatMap((k) => (f[k] === undefined ? [] : [[k, f[k]]]))) : {} };
+    if (keys > best.keys && (wide || !isForm(f) || ["base", "ladder", "scale", "fluid"].some((k) => k in f))) best = { keys, settings: isForm(f) ? Object.fromEntries(["ladder", "scale", "fluid"].flatMap((k) => (f[k] === undefined ? [] : [[k, f[k]]]))) : {} };
     if (isForm(f)) for (const [m, table] of Object.entries((f["modes"] ?? {}) as R)) for (const [v, e] of Object.entries(table as R)) if (combo[m] === v) read(e, keys + 1);
   };
   read(form, 0);

@@ -175,7 +175,7 @@ function sameValue(a: string, b: string): boolean {
 }
 /** Every literal an expression of a part or a utility can spell: a literal, or a token in each mode value and at each breakpoint. What cannot be spelled is left out. */
 function spellings(model: ThemeModel, core: Core, expr: Expr, property: string): string[] {
-  const of = (v: unknown): string[] => { const lit = v === undefined ? undefined : spellOf(core, v, property); return lit === undefined ? [] : [lit]; };
+  const of = (v: unknown): string[] => { const lit = v === undefined ? undefined : spellOf(core, v, property, model.context.rootSize); return lit === undefined ? [] : [lit]; };
   if (expr.kind === "literal") return of(expr.value);
   if (expr.kind !== "ref") return [];
   const modes: Record<string, string | boolean>[] = [{}, ...Object.entries(model.context.modes).flatMap(([m, info]): Record<string, string | boolean>[] => (info.kind === "values" ? [...info.values].map((v) => ({ [m]: String(v) })) : [{ [m]: true }]))];
@@ -209,8 +209,15 @@ function classGives(model: ThemeModel, u: Rule, states: readonly string[], setti
 }
 
 /** A model value as CSS text; a structured value (a shadow) is spelled by `spellShadow`. A time is held in ms: a number on a duration or a delay is milliseconds. */
-function spellOf(core: Core, v: unknown, property: string): string | undefined {
-  const x = v as { kind: string; value?: unknown; unit?: string; text?: string };
+function spellOf(core: Core, v: unknown, property: string, rootSize = 16): string | undefined {
+  const x = v as { kind: string; value?: unknown; unit?: string; text?: string; fluid?: { max: number; from: number; to: number; follow?: string } };
+  if (x.kind === "length" && typeof x.value === "number" && x.fluid !== undefined) {
+    // a length that grows with the width: the line between its two ends, which the browser works out at the width of the page
+    const { max, from, to, follow } = x.fluid;
+    const [unit, k] = [x.unit ?? "px", x.unit === "rem" ? rootSize : 1];
+    const slope = ((max - x.value) * k) / (to - from);
+    return `clamp(${Math.min(x.value, max)}${unit}, ${x.value - (slope * from) / k}${unit} + ${slope * 100}${follow === "container" ? "cqi" : "vw"}, ${Math.max(x.value, max)}${unit})`;
+  }
   if (x.kind === "length" && typeof x.value === "number") return `${x.value}${x.unit ?? ""}`;
   if (x.kind === "number" && typeof x.value === "number") return /(Duration|Delay)$/.test(property) ? `${x.value}ms` : String(x.value);
   if (x.kind === "string" && typeof x.value === "string") return x.value;
@@ -235,7 +242,7 @@ function spellShadow(model: ThemeModel, core: Core, layers: readonly Record<stri
     const v = f.kind === "ref" ? valueAt(model, f.path!, modes, { width }) : f.kind === "literal" ? (f.value as Field) : undefined;
     if (v === undefined) return undefined;
     if (length && v.kind === "number" && typeof v.value === "number") return px(v.value);
-    return spellOf(core, v, "boxShadow");
+    return spellOf(core, v, "boxShadow", model.context.rootSize);
   };
   const out: string[] = [];
   for (const l of layers) {
@@ -714,7 +721,7 @@ function probesOf(c: Ctx, b: Built, scope: { name: string; attrs: string } | und
           });
         }
         for (const r of resolved) {
-          let lit = spellOf(core, r.value, r.property);
+          let lit = spellOf(core, r.value, r.property, model.context.rootSize);
           const v = r.value as { kind: string; expr?: { kind: string; valueKind?: string; layers?: Record<string, Field>[] } };
           if (lit === undefined && v.kind === "unresolved" && v.expr?.kind === "struct" && v.expr.valueKind === "shadow") lit = spellShadow(model, core, v.expr.layers ?? [], eff, ctx.width ?? DEFAULT_WIDTH);
           if (lit === undefined) { skip(`a value with no CSS spelling (${r.property}: ${v.kind === "unresolved" ? `unresolved ${v.expr?.kind ?? ""}` : v.kind})`); continue; }
@@ -775,7 +782,7 @@ function globalsOf(c: Ctx, b: Built): void {
     const props: Record<string, string> = {}, kinds: Record<string, string> = {};
     for (const [p, e] of decls) {
       const v = e.kind === "literal" ? e.value : e.kind === "ref" ? valueAt(model, e.path!, {}, { width: DEFAULT_WIDTH }) : undefined;
-      const lit = v === undefined ? undefined : spellOf(core, v, p);
+      const lit = v === undefined ? undefined : spellOf(core, v, p, model.context.rootSize);
       if (lit === undefined) { c.skip(`a global value with no CSS spelling (${tag} ${p})`); continue; }
       props[p] = lit;
       kinds[p] = (v as { kind: string }).kind;
@@ -851,7 +858,11 @@ export async function layersConformance({ adapter, instance = {}, fixtures, run,
             let why: string | undefined;
             if (colour) {
               try { why = colourDiffers(new Color(o.want), o.got); } catch { why = o.got === o.want ? undefined : `cannot read the colours ${o.got} and ${o.want}`; }
-            } else if (o.got !== o.want) why = `differs`;
+            } else if (o.got !== o.want) {
+              // a size that grows with the width is worked out from numbers an adapter prints rounded: equal to 0.01px
+              const near = p.props[prop]!.startsWith("clamp(") && /^-?[\d.]+px$/.test(o.got) && Math.abs(parseFloat(o.got) - parseFloat(o.want)) < 0.01;
+              if (!near) why = `differs`;
+            }
             const rule = c.whys.get(p.id)?.[prop];
             const expected = rule === undefined ? `the model says ${p.props[prop]}` : `expected ${p.props[prop]}`;
             if (why !== undefined) fail(prop, o.got, `the engine computes ${o.got}, ${expected} (computes ${o.want})${colour ? ` (${why})` : ""}${rule === undefined ? "" : `: ${rule}`}`);

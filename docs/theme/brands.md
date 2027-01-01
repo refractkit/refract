@@ -448,7 +448,7 @@ A brand is values only. These are the forms the build accepts and refuses, each 
 | `{ palette: "blue" }` on a role the theme has | allowed: every key of the role reads the other palette |
 | `{ var }`, ``tokens`…` ``, and `{ external }` | allowed; `{ external }` needs the theme's `external.prefix` (`value.external-no-prefix`) |
 | `anchor`, `at` or `curve` in a ladder | allowed ([above](#pin-a-shade-in-a-brand)); a new label is an error (`merge.scoped-structure`) |
-| `fluid: null` on a spacing or sizes scale | allowed, the one `null` a brand may write; fluid steps are not built yet, so it changes nothing |
+| `fluid: null` on a [fluid scale](typography.md#sizes-that-grow-with-the-window) | allowed, the one `null` a brand may write: the steps are plain in that brand |
 | `route: "island"` | allowed: the brand prints as an island |
 | a token the theme does not have, or `null` on one | error: add it to the theme first (a font family is the one exception) |
 | `components`, `modes`, `states`, `utilities`, `globals` | error: a brand holds values only; make it a child theme file with no `route` |

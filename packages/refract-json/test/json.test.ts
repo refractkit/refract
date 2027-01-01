@@ -212,7 +212,7 @@ describe("the JSON token adapter", () => {
     expect(island.tokens["colors.accent.subtle"].values.map((v: R) => v.in)).toEqual([[{ theme: "dark" }]]);
   });
 
-  it("imports core through ./adapter only, and no package but the DTCG adapter (which owns the value shapes, Q1116), in any import form", () => {
+  it("imports core through ./adapter only, and no package but the two whose one file the bundle takes from source (the DTCG value shapes, Q1116; the fluid clamp, step 220), in any import form", () => {
     const src = readFileSync("src/index.ts", "utf8"); // vitest runs in the package root
     const specs = [
       ...[...src.matchAll(/\bfrom\s*(["'])([^"']+)\1/g)].map((m) => m[2]),
@@ -221,6 +221,6 @@ describe("the JSON token adapter", () => {
       ...[...src.matchAll(/\brequire\s*\(\s*(["'])([^"']+)\1/g)].map((m) => m[2]),
     ];
     expect(specs.length).toBeGreaterThan(0);
-    expect(specs.every((x) => x === "@refractkit/core/adapter" || x === "@refractkit/dtcg")).toBe(true);
+    expect(specs.every((x) => x === "@refractkit/core/adapter" || x === "@refractkit/dtcg" || x === "@refractkit/css-print")).toBe(true);
   });
 });

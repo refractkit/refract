@@ -6,19 +6,13 @@
 import { message } from "../messages/make.js";
 import type { Expr, Override, Token } from "../model/types.js";
 import type { FnValue, GeneratorSeed, HookContext } from "../subsystem.js";
-import { hasOwn, isObj } from "../is-obj.js";
+import { isObj } from "../is-obj.js";
+import { fluidForm, mergeFluid } from "./fluid.js";
+import type { FluidForm } from "./fluid.js";
+import { ratioOf } from "./scale-ratios.js";
 
-/** The named ratios (0.1's `TYPOGRAPHY_RATIOS` =). */
-export const SCALE_RATIOS = {
-  "minor-second": 1.067,
-  "major-second": 1.125,
-  "minor-third": 1.2,
-  "major-third": 1.25,
-  "perfect-fourth": 1.333,
-  "augmented-fourth": 1.414,
-  "perfect-fifth": 1.5,
-  golden: 1.618,
-} as const;
+export { ratioOf, SCALE_RATIOS } from "./scale-ratios.js";
+
 /** The steps a scale shorthand (`scale: 1.25`, `scale: "major-third"`, or a modular scale with no `steps`) makes. */
 export const DEFAULT_SCALE_STEPS = ["xs", "sm", "md", "lg", "xl", "2xl"] as const;
 /** The parameter names of the full form: an object holding any of them is the full form, any other object is a factor map. */
@@ -48,12 +42,6 @@ const withPins = ({ at: _written, ...form }: ScaleForm, at: AtWritten = {}): Sca
   const live = Object.entries(at).filter((e): e is [string, number | string] => e[1] !== null);
   return live.length > 0 ? { ...form, at: Object.fromEntries(live) } : form;
 };
-
-/** A named ratio or a number as a number; undefined for anything else. */
-export function ratioOf(v: unknown): number | undefined {
-  if (typeof v === "number") return v;
-  return typeof v === "string" && hasOwn(SCALE_RATIOS, v) ? SCALE_RATIOS[v as keyof typeof SCALE_RATIOS] : undefined;
-}
 
 function fields(d: Plain, curve: ScaleForm["curve"]): ScaleForm {
   const ratio = ratioOf(d["ratio"]);
@@ -137,12 +125,11 @@ const ref = (path: string): Expr => ({ kind: "ref", path });
 const derive = (fn: string, ...args: Expr[]): Expr => ({ kind: "derive", fn, args });
 
 interface StepParts {
-  readonly seed: string;
+  /** What the step grows from: the seed, a live scale's unitless px, or a large end's own base. */
+  readonly source: Expr;
   readonly live: boolean;
   /** The ratio token a live modular step reads. */
   readonly ratioPath: string;
-  /** The unitless px seed a rounded live length step reads (undefined: this cell does not round). */
-  readonly pxPath: string | undefined;
   readonly ratio: number | undefined;
   /** The rounding step (px of a length, units of a number); undefined: no rounding. */
   readonly round: number | undefined;
@@ -154,9 +141,8 @@ interface StepParts {
  * the conversion from the slot's unit (`/ 16 * 1rem` for a rem slot); no conversion node is made here.
  */
 function stepExpression(step: ScaleStep, p: StepParts): Expr {
-  const source = ref(p.live && p.pxPath !== undefined ? p.pxPath : p.seed);
   const factor = step.exponent === undefined ? lit(step.factor ?? 1) : derive("pow", p.live ? ref(p.ratioPath) : lit(p.ratio ?? 1), lit(step.exponent));
-  const e = derive("multiply", source, factor);
+  const e = derive("multiply", p.source, factor);
   return p.round === undefined ? e : derive("round", e, lit(p.round));
 }
 
@@ -198,6 +184,7 @@ function pinLiteral(token: Token, v: unknown): Expr | { readonly problem: string
 interface Cell {
   readonly override?: Override;
   readonly form: ScaleForm;
+  readonly fluid?: FluidForm;
   readonly source: string;
 }
 
@@ -227,6 +214,18 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
   /** A live multiples scale rounds only when `precision` is written, a modular one always, a number kind by its own rule. */
   const roundFor = (f: ScaleForm): number | undefined => (live && length && f.curve === "multiples" && f.precision === undefined ? undefined : roundOf(f));
   const names = new Set(steps.map((s) => s.name));
+
+  /** The completed `fluid` of a place, or nothing where it has none or is wrong (reported where it is written). */
+  const fluidOf = (written: unknown, f: ScaleForm, source: string): FluidForm | undefined => {
+    if (!isObj(written)) return undefined;
+    const made = fluidForm(written, context);
+    const bad = "problem" in made ? made : made.ratio !== undefined && f.curve === "multiples" ? { problem: "fluid sets a ratio, and this scale is made of factors, which both ends share", fix: "set base, the large end's seed, and remove ratio" } : undefined;
+    if (bad) return void report(source, bad.problem, bad.fix);
+    return made as FluidForm;
+  };
+  const grows = token.generators?.find((g) => g.key === "fluid");
+  const fluid = fluidOf(grows?.data, form, grows?.source ?? where);
+  if (fluid?.defaulted[0]) context.report(message("value.fluid-range", grows!.source, `the range of ${seed} is the theme's breakpoints where it names none: ${fluid.defaulted.join(", ")}; a breakpoint added before or after them moves it`, "write from and to to fix the range"));
 
   /** The `at` an author wrote, checked: a step the scale has, a literal of the token's kind. Reported once, where it is written (a cell's merged `at` is read quietly). */
   const checkAt = (written: unknown, source: string): void => {
@@ -267,14 +266,30 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
       continue;
     }
     for (const s of more) if (!names.has(s.name)) report(u!.source, `${JSON.stringify(s.name)} is a step the entry adds, and a mode never adds a token`, `write ${seed}.scale with ${JSON.stringify(s.name)} first, then its value for this mode`, "build.token-mode-adds");
-    cells.push({ override: o, form: m, source: u?.source ?? o.source });
+    // a width entry takes the place of the clamp: its steps are plain
+    const fu = o.generators?.find((g) => g.key === "fluid");
+    if (fu?.data === null && !grows) context.report(message("merge.null-missing", fu.source, `fluid: null removes an inherited fluid, and ${seed} has none`, "remove it"));
+    const written = o.condition.at ?? o.condition.container ? undefined : fu ? mergeFluid(grows?.data, fu.data) : grows?.data;
+    const f = written === undefined ? undefined : fu || !fluid ? fluidOf(written, m, fu?.source ?? o.source) : fluid;
+    cells.push({ override: o, form: m, source: u?.source ?? fu?.source ?? o.source, ...(f && { fluid: f }) });
   }
 
   const ratioPath = `${seed}.ratio`;
   const pxPath = `${seed}.px`;
   const all = [form, ...cells.map((c) => c.form)];
-  const withPx = live && length && all.some((f) => roundFor(f) !== undefined);
-  const parts = (f: ScaleForm): StepParts => ({ seed, live, ratioPath, pxPath: withPx && roundFor(f) !== undefined ? pxPath : undefined, ratio: f.ratio, round: roundFor(f) });
+  const fluids = [fluid, ...cells.map((c) => c.fluid)];
+  const withPx = live && length && (all.some((f) => roundFor(f) !== undefined) || fluids.some(Boolean));
+  const parts = (f: ScaleForm, bare = false): StepParts => ({ source: ref(withPx && (bare || roundFor(f) !== undefined) ? pxPath : seed), live, ratioPath, ratio: f.ratio, round: roundFor(f) });
+  /** In a live tree the large end's own fields are tokens, where some place writes them; elsewhere a field left out is the small end's. */
+  const endPath = (key: "base" | "ratio"): string | undefined => (live && fluids.some((f) => f?.[key] !== undefined) ? `${seed}.fluid.${key}` : undefined);
+  const [endBase, endRatio] = [endPath("base"), endPath("ratio")];
+  /** A step at a place: the plain one, or the line between its two ends. */
+  const stepAt = (s: ScaleStep, f: ScaleForm, grow: FluidForm | undefined): Expr => {
+    const small = parts(f, grow !== undefined);
+    if (!grow) return stepExpression(s, small);
+    const source = endBase !== undefined ? ref(endBase) : grow.base !== undefined ? ({ kind: "literal", value: { kind: "length", value: grow.base, unit: "px" } } as const) : small.source;
+    return { kind: "fluid", small: stepExpression(s, small), large: stepExpression(s, { ...small, source, ratioPath: endRatio ?? ratioPath, ratio: grow.ratio ?? f.ratio }), ...grow.range };
+  };
   const made: Token[] = [];
   const seedPx = pxOf(token.value, context.rootSize);
   if (live && form.curve === "modular") {
@@ -298,8 +313,15 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
     made.push({ path: pxPath, kind: "number", value: seedPx !== undefined ? lit(seedPx) : readsSeed, overrides: needed(overrides, seedPx !== undefined ? lit(seedPx) : readsSeed), live: true, source: where, rawPath: where });
   }
 
+  for (const [key, path, own] of [["base", endBase, pxPath], ["ratio", endRatio, ratioPath]] as const) {
+    if (path === undefined) continue;
+    const valueIn = (f: FluidForm | undefined): Expr => (f?.[key] !== undefined ? lit(f[key]!) : ref(own));
+    made.push({ path, kind: "number", value: valueIn(fluid), overrides: needed(cells.filter((c) => c.fluid).map((c) => ({ condition: c.override!.condition, value: valueIn(c.fluid), source: c.source })), valueIn(fluid)), live: true, source: grows?.source ?? where, rawPath: path});
+  }
+
   /** The kind's check of a step in one cell, through the evaluator: the problem text, or undefined. */
-  const problemOf = (step: ScaleStep, expr: Expr, f: ScaleForm, seedValue: Expr): { text: string; problem: string; fix: string; value: unknown } | undefined => {
+  const problemOf = (step: ScaleStep, whole: Expr, f: ScaleForm, seedValue: Expr): { text: string; problem: string; fix: string; value: unknown } | undefined => {
+    const expr = whole.kind === "fluid" ? whole.small : whole;
     const sv = asFn(seedValue);
     if (!sv || !from.check) return undefined;
     const values: Record<string, FnValue> = { [seed]: sv };
@@ -314,7 +336,7 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
 
   const basePins = pinsOf(form);
   for (const s of steps) {
-    const value = basePins.get(s.name) ?? stepExpression(s, parts(form));
+    const value = basePins.get(s.name) ?? stepAt(s, form, fluid);
     const own = problemOf(s, value, form, token.value);
     if (own) {
       if (basePins.has(s.name)) report(`${where}.at.${s.name}`, `the pin of ${s.name} is ${own.value}: ${own.problem}`, own.fix);
@@ -327,7 +349,7 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
       // a pin is read before the cell's own steps: a cell that writes `factors` and `at` may name fewer steps than the base, and the pin still holds
       const cs = (scaleSteps(c.form) as readonly ScaleStep[]).find((x) => x.name === s.name) ?? (pin !== undefined ? s : undefined);
       if (!cs) continue;
-      const e = pin ?? stepExpression(cs, parts(c.form));
+      const e = pin ?? stepAt(cs, c.form, c.fluid);
       const bad = problemOf(cs, e, c.form, c.override!.value);
       if (bad) {
         const under = JSON.stringify(c.override!.condition.mode ?? c.override!.condition);
@@ -337,7 +359,7 @@ export function expandScale(data: unknown, seed: string, context: HookContext, f
         continue;
       }
       // a scale of the entry's own is said also where it gives the base's step: an entry with fewer modes may give another
-      if (!same(e, value) || c.override!.generators?.some((g) => g.key === "scale")) overrides.push({ condition: c.override!.condition, value: e, source: c.source });
+      if (!same(e, value) || c.override!.generators?.some((g) => g.key === "scale" || g.key === "fluid")) overrides.push({ condition: c.override!.condition, value: e, source: c.source });
     }
     made.push({ path: `${seed}.${s.name}`, kind: token.kind, ...(token.unit !== undefined && token.kind === "length" && { unit: token.unit }), value, overrides: needed(overrides, value), ...(live && { live: true as const }), source: where, rawPath: where });
   }

@@ -232,7 +232,11 @@ const round = (n: number): number => Math.round(n * 10000) / 10000;
 export function computedText(c: unknown, kind?: string, property?: string): string {
   const v = dict(c);
   if (v["kind"] === "color") return typeof v["value"] === "string" ? v["value"] : colourHex(v["value"] as Parameters<typeof colourHex>[0]);
-  if (v["kind"] === "length" && typeof v["value"] === "number") return `${round(v["value"])}${String(v["unit"] ?? "px")}`;
+  if (v["kind"] === "length" && typeof v["value"] === "number") {
+    const of = (n: number): string => `${round(n)}${String(v["unit"] ?? "px")}`;
+    const f = v["fluid"] as { max: number; from: number; to: number; follow?: string } | undefined;
+    return f === undefined ? of(v["value"]) : `${of(v["value"])} to ${of(f.max)} (${f.follow ?? "viewport"} ${round(f.from)}px to ${round(f.to)}px)`;
+  }
   if (v["kind"] === "css" && typeof v["text"] === "string") return v["text"];
   if (v["kind"] === "number" && typeof v["value"] === "number" && (kind === "time" || /(?:Duration|Delay)$/.test(property ?? ""))) return `${round(v["value"])}ms`;
   if (typeof v["value"] === "string" || typeof v["value"] === "number" || typeof v["value"] === "boolean") return String(v["value"]);
@@ -253,6 +257,8 @@ export function exprText(e: Expr | undefined): string {
       return `var(${e.name.startsWith("--") ? e.name : `--${e.name}`}${e.fallback === undefined ? "" : `, ${exprText(e.fallback)}`})`;
     case "derive":
       return `${e.fn}(${[...e.args.map(exprText), ...(e.params === undefined ? [] : [JSON.stringify(e.params)])].join(", ")})`;
+    case "fluid":
+      return `${exprText(e.small)} to ${exprText(e.large)} (${e.follow ?? "viewport"} ${round(e.from)}px to ${round(e.to)}px)`;
     default:
       return "(structured value)";
   }
@@ -301,6 +307,7 @@ function refsOf(e: Expr | undefined, out: string[] = []): string[] {
   if (e.kind === "ref") out.push(e.path);
   else if (e.kind === "var") refsOf(e.fallback, out);
   else if (e.kind === "derive") for (const a of e.args) refsOf(a, out);
+  else if (e.kind === "fluid") for (const a of [e.small, e.large]) refsOf(a, out);
   else if (e.kind === "struct") for (const l of e.layers) for (const x of Object.values(l)) refsOf(x, out);
   return out;
 }

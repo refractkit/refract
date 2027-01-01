@@ -1,0 +1,154 @@
+// M2.6.T1 (spec 218): fluid scales in core. A step holds its small end as its value and the large end and the range beside it, in every mode, brand and width.
+import { describe, expect, it } from "vitest";
+import { build } from "../src/build";
+import type { RefractConfig } from "../src/config";
+import type { Token } from "../src/core/model/types";
+
+type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const NONE = { adapters: [] } as unknown as RefractConfig;
+const BPS = { sm: 320, md: 768, xl: 1120 };
+const make = async (theme: R, ok = true) => {
+  const r = await build({ format: 2, breakpoints: BPS, ...theme } as never, NONE);
+  const tokens: Record<string, Token> = Object.fromEntries((r.model?.tokens ?? []).map((t) => [t.path, t]));
+  if (ok && !r.model) throw new Error(r.messages.map((m) => `${m.code} ${m.path}: ${m.problem} → ${m.fix}`).join("\n"));
+  return { tokens, messages: r.messages, lines: r.messages.map((m) => `${m.level} ${m.code} ${m.path}`), errors: r.messages.filter((m) => m.level === "error").map((m) => `${m.code} ${m.path}: ${m.problem}`) };
+};
+/** `16..20 @320-1120`, `16` for a plain length, with `container` where it follows one. */
+const show = (c: unknown): string | undefined => {
+  const v = c as { value: number; fluid?: { max: number; from: number; to: number; follow?: string } } | undefined;
+  return v && (v.fluid ? `${v.value}..${v.fluid.max} @${v.fluid.from}-${v.fluid.to}${v.fluid.follow ? ` ${v.fluid.follow}` : ""}` : `${v.value}`);
+};
+const spacing = (fluid: unknown, more: R = {}, top: R = {}, ok = true) => make({ layout: { spacing: { base: 4, scale: { sm: 2, md: 4, xl: 12 }, ...(fluid !== undefined && { fluid }), ...more } }, ...top }, ok);
+/** The value in a combination of modes, the others at their defaults. */
+const at = (t: Token | undefined, mode: R) => show(t?.cells?.find((c) => Object.entries(c.modes).every(([m, v]) => v === (mode[m] ?? "default")))?.computed);
+
+describe("the ends", () => {
+  it("a modular scale: each end is its own scale, rounded", async () => {
+    const { tokens, lines } = await make({ typography: { fontSize: { base: 16, scale: "major-third", fluid: { to: "xl", base: 20, ratio: "perfect-fourth" } } } });
+    expect(["xs", "sm", "md", "lg", "xl", "2xl"].map((s) => show(tokens[`typography.fontSize.${s}`]!.computed))).toEqual(["10..11", "13..15", "16..20", "20..27", "25..36", "31..47"].map((x) => `${x} @320-1120`));
+    expect(show(tokens["typography.fontSize"]!.computed)).toBe("16");
+    expect(lines).toContain("note value.fluid-range typography.fontSize.fluid");
+  });
+  it("a large end left out is the small one's, and a step with equal ends is plain", async () => {
+    const t = (await make({ typography: { fontSize: { base: 16, scale: "major-third", fluid: { from: "sm", to: "xl", ratio: 1.5 } } } })).tokens;
+    expect(show(t["typography.fontSize.md"]!.computed)).toBe("16");
+    expect(show(t["typography.fontSize.lg"]!.computed)).toBe("20..24 @320-1120");
+  });
+  it("widths in px and rem, and a pinned step", async () => {
+    const { tokens, lines } = await make({ typography: { fontSize: { base: 16, scale: { ratio: 1.25, at: { lg: 22 } }, fluid: { from: 400, to: "60rem", base: 20 } } } });
+    expect(show(tokens["typography.fontSize.md"]!.computed)).toBe("16..20 @400-960");
+    expect(show(tokens["typography.fontSize.lg"]!.computed)).toBe("22");
+    expect(lines.filter((l) => l.includes("fluid"))).toEqual([]);
+  });
+  it("a size that reads a step is fluid, and so is one worked out from it", async () => {
+    const t = (await spacing({ base: 5 }, { role: { ref: "layout.spacing.md" }, double: { ref: "layout.spacing.md", modifiers: [{ multiply: 2 }, { add: "1px" }] } })).tokens;
+    expect(show(t["layout.spacing.role"]!.computed)).toBe("16..20 @320-1120");
+    expect(show(t["layout.spacing.double"]!.computed)).toBe("33..41 @320-1120");
+  });
+  it("a scale that grows from a fluid step", async () => {
+    const t = (await spacing({ base: 5 }, {}, { borders: { radius: { base: { ref: "layout.spacing.sm" }, scale: { md: 1, lg: 2 } } } })).tokens;
+    expect(show(t["borders.radius.lg"]!.computed)).toBe("16..20 @320-1120");
+  });
+});
+
+describe("modes, brands and widths", () => {
+  const DENSITY = {};
+  it("a mode entry merges field by field, and null removes it", async () => {
+    const entry = async (e: R) => at((await spacing({ from: 400, to: 800, base: 5 }, { modes: { density: { compact: e } } }, DENSITY)).tokens["layout.spacing.md"], { density: "compact" });
+    expect(await entry({ base: 3, fluid: { base: 4 } })).toBe("12..16 @400-800");
+    expect(await entry({ base: 3 })).toBe("12..20 @400-800");
+    expect(await entry({ fluid: { to: 1000 } })).toBe("16..20 @400-1000");
+    expect(await entry({ fluid: null })).toBe("16");
+  });
+  it("a mode entry may be the only fluid one; null with none to remove warns", async () => {
+    const t = await spacing(undefined, { modes: { density: { compact: { fluid: { from: 400, to: 800, base: 5 } } } } }, DENSITY);
+    expect(t.errors).toEqual([]);
+    expect(show(t.tokens["layout.spacing.md"]!.computed)).toBe("16");
+    expect(at(t.tokens["layout.spacing.md"], { density: "compact" })).toBe("16..20 @400-800");
+    expect((await spacing(undefined, { modes: { density: { compact: { fluid: null } } } }, DENSITY)).lines).toContain("warning merge.null-missing layout.spacing.modes.density.compact.fluid");
+  });
+  it("a brand changes an end, or removes it with what the theme's entries set on it", async () => {
+    const t = (await spacing({ from: 400, to: 800, base: 5 }, { modes: { density: { compact: { fluid: { base: 6 } } } } }, { ...DENSITY, brands: { a: { layout: { spacing: { fluid: { base: 8 } } } }, b: { layout: { spacing: { fluid: null } } } } })).tokens["layout.spacing.md"];
+    expect(at(t, { brand: "a" })).toBe("16..32 @400-800");
+    expect(at(t, { density: "compact" })).toBe("16..24 @400-800");
+    expect(at(t, { brand: "b" })).toBe("16");
+    expect(at(t, { brand: "b", density: "compact" })).toBe("16");
+  });
+  it("a width entry takes the clamp's place", async () => {
+    const t = (await spacing({ base: 5 }, { when: [{ if: { at: "md" }, value: 6 }] })).tokens["layout.spacing.md"]!;
+    expect(t.overrides.map((o) => [o.condition.at, show(o.computed)])).toEqual([[{ min: "md" }, "24"]]);
+  });
+  it("a step that shrinks is noted once, a brand's only where the theme's does not", async () => {
+    const { tokens, lines } = await spacing({ base: 3 }, {}, { brands: { a: { layout: { spacing: { base: 6 } } } } });
+    expect(show(tokens["layout.spacing.md"]!.computed)).toBe("16..12 @320-1120");
+    expect(lines.filter((l) => l.includes("fluid-shrinks"))).toEqual(["sm", "md", "xl"].map((s) => `note value.fluid-shrinks layout.spacing.${s}`));
+  });
+});
+
+describe("one token between two", () => {
+  it("runs from the small step's small end to the large step's large end", async () => {
+    const t = (await spacing({ base: 5 }, { gap: { ref: "layout.spacing.md", fluid: { value: { ref: "layout.spacing.xl" } } }, half: { ref: "layout.spacing.md", fluid: { to: 720, value: { ref: "layout.spacing.xl" } } } })).tokens;
+    expect(show(t["layout.spacing.gap"]!.computed)).toBe("16..60 @320-1120");
+    expect(show(t["layout.spacing.half"]!.computed)).toBe("16..54 @320-720"); // xl is 54 at 720
+  });
+  it("follows its steps in a mode and a brand", async () => {
+    const t = (await spacing(undefined, { gap: { ref: "layout.spacing.sm", fluid: { value: { ref: "layout.spacing.md" } } } }, { brands: { a: { layout: { spacing: { base: 5 } } } } })).tokens["layout.spacing.gap"];
+    expect(show(t!.computed)).toBe("8..16 @320-1120");
+    expect(show(t!.cells?.find((c) => c.modes["brand"] === "a")?.computed)).toBe("10..20 @320-1120");
+  });
+  it("follows a container", async () => {
+    const t = (await spacing(undefined, { gap: { ref: "layout.spacing.sm", fluid: { follow: "container", from: "@card/sm", to: "@card/lg", value: { ref: "layout.spacing.md" } } } }, { containers: { card: { sizes: { sm: 280, lg: "40rem" } } } })).tokens["layout.spacing.gap"];
+    expect(show(t!.computed)).toBe("8..16 @280-640 container");
+  });
+});
+
+describe("live", () => {
+  it("the ends read unitless tokens, and the large end has its own", async () => {
+    const { tokens: t, errors } = await make({ typography: { fontSize: { base: 16, live: true, scale: "major-third", fluid: { base: 20, ratio: 1.5 } } } });
+    expect(errors).toEqual([]);
+    expect(t["typography.fontSize.fluid.base"]!.computed).toEqual({ kind: "number", value: 20 });
+    expect(t["typography.fontSize.fluid.ratio"]!.computed).toEqual({ kind: "number", value: 1.5 });
+    const lg = t["typography.fontSize.lg"]!;
+    expect(show(lg.computed)).toBe("20..30 @320-1120");
+    expect(lg.form?.css).toBe("expression");
+    expect(JSON.stringify(lg.value)).toContain("typography.fontSize.px");
+  });
+  it("a large end left out has no token; a scale of factors reads px too", async () => {
+    const { tokens: t, errors } = await spacing({ base: 5 }, { live: true, gap: { ref: "layout.spacing.sm", fluid: { value: { ref: "layout.spacing.xl" } } } });
+    expect(errors).toEqual([]);
+    expect(t["layout.spacing.fluid.ratio"]).toBeUndefined();
+    expect(show(t["layout.spacing.gap"]!.computed)).toBe("8..60 @320-1120");
+    expect(JSON.stringify(t["layout.spacing.gap"]!.value)).not.toContain('"layout.spacing.sm"');
+  });
+  it("a pair of a live scale with no unitless form is an error", async () => {
+    expect((await spacing(undefined, { live: true, gap: { ref: "layout.spacing.sm", fluid: { value: { ref: "layout.spacing.xl" } } } }, {}, false)).errors[0]).toContain("build.generator-invalid layout.spacing.gap");
+  });
+});
+
+describe("what is wrong", () => {
+  it.each([
+    ["a name that is no breakpoint", { to: "big", base: 5 }, {}, 'to is "big"'],
+    ["a range backwards", { from: "xl", to: "sm", base: 5 }, {}, "from 1120px to 320px"],
+    ["no breakpoint to default to", { base: 5 }, { breakpoints: undefined }, "the range has no from"],
+    ["a container that is not there", { follow: "container", from: "@card/sm", to: "@card/lg", base: 5 }, {}, 'the container "card"'],
+    ["a ratio over factors", { base: 5, ratio: 1.5 }, {}, "made of factors"],
+  ])("%s", async (_, fluid, top, text) => {
+    const { errors } = await spacing(fluid, {}, top, false);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("layout.spacing.fluid");
+    expect(errors[0]).toContain(text);
+  });
+  it("fluid with no scale", async () => {
+    expect((await make({ layout: { gutters: { base: 16, fluid: { base: 24 } } } }, false)).errors[0]).toContain("has no scale");
+  });
+  it("a source the build can't know", async () => {
+    expect((await spacing({ base: 5 }, { base: { var: "--space" } }, {}, false)).errors[0]).toContain("a fluid size needs both its ends as numbers");
+  });
+  it("a font size that grows more than 2.5 times, in the theme or a brand", async () => {
+    const fontSize = { base: 10, scale: { ratio: 1.2, steps: ["md", "lg"] }, fluid: { base: 20, ratio: 1.6 } };
+    const { messages } = await make({ typography: { fontSize }, brands: { a: { typography: { fontSize: { fluid: { base: 26 } } } } } });
+    const zoom = messages.filter((m) => m.code === "value.fluid-zoom");
+    expect(zoom.map((m) => `${m.level} ${m.path}`)).toEqual(["warning typography.fontSize.md", "warning typography.fontSize.lg"]);
+    expect(zoom[0]!.problem).toContain("2.6 times apart (brand a)");
+  });
+});

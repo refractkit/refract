@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 333 codes: 243 of the core and 90 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 336 codes: 246 of the core and 90 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `scss`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -47,7 +47,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | [name](#name-names) | Names | 10 |
 | [condition](#condition-conditions) | Conditions | 10 |
 | [cascade](#cascade-which-rule-wins) | Which rule wins | 14 |
-| [value](#value-values-and-functions) | Values and functions | 33 |
+| [value](#value-values-and-functions) | Values and functions | 36 |
 | [merge](#merge-child-themes) | Child themes | 18 |
 | [build](#build-the-build-of-a-whole-theme) | The build of a whole theme | 49 |
 | [adapter](#adapter-adapters) | Adapters | 10 |
@@ -168,6 +168,9 @@ Generated from the library's code registry, the packages' declarations and the t
 | <a id="value.function-argument"></a>`value.function-argument` | error | a function's argument is outside what it takes, or its result is not a number | write an argument in the range the function's entry gives | [functions](../reference/functions.md) |
 | <a id="value.function-kind"></a>`value.function-kind` | error | a function is used on a kind it does not take (`add(length, 4)`, a bare number added to a length) | write the operand the function takes (`"4px"`) | [functions](../reference/functions.md) |
 | <a id="value.function-live"></a>`value.function-live` | error | a function that needs the computed colours (`contrast`) reads a live seed | drop `live` from the seed, or write the pick as a fixed colour | [colors](../theme/colors.md#a-seed-the-page-changes) |
+| <a id="value.fluid-range"></a>`value.fluid-range` | note | a `fluid` names no `from` or no `to`, so the theme's first or last breakpoint is used | fine as it is; write both to keep the range when a breakpoint is added | [typography](../theme/typography.md#sizes-that-grow-with-the-window) |
+| <a id="value.fluid-shrinks"></a>`value.fluid-shrinks` | note | a fluid size is larger at its small end than at its large end | raise the large end, if the size should grow | [typography](../theme/typography.md#sizes-that-grow-with-the-window) |
+| <a id="value.fluid-zoom"></a>`value.fluid-zoom` | warning | the two ends of a fluid font size are more than 2.5 times apart, so a reader who zooms in can't reach 200% | bring the ends closer | [typography](../theme/typography.md#sizes-that-grow-with-the-window) |
 | <a id="value.mapped-srgb"></a>`value.mapped-srgb` | note | a related colour had its chroma lowered to fit sRGB | fine if intended; lower the source's chroma to keep it | [colors](../theme/colors.md#related-hues) |
 | <a id="value.mapped-count"></a>`value.mapped-count` | note | a build lowered the chroma of some colours of a ladder to fit sRGB | nothing: expected for a ladder's lightest and darkest steps (`refract check --list=mapped` shows them) | [colors](../theme/colors.md) |
 | <a id="value.live-drift"></a>`value.live-drift` | warning | a live seed's tree has colours outside sRGB, which the browser clips rather than maps | keep the results inside sRGB, or drop `live` from the seed | [colors](../theme/colors.md#a-seed-the-page-changes) |
@@ -258,7 +261,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | <a id="build.token-pair"></a>`build.token-pair` | error | a `[light, dark]` pair has a number of values other than two | write exactly two | [colors](../theme/colors.md) |
 | <a id="build.token-width-tie"></a>`build.token-width-tie` | error | two width entries of a token overlap with neither inside the other | make the ranges exclusive | [breakpoints](../theme/breakpoints.md#change-a-token-at-a-width) |
 | <a id="build.package-json-kept"></a>`build.package-json-kept` | note | the out folder already holds a `package.json` the build did not write, without `"type": "module"` or without `"sideEffects"`; the build leaves it | add what the note names, or pick another `out` | [every build](../adapters/every-build.md) |
-| <a id="build.not-yet"></a>`build.not-yet` | warning | a key is accepted but not built (`presets`, `fluid`) | remove it; the page of the key says what to use today | [anatomy](../theme/anatomy.md) |
+| <a id="build.not-yet"></a>`build.not-yet` | warning | a key is accepted but not built (`presets`) | remove it; the page of the key says what to use today | [anatomy](../theme/anatomy.md) |
 | <a id="build.name-kind-revalued"></a>`build.name-kind-revalued` | error | keyframes or another kind that cannot change by mode or brand is written in a mode, a brand or `at` | have a step read a token, and change the token | [animation](../theme/animation.md#write-keyframes-and-an-animation) |
 | <a id="build.unit-small"></a>`build.unit-small` | warning | a base under 4 in a rem slot prints a size below what a page can read | write the base in px or a larger number | [typography](../theme/typography.md) |
 | <a id="build.structure-max-width"></a>`build.structure-max-width` | error | a fixed container's `maxWidth` is a token, or a name that is both a breakpoint and a size; or a fluid container's `maxWidth` word is no breakpoint, length or keyword | write a breakpoint name or a px width, or make the container fluid | [layout](../theme/layout.md#the-page-container) |
@@ -410,7 +413,7 @@ Printed by `@refractkit/dtcg`. The package declares them, so `messages` in the c
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
 | <a id="dtcg.combination"></a>`dtcg.combination` | note | a token has a value for a combination of modes that a resolver reader does not see | export with `profile: true` so a profile reader restores it, or read it from the raw theme | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
-| <a id="dtcg.field-dropped"></a>`dtcg.field-dropped` | note | a plain DTCG file leaves out a field its type cannot carry (a gradient's type, angle, shape or position, a transition's property) | export with `profile: true` so the profile carries it, or leave it if the stops or the timing are enough | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
+| <a id="dtcg.field-dropped"></a>`dtcg.field-dropped` | note | a plain DTCG file leaves out a field its type cannot carry (a gradient's type, angle, shape or position, a transition's property, the large end of a size that grows with the width) | export with `profile: true` so the profile carries it, or leave it if what the file holds is enough | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
 | <a id="dtcg.left-out"></a>`dtcg.left-out` | note | a token has no DTCG form and is left out of the token files | nothing to do; the message names the reason and the fix per token | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
 | <a id="dtcg.left-out-count"></a>`dtcg.left-out-count` | note | the total of the tokens left out of the files (each is listed as `dtcg.left-out`) | nothing to do | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
 | <a id="dtcg.near-composite"></a>`dtcg.near-composite` | note | a token sets part of a composite (a shadow, a border) and lacks a member, so it is not exported as one | set the missing members to export it as a DTCG composite | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |

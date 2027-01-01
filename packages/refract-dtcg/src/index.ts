@@ -645,6 +645,12 @@ export const dtcg = defineAdapter({
     for (const c of composites.left) ctx.report({ code: "dtcg.left-out", path: c.path, problem: `${c.path} is left out of the DTCG token files (${c.why})`, fix: c.fix });
     for (const c of composites.near) ctx.report({ code: "dtcg.near-composite", path: c.path, problem: `${c.path} sets part of a ${c.type} and lacks ${c.missing.join(", ")}, so it is not exported as one`, fix: `set ${c.missing.join(", ")} to export it as a DTCG ${c.type}` });
     // plain DTCG 2025.10's gradient is its stops only: the type, angle, shape and position ride in the profile, so a plain file says once per token what it does not carry; a transition has no `property` field, so its `property` rides there too
+    // a size that grows with the width has one dimension in DTCG: its small end, said once for a scale
+    if (!withProfile) {
+      const grown = new Map<string, string[]>();
+      for (const e of printed) if ((e.value as { fluid?: unknown } | undefined)?.fluid !== undefined && e.alias === undefined) grown.set(e.source, [...(grown.get(e.source) ?? []), e.path]);
+      for (const [path, list] of grown) ctx.report({ code: "dtcg.field-dropped", path, problem: `${list.length > 1 ? `${list.length} sizes (${list.join(", ")}) grow` : `${list[0]} grows`} with the width, which a DTCG 2025.10 dimension cannot say: the plain file holds the small end`, fix: "export with `profile: true` so the profile carries the range and the large end, or leave it if the small end is enough" });
+    }
     if (!withProfile)
       for (const e of printed) {
         if (e.kind === "transition") {

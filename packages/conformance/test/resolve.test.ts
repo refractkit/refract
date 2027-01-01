@@ -32,7 +32,7 @@ describe("a correct adapter passes", () => {
   });
 });
 /** Contexts and compared properties per fixture. button.root is 480 looks under 18 mode combinations; button.icon reads no mode, so its 4 looks are read at the defaults and under each of the 5 other mode values, then it is read under the 8 looks of the root that change what it inherits, 18 combinations each. */
-const SEEN = { golden: [8808, 362652], "moded-parts": [32, 98], conditions: [38, 126], utilities: [12, 24], "sets-brand-mode": [20, 20], "sets-brand-island": [10, 10], facts: [336, 1768] };
+const SEEN = { golden: [8808, 362652], "moded-parts": [32, 98], conditions: [38, 126], utilities: [12, 24], "fluid-parts": [2, 6], "sets-brand-mode": [20, 20], "sets-brand-island": [10, 10], facts: [336, 1768] };
 
 describe("a seeded fault fails, naming the fixture, the part, the context and the property, with both values", () => {
   const moded = { fixtures: [{ name: "moded-parts", theme: modedPartsTheme }] };

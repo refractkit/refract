@@ -4,6 +4,7 @@
 // function's JS form is the text its subsystem owns (`FunctionSpec.source`).
 import { splitOver } from "../functions/expression.js";
 import type { ColourValue } from "../colour/convert.js";
+import { fluidForm, mergeFluid } from "../generators/fluid.js";
 import { mergeScale, scaleForm, scaleSteps } from "../generators/scale.js";
 import type { ScaleForm } from "../generators/scale.js";
 import { TAPER } from "../colour/ladder-table.js";
@@ -82,17 +83,22 @@ const growsFrom = (v: Expr, slot: string | undefined, rootSize: number): number 
   return unit === "rem" && slot === unit ? value * rootSize : unit === undefined || unit === "px" || unit === "ms" ? value : `${value}${unit}`;
 };
 /** What a scale is over a base's value: a step is the exponent of the ratio, or the factor; a length scale rounds to its curve's places when it names none. */
-const scaleOver = (t: Token, f: ScaleForm, v: Expr, rootSize: number) => {
+const scaleOver = (t: Token, f: ScaleForm, v: Expr, context: ThemeModel["context"], fluid: unknown) => {
   const steps = scaleSteps(f);
+  const grown = isObj(fluid) ? fluidForm(fluid, context) : undefined;
   return {
-    value: growsFrom(v, t.unit, rootSize),
+    value: growsFrom(v, t.unit, context.rootSize),
     curve: f.curve,
     ratio: f.ratio,
     steps: "problem" in steps ? {} : Object.fromEntries(steps.map((s) => [s.name, (s.exponent ?? s.factor ?? 0) as number])),
     precision: t.kind === "length" ? (f.precision ?? (f.curve === "modular" ? 0 : 4)) : undefined,
+    fluid: grown && !("problem" in grown) ? { ...(grown.base !== undefined && { base: grown.base }), ...(grown.ratio !== undefined && { ratio: grown.ratio }), ...grown.range } : null,
     at: f.at ?? {},
   };
 };
+
+/** What grows a scale at its base: nothing at a width that gives the base a value of its own. */
+const fluidAt = (t: Wide): unknown => (t.moved ? null : generatorOf(t, "fluid"));
 
 type Sources = Readonly<Record<string, { readonly source?: string } | undefined>>;
 /** A token at one width, with the combinations of its modes in which its width value is the one that holds. */
@@ -103,8 +109,8 @@ function atWidth(model: ThemeModel, px: number): ThemeModel {
   const pick = (t: Token, modes: Combo = {}): Override | undefined => pickOverride(t, (m) => modes[m], { px, range: (r) => rangePx(r, model.context) }).override;
   const tokens = model.tokens.map((t): Wide => {
     const same = ({ condition: { mode } }: Override): Override[] => t.overrides.filter(inModes(mode));
-    // a width entry is a value alone: the scale or the ladder beside it is the entry's without a width
-    const flat = (o: Override, mode: Combo | undefined = o.condition.mode): Override => ({ ...o, condition: { mode: mode as Override["condition"]["mode"] }, form: o.form ?? t.form, generators: o.condition.at ? same(o).find((x) => !x.condition.at)?.generators : o.generators });
+    // a width entry is a value alone: the scale or the ladder beside it is the entry's without a width, and its steps do not grow
+    const flat = (o: Override, mode: Combo | undefined = o.condition.mode): Override => ({ ...o, condition: { mode: mode as Override["condition"]["mode"] }, form: o.form ?? t.form, generators: o.condition.at ? [...(same(o).find((x) => !x.condition.at)?.generators ?? []).filter((g) => g.key !== "fluid"), { key: "fluid", source: t.path, data: null }] : o.generators });
     const made = t.overrides.filter((o) => pick({ ...t, overrides: same(o) }, o.condition.mode) === o);
     const held = made.map((o) => flat(o));
     // of two entries with as many modes the narrower width won: without its width it is said for the combination
@@ -173,13 +179,15 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
    * `steps` holds the steps the entry makes another way: of two modes that hold together, one may move the base and the other the ratio, so the base and each step are read from the first cell that has them.
    */
   const scaleCells = (t: Token, form: ScaleForm): NonNullable<DerivationScale["cells"]>[number][] => {
-    const base = scaleOver(t, form, t.value, model.context.rootSize);
+    const written = generatorOf(t, "fluid");
+    const base = scaleOver(t, form, t.value, model.context, fluidAt(t));
     const made = tokens.filter((x) => x !== t && madeBy(x)?.parent === t);
     const cells = t.overrides
       .flatMap(({ condition: { mode, at, container }, generators, value }) => {
         const f = generators?.some((g) => g.key === "scale") ? mergeScale(form, generatorOf({ generators }, "scale")) : form;
         if ("problem" in f || mode === undefined || at !== undefined || container !== undefined) return [];
-        const { steps, ...over } = scaleOver(t, f, value, model.context.rootSize);
+        const grown = generators?.find((g) => g.key === "fluid");
+        const { steps, ...over } = scaleOver(t, f, value, model.context, grown ? mergeFluid(written, grown.data) : written);
         const own = made.filter((x) => x.overrides.some(inModes(mode))).map((x) => x.path.slice(t.path.length + 1)).filter((n) => n !== "px");
         return [{ modes: { ...mode } as Record<string, string>, ...Object.fromEntries(Object.entries(over).filter(([k, x]) => x !== undefined && differs(x, base[k as "at"]))), ...(own[0] && { steps: Object.fromEntries(own.map((n) => [n, steps[n] ?? 0])) }), at: f.at ?? {} }];
       })
@@ -218,7 +226,7 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
         const unit = t.kind === "length" ? (seeds[base]?.unit ?? t.unit ?? "px") : t.kind === "time" ? "ms" : null;
         // a kind that rounds its steps itself (whole ms, two places of an opacity) says so in the steps' own expression
         const round = tokens.flatMap((x) => (x.source === g.source && x.value.kind === "derive" && x.value.fn === "round" ? [numeric(x.value.args[1]) ?? 1] : []))[0];
-        const { value, steps, precision = round && (-Math.round(Math.log10(round)) || 0) } = scaleOver(t, form, t.value, model.context.rootSize);
+        const { value, steps, fluid, precision = round && (-Math.round(Math.log10(round)) || 0) } = scaleOver(t, form, t.value, model.context, fluidAt(t));
         const cells = scaleCells(t, form);
         scales[t.path] = {
           curve: form.curve,
@@ -229,6 +237,7 @@ function dataOf(model: ThemeModel, islands: ReadonlyMap<string, ThemeModel>, see
           ...(precision !== undefined && { precision }),
           ...(((t as Wide).kept || (t as Wide).moved) && { value }),
           steps,
+          ...(fluid && { fluid }),
           ...(form.at !== undefined && { at: form.at }),
           ...(cells[0] && { cells }),
         };

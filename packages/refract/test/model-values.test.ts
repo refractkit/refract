@@ -346,7 +346,11 @@ describe("111b. the goldens' values", () => {
     expect(r.model!.context.containers.map((c) => c.name).sort()).toEqual(["panel", "sheet"]);
     const { checked, off } = compare(r.model!, "ex", read("extras", "expected", "theme.css"), /^(oklch\(\d|-?[\d.]+px$)/);
     expect(off).toEqual([]);
-    expect(checked).toBe(8);
+    expect(checked).toBe(4);
+    // the spacing steps grow with the window: both ends of each clamp() are the model's
+    const grown = [...read("extras", "expected", "theme.css").matchAll(/--ex-spacing-(\w+): clamp\((\d+)px, .*, (\d+)px\);/g)].map((m) => [m[1]!, Number(m[2]), Number(m[3])]);
+    expect(grown).toHaveLength(4);
+    expect(grown).toEqual(r.model!.tokens.flatMap((t) => { const c = t.computed as { value: number; fluid?: { max: number } } | undefined; return c?.fluid === undefined || t.path === "layout.spacing.gap" ? [] : [[t.path.split(".").pop(), c.value, c.fluid.max]]; }));
     expect(r.model!.tokens.filter((t) => t.computed === undefined).map((t) => t.path).sort()).toEqual(expect.arrayContaining(["colors.page", "colors.veil"]));
     expect(r.model!.tokens.find((t) => t.path === "colors.brand.soft")?.form).toEqual({ css: "expression", values: "resolved" });
   });

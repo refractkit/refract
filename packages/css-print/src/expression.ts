@@ -1,6 +1,7 @@
 // A neutral expression printed as CSS (ADR 0008 decision 3: the expression form for a CSS-printing output; ADR 0010 decision 1: references are `var(--…)`). Used for a token whose value core can't know
 // (over `{ external }`, `{ var }` or a keyword colour) and for an expression-form field of a structured value. A function with no CSS form here throws, and the printer reports the token.
 import type { Core, Expr, TypedValue } from "@refractkit/core/adapter";
+import { digits, fluidText, rounded } from "./fluid.js";
 
 export interface Names {
   core: Core;
@@ -24,14 +25,6 @@ export interface Names {
 /** A function or expression this printer has no CSS form for: the token is reported by name (`css.no-form`), the build goes on. */
 export class NoForm extends Error {}
 
-const digits = (n: number): string => {
-  const s = String(n);
-  if (!/e/i.test(s)) return s === "-0" ? "0" : s;
-  return n.toFixed(20).replace(/\.?0+$/, "");
-};
-
-const rounded = (n: number): string => digits(Math.round(n * 1e4) / 1e4 || n);
-
 /** A literal as CSS text, by the one value printer: a colour as `oklch()`, a length in the slot's unit (a px length in a rem slot converts by the root size), a time in ms, text as written. */
 export function literalText(v: TypedValue, n?: Names): string {
   const x = v as { kind: string; value?: unknown; unit?: string; text?: string };
@@ -40,6 +33,7 @@ export function literalText(v: TypedValue, n?: Names): string {
     if (n !== undefined && typeof x.value === "object") return n.core.spell(v as never, "oklch");
     if (typeof x.value === "string") return x.value;
   }
+  if (x.kind === "length" && n !== undefined && (v as { fluid?: unknown }).fluid !== undefined) return fluidText(v as never, n.rootSize);
   if (x.kind === "length") return n?.unit === "rem" && x.unit === "px" && (x as { from?: string }).from !== "literal" ? `${rounded((x.value as number) / n.rootSize)}rem` : `${digits(x.value as number)}${x.unit ?? "px"}`;
   if (x.kind === "number") return digits(x.value as number);
   if (typeof x.value === "string") return x.value;
@@ -73,6 +67,14 @@ export function exprText(e: Expr, n: Names): string {
       // a component variable (`components.card.pad`) or a mixin's (`components.mixins.solid.pad`), named as `vars` print (ADR 0004 decision 3)
       const p = e.path.split(".");
       return p[1] === "mixins" ? `var(${n.core.mixinVarName(p[2]!, p.slice(3).join("."), { prefix: n.prefix })})` : `var(${n.core.componentVarName(p[1]!, p.slice(2).join("."), { prefix: n.prefix })})`;
+    }
+    case "fluid": {
+      // a live tree: both ends are numbers of px the page can change, so the line is worked out from them: how far the width is between `from` and `to`, as a length of 0 to 1px, times what it grows by
+      const bare = { ...n, unit: undefined };
+      const [small, large] = [exprText(e.small, bare as Names), exprText(e.large, bare as Names)];
+      const rem = n.unit === "rem";
+      const len = (px: number): string => (rem ? `${digits(px / n.rootSize)}rem` : `${digits(px)}px`);
+      return `calc(${small}${rem ? ` / ${digits(n.rootSize)} * 1rem` : " * 1px"} + (${large} - ${small}) * clamp(${len(0)}, (100${e.follow === undefined ? "vw" : "cqi"} - ${len(e.from)}) / ${digits(e.to - e.from)}, ${len(1)}))`;
     }
     case "derive": {
       const a = e.args.map(go);

@@ -1,9 +1,9 @@
 [
   {
-    "code": "build.not-yet",
-    "level": "warning",
+    "code": "value.fluid-range",
+    "level": "note",
     "path": "layout.spacing.fluid",
-    "problem": "fluid scales is not built in 0.2.0 (arrives in a later 0.2 release)",
-    "fix": "remove it, or keep it: it is skipped until then"
+    "problem": "the range of layout.spacing is the theme's breakpoints where it names none: from is \"sm\", 640px; a breakpoint added before or after them moves it",
+    "fix": "write from and to to fix the range"
   }
 ]

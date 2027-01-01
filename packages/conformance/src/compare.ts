@@ -113,6 +113,18 @@ const easing = (v: string | readonly number[]): readonly number[] | string => {
 const family = (s: string): string[] => s.split(",").map((x) => x.trim().replace(/^['"]|['"]$/g, "")).filter((x) => x !== "");
 
 /** Where a value differs from the one core holds; undefined `why` when they agree. `comparable` is false for a kind this suite only checks for presence. */
+interface Grown { max: number; from: number; to: number; follow?: string }
+/** A printed `clamp(<low>, <a> + <b>vw, <high>)` against the model's two ends: its bounds, what it follows, and the line's length at both ends of the range. Another spelling of a `clamp()` is there, and not read. */
+function lineDiffers(w: { value: number; unit: string; fluid: Grown }, text: string): { comparable: boolean; why?: string } {
+  const m = /^clamp\((-?[\d.]+)(px|rem|em), (-?[\d.]+)\2 ([+-]) ([\d.]+)(vw|cqi), (-?[\d.]+)\2\)$/.exec(text.trim());
+  if (m === null) return { comparable: false };
+  const { max, from, to, follow } = w.fluid;
+  const k = m[2] === "px" ? 1 : 16;
+  const at = (px: number): number => (Number(m[3]) * k + (Number(`${m[4]}1`) * Number(m[5]) * px) / 100) / k;
+  const near = (a: number, b: number): boolean => Math.abs(a - b) * k < 0.02;
+  const same = m[2] === w.unit && (m[6] === "cqi") === (follow === "container") && near(Number(m[1]), Math.min(w.value, max)) && near(Number(m[7]), Math.max(w.value, max)) && near(at(from), w.value) && near(at(to), max);
+  return same ? { comparable: true } : { comparable: true, why: `${w.value}${w.unit} at ${from}px to ${max}${w.unit} at ${to}px vs ${text}` };
+}
 export function differs(core: Core, want: EntryValue, kind: string, got: ReadValue): { comparable: boolean; why?: string } {
   const ne = (why: string) => ({ comparable: true, why });
   const ok = { comparable: true };
@@ -139,7 +151,9 @@ export function differs(core: Core, want: EntryValue, kind: string, got: ReadVal
       return why === undefined ? ok : ne(`colour differs (${why})`);
     }
     case "length": {
-      const w = want as { value: number; unit: string };
+      const w = want as { value: number; unit: string; fluid?: Grown };
+      // a size that grows with the width: the line between its two ends where the output knows the width (`clamp()`), else the small end
+      if (w.fluid !== undefined && got.type === "text" && got.text.startsWith("clamp(")) return lineDiffers(w as { value: number; unit: string; fluid: Grown }, got.text);
       if (got.type === "number" && w.value === 0 && got.value === 0) return ok;
       if (got.type !== "length") return ne(`wanted a length, the files hold ${got.type}`);
       return close(got.value, w.value) && got.unit === w.unit ? ok : ne(`${w.value}${w.unit} vs ${got.value}${got.unit}`);

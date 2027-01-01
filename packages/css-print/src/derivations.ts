@@ -4,11 +4,13 @@
 import type { Core, DerivationResolved, DerivationScale, DerivationSeed, EntryValue, Expr, PrintContext, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
 import { layerNames } from "./layers.js";
 import { hashOf } from "./printed-hash.js";
+import { FLUID_SOURCE } from "./fluid-source.js";
 import { PRINTED_MIN } from "./printed-min.js";
 import { RETHEME_APPLY_BRANDS_SOURCE, RETHEME_APPLY_SOURCE } from "./retheme-apply-source.js";
 import { RETHEME_BRANDS_SOURCE, RETHEME_BRANDS_WIDTHS_SOURCE, RETHEME_SOURCE, RETHEME_WIDTHS_SOURCE } from "./retheme-source.js";
 import { isFixed, NAMES_SOURCE, printedData, textOf } from "./printed-data.js";
 import type { Decl, Modes, Way } from "./printed-data.js";
+import { exprText } from "./expression.js";
 import type { Names } from "./expression.js";
 import { declarationValue, modeSelector, nameFormOf, seedUnitOf, tokenBlock } from "./tokens.js";
 import type { Block, DeclRecord } from "./tokens.js";
@@ -30,6 +32,19 @@ function pinCells(path: string, scale: string | undefined, scales: Readonly<Reco
 /** A pin as the text the sheet prints for it (a number of px is `20px`, in a rem slot `1.25rem`), so `retheme` writes a pinned step as it is. */
 const pinText = (v: number | string, unit: string | null, rootSize: number): string =>
   typeof v === "string" ? v : unit === "rem" ? `${Math.round((v / rootSize) * 1e4) / 1e4 || v / rootSize}rem` : unit === "px" || unit === "ms" ? `${v}${unit}` : String(v);
+
+/**
+ * A token that runs between two others (`{ ref, fluid: { value } }`), for `retheme`: its line in each combination of modes that writes another value (no `line`: the text printed there), then the base's: the two ends as the texts they
+ * read, the range and what it follows. Nothing for a step of a scale (the scale says it) or for a live one (its text follows by itself).
+ */
+function linesOf(model: ThemeModel, path: string, t: { readonly scale?: string; readonly form: string }, core: Core, ctx: PrintContext, generated: ReadonlySet<string>): Json {
+  const token = model.tokens.find((x) => x.path === path)!;
+  const entries: { modes?: Combo; e: Expr }[] = [...token.overrides.filter((o) => o.condition.at === undefined && o.condition.container === undefined).map((o) => ({ modes: o.condition.mode as Combo, e: o.value })).sort((a, b) => Object.keys(b.modes ?? {}).length - Object.keys(a.modes ?? {}).length), { e: token.value }];
+  if (t.scale !== undefined || t.form === "expression" || !entries.some((x) => x.e.kind === "fluid")) return {};
+  const n: Names = { core, prefix: ctx.prefix, rootSize: ctx.rootSize };
+  const cells = atBrandDefault(entries, generated, model);
+  return { fluid: cells.map(({ modes, e }) => ({ ...(modes !== undefined && { modes }), ...(e.kind === "fluid" && { line: [exprText(e.small, n), exprText(e.large, n), e.from, e.to, ...(e.follow === undefined ? [] : [e.follow])] }) })) };
+}
 
 /** A printed expression at the default brand: a leg run `var(--p-brand-default, X) var(--p-brand-a, Y) …` is X (the other legs are the brands', which `retheme` does not print). `toggles` are the brands' toggle names. */
 function atDefaultBrand(text: string, toggles: readonly string[]): string {
@@ -73,6 +88,7 @@ function baseTexts(model: ThemeModel, core: Core, ctx: PrintContext, root?: Them
   let n: Names | undefined;
   const go = (e: Expr): void => {
     if (e.kind === "derive") e.args.forEach(go);
+    else if (e.kind === "fluid") [e.small, e.large].forEach(go);
     const t = e.kind === "ref" && !seen.has(e.path) ? tokenOf.get(e.path) : undefined;
     if (t === undefined) return;
     seen.add(t.path);
@@ -284,7 +300,8 @@ function brandsData(model: ThemeModel, core: Core, ctx: PrintContext, full: Bloc
       const rootVary = (rootTokens[path] as Json)["vary"] ?? [];
       const pins = folds.has(path) ? { cells: folds.get(path)! } : pinCells(path, t.scale, ownScales, ctx.rootSize);
       const kept = keptOf(t.kept, generated, model);
-      const same = JSON.stringify([t.form, seed, dep, vary, t.scale, kept, pins]) === JSON.stringify([root.form, root.seed, rootDep, rootVary, root.scale, keptOf(root.kept, generated, model), rootFolds.has(path) ? { cells: rootFolds.get(path)! } : pinCells(path, root.scale, rootScales, ctx.rootSize)]);
+      const lines = linesOf(model, path, t, core, ctx, generated);
+      const same = JSON.stringify([lines["fluid"], t.form, seed, dep, vary, t.scale, kept, pins]) === JSON.stringify([(rootTokens[path] as Json)["fluid"], root.form, root.seed, rootDep, rootVary, root.scale, keptOf(root.kept, generated, model), rootFolds.has(path) ? { cells: rootFolds.get(path)! } : pinCells(path, root.scale, rootScales, ctx.rootSize)]);
       if (!same || !sameText)
         tokens[path] = {
           form: t.form,
@@ -293,6 +310,7 @@ function brandsData(model: ThemeModel, core: Core, ctx: PrintContext, full: Bloc
           ...(t.scale !== undefined && { scale: t.scale }),
           ...kept,
           ...pins,
+          ...lines,
           ...(seed !== undefined && { seed: true }),
           text: textOf(dep, cells.filter((k) => k === "" || (text.has(k) && own.get(k) !== own.get(""))).map((k): Decl => {
             const [mode, modeValue] = k === "" ? [] : (JSON.parse(k) as [string, string | boolean]);
@@ -467,6 +485,7 @@ function dataOf(model: ThemeModel, core: Core, ctx: PrintContext, block: Block, 
       ...(t.scale !== undefined && { scale: t.scale }),
       ...keptOf(t.kept, generated, model),
       ...(folds.has(path) ? { cells: folds.get(path)! } : pinCells(path, t.scale, scales, ctx.rootSize)),
+      ...linesOf(model, path, t, core, ctx, generated),
       ...(t.seed !== undefined && { seed: true }),
       text: textOf(dep, [...records, ...baseRecord(bases.get(path), records)].map((r: Decl): Decl => ({ value: printed(r.value), ...(r.mode !== undefined && { mode: r.mode, modeValue: r.modeValue! }) })), modes),
     };
@@ -527,7 +546,7 @@ const SIGNATURES: Readonly<Record<string, string>> = {
 };
 
 /** The shape of `data`, written once for the `.d.ts`: what the entries hold, as the data prints them. */
-const DATA_TYPES = (brands: boolean, widths: boolean): readonly string[] => [
+const DATA_TYPES = (brands: boolean, widths: boolean, fluid: boolean): readonly string[] => [
   "/** `value`: the colour there. Left out where the token's `text` at these `modes` says it, and in a brand where it follows from the brand's seeds. */",
   "export interface Cell { modes?: Record<string, string | boolean>; value?: string; own?: { fn: string; source: string; [key: string]: unknown } }",
   "export interface Step { fn: string; args: unknown[] }",
@@ -543,8 +562,9 @@ const DATA_TYPES = (brands: boolean, widths: boolean): readonly string[] => [
   "export type Text = string | { [value: string]: Text };",
   "/** `cells`: the text in each combination of modes, where a scale pins a step or a structured value holds worked-out colours ([text, the colour's key in `resolved`, text, …]). `off`: the sheet leaves this token out (tokens: used). retheme works it out and never writes it. `seed`: an entry of `seeds` has it as its `token`. */",
   "/** `variable` is not in the file's literal: the module fills it in from `names` when it loads. */",
-  'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: true; dep: string[]; text: Text; vary?: string[]; scale?: string; ' + (widths ? "kept?: { modes?: Record<string, string | boolean> }[]; " : "") + 'cells?: { modes?: Record<string, string | boolean>; v?: string | string[] }[]; off?: true; brand?: true }',
-  'export interface Scale { curve: string; base: string; ratio?: string; unit: string | null; ' + (widths ? "value?: number | string; " : "") + 'px?: number; precision?: number; steps: Record<string, number>; at?: Record<string, number | string>; cells?: { modes: Record<string, string | boolean>; value?: number' + (widths ? " | string" : "") + '; curve?: string; ratio?: number; steps?: Record<string, number>; precision?: number; at?: Record<string, number | string> }[] }',
+  'export interface TokenData { variable: string; form: "seed" | "value" | "expression"; seed?: true; dep: string[]; text: Text; vary?: string[]; scale?: string; ' + (widths ? "kept?: { modes?: Record<string, string | boolean> }[]; " : "") + 'cells?: { modes?: Record<string, string | boolean>; v?: string | string[] }[]; off?: true; brand?: true' + (fluid ? "; /** A size that runs between two others, in each combination of modes: [small, large, from, to, follow]. */ fluid?: { modes?: Record<string, string | boolean>; line?: (string | number)[] }[]" : "") + ' }',
+  'export interface Scale { curve: string; base: string; ratio?: string; unit: string | null; ' + (widths ? "value?: number | string; " : "") + 'px?: number; precision?: number; steps: Record<string, number>; ' + (fluid ? 'fluid?: Fluid; ' : '') + 'at?: Record<string, number | string>; cells?: { modes: Record<string, string | boolean>; value?: number' + (widths ? " | string" : "") + '; curve?: string; ratio?: number; steps?: Record<string, number>; precision?: number; ' + (fluid ? 'fluid?: Fluid | null; ' : '') + 'at?: Record<string, number | string> }[] }',
+  ...(fluid ? ["/** The large end and the range of a scale that grows with the width (px). */", 'export interface Fluid { base?: number; ratio?: number; from: number; to: number; follow?: "container" }'] : []),
   ...(brands
     ? [
         "/** What a brand changes: an entry replaces the theme's of the same key (null: the brand does not derive that colour); a value that follows from the brand's seeds is not held. */",
@@ -599,6 +619,7 @@ export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintConte
   const seedOf = (k: string): DerivationSeed => d.seeds[k] ?? brands.map((b) => brandData[b]!.seeds?.[k]).find((x) => x !== undefined)!;
   const seedKeys = [...new Set([...Object.keys(d.seeds), ...brands.flatMap((b) => Object.keys(brandData[b]!.seeds ?? {}))])].sort();
   const widths = (made.data as Json)["widths"] !== undefined;
+  const fluid = JSON.stringify(made.data).includes('"fluid":');
   const code = brands.length > 0 ? (widths ? RETHEME_BRANDS_WIDTHS_SOURCE : RETHEME_BRANDS_SOURCE) : widths ? RETHEME_WIDTHS_SOURCE : RETHEME_SOURCE;
   const apply = brands.length > 0 ? RETHEME_APPLY_BRANDS_SOURCE : RETHEME_APPLY_SOURCE;
   const js = [
@@ -606,8 +627,9 @@ export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintConte
     `export const data = ${JSON.stringify(made.data)};`,
     NAMES_SOURCE,
     ...d.functions.map((f) => `\n${PRINTED_MIN[hashOf(f.source)] ?? f.source}`),
+    ...(fluid ? [`\n${PRINTED_MIN[hashOf(FLUID_SOURCE)] ?? FLUID_SOURCE}`] : []),
     ...(names.length > 0 ? [`\nexport { ${names.join(", ")} };`] : []),
-    `\n// every function above by name: the one place retheme looks them up\nconst functions = { ${all.join(", ")} };`,
+    `\n// every function above by name: the one place retheme looks them up\nconst functions = { ${[...all, ...(fluid ? ["fluid"] : [])].join(", ")} };`,
     `\n${(PRINTED_MIN[hashOf(code)] ?? code).replace(/^function retheme/m, "export function retheme")}`,
     `\n${PRINTED_MIN[hashOf(apply)] ?? apply}`,
     "",
@@ -616,7 +638,7 @@ export function derivationsModule(model: ThemeModel, core: Core, ctx: PrintConte
     "// The types of derivations.js (generated by refract: do not edit).",
     "export interface Colour { l: number; c: number; h: number; alpha: number }",
     "/** The derivation data: seeds by raw path, every token with its variable and its text in each mode, how each colour made from another follows from it, the ladders and the scales. */",
-    ...DATA_TYPES(brands.length > 0, widths),
+    ...DATA_TYPES(brands.length > 0, widths, fluid),
     "export declare const data: Data;",
     "/** The seeds of this theme, as the partial raw theme a child theme writes (nested; a dotted key throws): what `retheme` takes. A pair is [the mode's default value, its other value]; one value replaces both, with a brand too. */",
     seedsType(seedKeys, seedType),

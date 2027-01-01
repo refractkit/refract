@@ -6,6 +6,7 @@ export * from "./derivations.js";
 export * from "./emit.js";
 export * from "./expression.js";
 export * from "./floor.js";
+export * from "./fluid.js";
 export * from "./fonts.js";
 export * from "./forced-colors.js";
 export * from "./layers.js";

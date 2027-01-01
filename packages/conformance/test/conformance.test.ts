@@ -29,7 +29,7 @@ describe("what the suite looked at", () => {
       expect(r.counts["present"], a.name).toBeGreaterThan(150);
       expect(r.counts["default"], a.name).toBeGreaterThan(140);
       expect(r.counts["modes"], a.name).toBeGreaterThan(80);
-      expect(r.counts["determinism"], a.name).toBe(7);
+      expect(r.counts["determinism"], a.name).toBe(8);
       expect(r.counts["isolation"], a.name).toBe(1);
       expect(r.counts["clash"], a.name).toBe(1);
       for (const k of ["color", "length", "time", "shadow", "easing", "fontFamily", "fontWeight", "lineHeight", "opacity", "ratio", "strokeStyle"]) expect(r.counts[`kind:${k}`], `${a.name} ${k}`).toBeGreaterThan(0);
@@ -360,7 +360,7 @@ describe("the suite finds what it should (each against a deliberately wrong adap
 describe("the fixtures with their expected values (step 106)", () => {
   it("expected(fixture) gives the model's values: defaults, per mode combination, per width; for every default fixture", async () => {
     const all = await fixtures();
-    expect(all.map((f) => f.name)).toEqual(["worked-example", "two-modes", "every-kind", "external", "brands", "islands", "responsive"]);
+    expect(all.map((f) => f.name)).toEqual(["worked-example", "two-modes", "every-kind", "external", "brands", "islands", "responsive", "fluid"]);
     const r = await expected(responsiveTheme);
     expect(r.fixture).toBe("responsive");
     const dense = r.tokens.find((t) => t.path === "layout.spacing.dense")!;

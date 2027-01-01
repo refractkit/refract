@@ -551,7 +551,8 @@ describe.skipIf(!existsSync(EXAMPLES))("the reference examples build the token s
       const { context, messages: contextMessages } = buildContext(raw as never, impliedOf(raw));
       expect(contextMessages, JSON.stringify(contextMessages)).toEqual([]);
       const r = buildTokens(raw as never, context, { grammar: RawTheme, units: {} });
-      expect(r.messages, JSON.stringify(r.messages)).toEqual([]);
+      // the one note of these themes: the breakpoints a fluid range defaulted to
+      expect(r.messages.filter((m) => m.code !== "value.fluid-range"), JSON.stringify(r.messages)).toEqual([]);
       const t = byPath(r.tokens)[tokenPath];
       expect(t, `${tokenPath} is a token`).toBeDefined();
       expect(t!.kind).toBe(kind);
@@ -575,13 +576,13 @@ describe.skipIf(!existsSync(EXAMPLES))("the reference examples build the token s
 // ---- 89b: the review fixes (Q592 to Q594)
 
 describe("89b: fluid on a ref, winners, css, structs, links, descriptions, grouping", () => {
-  it.skipIf(!existsSync(EXAMPLES))("fluid on a { ref } is a fluid generator of the token, and its ref is found by the raw walk (layout/08)", async () => {
+  it.skipIf(!existsSync(EXAMPLES))("fluid on a { ref } is the line between its two references, and the other end is found by the raw walk (layout/08)", async () => {
     const raw = (await import(/* @vite-ignore */ path.join(EXAMPLES, "layout/08-responsive.ts"))).default as R;
     const { context } = buildContext(raw as never);
     const r = buildTokens(raw as never, context, { grammar: RawTheme, units: {} });
-    const gap = r.tokens.find((t) => t.generators?.some((g) => g.key === "fluid" && JSON.stringify(g.data).includes("ref")));
-    expect(gap, "a token with a fluid generator on a ref").toBeDefined();
-    expect(gap!.generators![0]!.source).toMatch(/\.fluid$/);
+    const gap = r.tokens.find((t) => t.value.kind === "fluid");
+    expect(gap?.value).toEqual({ kind: "fluid", small: { kind: "ref", path: "layout.spacing.md" }, large: { kind: "ref", path: "layout.spacing.2xl" }, from: 480, to: 1280 });
+    expect(gap!.generators).toBeUndefined();
     expect(referencesOf(raw as never, RawTheme).some((x) => x.kind === "token" && x.target.startsWith("layout.spacing"))).toBe(true);
   });
   it("a mode cell beats a top-level at: no error beside tone.danger (Q592)", () => {

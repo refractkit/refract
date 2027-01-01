@@ -46,6 +46,27 @@ describe("export, then import: the same raw theme and model", () => {
     });
 });
 
+describe("sizes that grow with the width", () => {
+  const theme = { format: 2, breakpoints: { sm: 320, xl: 1120 }, modes: { density: ["normal", "compact"] }, layout: { spacing: { base: 4, scale: { sm: 2, xl: 12 }, fluid: { base: 5 }, modes: { density: { compact: { fluid: null } } }, gap: { ref: "layout.spacing.sm", fluid: { to: 900, value: { ref: "layout.spacing.xl" } } } } } };
+  it("come back as written with the profile: the scale's large end, a mode that removes it, a token between two steps", async () => {
+    const { raw, messages } = await fromDTCG({ files: await exported(theme) });
+    expect(messages.filter((m) => m.level === "error")).toEqual([]);
+    expect(JSON.stringify(raw)).toBe(JSON.stringify(theme));
+    expect(await modelOf(raw)).toEqual(await modelOf(theme));
+  });
+  it("are their small end in a plain file, said once per scale and once per token", async () => {
+    const r = await build(theme, { prefix: "df", adapters: [{ use: "dtcg" }] } as never, { adapters: { dtcg } });
+    const files = Object.entries(r.outputs["dtcg"] as Record<string, string>);
+    const tokens = JSON.parse(files.find(([k]) => k.endsWith("/tokens.json"))![1]) as R;
+    expect(tokens["layout"]["spacing"]["xl"]["$value"]).toEqual({ value: 48, unit: "px" });
+    expect(tokens["layout"]["spacing"]["gap"]["$value"]).toEqual({ value: 8, unit: "px" });
+    expect(r.messages.filter((m) => m.code === "dtcg.field-dropped").map((m) => m.problem)).toEqual([
+      "2 sizes (layout.spacing.sm, layout.spacing.xl) grow with the width, which a DTCG 2025.10 dimension cannot say: the plain file holds the small end",
+      "layout.spacing.gap grows with the width, which a DTCG 2025.10 dimension cannot say: the plain file holds the small end",
+    ]);
+  });
+});
+
 describe("relatives come back as themselves", () => {
   it("a child theme naming its parent imports to the child: `extends` and only what it set", async () => {
     const parent = plain(await load("theme", "theme.ts")) as R;

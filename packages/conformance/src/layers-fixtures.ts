@@ -121,12 +121,23 @@ export const utilitiesTheme = {
   utilities: { spacing: { include: { properties: ["paddingLeft", "paddingRight"] }, states: ["hover", "pressed", "disabled"], env: ["reduced-motion"] }, mixins: ["components.mixins.box"] },
 };
 
+/** A part that reads sizes that grow with the window: a step, a size between two steps, and a mode that stops the growth. */
+export const fluidPartsTheme = {
+  format: 2,
+  modes: { density: ["cozy", "compact"] },
+  breakpoints: { sm: 320, xl: 1600 },
+  typography: { fontSize: { base: 16, scale: "major-third", fluid: { base: 20 } } },
+  layout: { spacing: { base: 4, scale: { sm: 2, xl: 12 }, fluid: { base: 6 }, modes: { density: { compact: { fluid: null } } }, gap: { ref: "layout.spacing.sm", fluid: { value: { ref: "layout.spacing.xl" } } } } },
+  components: { b: { parts: { root: { css: { paddingLeft: { ref: "layout.spacing.gap" }, paddingTop: { ref: "layout.spacing.xl" }, fontSize: { ref: "typography.fontSize.lg" } } } } } },
+};
+
 export async function layersFixtures(): Promise<LayersFixture[]> {
   return [
     { name: "golden", theme: goldenTheme as R, islands: [{ name: "blue", theme: goldenBlue as R }] },
     { name: "moded-parts", theme: modedPartsTheme },
     { name: "conditions", theme: conditionsTheme },
     { name: "utilities", theme: utilitiesTheme },
+    { name: "fluid-parts", theme: fluidPartsTheme },
     { name: "sets-brand-mode", theme: withBrands },
     { name: "sets-brand-island", theme: parent, islands: [{ name: "x", theme: delta }] },
   ];

@@ -80,6 +80,24 @@ What a `value` is depends on the token's kind:
 
 A step of a `live` scale prints as the length the CSS resolves to, in the slot's unit, as a `{ value, unit }` length like the base: px, or rem in a rem slot such as a font size.
 
+A size that [grows with the window](../theme/typography.md#sizes-that-grow-with-the-window) has its small end as `value`, and `fluid` beside it, so a script that reads only `value` gets the size of a small window:
+
+```json
+"typography.fontSize.md": {
+  "value": { "value": 1, "unit": "rem" },
+  "fluid": {
+    "min": { "value": 1, "unit": "rem" },
+    "max": { "value": 1.25, "unit": "rem" },
+    "from": 320,
+    "to": 1280,
+    "follow": "viewport",
+    "value": "clamp(1rem, 0.9167rem + 0.4167vw, 1.25rem)"
+  }
+}
+```
+
+The size is `min` up to a width of `from` px and `max` past `to` px (`max` is the smaller one in a size that shrinks); `value` inside `fluid` is the same as CSS. An entry of `responsive` or `values` has a `fluid` of its own when its value grows.
+
 <a id="rule-json-responsive"></a>
 A token with a breakpoint entry, or one made from such a token, lists its values per width in `responsive`, as `[{ condition, value }]`, each value resolved like the default. `condition.at` is the range (`min` and `max` are breakpoint names or px, `max` not included), and `condition.mode`, when there is one, names the modes the entry is for. The list goes from wide to narrow. For a width and a combination of modes, take the entries whose range and modes both hold: the one that names more modes wins, then the last. An entry that names no mode does not replace a value found in `values`. Where that would not be enough, as for a value written for a mode's default value, the token has an entry for each combination of its modes. A token that a brand changes has one only for the combinations that need it, and leaves out an entry that says what you would read without it. [Read it from code](#read-it-from-code) has the rule as a function.
 

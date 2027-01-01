@@ -95,8 +95,6 @@ describe("the corpus layout examples", () => {
   for (const name of names) {
     it(`${name}: no structure rule is skipped, anchors and attributes equal the manifest`, async () => {
       const t = ((await import(/* @vite-ignore */ pathToFileURL(join(dir!, name)).href)) as R)["default"];
-      // 14-beast-mode.ts: `fluid` in a mode entry is an error today (a model finding, not structures'): the entry is dropped so the structures still build
-      if (name.startsWith("14-")) delete t.layout.spacing.modes.density.compact.fluid;
       const r = await run(t, {}, "df");
       expect(errors(r)).toEqual([]);
       expect(r.messages.filter((m) => m.code === "css.not-yet")).toEqual([]);

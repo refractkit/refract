@@ -7,6 +7,8 @@ import { isColourValue } from "../colour/normalize.js";
 import { parseColour } from "../colour/parse.js";
 import { chainOf } from "../functions/expression.js";
 import { evaluateChain } from "../functions/evaluate.js";
+import { fluidValue } from "../generators/fluid.js";
+import type { FluidEnd } from "../generators/fluid.js";
 import type { Tables } from "../functions/tables.js";
 import type { FnValue, ValuesQuery } from "../subsystem.js";
 import { message } from "../messages/make.js";
@@ -54,6 +56,7 @@ const keywordColour = (e: Expr): boolean => e.kind === "literal" && e.value.kind
 export function walk(e: Expr, f: (e: Expr) => void): void {
   f(e);
   if (e.kind === "derive") e.args.forEach((a) => walk(a, f));
+  else if (e.kind === "fluid") [e.small, e.large].forEach((x) => walk(x, f));
   else if (e.kind === "struct") e.layers.forEach((l) => Object.values(l).forEach((x) => walk(x, f)));
   else if (e.kind === "var" && e.fallback) walk(e.fallback, f);
 }
@@ -73,11 +76,19 @@ const fnsOf = (e: Expr): string[] => {
   return fns;
 };
 
+/** What a fluid length holds beside its small end. */
+const fluidIn = (v: V | undefined): FluidEnd | undefined => (v as { fluid?: FluidEnd } | undefined)?.fluid;
+/** A fluid length at its large end, as a plain one; any other value as it is. */
+const largeOf = (v: V | undefined): V | undefined => {
+  const f = fluidIn(v);
+  return f ? { kind: "length", value: f.max, unit: v!.unit! } : v;
+};
 /** A value as the model holds a computed one: a colour as its numeric value, a length without how it was written (but `{ literal }`, which prints as written). */
 function computedOf(v: V | undefined): Computed | undefined {
   if (v === undefined) return undefined;
   if (v.kind === "colour" || v.kind === "color") return isColourValue(v.value) ? { kind: "color", value: v.value } : undefined;
-  return v.kind === "length" ? { kind: "length", value: v.value as number, unit: v.unit as never, ...((v as { from?: string }).from === "literal" && { from: "literal" as const }) } : (v as Computed);
+  const fluid = fluidIn(v);
+  return v.kind === "length" ? { kind: "length", value: v.value as number, unit: v.unit as never, ...(fluid && { fluid }), ...((v as { from?: string }).from === "literal" && { from: "literal" as const }) } : (v as Computed);
 }
 
 /** The modes of the combinations: the product of each mode's values, the last mode varying fastest. */
@@ -151,6 +162,7 @@ export function resolveValues(given: readonly Layer[], tables: Tables, rootSize:
     if (unknown(li, e)) return "expression";
     if (isFn(e)) return deriveCss(li, t, e);
     if (stepResolved(li, t, e)) return "resolved";
+    if (e.kind === "fluid") return refsOf(e).some(live[li]!) ? "expression" : "resolved";
     if (e.kind === "struct") return e.layers.every((l) => Object.values(l).every((x) => cssOf(li, t, x) === "resolved")) ? "resolved" : "expression";
     return e.kind === "literal" || refsOf(e).length === 0 ? "resolved" : "expression";
   };
@@ -165,6 +177,7 @@ export function resolveValues(given: readonly Layer[], tables: Tables, rootSize:
     const go = (x: Expr): void => {
       if (isFn(x) && deriveCss(li, t, x) === "resolved") refsOf(x).forEach((p) => add(p, "value"));
       else if (x.kind === "ref") add(x.path, stepResolved(li, t, x) ? "value" : "reference");
+      else if (x.kind === "fluid") refsOf(x).forEach((p) => add(p, cssOf(li, t, x) === "resolved" ? "value" : "reference"));
       else if (x.kind === "derive") x.args.forEach(go);
       else if (x.kind === "struct") x.layers.forEach((l) => Object.values(l).forEach(go));
       else if (x.kind === "var" && x.fallback) go(x.fallback);
@@ -351,6 +364,19 @@ export function resolveValues(given: readonly Layer[], tables: Tables, rootSize:
         }
         return { kind: s.valueKind, value: layersOut };
       }
+      if (e.kind === "fluid") {
+        if (unknown(li, e)) {
+          const u = unknownText(e)!;
+          report(message("value.function-live", path, `a fluid size needs both its ends as numbers, and ${u.what}`, "give the source a length the build knows, or remove fluid"));
+          return undefined;
+        }
+        const ends = [e.small, e.large].map((x) => evaluateAt(t, x, combo, path));
+        if (!ends[0] || !ends[1]) return undefined;
+        const made = fluidValue(ends[0], ends[1], e, rootSize) as V | undefined;
+        if (!made) report(message("value.function-kind", path, `a fluid size runs between two lengths in px or rem, and an end of ${t.path} is ${JSON.stringify(ends.map((v) => `${String(v!.value)}${v!.unit ?? ""}`).join(" to "))}`, "write both ends in px or rem"));
+        else if ((fluidIn(made)?.max ?? Infinity) < (made.value as number) && !messages[0]!.some((m) => li > 0 && m.code === "value.fluid-shrinks" && m.path === t.path)) report(message("value.fluid-shrinks", t.path, `${t.path} is larger at its small end than at its large one, so it gets smaller as the ${e.follow ?? "window"} grows`, "raise the large end (fluid: { base }), or lower the token's base, if it should grow"));
+        return made;
+      }
       if (!isFn(e)) return undefined;
       const refs = refsOf(e);
       if (refs.some((p) => !map.has(p))) return undefined; // an unknown token is `ref.unknown-token`'s, once
@@ -392,7 +418,17 @@ export function resolveValues(given: readonly Layer[], tables: Tables, rootSize:
           ends.push({ token: t.path, mapped: now, unmapped: was });
         }
       }
-      return r.value;
+      // over a fluid length the result is fluid too: the same chain at the large end
+      const grown = refs.flatMap((p) => fluidIn(val(p, combo)) ?? []);
+      if (grown.length === 0 || r.value?.kind !== "length") return r.value;
+      const [{ max: _, ...range }] = grown as [FluidEnd];
+      if (grown.some((g) => g.from !== range.from || g.to !== range.to || g.follow !== range.follow)) {
+        if (cssOf(li, t, e) === "resolved") report(message("value.function-argument", path, `${t.path} is worked out from fluid sizes with different ranges, and one size can't follow both`, "give the sizes it reads the same range (from, to, follow)"));
+        return r.value;
+      }
+      const big = { ...context, resolve: (p: string) => largeOf(val(p, combo)) };
+      const end = evaluateChain(largeOf(source)!, chainOf(e, tables.functions, big).entries, big).value;
+      return end && end.value !== r.value.value ? ({ ...r.value, fluid: { max: end.value as number, ...range } } as V) : r.value;
     }
 
     ats.push((path, modes = {}, width) => {

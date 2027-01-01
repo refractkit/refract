@@ -211,7 +211,7 @@ On a token the profile holds `source` (the raw path, left out when it is the tok
 (the producer's ids, `{ figma: "VariableID:12:34" }`). Names, `$description` and ids travel on every token, mixin and
 owner (a component, a mixin group, a `globals` entry: anything that is not a token) under this one key. A token also carries the authoring form that made its `$value` where re-reading the `$value`
 would not give it back: a generator key (`ladder`, `scale`), a derivation, a combination value, a `when` entry with `at`
-or `container`, and a fluid scale's `fluid`.
+or `container`, and a fluid size's `fluid`. A dimension in DTCG is one length, so the `$value` of a fluid size is its small end; without the profile a note says so (`dtcg.field-dropped`).
 
 <a id="rule-profile-written"></a>
 For a value import does not read from the `$value`, the profile keeps `written`: the value exported in each cell a file

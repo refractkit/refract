@@ -84,6 +84,12 @@ describe("what the golden calls breaking", () => {
     expect(node.breaking).toBe("");
     expect(node.allowed).toContain('added: stable Expr["clamp"]');
   });
+  it("takes an added optional member of a type written in a union as an addition, and a required one as breaking", () => {
+    const number = (more: string) => types(/readonly kind: "number";\n {4}readonly value: number;\n/, `readonly kind: "number";\n    readonly value: number;\n    ${more}\n`);
+    expect(number("readonly precision?: { readonly places: number };")).toMatchObject({ breaking: "", allowed: expect.stringContaining('changed: stable TypedValue["number"]') });
+    expect(number("readonly precision: number;").breaking).toContain('changed: stable TypedValue["number"]');
+    expect(types(/readonly kind: "number";\n {4}readonly value: number;\n/, 'readonly kind: "number";\n    readonly value?: number;\n').breaking).toContain('changed: stable TypedValue["number"]');
+  });
   it("does not read a parameter's name or a union's order", () => {
     expect(adapter("camel(s: string)", "camel(text: string)")).toEqual(none);
     expect(adapter('export type Cascade = "tokens" | "layers" | "resolve";', 'export type Cascade = "resolve" | "tokens" | "layers";')).toEqual(none);

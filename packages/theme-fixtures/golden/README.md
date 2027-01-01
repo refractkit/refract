@@ -55,8 +55,8 @@ differ. The island file `scopes/blue.css` is `css-only/`'s in both layouts (Q145
 `extras/` is a second, CSS-only golden for the constructs the worked example leaves out: breakpoints and a container,
 `sets`, `vars`/`local`, a live seed, `external`, an instance part, a `nests: true` component and a moded part rule.
 Run 3 (T0.S8) adds `states` and `at` groups, `{ any }`, axis value maps, `fontFaces`, container `$sizes` and
-`container: true`, a responsive axis, `themeSurface`, the `reducedMotion` floor, a transition and an animation token, and `fluid` as the
-"not built yet" warning case. Its `expected/theme.css` and `expected/manifest.json` are hand-traced to the records in
+`container: true`, a responsive axis, `themeSurface`, the `reducedMotion` floor, a transition and an animation token, and a
+`fluid` scale. Its `expected/theme.css` and `expected/manifest.json` are hand-traced to the records in
 `expected/TRACE.md` (picks and findings at the end); `expected/` holds no package, only those two files plus
 `fonts.css` (the `@font-face` rules) and `messages.json` (the build's warning).
 

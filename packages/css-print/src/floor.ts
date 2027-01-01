@@ -37,7 +37,7 @@ export const FEATURES: readonly Feature[] = [
   { name: "forced-colors", needs: { chrome: 89, safari: 16.4, firefox: 89 }, test: /@media\s[^{]*forced-colors/ },
   { name: ":has()", caniuse: "css-has", needs: { chrome: 105, safari: 15.4, firefox: 121 }, test: /:has\(/ },
   // `@container`, and the `container` shorthand and longhands that establish one
-  { name: "containers", caniuse: "css-container-queries", needs: { chrome: 106, safari: 16, firefox: 110 }, test: /@container\b|(?<![\w-])container(?:-type|-name)?\s*:/ },
+  { name: "containers", caniuse: "css-container-queries", needs: { chrome: 106, safari: 16, firefox: 110 }, test: /@container\b|(?<![\w-])container(?:-type|-name)?\s*:|\dcqi\b/ },
   // `env: [{ dir: "rtl" }]` prints `:where(:dir(rtl))`; `:where()` forgives an unknown selector, so below the line the rule never matches
   { name: ":dir()", caniuse: "css-dir-pseudo", needs: { chrome: 120, safari: 16.4, firefox: 49 }, test: /:dir\(/ },
   // no caniuse id: Chrome 119, Safari 16.5, Firefox 88 (MDN); the `userInvalid` state

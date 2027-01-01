@@ -3,6 +3,7 @@
 // value. The number rule is the interface's: a length is kept in px and printed in its slot's unit (`entry.unit`, `model.context.rootSize`), a time is ms, a colour is `core.spell(…, "oklch")`.
 import type { Core, EntryValue, Expr, ModeInfo, ThemeModel, Token, ValueEntry, WhenValue } from "@refractkit/core/adapter";
 import { exprText, literalText, NoForm } from "./expression.js";
+import { fluidText } from "./fluid.js";
 import { bindingSelector, boundBy, modeSelector, modeSelectors, setsSelectors, unsetCondition, windowText } from "./selectors.js";
 import { carriers, rootOf, rootSelector } from "./sheet.js";
 import type { Mode } from "./selectors.js";
@@ -25,12 +26,15 @@ const digits = (n: number): string => {
 export class NotYet extends Error {}
 
 /** A resolved value as CSS text: the value carries its unit (a length in its slot's unit, a time in ms), so this adds none. */
-export function valueText(v: EntryValue, core: Core): string {
-  const x = v as { kind: string; value?: unknown; unit?: string; text?: string };
+export function valueText(v: EntryValue, n: Pick<Names, "core" | "rootSize">): string {
+  const { core } = n;
+  const x = v as { kind: string; value?: unknown; unit?: string; text?: string; fluid?: unknown };
   switch (x.kind) {
     case "color":
       return core.spell(v, "oklch");
     case "length":
+      if (x.fluid !== undefined) return fluidText(v as never, n.rootSize);
+    // falls through
     case "time":
       return `${digits(x.value as number)}${x.unit}`;
     case "number":
@@ -62,7 +66,7 @@ function shadowText(e: ValueEntry, n: Names): string {
     if (x.kind === "css" && typeof x.text === "string") return x.text;
     // a length written as a string (`"0.25rem"`) prints as written
     if (typeof x.value === "string") return x.value;
-    return x.kind === "length" ? valueText(f!, n.core) : `${digits(x.value)}px`;
+    return x.kind === "length" ? valueText(f!, n) : `${digits(x.value)}px`;
   };
   return layers
     .map((layer, i) => {
@@ -130,7 +134,7 @@ export function declarationValue(e: ValueEntry, n: Names): string {
   }
   if (e.value.kind === "shadow") return shadowText(e, at);
   if (STRUCTURED_KINDS.has(e.value.kind)) return structuredText(e, at);
-  return valueText(e.value, n.core);
+  return valueText(e.value, n);
 }
 
 /** What the sheet prints a token's value as, from the model's resolved value, whatever its form (a reference prints as the value it resolves to). Undefined when core cannot know the value. */

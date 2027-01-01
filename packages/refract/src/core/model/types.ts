@@ -22,8 +22,12 @@ export type LengthUnit =
 
 /** A value with its kind. The last member is a subsystem kind registered through the `kinds` hook. */
 export type TypedValue =
-  /** `from: "string"`: the length was written as a string (`"9999px"`, `"1.5rem"`): it prints as written, where only a bare number converts to the slot's unit. A scale step derived from it keeps the flag. */
-  | { readonly kind: "length"; readonly value: number; readonly unit: LengthUnit; readonly from?: "string" | "literal" }
+  /**
+   * `from: "string"`: the length was written as a string (`"9999px"`, `"1.5rem"`): it prints as written, where only a bare number converts to the slot's unit. A scale step derived from it keeps the flag.
+   * `fluid`: the length grows with the width: `value` is its small end, at the width `from` and below; `max`, in the same unit, its value at `to` and above
+   * (px; smaller than `value` for one that shrinks); in between a straight line. An output with one number per token takes `value`.
+   */
+  | { readonly kind: "length"; readonly value: number; readonly unit: LengthUnit; readonly from?: "string" | "literal"; readonly fluid?: { readonly max: number; readonly from: number; readonly to: number; readonly follow?: "container" } }
   | { readonly kind: "number"; readonly value: number }
   /** `"#rrggbb"` or `"rgb(r g b / a)"`, resolved and mapped by the build. */
   | { readonly kind: "color"; readonly value: string }
@@ -54,6 +58,8 @@ export type Expr =
   /** Any CSS variable, by name, with an optional fallback. */
   | { readonly kind: "var"; readonly name: string; readonly fallback?: Expr }
   | { readonly kind: "derive"; readonly fn: DeriveFn; readonly args: readonly Expr[]; readonly params?: Readonly<Record<string, string | number | boolean>> }
+  /** A length that grows with the viewport (or the nearest container): `small` at the width `from` and below, `large` at `to` and above, a straight line between (px). */
+  | { readonly kind: "fluid"; readonly small: Expr; readonly large: Expr; readonly from: number; readonly to: number; readonly follow?: "container" }
   /** A structured value of a registered kind (shadow, transition, ...): layers of named fields, each an expression. */
   | { readonly kind: "struct"; readonly valueKind: string; readonly layers: readonly Readonly<Record<string, Expr>>[] };
 
@@ -805,6 +811,19 @@ export interface DerivationLadder {
   /** The pins as written. @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
   readonly at: Readonly<Record<string, unknown>>;
 }
+/** The large end and the range of a scale that grows with the width. @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
+export interface DerivationFluid {
+  /** The large end's base, in px. @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
+  readonly base?: number;
+  /** @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
+  readonly ratio?: number;
+  /** The width the small end holds up to, in px. @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
+  readonly from: number;
+  /** The width the large end holds from, in px. @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
+  readonly to: number;
+  /** @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
+  readonly follow?: "container";
+}
 /** The scale a seed writes, completed: its curve, the seed and ratio tokens it reads, and its steps (an exponent of the ratio, or a factor). @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
 export interface DerivationScale {
   /** @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
@@ -823,10 +842,12 @@ export interface DerivationScale {
   readonly precision?: number;
   /** @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
   readonly steps: Readonly<Record<string, number>>;
+  /** When the steps grow with the width: the large end's own base (px) and ratio, where the theme writes them (else the small end's), the range in px, and what it follows. @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
+  readonly fluid?: DerivationFluid;
   /** The pins as written in the base, step → literal; a pinned step is fixed under `retheme`. @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
   readonly at?: Readonly<Record<string, number | string>>;
   /** The mode cells that change the scale, each with only what it changes: the mode combination, the base's number (`value`, in px for a length; the text of a unit the browser works out, such as `1.25em`), the ratio, the curve, the precision, `steps`, the steps it makes another way than the base (a pinned one too, and `ratio` for a live scale's ratio token), and `at`, every pin that holds there (the base's with the entry's merged over), always there. The cell with the most modes comes first, two alike in the theme's order: the base's number is the first matching cell's, a step is made by the first matching cell that lists it. @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
-  readonly cells?: readonly { readonly modes: Readonly<Record<string, string>>; readonly value?: number | string; readonly curve?: "modular" | "multiples"; readonly ratio?: number; readonly steps?: Readonly<Record<string, number>>; readonly precision?: number; readonly at: Readonly<Record<string, number | string>> }[];
+  readonly cells?: readonly { readonly modes: Readonly<Record<string, string>>; readonly value?: number | string; readonly curve?: "modular" | "multiples"; readonly ratio?: number; readonly steps?: Readonly<Record<string, number>>; readonly precision?: number; /** `null`: the steps do not grow there. */ readonly fluid?: DerivationFluid | null; readonly at: Readonly<Record<string, number | string>> }[];
 }
 /** What a token is to `retheme`: where it comes from (`seed`, `scale`), how it prints (`form`) and the modes its printed declaration depends on. @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */
 export interface DerivationToken {

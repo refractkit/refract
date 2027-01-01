@@ -156,8 +156,7 @@ Left out, and why: component variables (`card`'s `pad`) have no key in the golde
 
 Run 3 adds to the same theme the constructs of the later records: `states` and `at` groups, `{ any }`, axis value
 maps (per-part content, a state key in a value), `fontFaces`, container `$sizes` and `container: true`,
-`themeSurface`, the `reducedMotion` floor, a transition and an animation token, and `fluid` as the "not built yet"
-case. New files: `fonts.css` and `messages.json`. Line numbers are `theme.css` lines unless named.
+`themeSurface`, the `reducedMotion` floor, a transition and an animation token, and a `fluid` scale. New files: `fonts.css` and `messages.json`. Line numbers are `theme.css` lines unless named.
 
 ### Token graph additions
 
@@ -172,7 +171,7 @@ case. New files: `fonts.css` and `messages.json`. Line numbers are `theme.css` l
 | `animation.transitions.fade` | none | `duration.fast`, `easing` | {} | {} | the shorthand over their variables |
 | `animation.keyframes.fade-in` | none | none | {} | {} | no variable: an `@keyframes` block (58-66) |
 
-Nothing new is moded and nothing folds per mode; `fluid` is skipped, so the spacing steps print as in run 1.
+Nothing new is moded and nothing folds per mode; the spacing steps are fluid, and the modes only pick among them.
 
 ### `theme.css`
 
@@ -182,7 +181,7 @@ Nothing new is moded and nothing folds per mode; `fluid` is skipped, so the spac
 | `--ex-color-ink` (14) | A0008.3 "One rule per output class": a plain colour prints its resolved `oklch()` |
 | `--ex-font…`, `-fontWeight…` (17-20) | A0002.9 "`fontFamily` tokens name the families as before": the stack as written (the worked-example golden prints `'JetBrains Mono', …` as written); A0010.6 names |
 | no `@font-face` in `theme.css` | A0010.2 "the theme's `@font-face` rules print to the document-level `fonts.css` subpath"; A0002.9 "Outputs" (Q482, Q488) |
-| spacing steps unchanged (21-26) | C33 / C60: `fluid` on a length slot is a theme-level key not built yet, skipped with a warning (`messages.json`); "the rest builds" |
+| spacing steps, each a `clamp()` (23-27) | A0002.9 "Fluid sizes": small end `base` 4, large end 5, factors shared, from `sm` (640) to `lg` (1024); `b` is (large - small) / 384 * 100, `a` is small - 640 * b / 100, 4 decimals; the seed prints plain |
 | `--ex-duration: 200ms`, `-fast: 120ms` (27-28) | A0008.3 the time kind: "a number in ms"; catalogue rows "a number prints `ms`" |
 | `--ex-ease` (29) | A0008.3 the easing kind: "as written" (Q395) |
 | `--ex-animate-fade-in` (30) | A0008.3 the animation kind (Q391): "it prints the `animation` shorthand (the keyframes name per the `name` reference form)", `duration` and `timingFunction` "defaulting to the `duration` and `easing` groups' `base`"; a structured value prints as a `join` (A0008.3 "Print"), so its token fields print `var()`. The defaults printed as references, not values, is pick P11; the name `ex-fade-in` is pick P12; field order pick P13 |
@@ -224,8 +223,7 @@ Nothing new is moded and nothing folds per mode; `fluid` is skipped, so the spac
 
 | Entry | Record |
 |---|---|
-| one `build.not-yet` warning at `layout.spacing.fluid` | C33 (ADR 0006 decision 2): a theme-level key not built yet is skipped with a `build.not-yet` warning; C60's row "`fluid` on any length slot … fluid scales (M2.6, D1)"; path C9 |
-| `problem` and `fix` | C33's text: "`<feature>` is not built in `<running version>` (arrives in `<when>`, C60)", `<when>` "a later 0.2 release" while the 0.2.x number is open; the fix "remove it, or keep it: it is skipped until then"; C1 fields (no final full stop, lower-case start) |
+| one `value.fluid-range` note at `layout.spacing.fluid` | A0002.9 (Q489): a defaulted range is named in a build note; path C9 |
 | no `file`, `line`, `theme`, `sources` | C1: `theme` only with an extends chain, `sources` only for two-sided messages; `file` and `line` left out of the golden (pick P21: positions are a TS theme's M4.4 work, and the golden must not depend on where the fixture sits) |
 | no other message | breakpoints are declared (no Q490 note); C55: both families are named by a `fontFamily` token; C56: `button.root` sets weight 700 with `Inter`, whose face covers `100 900`, and nothing else sets a weight; C52: no `data` or `aria` entry; C51: `sheet.title` reads `sheet` from inside, not from the root; the live seed has no message (F4); the `neutral` default and Q287 (F8) |
 
@@ -327,8 +325,8 @@ Q495; `any(…)`; `@<container>/<size>`).
   spec said five, corrected in this step. The worked-example statement has 31 names.
 - **Tests derive their expectation** (review M2, M4, m2): `test/extras.test.ts` now compares the layer statement
   with C38's list built from the band table, each `@font-face`'s descriptors with `extras.ts`'s faces (P20's order,
-  `display` default), the message text with C33's template, and each part's `attributes` with run 2's rule (axes
-  the part carries, then the component's modes; none on an instance part), and checks that `fluid` left no trace in
+  `display` default), and each part's `attributes` with run 2's rule (axes
+  the part carries, then the component's modes; none on an instance part), and checks the numbers of the fluid steps in
   `theme.css`. Deriving each property's `conditions` from the CSS is a builder's job: T6 compares its output with
   this golden.
 - **P25** (review m6): an instance part's `instance` key sits after `stateAttributes`, before `$extensions`.

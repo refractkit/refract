@@ -52,6 +52,11 @@ for (const file of ["src/retheme-source.ts", "src/retheme-apply-source.ts"]) {
       sources.add(m[1].replace(/^[ \t]*\/\/#(?!end)([a-z ]+)\n([\s\S]*?)^[ \t]*\/\/#end\n/gm, (_, kind, lines) => (kind.split(" ").every((k) => ({ brands, plain: !brands, widths, flat: !widths })[k]) ? lines : "")));
 }
 
+const fluid = /String\.raw`([\s\S]*?)`;$/m.exec(readFileSync(new URL("src/fluid-source.ts", here), "utf8"));
+if (fluid === null) throw new Error("gen-printed-min: src/fluid-source.ts has no source text");
+sources.add(fluid[1]);
+exported.add("fluid");
+
 // the top-level names a text declares and another text (or the module's export list) reads stay; a helper nothing reads is dropped
 const declared = (code) => [...code.matchAll(/^(?:function|const|let|var) ([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
 const min = async (code) => {

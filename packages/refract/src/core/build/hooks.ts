@@ -5,6 +5,7 @@
 // (`schema` and `kinds` are data, read when the grammar is composed; `functions` apply when the values resolve, M1.T3.S8; `catalogue` is data the utilities read.)
 // Each hook gets its own slice and a frozen copy of the context (plain data is copied and frozen; the two functions on the context are not): a hook that writes to either
 // throws. A hook that throws is a broken subsystem: it becomes the error message `build.hook-failed` naming `<key>.<hook>` and the cause, never a rejected `build()`.
+import { liveEnds } from "../generators/fluid.js";
 import { message } from "../messages/make.js";
 import type { Message } from "../messages/index.js";
 import { buildTokens } from "../model/tokens.js";
@@ -65,7 +66,7 @@ const inDomain = (key: string, path: string): boolean => path === key || path.st
 const domainOf = (path: string): string => path.split(".")[0]!;
 
 /** The kinds of value a `tokens` hook or a generator may make: literals, references, `var()` and external values (the default walk makes them), derivations and structured values. */
-const VALUE_KINDS: ReadonlySet<string> = new Set(["literal", "ref", "var", "external", "derive", "struct"]);
+const VALUE_KINDS: ReadonlySet<string> = new Set(["literal", "ref", "var", "external", "derive", "fluid", "struct"]);
 
 /** The context a hook gets. `walk` and `report` are the only functions on it. */
 function contextOf(sub: Subsystem, slice: Slice, env: HookEnv, out: Message[]): HookContext {
@@ -238,6 +239,9 @@ export function runTokens(subsystems: readonly Subsystem[], merged: Readonly<Rec
       tokens = [...rest.slice(0, insert), ...made, ...rest.slice(insert)];
     }
     tokens = expandGenerators(subsystems, merged, env, tokens, messages, origins);
+    const grown = liveEnds(tokens, (path, problem, fix) => messages.push(msg("build.generator-invalid", path, problem, fix)));
+    grown.forEach((t, i) => origins.has(tokens[i]!) && origins.set(t, origins.get(tokens[i]!)!));
+    tokens = grown;
   } catch (e) {
     messages.push(failed(e));
   }
@@ -292,6 +296,8 @@ function expandGenerators(subsystems: readonly Subsystem[], merged: Readonly<Rec
         continue;
       }
       const use = (t.generators ?? []).find((g) => g.key === key);
+      const other = byKey.get(key)?.[0]?.spec.with;
+      if (!use && other !== undefined && t.generators?.some((g) => g.key === other)) continue;
       if (!use) {
         const m = inModes.find((u) => u.key === key)!;
         messages.push(msg("build.token-mode-adds", m.source, `${key} is written under a mode, and ${t.path} has no ${key} beside its base: a mode never adds a token`, `write ${key} on ${t.path} first, then its data for this mode`));

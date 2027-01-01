@@ -17,7 +17,6 @@ export const whenOf = (row: NotYet): string => row.release ?? (row.outside02 ? "
 export const NOT_YET_KEYS: Readonly<Record<string, NotYet>> = {
   presets: { feature: "presets", milestone: "M3.1" },
   stateGuard: { feature: "a state guard or native (guard, native)", milestone: "M3.1" },
-  fluid: { feature: "fluid scales", milestone: "M2.6" },
   classAtoms: { feature: "budget.classAtoms (atomic output)", milestone: "M4.1" },
   sourceMap: { feature: "source maps", milestone: "M4.4" },
 };

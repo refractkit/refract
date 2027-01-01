@@ -54,6 +54,7 @@ const sub = (from: string | RegExp, to: string) => (_p: string, t: string): stri
 describe("the layers form catches a wrong adapter (chromium; engine-independent mutations of the printed CSS)", () => {
   const golden = async () => (await layersFixtures()).filter((f) => f.name === "golden");
   const moded = async () => (await layersFixtures()).filter((f) => f.name === "moded-parts");
+  const fluid = async () => (await layersFixtures()).filter((f) => f.name === "fluid-parts");
   const utilities = async () => (await layersFixtures()).filter((f) => f.name === "utilities");
   const MUTATIONS: [string, () => Promise<Awaited<ReturnType<typeof golden>>>, (p: string, t: string) => string][] = [
     ["the base utilities below the parts (refract.reset)", utilities, sub("@layer refract.base.utilities {", "@layer refract.reset {")],
@@ -81,6 +82,8 @@ describe("the layers form catches a wrong adapter (chromium; engine-independent 
     ["a combination cell is wrong", moded, sub(/3px/g, "33px")],
     ["a state x mode carrier is wrong", moded, sub(/6px/g, "66px")],
     ["an axis x axis revert-layer is wrong", moded, sub(/7px/g, "77px")],
+    ["a size that grows with the window has the wrong large end", fluid, sub(/, 72px\)/g, ", 50px)")],
+    ["a mode that stops the growth does not", fluid, sub(/, 48px\)/g, ", 47px)")],
   ];
   it.each(MUTATIONS)("%s", async (_name, fixtures, fn) => {
     const hits = { n: 0 };

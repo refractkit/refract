@@ -227,11 +227,8 @@ describe("the examples corpus builds with no skip list (step 162's, widened)", (
     if (errors.length > 0) failed.push(`${short(file)}: ${[...new Set(errors)].join(", ")}`);
     else expect(String(r.outputs["css"]?.["theme.css"]).startsWith("@layer ")).toBe(true);
   });
-  it("by name: the files that still fail, none of them for a kind or a rule this step prints; a rule over a preset's state is reported and left out, the file prints (Q949)", () => {
+  it("every file builds; a rule over a preset's state is reported and left out, the file prints (Q949)", () => {
     if (dir === undefined) return;
-    expect(failed).toEqual([
-      "layout/14-beast-mode.ts: build.generator-invalid, build.token-mode-adds",
-      "typography/13-beast-mode.ts: build.generator-invalid, build.token-mode-adds",
-    ]);
+    expect(failed).toEqual([]);
   });
 });

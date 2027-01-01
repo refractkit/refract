@@ -65,6 +65,7 @@
     "@rollup/plugin-terser": "^0.4.4",
     "@rollup/plugin-typescript": "^11.1.6",
     "@refractkit/core": "workspace:^",
+    "@refractkit/css-print": "workspace:^",
     "@refractkit/dtcg": "workspace:^",
     "@theme-registry/theme-fixtures": "workspace:^",
     "@types/node": "^24",

@@ -28,6 +28,7 @@ export function walkExpr(e: Expr, visit: Visitor): void {
   if (visit(e) === false) return;
   if (e.kind === "derive") e.args.forEach((a) => walkExpr(a, visit));
   else if (e.kind === "struct") e.layers.forEach((l) => Object.values(l).forEach((x) => walkExpr(x, visit)));
+  else if (e.kind === "fluid") [e.small, e.large].forEach((x) => walkExpr(x, visit));
   else if (e.kind === "var" && e.fallback) walkExpr(e.fallback, visit);
 }
 
@@ -47,8 +48,8 @@ const round4 = (n: number): number => Math.round(n * 1e4) / 1e4 || n;
  */
 function shaped(t: Token, c: Computed | undefined, css: boolean, rootSize: number): EntryValue | undefined {
   if (c === undefined) return undefined;
-  const v = c as { kind: string; value?: unknown; unit?: string; text?: string };
-  if (v.kind === "length" && t.unit === "rem" && v.unit === "px" && (v as { from?: string }).from !== "literal") return { kind: "length", value: round4((v.value as number) / rootSize), unit: "rem" };
+  const v = c as { kind: string; value?: unknown; unit?: string; text?: string; fluid?: { max: number } };
+  if (v.kind === "length" && t.unit === "rem" && v.unit === "px" && (v as { from?: string }).from !== "literal") return { kind: "length", value: round4((v.value as number) / rootSize), unit: "rem", ...(v.fluid && { fluid: { ...v.fluid, max: round4(v.fluid.max / rootSize) } }) } as EntryValue;
   if (v.kind === "number" && t.kind === "time") return { kind: "time", value: v.value as number, unit: "ms" } as EntryValue;
   if (t.kind === "easing" && (v.kind === "css" || v.kind === "string") && EASING.test(String(v.text ?? v.value).trim())) return { kind: "easing", value: String(v.text ?? v.value).trim() } as EntryValue;
   if (css) return c as EntryValue;

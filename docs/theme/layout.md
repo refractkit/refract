@@ -120,7 +120,38 @@ Also:
 - A seed from another token: `base` may be a reference, `spacing: { base: ref("layout.sizes.seed"), scale: { sm: 1, md: 2 } }` prints `--acme-spacing: var(--acme-sizes-seed)`. It must be a number or a length: a text such as `"clamp(1rem, 2vw, 2rem)"` cannot grow a scale (`build.generator-invalid`: a scale grows from a number).
 - A [mode](#add-a-density-mode) changes a step's value, or the seed or the factors, but never adds a step the scale does not have (`build.token-mode-adds`).
 
-> **Not built yet:** fluid steps, `fluid: { to: "xl", base: 5 }` beside `base` and `scale`: the build warns and skips the key.
+### Spacing that grows with the window
+
+`fluid` beside `base` and `scale` gives the seed of a large window, and every step grows between the two widths. A gap may run between two steps, as `section` does here.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { sm: 320, md: 768, xl: 1280 },
+  layout: {
+    spacing: {
+      base: 4, // the seed up to 320px
+      scale: { sm: 2, md: 4, xl: 8 },
+      fluid: { from: "sm", to: "xl", base: 5 }, // the seed from 1280px
+      section: { ref: "layout.spacing.md", fluid: { from: "sm", to: "xl", value: ref("layout.spacing.xl") } },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-spacing: 4px;
+  --acme-spacing-sm: clamp(8px, 7.3333px + 0.2083vw, 10px);
+  --acme-spacing-md: clamp(16px, 14.6667px + 0.4167vw, 20px);
+  --acme-spacing-xl: clamp(32px, 29.3333px + 0.8333vw, 40px);
+  --acme-spacing-section: clamp(16px, 8px + 2.5vw, 40px);
+}
+```
+
+It works on `gutters`, `sizes` and the `borders` lengths too. The keys, the container form and what a mode or a brand may change are in [Sizes that grow with the window](typography.md#sizes-that-grow-with-the-window). A scale of factors has no `ratio` at its large end: both ends share the factors.
 
 ### Pin one step
 

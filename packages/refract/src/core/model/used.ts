@@ -31,6 +31,10 @@ function readsOf(e: Expr, out: Set<string>): void {
     case "struct":
       for (const layer of e.layers) for (const v of Object.values(layer)) readsOf(v, out);
       return;
+    case "fluid":
+      readsOf(e.small, out);
+      readsOf(e.large, out);
+      return;
     case "var":
       if (e.fallback !== undefined) readsOf(e.fallback, out);
       return;

@@ -37,6 +37,8 @@ function formAt(form: R, px: number, bps: Bps, base: unknown, dark: readonly str
     // the dark half of a pair is a value of the mode, which beats the width of the token's own
     if (theme !== undefined && Array.isArray(was) && was.length === 2 && !Array.isArray(won.v)) tables[theme] = { ...Object.fromEntries(dark.map((d) => [d, was[1]])), ...tables[theme] };
     for (const k of ["ladder", "harmony"]) if (typeof out[k] === "string" || Array.isArray(out[k])) out[k] = true;
+    // a seed with a value of its own for the width has plain steps there (ADR 0002 d9)
+    delete out["fluid"];
     out["base"] = won.v;
   } else if (base !== undefined && out["base"] === undefined && Object.keys(out).length > 0) out["base"] = base;
   return { ...out, ...(Object.keys(tables).length > 0 && { modes: tables }) };

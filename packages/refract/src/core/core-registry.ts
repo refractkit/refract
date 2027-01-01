@@ -1,12 +1,18 @@
 // What core itself registers (ADR 0008 decisions 1, 3, 5): one hook-shaped record, so the registry's uniqueness check, the generator selection and the scale grammar read
 // the same names (`registry.ts` wraps it as the pseudo-subsystem `core`). A leaf module (it imports only the function table, itself a leaf), so the grammar can read it.
-// `modular` and `multiples` are built (M1.T3.S7, `generators/scale.ts`); PROVISIONAL: `fluid` is a stub until M1.T3.S15 and their names and the selection are real.
+// `modular` and `multiples` are built (M1.T3.S7, `generators/scale.ts`); `fluid` is read by both (`generators/fluid.ts`).
 import { kw, rows } from "./catalogue.js";
 import { CORE_FUNCTION_SPECS } from "./functions/core-functions.js";
 import { expandScale, scaleForm } from "./generators/scale.js";
-import type { CatalogueEntry } from "./subsystem.js";
+import { message } from "./messages/make.js";
+import type { CatalogueEntry, GeneratorSeed, HookContext } from "./subsystem.js";
 
-const stub = (): never[] => [];
+/** `fluid` beside a scale is the scale's to read (its steps hold both ends); with no scale there is no step to grow. */
+const expandFluid = (_data: unknown, seed: string, context: HookContext, { token }: GeneratorSeed): never[] => {
+  const use = token.generators?.find((g) => g.key === "fluid");
+  if (use && !token.generators!.some((g) => g.key === "scale")) context.report(message("build.generator-invalid", use.source, `fluid makes the steps of a scale grow, and ${seed} has no scale`, 'write a scale beside it (scale: "major-third"); for one value, write a reference with its other end: { ref, fluid: { value } }'));
+  return [];
+};
 
 /** The `curve` a scale's data selects: written, else `multiples` when it has `factors`, else `modular` (spec 72: `scale: 1.25`, `"major-third"`, `{ ratio }`, `{ factors }`); one inference, `scaleForm`'s. */
 export const scaleCurve = (data: unknown): string | undefined => scaleForm(data)?.curve ?? "modular";
@@ -14,7 +20,7 @@ export const scaleCurve = (data: unknown): string | undefined => scaleForm(data)
 export const CORE_GENERATORS = {
   modular: { for: "scale", curveOf: scaleCurve, modes: true, expand: expandScale },
   multiples: { for: "scale", curveOf: scaleCurve, modes: true, expand: expandScale },
-  fluid: { for: "fluid", curveOf: () => "fluid", expand: stub }, // stub
+  fluid: { for: "fluid", curveOf: () => "fluid", with: "scale", modes: true, expand: expandFluid },
 } as const;
 
 /** Core's four derivation functions (`multiply`, `add`, `pow`, `round`), with their arguments, kind rules and JS forms. */

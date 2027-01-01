@@ -5,16 +5,20 @@ import typescript from '@rollup/plugin-typescript';
 import external from 'rollup-plugin-peer-deps-external';
 import ts from 'typescript';
 
-// The value shapes are DTCG 2025.10's, written once in the DTCG adapter. No adapter depends on another, so the bundle takes that one file from its source (it imports types only)
-// and keeps what this adapter reads; `@refractkit/dtcg` is a dev dependency, for the types and the tests. Any other import from the DTCG adapter fails the build.
-const shapes = fileURLToPath(new URL('../refract-dtcg/src/shapes.ts', import.meta.url));
-const bundleShapes = () => ({
-  name: 'bundle-dtcg-shapes',
-  resolveId: (source) => (source === '@refractkit/dtcg' ? { id: shapes, moduleSideEffects: false } : null),
+// The value shapes are DTCG 2025.10's, written once in the DTCG adapter, and a fluid length's `clamp()` is the CSS family's, written once in the private shared printing package. No adapter depends
+// on another, so the bundle takes those two files from their source (they import types only, or nothing) and keeps what this adapter reads; both packages are dev dependencies, for the types and the
+// tests. Any other import from them fails the build.
+const files = new Map([
+  ['@refractkit/dtcg', fileURLToPath(new URL('../refract-dtcg/src/shapes.ts', import.meta.url))],
+  ['@refractkit/css-print', fileURLToPath(new URL('../css-print/src/fluid.ts', import.meta.url))]
+]);
+const bundleFiles = () => ({
+  name: 'bundle-files',
+  resolveId: (source) => (files.has(source) ? { id: files.get(source), moduleSideEffects: false } : null),
   load(id) {
-    if (id !== shapes) return null;
-    this.addWatchFile(shapes);
-    return ts.transpileModule(readFileSync(shapes, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext } }).outputText;
+    if (![...files.values()].includes(id)) return null;
+    this.addWatchFile(id);
+    return ts.transpileModule(readFileSync(id, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext } }).outputText;
   }
 });
 
@@ -26,5 +30,5 @@ export default {
     { dir: 'dist', format: 'cjs', sourcemap: false, exports: 'named', entryFileNames: '[name].cjs', chunkFileNames: '_[name]-[hash].cjs' },
     { dir: 'dist', format: 'esm', sourcemap: false, exports: 'named', entryFileNames: '[name].esm.js', chunkFileNames: '_[name]-[hash].esm.js' }
   ],
-  plugins: [external(), bundleShapes(), typescript({ tsconfig: './tsconfig.build.json' }), terser()]
+  plugins: [external(), bundleFiles(), typescript({ tsconfig: './tsconfig.build.json' }), terser()]
 };

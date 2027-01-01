@@ -106,10 +106,15 @@ function sections(attrs: Record<string, string>, other: Record<string, string>):
   const [a, b] = [Object.fromEntries(e.slice(0, half)), Object.fromEntries(e.slice(half))];
   return [[{}, attrs], [attrs], [{}, a, b], [{}, b, a], [attrs, {}], [{}, other, attrs], [other, attrs], [{}, attrs, other]].map((chain) => chain.map((x) => ({ attrs: x })));
 }
+/** A size between two fluid ones is worked out from their printed numbers (4 decimals), where a build has them whole: the same `clamp()` to 0.0003 in each number. */
+const clampAlike = (a = "", b = ""): boolean => {
+  const [x, y] = [a, b].map((t) => t.split(/(?<![\w-])(-?[\d.]+)/));
+  return a.startsWith("clamp(") && x!.length === y!.length && x!.every((t, i) => (i % 2 ? Math.abs(+t - +y![i]!) < 0.0003 : t === y![i]));
+};
 /** A live step's lightness is computed from the seed at the precision the sheet prints it: the same colour to 0.01 of a percent. */
 const alike = (a: string | undefined, b: string | undefined): boolean => {
   const [x, y] = [a, b].map((t) => t?.split(/([\d.]+)(?=%)/) ?? []);
-  return agree(a, b) || (x!.length === 3 && y!.length === 3 && x![0] === y![0] && x![2] === y![2] && Math.abs(+x![1]! - +y![1]!) <= 0.01);
+  return agree(a, b) || clampAlike(a, b) || (x!.length === 3 && y!.length === 3 && x![0] === y![0] && x![2] === y![2] && Math.abs(+x![1]! - +y![1]!) <= 0.01);
 };
 /** Every token a page shows after the call, against the child's sheet; below, at and above each width either names. */
 function wrong(data: R, before: Record<string, string>, patch: string, child: Record<string, string>, chains: (attrs: Record<string, string>, other: Record<string, string>) => El[][], limit: number): string[] {

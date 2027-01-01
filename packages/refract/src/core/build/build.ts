@@ -53,7 +53,7 @@ import type { BrandMerge, Layer } from "../model/merge.js";
 import type { ExtendsTarget } from "../model/merge.js";
 import { longhandsOf, overlaps } from "../model/longhands.js";
 import { impliedRegistry } from "../model/registry.js";
-import { buildTokens, tokenSlotsOf } from "../model/tokens.js";
+import { buildTokens } from "../model/tokens.js";
 import type { Context, Rule, ScopeInfo, ThemeModel, Token } from "../model/types.js";
 import { validateLiterals } from "../model/validate-literals.js";
 import { validateReferences } from "../model/validate-refs.js";
@@ -797,24 +797,6 @@ const literalsStage: StageFn = (s) => {
   return "ran";
 };
 
-/** The `fluid` keys a token writes, wherever (a length slot, a mode cell). */
-function fluidPaths(raw: Dict, grammar: AnyNode): string[] {
-  const out: string[] = [];
-  const visit = (v: unknown, path: (string | number)[]): void => {
-    if (Array.isArray(v)) v.forEach((x, i) => visit(x, [...path, i]));
-    else if (isPlain(v))
-      for (const [k, x] of Object.entries(v)) {
-        if (k === "fluid") out.push(formatPath([...path, k]));
-        else visit(x, [...path, k]);
-      }
-  };
-  for (const f of tokenSlotsOf(raw, grammar)) visit(f.value, [f.domain, f.key]);
-  return out;
-}
-
-const notYetKey = (row: NotYet, path: string): Message =>
-  msg("build.not-yet", path, `${row.feature} is not supported yet (arrives in ${whenOf(row)})`, "remove it, or keep it: it is skipped until then");
-
 /** A live seed may not have a table on a user-flipped mode: one error per seed, at its first such table, naming the modes and the reason; a brand's values are not a table. */
 const liveTableErrors = (tokens: readonly Token[], context: Context): Message[] =>
   liveTables(tokens, context).map((t) =>
@@ -878,7 +860,6 @@ const shapeName = (p: string): string => (/\.parts\./.test(p) ? "part" : /\.axes
 
 /** The values: each token's reads, `vary`, `dep`, form and value per mode combination, over the theme and every brand, then the build-report checks on the finished model. */
 const valuesStage: StageFn = (s) => {
-  emit(s, fluidPaths(s.merged!, s.grammar).map((p) => notYetKey(NOT_YET_KEYS["fluid"]!, p)));
   const subs = [CORE_SUBSYSTEM, ...s.grammars.subsystems];
   const brands = s.brands.filter((b) => b.context && b.tokens);
   // the brand-mode brands become entries on the generated `brand` mode of the theme's tokens (brand-mode.ts); what the live and table checks read is the theme as written

@@ -21,10 +21,10 @@
     --ex-font-weight: 400;
     --ex-font-weight-bold: 700;
     --ex-spacing: 4px;
-    --ex-spacing-xs: 4px;
-    --ex-spacing-sm: 8px;
-    --ex-spacing-md: 16px;
-    --ex-spacing-lg: 24px;
+    --ex-spacing-xs: clamp(4px, 2.3333px + 0.2604vw, 5px);
+    --ex-spacing-sm: clamp(8px, 4.6667px + 0.5208vw, 10px);
+    --ex-spacing-md: clamp(16px, 9.3333px + 1.0417vw, 20px);
+    --ex-spacing-lg: clamp(24px, 14px + 1.5625vw, 30px);
     --ex-spacing-gap: var(--ex-spacing-md);
     --ex-duration: 200ms;
     --ex-duration-fast: 120ms;

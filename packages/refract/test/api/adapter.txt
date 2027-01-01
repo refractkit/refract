@@ -211,8 +211,9 @@ experimental DerivationResolved | type DerivationResolved = DerivationApplied | 
 experimental DerivationScale | interface DerivationScale
 experimental DerivationScale.at | readonly at?: Readonly<Record<string, number | string>>;
 experimental DerivationScale.base | readonly base: string;
-experimental DerivationScale.cells | readonly cells?: readonly { readonly modes: Readonly<Record<string, string>>; readonly value?: number | string; readonly curve?: "modular" | "multiples"; readonly ratio?: number; readonly steps?: Readonly<Record<string, number>>; readonly precision?: number; readonly at: Readonly<Record<string, number | string>>; }[];
+experimental DerivationScale.cells | readonly cells?: readonly { readonly modes: Readonly<Record<string, string>>; readonly value?: number | string; readonly curve?: "modular" | "multiples"; readonly ratio?: number; readonly steps?: Readonly<Record<string, number>>; readonly precision?: number; readonly fluid?: DerivationFluid | null; readonly at: Readonly<Record<string, number | string>>; }[];
 experimental DerivationScale.curve | readonly curve: "modular" | "multiples";
+experimental DerivationScale.fluid | readonly fluid?: DerivationFluid;
 experimental DerivationScale.precision | readonly precision?: number;
 experimental DerivationScale.px | readonly px?: number;
 experimental DerivationScale.ratio | readonly ratio?: string;
@@ -251,6 +252,7 @@ stable Env | type Env = string | { dir: "ltr" | "rtl"; };
 stable Expr | type Expr = (open union)
 stable Expr["derive"] | { readonly kind: "derive"; readonly fn: DeriveFn; readonly args: readonly Expr[]; readonly params?: Readonly<Record<string, boolean | number | string>>; }
 stable Expr["external"] | { readonly kind: "external"; readonly name: string; }
+stable Expr["fluid"] | { readonly kind: "fluid"; readonly small: Expr; readonly large: Expr; readonly from: number; readonly to: number; readonly follow?: "container"; }
 stable Expr["literal"] | { readonly kind: "literal"; readonly value: TypedValue; }
 stable Expr["local"] | { readonly kind: "local"; readonly path: string; }
 stable Expr["ref"] | { readonly kind: "ref"; readonly path: string; }
@@ -559,7 +561,7 @@ experimental TokenInfo.source | readonly source?: Source;
 stable TypedValue | type TypedValue = (open union)
 stable TypedValue["color"] | { readonly kind: "color"; readonly value: string; }
 stable TypedValue["css"] | { readonly kind: "css"; readonly text: string; }
-stable TypedValue["length"] | { readonly kind: "length"; readonly value: number; readonly unit: LengthUnit; readonly from?: "literal" | "string"; }
+stable TypedValue["length"] | { readonly kind: "length"; readonly value: number; readonly unit: LengthUnit; readonly from?: "literal" | "string"; readonly fluid?: { readonly max: number; readonly from: number; readonly to: number; readonly follow?: "container"; }; }
 stable TypedValue["number"] | { readonly kind: "number"; readonly value: number; }
 stable TypedValue["string"] | { readonly kind: "string"; readonly value: string; readonly from?: "literal"; }
 stable TypedValue[string] | { readonly kind: string; readonly value: unknown; }

@@ -448,6 +448,7 @@ export function contexts(model: ThemeModel, part: string): PartContext[] {
   const walk = (e: Expr): void => {
     if (e.kind === "ref") reads.add(e.path);
     if (e.kind === "derive") e.args.forEach(walk);
+    if (e.kind === "fluid") [e.small, e.large].forEach(walk);
     if (e.kind === "struct") e.layers.forEach((l) => Object.values(l).forEach(walk));
   };
   const reader = (map: Map<string, Reads>, q: string) => map.get(q) ?? map.set(q, new Reads()).get(q)!;

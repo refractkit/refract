@@ -444,6 +444,7 @@ export function validateReferences(raw: RawThemeInput, built: RefsBuilt, options
         }
       } else if (!fields && !operand && !compatible(t.kind, target, derived, options.numberKinds)) mismatch(t.source ?? t.path, t.kind, e.path, target, at ?? source);
     } else if (e.kind === "derive") e.args.forEach((a, i) => walk(a, t, source, true, fields, i > 0));
+    else if (e.kind === "fluid") for (const x of [e.small, e.large]) walk(x, t, source, derived, fields);
     else if (e.kind === "var" && e.fallback) walk(e.fallback, t, source, derived, fields);
     else if (e.kind === "struct") for (const layer of e.layers) for (const f of Object.values(layer)) walk(f, t, source, false, true);
   };

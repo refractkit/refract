@@ -118,6 +118,34 @@ export const FIXTURES: Record<string, R> = {
     modes: D,
     colors: { accent: { base: "oklch(60% 0.2 30)", live: true }, near: { base: ref("colors.accent"), ladder: true }, far: { base: ref("colors.accent"), ladder: { at: { 300: { l: 80, c: 0.6, h: 10 }, 900: "#200" } } }, half: alpha("colors.near.500", 0.5) },
   },
+  "fluid: scales, one token between two steps, products and sums": {
+    breakpoints: BP,
+    typography: { fontSize: { base: 16, scale: "major-third", fluid: { base: 20, ratio: 1.333 }, hero: { ref: "typography.fontSize.lg", fluid: { from: 400, to: 1000, value: ref("typography.fontSize.2xl") } } } },
+    layout: {
+      spacing: { base: 4, scale: { sm: 2, md: 4, xl: 12 }, fluid: { base: 5 }, gap: { ref: "layout.spacing.sm", fluid: { value: ref("layout.spacing.xl") } }, same: { ref: "layout.spacing.gap" }, off: { ref: "layout.spacing.md", fluid: { from: 300, to: 1500, value: ref("layout.sizes.half") } } },
+      sizes: { base: 100, scale: { half: 0.5, twice: 2 }, fluid: { from: 320, to: 1280, base: 130 }, wide: { ref: "layout.sizes", fluid: { value: ref("layout.spacing.xl") } } },
+      gutters: { base: 20, scale: { sm: 0.5 }, fluid: { base: 10, follow: "container", from: 300, to: 600 }, mixed: { ref: "layout.gutters.sm", fluid: { value: ref("layout.spacing.md") } } },
+    },
+  },
+  "fluid: changed in a mode": {
+    modes: MODES,
+    breakpoints: BP,
+    typography: { fontSize: { base: 16, scale: { ratio: 1.25, at: { sm: 15 } }, fluid: { base: 20 }, modes: { density: { compact: { base: 14, fluid: null } } } } },
+    layout: {
+      spacing: { base: 4, scale: { sm: 2, md: 4 }, fluid: { base: 6 }, modes: { density: { compact: { fluid: { base: 5, to: "md" } } } }, gap: { base: { ref: "layout.spacing.sm", fluid: { value: ref("layout.spacing.md") } }, modes: { density: { compact: ref("layout.spacing.sm") } } } },
+      sizes: { base: 10, scale: { x: 3 }, modes: { density: { compact: 8 } }, span: { ref: "layout.sizes.x", fluid: { value: ref("layout.spacing.md") } } },
+    },
+  },
+  "widths: fluid": {
+    breakpoints: BP,
+    typography: { fontSize: { base: 16, at: { md: 18 }, scale: { ratio: 1.25 }, fluid: { base: 22 } } },
+    layout: { spacing: { base: 4, scale: { sm: 2, md: 4 }, fluid: { base: 6 }, gap: { base: { ref: "layout.spacing.sm", fluid: { value: ref("layout.spacing.md") } }, at: { lg: 40 } } } },
+  },
+  "fluid: a live scale": {
+    breakpoints: BP,
+    typography: { fontSize: { base: 16, live: true, scale: "major-third", fluid: { base: 20, ratio: 1.5 } } },
+    layout: { spacing: { base: 4, live: true, scale: { sm: 2, md: 4 }, fluid: { base: 6 }, gap: { ref: "layout.spacing.sm", fluid: { value: ref("layout.spacing.md") } } } },
+  },
 };
 /** The brands a theme above is given, by the start of its name. */
 export const BRANDS: Record<string, R> = {
@@ -151,4 +179,8 @@ export const BRANDS: Record<string, R> = {
   "widths: scales": { acme: { typography: { fontSize: { base: 20 } }, layout: { sizes: { box: { base: 120, at: { md: 260 } }, same: 44 } } }, zed: { layout: { spacing: { base: 9, at: { lg: 11 } } } } },
   "widths: beside": { acme: { layout: { gutters: { base: 11 }, sizes: { inner: { base: 110, at: { md: 130 } } } } }, zed: { layout: { sizes: { box: 130 } } } },
   "widths: colours": { acme: { colors: { tint: "#22aa55", pair: ["#331111", "#ffeeee"] } }, zed: { colors: { hot: { base: "#22aa55", at: { md: "#aa2255" } } } } },
+  "fluid: scales": { acme: { layout: { spacing: { base: 5, fluid: { base: 7 } } } }, zed: { typography: { fontSize: { base: 18, fluid: null } } } },
+  "fluid: changed": { acme: { layout: { spacing: { base: 5 } } }, zed: { layout: { spacing: { fluid: { base: 9 } } } } },
+  "widths: fluid": { acme: { layout: { spacing: { base: 5 } } }, zed: { typography: { fontSize: { fluid: { base: 24 } } } } },
+  "fluid: a live": { acme: { layout: { spacing: { base: 5 } } } },
 };

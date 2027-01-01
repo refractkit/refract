@@ -304,7 +304,7 @@ function rethemeAt(data, touched, seeds, options, page) {
   const pathOf = { __proto__: null };
   for (const p in T) pathOf["var(" + T[p].variable] = p;
   for (const p in T) {
-    for (const [v] of JSON.stringify(T[p].text).matchAll(/var\(--[\w-]+/g)) pathOf[v] && reads(pathOf[v], p);
+    for (const [v] of JSON.stringify([T[p].text, T[p].fluid]).matchAll(/var\(--[\w-]+/g)) pathOf[v] && reads(pathOf[v], p);
     if (T[p].scale) reads(T[p].scale, p);
   }
   for (const p in R) {
@@ -496,12 +496,16 @@ function rethemeAt(data, touched, seeds, options, page) {
     //#end
     if (name === "px") return digits(base);
     const precision = sc.precision ?? 10;
+    const at = (n, r) => functions[sc.curve](n, ...(sc.curve === "modular" ? [r] : []), sc.steps[name], precision);
     //#flat
-    return lengthText(sc.curve === "modular" ? functions.modular(base, ratio, sc.steps[name], precision) : functions.multiples(base, sc.steps[name], precision), sc.unit);
+    const unit = sc.unit;
     //#end
     //#widths
-    return lengthText(sc.curve === "modular" ? functions.modular(base, ratio, sc.steps[name], precision) : functions.multiples(base, sc.steps[name], precision), /rem/.test(from) ? "rem" : sc.unit);
+    const unit = /rem/.test(from) ? "rem" : sc.unit;
     //#end
+    // a step that grows with the width: what the large end does not write is the small end's
+    const f = sc.fluid;
+    return f ? functions.fluid([at(base, ratio), at(f.base ?? base, f.ratio ?? ratio), f.from, f.to, f.follow], unit, rootPx) : lengthText(at(base, ratio), unit);
   };
   /** A token's text in one combination of its modes: one level per mode it depends on, "" for the default and for a value with no text of its own. */
   const textAt = (t, cm) => t.dep.reduce((text, m) => (typeof text === "string" ? text : text[inCell(m, cm)] ?? text[""]), t.text);
@@ -526,6 +530,9 @@ function rethemeAt(data, touched, seeds, options, page) {
     // a page's call reads a seed the brand writes itself: one length, number or text is in the seed's own entry
     if (t.seed && !isColour(k) && !t.dep.length) return seedText(k, cm);
     //#end
+    // a size that runs between two others: its line between what they are now
+    const line = cellFor({ cells: t.fluid }, cm)?.line;
+    if (line) return functions.fluid(line, printed, rootPx, (x) => refOf(x) && valueAt(refOf(x), cm));
     //#flat
     if (t.scale && t.form !== "expression") return stepText(p, cm);
     //#end

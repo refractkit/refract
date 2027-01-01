@@ -7,7 +7,7 @@
 // component, and a moded part rule (a part declaration under a mode).
 // T0.S8 adds: `states` and `at` groups, `{ any }`, axis value maps (per-part content, state keys in a value),
 // `fontFaces`, container `$sizes` and `container: true`, `themeSurface`, the `reducedMotion` floor, a transition
-// and an animation token, and `fluid` as the "not built yet" warning case.
+// and an animation token, and a `fluid` scale.
 // A coverage golden, not a teaching sample: it writes each construct in every spelling the records allow
 // (`when` entries beside the `states` and `at` groups); the docs teach the groups.
 import { alpha, at, defineTheme, mode, ref, when, within } from "../../types/builders.ts";
@@ -56,8 +56,8 @@ export default defineTheme({
     spacing: {
       base: 4,
       scale: { xs: 1, sm: 2, md: 4, lg: 6 },
-      // Not built in 0.2.0 (C60: fluid scales, M2.6): the key is skipped with a `build.not-yet` warning and the
-      // scale prints plain (expected/messages.json).
+      // Every step grows from its small end at the first breakpoint (sm, the default) to its large end at lg (ADR 0002
+      // decision 9); a note names the defaulted end (expected/messages.json).
       fluid: { to: "lg", base: 5 },
       // A length with a table on `density` (ADR 0003 decision 3): a non-colour token on a user-flipped mode, so the
       // mode is padded (ADR 0003 decision 4, "Padding").

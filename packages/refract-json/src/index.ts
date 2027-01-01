@@ -4,6 +4,8 @@
 // Written against `@refractkit/core/adapter` only. `version: 1`: within 0.2.x fields are only added (docs/adapters/json.md, "What stays the same"). A token's breakpoint (`at`) entries print as `responsive`: `[{ condition, value }]`, each value resolved like the default.
 import { CORE_STATE_MEMBERS, defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import type { Core, EntryValue, Expr, Rule, ScopeInfo, ThemeModel, Token, ValueEntry } from "@refractkit/core/adapter";
+import { fluidText } from "@refractkit/css-print";
+import type { FluidLength } from "@refractkit/css-print";
 import { dtcgShape as plain, slotValue } from "@refractkit/dtcg";
 
 type Combo = Record<string, string | boolean>;
@@ -71,6 +73,14 @@ const needed = (model: ThemeModel, list: readonly Wide[], places: readonly { m: 
   }
   return list.filter((x) => left.has(x));
 };
+/** A token's value as data. A length that grows with the width has its small end as `value` and, beside it, `fluid`: both ends, the range in px, what it follows and the `clamp()` the CSS prints. */
+const valued = (core: Core, v: EntryValue, rootSize: number, kind: string): { value: Json; fluid?: Json } => {
+  const value = plain(core, v, undefined, kind);
+  if ((v as Partial<FluidLength>).fluid === undefined) return { value };
+  const x = v as unknown as FluidLength;
+  const { max, from, to, follow } = x.fluid;
+  return { value, fluid: { min: value, max: { value: max, unit: x.unit }, from, to, follow: follow ?? "viewport", value: fluidText(x, rootSize) } };
+};
 const NON_LITERAL = new Set(["ref", "local", "external", "var"]);
 /** An expression as data, literal leaves bare. */
 const exprData = (core: Core, e: Expr): Json => {
@@ -81,6 +91,7 @@ const exprData = (core: Core, e: Expr): Json => {
     case "external": return { external: e.name };
     case "var": return { var: e.name, ...(e.fallback !== undefined && { fallback: exprData(core, e.fallback) }) };
     case "derive": return { fn: e.fn, args: e.args.map((a) => exprData(core, a)), ...(e.params && { params: e.params }) };
+    case "fluid": return { fluid: { small: exprData(core, e.small), large: exprData(core, e.large), from: e.from, to: e.to, follow: e.follow ?? "viewport" } };
     case "struct": return { struct: e.layers.every((l) => Object.keys(l).join() === "value") ? "list" : e.valueKind, layers: e.layers.map((l) => Object.fromEntries(Object.entries(l).map(([k, x]) => [k, exprData(core, x)]))) };
   }
 };
@@ -162,7 +173,7 @@ const describe = (core: Core, e: ValueEntry, tokenOf: Map<string, Token>, rootSi
     // the entry's own expression says why; the one written for it names it when the derivation does not
     const source = d !== undefined && unknowable(core, d, tokenOf) !== undefined ? d : (written ?? d);
     Object.assign(out, whyUnknown(core, source, tokenOf));
-  } else out["value"] = plain(core, slotValue(tokenOf.get(e.path), e.value, rootSize), undefined, e.kind); // a live step as a length in its slot's unit (R-08)
+  } else Object.assign(out, valued(core, slotValue(tokenOf.get(e.path), e.value, rootSize), rootSize, e.kind)); // a live step as a length in its slot's unit (R-08)
   return out;
 };
 
@@ -303,7 +314,7 @@ export const json = defineAdapter({
         const d = describe(core, e, tokenOf, ctx.rootSize, written);
         if (meta) return d;
         const out: Record<string, Json> = {};
-        if ("value" in d) out["value"] = d["value"];
+        if ("value" in d) { for (const k of ["value", "fluid"]) if (k in d) out[k] = d[k]; }
         else for (const k of ["unknown", "var", "css", "keyword"]) if (k in d) out[k] = d[k]; // only what makes the value unknowable (and the variable, text or keyword it is), not metadata
         return out;
       };
@@ -324,13 +335,15 @@ export const json = defineAdapter({
       const ownKeys = new Set(responsive.filter((o) => o.condition.at !== undefined).map((o) => `${modeKey(o.condition.mode)}|${spanOf(model, o.condition.at as never).join("-")}`));
       const read = t.when.filter((w) => w.condition.kind === "at" && w.via !== t.path && (w.via !== undefined || (w.combo !== undefined && !ownKeys.has(`${modeKey(w.combo)}|${[w.condition.min ?? 0, w.condition.max ?? Infinity].join("-")}`)))).map((w) => ({
         condition: { ...(w.combo !== undefined && { mode: w.combo }), at: { ...(w.condition.min !== undefined && { min: bound(w.condition.min) }), ...(w.condition.max !== undefined && { max: bound(w.condition.max) }) } },
-        ...(w.value === undefined ? whyUnknown(core, readThere(model, w.derivation ?? model_t?.value, tokenOf, w.combo ?? {}, (w.condition.kind === "at" ? w.condition.min : 0) ?? 0), tokenOf) : { value: plain(core, slotValue(model_t, w.value, ctx.rootSize), undefined, t.kind) }),
+        ...(w.value === undefined ? whyUnknown(core, readThere(model, w.derivation ?? model_t?.value, tokenOf, w.combo ?? {}, (w.condition.kind === "at" ? w.condition.min : 0) ?? 0), tokenOf) : valued(core, slotValue(model_t, w.value, ctx.rootSize), ctx.rootSize, t.kind)),
       }));
       if (responsive.length > 0 || read.length > 0)
         entry["responsive"] = [...responsive.map((o) => {
-          const c = o.computed as { kind: string; value?: unknown; unit?: string; from?: string } | undefined;
+          const c = o.computed as { kind: string; value: number; unit?: string; from?: string; fluid?: { max: number } } | undefined;
           const slot = (t.value as { kind?: string; unit?: string } | undefined)?.unit === "rem" && c?.kind === "length" && c.unit === "px" && c.from !== "literal";
-          return { condition: o.condition, ...(c === undefined ? whyUnknown(core, o.value, tokenOf) : { value: plain(core, (slot ? { kind: "length", value: Math.round(((c.value as number) / ctx.rootSize) * 1e4) / 1e4, unit: "rem" } : c) as EntryValue, undefined, t.kind) }) };
+          const rem = (px: number): number => Math.round((px / ctx.rootSize) * 1e4) / 1e4;
+          const v = slot ? { kind: "length", value: rem(c.value), unit: "rem", ...(c.fluid !== undefined && { fluid: { ...c.fluid, max: rem(c.fluid.max) } }) } : c;
+          return { condition: o.condition, ...(v === undefined ? whyUnknown(core, o.value, tokenOf) : valued(core, v as EntryValue, ctx.rootSize, t.kind)) };
         }), ...read];
       if (Array.isArray(entry["responsive"])) entry["responsive"] = byWidth(model, entry["responsive"] as { condition: { at?: { min?: string; max?: string; only?: string } } }[]);
       const vary = model_t?.vary ?? [];
@@ -356,10 +369,10 @@ export const json = defineAdapter({
         }
         if (wide !== undefined) {
           const branded = vary.includes(BRAND);
-          const held = (x: Record<string, Json>): string => JSON.stringify([x["value"], x["unknown"], x["var"], x["css"], x["keyword"]]);
+          const held = (x: Record<string, Json>): string => JSON.stringify([x["value"], x["fluid"], x["unknown"], x["var"], x["css"], x["keyword"]]);
           const at = (m: Combo, px?: number): Record<string, Json> => {
             const v = core.valueAt(model, t.path, m, px === undefined ? undefined : { width: px });
-            if (v !== undefined) return { value: plain(core, slotValue(model_t, v, ctx.rootSize), undefined, t.kind) };
+            if (v !== undefined) return valued(core, slotValue(model_t, v, ctx.rootSize), ctx.rootSize, t.kind);
             const written = writtenAt(model, model_t, m, px) ?? model_t!.value;
             return whyUnknown(core, px === undefined ? written : readThere(model, written, tokenOf, m, px), tokenOf);
           };

@@ -163,6 +163,24 @@ export const islandBrandTheme: Fixture = {
   },
 };
 
+/**
+ * Sizes that grow with the width: a scale in a rem slot and one in px, a large end with its own ratio, a step that shrinks, one that follows a container, a size between two steps and an alias of it, a mode that changes the large end
+ * and one that stops the growth, and a value for a width. An adapter whose output knows the width prints the line between the two ends; any other prints the small end.
+ */
+export const fluidTheme: Fixture = {
+  name: "fluid",
+  theme: {
+    format: 2,
+    modes: { density: ["cozy", "compact"], theme: ["light", "dark"] },
+    breakpoints: { sm: 320, md: 768, xl: 1120 },
+    typography: { fontSize: { base: 16, scale: "major-third", fluid: { base: 20, ratio: 1.333 }, modes: { density: { compact: { base: 14, fluid: null } } } } },
+    layout: {
+      spacing: { base: 4, scale: { sm: 2, xl: 12 }, fluid: { from: 400, to: "xl", base: 6 }, modes: { density: { compact: { fluid: { base: 5 } } } }, gap: { ref: "layout.spacing.sm", fluid: { value: { ref: "layout.spacing.xl" } } }, same: { ref: "layout.spacing.gap" }, wide: { base: { ref: "layout.spacing.sm" }, at: { md: 40 } } },
+      gutters: { base: 20, scale: { sm: 1 }, fluid: { base: 10, follow: "container", from: 300, to: 600 } },
+    },
+  },
+};
+
 /** Two paths that print one name in every adapter (the kebab forms are equal): core refuses the build with `name.clash` (C26), so the instance prints nothing. */
 export const clashTheme: Fixture = { name: "name-clash", theme: { format: 2, colors: { fooBar: "#336699", "foo-bar": "#112233" } } };
 
@@ -170,7 +188,7 @@ export async function workedExample(): Promise<Fixture> {
   return { name: "worked-example", theme: goldenTheme };
 }
 
-/** The default set: the worked example, then the small themes (modes, every kind, external values, brands, islands, responsive values). */
+/** The default set: the worked example, then the small themes (modes, every kind, external values, brands, islands, responsive values, sizes that grow with the width). */
 export async function fixtures(): Promise<Fixture[]> {
-  return [await workedExample(), modesTheme, kindsTheme, externalTheme, brandsTheme, islandTheme, responsiveTheme];
+  return [await workedExample(), modesTheme, kindsTheme, externalTheme, brandsTheme, islandTheme, responsiveTheme, fluidTheme];
 }

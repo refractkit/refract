@@ -219,8 +219,87 @@
               }
             }
           }
+        },
+        {
+          "type": "object",
+          "required": [
+            "fluid"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "fluid": {
+              "type": "object",
+              "description": "A length that grows with the width, its two ends as expressions: a step of a `live` scale.",
+              "required": [
+                "small",
+                "large",
+                "from",
+                "to",
+                "follow"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "small": {
+                  "$ref": "#/$defs/expr"
+                },
+                "large": {
+                  "$ref": "#/$defs/expr"
+                },
+                "from": {
+                  "type": "number"
+                },
+                "to": {
+                  "type": "number"
+                },
+                "follow": {
+                  "enum": [
+                    "viewport",
+                    "container"
+                  ]
+                }
+              }
+            }
+          }
         }
       ]
+    },
+    "fluid": {
+      "type": "object",
+      "description": "Only on a length that grows with the width; `value` beside it is its small end. The size is `min` up to a width of `from` px, `max` past `to` px, and on the straight line between them in between (`max` may be the smaller one).",
+      "required": [
+        "min",
+        "max",
+        "from",
+        "to",
+        "follow",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "$ref": "#/$defs/dimension"
+        },
+        "max": {
+          "$ref": "#/$defs/dimension"
+        },
+        "from": {
+          "type": "number"
+        },
+        "to": {
+          "type": "number"
+        },
+        "follow": {
+          "enum": [
+            "viewport",
+            "container"
+          ],
+          "description": "Whose width: the window's, or the nearest container's."
+        },
+        "value": {
+          "type": "string",
+          "description": "The same size as CSS, a `clamp()`."
+        }
+      }
     },
     "token": {
       "type": "object",
@@ -265,6 +344,9 @@
           "description": "With `unknown: \"keyword\"`: the colour keyword (`currentColor`), when the token is it or a plain alias of it; absent for a value that only holds or derives from one."
         },
         "value": true,
+        "fluid": {
+          "$ref": "#/$defs/fluid"
+        },
         "responsive": {
           "type": "array",
           "items": {
@@ -278,6 +360,9 @@
                 "$ref": "#/$defs/condition"
               },
               "value": true,
+              "fluid": {
+                "$ref": "#/$defs/fluid"
+              },
               "unknown": {
                 "enum": [
                   "keyword",
@@ -324,6 +409,9 @@
             "additionalProperties": false,
             "properties": {
               "value": true,
+              "fluid": {
+                "$ref": "#/$defs/fluid"
+              },
               "alias": {
                 "type": "string"
               },

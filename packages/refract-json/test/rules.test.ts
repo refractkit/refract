@@ -17,8 +17,6 @@ const SKIPPED: string[] = [
   "brands/08-brands-at-runtime.ts:seeds: build.token-base-missing",
   "build-config/10-figma-first.ts:buttons: ref.unknown-token",
   "build-config/10-figma-first.ts:forms: ref.unknown-token",
-  "layout/14-beast-mode.ts:default: build.generator-invalid",
-  "typography/13-beast-mode.ts:default: build.generator-invalid",
 ];
 const run = async (theme: R, options: R = {}, config: R = {}) => {
   const r = await build(theme, { prefix: "df", adapters: ["json"], ...config } as never, { adapters: { json }, ...options });

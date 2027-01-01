@@ -256,8 +256,8 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
   });
 
   it("a theme-level key not built yet is skipped with a warning and the rest builds", async () => {
-    const r = await build(theme({ utilities: true, presets: { radix: RADIX }, layout: { spacing: { base: 4, scale: { sm: 2, md: 4 }, fluid: { to: "xl", base: 5 } } } }), NONE);
-    expect(lines(r)).toEqual(expect.arrayContaining(["warning[build.not-yet] presets.radix", "warning[build.not-yet] layout.spacing.fluid"]));
+    const r = await build(theme({ utilities: true, presets: { radix: RADIX } }), NONE);
+    expect(lines(r)).toEqual(expect.arrayContaining(["warning[build.not-yet] presets.radix"]));
     expect(lines(r)).not.toContain("warning[build.not-yet] utilities"); // built since M2.5.T1.S3: the utility rules are in the model
     expect(r.model!.rules.some((x) => x.owner.kind === "utility")).toBe(true);
     for (const m of r.messages.filter((x) => x.code === "build.not-yet")) {

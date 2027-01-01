@@ -28,6 +28,7 @@ import type { Message } from "../messages/index.js";
 import { isPlain, nearest, testHolds } from "../schema/builder.js";
 import type { AnyNode, ObjNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
+import { fluidForm } from "../generators/fluid.js";
 import { rangePx } from "./range-px.js";
 import { canonicalize, conditionKey, ConditionError, parseIf } from "./condition.js";
 import type { Condition, Context, Expr, GeneratorUse, LengthUnit, Override, Range, Token, TypedValue, Mut } from "./types.js";
@@ -315,8 +316,6 @@ export function cssExpr(v: unknown, local: (name: string) => string = (n) => n):
   return expr(v, { path: "", slot: {} as Slot, domain: "", kind: "length" });
 }
 
-/** The `fluid` key a reference carries: recorded as a generator of the token or cell the reference is the value of. */
-const fluidOf = (v: unknown, source: string): GeneratorUse[] => (isPlain(v) && "ref" in v && !isNone(v["fluid"]) ? [{ key: "fluid", data: v["fluid"], source: `${source}.fluid` }] : []);
 
 // ---- widths and condition text
 
@@ -371,6 +370,14 @@ class Builder {
   /** A value as an expression, or undefined (with the error) when it is no value of the slot. */
   private val(tk: Tk, v: unknown, path: string): Expr | undefined {
     try {
+      // one token between two others (`{ ref, fluid: { to, value } }`): the reference is the small end, `value` the large one
+      if (isPlain(v) && "ref" in v && isPlain(v["fluid"])) {
+        const { fluid, ...small } = v;
+        const made = fluidForm(fluid as Dict, this.context);
+        if ("problem" in made) throw new ValueError(made.problem, made.fix, "build.generator-invalid");
+        if (made.defaulted[0]) this.messages.push(msg("value.fluid-range", `${path}.fluid`, `the range of ${tk.path} is the theme's breakpoints where it names none: ${made.defaulted.join(", ")}; a breakpoint added before or after them moves it`, "write from and to to fix the range"));
+        return { kind: "fluid", small: expr(small, tk), large: expr((fluid as Dict)["value"], tk), ...made.range };
+      }
       return expr(v, tk);
     } catch (e) {
       if (e instanceof ValueError) {
@@ -453,14 +460,14 @@ class Builder {
         this.err("build.token-pair", source, `the light/dark pair ${pairText(v)} sits under the mode ${JSON.stringify(th.name)}, which it sets itself`, "write the one value for this cell, or move the pair out of the theme mode's entry");
         return;
       }
-      const gens = [...generators, ...fluidOf(v[0], source), ...fluidOf(v[1], source)];
+      const gens = generators;
       const first = this.val(sink.tk, v[0], source);
       if (first) this.add(sink, this.cond(mode, rest), first, source, gens);
       this.softDark(sink, mode, rest, v[1], source, gens);
       return;
     }
     const value = this.val(sink.tk, v, source);
-    if (value) this.add(sink, this.cond(mode, rest), value, source, [...generators, ...fluidOf(v, source)]);
+    if (value) this.add(sink, this.cond(mode, rest), value, source, generators);
   }
 
   /** A token's `when` entry: `if` holds a breakpoint or a container, nothing else. */
@@ -486,7 +493,7 @@ class Builder {
   }
 
   private generatorsOf(f: Dict, keys: readonly string[], settings: readonly string[], source: string): GeneratorUse[] {
-    return keys.filter((k) => !isNone(f[k]) && !settings.includes(k)).map((k) => ({ key: k, data: f[k], source: `${source}.${k}` }));
+    return keys.filter((k) => (!isNone(f[k]) || (k === "fluid" && f[k] === null)) && !settings.includes(k)).map((k) => ({ key: k, data: f[k], source: `${source}.${k}` }));
   }
 
   /**
@@ -607,7 +614,7 @@ class Builder {
       }
       base = base[0];
     }
-    const generators = [...(role === "token" ? this.generatorsOf(f, extraKeys, settings, path) : []), ...fluidOf(base, written), ...fluidOf(second, written)];
+    const generators = role === "token" ? this.generatorsOf(f, extraKeys, settings, path) : [];
     const value = !isNone(base) ? this.val(t, base, at) : undefined;
     if (value) {
       sink.value = value;

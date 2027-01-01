@@ -180,12 +180,14 @@ Keys: `typography.letterSpacing.unit`.
 
 ### `fluid.follow`
 
-Keys: `typography.fontSize.fluid.follow`, `<group>.<slot>.fluid.follow`. **Not built yet:** the feature this key belongs to arrives in a later 0.2 release; the build warns and skips it.
+Keys: `typography.fontSize.fluid.follow`, `<group>.<slot>.fluid.follow`.
 
 | Value | What it does |
 | --- | --- |
 | `"viewport"` | the size grows with the width of the viewport |
 | `"container"` | the size grows with the width of the nearest container |
+
+**Default:** `"viewport"`.
 
 <a id="values-typography-fontWeight"></a>
 

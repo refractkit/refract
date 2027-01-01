@@ -239,6 +239,8 @@ export interface GeneratorSpec {
   readonly after?: true;
   /** The words of a printed-name clash (C26) a token this generator made is part of: core finds the clash (two tokens print one variable) and names the variable; the generator says what it is about and how to fix it. Without it the clash is the generic one. */
   readonly clash?: (made: { readonly path: string; readonly seed: string; readonly data: unknown }, other: { readonly path: string; readonly generatedBy?: string }, variable: string) => { readonly problem: string; readonly fix: string };
+  /** The key goes with another of the token (`fluid` with `scale`) and makes no token of its own: a mode entry may write it where the token writes only the other. */
+  readonly with?: string;
   /** The generator reads the data a mode entry writes for its key (`from.token.overrides[i].generators`) and makes the steps of that cell. Without it, data a mode entry writes for the key is an error naming the generator. */
   readonly modes?: true;
   /** `from` is the seed token itself (its value, overrides and the generator data a mode entry writes) and what its kind says about rounding and limits. */

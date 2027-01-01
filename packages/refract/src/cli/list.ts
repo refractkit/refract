@@ -139,6 +139,8 @@ export function formatValue(c: Computed | undefined, unit?: string, rootSize = 1
   }
   if (v.kind === "length" && typeof v.value === "number") {
     const own = v.unit ?? "px";
+    const f = (v as { fluid?: { max: number; from: number; to: number; follow?: string } }).fluid;
+    if (f !== undefined) return `${formatValue({ ...c, fluid: undefined } as Computed, unit, rootSize)!} to ${formatValue({ ...c, value: f.max, fluid: undefined } as Computed, unit, rootSize)!}, ${f.follow ?? "viewport"} ${round(f.from)}px to ${round(f.to)}px`;
     if (own === "px" && unit === "rem" && v.from !== "string") return `${round(v.value / rootSize)}rem (${round(v.value)}px)`;
     return `${round(v.value)}${own}`;
   }
@@ -164,6 +166,8 @@ export function exprText(e: Expr | undefined): string {
       return `var(${e.name.startsWith("--") ? e.name : `--${e.name}`}${e.fallback === undefined ? "" : `, ${exprText(e.fallback)}`})`;
     case "derive":
       return `${e.fn}(${[...e.args.map(exprText), ...(e.params === undefined ? [] : [JSON.stringify(e.params)])].join(", ")})`;
+    case "fluid":
+      return `${exprText(e.small)} to ${exprText(e.large)}, ${e.follow ?? "viewport"} ${round(e.from)}px to ${round(e.to)}px`;
     default:
       return "(structured value)";
   }

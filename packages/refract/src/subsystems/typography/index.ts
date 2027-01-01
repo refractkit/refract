@@ -8,6 +8,7 @@ import { defineSubsystem, keys, setting, token } from "../../core/subsystem.js";
 import { FONT_FACES_ROW, fontFaces } from "./faces.js";
 import { buildFontFaces } from "./face-data.js";
 import { fontFamilyTokens, typographyChecks } from "./face-model.js";
+import { fluidZoom } from "./fluid-check.js";
 import { fontStackProblem } from "./fonts.js";
 
 
@@ -60,7 +61,7 @@ export const typography = defineSubsystem({
   },
   // the fallback face joins the stacks that name its family (Q675); C55 and C56 read the faces against the tokens and the declarations that use them
   tokens: fontFamilyTokens,
-  checks: typographyChecks,
+  checks: { ...typographyChecks, fluidZoom },
   schema: {
     fontFamily: token("fontFamily", { hints: ["font-family", "font-families", "font.family", "fonts", "typeface", "typefaces", "family"], reserved, namespace: "font" }),
     fontSize: token("length", { hints: ["font-size", "font-sizes", "font.size", "font.sizes", "text-size", "text-sizes", "text.size", "size.font", "type.size"], ...length, namespace: "text" }),

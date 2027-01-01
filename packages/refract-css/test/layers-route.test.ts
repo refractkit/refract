@@ -173,10 +173,7 @@ describe("item 2: no rule in a layer with sub-layers", () => {
     if (dir === undefined) return;
     // by name: the files with no model (their own build errors: the layer check cannot reach them), and the preset examples whose states selector() cannot print yet (follow-up);
     // integer and textTransform tokens print since step 232b
-    expect(counts.skipped).toEqual([
-      "layout/14-beast-mode.ts: no model (build.generator-invalid, build.token-mode-adds)",
-      "typography/13-beast-mode.ts: no model (build.generator-invalid, build.token-mode-adds)",
-    ]);
+    expect(counts.skipped).toEqual([]);
     expect(counts.vocabulary).toEqual(["presets/01-one-preset.ts", "presets/02-the-conventions-preset.ts", "presets/07-a-part-names-its-library-component.ts", "presets/08-overlays-and-the-portal-host.ts", "presets/09-child-themes-and-brands.ts", "presets/10-beast-mode.ts"]);
     expect(counts.files).toBeGreaterThan(100);
     for (const l of ["refract.reset", "refract.globals.rules", "refract.env.floor", "refract.env.globals", "refract.base.parts", "refract.base.instances", "refract.interactive.parts", "refract.selected.parts", "refract.invalid-disabled.parts", "refract.env.parts"]) expect([...counts.layers]).toContain(l);

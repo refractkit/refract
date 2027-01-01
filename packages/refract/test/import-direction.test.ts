@@ -278,7 +278,8 @@ describe("lint: adapter and tool packages", () => {
     [A, "@refractkit/css-print", false],
     ["packages/refract-scss/src/x.ts", "@refractkit/css-print", false],
     ["packages/refract-styled-components/src/x.ts", "@refractkit/css", true],
-    ["packages/refract-json/src/x.ts", "@refractkit/css-print", true],
+    ["packages/refract-json/src/x.ts", "@refractkit/css-print", false], // the one file its build bundles (step 220)
+    ["packages/refract-dtcg/src/x.ts", "@refractkit/css-print", true],
     ["packages/css-print/src/x.ts", "@refractkit/core/adapter", false],
     ["packages/css-print/src/x.ts", "@refractkit/core", true],
     ["packages/css-print/src/x.ts", "@refractkit/css", true],

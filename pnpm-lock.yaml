@@ -349,6 +349,9 @@ importers:
       '@refractkit/core':
         specifier: workspace:^
         version: link:../refract
+      '@refractkit/css-print':
+        specifier: workspace:^
+        version: link:../css-print
       '@refractkit/dtcg':
         specifier: workspace:^
         version: link:../refract-dtcg

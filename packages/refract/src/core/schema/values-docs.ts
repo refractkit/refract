@@ -46,7 +46,7 @@ export interface ValueSetDoc {
   /** The other forms the key takes, in a sentence (a number, an object). */
   readonly other?: string;
   /** The key is a theme-level feature that is not built yet: its row of `core/messages/not-yet.ts`. */
-  readonly notYet?: "fluid" | "utilities" | "stateGuard" | "baked";
+  readonly notYet?: "utilities" | "stateGuard" | "baked";
   /** The docs-check rule (a page that writes one of the values lists them or links this entry) matches the key's last name wherever it is written (an option of a function). */
   readonly anywhere?: true;
   /** The docs-check rule leaves this set alone: the value is written in every file of the kind (the `format` of a JSON theme). */
@@ -163,7 +163,7 @@ export const VALUE_DOCS: readonly ValueSetDoc[] = [
       viewport: "the size grows with the width of the viewport",
       container: "the size grows with the width of the nearest container",
     },
-    notYet: "fluid",
+    defaults: "`\"viewport\"`",
   },
   {
     name: "fontWeight",

@@ -301,7 +301,58 @@ Also:
 - A live scale: `fontSize: { base: 16, scale: "major-third", live: true }` prints every step as an expression over `--acme-text-ratio` and `--acme-text-px`, so setting them in CSS resizes the steps with no build (see [live](../start/glossary.md#rule-glossary-live)). A live scale may not have a `modes` table on a mode a visitor can flip, and it raises the browser floor the build reports to Chrome 125 and Firefox 118 (`round()`).
 - A live scale makes the tokens `--acme-text-ratio` and `--acme-text-px`, so no size of yours is named `ratio` or `px` ([the reserved words](anatomy.md#avoid-the-reserved-words) lists these and the names a scale step cannot take).
 
-> **Not built yet:** fluid sizes, `fluid: { to: "xl", base: 20 }` beside `base` and `scale`: the build warns and skips the key.
+### Sizes that grow with the window
+
+Add `fluid` beside `base` and `scale`, and every step grows with the window: `base` is the seed in a small window, `fluid.base` the seed in a large one. Up to the width `from` a step has its small size, past `to` its large one, and in between it grows evenly.
+
+```ts theme
+import { ref } from "@refractkit/core";
+import type { RawThemeInput } from "@refractkit/core";
+
+export default {
+  breakpoints: { sm: 320, md: 768, xl: 1280 },
+  typography: {
+    fontSize: {
+      base: 16, // the seed up to 320px
+      scale: "major-third",
+      fluid: { from: "sm", to: "xl", base: 20 }, // the seed from 1280px
+      // one size between two steps: lg in a small window, 2xl in a large one
+      lead: { ref: "typography.fontSize.lg", fluid: { from: "sm", to: "xl", value: ref("typography.fontSize.2xl") } },
+    },
+  },
+} satisfies RawThemeInput;
+```
+
+```css output
+:root {
+  --acme-text: 1rem;
+  --acme-text-xs: clamp(0.625rem, 0.5625rem + 0.3125vw, 0.8125rem);
+  --acme-text-sm: clamp(0.8125rem, 0.75rem + 0.3125vw, 1rem);
+  --acme-text-md: clamp(1rem, 0.9167rem + 0.4167vw, 1.25rem);
+  --acme-text-lg: clamp(1.25rem, 1.1458rem + 0.5208vw, 1.5625rem);
+  --acme-text-xl: clamp(1.5625rem, 1.4375rem + 0.625vw, 1.9375rem);
+  --acme-text-2xl: clamp(1.9375rem, 1.7708rem + 0.8333vw, 2.4375rem);
+  --acme-text-lead: clamp(1.25rem, 0.8542rem + 1.9792vw, 2.4375rem);
+}
+```
+
+The size with no name (`--acme-text`) stays plain; the steps grow. The keys of `fluid`:
+
+| Key | What it is | Left out |
+| --- | --- | --- |
+| `from`, `to` | the two widths: a breakpoint name, a number of px or a rem text | the theme's first and last breakpoint, named in a note (`value.fluid-range`) |
+| `base` | the seed at the large end | the same seed |
+| `ratio` | the ratio at the large end, so headings grow more than small text | the same ratio |
+| `follow` | `"viewport"` or `"container"` ([Values](../reference/values.md#values-typography-fontSize-fluid-follow)) | `"viewport"` |
+
+Also:
+
+- `follow: "container"` grows with the nearest container instead of the window. It needs both `from` and `to`, in px or as a size of a container (`from: "@card/sm"`).
+- Zoom: text that follows the window barely grows when a reader zooms in. The build warns (`value.fluid-zoom`) when the two ends of a font size are more than 2.5 times apart, as WCAG 1.4.4 asks that text can reach 200%.
+- A step whose large end is the smaller one shrinks as the window grows; a note says so (`value.fluid-shrinks`).
+- A mode or a brand changes one field (`fluid: { base: 22 }`) or stops the growth (`fluid: null`). A value for a width (`at`) and a pinned step are plain sizes.
+- A live scale prints both seeds as variables (`--acme-text-px`, `--acme-text-fluid-base`), so setting either in CSS moves every step.
+- A `clamp()` you write yourself (`hero: "clamp(2rem, 5vw, 4rem)"`) stays as written and follows no seed.
 
 ### Control the scale
 

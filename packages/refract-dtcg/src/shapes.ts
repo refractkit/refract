@@ -42,9 +42,15 @@ const colour = (core: Core, v: EntryValue): Json => {
  * px, or rem (`rootSize`, 4 places, as the CSS prints it) in a `rem` slot, em in an `em` slot. Any other value comes back as it is.
  */
 // a non-zero step that rounds to 0 rem keeps its unrounded rem value, never the px number under the unit rem
+const inSlot = (unit: string | undefined, px: number, rootSize: number): number => (unit === "rem" ? (round4(px / rootSize) !== 0 || px === 0 ? round4(px / rootSize) : px / rootSize) : px);
+/** A live step that grows with the width: its large end in the slot's unit too. */
+const fluidIn = (unit: string | undefined, v: EntryValue, rootSize: number): object => {
+  const fluid = (v as { fluid?: { max: number } }).fluid;
+  return fluid === undefined ? {} : { fluid: { ...fluid, max: inSlot(unit, fluid.max, rootSize) } };
+};
 export const slotValue = (t: { kind: string; unit?: string; live?: boolean } | undefined, v: EntryValue, rootSize: number): EntryValue =>
   t !== undefined && t.live === true && t.kind === "length" && v.kind === "number" && typeof v.value === "number"
-    ? ({ kind: "length", value: t.unit === "rem" ? (round4(v.value / rootSize) !== 0 || v.value === 0 ? round4(v.value / rootSize) : v.value / rootSize) : v.value, unit: t.unit === "rem" || t.unit === "em" ? t.unit : "px" } as EntryValue)
+    ? ({ kind: "length", value: inSlot(t.unit, v.value, rootSize), unit: t.unit === "rem" || t.unit === "em" ? t.unit : "px", ...fluidIn(t.unit, v, rootSize) } as EntryValue)
     : v;
 
 /** A value as plain JSON in DTCG's shapes; a structured value recurses over its fields. */

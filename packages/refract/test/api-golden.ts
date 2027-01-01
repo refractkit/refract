@@ -169,6 +169,29 @@ const addsOptionalParameters = (before: string, now: string): boolean => {
   for (let t = withoutLastOptional(now); t !== undefined; t = withoutLastOptional(t)) if (t === before) return true;
   return false;
 };
+/** The members of an object type written in place (`{ readonly kind: "length"; readonly fluid?: { … }; }`), or undefined when the text is no such type. */
+function membersOf(text: string): string[] | undefined {
+  if (!text.startsWith("{ ") || !text.endsWith(" }")) return undefined;
+  const out: string[] = [];
+  let depth = 0;
+  let from = 1;
+  for (let i = 1; i < text.length - 1; i++) {
+    const c = text[i]!;
+    if ("([{<".includes(c)) depth++;
+    else if (")]}".includes(c) || (c === ">" && text[i - 1] !== "=")) depth--;
+    else if (c === ";" && depth === 0) {
+      out.push(text.slice(from, i).trim());
+      from = i + 1;
+    }
+    if (depth < 0) return undefined;
+  }
+  return text.slice(from, -1).trim() === "" ? out : undefined;
+}
+/** A member of a union that gained optional members only: what reads it reads it as before. */
+const addsOptionalMembers = (before: string, now: string): boolean => {
+  const [a, b] = [membersOf(before), membersOf(now)];
+  return a !== undefined && b !== undefined && b.length > a.length && b.filter((m) => a.includes(m) || !isOptional(m)).join(";") === a.join(";");
+};
 const isOptional = (text: string): boolean => /^(readonly )?[^(:<]+\?[(:<]/.test(text);
 
 /** What differs between the golden and the built surface: `breaking` is a removed or changed stable line or a new required member of a type authors write, `allowed` everything else. */
@@ -181,7 +204,7 @@ export function compare(golden: readonly Line[], built: readonly Line[]): { brea
     const next = now.get(old.key);
     if (next !== undefined && format(next) === format(old)) continue;
     const what = next === undefined ? `removed: ${format(old)}` : `changed: ${format(old)}\n      now: ${format(next)}`;
-    const harmless = old.experimental || (next !== undefined && !next.experimental && addsOptionalParameters(old.text, next.text));
+    const harmless = old.experimental || (next !== undefined && !next.experimental && (addsOptionalParameters(old.text, next.text) || addsOptionalMembers(old.text, next.text)));
     (harmless ? allowed : breaking).push(what);
   }
   for (const l of built)

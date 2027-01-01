@@ -134,6 +134,9 @@ function mark(ctx: Ctx, path: Seg[], k: string, added?: string[]): void {
   ctx.markers.push({ path: at(path), mark: k as Marker["mark"], ...(ctx.layer !== undefined && { layer: ctx.layer }), ...(added !== undefined && { added }) });
 }
 
+/** `fluid: null` in a mode entry is a value (the scale is not fluid there), so it stays; a token named `fluid` is not one. */
+const fixedEntry = (path: readonly Seg[], k: string, was?: unknown): boolean => k === "fluid" && path.includes("modes") && (was === undefined || was === null || isPlain(was));
+
 /**
  * A node the parent lacks, copied whole: the markers stripped and recorded, a `null` (nothing to remove) warned and dropped. `replacing` is
  * the node a `$replace` replaces (the parent has it): inside it a `null` has nothing to say, and the node's own `$replace` is no surprise; a
@@ -151,7 +154,7 @@ function copyNew(v: unknown, path: Seg[], ctx: Ctx, replacing = false): unknown 
       if (k === "$replace" && !replacing) ctx.messages.push(msg("merge.replace-nothing", at(path), `$replace on ${at(path)}, which the parent does not have: there is nothing to replace, so this adds it`, "remove $replace, or mark the addition $new: true"));
       continue;
     }
-    if (x === null) {
+    if (x === null && !fixedEntry(path, k)) {
       if (!replacing) ctx.messages.push(nullMissing([...path, k]));
       continue;
     }
@@ -604,6 +607,17 @@ function reseedKey(seed: string, p: Dict, c: Dict, out: Dict): void {
 
 const ADDED_REGISTRY: ReadonlySet<string> = new Set(["modes", "states", "containers"]);
 
+/** A mode table without the `fluid` its entries took from the parent: a child that removes a scale's fluid removes what the parent's entries set on it, and keeps its own. */
+function withoutFluid(modes: Dict, own: unknown): Dict {
+  const at = (v: unknown, k: string): unknown => (isPlain(v) ? v[k] : undefined);
+  const entry = (e: unknown, c: unknown): unknown => {
+    if (!isPlain(e)) return e;
+    const { fluid, modes: inner, ...rest } = e;
+    return { ...rest, ...(fluid !== undefined && at(c, "fluid") !== undefined && { fluid }), ...(inner !== undefined && { modes: isPlain(inner) ? withoutFluid(inner, at(c, "modes")) : inner }) };
+  };
+  return Object.fromEntries(Object.entries(modes).map(([m, table]) => [m, isPlain(table) ? Object.fromEntries(Object.entries(table).map(([v, e]) => [v, entry(e, at(at(own, m), v))])) : table]));
+}
+
 function mergeObj(n: ObjNode, p: Dict, c0: Dict, path: Seg[], ctx: Ctx): Dict {
   const c = "states" in n.props && "when" in n.props ? relocateTwins(p, c0, componentOf(path)) : c0;
   const out: Dict = { ...p };
@@ -615,6 +629,10 @@ function mergeObj(n: ObjNode, p: Dict, c0: Dict, path: Seg[], ctx: Ctx): Dict {
       continue;
     }
     const here = [...path, k];
+    if (v === null && fixedEntry(path, k, p[k])) {
+      out[k] = null;
+      continue;
+    }
     if (v === null) {
       if (p[k] !== undefined) {
         delete out[k];
@@ -649,6 +667,7 @@ function mergeObj(n: ObjNode, p: Dict, c0: Dict, path: Seg[], ctx: Ctx): Dict {
     }
     out[k] = merged;
   }
+  if (c["fluid"] === null && isPlain(p["fluid"]) && isPlain(out["modes"])) out["modes"] = withoutFluid(out["modes"], c["modes"]);
   if (n.opts.seed !== undefined) reseedKey(n.opts.seed, p, c, out);
   if (nulls > 0 && Object.keys(out).length === 0) ctx.gone.add(out);
   return out;
