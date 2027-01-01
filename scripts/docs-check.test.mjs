@@ -761,7 +761,7 @@ describe("values (step 282)", () => {
   it("the page says what the library says: the named ratios with their numbers, the state names, an anchor per key", async () => {
     const text = written();
     // the numbers are the library's own table, read from its source
-    const source = readFileSync(join(REPO, "packages", "refract", "src", "core", "generators", "scale.ts"), "utf8");
+    const source = readFileSync(join(REPO, "packages", "refract", "src", "core", "generators", "scale-ratios.ts"), "utf8");
     const table = /export const SCALE_RATIOS = \{([^}]*)\}/.exec(source)[1];
     const ratios = [...table.matchAll(/"?([a-z-]+)"?: ([\d.]+)/g)];
     assert.equal(ratios.length, 8);
@@ -783,7 +783,7 @@ describe("values (step 282)", () => {
     const go = (d) => spawnSync(process.execPath, [join(REPO, "scripts", "values-docs.mjs"), "--check", "--root", root()], { encoding: "utf8", env: { ...process.env, VALUES_DOCS_CORE: d } });
     assert.match(go(copy()).stdout, /values {2}the "index" block/, "the copy builds the page (the fixture's blocks are empty)");
     const added = copy();
-    const g = join(added, "src", "core", "generators", "scale.ts");
+    const g = join(added, "src", "core", "generators", "scale-ratios.ts");
     writeFileSync(g, readFileSync(g, "utf8").replace("  golden: 1.618,", "  golden: 1.618,\n  octave: 2,"));
     const out = mkdtempSync(join(tmpdir(), "values-docs-out-"));
     made.push(out);

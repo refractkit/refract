@@ -100,6 +100,19 @@ describe("one token between two", () => {
     expect(await of(false)).toBe("16..31 @500-900");
     expect(await of(true)).toBe("16..31 @500-900");
   });
+  it("of a live scale and one that is not live is refused: retheme would move one end only", async () => {
+    const sizes = (extra: R) => ({ layout: { spacing: { base: 4, live: true, scale: { sm: 2, md: 4 }, fluid: { base: 6 } }, sizes: { base: 10, scale: { a: 2 }, fluid: { base: 14 }, ...extra, mix: { ref: "layout.sizes.a", fluid: { value: { ref: "layout.spacing.md" } } } } } });
+    expect((await make(sizes({}), false)).messages.filter((m) => m.level === "error").map((m) => `${m.path}: ${m.problem} | ${m.fix}`)).toEqual([
+      "layout.sizes.mix: layout.sizes.mix runs between a size of a live scale and layout.sizes.a, which is not live: a seed set at runtime would move one end only | add live: true to the scale of layout.sizes.a, or point both ends at sizes that are not live",
+    ]);
+    expect((await make(sizes({ live: true }))).errors).toEqual([]);
+  });
+  it("says when a range has no length, and which end was left out", async () => {
+    const said = async (fluid: R) => (await make({ breakpoints: { md: 700 }, typography: { fontSize: { base: 10, scale: "major-third", fluid: { base: 12, ...fluid } } } }, false)).messages.filter((m) => m.level === "error").map((m) => `${m.problem} | ${m.fix}`);
+    expect(await said({})).toEqual(["the range starts and ends at 700px: the theme has one breakpoint | write from as a smaller width (from: 320), or declare another breakpoint"]);
+    expect(await said({ to: "md" })).toEqual(["the range starts and ends at 700px: from is not written, and defaults to the theme's first breakpoint | write from as a smaller width (from: 320), or declare another breakpoint"]);
+    expect(await said({ from: 900, to: 800 })).toEqual(["from (900px) is after to (800px) | write the range from the smaller width to the larger"]);
+  });
   it("says which end is no length, and how to turn round a pair that shrinks", async () => {
     const pair = async (value: string, ref = "layout.spacing.sm", extra: R = {}) => {
       const r = await build({ format: 2, breakpoints: { sm: 320, xl: 1120 }, colors: { ink: "#111111" }, layout: { spacing: { base: 4, scale: { sm: 2, xl: 12 }, odd: "clamp(1px, 2vw, 9px)", gap: { ref, fluid: { value: { ref: value } } } } }, ...extra } as never, { adapters: [] } as never);

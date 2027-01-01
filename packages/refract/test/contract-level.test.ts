@@ -50,15 +50,15 @@ describe("the contract level", () => {
     const reader = (name: string, extra: R, capabilities: R = {}): R => ({
       use: make(name, { ...extra, print: (model: R, core: R, ctx: R) => {
         const of = (m: R): R => ({ text: JSON.stringify([m["tokens"], m["derivations"], core["values"](m)]), lg: core["valueAt"](m, "typography.fontSize.lg", {}), sun: m["scope"] === undefined ? core["valueAt"](m, "typography.fontSize.lg", { brand: "sun" }) : undefined });
-        seen[`${name}${ctx["brand"] === undefined ? "" : ` ${ctx["brand"]}`}`] = { ...of(model), isle: of(model["scopes"]?.[0].model ?? model), modes: Object.keys(model["context"].modes) };
+        seen[`${name}${ctx["brand"] === undefined ? "" : ` ${ctx["brand"]}`}`] = { ...of(model), isle: of(model["scopes"]?.[0].model ?? model), modes: Object.keys(model["context"].modes), wide: core["valueAt"](model, "typography.fontSize.lg", {}, { width: 1400 }), entry: core["entryAt"]?.(model, "typography.fontSize.lg", {}), own: model, inside: model["scopes"]?.[0].model };
         return [{ path: `${name}-${ctx["brand"] ?? "theme"}.txt`, contents: name }];
       } }, capabilities),
     });
     const r = (await build(theme as never, { adapters: [reader("old", {}, { cascade: "tokens" }), reader("page", {}), reader("native", { api: 1 }, { cascade: "resolve" }), reader("new", { api: 2 })] } as never)) as R;
     expect(said(r).filter((m) => / adapter\./.test(m))).toEqual([
-      "note adapter.level adapters[0]: typography.fontSize.lg, layout.spacing.sm, layout.sizes.gap grow with the window, and the instance old prints their small ends: the adapter old is written for level 1 of the adapter contract, and the large ends need level 2; update the adapter",
-      "error adapter.capability adapters[1]: typography.fontSize.lg, layout.spacing.sm, layout.sizes.gap grow with the window, and the adapter page is written for level 1 of the adapter contract: printing them needs level 2 (the instance page); update the adapter, or list length in the instance's skip to leave every length token out",
-      "note adapter.level adapters[2]: typography.fontSize.lg, layout.spacing.sm, layout.sizes.gap grow with the window, and the instance native prints their small ends: the adapter native is written for level 1 of the adapter contract, and the large ends need level 2; update the adapter",
+      "note adapter.level adapters[0]: typography.fontSize.lg, layout.spacing.sm, layout.sizes.gap grow with the window or a container, and the instance old prints their small ends: the adapter old is written for level 1 of the adapter contract, and the large ends need level 2; update the adapter (its author states api: 2 once it prints both ends)",
+      "error adapter.capability adapters[1]: typography.fontSize.lg, layout.spacing.sm, layout.sizes.gap grow with the window or a container, and the adapter page is written for level 1 of the adapter contract: printing them needs level 2 (the instance page); update the adapter (its author states api: 2 once it prints both ends), or list length in the instance's skip to leave every length token out",
+      "note adapter.level adapters[2]: typography.fontSize.lg, layout.spacing.sm, layout.sizes.gap grow with the window or a container, and the instance native prints their small ends: the adapter native is written for level 1 of the adapter contract, and the large ends need level 2; update the adapter (its author states api: 2 once it prints both ends)",
     ]);
     expect(Object.keys(r.outputs)).toEqual(["old", "native", "new"]);
     const growth = /"kind":"fluid"|"fluid":(null|\{"(max|base|from))/;
@@ -66,6 +66,10 @@ describe("the contract level", () => {
       expect([seen[k]!["text"], seen[k]!["isle"].text].map((t) => growth.test(t)), k).toEqual([false, false]);
       expect(seen[k]!["modes"], k).toContain("fluid");
     }
+    // one model per island, wherever the adapter meets it; a width and an entry say the small end too
+    for (const n of ["old", "native", "new"]) expect(seen[n]!["inside"] === seen[`${n} isle`]!["own"], n).toBe(true);
+    expect(seen["old"]!["wide"].value).toBe(2);
+    expect([seen["old"]!["wide"], seen["old"]!["entry"]].map((v) => growth.test(JSON.stringify(v ?? null)))).toEqual([false, false]);
     expect([seen["old"]!["lg"], seen["old"]!["isle"].lg, seen["old"]!["sun"]].map((v: R) => [v["value"], "fluid" in v])).toEqual([[2, false], [2.25, false], [2.125, false]]);
     expect([growth.test(seen["new"]!["text"]), seen["new"]!["lg"].fluid.max]).toEqual([true, 2.5]);
     // the skip that takes every length leaves nothing to refuse

@@ -2,7 +2,7 @@
 // `--check` (run by `pnpm docs:check`) fails when the page differs from what this writes.
 //
 // Sources (read as TypeScript, never copied): the ONE theme schema (`RawTheme`, walked node by node: `oneOf`, a literal, a TypeScript union of names), the texts in
-// `core/schema/values-docs.ts` (one entry per set of values; read by nothing in the runtime), the named scale ratios (`core/generators/scale.ts`), the state names with their selectors
+// `core/schema/values-docs.ts` (one entry per set of values; read by nothing in the runtime), the named scale ratios (`core/generators/scale-ratios.ts`), the state names with their selectors
 // (`core/model/state-members.ts`), the `bind` features (`core/grammar/conditions.ts`), the not-built rows (`core/messages/not-yet.ts`), the config's JSON Schema and the sections of `check --list`.
 //
 // The script fails (and says what to write) when

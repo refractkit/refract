@@ -20,9 +20,8 @@ export const growing = (model: ThemeModel, skip: ReadonlySet<string>): string[] 
   ...new Set([model, ...(model.scopes ?? []).flatMap((s) => (s.model === undefined ? [] : [s.model]))].flatMap((m) => m.tokens.filter((t) => !skip.has(t.kind) && grows([t.value, t.computed, t.overrides])).map((t) => t.path))),
 ];
 
-/** The model with each size that grows at its small end, and no other change. The values core worked out for it, and for the islands in it, are read at the small end too. */
-export function atSmallEnds(model: ThemeModel): ThemeModel {
-  const made = new Map<object, unknown>();
+/** The model with each size that grows at its small end, and no other change. The values core worked out for it, and for the islands in it, are read at the small end too. `made`: the copies so far, one map per instance, so an island's model is one object wherever the adapter meets it. */
+export function atSmallEnds(model: ThemeModel, made = new Map<object, unknown>()): ThemeModel {
   const low = (x: unknown): unknown => {
     if (!isObj(x)) return x;
     const proto: unknown = Object.getPrototypeOf(x);

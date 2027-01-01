@@ -83,7 +83,7 @@ describe("the layers form catches a wrong adapter (chromium; engine-independent 
     ["a state x mode carrier is wrong", moded, sub(/6px/g, "66px")],
     ["an axis x axis revert-layer is wrong", moded, sub(/7px/g, "77px")],
     ["a size that grows with the window has the wrong large end", fluid, sub(/, 72px\)/g, ", 50px)")],
-    ["a mode that stops the growth does not", fluid, sub(/, 48px\)/g, ", 47px)")],
+    ["a size that grows with the window grows too little in a mode", fluid, sub(/3\.125vw/g, "3vw")],
   ];
   it.each(MUTATIONS)("%s", async (_name, fixtures, fn) => {
     const hits = { n: 0 };

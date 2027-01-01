@@ -809,7 +809,7 @@ export async function layersConformance({ adapter, instance = {}, fixtures, run,
   const reports = watchReports(adapter); // the codes it reports, against the ones it declares: said once, after the fixtures
   const skip: Counts = (why, n = 1) => { report.counts[`skipped:${why}`] = (report.counts[`skipped:${why}`] ?? 0) + n; };
   for (const fx of fixtures ?? (await layersFixtures())) {
-    if (aboveLevel(adapter, fx.theme)) { report.skipped.push(`${fx.name}: ${ABOVE_LEVEL}`); continue; }
+    if (aboveLevel(adapter, [fx.theme, fx.islands])) { report.skipped.push(`${fx.name}: ${ABOVE_LEVEL}`); continue; }
     const prefix = fx.prefix ?? "df";
     const themes = fx.islands === undefined ? undefined : [{ name: "root", theme: fx.theme }, ...fx.islands.map((i) => ({ name: i.name, theme: i.theme, route: "island" }))];
     const main = await buildOne(reports.adapter, instance, fx.theme, prefix, themes);

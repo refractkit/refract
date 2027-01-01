@@ -49,7 +49,11 @@ export function fluidForm(data: Written, context: Pick<Context, "breakpoints" | 
   const to = edge("to");
   if (typeof from !== "number") return from;
   if (typeof to !== "number") return to;
-  if (from >= to) return defaulted.length === 2 ? { problem: `the theme has one breakpoint (${from}px), so the range has no length`, fix: "write from or to as a width (from: 320), or declare a second breakpoint" } : { problem: `the range runs from ${from}px to ${to}px: from has to be the smaller width`, fix: "write the range from the smaller width to the larger" };
+  if (from >= to) {
+    const fix = "write the range from the smaller width to the larger";
+    if (defaulted.length === 0 || from > to) return { problem: `the range runs from ${from}px to ${to}px: from has to be the smaller width`, fix };
+    return { problem: `the range starts and ends at ${from}px: ${defaulted.length === 2 ? "the theme has one breakpoint" : `${data["from"] === undefined ? "from" : "to"} is not written, and defaults to the theme's ${data["from"] === undefined ? "first" : "last"} breakpoint`}`, fix: `write ${data["from"] === undefined ? "from as a smaller width (from: 320)" : "to as a larger width (to: 1280)"}, or declare another breakpoint` };
+  }
   const ratio = ratioOf(data["ratio"]);
   return { range: { from, to, ...(container && { follow: "container" as const }) }, ...(typeof data["base"] === "number" && { base: data["base"] }), ...(ratio !== undefined && { ratio }), defaulted };
 }
@@ -103,6 +107,7 @@ export function liveEnds(tokens: readonly Token[], report: (path: string, proble
     }
     const t = e.kind === "ref" ? byPath.get(e.path) : undefined;
     if (t === undefined || t.kind === "number") return t && e;
+    if (!live(t.path)) return undefined; // its number would be written into the line, where `retheme` does not reach it
     if (t.live === true && t.source === t.path) return byPath.has(`${t.path}.px`) ? { kind: "ref", path: `${t.path}.px` } : undefined;
     return t.overrides.length > 0 || depth > 32 ? undefined : bare(t.value, side, depth + 1);
   };
@@ -110,7 +115,9 @@ export function liveEnds(tokens: readonly Token[], report: (path: string, proble
     if (e.kind !== "fluid" || t.source !== t.path || !refsIn(e).some((p) => live(p))) return e;
     const [small, large] = [bare(e.small, "small"), bare(e.large, "large")];
     if (small && large) return { ...e, small, large };
-    report(source, `${t.path} runs between two sizes of a live tree, and an end is one only the browser can work out`, "point both ends at steps of a live scale that rounds (write precision on the scale), or remove live from the seed");
+    const fixed = [e.small, e.large].flatMap(refsIn).find((p) => !live(p));
+    if (fixed !== undefined) report(source, `${t.path} runs between a size of a live scale and ${fixed}, which is not live: a seed set at runtime would move one end only`, `add live: true to the scale of ${fixed}, or point both ends at sizes that are not live`);
+    else report(source, `${t.path} runs between two sizes of a live tree, and an end is one only the browser can work out`, "point both ends at steps of a live scale that rounds (write precision on the scale), or remove live from the seed");
     return e;
   };
   return tokens.map((t) => ({ ...t, value: made(t, t.value, t.path), overrides: t.overrides.map((o) => ({ ...o, value: made(t, o.value, o.source) })) }));

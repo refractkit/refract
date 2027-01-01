@@ -1684,17 +1684,17 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     // a level-1 adapter does not know a size that grows with the width: it gets the small end, or nothing where a page needs both (ADR 0010 decision 10)
     const grown = knowsGrowth(adapter) ? [] : [...new Set(layers.flatMap((l) => growing(l.model, skip)))];
     if (grown.length > 0) {
-      const which = `${grown.slice(0, 3).join(", ")}${grown.length > 3 ? ` and ${grown.length - 3} more` : ""} ${grown.length > 1 ? "grow" : "grows"} with the window`;
+      const which = `${grown.slice(0, 3).join(", ")}${grown.length > 3 ? ` and ${grown.length - 3} more` : ""} ${grown.length > 1 ? "grow" : "grows"} with the window or a container`;
+      const [them, ends] = grown.length > 1 ? ["them", "their small ends"] : ["it", "its small end"];
       const sources = { sources: grown.map((path) => ({ path })) };
-      if (caps.cascade === "layers") messages.push({ ...msg("adapter.capability", at, `${which}, and the adapter ${adapter.name} is written for level ${adapter.api ?? 1} of the adapter contract: printing them needs level 2 (the instance ${instance.name})`, "update the adapter, or list length in the instance's skip to leave every length token out"), ...sources });
-      else messages.push({ ...msg("adapter.level", at, `${which}, and the instance ${instance.name} prints their small ends: the adapter ${adapter.name} is written for level ${adapter.api ?? 1} of the adapter contract, and the large ends need level 2`, "update the adapter"), ...sources });
+      if (caps.cascade === "layers") messages.push({ ...msg("adapter.capability", at, `${which}, and the adapter ${adapter.name} is written for level ${adapter.api ?? 1} of the adapter contract: printing ${them} needs level 2 (the instance ${instance.name})`, "update the adapter (its author states api: 2 once it prints both ends), or list length in the instance's skip to leave every length token out"), ...sources });
+      else messages.push({ ...msg("adapter.level", at, `${which}, and the instance ${instance.name} prints ${ends}: the adapter ${adapter.name} is written for level ${adapter.api ?? 1} of the adapter contract, and the large ends need level 2`, "update the adapter (its author states api: 2 once it prints both ends)"), ...sources });
     }
-    const lowered = new Map<ThemeModel, ThemeModel>();
+    const copies = new Map<object, unknown>();
     const viewOf = (m: ThemeModel): ThemeModel => {
       const view = shownOf(m);
       if (knowsGrowth(adapter) || growing(m, new Set()).length === 0) return view;
-      if (!lowered.has(view)) lowered.set(view, atSmallEnds(view));
-      return lowered.get(view)!;
+      return atSmallEnds(view, copies);
     };
     const shownOf = (m: ThemeModel): ThemeModel => {
       if (trim === undefined && shown === undefined && !m.rules.some((r) => ruleSkipped(r, out0))) return m;
