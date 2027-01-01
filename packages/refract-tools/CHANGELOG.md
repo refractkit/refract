@@ -1,5 +1,11 @@
 # @refractkit/tools
 
+## 0.2.2
+
+### Patch Changes
+
+- 97a499b: Sizes that grow with the window: the DTCG files hold the small end, with a note that says so, and the profile carries the range and the large end; the conformance kit compares a `clamp()` at any width; `refract explain` shows both ends.
+
 ## 0.2.1
 
 ### Patch Changes

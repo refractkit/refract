@@ -1,5 +1,27 @@
 # @refractkit/core
 
+## 0.2.8
+
+### Patch Changes
+
+- 6ba849a: Faster builds of large themes: the Brotli size in the summary is counted only when you ask for it.
+
+  Compressing the CSS with Brotli took more than a third of the build of a large theme, for one number in the summary. `refract build` now shows the raw and the gzip size. `refract build --brotli` (and `refract check --brotli`) adds the Brotli size, in the text and as `brotli` in `--json`. If a script of yours reads `summary.themes[].css[].brotli`, pass `--brotli`. The files a build writes are the same.
+
+- 97a499b: Sizes that grow with the window: `fluid` beside `base` and `scale`.
+
+  `fontSize: { base: 16, scale: "major-third", fluid: { from: "sm", to: "xl", base: 20 } }` makes every step a `clamp()` between its size in a small window and its size in a large one. It works on every scale of lengths (type, spacing, gutters, sizes, border widths, radii and offsets), with its own ratio at the large end, over the nearest container (`follow: "container"`), in modes and brands (`fluid: null` stops it) and in a `live` scale. One size may run between two steps: `{ ref: "layout.spacing.md", fluid: { to: "xl", value: ref("layout.spacing.2xl") } }`. `retheme` works the steps out again from a new seed. An adapter of your own gets the small ends until it states `api: 2`; one that prints CSS rules is refused for such a theme until then. The build warns when a font size grows so much that zooming in can't reach 200%.
+
+  In `theme.json` the small end stays the token's `value`, and `fluid` beside it holds both ends, the range and the `clamp()`.
+
+- 900e7b1: A misspelled CSS property fails the build.
+
+  **A theme with a typo in a CSS property name that built before now stops with an error.** `css: { colr: "red" }` used to pass every check and print `colr: red`, which a browser drops without a word. Now: `"colr" is not a CSS property; did you mean "color"?` (`name.misspelled-property`). The check covers every key of a `css` block, in components, parts, states, conditions, pseudo-elements, mixins and global elements, keyframe steps, and the `property` of a transition. A name inside a value (`transitionProperty: "colr"`) is not checked, and neither is an at-rule in `globals.elements` (`@page`, `@font-face`), which has names of its own.
+
+  A name that is close to no known property prints as before, with a warning (`name.unknown-property`). Vendor-prefixed names always pass, written as `WebkitLineClamp`. For a new property Refract does not know yet, list it in the config: `cssProperties: ["itemFlow"]`. A listed name gets no error and no warning; `messages` cannot lower the error. A theme that extends another lists the new names of both.
+
+  A transition whose `property` is `unset`, `inherit`, `initial`, `revert` or `revertLayer` now gets a warning: browsers drop such a transition.
+
 ## 0.2.7
 
 ### Patch Changes

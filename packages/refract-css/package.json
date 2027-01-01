@@ -1,6 +1,6 @@
 {
   "name": "@refractkit/css",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "The CSS output adapter for @refractkit/core (0.2 thin path): theme.css with the layer statement and the token block, written against the output interface.",
   "keywords": [
     "refract",
