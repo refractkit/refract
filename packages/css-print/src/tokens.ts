@@ -3,7 +3,8 @@
 // value. The number rule is the interface's: a length is kept in px and printed in its slot's unit (`entry.unit`, `model.context.rootSize`), a time is ms, a colour is `core.spell(…, "oklch")`.
 import type { Core, EntryValue, Expr, ModeInfo, ThemeModel, Token, ValueEntry, WhenValue } from "@refractkit/core/adapter";
 import { exprText, literalText, NoForm } from "./expression.js";
-import { bindingSelector, boundBy, modeSelector, setsSelectors, windowText } from "./selectors.js";
+import { bindingSelector, boundBy, modeSelector, modeSelectors, setsSelectors, unsetCondition, windowText } from "./selectors.js";
+import { carriers, rootOf, rootSelector } from "./sheet.js";
 import type { Mode } from "./selectors.js";
 import { emitFor, oneLine } from "./emit.js";
 import type { Emit } from "./emit.js";
@@ -319,14 +320,19 @@ function windowBlocks(out: Emit, list: readonly Window[], selectorsOf: (w: Windo
   });
 }
 /** The selectors a mode cell's breakpoint value prints under: the cell's modes (the first mode's selector, the rest in `:where()` so the specificity stays (0,1,0)), and again on the binding of a media-bound value. `under` is what the cell sits in (an island's scope element). */
-function cellSelectors(core: Core, prefix: string, ordered: readonly ModeRef[], w: Window, under?: string): { sel: string; bind?: string }[] {
+function cellSelectors(core: Core, prefix: string, ordered: readonly ModeRef[], w: Window, under?: string): { sel: string | readonly string[]; bind?: string }[] {
   const pairs = ordered.flatMap((m) => (w.combo![m.name] === undefined ? [] : [{ m, v: w.combo![m.name]! }]));
   const join = (sels: string[]): string => `${under === undefined ? sels[0] : `${under} :where(${sels[0]})`}${sels.slice(1).map((x) => `:where(${x})`).join("")}`;
   const attrs = pairs.map(({ m, v }) => modeSelector(core, prefix, m.name, v));
   const bound = pairs.findIndex(({ m, v }) => boundBy(m.info, v) !== undefined);
-  if (bound < 0) return [{ sel: join(attrs) }];
+  // an island's scope element stands in the tree, so its copies never name the host
+  const held = under !== undefined || rootOf(core) !== ":host" ? join(attrs) : [`:host(${attrs.map((x) => `:where(${x})`).join("")})`, join(attrs)];
+  if (bound < 0) return [{ sel: held }];
   const b = boundBy(pairs[bound]!.m.info, pairs[bound]!.v)!;
-  return [{ sel: join(attrs) }, { sel: join(attrs.map((x, i) => (i === bound ? bindingSelector(core, prefix, pairs[bound]!.m.name) : x))), bind: `@media (${b.feature}: ${b.value})` }];
+  const unset = bindingSelector(core, prefix, pairs[bound]!.m.name);
+  if (unset === undefined) return [{ sel: held }];
+  const at = rootOf(core) !== ":host" ? join(attrs.map((x, i) => (i === bound ? unset : x))) : `:host(${attrs.map((x, i) => (i === bound ? unsetCondition(core, prefix, pairs[bound]!.m.name) : `:where(${x})`)).join("")})`;
+  return [{ sel: held }, { sel: at, bind: `@media (${b.feature}: ${b.value})` }];
 }
 /** A token whose declarations read a mode's toggles and that more than one mode's blocks hold (a table on two modes, or a table on one and a `var()` into another's): its breakpoint values print whole, a toggle expression at every selector (`tokenBlock`, `scopeBlock`). */
 const dependsOnSeveral = (t: Token): boolean => (t.dep ?? []).length >= 1 && new Set([...(t.vary ?? []), ...(t.dep ?? [])]).size >= 2;
@@ -568,7 +574,8 @@ function tokenParts(model: ThemeModel, core: Core, prefix: string, rootSize: num
   ];
 
   const rootDecls = [...[...plan.values()].map((p) => p.root.text), ...ordered.flatMap((m) => toggles(m, defaultOf(m.info))), ...(schemeMode !== undefined ? scheme(schemeMode, defaultOf(schemeMode.info)) : [])];
-  const parts: string[] = rootDecls.length > 0 ? [rule(assertTokenSelector(":root"), rootDecls, 1)] : []; // no empty rule for a theme with no tokens
+  const root = rootSelector(core); // none in a sheet whose values come from the page around it
+  const parts: string[] = root !== undefined && rootDecls.length > 0 ? [rule(assertTokenSelector(root), rootDecls, 1)] : []; // no empty rule for a theme with no tokens
   // the breakpoint values (ADR 0002 decision 5): a token's own right after the root, so every binding and mode block (the same specificity, later) wins over them
   const single = [...plan].filter(([path, p]) => !multi(path) && p.windows.length > 0).map(([path, p]) => ({ t: tokenOf.get(path)!, p }));
   // each mode value's block holds one value for every width, over the root's breakpoint values: they are said again under its selector, the value's own or the token's
@@ -576,13 +583,14 @@ function tokenParts(model: ThemeModel, core: Core, prefix: string, rootSize: num
   const inModes = single.flatMap((x) => ordered.flatMap((m) => blockValues(m.info).flatMap((value) => inValue(x, m, value))));
   /** A mode value's breakpoint values under another selector than its attribute's (a brand's own, the parts whose `sets` fixes it): right after that rule, so the attribute's block still wins on the same element. */
   const windowsUnder = (sel: string | readonly string[], m: ModeRef, value: Mode): string[] => windowBlocks(out, ownFirst(single.flatMap((x) => inValue(x, m, value))), () => [{ sel }]);
-  parts.push(...windowBlocks(out, single.flatMap(({ t, p }) => windowsFor(t, p.windows, model)), () => [{ sel: ":root" }]));
+  parts.push(...windowBlocks(out, single.flatMap(({ t, p }) => windowsFor(t, p.windows, model)), () => (root === undefined ? [] : [{ sel: root }])));
   // the bindings: a bound value's block again, inside its media query, on a root with no attribute of the mode (an attribute always beats a binding)
   for (const mode of ordered)
     for (const value of blockValues(mode.info)) {
       const b = boundBy(mode.info, value);
       const decls = valueDecls(mode, value);
-      if (b !== undefined && decls.length > 0) parts.push(out.at(`@media (${b.feature}: ${b.value})`, [rule(bindingSelector(core, prefix, mode.name), decls, 2)], 1));
+      const unset = bindingSelector(core, prefix, mode.name);
+      if (b !== undefined && unset !== undefined && decls.length > 0) parts.push(out.at(`@media (${b.feature}: ${b.value})`, [rule(unset, decls, 2)], 1));
     }
   // the structured declarations: the root, the bindings, then the mode value blocks (the brand selectors' repeats are not declarations of their own)
   const decls = new Map<string, DeclRecord[]>();
@@ -611,7 +619,8 @@ function tokenParts(model: ThemeModel, core: Core, prefix: string, rootSize: num
         const own = typeof value === "string" ? mode.info.selectors[value] : undefined;
         const decls = valueDecls(mode, value);
         if (own === undefined || decls.length === 0) continue;
-        const texts = [rule(assertTokenSelector(own), decls, 1), ...windowsUnder(own, mode, value)];
+        const on = carriers(core, own).map(assertTokenSelector);
+        const texts = [rule(on, decls, 1), ...windowsUnder(on, mode, value)];
         parts.push(...texts);
         selectors.push({ brand: String(value), selector: own, bytes: new TextEncoder().encode(texts.join("")).length });
       }
@@ -628,7 +637,7 @@ function tokenParts(model: ThemeModel, core: Core, prefix: string, rootSize: num
       }
     for (const value of blockValues(mode.info)) {
       const decls = valueDecls(mode, value);
-      if (decls.length > 0) parts.push(rule(modeSelector(core, prefix, mode.name, value), decls, 1));
+      if (decls.length > 0) parts.push(rule(modeSelectors(core, prefix, mode.name, value), decls, 1));
     }
   }
   // a mode cell's own breakpoint values, after every mode block
@@ -644,19 +653,20 @@ function tokenParts(model: ThemeModel, core: Core, prefix: string, rootSize: num
     const declsOf = (mode: ModeRef, value: Mode): string[] => here.flatMap(([path, p]) => decl(path, p, key(mode.name, value)));
     const items: { sel: string | readonly string[]; decls: string[]; bind?: string }[] = [];
     const base = here.flatMap(([path, p]) => decl(path, p, ""));
-    if (base.length > 0) items.push({ sel: ":root", decls: base });
+    if (root !== undefined && base.length > 0) items.push({ sel: root, decls: base });
     for (const mode of ordered)
       for (const value of blockValues(mode.info)) {
         const b = boundBy(mode.info, value);
         const d = declsOf(mode, value);
-        if (b !== undefined && d.length > 0) items.push({ sel: bindingSelector(core, prefix, mode.name), decls: d, bind: `@media (${b.feature}: ${b.value})` });
+        const unset = bindingSelector(core, prefix, mode.name);
+        if (b !== undefined && unset !== undefined && d.length > 0) items.push({ sel: unset, decls: d, bind: `@media (${b.feature}: ${b.value})` });
       }
     for (const mode of ordered) {
       if (mode.info.kind === "values" && mode.info.selectors !== undefined)
         for (const value of blockValues(mode.info)) {
           const own = typeof value === "string" ? mode.info.selectors[value] : undefined;
           const d = declsOf(mode, value);
-          if (own !== undefined && d.length > 0) items.push({ sel: assertTokenSelector(own), decls: d });
+          if (own !== undefined && d.length > 0) items.push({ sel: carriers(core, own).map(assertTokenSelector), decls: d });
         }
       for (const conditioned of [false, true])
         for (const value of blockValues(mode.info)) {
@@ -666,7 +676,7 @@ function tokenParts(model: ThemeModel, core: Core, prefix: string, rootSize: num
         }
       for (const value of blockValues(mode.info)) {
         const d = declsOf(mode, value);
-        if (d.length > 0) items.push({ sel: modeSelector(core, prefix, mode.name, value), decls: d });
+        if (d.length > 0) items.push({ sel: modeSelectors(core, prefix, mode.name, value), decls: d });
       }
     }
     if (items.length > 0) parts.push(out.at(span.media, items.map((i) => (i.bind === undefined ? rule(i.sel, i.decls, 2) : out.at(i.bind, [rule(i.sel, i.decls, 3)], 2))), 1));
@@ -696,7 +706,7 @@ export interface ScopeFile {
  * expression over all of its `dep` (no default to fall back on: the island's block is the only place the token is declared at this element), then a copy of each mode block the changed tokens need, under `:where(…)` so the
  * specificity stays (0,1,0). What is printed is `model.scope` (core decided it, once, for every adapter): this function only spells it.
  */
-export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, surface: readonly string[] = [], opts: TokenPrint & { pruned?: Block["pruned"]; tokens?: ReadonlySet<string> } = {}): ScopeFile {
+export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSize: number, opts: TokenPrint & { pruned?: Block["pruned"]; tokens?: ReadonlySet<string> } = {}): ScopeFile {
   const pruned = opts.pruned ?? new Map<string, ReadonlySet<string>>();
   const { min = false } = opts;
   const readable = opts.readable === true && !min;
@@ -753,8 +763,6 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     return d?.text ?? [];
   });
   if (root.length > 0) parts.push(rule(own, root));
-  // `globals.themeSurface` on the island's scope element (ADR 0002 decision 13, Q408): the page colour the root and the theme mode's attribute carry in the main sheet; the lines are the rule's, printed by the caller
-  if (surface.length > 0) parts.push(out.comment("globals.themeSurface on the island's scope element", rule(own, surface), 1));
   // core's copies are a delta against the main sheet's blocks (the tokens whose text there differs). The main sheet leaves a token out of a mode's blocks when a change of the mode cannot reach it (`pruneInsensitive`); the island's changes can, so
   // a changed token the main sheet left out of mode M is said in every block of M here: under the island root, a nested value of M then resets it (the theme's block no longer does).
   const copies = new Map<string, Set<string>>(); // `mode\0value` -> the tokens its block prints

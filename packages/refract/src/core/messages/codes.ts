@@ -209,6 +209,7 @@ export const CODES = {
   "config.adapter-unchecked": code("note", "config", "adapter-unchecked"),
   "config.adapters-empty": code("note", "config", "adapters-empty"),
   "config.selector": code("error", "config", "selector"),
+  "config.shadow-prefix": code("warning", "config", "shadow-prefix"),
   "config.link-package": code("error", "config", "link-package"),
   "config.atomic-files": code("error", "config", "atomic-files"),
   "config.unknown-theme": code("error", "config", "unknown-theme"),

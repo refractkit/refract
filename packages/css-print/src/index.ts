@@ -18,6 +18,7 @@ export * from "./retheme-apply-source.js";
 export * from "./retheme-source.js";
 export * from "./rules.js";
 export * from "./selectors.js";
+export * from "./sheet.js";
 export * from "./specificity.js";
 export * from "./strategy.js";
 export * from "./structured.js";

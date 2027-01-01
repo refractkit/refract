@@ -3,7 +3,7 @@
 // `conditions.ts`), and a mixin per component part and `typography()` (`mixins.ts`). Written against the output interface and the shared printing code.
 import { defineAdapter, FIRST_PARTY_KINDS, kebab } from "@refractkit/core/adapter";
 import { bool, obj, oneOf, opt } from "@refractkit/core/options";
-import { bannerComment, classMapOf, derivationsModule, tokenBlock, printsIsland } from "@refractkit/css-print";
+import { bannerComment, classMapOf, derivationsModule, rootOf, sheetCore, tokenBlock, printsIsland } from "@refractkit/css-print";
 import { partials, scssFloor } from "./partials.js";
 import { guard } from "./guard.js";
 import { loudBanner, silentBanner } from "./banner.js";
@@ -28,12 +28,17 @@ export const scssAdapter = defineAdapter({
     "scss.brand-selector": { level: "note" },
     "scss.fonts-base-doubled": { level: "warning" },
     "scss.no-form": { level: "warning" },
+    "scss.no-derivations": { level: "note" },
     "scss.unknown-value": { level: "note" },
   },
   capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers", family: "css", rules: true, utilities: true, instanceParts: true, pseudoElements: true },
-  print(model, core, ctx) {
+  print(model, given, ctx) {
     // a brand's call prints nothing: the module is the theme's
     if (ctx.brand !== undefined) return [];
+    const core = sheetCore(given, ctx);
+    const inPage = rootOf(core) === ":root";
+    if (!inPage && ctx.first !== false && ctx.options["derivations"] !== false && Object.values(model.derivations?.tokens ?? {}).some((t) => t.dep.length > 0))
+      ctx.report({ code: "scss.no-derivations", path: "", problem: `derivations.js is not written for ${ctx.name}: retheme() changes the page's root, and this theme's root is a shadow host`, fix: "write derivations: false to silence this" });
     const silent = silentBanner(ctx.banner);
     const use = '@use "guard";\n';
     const tokens = tokensFile(model, core, ctx.prefix, ctx.rootSize);
@@ -58,7 +63,7 @@ export const scssAdapter = defineAdapter({
         ctx.report({ code: "scss.brand-selector", path: `brands.${brand}.selector`, problem: `the brand ${brand} also prints as its own rule ${selector}, repeating its block: ${bytes} bytes in scss/_root.scss`, fix: "nothing to do: it is the cost of applying the brand with a class or an attribute of your own; remove the selector to apply the brand by data-<prefix>-brand only" });
       const twice = model.context.fontFaces.flatMap((f) => f.faces.flatMap((x) => x.src.map((s) => s.url))).find((u) => /\/([^/]+)\/\1\//.test(u.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, "")));
       if (twice !== undefined) ctx.report({ code: "scss.fonts-base-doubled", path: "typography.fontFaces", problem: `${twice} repeats a folder: fontsBase is the deploy root, not the fonts folder (scss/_fonts.scss)`, fix: "drop the folder from fontsBase or from the src" });
-      const module = ctx.options["derivations"] === false ? undefined : derivationsModule(model, core, ctx, plain, model.context.tokens === undefined ? plain : tokenBlock(model, core, ctx.prefix, ctx.rootSize, { untrimmed: true }));
+      const module = ctx.options["derivations"] === false || !inPage ? undefined : derivationsModule(model, core, ctx, plain, model.context.tokens === undefined ? plain : tokenBlock(model, core, ctx.prefix, ctx.rootSize, { untrimmed: true }));
       const comment = ctx.banner === undefined ? "" : bannerComment(ctx.banner);
       const head = comment === "" ? "" : `${comment}\n`;
       if (module !== undefined) derivations.push({ path: "derivations.js", contents: `${head}${module.js}`, role: "derivations" }, { path: "derivations.d.ts", contents: `${head}${module.dts}` });

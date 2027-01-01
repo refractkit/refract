@@ -1,4 +1,3 @@
-  /* globals.themeSurface on the island's scope element */
   [data-df-brand="blue"] {
     color: var(--df-color-text);
     background-color: var(--df-color-surface);

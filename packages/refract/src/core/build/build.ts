@@ -31,7 +31,7 @@ import type { RefractConfig } from "../config/types.js";
 import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
-import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, whenOf } from "../messages/not-yet.js";
+import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, NOT_YET_STYLED_HOST, whenOf } from "../messages/not-yet.js";
 import type { NotYet } from "../messages/not-yet.js";
 import { buildContext } from "../model/context.js";
 import { checkMemberSpelling } from "../model/state-spelling.js";
@@ -443,12 +443,15 @@ function configNotYet(c: ResolvedConfig): Message[] {
   const key = (row: NotYet, path: string): void => {
     out.push(msg("build.not-yet", path, `${row.feature} is not supported yet (arrives in ${whenOf(row)})`, "remove it, or keep it: it is skipped until then"));
   };
-  if (c.root === ":host") key(NOT_YET_KEYS["rootHost"]!, "config.root");
   if (isPlain(c.budget) && (c.budget as Dict)["classAtoms"] !== undefined) key(NOT_YET_KEYS["classAtoms"]!, "config.budget.classAtoms");
   c.adapters.forEach((a, i) => {
     if (!isBuiltIn(a.use.replace(/^@refractkit\//, ""))) return; // a package adapter's own keys are its own
-    if (a.options["shadow"] !== undefined) key(NOT_YET_KEYS["shadow"]!, formatPath(["config", "adapters", i, "shadow"]));
-    if (a.options["prefix"] !== undefined) key(NOT_YET_KEYS["prefix"]!, formatPath(["config", "adapters", i, "prefix"]));
+    const { "shadow": sheet, prefix: own } = a.options;
+    const renamed = own !== undefined && own !== c.prefix;
+    if (sheet === "isolated" && !renamed)
+      out.push(msg("config.shadow-prefix", formatPath(["config", "adapters", i, "shadow"]), `${a.name} prints a theme of its own for a shadow root under the page's prefix (${JSON.stringify(c.prefix)}): the page's sheet also matches the host element and wins there, so its modes and values leak in`, 'give the instance its own prefix (prefix: "card")'));
+    if (sheet === "inherit" && renamed)
+      out.push(msg("config.shadow-prefix", formatPath(["config", "adapters", i, "prefix"]), `${a.name} takes its values from the page around the shadow root, and the page's variables have the prefix ${JSON.stringify(c.prefix)}, not ${JSON.stringify(own)}`, 'remove the prefix, or write shadow: "isolated" for a theme that brings its own values'));
     if (a.options["sourceMap"] !== undefined && a.options["sourceMap"] !== false) key(NOT_YET_KEYS["sourceMap"]!, formatPath(["config", "adapters", i, "sourceMap"]));
   });
   return out;
@@ -1381,6 +1384,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       if (supplied === undefined && notYet !== undefined) return void found.push(msg("adapter.not-yet", at, `${notYet.feature} is not supported yet (arrives in ${whenOf(notYet)}): the instance ${instance.name} writes nothing`, "remove the instance for now"));
       const values = isBuiltIn(use.replace(/^@refractkit\//, "")) ? instance.options["values"] : undefined;
       if (values === "baked" || (isPlain(values) && "baked" in values)) return void found.push(msg("adapter.not-yet", formatPath(["adapters", i, "values"]), `${NOT_YET_BAKED.feature} is not supported yet (arrives in ${whenOf(NOT_YET_BAKED)}): the instance ${instance.name} writes nothing`, "remove values for now"));
+      if (config.root === ":host" && use.replace(/^@refractkit\//, "") === "styled-components") return void found.push(msg("adapter.not-yet", "config.root", `${NOT_YET_STYLED_HOST.feature} is not supported yet (arrives in ${whenOf(NOT_YET_STYLED_HOST)}): the instance ${instance.name} writes nothing`, "use the css or the scss adapter for a shadow root, or remove root"));
       if (atomic && CLASS_BASED.includes(use)) return; // said once, at `strategy`
       const adapter = supplied;
       if (adapter === undefined) {

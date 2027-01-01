@@ -33,12 +33,6 @@ export const BlueGlobalStyle = /*#__PURE__*/ globalStyle(`@layer refract.tokens,
     --df-shadow-focus: 0 0 0 3px var(--df-color-focus);
   }
 
-  /* globals.themeSurface on the island's scope element */
-  [data-df-brand="blue"] {
-    color: var(--df-color-text);
-    background-color: var(--df-color-surface);
-  }
-
   [data-df-brand="blue"] :where([data-df-theme="light"]) {
     --df-color-accent-subtle: var(--df-color-blue-100);
     --df-color-accent-subtle-hover: var(--df-color-blue-200);
@@ -51,6 +45,13 @@ export const BlueGlobalStyle = /*#__PURE__*/ globalStyle(`@layer refract.tokens,
     --df-color-accent-subtle-hover: var(--df-color-blue-600);
     --df-color-accent-subtle-pressed: var(--df-color-blue-500);
     --df-color-accent-text: var(--df-color-blue-200);
+  }
+}
+
+@layer refract.globals.scopes.d1 {
+  [data-df-brand="blue"] {
+    color: var(--df-color-text);
+    background-color: var(--df-color-surface);
   }
 }
 `, "BlueGlobalStyle");

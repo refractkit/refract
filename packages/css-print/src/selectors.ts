@@ -5,6 +5,7 @@
 // key stays bare. Keys in C10's order (data, aria, axis, state, env `:dir()`, has), then the negation (Q238).
 import { attributeName, className, containerAnchorName, CORE_STATE_MEMBERS, kebab, modeAttributeName, boundPx } from "@refractkit/core/adapter";
 import { assertTokenSelector, selectorItems, specificityOf } from "./specificity.js";
+import { carriers, onRoot, rootOf } from "./sheet.js";
 import type { Condition, Container, Context, Core, ModeInfo, Range, ReadForm, Rule, StateInfo, StateMember, StateSet, SurfaceSubjects, Subject, ThemeModel, Within } from "@refractkit/core/adapter";
 
 /**
@@ -269,27 +270,31 @@ export function printGlobalRule(rule: Rule, context: Context, prefix: string, ex
 /** What the printer of a global rule reads besides the rule: the subjects core found (`core.surfaceSubjects(model)`), the rules the parts' selectors print from, and the config's root (default `:root`). */
 export interface GlobalPrintOptions {
   root?: string;
+  /** The sheet's own core, when it has one (`sheetCore`): its root and the names of its mode attributes. */
+  core?: Pick<Core, "modeAttributeName">;
   subjects?: SurfaceSubjects;
   scopes?: readonly string[];
 }
 
 /** The scope elements of the brand mode: the bare attribute (every brand, the default too), and the extra selector each value was written with. */
-function brandScopes(subjects: SurfaceSubjects | undefined, prefix: string): string[] {
+function brandScopes({ subjects, core }: GlobalPrintOptions, prefix: string): string[] {
   const b = subjects?.brand;
-  return b === undefined ? [] : [`[${modeAttributeName("brand", { prefix })}]`, ...Object.values(b.selectors)];
+  return b === undefined ? [] : [`[${(core?.modeAttributeName ?? modeAttributeName)("brand", { prefix })}]`, ...Object.values(b.selectors)];
 }
 
 /**
  * The selector list of `themeSurface`: the root, every element that carries the theme mode's attribute, every part whose `sets` fixes that mode (a conditioned `sets` only under its condition),
  * and the brand mode's scope elements (an island's own scope element is printed by the island, in its scope layer).
  */
+/** The theme root as a list: empty in a sheet that has none. */
+const rootItems = ({ root, core }: GlobalPrintOptions): string[] => (core !== undefined && rootOf(core) !== ":root" ? (rootOf(core) === "none" ? [] : [rootOf(core)]) : [root ?? ":root"]);
 function surfaceItems(context: Context, prefix: string, extra: GlobalPrintOptions): string[] {
-  const out = [extra.root ?? ":root"];
+  const out = rootItems(extra);
   const subjects = extra.subjects;
-  if (subjects?.themeMode !== undefined) out.push(`[${modeAttributeName(subjects.themeMode.name, { prefix })}]`);
+  if (subjects?.themeMode !== undefined) out.push(`[${(extra.core?.modeAttributeName ?? modeAttributeName)(subjects.themeMode.name, { prefix })}]`);
   for (const r of subjects?.parts ?? [])
     for (const p of printPartRule(r, context, prefix) ?? []) for (const item of selectorItems(p.selector)) if (p.wrappers.length === 0 && !out.includes(item)) out.push(item);
-  for (const x of brandScopes(subjects, prefix)) if (!out.includes(x)) out.push(x);
+  for (const x of brandScopes(extra, prefix)) if (!out.includes(x)) out.push(x);
   return out;
 }
 /**
@@ -297,8 +302,9 @@ function surfaceItems(context: Context, prefix: string, extra: GlobalPrintOption
  * pseudo-elements too.
  */
 function floorItems(scoped: boolean, context: Context, prefix: string, extra: GlobalPrintOptions): string[] {
-  if (!scoped) return ["*", "::before", "::after"];
-  const roots = [extra.root ?? ":root", ...(extra.subjects?.islands ?? extra.scopes ?? []).map((n) => `[${modeAttributeName("brand", { prefix })}="${n}"]`), ...brandScopes(extra.subjects, prefix)];
+  // in a shadow root the theme's scope is the whole tree, and its host where the theme is its own root
+  if (!scoped || (extra.core !== undefined && rootOf(extra.core) !== ":root")) return [...(extra.core !== undefined && rootOf(extra.core) === ":host" ? [":host"] : []), "*", "::before", "::after"];
+  const roots = [...rootItems(extra), ...(extra.subjects?.islands ?? extra.scopes ?? []).map((n) => `[${modeAttributeName("brand", { prefix })}="${n}"]`), ...brandScopes(extra, prefix)];
   const w = `:where(${roots.join(", ")})`;
   return [w, `${w}::before`, `${w}::after`, `${w} *`, `${w} ::before`, `${w} ::after`];
 }
@@ -385,9 +391,14 @@ export function modeSelector(core: Pick<Core, "modeAttributeName" | "kebab">, pr
   const attr = core.modeAttributeName(mode, { prefix });
   return assertTokenSelector(value === true ? `[${attr}]:not(:where([${attr}="false"]))` : `[${attr}="${core.kebab(String(value))}"]`);
 }
-/** A binding's selector: the root with no attribute of the mode. Asserts (0,1,0). */
-export function bindingSelector(core: Pick<Core, "modeAttributeName">, prefix: string, mode: string): string {
-  return assertTokenSelector(`:root:not(:where([${core.modeAttributeName(mode, { prefix })}]))`);
+/** The selectors of one mode value's block in this sheet: `modeSelector`, and in a shadow root the host that carries the attribute. */
+export const modeSelectors = (core: Pick<Core, "modeAttributeName" | "kebab">, prefix: string, mode: string, value: Mode): string[] => carriers(core, modeSelector(core, prefix, mode, value)).map(assertTokenSelector);
+/** What a binding asks of the root: no attribute of the mode. */
+export const unsetCondition = (core: Pick<Core, "modeAttributeName">, prefix: string, mode: string): string => `:not(:where([${core.modeAttributeName(mode, { prefix })}]))`;
+/** A binding's selector: the root with no attribute of the mode, `undefined` in a sheet that has no root. Asserts (0,1,0). */
+export function bindingSelector(core: Pick<Core, "modeAttributeName">, prefix: string, mode: string): string | undefined {
+  const at = onRoot(core, unsetCondition(core, prefix, mode));
+  return at === undefined ? undefined : assertTokenSelector(at);
 }
 /** `setsSelectors` per model (its rules) and question: a mode-prefixed utility family asks it for each of its thousands of classes. */
 const SETS = new WeakMap<readonly Rule[], Map<string, readonly string[]>>();
@@ -427,21 +438,21 @@ export function setsSelectors(model: ThemeModel, prefix: string, mode: string, v
  * - a group (`group-hover:`): `:where([data-<prefix>-group]:hover) .x`, below the marked element, never on it.
  * Each mode is a `:where()` of its own on the class, so two modes, or a mode and a group, may nest in any order.
  */
-export function printUtilityRule(rule: Rule, model: ThemeModel, prefix: string): PrintedSelector[] {
+export function printUtilityRule(rule: Rule, model: ThemeModel, prefix: string, core: Pick<Core, "modeAttributeName" | "kebab"> = { modeAttributeName, kebab }): PrintedSelector[] {
   const x = rule.owner.selector ?? bad(`selector on the utility rule ${rule.source}`);
-  const names = { modeAttributeName, kebab };
   // one way per mode and source of its value (the attribute, the media query), multiplied
   let ways: { modes: string[][]; media: string[] }[] = [{ modes: [], media: [] }];
   for (const [mode, value] of Object.entries(rule.condition.mode ?? {})) {
     const bound = boundBy(model.context.modes[mode] ?? bad(`the mode ${mode}`), value);
-    const carriers = [modeSelector(names, prefix, mode, value), ...setsSelectors(model, prefix, mode, value, false), ...setsSelectors(model, prefix, mode, value, true)];
+    const setters = [...modeSelectors(core, prefix, mode, value), ...setsSelectors(model, prefix, mode, value, false), ...setsSelectors(model, prefix, mode, value, true)];
+    const unset = bindingSelector(core, prefix, mode);
     ways = ways.flatMap((w) => [
-      { modes: [...w.modes, [...new Set(carriers)]], media: w.media },
-      ...(bound === undefined ? [] : [{ modes: [...w.modes, [bindingSelector(names, prefix, mode)]], media: [...w.media, `@media (${bound.feature}: ${bound.value})`] }]),
+      { modes: [...w.modes, [...new Set(setters)]], media: w.media },
+      ...(bound === undefined || unset === undefined ? [] : [{ modes: [...w.modes, [unset]], media: [...w.media, `@media (${bound.feature}: ${bound.value})`] }]),
     ]);
   }
   return ways.flatMap(({ modes, media }) =>
-    printOn(rule, x + modes.map((ms) => `:where(${ms.flatMap((m) => [m, `${m} *`]).join(", ")})`).join(""), model.context, "", prefix).map((p) => ({
+    printOn(rule, x + modes.map((ms) => `:where(${ms.flatMap((m) => (m.startsWith(":host") ? [`${m} *`] : [m, `${m} *`])).join(", ")})`).join(""), model.context, "", prefix).map((p) => ({
       ...p,
       wrappers: p.wrappers[0] === HOVER_MEDIA ? [HOVER_MEDIA, ...media, ...p.wrappers.slice(1)] : [...media, ...p.wrappers],
     })),
@@ -493,6 +504,7 @@ export function selector(rule: Rule, model: ThemeModel, core: Pick<Core, "surfac
   const kind = rule.owner.kind;
   if (kind === "structural") return printStructuralRule(rule, model.context, prefix);
   if (kind !== "part" && kind !== "global" && kind !== "utility") throw new Error(`selector() prints part, global, structural and utility rules; ${rule.source} is a ${kind} rule (it prints folded into the parts that use it, core.compose)`);
-  const out = kind === "utility" ? printUtilityRule(rule, model, prefix) : kind === "part" ? printPartRule(rule, model.context, prefix) : printGlobalRule(rule, model.context, prefix, { subjects: core.surfaceSubjects(model), ...(options.root !== undefined && { root: options.root }) });
+  const names = { modeAttributeName, kebab, ...core };
+  const out = kind === "utility" ? printUtilityRule(rule, model, prefix, names) : kind === "part" ? printPartRule(rule, model.context, prefix) : printGlobalRule(rule, model.context, prefix, { subjects: core.surfaceSubjects(model), core: names, ...(options.root !== undefined && { root: options.root }) });
   return out === undefined ? undefined : [...out].sort((a, b) => Number(b.wrappers[0] === HOVER_MEDIA) - Number(a.wrappers[0] === HOVER_MEDIA));
 }

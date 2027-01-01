@@ -1,7 +1,7 @@
 // `scss/_conditions.scss` (ADR 0010 decision 4): `mode()` and `state()`. A mode's attribute selectors and bound queries and a state's selector come from `_maps.scss`; the parts whose `sets` fixes a mode are a
 // private map here, written from the shared printer's own selectors. The floor is Sass 1.50: no `string.split`, no `@elseif`, no `if()`, and `not all and (…)` for a negated query.
 import type { Core, ThemeModel } from "@refractkit/core/adapter";
-import { appModes, nearestDefault, nearestValue, whereNotSet } from "@refractkit/css-print";
+import { appModes, nearestDefault, nearestValue, whereNotSet, rootOf } from "@refractkit/css-print";
 import { quoted, sassValue } from "./sass.js";
 import type { Node } from "./sass.js";
 
@@ -15,6 +15,8 @@ function setsMap(model: ThemeModel, core: Core, prefix: string): Node {
   return out;
 }
 
+/** Stands for the selector of a root that carries no attribute of the mode. */
+const ROOT = "%root%";
 const CONDITIONS = `/// The rules inside apply where the mode has the value: the nearest element that sets the mode wins (itself, an ancestor, or a part that fixes it). That is exact for up to three setting elements inside one another; a fourth that switches again matches the stale value too. A value bound to a
 /// media query also applies in that query where nothing sets the mode, and the default value where nothing sets it. Inside a rule, \`.a { @include df.mode(theme, dark) { … } }\` prints
 /// \`.a:where([data-df-theme="dark"], [data-df-theme="dark"] *):not(:where(…)), .a:where(…) { … }\` and keeps the specificity of \`.a\`. At the top level it prints a block of its own, \`[data-df-theme="dark"] { … }\`, for
@@ -50,7 +52,7 @@ const CONDITIONS = `/// The rules inside apply where the mode has the value: the
     }
   }
   $default: map.get($info, "default") == $key;
-  $root: ":root:not(:where([#{map.get($info, "attribute")}]))";
+  $root: "${ROOT}";
 
   @if & {
     $_: errors.conditionable("mode()", &);
@@ -167,7 +169,17 @@ const CONDITIONS = `/// The rules inside apply where the mode has the value: the
 }
 `;
 
+/** The same mixins for a theme whose root is a shadow host: the host that carries the attribute counts as an element that sets the mode. */
+const ON_HOST: readonly [string, string][] = [
+  ['$out: list.append((), map.get($info, "selectors", $value), comma);', '$out: list.append(list.append((), map.get($info, "selectors", $value), comma), ":host(:where(#{map.get($info, "selectors", $value)}))", comma);'],
+  ['$any: "[#{map.get($info, "attribute")}]";', '$any: ":where([#{map.get($info, "attribute")}], :host(:where([#{map.get($info, "attribute")}])))";'],
+];
 export function conditionsFile(model: ThemeModel, core: Core, prefix: string): string {
+  const host = rootOf(core) === ":host";
+  const text = (host ? ON_HOST : []).reduce((t, [page, shadow]) => {
+    if (!t.includes(page)) throw new Error(`the SCSS conditions no longer hold ${page}`);
+    return t.replace(page, () => shadow);
+  }, CONDITIONS).split(ROOT).join(host ? ':host(:not(:where([#{map.get($info, "attribute")}])))' : ':root:not(:where([#{map.get($info, "attribute")}]))').split(":root:not(:where([data-df-theme]))").join(host ? ":host(:not(:where([data-df-theme])))" : ":root:not(:where([data-df-theme]))");
   return [
     ...["list", "map", "string"].map((m) => `@use "sass:${m}";`),
     '@use "errors";',
@@ -175,6 +187,6 @@ export function conditionsFile(model: ThemeModel, core: Core, prefix: string): s
     "",
     `$_sets: ${sassValue(setsMap(model, core, prefix))};`,
     "",
-    CONDITIONS,
+    text,
   ].join("\n");
 }

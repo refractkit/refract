@@ -69,7 +69,7 @@ function modeMap(model: ThemeModel, core: Core, prefix: string): Node {
       ]);
       if (bound.length > 0) {
         entry.set("media", new Map(bound.map((v) => [v.key, quoted(v.media!)])));
-        entry.set("unset", quoted(bindingSelector(core, prefix, name)));
+        entry.set("unset", quoted(bindingSelector(core, prefix, name)!));
       }
       return [name, entry];
     }),

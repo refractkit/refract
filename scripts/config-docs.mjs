@@ -153,9 +153,9 @@ export async function buildTables() {
    * (except the theme-level ones, which are theme pages' business): the page must change.
    */
   const marks = {
-    top: { root: [NOT_YET_KEYS.rootHost, '`":host"`'], strategy: [NOT_YET_ATOMIC, '`"atomic"`'] },
+    top: { strategy: [NOT_YET_ATOMIC, '`"atomic"`'] },
     budget: { classAtoms: [NOT_YET_KEYS.classAtoms, "the key"] },
-    adapter: { prefix: [NOT_YET_KEYS.prefix, "the option"], shadow: [NOT_YET_KEYS.shadow, "the option"], sourceMap: [NOT_YET_KEYS.sourceMap, "the option"], values: [NOT_YET_BAKED, '`"baked"` and its object form'] },
+    adapter: { sourceMap: [NOT_YET_KEYS.sourceMap, "the option"], values: [NOT_YET_BAKED, '`"baked"` and its object form'] },
   };
   const THEME_LEVEL = ["utilities", "presets", "stateGuard", "fluid", "scopedRules"];
   for (const g of Object.values(marks)) for (const [k, [row]] of Object.entries(g)) if (!row) throw new Error(`config-docs: not-yet.ts has no row for ${k}`);

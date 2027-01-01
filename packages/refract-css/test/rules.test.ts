@@ -79,11 +79,11 @@ describe("run 2: globals", () => {
     expect(want.length).toBeGreaterThan(20);
     expect(only(file, GLOBAL)).toEqual(want);
   });
-  it("an island's file prints no component rules (the core's build.not-yet names the ones it changes) and the page colour of its scope element", async () => {
+  it("an island that changes tokens alone prints no component rules, and the page colour of its scope element in the globals' layer", async () => {
     const r = await cssOnly();
     const island = r.outputs["css"]!["scopes/blue.css"] as string;
-    expect(island).not.toMatch(/@layer refract\.(reset|globals|base|env)/);
-    expect(island).toContain("background-color: var(--df-color-surface)");
+    expect(island).not.toMatch(/@layer refract\.(reset|globals\.rules|base|env)[\w.]* \{/);
+    expect(island).toMatch(/@layer refract\.globals\.scopes\.d1 \{\n {2}\[data-df-brand="blue"\] \{\n[^}]*background-color: var\(--df-color-surface\)/);
     expect(r.messages.some((m) => m.code === "css.not-yet" && m.path === "brands.blue")).toBe(false);
   });
 });

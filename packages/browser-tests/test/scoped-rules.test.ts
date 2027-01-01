@@ -150,6 +150,17 @@ it.each(ENGINES)("themeSurface: a brand of the page changes it, and an island be
   expect([out["light"], out["dark"]]).toMatchObject([{ page: "rgb(49, 49, 49)", isle: true }, { page: "rgb(49, 49, 49)", isle: true }]);
   expect(out["light"].theme).not.toBe(out["dark"].theme);
 });
+/** The element a scope's attribute is on may be a part: it keeps its own colours, where a plain element shows the scope's page colours. */
+it.each(ENGINES.flatMap((e) => ["island", "mode"].map((r) => [e, r] as const)))("themeSurface: a part that carries the scope's attribute keeps its own background, %s, %s", async (engine, route) => {
+  const theme = { format: 2, colors: { ink: "#111111", paper: "#fefefe", brand: "#123456" }, globals: { themeSurface: { color: { ref: "colors.ink" }, background: { ref: "colors.paper" } } }, components: { button: { element: "button", css: { background: { ref: "colors.brand" }, color: "#ffffff" } } } };
+  const made = await sheetOf(theme, [{ name: "acme", theme: { format: 2, extends: theme, colors: { brand: "#654321", paper: "#fff0f0" } }, route }]);
+  const sheets = [made["theme.css"], made["scopes/acme.css"] ?? ""];
+  await withPage(engine, `<!doctype html>${sheets.map((x) => `<style>${x}</style>`).join("")}<button class="df-button" data-df-brand="acme" id="on">x</button><div data-df-brand="acme" id="plain"><button class="df-button" id="in">x</button></div>`, async (page) => {
+    const [on, inside, plain] = await page.evaluate(() => ["on", "in", "plain"].map((id) => { const c = getComputedStyle(document.getElementById(id)!); return `${c.color} ${c.backgroundColor}`; }));
+    expect(on).toBe(inside);
+    expect(plain).not.toBe(inside);
+  });
+});
 describe.each(ENGINES)("what a scoped child removes or changes through a name, %s", (engine) => {
   it.each(Object.entries(MORE))("%s", async (_what, { parent: theme, own, routes = ["island", "mode"], item = "df-rail-item" }) => {
     const kid = { format: 2, extends: theme, components: own };

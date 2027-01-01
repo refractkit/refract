@@ -1,7 +1,6 @@
 // M1.T5.S8: a part rule's declaration lines, with its mode-dependent declarations as generated variables (ADR 0003 decision 5): `--_<prefix>-<component>-<part>-<property>[-<condition>]: <toggle
 // expression>` declared where the declaration sits, then `<property>: var(--_…)`. The rule's selector is `printPartRule`'s; writing rules into layer files is T6's.
 import { cssPropertyName } from "./css-names.js";
-import { componentVarName, mixinVarName, partVarName } from "@refractkit/core/adapter";
 import type { Core, Declaration, Expr, Rule, ThemeModel, Varying } from "@refractkit/core/adapter";
 import { exprText } from "./expression.js";
 import type { Names } from "./expression.js";
@@ -38,10 +37,10 @@ const withPrefix = (property: string, value: string, note = ""): PrintedDeclarat
 };
 
 /** A declaration's printed property: a component variable (`--components.card.pad`) by `componentVarName`, a mixin's (`--components.mixins.box.line`) by `mixinVarName`, a CSS property in kebab case, a vendor prefix with its leading dash (`WebkitLineClamp` is `-webkit-line-clamp`). */
-function propertyText(property: string, component: string, prefix: string): string {
+function propertyText(property: string, component: string, { core, prefix }: Names): string {
   if (!property.startsWith("--")) return cssPropertyName(property);
   const p = property.slice(2).split(".");
-  return p[1] === "mixins" ? mixinVarName(p[2]!, p.slice(3).join("."), { prefix }) : componentVarName(component, p.slice(2).join("."), { prefix });
+  return p[1] === "mixins" ? core.mixinVarName(p[2]!, p.slice(3).join("."), { prefix }) : core.componentVarName(component, p.slice(2).join("."), { prefix });
 }
 /** The name segment of a varying property (core's `varyingName`): a CSS property as written, a component variable's name, a mixin variable as `<mixin>-<name>`. */
 const nameOf = (property: string): string => {
@@ -82,7 +81,7 @@ function joined(args: readonly Expr[], model: ThemeModel, core: Core, n: Names, 
       text += r.text;
       live ||= r.live;
       const p = a.path.split(".");
-      inputs.push(...(r.inputs ?? []), `${propertyText(`--${a.path}`, p[1]!, n.prefix)}: ${r.text}`);
+      inputs.push(...(r.inputs ?? []), `${propertyText(`--${a.path}`, p[1]!, n)}: ${r.text}`);
     } else return undefined;
   }
   return { text: foldCalcs(text), live, ...(inputs.length > 0 && { inputs: [...new Set(inputs)] }) };
@@ -170,10 +169,10 @@ export function declarationsOf(rule: Rule, model: ThemeModel, core: Core, n: Nam
   const note = (r: Resolved | undefined, printed: string): string => (n.readable !== true || r === undefined ? "" : readableNote(r.text, printed, r.live, r.inputs));
   const line = (d: Declaration): PrintedDeclaration[] => {
     const text = exprText(d.value, n);
-    return withPrefix(propertyText(d.property, component, prefix), text, note(d.value.kind === "derive" && d.value.fn === "join" ? joined(d.value.args, model, core, n, 0, { owner: rule.owner.path, ...(rule.part !== undefined && { part: rule.part }) }) : undefined, text));
+    return withPrefix(propertyText(d.property, component, n), text, note(d.value.kind === "derive" && d.value.fn === "join" ? joined(d.value.args, model, core, n, 0, { owner: rule.owner.path, ...(rule.part !== undefined && { part: rule.part }) }) : undefined, text));
   };
   // a global element's variable is named by the hash of its selector (`--_<prefix>-g-<hash>-<property>`, C27); `g` is a reserved component name, so it cannot meet a part's
-  const name = (v: Varying, suffix: string): string => v.hash !== undefined ? partVarName("g", v.hash, nameOf(v.property), { prefix, ...(suffix !== "" && { condition: suffix }) }) : partVarName(component, part, nameOf(v.property), { prefix, ...(suffix !== "" && { condition: suffix }) });
+  const name = (v: Varying, suffix: string): string => v.hash !== undefined ? core.partVarName("g", v.hash, nameOf(v.property), { prefix, ...(suffix !== "" && { condition: suffix }) }) : core.partVarName(component, part, nameOf(v.property), { prefix, ...(suffix !== "" && { condition: suffix }) });
   const pair = (v: Varying): PrintedDeclaration[] => {
     const modes: ModeRef[] = v.modes.map((m) => ({ name: m, info: model.context.modes[m]! }));
     const expression = toggleExpression(core, prefix, modes, {}, (combo) => {
@@ -185,7 +184,7 @@ export function declarationsOf(rule: Rule, model: ThemeModel, core: Core, n: Nam
     // the value at the modes' defaults: an unlisted leaf there is `initial`, which reads `unset`; a fallback to another variable has no value of its own here, so no comment
     const at = n.readable === true && v.modes.length > 0 ? core.varyingAt(v, Object.fromEntries(v.modes.map((m) => [m, defaultOf(model.context.modes[m]!)]))) : undefined;
     const r = at?.kind === "value" ? leafOf(at.value, model, core, n) : at?.kind === "unlisted" ? { text: "unset", live: false } : undefined;
-    return [printedDeclaration(variable, expression, note(r, expression)), ...withPrefix(propertyText(v.property, component, prefix), `var(${variable}${v.unlisted ? ", revert-layer" : ""})`)];
+    return [printedDeclaration(variable, expression, note(r, expression)), ...withPrefix(propertyText(v.property, component, n), `var(${variable}${v.unlisted ? ", revert-layer" : ""})`)];
   };
   const out: PrintedDeclaration[] = [];
   const varying = rule.varying ?? [];

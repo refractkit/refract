@@ -46,7 +46,7 @@ export interface ValueSetDoc {
   /** The other forms the key takes, in a sentence (a number, an object). */
   readonly other?: string;
   /** The key is a theme-level feature that is not built yet: its row of `core/messages/not-yet.ts`. */
-  readonly notYet?: "fluid" | "utilities" | "stateGuard" | "shadow" | "baked";
+  readonly notYet?: "fluid" | "utilities" | "stateGuard" | "baked";
   /** The docs-check rule (a page that writes one of the values lists them or links this entry) matches the key's last name wherever it is written (an option of a function). */
   readonly anywhere?: true;
   /** The docs-check rule leaves this set alone: the value is written in every file of the kind (the `format` of a JSON theme). */
@@ -778,10 +778,9 @@ export const VALUE_DOCS: readonly ValueSetDoc[] = [
     group: "The theme file",
     keys: ["adapters.shadow"],
     values: {
-      inherit: "prints a sheet for shadow roots with no root defaults",
+      inherit: "prints the theme's sheet for shadow roots of its own page: no values on a root, they reach in from the page",
       isolated: "prints a sheet rooted at `:host`",
     },
-    notYet: "shadow",
     elsewhere: "config",
   },
   {

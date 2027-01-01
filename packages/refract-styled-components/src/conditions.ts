@@ -108,7 +108,7 @@ export function conditionsModule(model: ThemeModel, core: Core, ctx: PrintContex
   const note = (text: string): string => (min ? "" : text);
 
   const modes = appModes(model, core, prefix).map((m) => {
-    const root = bindingSelector(core, prefix, m.name);
+    const root = bindingSelector(core, prefix, m.name)!; // this adapter prints the page's sheet only
     return { key: core.camel(m.name), values: m.values.map((v) => [core.camel(v.key), JSON.stringify(modeData(m, v, root))] as const) };
   });
   const states = appStates(model, core, prefix).map(({ name, halves }) => {

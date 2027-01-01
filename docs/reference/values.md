@@ -940,11 +940,11 @@ Keys: `adapters.values`. **Not built yet:** the feature this key belongs to arri
 
 ### `adapters.shadow`
 
-Keys: `adapters.shadow`. **Not built yet:** the feature this key belongs to arrives in a later 0.2 release; the build warns and skips it.
+Keys: `adapters.shadow`.
 
 | Value | What it does |
 | --- | --- |
-| `"inherit"` | prints a sheet for shadow roots with no root defaults |
+| `"inherit"` | prints the theme's sheet for shadow roots of its own page: no values on a root, they reach in from the page |
 | `"isolated"` | prints a sheet rooted at `:host` |
 
 <a id="values-link"></a>

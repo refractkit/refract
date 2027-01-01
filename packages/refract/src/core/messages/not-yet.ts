@@ -18,9 +18,6 @@ export const NOT_YET_KEYS: Readonly<Record<string, NotYet>> = {
   presets: { feature: "presets", milestone: "M3.1" },
   stateGuard: { feature: "a state guard or native (guard, native)", milestone: "M3.1" },
   fluid: { feature: "fluid scales", milestone: "M2.6" },
-  rootHost: { feature: 'root: ":host" (shadow roots)', milestone: "M2.4" },
-  shadow: { feature: "the shadow option (shadow roots)", milestone: "M2.4" },
-  prefix: { feature: "the prefix option (an isolated sheet's own names)", milestone: "M2.4" },
   classAtoms: { feature: "budget.classAtoms (atomic output)", milestone: "M4.1" },
   sourceMap: { feature: "source maps", milestone: "M4.4" },
   // ADR 0010 decision 8 (line 529): changed rules come with the island rule carrier (M2.4); ADR 0001 decision 9
@@ -33,6 +30,8 @@ export const NOT_YET_ADAPTERS: Readonly<Record<string, NotYet>> = {
   kotlin: { feature: "the kotlin adapter", milestone: "M4.3", outside02: true },
 };
 export const NOT_YET_BAKED: NotYet = { feature: 'values: "baked"', milestone: "M4.2" };
+/** `root: ":host"` for an adapter that prints into the page. */
+export const NOT_YET_STYLED_HOST: NotYet = { feature: 'root: ":host" in the styled-components adapter', milestone: "M3.1", outside02: true };
 export const NOT_YET_ATOMIC: NotYet = { feature: 'strategy: "atomic"', milestone: "M4.1" };
 
 /** The one code `strict` raises to an error (C40): the key rows, config keys included (their path starts `config.`). */

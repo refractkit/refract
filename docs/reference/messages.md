@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 329 codes: 242 of the core and 87 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 333 codes: 243 of the core and 90 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `scss`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -51,12 +51,12 @@ Generated from the library's code registry, the packages' declarations and the t
 | [merge](#merge-child-themes) | Child themes | 18 |
 | [build](#build-the-build-of-a-whole-theme) | The build of a whole theme | 49 |
 | [adapter](#adapter-adapters) | Adapters | 10 |
-| [config](#config-the-config-file-and-the-theme-list) | The config file and the theme list | 29 |
+| [config](#config-the-config-file-and-the-theme-list) | The config file and the theme list | 30 |
 | [project](#project-the-committed-output) | The committed output | 7 |
 | [check](#check-the-check-command) | The check command | 3 |
 | [cli](#cli-the-command-line) | The command line | 21 |
-| [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 4 |
-| [scss](#scss-the-scss-adapter) | The SCSS adapter (`@refractkit/scss`) | 4 |
+| [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 6 |
+| [scss](#scss-the-scss-adapter) | The SCSS adapter (`@refractkit/scss`) | 5 |
 | [styled-components](#styled-components-the-styled-components-adapter) | The styled-components adapter (`@refractkit/styled-components`) | 6 |
 | [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 9 |
 | [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 50 |
@@ -258,7 +258,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | <a id="build.token-pair"></a>`build.token-pair` | error | a `[light, dark]` pair has a number of values other than two | write exactly two | [colors](../theme/colors.md) |
 | <a id="build.token-width-tie"></a>`build.token-width-tie` | error | two width entries of a token overlap with neither inside the other | make the ranges exclusive | [breakpoints](../theme/breakpoints.md#change-a-token-at-a-width) |
 | <a id="build.package-json-kept"></a>`build.package-json-kept` | note | the out folder already holds a `package.json` the build did not write, without `"type": "module"` or without `"sideEffects"`; the build leaves it | add what the note names, or pick another `out` | [every build](../adapters/every-build.md) |
-| <a id="build.not-yet"></a>`build.not-yet` | warning | a key is accepted but not built (`presets`, `fluid`, shadow roots) | remove it; the page of the key says what to use today | [anatomy](../theme/anatomy.md) |
+| <a id="build.not-yet"></a>`build.not-yet` | warning | a key is accepted but not built (`presets`, `fluid`) | remove it; the page of the key says what to use today | [anatomy](../theme/anatomy.md) |
 | <a id="build.name-kind-revalued"></a>`build.name-kind-revalued` | error | keyframes or another kind that cannot change by mode or brand is written in a mode, a brand or `at` | have a step read a token, and change the token | [animation](../theme/animation.md#write-keyframes-and-an-animation) |
 | <a id="build.unit-small"></a>`build.unit-small` | warning | a base under 4 in a rem slot prints a size below what a page can read | write the base in px or a larger number | [typography](../theme/typography.md) |
 | <a id="build.structure-max-width"></a>`build.structure-max-width` | error | a fixed container's `maxWidth` is a token, or a name that is both a breakpoint and a size; or a fluid container's `maxWidth` word is no breakpoint, length or keyword | write a breakpoint name or a px width, or make the container fluid | [layout](../theme/layout.md#the-page-container) |
@@ -297,6 +297,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | <a id="config.adapter-unchecked"></a>`config.adapter-unchecked` | note | an adapter's options are not checked because it has no options schema | nothing: it is a note | [contract](../adapters/custom/contract.md) |
 | <a id="config.adapters-empty"></a>`config.adapters-empty` | note | `adapters` is an empty list, so only the raw files are written | add an adapter, or leave it | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="config.selector"></a>`config.selector` | error | a `selector` is set for something that is not a brand-mode brand | name a brand that is a value of the brand mode | [build config](../theme/build-config.md) |
+| <a id="config.shadow-prefix"></a>`config.shadow-prefix` | warning | a sheet for shadow roots and its prefix don't fit: `shadow: "isolated"` under the page's prefix, where the page's sheet reaches the host element, or `shadow: "inherit"` under another one, where the page's values don't arrive | give an isolated sheet its own `prefix`; leave `prefix` out with `inherit` | [options](../adapters/css/options.md) |
 | <a id="config.link-package"></a>`config.link-package` | error | `link` and `package` are both set | keep one | [build config](../theme/build-config.md) |
 | <a id="config.atomic-files"></a>`config.atomic-files` | error | an atomic instance is given a per-component `files` option | remove `files` | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="config.unknown-theme"></a>`config.unknown-theme` | error | an instance names a theme the config does not list | write a name from `themes` | [build config](../theme/build-config.md) |
@@ -372,8 +373,10 @@ Printed by `@refractkit/css`. The package declares them, so `messages` in the co
 | --- | --- | --- | --- | --- |
 | <a id="css.brand-selector"></a>`css.brand-selector` | note | a brand also prints as its own rule (it has a `selector`), repeating its block in theme.css | nothing to do; remove the `selector` to apply the brand by its attribute only | [start](../adapters/css/start.md) |
 | <a id="css.fonts-base-doubled"></a>`css.fonts-base-doubled` | warning | a font `src` repeats a folder that `fontsBase` already names | drop the folder from `fontsBase` or from the `src` | [loading less](../adapters/css/loading-less.md#load-the-fonts) |
+| <a id="css.no-derivations"></a>`css.no-derivations` | note | `derivations.js` is not written for a sheet in a shadow root: `retheme()` changes the page's root | list the page's instance first, or write `derivations: false` to silence it | [options](../adapters/css/options.md) |
 | <a id="css.no-form"></a>`css.no-form` | warning | a token uses a function or expression the CSS printer has no form for, so it is left out of the file | give it a value the adapter can write, or remove the token | [options](../adapters/css/options.md) |
 | <a id="css.not-yet"></a>`css.not-yet` | warning | a token kind or a rule the CSS adapter does not print yet is left out | write what the adapter prints, or remove the item to silence it | [start](../adapters/css/start.md) |
+| <a id="css.shadow-mode-class"></a>`css.shadow-mode-class` | warning | utility classes follow a mode (`dark:…`) by its attribute, and the sheet is for shadow roots with `shadow: "inherit"`: they see an attribute inside the shadow root only | give the part or the token a value for the mode, which reaches in, or set the attribute inside the shadow root | [options](../adapters/css/options.md) |
 
 ## scss: The SCSS adapter
 
@@ -383,6 +386,7 @@ Printed by `@refractkit/scss`. The package declares them, so `messages` in the c
 | --- | --- | --- | --- | --- |
 | <a id="scss.brand-selector"></a>`scss.brand-selector` | note | a brand also prints as its own rule (it has a `selector`), repeating its block in `scss/_root.scss` | nothing to do; remove the `selector` to apply the brand by its attribute only | [reference](../adapters/scss/reference.md) |
 | <a id="scss.fonts-base-doubled"></a>`scss.fonts-base-doubled` | warning | a font `src` repeats a folder that `fontsBase` already names (`scss/_fonts.scss`) | drop the folder from `fontsBase` or from the `src` | [reference](../adapters/scss/reference.md) |
+| <a id="scss.no-derivations"></a>`scss.no-derivations` | note | `derivations.js` is not written for a sheet in a shadow root: `retheme()` changes the page's root | list the page's instance first, or write `derivations: false` to silence it | [reference](../adapters/scss/reference.md) |
 | <a id="scss.no-form"></a>`scss.no-form` | warning | a token or a rule has nothing the SCSS adapter can write, so it is left out of its file | give it a value the adapter can write, or remove the token or rule | [reference](../adapters/scss/reference.md) |
 | <a id="scss.unknown-value"></a>`scss.unknown-value` | note | the build can't know a token's value (`currentColor`, a host's variable), so `$tokens-static` and `$scopes-static` leave it out; `$tokens` and the variables keep it | nothing to do, unless a stylesheet needs the value while compiling: then give the token a value of its own | [reference](../adapters/scss/reference.md) |
 

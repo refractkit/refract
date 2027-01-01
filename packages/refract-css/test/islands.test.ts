@@ -58,8 +58,8 @@ describe("scopes/blue.css against the golden's (the worked example's island)", (
   it("every rule is (0,1,0), the root block's selector is the brand attribute, the copies are under :where, and there are no brand toggles", async () => {
     const text = files(await built())["scopes/blue.css"]!;
     const selectors = [...text.matchAll(/^ {2}([^\n{]+) \{$/gm)].map((m) => m[1]!);
-    // the root block, the themeSurface rule on the same element, then the copies
-    expect(selectors).toEqual(['[data-df-brand="blue"]', '[data-df-brand="blue"]', '[data-df-brand="blue"] :where([data-df-theme="light"])', '[data-df-brand="blue"] :where([data-df-theme="dark"])']);
+    // the root block, its copies, then the themeSurface rule on the same element, in the globals' layer
+    expect(selectors).toEqual(['[data-df-brand="blue"]', '[data-df-brand="blue"] :where([data-df-theme="light"])', '[data-df-brand="blue"] :where([data-df-theme="dark"])', '[data-df-brand="blue"]']);
     for (const s of selectors) expect(specificityOf(s), s).toEqual([0, 1, 0]);
     expect(text).not.toMatch(/--df-brand-/);
     expect(text).toContain("@layer refract.scopes.d1 {");

@@ -11,7 +11,7 @@ import { classMapOf } from "@refractkit/css-print";
 import { bannerComment } from "@refractkit/css-print";
 import { cssDataFile } from "./css-data.js";
 import { floorOf } from "@refractkit/css-print";
-import { fontsFile } from "@refractkit/css-print";
+import { fontsFile, rootOf, sheetCore } from "@refractkit/css-print";
 
 export { fontsFile } from "@refractkit/css-print";
 
@@ -43,7 +43,19 @@ function finish(files: readonly File[], ctx: PrintContext): readonly File[] {
   return files.map((f) => (typeof f.contents !== "string" || f.path.endsWith(".json") ? f : { ...f, contents: `${banner}\n${f.contents}` }));
 }
 
-function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly File[] {
+/** What a sheet in a shadow root can't do that the page's does. */
+function reportShadow(model: ThemeModel, core: Core, ctx: PrintContext): void {
+  if (ctx.brand !== undefined || rootOf(core) === ":root") return;
+  const classes = rootOf(core) === "none" ? model.rules.filter((r) => r.owner.kind === "utility" && r.condition.mode !== undefined) : [];
+  if (classes.length > 0)
+    ctx.report({ code: "css.shadow-mode-class", path: "utilities", problem: `${classes.length} utility ${classes.length === 1 ? "class follows" : "classes follow"} a mode by its attribute (${classes[0]!.owner.selector}): in the sheet of ${ctx.name}, for shadow roots, ${classes.length === 1 ? "it sees" : "they see"} the attribute inside the shadow root only, not the page's`, fix: "give the part or the token a value for the mode, which reaches into a shadow root, or set the attribute inside it" });
+  if (ctx.first !== false && ctx.options["derivations"] !== false && Object.values(model.derivations?.tokens ?? {}).some((t) => t.dep.length > 0))
+    ctx.report({ code: "css.no-derivations", path: "", problem: `derivations.js is not written for ${ctx.name}: retheme() changes the page's root, and this sheet's root is a shadow host's`, fix: "list the page's instance first, or write derivations: false" });
+}
+
+function printFiles(model: ThemeModel, given: Core, ctx: PrintContext): readonly File[] {
+  const core = sheetCore(given, ctx);
+  reportShadow(model, core, ctx);
   const min = ctx.minify === true;
   const sep = min ? "" : "\n\n";
   // `readable` (ADR 0010 "Readable print"): a comment after each expression with its resolved value; a minified sheet has no comments, so `minify` wins
@@ -72,7 +84,7 @@ function printFiles(model: ThemeModel, core: Core, ctx: PrintContext): readonly 
     const deepest = (model.scopes ?? []).reduce((d, x) => Math.max(d, x.deepest), 1);
     const split = ctx.options["files"] === "components";
     const rules = ruleBlocks(model, core, ctx, deepest, min, split, readableOn);
-    const derivations = ctx.options["derivations"] === false || ctx.first === false ? undefined : derivationsModule(model, core, ctx, plain, model.context.tokens === undefined ? plain : tokenBlock(model, core, ctx.prefix, ctx.rootSize, { untrimmed: true }));
+    const derivations = ctx.options["derivations"] === false || ctx.first === false || rootOf(core) !== ":root" ? undefined : derivationsModule(model, core, ctx, plain, model.context.tokens === undefined ? plain : tokenBlock(model, core, ctx.prefix, ctx.rootSize, { untrimmed: true }));
     const fonts = fontsFile(model, min);
     // a root-absolute src after a base that ends in the same folder (`/fonts` + `/fonts/x.woff2`) prints the folder twice: one warning (the fontsBase is the deploy root, not the fonts folder)
     const twice = model.context.fontFaces.flatMap((f) => f.faces.flatMap((x) => x.src.map((s) => s.url))).find((u) => /\/([^/]+)\/\1\//.test(u.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, "")));
@@ -100,8 +112,10 @@ export const css = defineAdapter({
   codes: {
     "css.brand-selector": { level: "note", doc: "#css.brand-selector" },
     "css.fonts-base-doubled": { level: "warning", doc: "#css.fonts-base-doubled" },
+    "css.no-derivations": { level: "note", doc: "#css.no-derivations" },
     "css.no-form": { level: "warning", doc: "#css.no-form" },
     "css.not-yet": { level: "warning", doc: "#css.not-yet" },
+    "css.shadow-mode-class": { level: "warning", doc: "#css.shadow-mode-class" },
   },
   capabilities: { kinds: KINDS, cascade: "layers", utilities: true, family: "css" },
   print: (model, core, ctx) => finish(printFiles(model, core, ctx), ctx),

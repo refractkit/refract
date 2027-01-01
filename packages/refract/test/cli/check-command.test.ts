@@ -315,7 +315,7 @@ describe("4. SCSS $unlayered includes", () => {
   });
 
   it("--strict raises the unbuilt-feature warnings (build.not-yet) to errors: counts and text agree, exit 1", async () => {
-    const dir = project(base({ "refract.config.json": JSON.stringify({ adapters: [{ use: "css" }], root: ":host" }) }));
+    const dir = project(base({ "refract.config.json": JSON.stringify({ adapters: [{ use: "css" }], budget: { classAtoms: 10 } }) }));
     const plain = await run(dir, "check");
     expect(plain.err).toContain("warning[build.not-yet]");
     expect(plain.code).toBe(0);

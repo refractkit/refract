@@ -19,8 +19,8 @@ Write the adapter as an object, `{ use, … }` ([the values `use` takes](../../r
 | `sourceMap` | `boolean` | `false` | Write a source map back to the raw theme's paths. **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
 | `forcedColors` | `boolean` | `false` | Print the forced-colors fix derived from each part's rules. |
 | `readable` | `boolean` | `false` (on in `refract dev`, `refract build --watch` and the dev server of the Vite and Next plugins, for a css, scss or styled-components instance that does not set it) | Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Never printed with minify. |
-| `shadow` | `"inherit"`, `"isolated"` | not set | Print a sheet for shadow roots: inherit (no root defaults) or isolated (rooted at :host). **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
-| `prefix` | `string` | not set | A prefix for this instance's output (a shadow: isolated sheet needs its own). **Not built yet:** the option (arrives in a later 0.2 release); skipped with a warning, an error with `--strict`. |
+| `shadow` | `"inherit"`, `"isolated"` | not set | Print a sheet for shadow roots: inherit (no root defaults) or isolated (rooted at :host). |
+| `prefix` | `string` | not set | A prefix for this instance's output (a shadow: isolated sheet needs its own). |
 | `derivations` | `boolean` | `true` | css, scss: print derivations.js (the theme's derivation data and functions, for retheme) from the first instance of the two. Default: true; false turns it off. |
 | `tokens` | `"used"`, `"all"`, `{ keep: string[] }` | `used` | `used` prints only the tokens a rule, an alias, a structure or a scanned file reads (and what they read); all prints every token; { keep: [paths or globs] } is used plus every token the entries match (\* one segment, \*\* any depth). Under package or link, or with no scan (content: []), every token is printed. |
 <!-- /config-docs -->
@@ -149,9 +149,39 @@ tokens: 5 of 7 printed (2 unread; content scan: walk, 3 files; tokens: "all" kee
 
 The file count in that line is your project's own, and `refract check --list=trimmed` names the 2 left out. With no `tokens` set it prints 4 of the 7 (the button reads the brand, the surface and the two spacings, and your stylesheet the brand); `tokens: "all"` prints all 7. With no `content` at all the build scans the whole project, as it does here; `content: []` is the one setting that reads no file, and every token prints. The table above says the default is "used in an app build with content"; today the scan is on unless `content: []`, and the default is `all` with `package`, `link` or `content: []`, or when the scan read no file. The same trim is in [Build config](../../theme/build-config.md#set-a-size-budget), and [Loading less](loading-less.md#print-fewer-tokens) says what the scan cannot see.
 
-### `prefix`
+### `shadow` and `prefix`
 
-`prefix` is not built yet: in 0.2.0 it is skipped with a `build.not-yet` warning (an error with `--strict`) and changes nothing. It is meant for the sheet of a shadow root. A second instance with `prefix: "lite"` prints the same `--acme-…` names as the first. Leave it out.
+A stylesheet of the page doesn't style what is inside a shadow root, so a web component needs a sheet of its own there. Add a second instance for it, after the page's:
+
+- `shadow: "inherit"` ([both values](../../reference/values.md#values-adapters-shadow)) is for components of your own page. The sheet holds the rules and no values on a root: the variables reach into the shadow root from the page, with its modes and brands.
+- `shadow: "isolated"` is for a component that brings its own theme to a page that may have another. The sheet holds everything, with `:host` as its root. Give it a `prefix` of its own.
+
+```ts config
+import type { RefractConfig } from "@refractkit/core/config";
+
+export default {
+  adapters: [
+    { use: "css" },
+    { use: "css", name: "shadow", shadow: "inherit" },
+    { use: "css", name: "widget", shadow: "isolated", prefix: "widget" },
+  ],
+} satisfies RefractConfig;
+```
+
+`refract/shadow/theme.css` and `refract/widget/theme.css` are the two sheets. Put the one you need in the shadow root, as a `<link>` or an adopted stylesheet. The classes are the same in every sheet (`.acme-button`), so [the class helpers](helpers.md) write the markup for all of them.
+
+`prefix` renames the variables and the mode attributes of one instance, and nothing else: here `--widget-color-brand` and `data-widget-theme`. Without its own prefix an isolated sheet warns (`config.shadow-prefix`), because the page's rules also match the host element and win there.
+
+Four things to know:
+
+- **Modes of an isolated sheet** are set on the host or inside it (`<my-widget data-widget-theme="dark">`). With no attribute it follows the system, not the page's choice. Put the page's own mode attributes around the host, not on it: their colours would win over the sheet's.
+- **A utility class with a mode** (`dark:…`) reads the attribute, and a sheet with `inherit` can't see one outside the shadow root. The build warns (`css.shadow-mode-class`). Values that change with a mode do reach in.
+- **Font faces** work only in the page: load `fonts.css` there, also for an isolated sheet.
+- **An element rule on `html` or `body`** matches nothing in a shadow root. What `globals.themeSurface` sets is on the host.
+
+`derivations.js` is for the page only: [`retheme`](helpers.md#change-a-seed-at-run-time-retheme) changes the page's variables, which an `inherit` sheet then shows.
+
+When the whole build is for shadow roots, write `root: ":host"` at the top of the config instead. The css and scss adapters take it; the styled-components adapter doesn't yet.
 
 ## Print the theme twice
 
