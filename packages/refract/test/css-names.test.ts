@@ -62,6 +62,12 @@ describe("the rule", () => {
     for (const n of ["backgroundRepeatX", "maskRepeatY"]) expect(cssNameProblem(n), n).toBeUndefined();
     expect(cssNameProblem("maskPositionZx")?.code).toBe("name.misspelled-property");
   });
+  it("paddingX and its three sisters are habits from elsewhere: an error with the property that does it", () => {
+    for (const [n, real] of [["paddingX", "paddingInline"], ["paddingY", "paddingBlock"], ["marginX", "marginInline"], ["marginY", "marginBlock"]]) expect(cssNameProblem(n!), n).toMatchObject({ code: "name.misspelled-property", fix: expect.stringContaining(`did you mean "${real}"?`) });
+  });
+  it("a CSS-wide keyword as a transition's property is a warning: a browser drops the transition", () => {
+    for (const n of ["unset", "inherit", "initial"]) expect(cssNameProblem(n), n).toEqual({ code: "name.unknown-property", problem: `"${n}" is not a property: a browser drops the whole transition`, fix: 'write "none" or "all"' });
+  });
   it("one or two letters are near everything, so they are a warning; a lower-case prefix is the prefix", () => {
     expect(["z", "b", "ct"].map((n) => cssNameProblem(n)?.code)).toEqual(Array(3).fill("name.unknown-property"));
     expect([cssNameProblem("webkitLineClamp")?.fix, cssNameProblem("mozAppearance")?.fix]).toEqual(['did you mean "WebkitLineClamp"?', 'did you mean "MozAppearance"?']);
@@ -86,6 +92,19 @@ describe("where a theme writes a property name", () => {
   ];
   for (const [what, theme, path] of places) it(what, async () => expect(await found(theme)).toEqual([`error name.misspelled-property ${path}`]));
 
+  it("an at-rule in globals.elements has descriptors of its own, which are not read as properties", async () => {
+    const elements = {
+      "@page": { css: { size: "A4 landscape", margin: "1cm", marks: "crop" } },
+      "@page :first": { css: { size: "A4", pageOrientation: "upright" } },
+      "@font-face": { css: { src: "url(x.woff2)", fontDisplay: "swap" } },
+      "@property --x": { css: { syntax: "'<length>'", inherits: "false", initialValue: "0px" } },
+      "@view-transition": { css: { navigation: "auto" } },
+    };
+    expect(await found({ globals: { elements } })).toEqual([]);
+    expect(await found({ globals: { elements: { ...elements, a: { css: { size: "A4" } } } } })).toEqual(["error name.misspelled-property globals.elements.a.css.size"]);
+    // a container query is no at-rule of the theme's: its css is an element's
+    expect(await found({ containers: { page: { sizes: { md: 400 } } }, components: { page: { container: true, css: {} }, box: { at: { "@page/md": { css: { size: "1px" } } } } } })).toContain('error name.misspelled-property components.box.at["@page/md"].css.size');
+  });
   it("a utility family's properties are its own names, which the family checks", async () => {
     const r = await build({ format: 2, layout: { spacing: { base: 4, scale: { sm: 2 } } }, utilities: { spacing: { include: { properties: ["p", "px", "paddin"] } } } } as never, { adapters: [] } as never);
     expect(r.messages.filter((m) => /-property$/.test(m.code))).toEqual([]);

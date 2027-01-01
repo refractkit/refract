@@ -32,9 +32,10 @@ export function cssNameProblem(name: string, listed: readonly string[] = []): { 
   if (VENDOR.test(name) || cssNames().has(name) || listed.includes(name)) return undefined;
   const q = JSON.stringify(name);
   if (/^(?:size|marks|pageOrientation)$/.test(name)) return { code: "name.misspelled-property", problem: `${q} is for @page only`, fix: "remove it" };
+  if (/^(?:unset|inherit|initial)$/.test(name)) return { code: "name.unknown-property", problem: `${q} is not a property: a browser drops the whole transition`, fix: 'write "none" or "all"' };
   const list = `if it is new, add it to the config: cssProperties: [${q}]`;
-  // `webkitLineClamp` would print without its first dash. Two kinds are near a name by nature, so they name nothing: one or two letters, and a known name with an axis (how CSS grows: `maskPositionX`)
-  const near = /^(?:webkit|moz)[A-Z]/.test(name) ? name[0]!.toUpperCase() + name.slice(1) : name.length < 3 || cssNames().has(name.replace(/([XYZ]|Block|Inline)$/, "")) ? undefined : nearest(name, [...cssNames(), ...listed]);
+  // `webkitLineClamp` would print without its first dash. Two kinds are near a name by nature, so they name nothing: one or two letters, and a known name with an axis (how CSS grows: `maskPositionX`). `paddingX` is a habit from elsewhere
+  const near = /^(?:webkit|moz)[A-Z]/.test(name) ? name[0]!.toUpperCase() + name.slice(1) : /^(?:padding|margin)[XY]$/.test(name) ? name.replace("X", "Inline").replace("Y", "Block") : name.length < 3 || cssNames().has(name.replace(/([XYZ]|Block|Inline)$/, "")) ? undefined : nearest(name, [...cssNames(), ...listed]);
   if (near === undefined) return { code: "name.unknown-property", problem: `${q} is not a CSS property Refract knows`, fix: `check it, or ${list}` };
   return { code: "name.misspelled-property", problem: `${q} is not a CSS property`, fix: `did you mean ${JSON.stringify(near)}?${listed.includes(near) || VENDOR.test(near) ? "" : ` Or ${list}`}` };
 }

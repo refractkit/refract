@@ -134,8 +134,15 @@ function mark(ctx: Ctx, path: Seg[], k: string, added?: string[]): void {
   ctx.markers.push({ path: at(path), mark: k as Marker["mark"], ...(ctx.layer !== undefined && { layer: ctx.layer }), ...(added !== undefined && { added }) });
 }
 
-/** `fluid: null` in a mode entry is a value (the scale is not fluid there), so it stays; a token named `fluid` is not one. */
-const fixedEntry = (path: readonly Seg[], k: string, was?: unknown): boolean => k === "fluid" && path.includes("modes") && (was === undefined || was === null || isPlain(was));
+/** How many mode entries deep a path sits (`modes.<axis>.<value>`, again inside it); -1: inside a mode table, or a token's own keys in an entry. Told by place: an axis, a value or a brand may be called `modes` or `fluid`. */
+function entryDepth(path: readonly Seg[]): number {
+  const from = path[0] === "brands" ? 3 : 1;
+  const i = path[0] === "modes" ? 0 : path.indexOf("modes", from);
+  const rest = i < 0 ? [] : path.slice(i);
+  return rest.length % 3 === 0 && rest.every((s, j) => j % 3 > 0 || s === "modes") ? rest.length / 3 : -1;
+}
+/** `fluid: null` in a mode entry is a value (the scale is not fluid there), so it stays; a token or a mode value named `fluid` is not one. */
+const fixedEntry = (path: readonly Seg[], k: string, was?: unknown): boolean => k === "fluid" && entryDepth(path) > 0 && (was === undefined || was === null || isPlain(was));
 
 /**
  * A node the parent lacks, copied whole: the markers stripped and recorded, a `null` (nothing to remove) warned and dropped. `replacing` is
@@ -667,7 +674,7 @@ function mergeObj(n: ObjNode, p: Dict, c0: Dict, path: Seg[], ctx: Ctx): Dict {
     }
     out[k] = merged;
   }
-  if (c["fluid"] === null && isPlain(p["fluid"]) && isPlain(out["modes"])) out["modes"] = withoutFluid(out["modes"], c["modes"]);
+  if (c["fluid"] === null && entryDepth(path) >= 0 && isPlain(p["fluid"]) && isPlain(out["modes"])) out["modes"] = withoutFluid(out["modes"], c["modes"]);
   if (n.opts.seed !== undefined) reseedKey(n.opts.seed, p, c, out);
   if (nulls > 0 && Object.keys(out).length === 0) ctx.gone.add(out);
   return out;
