@@ -1176,4 +1176,5 @@ failures.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b
 for (const x of failures) console.log(`${x.file}:${x.line}  ${x.kind}  ${x.message}`);
 for (const s of skipped) console.log(`${s.file}:${s.line}  skipped  ${s.reason}`);
 console.log(`docs:check: ${pages.length} pages, ${compiled} blocks compiled, ${skipped.length} skipped${skipped.length ? " (listed)" : ""}, ${failures.length} failures`);
-process.exit(failures.length > 0 ? 1 : 0);
+// no process.exit(): on Linux it drops what a pipe has not taken yet, and the last lines are the ones that matter
+process.exitCode = failures.length > 0 ? 1 : 0;
