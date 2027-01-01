@@ -166,11 +166,11 @@ export function brandRules(parent: readonly PlacedPart[], child: readonly Placed
     const key = keyTuple(entry);
     const tag = (x: PlacedPart): string | undefined => /^globals\.elements\.([a-z][a-z0-9]*)$/.exec(x.owner.path)?.[1];
     const others: PlacedPart[] = part ? [] : child.filter((x) => x !== p && (tag(x) === undefined || tag(p) === undefined));
-    // an instance part's base rules have a layer of their own; in the later bands they share the component's
-    if (part && entry.place.band > 0)
+    // an instance part's rules have a layer of their own above the component's, which it shares with the component only where that is an instance itself
+    if (part)
       for (let c = context.instances?.[nameOfPart(p)], seen = new Set<string>(); c !== undefined && !seen.has(c); c = context.instances?.[`${c}.root`]) {
         const root = byId.get(`components.${c}\u0000root`);
-        if (root !== undefined) others.push(root);
+        if (root !== undefined && context.instances?.[`${c}.root`] !== undefined) others.push(root);
         seen.add(c);
       }
     return [p, ...others]
@@ -182,7 +182,8 @@ export function brandRules(parent: readonly PlacedPart[], child: readonly Placed
       }))
       .sort((a, b) => cmpTuple(b.order, a.order));
   };
-  for (const p of child) {
+  // a part or an element the child leaves nothing of is compared too
+  for (const p of [...child, ...parent.filter((x) => !byId.has(id(x))).map((x): PlacedPart => ({ ...x, entries: [] }))]) {
     const [was, now] = [carriersOf(theirs.get(id(p))), carriersOf(p)];
     for (const k of new Set([...was.keys(), ...now.keys()])) {
       const [old, mine] = [was.get(k), now.get(k)];

@@ -717,7 +717,7 @@ A child in the config with a `route` (`"island"` or `"mode"`: [Values](../refere
 | --- | --- | --- |
 | a token's value it already has | printed | allowed |
 | a component's declaration, a mixin's or a global element's | printed | allowed |
-| removing a declaration (`null`) | `"mode"`: printed; `"island"`: error, write the value you want | allowed |
+| removing a declaration (`null`) | `"mode"`: printed, or an error where the parent's other rules give it different values; `"island"`: error, write the value you want | allowed |
 | a `when` entry for a condition the part doesn't have | error | allowed |
 | an accessibility entry (`env`), `utilities`, `presets`, a mixin that is also a utility class | the parent's stays, with a warning | allowed |
 | a new token, mode or state | error | allowed |

@@ -129,7 +129,7 @@ The card reads the same three variables in every brand, so it needs no rule of i
 <!-- level: start personas=1 -->
 ## Switch a brand
 
-The brand is one attribute, on any element: everything inside it reads the brand's values, and the rest of the page keeps the theme's. A brand inside a brand wins, whichever way round. To go back to the theme's own values inside a brand, set the brand `default`: `data-acme-brand="default"` (`scope("default")` writes it). Nothing is recomputed in a script: switching a brand is setting an attribute, as for a [mode](modes.md).
+The brand is one attribute, on any element: everything inside it reads the brand's values, and the rest of the page keeps the theme's. A brand inside a brand wins, whichever way round; an island wins inside another island only when its theme `extends` that one's. To go back to the theme's own values inside a brand, set the brand `default`: `data-acme-brand="default"` (`scope("default")` writes it). Nothing is recomputed in a script: switching a brand is setting an attribute, as for a [mode](modes.md).
 
 The Quick start markup shows it: the first button is violet, and the one inside `data-acme-brand="ocean"` is blue.
 
@@ -582,7 +582,7 @@ The child's rules keep their order: a `soft` button still has its soft backgroun
 Two things to know:
 
 - An island cannot take a declaration away. Its file is added to `theme.css`, so the parent's value would come back: write the value you want (`outline: "none"`), or use `route: "mode"`.
-- With `route: "mode"`, a property the parent sets only through a shorthand or at another width needs a value in the parent first. The build stops and names it.
+- With `route: "mode"`, a property the parent sets only through a shorthand or at another width needs a value in the parent first. The build stops and names it. Say the parent's button has `padding: 8` and the child adds `paddingLeft: 12`: write `paddingLeft: 8` beside the `padding` in the parent, which changes nothing there, and the child's value prints.
 
 A child that adds a token, a component, a part, an axis, a mode or a state is refused with `merge.scoped-structure`, and so is one that writes `breakpoints`, `rootSize` or `queryUnit`. A child that must do any of these is a [theme of its own](#build-a-theme-of-its-own-per-client) instead, with no `route`.
 

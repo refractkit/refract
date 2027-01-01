@@ -310,7 +310,14 @@ export function islandBlocks(model: ThemeModel, core: Core, prefix: string, root
     if (island === undefined || island.scope === undefined || !printsIsland(s)) return [];
     const theirs = s.themeSurface === true ? island.rules.find((r) => r.owner.path === "globals.themeSurface") : undefined;
     const own = s.rules?.find((r) => r.owner.path === "globals.themeSurface");
-    const surface = theirs && { ...theirs, declarations: [...theirs.declarations.filter((d) => !own?.declarations.some((x) => x.property === d.property)), ...(own?.declarations ?? [])] };
+    // the theme's rule varies by the brand where a brand of the page changes the surface: an island has the theme's value of it
+    const said = new Set(own?.declarations.map((d) => d.property));
+    const plain = (theirs?.varying ?? []).map((v) => ({ ...v, modes: v.modes.filter((m) => m !== "brand"), cells: v.cells.filter((c) => c.mode["brand"] === undefined) })).filter((v) => !said.has(v.property));
+    const surface = theirs && {
+      ...theirs,
+      varying: plain.filter((v) => v.cells.length > 0),
+      declarations: [...theirs.declarations.filter((d) => !said.has(d.property)), ...plain.flatMap((v) => (v.cells.length > 0 || v.base === undefined ? [] : [{ property: v.property, value: v.base, source: theirs.source }])), ...(own?.declarations ?? [])],
+    };
     const names: Names = { core, prefix, rootSize, ...(opts.readable === true && opts.min !== true && { readable: true }), ...(island.context.external !== undefined && { externalPrefix: island.context.external.prefix }) };
     const lines = surface === undefined ? [] : partDeclarations(surface, island, core, names);
     const file = scopeBlock(island, core, prefix, rootSize, lines, { ...opts, ...(model.context.tokens !== undefined && { tokens: model.context.tokens }) });

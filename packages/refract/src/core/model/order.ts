@@ -64,7 +64,7 @@ export function orderFacts(context: Context, raw: Dict): Pick<Context, "containe
   const own = known.filter((n) => !declared.includes(n)).sort();
   const components = Object.entries((raw["components"] as Dict | undefined) ?? {}).filter(([k, c]) => !k.startsWith("$") && k !== "mixins" && c !== null && typeof c === "object") as [string, Dict][];
   const instances: Record<string, string> = {};
-  for (const [k, c] of components) for (const [p, v] of Object.entries((c["parts"] as Dict | undefined) ?? {})) if (typeof (v as Dict | undefined)?.["instance"] === "string") instances[`${k}.${p}`] = (v as Dict)["instance"] as string;
+  for (const [k, c] of components) for (const [p, v] of Object.entries({ root: c, ...(c["parts"] as Dict | undefined) })) if (typeof (v as Dict | undefined)?.["instance"] === "string") instances[`${k}.${p}`] = (v as Dict)["instance"] as string;
   const nests = components.filter(([, c]) => c["nests"] === true).map(([k]) => k);
   return { ...(known.length > 0 && { containerOrder: [...declared.filter((n) => known.includes(n)), ...own] }), ...(nests.length > 0 && { nests }), ...(Object.keys(instances).length > 0 && { instances }) };
 }

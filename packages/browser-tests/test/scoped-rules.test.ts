@@ -125,11 +125,13 @@ const box = (own: R): R => ({ format: 2, breakpoints: { md: 768 }, modes: { tone
 const button = (own: R, item: R = {}, mixins?: R): R => box({ components: { ...(mixins && { mixins }), button: { element: "button", ...own }, rail: { parts: { root: {}, item: { instance: "button", ...item } } } } });
 const hover = (v: unknown): R => ({ hover: { css: { background: v } } });
 const kinds = (soft: R, loud: R = {}): R => ({ kind: { soft, loud } });
-const MORE: Record<string, { parent: R; own: R; routes?: string[] }> = {
+const MORE: Record<string, { parent: R; own: R; routes?: string[]; item?: string }> = {
   "a removed state value, over an instance part's own": { parent: button({ css: { background: "#000001" }, states: hover("#000003"), axes: kinds({ css: { background: "#000002" } }) }, { css: { background: "#000006" } }), own: { button: { states: hover(null) } }, routes: ["mode"] },
   "a removed axis value": { parent: button({ css: { background: "#000001" }, axes: kinds({ css: { background: "#000002" } }) }, { css: { background: "#000006" } }), own: { button: { axes: kinds({ css: { background: null } }) } }, routes: ["mode"] },
   "a removed state of an axis value, over the plain state": { parent: button({ css: { background: "#000001" }, states: hover("#000003"), axes: kinds({ states: hover("#000004") }) }), own: { button: { axes: kinds({ states: hover(null) }) } }, routes: ["mode"] },
   "a removed state value of an instance part, over the component's": { parent: button({ css: { background: "#000001" }, states: hover("#000003") }, { css: { background: "#000006" }, states: hover("#000007") }), own: { rail: { parts: { item: { states: hover(null) } } } }, routes: ["mode"] },
+  "every value a part has, removed": { parent: button({ css: { background: "#000001" } }, { css: { background: "#000006" } }), own: { button: { css: { background: null } }, rail: { parts: { item: { css: { background: null } } } } }, routes: ["mode"] },
+  "a removed state value of a component that is an instance": { parent: box({ components: { button: { element: "button", css: { background: "#000001" }, states: hover("#000003"), axes: kinds({}) }, rail: { instance: "button", css: { background: "#000006" }, states: hover("#000007") } } }), own: { rail: { states: hover(null) } }, routes: ["mode"], item: "df-rail" },
   "a removed base value": { parent: button({ css: { background: "#000001" }, axes: kinds({ css: { background: "#000002" } }) }), own: { button: { css: { background: null } } }, routes: ["mode"] },
   "a component variable": { parent: button({ vars: { pad: "4px" }, css: { paddingLeft: { local: "pad" } }, axes: kinds({ vars: { pad: "6px" } }), when: [{ if: { at: "md" }, vars: { pad: "8px" } }] }), own: { button: { vars: { pad: "14px" }, axes: kinds({ vars: { pad: "16px" } }) } } },
   "a mixin inside a mixin, with a state": {
@@ -137,12 +139,23 @@ const MORE: Record<string, { parent: R; own: R; routes?: string[] }> = {
     own: { mixins: { inner: { css: { background: "#000012", paddingLeft: 13 }, states: hover("#000013") } } },
   },
 };
+/** The page's colours on a scope element. */
+it.each(ENGINES)("themeSurface: a brand of the page changes it, and an island beside it keeps the theme's, its dark side too, %s", async (engine) => {
+  const theme = { format: 2, colors: { ink: ["#111111", "#eeeeee"], paper: ["#fefefe", "#010101"], brand: "#123456" }, globals: { themeSurface: { color: { ref: "colors.ink" }, background: { ref: "colors.paper" } } }, components: { box: { css: { borderTopColor: { ref: "colors.brand" } } } } };
+  const made = await sheetOf(theme, [{ name: "page", theme: { format: 2, extends: theme, globals: { themeSurface: { color: "#313131" } } }, route: "mode" }, { name: "isle", theme: { format: 2, extends: theme, colors: { brand: "#654321" } }, route: "island" }]);
+  const out: R = {};
+  await withPage(engine, `<!doctype html><style>${made["theme.css"]}</style><style>${made["scopes/isle.css"]}</style><section data-df-brand="page" id="p"><div data-df-brand="isle" id="i"></div></section>`, async (page) => {
+    for (const mode of ["light", "dark"]) out[mode] = await page.evaluate((m) => { document.documentElement.setAttribute("data-df-theme", m); const [page, isle, theme] = [document.getElementById("p")!, document.getElementById("i")!, document.documentElement].map((e) => getComputedStyle(e).color); return { page, isle: isle === theme, theme }; }, mode);
+  });
+  expect([out["light"], out["dark"]]).toMatchObject([{ page: "rgb(49, 49, 49)", isle: true }, { page: "rgb(49, 49, 49)", isle: true }]);
+  expect(out["light"].theme).not.toBe(out["dark"].theme);
+});
 describe.each(ENGINES)("what a scoped child removes or changes through a name, %s", (engine) => {
-  it.each(Object.entries(MORE))("%s", async (_what, { parent: theme, own, routes = ["island", "mode"] }) => {
+  it.each(Object.entries(MORE))("%s", async (_what, { parent: theme, own, routes = ["island", "mode"], item = "df-rail-item" }) => {
     const kid = { format: 2, extends: theme, components: own };
     const say = async (sheets: readonly string[], scope: string): Promise<R> => {
       let out: R = {};
-      await withPage(engine, html(sheets, scope), async (page) => void (out = await read(page)));
+      await withPage(engine, html(sheets, scope).replaceAll("df-rail-item", item), async (page) => void (out = await read(page)));
       return out;
     };
     const [want, plain] = await Promise.all([say([(await sheetOf(kid))["theme.css"]!], ""), say([(await sheetOf(theme))["theme.css"]!], "")]);
