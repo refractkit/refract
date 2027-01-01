@@ -10,7 +10,7 @@ const NOT_OURS: Record<string, string> = {
   size: "a descriptor of @page: it does nothing on an element, and the build says so",
   pageOrientation: "a descriptor of @page, as size",
 };
-const PREFIXED = /^(?:webkit|moz|ms|apple|epub|khtml)[A-Z]/i;
+const PREFIXED = /^(?:webkit|moz|ms|apple|epub|khtml)[A-Z]/;
 
 /** The camelCase names `document.documentElement.style` has, own or inherited, that `CSS.supports` takes. */
 const supported = (): string[] => {
@@ -18,10 +18,14 @@ const supported = (): string[] => {
   for (let o: object | null = document.documentElement.style; o !== null; o = Object.getPrototypeOf(o) as object | null) for (const k of Object.getOwnPropertyNames(o)) found.add(k);
   return [...found].filter((k) => /^[a-z]+(?:[A-Z][a-z]*)*$/.test(k) && CSS.supports(k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), "inherit") || k === "cssFloat").sort();
 };
+/** What the build says about the names. Any other error is thrown: it would end the build before the names are read. */
 const said = async (names: readonly string[]): Promise<string[]> => {
   const css = Object.fromEntries(names.map((n) => [n, "inherit"]));
   const r = await build({ format: 2, components: { box: { css } } } as never, { adapters: [] });
-  return r.messages.filter((m) => /^name\..*-property$/.test(m.code)).map((m) => `${m.code} ${m.path.split(".").pop()!}`);
+  const ours = r.messages.filter((m) => /^name\.(?:misspelled|unknown)-property$/.test(m.code));
+  const other = r.messages.filter((m) => m.level === "error" && !ours.includes(m));
+  if (other.length > 0) throw new Error(`the build stopped for another reason: ${other.map((m) => `${m.code} ${m.path}`).join(", ")}`);
+  return ours.map((m) => `${m.code} ${m.path.split(".").pop()!}`);
 };
 
 describe.each(ENGINES)("the CSS property names, %s", (engine) => {
@@ -37,4 +41,5 @@ describe.each(ENGINES)("the CSS property names, %s", (engine) => {
 it("the exceptions are still what they are, and a typo beside them is found", async () => {
   expect(await said(Object.keys(NOT_OURS))).toEqual(["name.unknown-property cssFloat", "name.misspelled-property size", "name.misspelled-property pageOrientation"]);
   expect(await said(["color", "colr"])).toEqual(["name.misspelled-property colr"]);
+  await expect(said(["Color", "colr"])).rejects.toThrow("the build stopped for another reason: name.css-case");
 });

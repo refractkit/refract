@@ -1691,7 +1691,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         ...msg(
           page ? "adapter.capability" : "adapter.level",
           at,
-          `${which}, which takes level 2 of the adapter contract, and ${adapter.name} is written for level ${adapter.api ?? 1}${page ? "" : ": it gets the small end"} (the instance ${instance.name})`,
+          `${which}, which takes level 2 of the adapter contract, and the adapter ${adapter.name} is written for level ${adapter.api ?? 1}: it ${page ? "prints nothing" : "gets the small end"} (the instance ${instance.name})`,
           `update the adapter (its author states api: 2 once it prints both ends)${page ? ", or list length in the instance's skip to leave every length token out" : ""}`,
         ),
         sources: grown.map((path) => ({ path })),

@@ -8,20 +8,20 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const require = createRequire(import.meta.url);
 /**
- * Real properties csstype does not list: what an element takes in Chromium 161, Firefox 162 or WebKit 27.2 (and four of Chromium 147). packages/browser-tests/test/css-names.test.ts
+ * Real properties csstype does not list: what an element takes in Chromium 161, Firefox 162 or WebKit 27.2 (four of Chromium 147, and the repeat pairs of CSS Backgrounds 4). packages/browser-tests/test/css-names.test.ts
  * reads the browsers' own lists and names what is missing here, so a Playwright update shows what to add.
  */
 const MORE = `
-  appRegion blockEllipsis borderBlockEndRadius borderBlockStartRadius borderBottomRadius borderInlineEndRadius borderInlineStartRadius
-  borderLeftRadius borderRightRadius borderTopRadius bufferedRendering columnRuleBreak columnRuleInset columnRuleInsetCap columnRuleInsetCapEnd
-  columnRuleInsetCapStart columnRuleInsetEnd columnRuleInsetJunction columnRuleInsetJunctionEnd columnRuleInsetJunctionStart columnRuleInsetStart
-  columnRuleVisibilityItems continue corner cornerBlockEnd cornerBlockStart cornerBottom cornerBottomLeft cornerBottomRight cornerEndEnd
-  cornerEndStart cornerInlineEnd cornerInlineStart cornerLeft cornerRight cornerStartEnd cornerStartStart cornerTop cornerTopLeft cornerTopRight
-  displayVisibility fitTolerance flowTolerance hyphenateLimitLines maskPositionX maskPositionY pageMarginSafety perspectiveOriginX perspectiveOriginY
-  rowRule rowRuleBreak rowRuleColor rowRuleInset rowRuleInsetCap rowRuleInsetCapEnd rowRuleInsetCapStart rowRuleInsetEnd rowRuleInsetJunction
-  rowRuleInsetJunctionEnd rowRuleInsetJunctionStart rowRuleInsetStart rowRuleStyle rowRuleVisibilityItems rowRuleWidth rule ruleBreak ruleColor
-  ruleInset ruleInsetCap ruleInsetEnd ruleInsetJunction ruleInsetStart ruleOverlap ruleStyle ruleVisibilityItems ruleWidth speak supportedColorSchemes
-  transformOriginX transformOriginY transformOriginZ viewTransitionGroup whiteSpaceTrim wrapInside
+  appRegion backgroundRepeatX backgroundRepeatY blockEllipsis borderBlockEndRadius borderBlockStartRadius borderBottomRadius borderInlineEndRadius
+  borderInlineStartRadius borderLeftRadius borderRightRadius borderTopRadius bufferedRendering columnRuleBreak columnRuleInset columnRuleInsetCap
+  columnRuleInsetCapEnd columnRuleInsetCapStart columnRuleInsetEnd columnRuleInsetJunction columnRuleInsetJunctionEnd columnRuleInsetJunctionStart
+  columnRuleInsetStart columnRuleVisibilityItems continue corner cornerBlockEnd cornerBlockStart cornerBottom cornerBottomLeft cornerBottomRight
+  cornerEndEnd cornerEndStart cornerInlineEnd cornerInlineStart cornerLeft cornerRight cornerStartEnd cornerStartStart cornerTop cornerTopLeft
+  cornerTopRight displayVisibility fitTolerance flowTolerance hyphenateLimitLines maskPositionX maskPositionY maskRepeatX maskRepeatY pageMarginSafety
+  perspectiveOriginX perspectiveOriginY rowRule rowRuleBreak rowRuleColor rowRuleInset rowRuleInsetCap rowRuleInsetCapEnd rowRuleInsetCapStart
+  rowRuleInsetEnd rowRuleInsetJunction rowRuleInsetJunctionEnd rowRuleInsetJunctionStart rowRuleInsetStart rowRuleStyle rowRuleVisibilityItems
+  rowRuleWidth rule ruleBreak ruleColor ruleInset ruleInsetCap ruleInsetEnd ruleInsetJunction ruleInsetStart ruleOverlap ruleStyle ruleVisibilityItems
+  ruleWidth speak supportedColorSchemes transformOriginX transformOriginY transformOriginZ viewTransitionGroup whiteSpaceTrim wrapInside
 `.trim().split(/\s+/);
 const INTERFACES = ["StandardLonghandProperties", "StandardShorthandProperties", "SvgProperties", "ObsoleteProperties"];
 
@@ -35,6 +35,8 @@ export function names() {
     if (keys.length === 0) throw new Error(`csstype has no ${i}: its types changed, so this script has to change too`);
     for (const k of keys) if (!/^(?:O|Moz|Webkit|Khtml|ms)[A-Z]/.test(k)) found.add(k);
   }
+  const odd = [...found].find((k) => !/^[a-z]+(?:[A-Z][a-z]*)*$/.test(k));
+  if (odd !== undefined) throw new Error(`${odd} is not made of words of letters: the tree and its reader have to learn it`);
   return [...found].sort();
 }
 
@@ -43,7 +45,7 @@ export function tree(list) {
   const root = new Map();
   for (const name of list) {
     let n = root;
-    for (const w of name.match(/^[a-z]+|[A-Z][a-z]*|\d+/g)) {
+    for (const w of name.match(/^[a-z]+|[A-Z][a-z]*/g)) {
       if (!n.has(w)) n.set(w, new Map());
       n = n.get(w);
     }

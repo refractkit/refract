@@ -55,7 +55,12 @@ describe("the rule", () => {
   });
   it("a name of @page is an error that says so", () => {
     expect(cssNameProblem("size")).toEqual({ code: "name.misspelled-property", problem: '"size" is for @page only', fix: "remove it" });
-    expect(cssNameProblem("pageOrientation")?.problem).toContain("is for @page");
+    for (const n of ["pageOrientation", "marks"]) expect(cssNameProblem(n)?.problem, n).toContain("is for @page");
+  });
+  it("a known name with an axis is a warning: that is how new properties are named", () => {
+    for (const n of ["backgroundSizeX", "objectPositionY", "translateZ", "scaleX", "borderRadiusBlock", "maskSizeInline"]) expect(cssNameProblem(n)?.code, n).toBe("name.unknown-property");
+    for (const n of ["backgroundRepeatX", "maskRepeatY"]) expect(cssNameProblem(n), n).toBeUndefined();
+    expect(cssNameProblem("maskPositionZx")?.code).toBe("name.misspelled-property");
   });
   it("one or two letters are near everything, so they are a warning; a lower-case prefix is the prefix", () => {
     expect(["z", "b", "ct"].map((n) => cssNameProblem(n)?.code)).toEqual(Array(3).fill("name.unknown-property"));
