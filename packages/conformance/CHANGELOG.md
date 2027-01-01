@@ -1,5 +1,11 @@
 # @refractkit/conformance
 
+## 0.2.3
+
+### Patch Changes
+
+- The layers suite requires an island's own values in a part that fixes a mode (`sets`) inside the island. It took the parent's as a known gap.
+
 ## 0.2.2
 
 ### Patch Changes

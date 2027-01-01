@@ -1,5 +1,11 @@
 # @refractkit/json
 
+## 0.2.5
+
+### Patch Changes
+
+- 9fa4051: An island that changes a component's rules has them in `scopes/<name>.json`, under `rules`, in the shape of `theme.json`. An island that changes only tokens prints the same file as before.
+
 ## 0.2.4
 
 ### Patch Changes

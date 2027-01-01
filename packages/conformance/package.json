@@ -1,6 +1,6 @@
 {
   "name": "@refractkit/conformance",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "The conformance suite for Refract output adapters: build a set of themes with your adapter, read its files back and compare them with what the model holds (token form), or compare computed styles in a browser (layers form).",
   "keywords": [
     "design-tokens",
