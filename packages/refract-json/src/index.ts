@@ -3,7 +3,7 @@
 // A token prints its default `value` and nothing else; `meta: true` adds kind, description, extensions, source, alias, derivation; `modes: true` adds `values`, one entry per distinct non-default cell with the combinations (`in`) that hold it (step 250).
 // Written against `@refractkit/core/adapter` only. `version: 1`: within 0.2.x fields are only added (docs/adapters/json.md, "What stays the same"). A token's breakpoint (`at`) entries print as `responsive`: `[{ condition, value }]`, each value resolved like the default.
 import { CORE_STATE_MEMBERS, defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
-import type { Core, EntryValue, Expr, Rule, ThemeModel, Token, ValueEntry } from "@refractkit/core/adapter";
+import type { Core, EntryValue, Expr, Rule, ScopeInfo, ThemeModel, Token, ValueEntry } from "@refractkit/core/adapter";
 import { dtcgShape as plain, slotValue } from "@refractkit/dtcg";
 
 type Combo = Record<string, string | boolean>;
@@ -221,10 +221,10 @@ const ruleEntry = (model: ThemeModel, core: Core, r: Rule): Record<string, Json>
 };
 
 /** `rules` (D1): keyed by owner path in model order; a component's parts under `parts.<part>`, every other owner a flat `rules` list; each list sorted by `order` (later wins). A utility family's rules each carry their class; their `order` ranks them across the families. */
-const rulesOf = (model: ThemeModel, core: Core): Record<string, Json> => {
+const rulesOf = (model: ThemeModel, core: Core, rules: readonly Rule[] = core.compose(model), theme = true): Record<string, Json> => {
   const out: Record<string, Json> = {};
   const owners = new Map<string, Rule[]>();
-  for (const r of core.compose(model)) (owners.get(r.owner.path) ?? owners.set(r.owner.path, []).get(r.owner.path)!).push(r); // in place: a utility family holds thousands
+  for (const r of rules) (owners.get(r.owner.path) ?? owners.set(r.owner.path, []).get(r.owner.path)!).push(r); // in place: a utility family holds thousands
   for (const [path, list] of owners) {
     const o = list[0]!.owner;
     const byOrder = (xs: Rule[]): Json[] => xs.map((r, i) => [r, i] as const).sort(([a, i], [b, j]) => a.order - b.order || i - j).map(([r]) => ruleEntry(model, core, r));
@@ -234,7 +234,7 @@ const rulesOf = (model: ThemeModel, core: Core): Record<string, Json> => {
       for (const r of list) parts[r.part!] ??= [];
       for (const part of Object.keys(parts)) parts[part] = byOrder(list.filter((r) => r.part === part));
       const name = path.slice("components.".length);
-      const instances = Object.fromEntries(Object.entries(model.context.instances ?? {}).filter(([k]) => k.startsWith(`${name}.`)).map(([k, v]) => [k.slice(name.length + 1), v])); // every instance part of the component, with or without rules
+      const instances = !theme ? {} : Object.fromEntries(Object.entries(model.context.instances ?? {}).filter(([k]) => k.startsWith(`${name}.`)).map(([k, v]) => [k.slice(name.length + 1), v])); // every instance part of the component, with or without rules
       out[path] = { kind: "component", parts, ...(Object.keys(instances).length > 0 && { instances }), ...responsive };
     } else out[path] = { kind: o.kind, ...(o.name !== undefined && o.kind !== "utility" && { name: o.name }), ...responsive, rules: byOrder(list) };
   }
@@ -274,15 +274,23 @@ const fontsOf = (model: ThemeModel): Json[] =>
     ...(f.fallback !== undefined && { fallback: { family: f.fallback.family, local: f.fallback.local, ...(f.fallback.sizeAdjust !== undefined && { sizeAdjust: f.fallback.sizeAdjust }), ...(f.fallback.ascentOverride !== undefined && { ascentOverride: f.fallback.ascentOverride }), ...(f.fallback.descentOverride !== undefined && { descentOverride: f.fallback.descentOverride }), ...(f.fallback.lineGapOverride !== undefined && { lineGapOverride: f.fallback.lineGapOverride }) } }),
   }));
 
+/** An island's rules (ADR 0010 decision 8), without those that only empty a page brand's variable: that is the CSS's, and this file's reader has no brand. */
+const islandRules = (scope: ScopeInfo): Rule[] => (scope.rules ?? []).flatMap((r) => {
+  const varying = (r.varying ?? []).filter((v) => v.cells.length > 0);
+  return r.declarations.length + varying.length === 0 ? [] : [{ ...r, varying }];
+});
+/** Whether an island prints a file: it changes a token or a rule. */
+const prints = (scope: ScopeInfo): boolean => scope.changed.length > 0 || islandRules(scope).length > 0;
+
 export const json = defineAdapter({
   name: "json",
   capabilities: { kinds: FIRST_PARTY_KINDS, cascade: "tokens" },
   // the manifest's `outputs.<instance>` (ADR 0005 decision 2): the theme's file, and the islands' files when they print
-  exports: (model) => ({ "./theme.json": "theme.json", ...((model.scopes ?? []).some((x) => x.changed.length > 0) && { "./scopes/*.json": "scopes/*.json" }) }),
+  exports: (model) => ({ "./theme.json": "theme.json", ...((model.scopes ?? []).some(prints) && { "./scopes/*.json": "scopes/*.json" }) }),
   print(model, core, ctx) {
     const tokenOf = new Map<string, Token>(model.tokens.map((t) => [t.path, t]));
     const modes = Object.fromEntries(Object.entries(model.context.modes).sort(([, a], [, b]) => a.order - b.order).map(([name, info]) => [name, info.kind === "values" ? { values: [...info.values], default: info.default } : { values: [false, true], default: false }]));
-    if (model.scope !== undefined && model.scope.changed.length === 0) return []; // an island that changes nothing prints no file
+    if (model.scope !== undefined && !prints(model.scope)) return []; // an island that changes nothing prints no file
     const meta = ctx.options["meta"] === true;
     const withModes = ctx.options["modes"] === true;
     const tokens: Record<string, unknown> = {};
@@ -389,12 +397,13 @@ export const json = defineAdapter({
       tokens[t.path] = entry;
     }
     const scope = model.scope === undefined ? {} : { route: "island", name: model.scope.name, depth: model.scope.depth };
-    // the theme's file carries `registry` and `rules`; an island's file carries neither: the model holds no per-island rule difference to print (D7, step 162 Open 2), and the registry is the theme's
-    const rest = model.scope === undefined ? { registry: registryOf(model), rules: rulesOf(model, core) } : {};
+    // the theme's file carries `registry` and `rules`; an island's has the rules it changes, when it does, and its registry is the theme's (D7)
+    const own = model.scope === undefined ? [] : islandRules(model.scope);
+    const rest = model.scope === undefined ? { registry: registryOf(model), rules: rulesOf(model, core) } : own.length > 0 ? { rules: rulesOf(model, core, own, false) } : {};
     // which options printed the file, when any that changes its shape is on (`meta` adds the token metadata, `modes` the per-mode `values`): a reader sees what to expect; none on is the default shape
     const printedWith = meta || withModes ? { ...(meta && { meta: true }), ...(withModes && { modes: true }) } : undefined;
     const fonts = model.scope === undefined && model.context.fontFaces.length > 0 ? fontsOf(model) : undefined;
-    const { registry, ...afterTokens } = rest;
+    const { registry, ...afterTokens } = rest as { registry?: Json; rules?: Json };
     return [{ path: ctx.brand === undefined ? "theme.json" : `scopes/${ctx.brand}.json`, contents: `${JSON.stringify({ version: 1, ...scope, rootSize: ctx.rootSize, modes, ...(printedWith !== undefined && { options: printedWith }), ...(registry !== undefined && { registry }), ...(fonts !== undefined && { fonts }), tokens, ...afterTokens }, null, 2)}\n` }];
   },
 });

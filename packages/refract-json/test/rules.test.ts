@@ -414,7 +414,7 @@ describe("what the published schema refuses (the reviewer's mutations)", () => {
     "rules on a component": (d) => { d["rules"]["components.button"].rules = []; },
     "a wrong owner kind": (d) => { d["rules"]["components.button"].kind = "part"; },
     "sets with false": (d) => { root(d)[0]!["sets"] = { a: false }; },
-    "an island file with rules": (d) => { d["route"] = "island"; d["name"] = "x"; d["depth"] = 1; },
+    "an island file with a registry": (d) => { d["route"] = "island"; d["name"] = "x"; d["depth"] = 1; },
     "a theme file with rules and no registry": (d) => { delete d["registry"]; },
     "a chain read without depth": (d) => { d["rules"]["components.button"]["parts"]["icon"][1].read = { form: "chain", excludeDisabled: false }; },
     "negatesDisabled false": (d) => { root(d)[0]!["negatesDisabled"] = false; },
@@ -473,7 +473,7 @@ describe("the lows", () => {
 });
 
 describe("islands (D7) and a JSON-only build", () => {
-  it("an island's file carries neither registry nor rules", async () => {
+  it("the file of an island that changes only tokens carries neither registry nor rules", async () => {
     const blue = (await import(pathToFileURL(golden("theme", "brand-blue.ts")).href)).default as R;
     const w = await worked();
     const { files, errors } = await run(w, { theme: "diffract" }, { themes: [{ name: "diffract", theme: w }, { name: "blue", theme: blue, route: "island" }] });
@@ -483,6 +483,37 @@ describe("islands (D7) and a JSON-only build", () => {
     expect(island["registry"]).toBeUndefined();
     expect(validate(schema, island)).toEqual([]);
     expect(validate(schema, JSON.parse(files["theme.json"]!))).toEqual([]);
+  });
+
+  it("an island's changed rules are in its file, in the theme's shape: read after the theme's rules of the same band they give the child's own values", async () => {
+    const parent = { format: 2, colors: { ink: "#111111", brand: "#2255aa" }, components: {
+      button: { css: { background: { ref: "colors.brand" }, padding: 4 }, states: { hover: { css: { background: "#333333" } } }, axes: { kind: { soft: { css: { background: "#eeeeee" } }, loud: { css: { color: "#010101" } } } } },
+      rail: { parts: { item: { instance: "button", css: { background: "#444444" } } } },
+    } };
+    const child = { format: 2, extends: parent, components: { button: { css: { background: "#990000" } } } };
+    const own = JSON.parse((await run(child)).files["theme.json"]!) as R;
+    const { files, errors, r } = await run(parent, { theme: "main" }, { themes: [{ name: "main", theme: parent }, { name: "acme", theme: child, route: "island" }] }) as R;
+    expect(errors).toEqual([]);
+    expect(Object.keys(files).sort()).toEqual(["scopes/acme.json", "theme.json"]);
+    const [theme, island] = ["theme.json", "scopes/acme.json"].map((f) => JSON.parse(files[f]) as R) as [R, R];
+    expect(validate(schema, island)).toEqual([]);
+    expect(Object.keys(island)).toEqual(["version", "route", "name", "depth", "rootSize", "modes", "tokens", "rules"]);
+    expect(island["tokens"]).toEqual({});
+    // the changed base value, and the theme's own rules of the band that must win over it again
+    expect(island["rules"]["components.button"].parts.root.map((x: R) => x["key"])).toEqual(["base", "kind=soft"]);
+    expect(island["rules"]["components.rail"].parts.item.map((x: R) => x["key"])).toEqual(["base"]);
+    const bands = ["base", "interactive", "selected", "invalid-disabled"];
+    const holds = (x: R, state: string, kind: string): boolean => (x["condition"].axis?.kind ?? kind) === kind && (x["condition"].state === undefined || state === "hover");
+    /** The background of an element with these parts' classes, by the page's cascade rule. */
+    const background = (sheets: R[], on: [string, string][], state: string, kind: string): unknown => {
+      let won: unknown;
+      for (const band of bands) for (const d of sheets) for (const [owner, part] of on)
+        for (const x of d["rules"][owner]?.parts[part] ?? []) if (x["band"] === band && holds(x, state, kind)) for (const y of x["declarations"]) if (y["property"] === "background") won = y["value"];
+      return won;
+    };
+    for (const on of [[["components.button", "root"]], [["components.button", "root"], ["components.rail", "item"]]] as [string, string][][])
+      for (const state of ["", "hover"]) for (const kind of ["", "soft", "loud"]) expect(background([theme, island], on, state, kind), `${on.length} ${state} ${kind}`).toEqual(background([own], on, state, kind));
+    void r;
   });
 
   it("a JSON-only build prints the data files and nothing of the class side", async () => {

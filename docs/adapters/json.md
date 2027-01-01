@@ -25,7 +25,7 @@ export default {
 With `json` in the list ([the adapter names](../reference/values.md#values-adapters-use)), `refract build` now also writes `theme.json` into `./refract/`. The Theme pages show it too: the JSON tab under each theme example is this file's token part.
 
 <a id="rule-json-prints"></a>
-It prints `theme.json` in the folder of the build (`refract/`). A second JSON instance prints into `<name>/` (`refract/j2/theme.json`), or into the folder its `out` names (`refract/data/theme.json`). With `brands: "island"` ([Values](../reference/values.md#values-brands)) each island also gets `scopes/<name>.json` with only the tokens it changes (its keys are `version`, `route`, `name`, `depth`, `rootSize`, `modes` and `tokens`: no `registry` and no `rules`), and a second instance has its own `scopes/`. It writes no CSS, no helpers and no class names; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([What every build writes](every-build.md)).
+It prints `theme.json` in the folder of the build (`refract/`). A second JSON instance prints into `<name>/` (`refract/j2/theme.json`), or into the folder its `out` names (`refract/data/theme.json`). With `brands: "island"` ([Values](../reference/values.md#values-brands)) each island also gets `scopes/<name>.json` with only what it changes (its keys are `version`, `route`, `name`, `depth`, `rootSize`, `modes`, `tokens` and, when it changes a component, `rules`: no `registry`), and a second instance has its own `scopes/`. It writes no CSS, no helpers and no class names; a build with only this adapter still writes `manifest.json` and `diagnostics.json` ([What every build writes](every-build.md)).
 
 ## What is in it
 
@@ -221,7 +221,7 @@ Several rules can set one property. The later one wins, by this order:
 
 1. The rules with an `env` come after all the others.
 2. `band`: `base`, `interactive`, `selected`, `invalid-disabled`. The globals come before every band.
-3. Inside a band: a part's own rules, then its rules as another component's instance, then the utilities.
+3. Inside a band: a part's own rules, then its rules as another component's instance, then an island's (in the same two steps), then the utilities.
 4. `order`: it ranks the rules of one part, and the utilities of every family among themselves.
 
 With the [`utilities` key](../theme/utility-classes.md#switch-the-families-on) each family is an owner (`utilities.spacing`, `"kind": "utility"`) with a flat `rules` list, one rule per class. The mixins' classes are under `utilities.mixins`, where a class has a rule for each condition of its mixin, all with the same `name`. Such a rule also has `name`, the class as markup writes it (`acme-md:p-md`), and `selector`, the class escaped (`.acme-md\:p-md`). Its `order` ranks it among the utilities of every family.

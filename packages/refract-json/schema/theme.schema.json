@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "theme.v1.schema.json",
   "title": "Refract theme.json (version 1)",
-  "description": "The JSON adapter's file, version 1: a theme file (version, rootSize, modes, registry, tokens, rules) or an island file (scopes/<name>.json: route, name, depth, no registry, no rules).",
+  "description": "The JSON adapter's file, version 1: a theme file (version, rootSize, modes, registry, tokens, rules) or an island file (scopes/<name>.json: route, name, depth, no registry, `rules` only when it changes some).",
   "$defs": {
     "scalar": {
       "anyOf": [
@@ -1347,6 +1347,13 @@
         "depth": {
           "type": "integer",
           "minimum": 1
+        },
+        "rules": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/owner"
+          },
+          "description": "The rules the island changes, and those of the theme that must come after them again; absent when it changes only tokens. Inside the island they come after the theme's rules of the same band, before the utilities."
         }
       },
       "required": [
@@ -1358,7 +1365,7 @@
         "modes",
         "tokens"
       ],
-      "description": "An island's file (scopes/<name>.json): route, name and depth, tokens, and neither registry nor rules."
+      "description": "An island's file (scopes/<name>.json): route, name and depth, tokens, the rules it changes (`rules`, only when there are some), and no registry."
     }
   ]
 }
