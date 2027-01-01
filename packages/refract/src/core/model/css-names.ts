@@ -27,12 +27,12 @@ export function cssNames(): ReadonlySet<string> {
 /** A vendor prefix, or a custom property. */
 const VENDOR = /^(?:Webkit|Moz|O|ms)[A-Z]|^-/;
 
-/** What is wrong with a property name; undefined: it is known, listed, prefixed, or no property name at all (the grammar says that). */
-export function cssNameProblem(name: string, listed: readonly string[] = []): { code: Code; problem: string; fix: string } | undefined {
+/** What is wrong with a property name; undefined: it is known, listed, prefixed, or no property name at all (the grammar says that). `transition`: it is the `property` of one, where a CSS-wide keyword makes the whole value invalid. */
+export function cssNameProblem(name: string, listed: readonly string[] = [], transition = false): { code: Code; problem: string; fix: string } | undefined {
   if (VENDOR.test(name) || cssNames().has(name) || listed.includes(name)) return undefined;
   const q = JSON.stringify(name);
   if (/^(?:size|marks|pageOrientation)$/.test(name)) return { code: "name.misspelled-property", problem: `${q} is for @page only`, fix: "remove it" };
-  if (/^(?:unset|inherit|initial)$/.test(name)) return { code: "name.unknown-property", problem: `${q} is not a property: a browser drops the whole transition`, fix: 'write "none" or "all"' };
+  if (transition && /^(?:unset|inherit|initial|revert|revertLayer)$/.test(name)) return { code: "name.unknown-property", problem: `${q} is not a property: a browser drops the whole transition`, fix: 'write "none" or "all"' };
   const list = `if it is new, add it to the config: cssProperties: [${q}]`;
   // `webkitLineClamp` would print without its first dash. Two kinds are near a name by nature, so they name nothing: one or two letters, and a known name with an axis (how CSS grows: `maskPositionX`). `paddingX` is a habit from elsewhere
   const near = /^(?:webkit|moz)[A-Z]/.test(name) ? name[0]!.toUpperCase() + name.slice(1) : /^(?:padding|margin)[XY]$/.test(name) ? name.replace("X", "Inline").replace("Y", "Block") : name.length < 3 || cssNames().has(name.replace(/([XYZ]|Block|Inline)$/, "")) ? undefined : nearest(name, [...cssNames(), ...listed]);

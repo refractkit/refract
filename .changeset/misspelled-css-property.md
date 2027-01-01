@@ -8,4 +8,4 @@ A misspelled CSS property fails the build.
 
 A name that is close to no known property prints as before, with a warning (`name.unknown-property`). Vendor-prefixed names always pass, written as `WebkitLineClamp`. For a new property Refract does not know yet, list it in the config: `cssProperties: ["itemFlow"]`. A listed name gets no error and no warning; `messages` cannot lower the error. A theme that extends another lists the new names of both.
 
-A transition whose `property` is `unset`, `inherit` or `initial` now gets a warning: browsers drop such a transition.
+A transition whose `property` is `unset`, `inherit`, `initial`, `revert` or `revertLayer` now gets a warning: browsers drop such a transition.

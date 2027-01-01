@@ -66,7 +66,14 @@ describe("the rule", () => {
     for (const [n, real] of [["paddingX", "paddingInline"], ["paddingY", "paddingBlock"], ["marginX", "marginInline"], ["marginY", "marginBlock"]]) expect(cssNameProblem(n!), n).toMatchObject({ code: "name.misspelled-property", fix: expect.stringContaining(`did you mean "${real}"?`) });
   });
   it("a CSS-wide keyword as a transition's property is a warning: a browser drops the transition", () => {
-    for (const n of ["unset", "inherit", "initial"]) expect(cssNameProblem(n), n).toEqual({ code: "name.unknown-property", problem: `"${n}" is not a property: a browser drops the whole transition`, fix: 'write "none" or "all"' });
+    for (const n of ["unset", "inherit", "initial", "revert", "revertLayer"]) expect(cssNameProblem(n, [], true), n).toEqual({ code: "name.unknown-property", problem: `"${n}" is not a property: a browser drops the whole transition`, fix: 'write "none" or "all"' });
+  });
+  it("the keyword's message is a transition's alone", async () => {
+    const t = (property: unknown) => ({ animation: { transitions: { quick: { property, duration: 200 } } } });
+    expect(await found(t("unset"))).toEqual(["warning name.unknown-property animation.transitions.quick.property"]);
+    expect(await found(t(["opacity", "inherit"]))).toEqual(["warning name.unknown-property animation.transitions.quick.property[1]"]);
+    expect(await found(t("none"))).toEqual([]);
+    expect(cssNameProblem("initial")?.problem).not.toContain("transition");
   });
   it("one or two letters are near everything, so they are a warning; a lower-case prefix is the prefix", () => {
     expect(["z", "b", "ct"].map((n) => cssNameProblem(n)?.code)).toEqual(Array(3).fill("name.unknown-property"));

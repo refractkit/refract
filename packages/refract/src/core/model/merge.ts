@@ -14,6 +14,7 @@
 // sizes change only in a white-label child, and a brand (`brands.<name>`, `mergeBrands`) merges into the theme's full form like a child.
 // Not here: a scoped child's structure limits (adding a token, a part, a mode: M1.T4.S7/S8). `$new` and `$replace` are stripped from
 // the merged theme (a full theme refuses them) and listed in `markers`. "Every reference resolves" with did-you-mean is `validate-refs.ts`.
+import { fluid, fluidEntry } from "../grammar/fluid.js";
 import { MARKS } from "../grammar/marks.js";
 import { STARTER_SET } from "../names/utility.js";
 import { CORE_KEYS } from "../grammar/top.js";
@@ -22,7 +23,7 @@ import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
 import { checkShape, formatPath, INTERNAL_FIX, isPlain, testHolds } from "../schema/index.js";
-import type { AnyNode, ArrNode, ChoiceNode, ObjNode, PathSegment } from "../schema/index.js";
+import type { AnyNode, ArrNode, ChoiceNode, DefNode, ObjNode, PathSegment } from "../schema/index.js";
 import type { Locator } from "../build/json-positions.js";
 import { conditionKey, parseIf } from "./condition.js";
 import { STANDARD_BREAKPOINTS } from "./context.js";
@@ -134,23 +135,23 @@ function mark(ctx: Ctx, path: Seg[], k: string, added?: string[]): void {
   ctx.markers.push({ path: at(path), mark: k as Marker["mark"], ...(ctx.layer !== undefined && { layer: ctx.layer }), ...(added !== undefined && { added }) });
 }
 
-/** How many mode entries deep a path sits (`modes.<axis>.<value>`, again inside it); -1: inside a mode table, or a token's own keys in an entry. Told by place: an axis, a value or a brand may be called `modes` or `fluid`. */
-function entryDepth(path: readonly Seg[]): number {
-  const from = path[0] === "brands" ? 3 : 1;
-  const i = path[0] === "modes" ? 0 : path.indexOf("modes", from);
-  const rest = i < 0 ? [] : path.slice(i);
-  return rest.length % 3 === 0 && rest.every((s, j) => j % 3 > 0 || s === "modes") ? rest.length / 3 : -1;
-}
-/** `fluid: null` in a mode entry is a value (the scale is not fluid there), so it stays; a token or a mode value named `fluid` is not one. */
-const fixedEntry = (path: readonly Seg[], k: string, was?: unknown): boolean => k === "fluid" && entryDepth(path) > 0 && (was === undefined || was === null || isPlain(was));
+/** Whether a grammar node is a scale's `fluid` setting: told by the node and never by the name, which a token, an axis, a mode value or a component may have too. */
+const isFluid = (n: AnyNode | undefined): boolean => n !== undefined && (n === fluid || keepsNull(n));
+/** Where `fluid: null` is a value (the scale is not fluid there) and so stays: a mode entry, and a brand's slot, whose grammar is the partial one. In a theme's own slot it removes the parent's. */
+const keepsNull = (n: AnyNode | undefined): boolean => n !== undefined && (n === fluidEntry || n === (fluidEntry as DefNode).partial() || n === (fluid as DefNode).partial());
+const childOf = (n: AnyNode | undefined, k: string): AnyNode | undefined => (n?.tag === "obj" ? (n.props[k]?.node ?? n.opts.rest?.value) : undefined);
 
 /**
  * A node the parent lacks, copied whole: the markers stripped and recorded, a `null` (nothing to remove) warned and dropped. `replacing` is
  * the node a `$replace` replaces (the parent has it): inside it a `null` has nothing to say, and the node's own `$replace` is no surprise; a
  * `$replace` anywhere else replaces nothing, and a note says it adds.
  */
-function copyNew(v: unknown, path: Seg[], ctx: Ctx, replacing = false): unknown {
-  if (Array.isArray(v)) return v.map((x, i) => copyNew(x, [...path, i], ctx, replacing));
+function copyNew(n0: AnyNode | undefined, v: unknown, path: Seg[], ctx: Ctx, replacing = false): unknown {
+  let n = n0;
+  // a choice may hold a choice: a brand's slot is null or a token, and a token a bare value or an object
+  do n = n && nodeOf(n, v);
+  while (n?.tag === "choice");
+  if (Array.isArray(v)) return v.map((x, i) => copyNew(n?.tag === "arr" ? n.item : undefined, x, [...path, i], ctx, replacing));
   if (!isPlain(v)) return v;
   const out: Dict = {};
   for (const [k, x] of Object.entries(v)) {
@@ -161,11 +162,12 @@ function copyNew(v: unknown, path: Seg[], ctx: Ctx, replacing = false): unknown 
       if (k === "$replace" && !replacing) ctx.messages.push(msg("merge.replace-nothing", at(path), `$replace on ${at(path)}, which the parent does not have: there is nothing to replace, so this adds it`, "remove $replace, or mark the addition $new: true"));
       continue;
     }
-    if (x === null && !fixedEntry(path, k)) {
+    const sub = childOf(n, k);
+    if (x === null && !keepsNull(sub)) {
       if (!replacing) ctx.messages.push(nullMissing([...path, k]));
       continue;
     }
-    out[k] = copyNew(x, [...path, k], ctx, replacing);
+    out[k] = copyNew(sub, x, [...path, k], ctx, replacing);
   }
   return out;
 }
@@ -267,7 +269,7 @@ function mergeList(n: ArrNode, p: unknown[], c: unknown[], path: Seg[], ctx: Ctx
     const k = identity(entry, component);
     const j = k === undefined ? undefined : index.get(k);
     if (j === undefined || k === undefined) {
-      out.push(copyNew(entry, [...path, out.length], ctx));
+      out.push(copyNew(n.item, entry, [...path, out.length], ctx));
       if (k !== undefined) index.set(k, out.length - 1);
     } else {
       const before = out[j];
@@ -636,7 +638,8 @@ function mergeObj(n: ObjNode, p: Dict, c0: Dict, path: Seg[], ctx: Ctx): Dict {
       continue;
     }
     const here = [...path, k];
-    if (v === null && fixedEntry(path, k, p[k])) {
+    const sub = childOf(n, k);
+    if (v === null && keepsNull(sub)) {
       out[k] = null;
       continue;
     }
@@ -648,14 +651,13 @@ function mergeObj(n: ObjNode, p: Dict, c0: Dict, path: Seg[], ctx: Ctx): Dict {
       } else ctx.messages.push(nullMissing(here));
       continue;
     }
-    const sub = n.props[k]?.node ?? n.opts.rest?.value;
     if (p[k] === undefined) {
       if (here.length === 2) ctx.fresh.push(at(here));
       // a mode, a state or a container the parent lacks is an addition too (ADR 0002 lines 703-706); the grammar has no `$new` mark for them, so under `additions: "error"` the fix is the setting
       if (ctx.route === undefined && here.length === 2 && ADDED_REGISTRY.has(String(here[0])) && !k.startsWith("$")) ctx.added.push({ path: at(here), siblings: Object.keys(p), unmarkable: true });
       noteAdded(sub, v, here, Object.keys(p), ctx);
     }
-    const merged = p[k] === undefined ? copyNew(v, here, ctx) : sub === undefined ? clone(v) : mergeNode(sub, p[k], v, here, ctx);
+    const merged = p[k] === undefined ? copyNew(sub, v, here, ctx) : sub === undefined ? clone(v) : mergeNode(sub, p[k], v, here, ctx);
     // a map the child's own `null`s emptied: the grammar has no empty form. Gone where absence means nothing; kept (and reported) where it
     // means the implied set. Never deleted past the key the child wrote.
     if (isPlain(merged) && ctx.gone.has(merged)) {
@@ -674,7 +676,7 @@ function mergeObj(n: ObjNode, p: Dict, c0: Dict, path: Seg[], ctx: Ctx): Dict {
     }
     out[k] = merged;
   }
-  if (c["fluid"] === null && entryDepth(path) >= 0 && isPlain(p["fluid"]) && isPlain(out["modes"])) out["modes"] = withoutFluid(out["modes"], c["modes"]);
+  if (c["fluid"] === null && isFluid(n.props["fluid"]?.node) && isPlain(p["fluid"]) && isPlain(out["modes"])) out["modes"] = withoutFluid(out["modes"], c["modes"]);
   if (n.opts.seed !== undefined) reseedKey(n.opts.seed, p, c, out);
   if (nulls > 0 && Object.keys(out).length === 0) ctx.gone.add(out);
   return out;
@@ -727,11 +729,11 @@ function pairOwnsDark(n0: AnyNode, c0: unknown, c: unknown, merged: unknown, ctx
 }
 function mergeNodeIn(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx): unknown {
   if (c === undefined) return p;
-  if (p === undefined) return copyNew(c, path, ctx);
+  if (p === undefined) return copyNew(n0, c, path, ctx);
   // a node marked `$replace: true` replaces the parent's whole (Q464): what the parent had and it drops is read like any removal (`checkRemoved`)
   if (isPlain(c) && c["$replace"] === true) {
     noteAddedIn(n0, c, p, path, ctx);
-    return copyNew(c, path, ctx, true);
+    return copyNew(n0, c, path, ctx, true);
   }
   checkBase(n0, p, c, path, ctx);
   if (isAtomic(n0)) return clone(c);
@@ -740,7 +742,7 @@ function mergeNodeIn(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx)
     case "choice": {
       const bc = branchOf(n, c);
       const bp = branchOf(n, p);
-      if (bc === undefined || bp === undefined) return copyNew(c, path, ctx);
+      if (bc === undefined || bp === undefined) return copyNew(n0, c, path, ctx);
       // a bare value over a parent's object (or the object over a bare value) merges in the full form: a scale's `1.25` is its `ratio` (Q356)
       if (bc !== bp) {
         const pt = thru(bp);
@@ -784,13 +786,13 @@ function mergeNodeIn(n0: AnyNode, p: unknown, c: unknown, path: Seg[], ctx: Ctx)
         const pu = unwrap(bp);
         if (pu.tag === "obj" && hasBase(pu)) return reseed(pu, p, c);
       }
-      return copyNew(c, path, ctx);
+      return copyNew(n0, c, path, ctx);
     }
     case "obj":
-      return isPlain(p) && isPlain(c) ? mergeObj(n, p, c, path, ctx) : copyNew(c, path, ctx);
+      return isPlain(p) && isPlain(c) ? mergeObj(n, p, c, path, ctx) : copyNew(n0, c, path, ctx);
     case "arr":
       if (n.opts.union && Array.isArray(p) && Array.isArray(c)) return [...new Set([...p, ...c])];
-      return n.opts.partialItems && Array.isArray(p) && Array.isArray(c) ? mergeList(n, p, c, path, ctx) : copyNew(c, path, ctx);
+      return n.opts.partialItems && Array.isArray(p) && Array.isArray(c) ? mergeList(n, p, c, path, ctx) : copyNew(n0, c, path, ctx);
     default:
       return clone(c);
   }

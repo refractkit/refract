@@ -192,7 +192,7 @@ export function validateLiterals(raw: RawThemeInput, built: LiteralsBuilt, optio
   for (const p of cssPropertiesOf(theme, options.grammar)) {
     // an at-rule (`@page`, `@font-face`) has descriptors of its own
     if (p.path[0] === "globals" && String(p.path[2]).startsWith("@")) continue;
-    const wrong = cssNameProblem(p.name, options.cssProperties);
+    const wrong = cssNameProblem(p.name, options.cssProperties, !p.key);
     if (wrong !== undefined) out.push(msg(wrong.code, formatPath(p.path), wrong.problem, wrong.fix));
   }
 

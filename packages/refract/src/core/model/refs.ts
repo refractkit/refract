@@ -218,10 +218,10 @@ export function cssOf(theme: object, grammar: AnyNode): { path: Seg[]; value: Di
 }
 
 /** Every CSS property name the theme writes: a `css` key, a keyframe step's, a transition's `property`. `"all"` and `"none"` are words of `property`, not names. */
-export function cssPropertiesOf(theme: object, grammar: AnyNode): { path: Seg[]; name: string }[] {
-  const out: { path: Seg[]; name: string }[] = [];
+export function cssPropertiesOf(theme: object, grammar: AnyNode): { path: Seg[]; name: string; key: boolean }[] {
+  const out: { path: Seg[]; name: string; key: boolean }[] = [];
   walk(grammar, theme, [], (kind, v, path, key) => {
-    if (kind === "css-property" && typeof v === "string" && (key || (v !== "all" && v !== "none"))) out.push({ path, name: v });
+    if (kind === "css-property" && typeof v === "string" && (key || (v !== "all" && v !== "none"))) out.push({ path, name: v, key: key === true });
   });
   return out;
 }

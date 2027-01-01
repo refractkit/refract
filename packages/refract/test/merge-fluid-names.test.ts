@@ -6,9 +6,10 @@ type R = Record<string, unknown>;
 const run = async (theme: R) => {
   const r = await build(theme as never, { adapters: [] } as never);
   if (!r.model) throw new Error(r.messages.filter((m) => m.level === "error").map((m) => `${m.code} ${m.path}: ${m.problem}; ${m.fix}`).join("\n"));
-  const tokens: Record<string, R> = Object.fromEntries(r.model.tokens.filter((t) => t.path.startsWith("layout.")).map((t) => [t.path, { value: t.value, overrides: t.overrides }]));
+  const tokens: Record<string, R> = Object.fromEntries(r.model.tokens.filter((t) => t.path.startsWith("layout.") || t.path.startsWith("colors.")).map((t) => [t.path, { value: t.value, overrides: t.overrides }]));
   return { messages: r.messages.filter((m) => m.level !== "note").map((m) => `${m.level} ${m.code} ${m.path}`), tokens };
 };
+const said = async (theme: R): Promise<string[]> => (await build(theme as never, { adapters: [] } as never)).messages.filter((m) => m.level !== "note").map((m) => `${m.level} ${m.code} ${m.path}`);
 /** The same theme with other names: what it must merge to, the names put back. */
 const renamed = async (make: (axis: string, value: string, token: string) => R, names: [string, string, string]) => {
   const plain = ["qaxis", "qvalue", "qtoken"] as const;
@@ -18,12 +19,12 @@ const renamed = async (make: (axis: string, value: string, token: string) => R, 
 };
 const NAMES: [string, string, string][] = [["width", "fluid", "gap"], ["modes", "fluid", "gap"], ["fluid", "full", "gap"], ["fluid", "fluid", "gap"], ["modes", "modes", "gap"], ["width", "modes", "gap"]];
 
-const parent = (a: string, v: string, t: string, own: R = {}): R => ({
+const parent = (a: string, v: string, t: string): R => ({
   format: 2,
   modes: { [a]: ["fixed", v, "wide"], density: ["cozy", "compact"] },
-  layout: { spacing: { [t]: { base: 8, modes: { [a]: { [v]: { base: 16 }, wide: { base: 20 } }, density: { compact: { base: 6, modes: { [a]: { [v]: { base: 5 }, wide: 7 } } } } } }, ...own } },
+  layout: { spacing: { [t]: { base: 8, modes: { [a]: { [v]: { base: 16 }, wide: { base: 20 } }, density: { compact: { base: 6, modes: { [a]: { [v]: { base: 5 }, wide: 7 } } } } } } } },
 });
-const child = (spacing: R, more: R = {}, own?: R) => (a: string, v: string, t: string): R => JSON.parse(JSON.stringify({ extends: parent(a, v, t, own), layout: { spacing }, ...more }).split("qaxis").join(a).split("qvalue").join(v).split("qtoken").join(t)) as R;
+const child = (spacing: R) => (a: string, v: string, t: string): R => JSON.parse(JSON.stringify({ extends: parent(a, v, t), layout: { spacing } }).split("qaxis").join(a).split("qvalue").join(v).split("qtoken").join(t)) as R;
 
 describe("a name `fluid` or `modes` merges as any other", () => {
   const cases: [string, (a: string, v: string, t: string) => R][] = [
@@ -54,6 +55,38 @@ describe("a name `fluid` or `modes` merges as any other", () => {
       expect(a).toEqual(b);
       expect(JSON.stringify(a.tokens)).not.toBe(JSON.stringify((await run(scale({ density: { compact: { base: 4 } } }))).tokens));
       expect((a.tokens["layout.spacing.md"]!.overrides as unknown[]).length).toBeGreaterThan(0);
+    }
+  });
+  it("a colour's child token called fluid is removed in a mode entry as any other, and a fluid it only shares the name with is not stripped", async () => {
+    const theme = (c: string, own: R, entry: unknown = { base: "#444444" }): R => ({
+      extends: { format: 2, modes: { width: ["fixed", "wide"] }, colors: { grp: { base: "#111111", [c]: "#222222", modes: { width: { wide: { base: "#333333", ...(entry !== undefined && { [c]: entry }) } } } } } },
+      colors: { grp: own },
+    });
+    const both = async (own: (c: string) => R, entry?: unknown): Promise<string[]> => {
+      const [a, b] = [await said(theme("fluid", own("fluid"), entry)), await said(theme("hover", own("hover"), entry))];
+      expect(a).toEqual(JSON.parse(JSON.stringify(b).split("hover").join("fluid")));
+      return a;
+    };
+    expect(await both((c) => ({ modes: { width: { wide: { [c]: null } } } }))).toEqual([]);
+    expect(await both((c) => ({ modes: { width: { wide: { [c]: null } } } }), "#555555")).toEqual([]);
+    expect(await both((c) => ({ [c]: null }))).toEqual([expect.stringContaining("build.token-mode-adds")]);
+    expect(await both((c) => ({ $replace: true, base: "#666666", [c]: { base: "#777777" }, modes: { width: { wide: { base: "#888888", [c]: null } } } }))).toEqual([]);
+  });
+  it("an axis value called fluid is removed from a component called modes", async () => {
+    const theme = (name: string): R => ({ extends: { format: 2, components: { [name]: { css: { color: "red" }, axes: { size: { fluid: { css: { color: "blue" } }, lg: { css: { color: "green" } } } } } } }, components: { [name]: { axes: { size: { fluid: null } } } } });
+    for (const name of ["card", "modes", "fluid"]) expect(await said(theme(name)), name).toEqual([]);
+  });
+  it("a brand written in a child theme stops the growth as one written in the theme does", async () => {
+    const base = { format: 2, modes: { density: ["cozy", "compact"] }, layout: { spacing: { base: 4, scale: { md: 4 }, fluid: { from: 400, to: 800, base: 5 } } } };
+    for (const spacing of [{ base: 5, fluid: null }, { fluid: null }, { modes: { density: { compact: { fluid: null } } } }]) for (const had of [undefined, { layout: { spacing: { base: 6 } } }]) {
+      const inChild = { extends: { ...base, ...(had && { brands: { modes: had } }) }, brands: { modes: { layout: { spacing } } } };
+      const inOne = { ...base, brands: { modes: { layout: { spacing: { ...had?.layout.spacing, ...spacing } } } } };
+      const [a, b] = [await build(inChild as never, { adapters: [] } as never), await build(inOne as never, { adapters: [] } as never)];
+      expect(a.messages.filter((m) => m.level !== "note")).toEqual([]);
+      const cells = (r: typeof a): unknown => r.model!.tokens.map((t) => [t.path, t.value, t.overrides.map((o) => [o.condition, o.value])]);
+      expect(cells(a)).toEqual(cells(b));
+      const grows = await build({ ...base, brands: { modes: { layout: { spacing: { ...had?.layout.spacing, ...spacing, fluid: { from: 400, to: 800, base: 9 }, modes: undefined } } } } } as never, { adapters: [] } as never);
+      expect(cells(grows)).not.toEqual(cells(a));
     }
   });
 });

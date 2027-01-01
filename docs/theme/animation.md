@@ -279,7 +279,7 @@ The keys of a transition:
 | `timingFunction` | an easing, or a `ref()` | the curve; left out, the CSS default |
 | `delay` | a time, or a `ref()` | the wait before it starts |
 
-`{ property: ["opacity", "boxShadow"], duration: 200, timingFunction: "ease-out", delay: 50 }` prints `opacity 200ms ease-out 50ms, box-shadow 200ms ease-out 50ms`.
+`{ property: ["opacity", "boxShadow"], duration: 200, timingFunction: "ease-out", delay: 50 }` prints `opacity 200ms ease-out 50ms, box-shadow 200ms ease-out 50ms`. A keyword such as `"unset"` or `"inherit"` is not a property: browsers drop a transition that names one, so the build warns.
 
 ```css output
 :root {
