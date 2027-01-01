@@ -355,6 +355,8 @@ export interface LoadOptions {
   /** Used instead of the refract.config.* file. */
   config?: RefractConfig;
   strict?: boolean;
+  /** `--brotli`: the summary has the Brotli size (quality 11) of each CSS instance too. */
+  brotli?: boolean;
   /** `--only`: theme or adapter instance names (a full run). */
   only?: readonly string[];
   /** The CSS-family instances print `readable` unless they say otherwise (watch and dev). */
@@ -658,7 +660,9 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       json: src.json,
       strict: o.strict,
       ...(scan !== undefined && { scan: { files: scan.files, vars: scan.vars, ...(text !== undefined && { text }), ...(report !== undefined && { report }) } }),
-      ...(o.modelOnly !== true && { gzipSize: (bytes: Uint8Array) => gzipSync(bytes, { level: 9 }).length, brotliSize: (bytes: Uint8Array) => brotliCompressSync(bytes, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 } }).length }),
+      ...(o.modelOnly !== true && { gzipSize: (bytes: Uint8Array) => gzipSync(bytes, { level: 9 }).length }),
+      // quality 11 takes longer than the rest of a large build, so only `--brotli` counts it
+      ...(o.modelOnly !== true && o.brotli === true && { brotliSize: (bytes: Uint8Array) => brotliCompressSync(bytes, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 } }).length }),
       ...(defaultTheme !== undefined && { defaultTheme }),
       ...(src.file !== undefined && { file: src.file }),
       ...(src.locate !== undefined && { locate: src.locate }),

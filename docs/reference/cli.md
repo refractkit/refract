@@ -104,6 +104,7 @@ theme and config keys `presets`, `budget.classAtoms`,
 | [`--watch`](#rule-build-watch) | `build` | off (`dev` always watches) |
 | [`--check`](#rule-build-check) | `build`, `export` | off: `build` writes |
 | [`--soft`](#rule-build-soft) | `build` | off |
+| [`--brotli`](#rule-build-brotli) | `build`, `check` | off: raw and gzip sizes |
 | [`--fix`](#rule-check-fix), [`--dry-run`](#rule-check-dry-run) | `check` | off |
 | [`--list[=<sections>] [path]`](#rule-check-list) | `check` | off; bare lists all but `breakpoints`, `containers`, `trimmed` and `utilities` |
 | [`--adapter <name>`](#rule-init-adapter) | `init` | `css` |
@@ -123,7 +124,7 @@ theme and config keys `presets`, `budget.classAtoms`,
 
 ```txt
 refract build [--watch | --check] [--soft] [--strict]
-              [--only <names>] [--json]
+              [--only <names>] [--brotli] [--json]
 ```
 
 <a id="rule-build"></a>
@@ -145,7 +146,7 @@ The `floor` line is the lowest browser the printed CSS needs: the base (Chrome a
 
 ```txt
 derivations: derivations.js, 17345 bytes (7272 gzip)
-css: 2.9 kB, 0.7 kB gzip, 0.6 kB brotli, 7 rules
+css: 2.9 kB, 0.7 kB gzip, 7 rules
 floor (Refract's output): Chrome 111, Safari 15.4, Firefox 113
 token types: theme.tokens.d.ts
 wrote 13 files to ./refract (153 ms)
@@ -166,7 +167,7 @@ A CSS output that prints utility classes has a `Utilities` row under its `CSS` r
 ```txt
 refract 0.2.0 build  theme.ts → ./refract  (no config file: defaults)
 
-  ✓ CSS          theme.css  2.9 kB · 0.7 kB gzip · 0.6 kB brotli · 7 rules
+  ✓ CSS          theme.css  2.9 kB · 0.7 kB gzip · 7 rules
     Browsers     works in Chrome 111 · Safari 15.4 · Firefox 113
   ✓ Types        theme.tokens.d.ts
   ✓ Derivations  derivations.js  17.3 kB · 7.3 kB gzip
@@ -268,6 +269,11 @@ A fresh folder passes with the line `refract/ is up to date (14 files)` and exit
 `prepare` script `init` writes (`refract build --soft || exit 0`), so an install never fails on the theme while
 `prebuild` stays strict. `--soft` with `--check` or `--watch` is a usage error.
 
+<a id="rule-build-brotli"></a>
+`--brotli`: the CSS size is also given compressed with Brotli at quality 11, the best a server can do for a static file:
+`css: 2.9 kB, 0.7 kB gzip, 0.6 kB brotli, 7 rules`, and `brotli` in `--json`. It takes about a second for 700 kB of CSS, so a build
+counts it only when asked. `--brotli` with `--watch`, or on `dev`, is a usage error.
+
 ## `refract dev`
 
 ```txt
@@ -297,7 +303,7 @@ Write the command after `--`. `dev` without one is a usage error.
 ## `refract check`
 
 ```txt
-refract check [--json] [--strict] [--only <names>]
+refract check [--json] [--strict] [--only <names>] [--brotli]
               [--fix [--dry-run]] [--list[=<sections>] [path]]
 ```
 
@@ -315,7 +321,7 @@ app.css:1:14: warning[check.unknown-variable] --acme-colour-brand: app.css reads
 
 ```txt
 derivations: derivations.js, 17345 bytes (7272 gzip)
-css: 2.9 kB, 0.7 kB gzip, 0.6 kB brotli, 7 rules
+css: 2.9 kB, 0.7 kB gzip, 7 rules
 floor (Refract's output): Chrome 111, Safari 15.4, Firefox 113
 checked 13 files for refract/ (nothing written)
 scanned 0 .scss/.sass files
@@ -777,7 +783,7 @@ order, one shape for one theme or many, a theme that failed to build left out. E
       "themes": [{
         "theme": "theme",
         "derivations": { "file": "css/derivations.js", "raw": 17345, "gzip": 7272 },
-        "css": [{ "instance": "css", "rules": 7, "raw": 2942, "gzip": 739, "brotli": 621 }],
+        "css": [{ "instance": "css", "rules": 7, "raw": 2942, "gzip": 739 }],
         "floor": { … },
         "modes": { … },
         "live": [], "brands": [], "scopes": []

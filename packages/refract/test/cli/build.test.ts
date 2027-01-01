@@ -2,10 +2,11 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { gzipSync } from "node:zlib";
+import { syncBuiltinESMExports } from "node:module";
+import zlib, { gzipSync } from "node:zlib";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { main } from "../../src/cli/index";
 
 const PKG = fileURLToPath(new URL("../..", import.meta.url));
@@ -54,7 +55,7 @@ describe("1. refract build", () => {
     const ms = Math.round(performance.now() - t0);
     console.log(`refract build (in memory, temp project): ${ms} ms`);
     expect(r.err).toBe("");
-    expect(r.out).toMatch(/^css: \d+\.\d kB, \d+\.\d kB gzip, \d+\.\d kB brotli, \d+ rules?$/m); // one plain line per CSS instance, beside derivations:
+    expect(r.out).toMatch(/^css: \d+\.\d kB, \d+\.\d kB gzip, \d+ rules?$/m); // one plain line per CSS instance, beside derivations:
     expect(r.code).toBe(0);
     const css = readFileSync(join(dir, "refract", "theme.css"), "utf8");
     expect(css).toContain("--acme-color-ink");
@@ -418,10 +419,34 @@ describe("6. review fixes (Q768-Q773)", () => {
   });
 
   const SIZED = JSON.stringify({ format: 2, modes: { size: ["md", "sm"] }, layout: { spacing: { base: 4, modes: { size: { sm: 2 } } } } });
+  it("Brotli is counted only when asked for: no build, check or JSON pays for it, and --brotli gives the quality 11 figure", async () => {
+    const dir = project({ "refract.config.json": CONFIG, "theme.json": THEME, "package.json": '{"name":"app"}' });
+    const count = vi.spyOn(zlib, "brotliCompressSync");
+    syncBuiltinESMExports();
+    try {
+      for (const args of [["build"], ["build", "--json"], ["build", "--check"], ["check"]]) expect((await run(dir, ...args)).out, args.join(" ")).not.toMatch(/brotli/i);
+      expect(count).not.toHaveBeenCalled();
+      const css = readFileSync(join(dir, "refract", "theme.css"));
+      const size = zlib.brotliCompressSync(css, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
+      count.mockClear();
+      expect((await run(dir, "build", "--brotli")).out).toMatch(/^css: \d+\.\d kB, \d+\.\d kB gzip, \d+\.\d kB brotli, \d+ rules?$/m);
+      expect(count).toHaveBeenCalledTimes(1);
+      expect(envelope((await run(dir, "build", "--brotli", "--json")).out).result.summary.themes[0].css[0].brotli).toBe(size);
+      expect((await run(dir, "check", "--brotli")).out).toMatch(/kB brotli/);
+      expect(readFileSync(join(dir, "refract", "theme.css"))).toEqual(css);
+    } finally {
+      count.mockRestore();
+      syncBuiltinESMExports();
+    }
+    for (const args of [["build", "--brotli", "--watch"], ["dev", "--brotli", "--", "true"]]) {
+      const r = await run(dir, ...args);
+      expect([r.code, r.err], args.join(" ")).toEqual([2, expect.stringContaining("it would slow every rebuild")]);
+    }
+  });
   it("Q791: the --json result.summary is always { themes: [{ theme, modes, live, brands, scopes }] }: one theme, two themes, --only", async () => {
     const one = project({ "refract.config.json": CONFIG, "theme.json": SIZED, "package.json": '{"name":"app"}' });
     const r1 = envelope((await run(one, "build", "--json")).out).result.summary;
-    expect(r1).toEqual({ themes: [{ theme: expect.any(String), modes: { size: { padded: true, why: "non-colour", nonColourTokens: ["layout.spacing"], padLines: 1 } }, live: [], brands: [], scopes: [], css: [{ instance: "css", rules: expect.any(Number), raw: expect.any(Number), gzip: expect.any(Number), brotli: expect.any(Number) }], floor: { chrome: 111, safari: 15.4, firefox: 113, by: { chrome: "base", safari: "base", firefox: "base" }, features: [] }, derivations: { file: expect.stringMatching(/derivations\.js$/), raw: expect.any(Number), gzip: expect.any(Number) } }] });
+    expect(r1).toEqual({ themes: [{ theme: expect.any(String), modes: { size: { padded: true, why: "non-colour", nonColourTokens: ["layout.spacing"], padLines: 1 } }, live: [], brands: [], scopes: [], css: [{ instance: "css", rules: expect.any(Number), raw: expect.any(Number), gzip: expect.any(Number) }], floor: { chrome: 111, safari: 15.4, firefox: 113, by: { chrome: "base", safari: "base", firefox: "base" }, features: [] }, derivations: { file: expect.stringMatching(/derivations\.js$/), raw: expect.any(Number), gzip: expect.any(Number) } }] });
     const config = JSON.stringify({ themes: [{ name: "a", theme: "./a.json" }, { name: "b", theme: "./b.json" }], adapters: ["css"] });
     const two = project({ "refract.config.json": config, "a.json": SIZED, "b.json": THEME, "package.json": '{"name":"app"}' });
     const r2 = envelope((await run(two, "build", "--json")).out).result.summary;

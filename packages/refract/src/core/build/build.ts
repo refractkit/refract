@@ -168,7 +168,7 @@ export interface BuildOptions extends Pick<ResolveOptions, "packageJson" | "prof
    */
   gzipSize?: (bytes: Uint8Array) => number;
   /**
-   * The brotli size of a file, for the size report (`diagnostics.json` `size`): the CLI passes the quality 11 count. Without it the report has no brotli figures.
+   * The brotli size of a file, for the size report (`diagnostics.json` `size`): the CLI passes the quality 11 count with `--brotli`. Without it the report has no brotli figures.
    * @internal the CLI fills it
    */
   brotliSize?: (bytes: Uint8Array) => number;

@@ -1,7 +1,7 @@
 // The size report (ADR 0007 decision 9, ADR 0003 decisions 4 and 7, plan M1.T6.S15): what each printed CSS file costs, by file, by layer and by component file, the tokens layer's blocks (declarations per block, alternatives per
 // declaration), the budget, and goal 6's three standing facts in one place. Read from the printed text, so it holds for an adapter that prints CSS the way the CSS adapter does (top-level `@layer name { … }` blocks, a leading
 // `@layer a, b;` statement); nothing here reads application files. What `diagnostics.json` holds is rules and raw bytes only: deterministic, so a committed `./refract` does not churn. The compressed sizes (gzip, brotli) are
-// worked out for each instance's main sheet from the counters the caller passes (core takes no node built-in; the CLI pins gzip level 9 and brotli quality 11) and go to `summary.css`, never to the file.
+// worked out for each instance's main sheet from the counters the caller passes (core takes no node built-in; the CLI pins gzip level 9, and brotli quality 11 under `--brotli`) and go to `summary.css`, never to the file.
 import type { Context, Rule, ThemeModel } from "../model/types.js";
 import type { BuildSummary } from "./padding.js";
 import { MAX_ALTERNATIVES, worstAlternatives } from "./values.js";

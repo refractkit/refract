@@ -22,7 +22,7 @@ export interface ThemeFacts {
 const LABELS: Record<string, string> = { css: "CSS", json: "JSON", dtcg: "DTCG", scss: "SCSS", manifest: "Manifest" };
 const labelOf = (instance: string): string => LABELS[instance] ?? instance;
 
-/** `theme.css  2.3 kB · 0.6 kB gzip · 0.5 kB brotli · 4 rules` */
+/** `theme.css  2.3 kB · 0.6 kB gzip · 4 rules` (with `--brotli`, its size after gzip) */
 function cssText(c: CssSummary, files: string[]): string {
   const sheet = files.filter((f) => f.endsWith(".css")).sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b))[0];
   const parts = [kB(c.raw), ...(c.gzip !== undefined ? [`${kB(c.gzip)} gzip`] : []), ...(c.brotli !== undefined ? [`${kB(c.brotli)} brotli`] : []), plural(c.rules, "rule")];

@@ -144,6 +144,7 @@ options for build and check:
   --only <n>   build only the named themes or adapter instances (comma separated)
   --watch      rebuild on every change of the theme (dev always does)
   --check      write nothing; exit 1 when the output on disk differs from what a build would write
+  --brotli     show the Brotli size of the CSS too (quality 11; slow for a large theme)
   --soft       (build only) a missing theme or a build with errors prints its messages as warnings and exits 0; for the prepare script
   --fix        (check only) apply the mechanical fixes the messages carry to the theme files, then check; a suggestion is never applied
   --dry-run    (with --fix) print the changes and write nothing
@@ -163,6 +164,7 @@ Builds every theme with the adapters of refract.config.* and writes ./refract/ (
 ${OPT_JSON}  --only <n>   build only the named themes or adapter instances (comma separated)
   --watch      rebuild on every change of the theme
   --check      write nothing; exit 1 when the output on disk differs from what a build would write
+  --brotli     show the Brotli size of the CSS too (quality 11; slow for a large theme)
   --soft       a missing theme or a build with errors prints its messages as warnings and exits 0; for the prepare script
   --strict     warnings about unbuilt features become errors
 `,
@@ -171,6 +173,7 @@ ${OPT_JSON}  --only <n>   build only the named themes or adapter instances (comm
 Builds every theme in memory, prints the messages and the project findings, and writes nothing.
 ${OPT_JSON}  --only <n>   check only the named themes or adapter instances (comma separated)
   --strict     warnings about unbuilt features become errors
+  --brotli     show the Brotli size of the CSS too (quality 11; slow for a large theme)
   --fix        apply the mechanical fixes the messages carry to the theme files, then check; a suggestion is never applied
   --dry-run    (with --fix) print the changes and write nothing
   --list       after the check, list what the theme defines: --list=tokens,mapped,variables,breakpoints,containers,trimmed,utilities pick sections; a path prefix limits the tokens: refract check --list colors.accent
@@ -284,7 +287,7 @@ function floorLines(summary: BuildSummary, prefix = ""): string[] {
   return [`${prefix}floor (Refract's output): ${one("Chrome", "chrome")}, ${one("Safari", "safari")}, ${one("Firefox", "firefox")}`];
 }
 
-/** The text form of each CSS instance's main sheet: `css: 26.1 kB, 3.3 kB gzip, 2.8 kB brotli, 45 rules`. */
+/** The text form of each CSS instance's main sheet: `css: 26.1 kB, 3.3 kB gzip, 45 rules` (`--brotli` adds its size after gzip). */
 const cssLine = (c: CssSummary): string => `${c.instance}: ${kB(c.raw)}${c.gzip !== undefined ? `, ${kB(c.gzip)} gzip` : ""}${c.brotli !== undefined ? `, ${kB(c.brotli)} brotli` : ""}, ${plural(c.rules, "rule")}`;
 function cssLines(summary: BuildSummary, prefix = ""): string[] {
   return (summary.css ?? []).flatMap((c) => [`${prefix}${cssLine(c)}`, ...(c.utilities === undefined ? [] : [`${prefix}${c.instance} utilities: ${utilitiesText(c.utilities)}`])]);
@@ -407,6 +410,7 @@ interface BuildFlags {
   only: string[];
   watch: boolean;
   check: boolean;
+  brotli: boolean;
   soft: boolean;
   fix: boolean;
   dryRun: boolean;
@@ -418,13 +422,14 @@ interface BuildFlags {
 }
 /** The flags of `build`; the first one it does not know is a usage error. */
 function buildFlags(args: readonly string[]): BuildFlags | string {
-  const f: BuildFlags = { json: false, strict: false, only: [], watch: false, check: false, soft: false, fix: false, dryRun: false, list: false, sections: [...DEFAULT_SECTIONS] };
+  const f: BuildFlags = { json: false, strict: false, only: [], watch: false, check: false, brotli: false, soft: false, fix: false, dryRun: false, list: false, sections: [...DEFAULT_SECTIONS] };
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
     if (a === "--json") f.json = true;
     else if (a === "--strict") f.strict = true;
     else if (a === "--watch") f.watch = true;
     else if (a === "--check") f.check = true;
+    else if (a === "--brotli") f.brotli = true;
     else if (a === "--soft") f.soft = true;
     else if (a === "--fix") f.fix = true;
     else if (a === "--dry-run") f.dryRun = true;
@@ -668,6 +673,7 @@ async function runBuild(r: Run, args: readonly string[], o: MainOptions, preload
   if (flags.fix) return finish(r, 2, [msg("cli.usage", "build takes no --fix", "run refract check --fix to apply the fixes the messages carry")]);
   if (flags.check && flags.watch) return finish(r, 2, [msg("cli.usage", "build takes no --watch with --check: a check is one comparison", "run refract build --check, or refract build --watch")]);
   if (flags.soft && (flags.watch || flags.check)) return finish(r, 2, [msg("cli.usage", `build takes no --soft with ${flags.watch ? "--watch" : "--check"}: --soft is for scripts that must not fail`, "run refract build --soft alone")]);
+  if (flags.brotli && flags.watch) return finish(r, 2, [msg("cli.usage", "build takes no --brotli with --watch: it would slow every rebuild", "run refract build --brotli once")]);
   if (flags.soft) r.soft = true;
   if (flags.watch) return runWatch(watchDeps(r, flags), o, undefined);
   // soft: a theme with errors writes nothing (the last output stays), as a watch run does
@@ -786,7 +792,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
       }
     }
   };
-  const project = await loadThemes(cwd, { ...(ctx.project === true && { appCss: true }), ...(onModel !== undefined && { onModel }), strict: flags.strict, only: flags.only, ...(ctx.readable !== undefined && { readable: ctx.readable }), ...(sources !== undefined && { sources }), ...(r.watch !== undefined && { trigger: r.watch.trigger }), ...(ctx.config !== undefined && { config: ctx.config }), ...((ctx.fix !== undefined || ctx.initial !== undefined) && { initial: ctx.fix?.messages ?? ctx.initial }) });
+  const project = await loadThemes(cwd, { ...(ctx.project === true && { appCss: true }), ...(onModel !== undefined && { onModel }), strict: flags.strict, ...(flags.brotli && { brotli: true }), only: flags.only, ...(ctx.readable !== undefined && { readable: ctx.readable }), ...(sources !== undefined && { sources }), ...(r.watch !== undefined && { trigger: r.watch.trigger }), ...(ctx.config !== undefined && { config: ctx.config }), ...((ctx.fix !== undefined || ctx.initial !== undefined) && { initial: ctx.fix?.messages ?? ctx.initial }) });
   // soft: a missing theme or a config that does not load is a warning too (the code 2 becomes 1, which soft turns into 0)
   if ("stop" in project) return finish(r, r.soft === true ? 1 : project.stop.code, project.stop.messages);
   const { messages, seen, rc, only, built, results, summaries, packageJson, contentLine, scanNote, declarations, dir: configDir } = project;
@@ -1085,6 +1091,7 @@ async function runDev(r: Run, rest: readonly string[], o: MainOptions): Promise<
   if (flags.dryRun) return finish(r, 2, [msg("cli.usage", "dev takes no --dry-run", "run refract check --fix --dry-run to see the fixes without writing them")]);
   if (flags.fix) return finish(r, 2, [msg("cli.usage", "dev takes no --fix", "run refract check --fix to apply the fixes the messages carry")]);
   if (flags.soft) return finish(r, 2, [msg("cli.usage", "dev takes no --soft", "--soft belongs to refract build")]);
+  if (flags.brotli) return finish(r, 2, [msg("cli.usage", "dev takes no --brotli: it would slow every rebuild", "run refract build --brotli once")]);
   if (flags.check || flags.watch) return finish(r, 2, [msg("cli.usage", `dev takes no ${flags.check ? "--check" : "--watch"}: it always watches`, "run refract --help for the options")]);
   const command = at < 0 ? [] : rest.slice(at + 1);
   if (command.length === 0) return finish(r, 2, [msg("cli.usage", "dev needs a command to run after --", "write refract dev -- <command>, for example refract dev -- vite")]);

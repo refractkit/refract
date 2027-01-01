@@ -487,9 +487,9 @@ npx refract check
 ```txt
 theme.json:1:1: note[build.implied] (root) in theme: implied: modes theme (light, dark); declare them in modes to change it (also: colors.brand.modes.theme.dark)
 derivations: derivations.js, 15035 bytes (6648 gzip)
-css: 7.2 kB, 1.2 kB gzip, 1.0 kB brotli, 77 rules
+css: 7.2 kB, 1.2 kB gzip, 77 rules
 css utilities: 65 classes, 4.5 kB, 0.6 kB gzip, largest family spacing (3.1 kB, 40 of 50 classes prefixed)
-css-sub: 7.2 kB, 1.2 kB gzip, 1.0 kB brotli, 77 rules
+css-sub: 7.2 kB, 1.2 kB gzip, 77 rules
 css-sub utilities: 65 classes, 4.5 kB, 0.6 kB gzip, largest family spacing (3.1 kB, 40 of 50 classes prefixed)
 floor (Refract's output): Chrome 111, Safari 16.4 (range media), Firefox 113
 utility classes: all 65 printed (no class, variable or import of the theme in the 4 files read; if the app is in another folder, name its files in content)

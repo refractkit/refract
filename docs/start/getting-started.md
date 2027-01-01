@@ -134,7 +134,7 @@ regenerated on every build and never committed:
 ```txt
 refract 0.2.0 build  theme.ts → ./refract
 
-  ✓ CSS       theme.css  1.7 kB · 0.5 kB gzip · 0.4 kB brotli · 4 rules
+  ✓ CSS       theme.css  1.7 kB · 0.5 kB gzip · 4 rules
     Browsers  works in Chrome 111 · Safari 15.4 · Firefox 113
   ✓ Types     theme.tokens.d.ts
 
