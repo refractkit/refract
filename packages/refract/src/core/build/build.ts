@@ -793,8 +793,9 @@ const referencesStage: StageFn = (s) => {
 
 const literalsStage: StageFn = (s) => {
   const source = s.grammar === s.grammars.json ? "json" : "ts";
-  emit(s, validateLiterals(s.merged as RawThemeInput, { context: s.context!, tokens: s.tokens! }, { grammar: s.grammar, source, shape: s.shape, catalogue: catalogueOf(s.grammars.subsystems) }));
-  for (const b of s.brands) emit(s, brandFound(s, b, validateLiterals(b.theme as RawThemeInput, { context: b.context!, tokens: b.tokens! }, { grammar: s.grammar, source, catalogue: catalogueOf(s.grammars.subsystems) })));
+  const options = { grammar: s.grammar, source, catalogue: catalogueOf(s.grammars.subsystems), ...(s.config?.cssProperties !== undefined && { cssProperties: s.config.cssProperties }) } as const;
+  emit(s, validateLiterals(s.merged as RawThemeInput, { context: s.context!, tokens: s.tokens! }, { ...options, shape: s.shape }));
+  for (const b of s.brands) emit(s, brandFound(s, b, validateLiterals(b.theme as RawThemeInput, { context: b.context!, tokens: b.tokens! }, options)));
   return "ran";
 };
 

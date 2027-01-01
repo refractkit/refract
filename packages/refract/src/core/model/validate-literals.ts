@@ -11,6 +11,7 @@
 //
 //   5. a number in a `css` declaration (with `options.catalogue`, M1.T3.S9)          -> an angle property takes the unit (`rotate: 45` -> "45deg"), and a property whose kind is not
 //      a number's (a colour, a shadow, an easing) takes none: one code, `value.kind-mismatch`. A block inside a token's value (a keyframe step) is its kind's check. What a number prints as (px, unitless bare, time ms, `letterSpacing` em, `fontSize` rem) is the printer's (`printCssNumber`).
+//   6. a CSS property name that is none (`colr`, M2.6.T1.S6)                       -> `name.misspelled-property` with the near name, or `name.unknown-property` (warning) when none is near.
 //
 // Q599: `{ literal: "..." }` escapes the path rule AND the `var(` rule: the author said the text is text. The escape is found by the grammar's own mark
 // (`literal-escaped`), never by a key name.
@@ -35,8 +36,9 @@ import type { Edit, Message, Suggestion } from "../messages/index.js";
 import { formatPath } from "../schema/index.js";
 import type { AnyNode } from "../schema/index.js";
 import type { RawThemeInput } from "../types/index.js";
+import { cssNameProblem } from "./css-names.js";
 import { generatedNames } from "./generated.js";
-import { cssOf, valuesOf } from "./refs.js";
+import { cssOf, cssPropertiesOf, valuesOf } from "./refs.js";
 import { tokenSlotsOf } from "./tokens.js";
 import type { Context, Token } from "./types.js";
 import { inDocumentOrder } from "./validate-refs.js";
@@ -50,6 +52,8 @@ export interface ValidateLiteralsOptions {
   shape?: readonly Message[];
   /** The published catalogue (`catalogueOf`): when given, a number in a `css` declaration is read against its property. */
   catalogue?: Catalogue;
+  /** The config's `cssProperties`: property names the author says are real. */
+  cssProperties?: readonly string[];
 }
 /** What the earlier passes built: `buildRegistry`'s context and `buildTokens`' tokens. */
 export interface LiteralsBuilt {
@@ -182,6 +186,12 @@ export function validateLiterals(raw: RawThemeInput, built: LiteralsBuilt, optio
             out.push(msg("value.kind-mismatch", at, `${property} takes a keyword, not a number`, `write ${property} as one of its keywords: ${words.slice(0, 6).map((w) => JSON.stringify(w)).join(", ")}${words.length > 6 ? ", …" : ""}`));
           }
         }
+  }
+
+  // ---- a CSS property name nobody knows: a near one is a typo, and the browser would drop the line without a word
+  for (const p of cssPropertiesOf(theme, options.grammar)) {
+    const wrong = cssNameProblem(p.name, options.cssProperties);
+    if (wrong !== undefined) out.push(msg(wrong.code, formatPath(p.path), wrong.problem, wrong.fix));
   }
 
   // ---- DEFAULT as a generated name (a ladder's label, a scale's step): the written ones are the grammar's (`RESERVED.tokenChild`)

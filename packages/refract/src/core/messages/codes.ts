@@ -40,6 +40,8 @@ export const CODES = {
   "name.kebab-property": code("error", "name", "kebab-property", true),
   "name.css-case": code("error", "name", "css-case"),
   "name.custom-property": code("error", "name", "custom-property"),
+  "name.misspelled-property": code("error", "name", "misspelled-property"),
+  "name.unknown-property": code("warning", "name", "unknown-property"),
   "shape.old-spelling": code("error", "shape", "old-spelling"),
   "shape.empty": code("error", "shape", "empty"),
   "shape.selector": code("error", "shape", "selector"),

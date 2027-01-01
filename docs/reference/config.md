@@ -32,6 +32,7 @@ export default {
 | accept that an adapter does not print something | `skip` | [Keys of every adapter](#rule-config-skip) |
 | fail the build when the CSS is too big | `budget` | [Set a size budget](#rule-config-budget) |
 | silence or raise one message | `messages` | [Change a message's level](#rule-config-messages) |
+| use a CSS property the build does not know | `cssProperties` | [Use a new CSS property](#rule-config-css-properties) |
 | ship the output as a package | `link`, `package` | [Top-level keys](#rule-config-top), [Ship the output as a package](../adapters/ship-a-package.md) |
 | write a DTCG file Refract can read back | `profile` on the `dtcg` instance | [DTCG](#rule-config-dtcg) |
 
@@ -71,6 +72,7 @@ Every key is optional. With no `themes`, the build uses the first of `theme.ts`,
 | `adapters` | `(string or adapter instance)[]` | `[{ use: "css" }]` | The adapter instances to print with: names, or { use, ...options }. An empty list prints no CSS or JS: the theme is checked and only its token types and the declarations of the import alias are written (a monorepo's theme package). |
 | `budget` | `budget` | not set | Size budgets for the output. They warn unless strict is true. |
 | `messages` | `map of code to level` | not set | Changes a message code's level: off, note, warning or error. A code that is an error can't be lowered. |
+| `cssProperties` | `string[]` | not set | New CSS properties the build does not know yet, in camelCase (["ruleColor"]). A name listed here is never reported as a typo. |
 | `strictTokens` | `boolean` | `true` | Type ref() as the generated token paths only, so an unknown path is a TypeScript error. |
 <!-- /config-docs -->
 
@@ -93,6 +95,20 @@ export default {
   messages: { "value.mapped-count": "off" },
 } satisfies RefractConfig;
 ```
+
+### Use a new CSS property
+
+<a id="rule-config-css-properties"></a>
+The build knows the CSS properties by name, so that `colr` is an error and not a line the browser drops. A property newer than that
+list gives a warning, or an error when its name is a letter or two from another one. List it, in camelCase, and it gets neither:
+
+```ts config
+export default {
+  cssProperties: ["ruleColor"],
+};
+```
+
+The list holds for every theme of the config, and for `css`, keyframes and transitions alike. Vendor-prefixed names need no entry.
 
 ## Theme entries
 

@@ -19,6 +19,7 @@ export type RefractConfig = {
   adapters?: readonly ("css" | "scss" | "styled-components" | "json" | "dtcg" | "react-native" | "swift" | "kotlin" | (string & {}) | AdapterInstance)[];
   budget?: Budget;
   messages?: MessageLevels;
+  cssProperties?: readonly string[];
   strictTokens?: boolean;
   /** forcedColors is not a key of the config; it is an option of an adapter instance: adapters: [{ use: "css", forcedColors: true }] */
   readonly forcedColors?: never;

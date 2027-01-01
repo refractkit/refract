@@ -355,6 +355,7 @@ export const RefractConfig = def("RefractConfig", () =>
       adapters: opt(Adapters),
       budget: opt(Budget),
       messages: opt(MessageLevels),
+      cssProperties: opt(arr(str({ pattern: /^[a-z][A-Za-z0-9]*$/, what: "a CSS property name", patternMsg: (v) => ({ problem: `${JSON.stringify(v)} is not written as a css key`, fix: 'write the property in camelCase ("ruleColor")' }) }))),
       strictTokens: opt(bool()),
     },
     {

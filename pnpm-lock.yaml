@@ -210,6 +210,9 @@ importers:
       colorjs.io:
         specifier: ^0.7.1
         version: 0.7.1
+      csstype:
+        specifier: ^3.2.4
+        version: 3.2.4
       eslint:
         specifier: ^9.39.5
         version: 9.39.5

@@ -36,7 +36,7 @@ const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const STATE_NAME = /^[a-z][A-Za-z0-9]*$/;
 
 function collect(kind: NonNullable<AnyNode["reads"]>, v: unknown, path: Seg[], key: boolean, out: Reference[]): void {
-  if (kind === "literal" || kind === "literal-escaped" || kind === "var-name") return; // a string a value holds, a foreign variable's name: `valuesOf` reads them, they name nothing to resolve
+  if (kind === "literal" || kind === "literal-escaped" || kind === "var-name" || kind === "css-property") return; // a string a value holds, a foreign variable's name: `valuesOf` reads them, they name nothing to resolve
   const push = (r: Omit<Reference, "path" | "key">, at = path): void => void out.push({ ...r, path: at, ...(key && { key }) });
   const rangeSizes = (r: unknown): string[] => (typeof r === "string" ? [r] : isPlain(r) ? Object.values(r).filter((x): x is string => typeof x === "string") : []);
   if (kind.startsWith("link:")) {
@@ -213,6 +213,15 @@ export function cssOf(theme: object, grammar: AnyNode): { path: Seg[]; value: Di
   const out: { path: Seg[]; value: Dict }[] = [];
   walk(grammar, theme, [], (kind, v, path, key) => {
     if (kind === "css" && !key && isPlain(v)) out.push({ path, value: v });
+  });
+  return out;
+}
+
+/** Every CSS property name the theme writes: a `css` key, a keyframe step's, a transition's `property`. `"all"` and `"none"` are words of `property`, not names. */
+export function cssPropertiesOf(theme: object, grammar: AnyNode): { path: Seg[]; name: string }[] {
+  const out: { path: Seg[]; name: string }[] = [];
+  walk(grammar, theme, [], (kind, v, path, key) => {
+    if (kind === "css-property" && typeof v === "string" && (key || (v !== "all" && v !== "none"))) out.push({ path, name: v });
   });
   return out;
 }

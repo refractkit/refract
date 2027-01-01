@@ -143,6 +143,8 @@ export interface ResolvedConfig {
   budget?: RefractConfig["budget"];
   messages: Readonly<Record<string, MessageLevel>>;
   strictTokens: boolean;
+  /** The CSS property names the build takes as real though it does not know them; absent when the config lists none. */
+  cssProperties?: readonly string[];
   /** What `build --only` selects: the unscoped themes and the adapter instances it names (a name that is both is in both); absent when `only` was not given or is empty. */
   only?: { themes: readonly string[]; instances: readonly string[] };
 }
@@ -428,6 +430,7 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
       adapters: resolvedInstances,
       ...(w["budget"] !== undefined && { budget: w["budget"] as RefractConfig["budget"] }),
       messages: topMessages,
+      ...(w["cssProperties"] !== undefined && { cssProperties: w["cssProperties"] as readonly string[] }),
       strictTokens: (w["strictTokens"] as boolean | undefined) ?? D.strictTokens!,
       ...(only !== undefined && { only }),
     },

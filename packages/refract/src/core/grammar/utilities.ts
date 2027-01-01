@@ -2,7 +2,7 @@
 // state a name refers to is the model's. Token paths are `string` in TS (a path typed by domain would cost more than it says).
 import { arr, choice, def, lit, nil, obj, oneOf, opt, reads, rec, str } from "../schema/builder.js";
 import type { AnyNode, DefNode, IssueText, Prop } from "../schema/builder.js";
-import { cssProperty } from "./css.js";
+import { utilityProperty } from "./css.js";
 import { META } from "./meta.js";
 import { nearest } from "../schema/builder.js";
 import { name } from "./names.js";
@@ -50,7 +50,7 @@ const container = reads("container-size", str({
 }));
 const listHint = (v: unknown): string | undefined => (typeof v === "string" ? `write a list: [${JSON.stringify(v)}]` : undefined);
 const list = (item: AnyNode) => arr(item, { typeHint: listHint });
-const properties = cssProperty();
+const properties = utilityProperty();
 // a name inside the family's domain (`ink`, `fontSize: ["sm"]`) or a full path: which domain a family reads is the utilities hook's (M1.T3), so the reference pass resolves only a full path
 const path = reads("family-token", tokenPath("a token path", false));
 

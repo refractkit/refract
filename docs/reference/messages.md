@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 337 codes: 247 of the core and 90 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 339 codes: 249 of the core and 90 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `scss`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -44,7 +44,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | --- | --- | --- |
 | [shape](#shape-the-form-of-a-key-or-a-value) | The form of a key or a value | 18 |
 | [ref](#ref-references-between-tokens) | References between tokens | 13 |
-| [name](#name-names) | Names | 10 |
+| [name](#name-names) | Names | 12 |
 | [condition](#condition-conditions) | Conditions | 10 |
 | [cascade](#cascade-which-rule-wins) | Which rule wins | 14 |
 | [value](#value-values-and-functions) | Values and functions | 36 |
@@ -119,6 +119,8 @@ Generated from the library's code registry, the packages' declarations and the t
 | <a id="name.kebab-property"></a>`name.kebab-property` | error +fix | a `css` key is written in kebab-case (`padding-top`) | write it in camelCase (`paddingTop`); `--fix` renames it | [components](../theme/components.md#write-the-value-of-a-declaration) |
 | <a id="name.css-case"></a>`name.css-case` | error | a `css` key starts with a capital that is not a vendor prefix | start it in lower case, or use `Webkit`, `Moz`, `O`, `ms` | [components](../theme/components.md#write-the-value-of-a-declaration) |
 | <a id="name.custom-property"></a>`name.custom-property` | error | a `css` key is a custom property (`--x`) | declare it under the part's `vars` and read it with `local()` | [components](../theme/components.md#write-the-value-of-a-declaration) |
+| <a id="name.misspelled-property"></a>`name.misspelled-property` | error | a CSS property name is one or two letters from a real one (`colr`) | write the name the message suggests; a new property is listed in the config: `cssProperties: ["ruleColor"]` | [components](../theme/components.md#write-the-value-of-a-declaration) |
+| <a id="name.unknown-property"></a>`name.unknown-property` | warning | a CSS property name is none the build knows, and close to none; it prints as written | check the name, or list it in the config's `cssProperties` | [components](../theme/components.md#write-the-value-of-a-declaration) |
 
 ## condition: Conditions
 

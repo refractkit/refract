@@ -28,8 +28,12 @@ const message = (v: string): IssueText => {
 };
 
 /** Lower-case first, or a vendor prefix `Webkit`, `Moz`, `O` followed by a capital. */
-export const cssProperty = (o: { notIn?: readonly string[]; notInMsg?: (v: string) => IssueText; custom?: true } = {}): StrNode =>
+const propertyText = (o: { notIn?: readonly string[]; notInMsg?: (v: string) => IssueText; custom?: true } = {}): StrNode =>
   str({ pattern: o.custom ? /^([a-z][A-Za-z0-9]*|(Webkit|Moz|O)[A-Z][A-Za-z0-9]*|--[A-Za-z0-9_-]+)$/ : /^([a-z][A-Za-z0-9]*|(Webkit|Moz|O)[A-Z][A-Za-z0-9]*)$/, what: "a CSS property name", patternMsg: message, ...(o.notIn && { notIn: o.notIn, notInMsg: o.notInMsg }) });
+/** A CSS property name the build checks against the ones it knows (`cssNameProblem`). */
+export const cssProperty = (o?: Parameters<typeof propertyText>[0]): StrNode => reads("css-property", propertyText(o));
+/** A name written like one that stands for a utility's properties (`p`, `bg`), which the family knows and CSS does not. */
+export const utilityProperty = (): StrNode => propertyText();
 
 // Two constant property sets from step 72 section 5 that the grammar needs before any subsystem is composed; the catalogue's rows must agree with them (a test says so).
 /** Properties that also take a non-empty list of `css` values (P15), printed joined with `, `. */

@@ -43,6 +43,7 @@ export const NAMED: Readonly<Record<string, readonly string[]>> = {
   "refract/test/derivations-data.test.ts": ["build.derivation-source-missing"],
   "refract/test/floor-hook.test.ts": ["build.floor-failed"],
   "refract/test/functions.test.ts": ["value.contrast-alpha", "value.function-argument", "value.function-entry", "value.function-kind", "value.function-live", "value.function-unknown"],
+  "refract/test/css-names.test.ts": ["name.misspelled-property", "name.unknown-property"],
   "refract/test/grammar-component.test.ts": ["name.custom-property"],
   "refract/test/grammar-conditions.test.ts": ["condition.place"],
   "refract/test/grammar-fluid-faces.test.ts": ["shape.face-placement"],

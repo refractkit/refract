@@ -180,6 +180,15 @@
           "$ref": "#/$defs/MessageLevels",
           "description": "Changes a message code's level: off, note, warning or error. A code that is an error can't be lowered."
         },
+        "cssProperties": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][A-Za-z0-9]*$",
+            "description": "a CSS property name"
+          },
+          "description": "New CSS properties the build does not know yet, in camelCase ([\"ruleColor\"]). A name listed here is never reported as a typo."
+        },
         "strictTokens": {
           "type": "boolean",
           "description": "Type ref() as the generated token paths only, so an unknown path is a TypeScript error. Default: true."
