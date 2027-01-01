@@ -171,10 +171,10 @@ describe("derivations.js", () => {
     const theme = (await worked()) as R;
     const branded = { ...theme, brands: { acme: { colors: { violet: { base: "oklch(58% 0.19 150)" } } }, zed: { colors: { red: { base: "oklch(55% 0.2 340)" } } } } };
     const withBrands = (await run(branded, { themes: [{ name: "diffract", theme: branded }] })).files["derivations.js"]!;
-    expect(gzipSync(codeOf(withBrands), { level: 9 }).length, "a theme with brands").toBeLessThanOrEqual(8064);
+    expect(gzipSync(codeOf(withBrands), { level: 9 }).length, "a theme with brands").toBeLessThanOrEqual(8128); // +64 B for the two hooks of fluid sizes (the user, 2027-01-01)
     // and so does one with a value per breakpoint
     const wide = (t: R): R => ({ ...t, breakpoints: { md: 768 }, layout: { ...t["layout"], sizes: { ...t["layout"]?.["sizes"], box: { base: 10, at: { md: 20 } } } } });
-    for (const [what, t, max] of [["a theme with widths", theme, 7680], ["a theme with widths and brands", branded, 8640]] as const) {
+    for (const [what, t, max] of [["a theme with widths", theme, 7680], ["a theme with widths and brands", branded, 8704]] as const) {
       const text = (await run(wide(t), { themes: [{ name: "diffract", theme: wide(t) }] })).files["derivations.js"]!;
       expect(text, what).toContain("@media");
       expect(gzipSync(codeOf(text), { level: 9 }).length, what).toBeLessThanOrEqual(max);
