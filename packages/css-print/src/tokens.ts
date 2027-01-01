@@ -732,7 +732,7 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
       return undefined;
     }
   };
-  const rule = (selector: string, decls: readonly string[]): string => out.rule(selector, decls, 1);
+  const rule = (selector: string | readonly string[], decls: readonly string[]): string => out.rule(selector, decls, 1);
   /** The breakpoint values of a token the island prints (its own model's: a brand that writes no `at` hides the parent's). */
   const windowsIn = (path: string): Window[] => {
     const e = entryOf.get(path);
@@ -765,17 +765,35 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
     if (left === undefined || mode.info.generated === true) continue;
     for (const p of scope.changed) if (left.has(p)) for (const v of blockValues(mode.info)) (copies.get(copyKey(mode.name, v)) ?? copies.set(copyKey(mode.name, v), new Set()).get(copyKey(mode.name, v))!).add(p);
   }
-  for (const mode of ordered)
-    for (const value of blockValues(mode.info)) {
-      const set = copies.get(copyKey(mode.name, value));
-      if (set === undefined) continue;
-      const decls = model.tokens.filter((t) => set.has(t.path)).flatMap((t) => {
-        const d = decl(t.path, { name: mode.name, value });
-        if (d !== undefined) records.push({ path: t.path, value: d.value, mode: mode.name, modeValue: value, scope: scope.name });
-        return d?.text ?? [];
-      });
-      if (decls.length > 0) parts.push(rule(assertTokenSelector(`${own} :where(${modeSelector(core, prefix, mode.name, value)})`), decls));
-    }
+  // a part whose `sets` fixes a value is that value's carrier as the attribute is (ADR 0003 decision 6): a copy under it, before the mode's attribute copies, as the main sheet orders them (`on`: undefined for the attribute's). The copies are in
+  // a later layer than the main sheet's blocks, so an attribute on such a part wins only where its own copy says the token too: a mode that parts fix says each of its tokens under every value.
+  const lists = new Map<string, readonly string[]>();
+  const fixing = (mode: string, value: Mode): (readonly string[])[] =>
+    [false, true].map((conditioned) => {
+      const key = copyKey(mode, value) + conditioned;
+      return lists.get(key) ?? lists.set(key, setsSelectors(model, prefix, mode, value, conditioned).map((x) => assertTokenSelector(`${own} :where(${x})`))).get(key)!;
+    });
+  for (const mode of ordered) {
+    const { name, info } = mode;
+    if (info.generated === true) continue;
+    const values = blockValues(info).map((value) => ({ value, key: copyKey(name, value), on: fixing(name, value) }));
+    const all = new Set(values.some((v) => v.on.flat().length > 0) ? [...values.flatMap((v) => [...(copies.get(v.key) ?? [])]), ...scope.changed.filter((p) => tokenOf.get(p)!.vary?.includes(name) && windowsIn(p).length > 0)] : []);
+    const blocks = values.map(({ value, key, on }) => ({
+      value,
+      on: [...on, [assertTokenSelector(`${own} :where(${modeSelector(core, prefix, name, value)})`)]],
+      list: model.tokens.flatMap((t) => {
+        const d = all.has(t.path) || copies.get(key)?.has(t.path) ? decl(t.path, { name, value }) : undefined;
+        return d === undefined ? [] : [{ t, d }];
+      }),
+    }));
+    for (const k of [0, 1, 2])
+      for (const { value, on, list } of blocks) {
+        if (list.length === 0 || on[k]!.length === 0) continue;
+        parts.push(rule(k < 2 ? on[k]! : on[k]![0]!, list.map((x) => x.d.text)));
+        if (k === 2) for (const { t, d } of list) records.push({ path: t.path, value: d.value, mode: name, modeValue: value, scope: scope.name });
+        else parts.push(...windowBlocks(out, ownFirst(list.flatMap(({ t }) => (t.vary?.includes(name) && !dependsOnSeveral(t) ? windowsFor(t, windowsIn(t.path), model, { [name]: value }) : []))), () => [{ sel: on[k]! }]));
+      }
+  }
   // the island's breakpoint values, after its rules: on the scope element for the changed tokens it printed, and under each mode value
   const printed = new Set(records.filter((r) => r.mode === undefined).map((r) => r.path));
   // an island's root has no default to fall back on (its tokens read the modes' toggles), so a token that depends on modes has its breakpoint value as a toggle expression too: each leg is what the cascade gives that combination at that width
@@ -835,7 +853,15 @@ export function scopeBlock(model: ThemeModel, core: Core, prefix: string, rootSi
   });
   // under every value of a mode the token varies by, a copy of its base there or not: a nested element's own block in the main sheet says the theme's breakpoint values, which may be others where the bases are the same
   const inValues = one.flatMap(({ path, list }) => ordered.flatMap((m) => (m.info.generated !== true && tokenOf.get(path)!.vary?.includes(m.name) ? blockValues(m.info).flatMap((value) => windowsFor(tokenOf.get(path)!, list, model, { [m.name]: value })) : [])));
-  parts.push(...windowBlocks(out, [...windows, ...ownFirst(inValues), ...wide], (w) => (w.combo === undefined ? [{ sel: own }] : cellSelectors(core, prefix, ordered, w, own).filter((x) => x.bind === undefined))));
+  // a token several modes' blocks hold says every value in each of its windows, so the parts that fix one say it there too, before the attributes
+  const on = new Map<Window, readonly string[]>();
+  const fixed = [0, 1].flatMap((k) => wide.flatMap((w) => Object.entries(w.combo ?? {}).flatMap(([m, v]) => {
+    const sel = fixing(m, v)[k]!;
+    const copy = { ...w };
+    on.set(copy, sel);
+    return sel.length > 0 ? [copy] : [];
+  })));
+  parts.push(...windowBlocks(out, [...windows, ...fixed, ...ownFirst(inValues), ...wide], (w) => (on.has(w) ? [{ sel: on.get(w)! }] : w.combo === undefined ? [{ sel: own }] : cellSelectors(core, prefix, ordered, w, own).filter((x) => x.bind === undefined))));
   return { text: layerText(out, `refract.scopes.d${scope.depth}`, parts), decls: records, notYet };
 }
 
