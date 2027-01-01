@@ -170,7 +170,7 @@ export interface ValueForms {
     /** `{ ref }` with `modifiers` where the place allows a derivation (a token), else a reference alone. */
     ref: AnyNode;
     /** `{ ref }` alone, named `name` in the emitted types: `modifiers` is an error with this text. One def per name. */
-    refOnly: (name: string, msg: IssueText) => AnyNode;
+    refOnly: (name: string, msg: IssueText, hint?: string) => AnyNode;
     external: AnyNode;
     var: AnyNode;
     /** The join value (a string-valued kind takes it). */
@@ -194,7 +194,7 @@ export function valueForms(source: Source, place: Place): ValueForms {
 
   // Each shared form is a named def, so the emitted types write it once and every slot refers to it (Q567).
   const atomDef = (n: string, make: () => AnyNode) => def(n, make as () => never, { atomic: true });
-  const refOnly = (n: string, msg: IssueText) => atomDef(n, () => obj({ ref: req(tokenPath("a token path")) }, { what: "a reference", where: "a reference", retired: { modifiers: msg } }));
+  const refOnly = (n: string, msg: IssueText, hint?: string) => atomDef(n, () => obj({ ref: req(tokenPath("a token path")) }, { what: "a reference", where: "a reference", retired: { modifiers: msg }, ...(hint !== undefined && { typeHint: () => hint }) }));
   const literalObj = atomDef("Literal", () => obj({ literal: req(reads("literal-escaped", str())) }, { what: "a literal", where: "a literal (keys: literal)" }));
   const external = atomDef("External", () =>
     obj({ external: req(tokenPath("a token path of the parent theme", false)) }, { what: "an external reference", where: "an external reference (keys: external)", retired: { modifiers: DERIVATION_OVER } }),

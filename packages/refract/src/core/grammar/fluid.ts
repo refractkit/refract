@@ -74,6 +74,9 @@ const RULE = { reads: ["from", "to", "follow"], rule: rangeRule } as const;
 const SHARED = (k: string): IssueText => ({ problem: `${k} is shared with the small end`, fix: "set it on scale" });
 const NO_PAIR_PARAM = (k: string): IssueText => ({ problem: `a fluid between two steps takes no ${k}: its ends are the reference and value`, fix: "remove it, or write fluid on the token with base and scale" });
 
+/** Both ends of one size are tokens: what to write in place of two numbers. */
+const TWO_TOKENS = 'give both ends a token and point at them: { ref: "layout.sizes.small", fluid: { value: ref("layout.sizes.large") } }; or write the text yourself: "clamp(40px, 2rem + 2vw, 72px)"';
+export const ONE_SIZE: IssueText = { problem: "fluid makes the steps of a scale grow, and this token has none", fix: TWO_TOKENS };
 const ONE_TOKEN_ONLY: IssueText = { problem: "value is for one token between two steps", fix: 'write it on a reference: { ref: ref("layout.spacing.md"), fluid: { to: "xl", value: ref("layout.spacing.2xl") } }' };
 const rangeKeys = { from: opt(edge), to: opt(edge), follow: opt(follow) };
 
@@ -102,7 +105,7 @@ const fluidObj = (root: boolean): ObjNode =>
   );
 
 const pairObj = (forms: ValueForms, source: Source): ObjNode => {
-  const end = forms.parts.refOnly("FluidEnd", { problem: "the large end is a reference alone", fix: "give a derived end its own token and ref() it", code: "value.derivation-place" });
+  const end = forms.parts.refOnly("FluidEnd", { problem: "the large end is a reference alone", fix: "give a derived end its own token and ref() it", code: "value.derivation-place" }, TWO_TOKENS);
   // In JSON the end is also DTCG's alias string (decision 7).
   const alias = str({
     pattern: ALIAS,

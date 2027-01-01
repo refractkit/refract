@@ -6,7 +6,7 @@ The reference for writing an adapter: the one entry of core an adapter imports, 
 Look a key up here instead of reading the source of the adapters Refract ships; [Write an adapter](write-an-adapter.md) builds one from nothing.
 
 <a id="rule-contract-freeze"></a>
-The contract is **frozen** as contract level 1. A stable export or member changes or goes only in a minor `0.x` release with a migration note (`0.3.0`, say), never in a patch; a new export, a new member of `core` or an optional field may arrive in any release. A few parts stay experimental: they are marked `@experimental` in the types, and a `0.2.x` patch may change them, with a changelog note ([the list](#rule-contract-experimental)).
+The contract is **frozen**, and grows by [levels](#rule-spec-api): level 1 came with 0.2.4, level 2 with 0.2.8. A stable export or member changes or goes only in a minor `0.x` release with a migration note (`0.3.0`, say), never in a patch; a new export, a new member of `core` or an optional field may arrive in any release. A few parts stay experimental: they are marked `@experimental` in the types, and a `0.2.x` patch may change them, with a changelog note ([the list](#rule-contract-experimental)).
 
 <a id="rule-contract-experimental"></a>
 These stay experimental:
@@ -107,7 +107,11 @@ Core owns these keys of every instance: `use`, `name`, `theme`, `out`, `skip`, `
 An adapter that declares them shows them in `manifest.json`: [`exports`, `defaults` and `contract` in the `outputs` entry](../every-build.md#rule-manifest-outputs-example). `floor(files)` returns `{ chrome, safari, firefox, by, features }` (the lowest version of each browser, the feature that sets it and every feature found), and the build summary prints it as the CSS adapter's does; a `floor` that throws or returns a bad shape gives the warning `build.floor-failed` and the summary has no floor line.
 
 <a id="rule-spec-api"></a>
-`api` is the contract level, a whole number from 1; `1` is the only level so far, and absent means `1`. A model member added later belongs to a higher level, and core gives an adapter the model of its own level, so an adapter keeps working when the model grows. A level the installed core does not know fails the instance with a message naming both levels; anything that is not a whole number from 1 makes `defineAdapter` throw. `api`, `peers` and `core.unknown` came with `@refractkit/core` 0.2.4: an adapter that uses one of them states `"@refractkit/core": "^0.2.4"` or higher as its peer range, because an older core does not read the two keys and has no `core.unknown`.
+`api` is the contract level, a whole number from 1; absent means `1`. A model member added later belongs to a higher level, and core gives an adapter the model of its own level, so an adapter keeps working when the model grows.
+
+Level `2` (core 0.2.8) adds [sizes that grow with the window](../../theme/typography.md#sizes-that-grow-with-the-window). A length in the model may then have `fluid: { max, from, to, follow }` beside its `value`, which is the small end, and in a `live` scale a token's `value` may be an expression of the kind `fluid`. State `api: 2` once your adapter prints both ends, with `"@refractkit/core": "^0.2.8"` as its peer range. Below level 2, an adapter with the cascade `tokens` or `resolve` gets the small ends as plain lengths, and the build says so with the note `adapter.level`; one with `layers` is refused for a theme that has such sizes (`adapter.capability`), because a page would look right only in a small window.
+
+A level the installed core does not know fails the instance with a message naming both levels; anything that is not a whole number from 1 makes `defineAdapter` throw. `api`, `peers` and `core.unknown` came with `@refractkit/core` 0.2.4: an adapter that uses one of them states `"@refractkit/core": "^0.2.4"` or higher as its peer range, because an older core does not read the two keys and has no `core.unknown`.
 
 <a id="rule-spec-peers"></a>
 `peers` names the packages the printed files import, each with a version range, as an object or as a function of the instance's options:
@@ -118,7 +122,7 @@ import { defineAdapter } from "@refractkit/core/adapter";
 export default defineAdapter({
   name: "styled",
   capabilities: { kinds: ["color"], cascade: "tokens" },
-  api: 1,
+  api: 2,
   peers: { "styled-components": "^6.1.0", react: ">=18 <20 || ^20.1" },
   print: () => [{ path: "styled.js", contents: 'import styled from "styled-components";\n' }],
 });

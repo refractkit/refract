@@ -23,6 +23,14 @@ describeConformance(css, readCssVariables, { expectedName: cssName });
 describeConformance(json, readJson, { instance: { modes: true } });
 
 describe("what the suite looked at", () => {
+  it("an adapter that prints rules and is written for level 1 is not run on sizes that grow with the window, and the report says it; a token adapter of level 1 is, at the small ends", async () => {
+    const old = defineAdapter({ ...css, api: 1 });
+    const r = await runTokenConformance({ adapter: old as AdapterUnderTest, read: readCssVariables as Read });
+    expect([r.failures, r.skipped.filter((x) => x.startsWith("fluid:")).length, r.counts["determinism"]]).toEqual([[], 1, 7]);
+    expect((toy as AdapterUnderTest).api).toBeUndefined();
+    const t = await runTokenConformance({ adapter: toy as AdapterUnderTest, read: readToy as Read });
+    expect([t.failures, t.skipped.filter((x) => x.startsWith("fluid:"))]).toEqual([[], []]);
+  });
   it("every run compares a lot, per kind, and says what it skipped", async () => {
     for (const [a, read] of [[toy, readToy], [css, readCssVariables], [json, readJson]] as const) {
       const r = await runTokenConformance({ adapter: a as AdapterUnderTest, read: read as Read, ...(a === json && { instance: { modes: true } }) });

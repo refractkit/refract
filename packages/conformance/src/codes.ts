@@ -35,3 +35,7 @@ export function watchReports(adapter: AdapterUnderTest): WatchedReports {
     faults: () => [...faults],
   };
 }
+
+/** Core refuses a rule-printing adapter of contract level 1 for a theme with sizes that grow with the window (`adapter.capability`), so such a fixture is left out for it, and said. */
+export const ABOVE_LEVEL = "its sizes grow with the window, which needs level 2 of the contract: state api: 2 once the adapter prints both ends";
+export const aboveLevel = (a: { api?: number; capabilities: { cascade: string } }, theme: unknown): boolean => a.capabilities.cascade === "layers" && (a.api ?? 1) < 2 && JSON.stringify(theme).includes('"fluid":');

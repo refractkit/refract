@@ -15,6 +15,7 @@ import { META } from "./meta.js";
 import { kebab } from "../names/index.js";
 import { invalid, name, RESERVED, tokenName } from "./names.js";
 import type { ReservedRow } from "./names.js";
+import { ONE_SIZE } from "./fluid.js";
 import { pairOf, valueForms, VALUE_KEYS } from "./values.js";
 import type { Source } from "./values.js";
 import { isObj } from "../is-obj.js";
@@ -351,7 +352,7 @@ export function tokenNodes(slot: Slot, source: Source): TokenNodes {
               ...META,
               ...(slot.childExtras ?? {}),
             },
-            marked({ what: "a child token", where: `a child token (keys: base, modes, when, at, $description, $extensions${childKeys}; a child has no children of its own)`, unknownMsg: (key) => ownKey(slot, [key]), allUnknown: (keys, path) => fieldHint(slot, keys, path) ?? ownKey(slot, keys) ?? tooDeep(keys, path) }),
+            marked({ what: "a child token", where: `a child token (keys: base, modes, when, at, $description, $extensions${childKeys}; a child has no children of its own)`, unknownMsg: (key) => (key === "fluid" && "fluid" in extras ? ONE_SIZE : ownKey(slot, [key])), allUnknown: (keys, path) => fieldHint(slot, keys, path) ?? ownKey(slot, keys) ?? tooDeep(keys, path) }),
           ),
         ],
       ],

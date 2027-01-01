@@ -112,9 +112,9 @@ const clampAlike = (a = "", b = ""): boolean => {
   return a.startsWith("clamp(") && x!.length === y!.length && x!.every((t, i) => (i % 2 ? Math.abs(+t - +y![i]!) < 0.0003 : t === y![i]));
 };
 /** A live step's lightness is computed from the seed at the precision the sheet prints it: the same colour to 0.01 of a percent. */
-const alike = (a: string | undefined, b: string | undefined): boolean => {
+const alike = (a: string | undefined, b: string | undefined, step: boolean): boolean => {
   const [x, y] = [a, b].map((t) => t?.split(/([\d.]+)(?=%)/) ?? []);
-  return agree(a, b) || clampAlike(a, b) || (x!.length === 3 && y!.length === 3 && x![0] === y![0] && x![2] === y![2] && Math.abs(+x![1]! - +y![1]!) <= 0.01);
+  return agree(a, b) || (!step && clampAlike(a, b)) || (x!.length === 3 && y!.length === 3 && x![0] === y![0] && x![2] === y![2] && Math.abs(+x![1]! - +y![1]!) <= 0.01);
 };
 /** Every token a page shows after the call, against the child's sheet; below, at and above each width either names. */
 function wrong(data: R, before: Record<string, string>, patch: string, child: Record<string, string>, chains: (attrs: Record<string, string>, other: Record<string, string>) => El[][], limit: number): string[] {
@@ -129,7 +129,7 @@ function wrong(data: R, before: Record<string, string>, patch: string, child: Re
         const [g, w] = [resolve(after, chain, env), resolve(want, chain, env)];
         for (const [p, t] of Object.entries(data["tokens"] as R)) {
           const have = g.get(t.variable);
-          if (alike(have, w.get(t.variable))) continue;
+          if (alike(have, w.get(t.variable), t.scale !== undefined)) continue;
           out.push(`${p} (${c.name}${width === undefined ? "" : `, ${width}px`}): ${have}, a child theme has ${w.get(t.variable)}`);
         }
       }

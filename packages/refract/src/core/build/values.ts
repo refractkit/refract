@@ -373,8 +373,8 @@ export function resolveValues(given: readonly Layer[], tables: Tables, rootSize:
         const ends = [e.small, e.large].map((x) => evaluateAt(t, x, combo, path));
         if (!ends[0] || !ends[1]) return undefined;
         const made = fluidValue(ends[0], ends[1], e, rootSize) as V | undefined;
-        if (!made) report(message("value.function-kind", path, `a fluid size runs between two lengths in px or rem, and an end of ${t.path} is ${JSON.stringify(ends.map((v) => `${String(v!.value)}${v!.unit ?? ""}`).join(" to "))}`, "write both ends in px or rem"));
-        else if ((fluidIn(made)?.max ?? Infinity) < (made.value as number) && !messages[0]!.some((m) => li > 0 && m.code === "value.fluid-shrinks" && m.path === t.path)) report(message("value.fluid-shrinks", t.path, `${t.path} is larger at its small end than at its large one, so it gets smaller as the ${e.follow ?? "window"} grows`, "raise the large end (fluid: { base }), or lower the token's base, if it should grow"));
+        if (!made) report(message("value.function-kind", path, `a fluid size runs between two lengths in px or rem, and ${ends.map((v, i) => [["small", "large"][i], v!] as const).filter(([, v]) => !["number", "length"].includes(v.kind) || (v.unit !== undefined && v.unit !== "px" && v.unit !== "rem")).map(([side, v]) => `the ${side} end of ${t.path} is ${typeof v.value === "number" ? `${v.value}${v.unit}` : v.kind === "color" ? "a colour" : "a text the build does not work out"}`).join(", and ")}`, "point ref and value at tokens in px or rem"));
+        else if ((fluidIn(made)?.max ?? Infinity) < (made.value as number) && !messages[0]!.some((m) => li > 0 && m.code === "value.fluid-shrinks" && m.path === t.path)) report(message("value.fluid-shrinks", t.path, `${t.path} is larger at its small end than at its large one, so it gets smaller as the ${e.follow ?? "window"} grows`, t.source === t.path || t.source === undefined ? "swap ref and value if it should grow" : "raise the large end (fluid: { base }), or lower the token's base, if it should grow"));
         return made;
       }
       if (!isFn(e)) return undefined;

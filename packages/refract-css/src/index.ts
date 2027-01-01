@@ -111,6 +111,7 @@ function printFiles(model: ThemeModel, given: Core, ctx: PrintContext): readonly
 
 export const css = defineAdapter({
   name: "css",
+  api: 2,
   // every code this adapter reports, with the level its reports take
   codes: {
     "css.brand-selector": { level: "note", doc: "#css.brand-selector" },

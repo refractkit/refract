@@ -6,7 +6,7 @@ An adapter prints the finished theme in a format of your own: a text list, a pla
 It is a file or a package with the same contract the CSS, JSON and DTCG adapters are written against, so a format you need is a few lines and a config entry, not a fork. This page builds a small one, a few lines at a time, and runs it in a real build. The [contract](contract.md) is the reference for everything the walkthrough only touches, and [Test it](test-it.md) checks an adapter against the model.
 
 <a id="rule-contract-status"></a>
-The contract is **frozen** as contract level 1: what is stable in it changes only in a minor `0.x` release with a migration note (`0.3.0`, say), and the few experimental parts are [listed in the contract](contract.md#rule-contract-experimental). The keys of `defineAdapter` you can build on are `name`, `capabilities`, `print`, `options`, `defaults`, `exports`, `markup`, `codes`, `api` and `peers` ([the spec](contract.md#rule-spec-required)). An adapter states a peer range on `@refractkit/core`. The [glossary](../../start/glossary.md#rule-glossary-adapter) says what an adapter and an adapter instance are.
+The contract is **frozen**, and grows by levels: what is stable in it changes only in a minor `0.x` release with a migration note (`0.3.0`, say), and the few experimental parts are [listed in the contract](contract.md#rule-contract-experimental). The keys of `defineAdapter` you can build on are `name`, `capabilities`, `print`, `options`, `defaults`, `exports`, `markup`, `codes`, `api` and `peers` ([the spec](contract.md#rule-spec-required)). An adapter states a peer range on `@refractkit/core`. The [glossary](../../start/glossary.md#rule-glossary-adapter) says what an adapter and an adapter instance are.
 
 ## Quick start
 

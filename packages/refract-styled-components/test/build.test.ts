@@ -18,7 +18,7 @@ const statement = (text: string): string => /@layer [^{;]*;/.exec(text)![0];
 describe("the adapter", () => {
   it("is one object under the default export and both names", () => {
     expect([styledComponentsAdapter, styledComponents]).toEqual([styled, styled]);
-    expect([styled.name, styled.api]).toEqual(["styled-components", 1]);
+    expect([styled.name, styled.api]).toEqual(["styled-components", 2]);
     expect(styled.capabilities).toMatchObject({ cascade: "layers", family: "css", strategies: ["composed"], rules: true, utilities: true, instanceParts: true, pseudoElements: true });
   });
   it("supplied, wins over the not-yet row, and prints the frame", async () => {

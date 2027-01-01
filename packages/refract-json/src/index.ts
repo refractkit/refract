@@ -295,6 +295,7 @@ const prints = (scope: ScopeInfo): boolean => scope.changed.length > 0 || island
 
 export const json = defineAdapter({
   name: "json",
+  api: 2,
   capabilities: { kinds: FIRST_PARTY_KINDS, cascade: "tokens" },
   // the manifest's `outputs.<instance>` (ADR 0005 decision 2): the theme's file, and the islands' files when they print
   exports: (model) => ({ "./theme.json": "theme.json", ...((model.scopes ?? []).some(prints) && { "./scopes/*.json": "scopes/*.json" }) }),

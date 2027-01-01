@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 336 codes: 246 of the core and 90 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 337 codes: 247 of the core and 90 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `scss`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -50,7 +50,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | [value](#value-values-and-functions) | Values and functions | 36 |
 | [merge](#merge-child-themes) | Child themes | 18 |
 | [build](#build-the-build-of-a-whole-theme) | The build of a whole theme | 49 |
-| [adapter](#adapter-adapters) | Adapters | 10 |
+| [adapter](#adapter-adapters) | Adapters | 11 |
 | [config](#config-the-config-file-and-the-theme-list) | The config file and the theme list | 30 |
 | [project](#project-the-committed-output) | The committed output | 7 |
 | [check](#check-the-check-command) | The check command | 3 |
@@ -284,6 +284,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | <a id="adapter.skip-supported"></a>`adapter.skip-supported` | warning | `skip` names something the adapter prints | remove it from `skip`, or leave it if the gap is intended | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="adapter.skip-unknown"></a>`adapter.skip-unknown` | error | `skip` names no token kind, condition kind or feature | write a name the message lists | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="adapter.skipped"></a>`adapter.skipped` | note | an instance leaves out what its `skip` names | nothing: it is a note of what was left | [configure adapters](../adapters/configure-adapters.md) |
+| <a id="adapter.level"></a>`adapter.level` | note | The adapter is written for an older level of the contract, and the theme has sizes that grow with the window: the adapter prints their small ends | update the adapter; its author states `api: 2` once it prints them | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="adapter.unknown-capability"></a>`adapter.unknown-capability` | note | The adapter states a capability this version of the core does not know | update `@refractkit/core`; an adapter's author removes it or fixes its spelling | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="adapter.peer-clash"></a>`adapter.peer-clash` | error | The adapters need one package, and no version of it suits them all | update one of the adapters, or build them for separate projects | [configure adapters](../adapters/configure-adapters.md) |
 

@@ -49,7 +49,7 @@ export function fluidForm(data: Written, context: Pick<Context, "breakpoints" | 
   const to = edge("to");
   if (typeof from !== "number") return from;
   if (typeof to !== "number") return to;
-  if (from >= to) return { problem: `the range runs from ${from}px to ${to}px: from has to be the smaller width`, fix: "write the range from the smaller width to the larger" };
+  if (from >= to) return defaulted.length === 2 ? { problem: `the theme has one breakpoint (${from}px), so the range has no length`, fix: "write from or to as a width (from: 320), or declare a second breakpoint" } : { problem: `the range runs from ${from}px to ${to}px: from has to be the smaller width`, fix: "write the range from the smaller width to the larger" };
   const ratio = ratioOf(data["ratio"]);
   return { range: { from, to, ...(container && { follow: "container" as const }) }, ...(typeof data["base"] === "number" && { base: data["base"] }), ...(ratio !== undefined && { ratio }), defaulted };
 }
@@ -65,21 +65,18 @@ interface Length {
   readonly fluid?: FluidEnd;
 }
 const tidy = (n: number): number => +n.toFixed(6);
-/** A length at one width of what it follows: its own line between its ends. */
-const at = (v: Length, px: number, root: number, range: FluidRange): number | undefined => {
+/** A length in px: at its large end, or as written (the small one). */
+const px = (v: Length, large: boolean, root: number): number | undefined => {
   const factor = v.kind === "number" || v.unit === "px" ? 1 : v.unit === "rem" ? root : undefined;
-  if (factor === undefined || typeof v.value !== "number") return undefined;
-  const f = v.fluid;
-  // a value that follows something else has no width here: its own end of that side
-  const t = f === undefined ? 0 : f.follow !== range.follow ? (px === range.to ? 1 : 0) : Math.min(1, Math.max(0, (px - f.from) / (f.to - f.from)));
-  return tidy((v.value + (f === undefined ? 0 : (f.max - v.value) * t)) * factor);
+  return factor === undefined || typeof v.value !== "number" ? undefined : tidy(((large ? v.fluid?.max : undefined) ?? v.value) * factor);
 };
-/** The value of a fluid expression: the small end read at `from`, the large one at `to`, in px; a plain length when they are the same. `undefined` when an end has no px. */
+/**
+ * The value of a fluid expression in px: from the small side's small end to the large side's large one (Utopia's pairs), over the range the expression names, whatever the ranges of the two are; a plain
+ * length when the ends are the same. `undefined` when one has no px.
+ */
 export function fluidValue(small: Length, large: Length, { from, to, follow }: FluidRange, root: number): Length | undefined {
-  const range = { from, to, ...(follow && { follow }) };
-  const value = at(small, from, root, range);
-  const max = at(large, to, root, range);
-  return value === undefined || max === undefined ? undefined : { kind: "length", value, unit: "px", ...(max !== value && { fluid: { max, ...range } }) };
+  const [value, max] = [px(small, false, root), px(large, true, root)];
+  return value === undefined || max === undefined ? undefined : { kind: "length", value, unit: "px", ...(max !== value && { fluid: { max, from, to, ...(follow && { follow }) } }) };
 }
 
 // ---- one token between two others, in a live tree

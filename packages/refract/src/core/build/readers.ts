@@ -22,6 +22,14 @@ export const registerValues = (model: ThemeModel, at: At, query?: ValuesQuery): 
   READERS.set(model, at);
   if (query) QUERIES.set(model, query);
 };
+/** A copy of a model the build made keeps its values, each through `map`; any other object is left alone. */
+export const copyValues = (from: object, to: object, map: (v: unknown) => unknown): void => {
+  const read = READERS.get(from);
+  if (read === undefined) return;
+  READERS.set(to, (path, modes, width) => map(read(path, modes, width)) as Computed | undefined);
+  const query = QUERIES.get(from);
+  if (query) QUERIES.set(to, query);
+};
 const QUERIES = new WeakMap<object, ValuesQuery>();
 /** What the values stage saw for a finished model of a build (the theme's, or a brand's): the second argument of `runChecks` and `runAudits`, so an audit run on the result of `build()` reads the same values the build reports do. */
 export const valuesOf = (model: ThemeModel): ValuesQuery | undefined => QUERIES.get(model);

@@ -22,7 +22,7 @@ const own = (files: R): string[] => Object.keys(files).filter((f) => f.startsWit
 describe("the adapter", () => {
   it("is one object under the default export and both names", () => {
     expect([scssAdapter, named]).toEqual([scss, scss]);
-    expect(scss.api).toBe(1);
+    expect(scss.api).toBe(2);
     expect(scss.capabilities).toMatchObject({ cascade: "layers", family: "css", rules: true, utilities: true, instanceParts: true, pseudoElements: true });
   });
   it("a supplied adapter wins over the not-yet row, by its name in the config", async () => {

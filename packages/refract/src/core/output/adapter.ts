@@ -381,7 +381,7 @@ export interface AdapterSpec<O extends ObjNode | undefined = ObjNode | undefined
    */
   codes?: CodeDeclarations;
   /**
-   * The contract level the adapter is written for; absent is 1, the only level so far. A model member added later belongs to a higher level, and an adapter gets the model of its own. A level this core
+   * The contract level the adapter is written for; absent is 1. Level 2 (core 0.2.8) adds the sizes that grow with the width: below it a `tokens` or `resolve` adapter gets their small ends and the build says so, and a `layers` adapter is refused for a theme that has one. A model member added later belongs to a higher level. A level this core
    * does not know fails the instance.
    */
   api?: number;
@@ -421,7 +421,7 @@ const CASCADES = ["tokens", "layers", "resolve"];
 /** Core's message areas (`AREAS` in messages/codes.ts; a test keeps the two equal) as one string, so this entry does not carry the registry. */
 export const CORE_AREAS = " shape ref name condition cascade value merge build adapter config project check lint cli import ";
 /** The contract level this core gives (`AdapterSpec.api`). */
-export const API = 1;
+export const API = 2;
 export const TIER_2 = ["rules", "conditions", "pseudoElements", "utilities", "instanceParts", "strategies", "family"];
 const bad = (what: string, fix: string): never => {
   throw new Error(`defineAdapter: ${what}; ${fix}`);

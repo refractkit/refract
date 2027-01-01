@@ -7,7 +7,7 @@
 // A theme with utilities is also read with one utility class on the part, one per condition that is a state or a visitor's setting: it wins over the part's rules of its own band and lower, and loses to the later ones (`refract.<band>.utilities`,
 // and `refract.env.utilities` above every band), alone and beside each of the part's states and settings. The class is the model's name for it.
 import { defineAdapter, isA11yEnv } from "@refractkit/core/adapter";
-import { capabilityFaults, watchReports } from "./codes.js";
+import { ABOVE_LEVEL, aboveLevel, capabilityFaults, watchReports } from "./codes.js";
 import type { Core, Expr, Rule, ThemeModel } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
 import { entries, resolve, uncovered, valueAt } from "@refractkit/core/query";
@@ -258,7 +258,7 @@ interface Built { css: string; model: ThemeModel; core: Core; prefix: string; ma
 /** One build with the adapter under test and a spy beside it that keeps the root model and core. */
 async function buildOne(adapter: AdapterUnderTest, instance: Record<string, unknown>, theme: Record<string, unknown>, prefix: string, themes?: readonly Record<string, unknown>[]): Promise<Built> {
   let kept: { model: ThemeModel; core: Core } | undefined;
-  const spy = defineAdapter({ name: "layers-spy", capabilities: { kinds: adapter.capabilities.kinds, cascade: "tokens" }, print: (model, core, ctx) => { if (ctx.brand === undefined) kept = { model, core }; return []; } });
+  const spy = defineAdapter({ name: "layers-spy", api: 2, capabilities: { kinds: adapter.capabilities.kinds, cascade: "tokens" }, print: (model, core, ctx) => { if (ctx.brand === undefined) kept = { model, core }; return []; } });
   const r = await build(theme as never, { prefix, adapters: [{ use: adapter, ...instance }, { use: spy }], ...(themes !== undefined && { themes }) } as never);
   const errors = r.messages.filter((m) => m.level === "error").map((m) => `${m.code} ${m.path}: ${m.problem}`);
   const out = (r.outputs[adapter.name] ?? {}) as Record<string, string | Uint8Array>;
@@ -809,6 +809,7 @@ export async function layersConformance({ adapter, instance = {}, fixtures, run,
   const reports = watchReports(adapter); // the codes it reports, against the ones it declares: said once, after the fixtures
   const skip: Counts = (why, n = 1) => { report.counts[`skipped:${why}`] = (report.counts[`skipped:${why}`] ?? 0) + n; };
   for (const fx of fixtures ?? (await layersFixtures())) {
+    if (aboveLevel(adapter, fx.theme)) { report.skipped.push(`${fx.name}: ${ABOVE_LEVEL}`); continue; }
     const prefix = fx.prefix ?? "df";
     const themes = fx.islands === undefined ? undefined : [{ name: "root", theme: fx.theme }, ...fx.islands.map((i) => ({ name: i.name, theme: i.theme, route: "island" }))];
     const main = await buildOne(reports.adapter, instance, fx.theme, prefix, themes);

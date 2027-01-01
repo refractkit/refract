@@ -16,9 +16,9 @@ describe("the contract level", () => {
   it("level 1 is what no level is; a level above the core's fails that instance alone and names both", async () => {
     const one = await run([{ use: make("a", { api: 1 }) }, { use: make("b") }]);
     expect([said(one), Object.keys(one.outputs)]).toEqual([[], ["a", "b"]]);
-    const two = await run([{ use: make("a", { api: 2 }) }, { use: make("b") }]);
+    const two = await run([{ use: make("a", { api: 3 }) }, { use: make("b") }]);
     expect(Object.keys(two.outputs)).toEqual(["b"]);
-    expect(said(two)).toEqual(["error adapter.failed adapters[0]: the adapter a is written for level 2 of the adapter contract, and this @refractkit/core gives level 1; update @refractkit/core"]);
+    expect(said(two)).toEqual(["error adapter.failed adapters[0]: the adapter a is written for level 3 of the adapter contract, and this @refractkit/core gives level 2; update @refractkit/core"]);
   });
   it("a level that is no whole number from 1 throws in defineAdapter", () => {
     for (const api of [0, 1.5, "1", null]) expect(() => make("a", { api })).toThrow(`a's api is ${JSON.stringify(api)}; give the contract level, a whole number from 1`);
@@ -33,9 +33,44 @@ describe("the contract level", () => {
     ]);
   });
   it("a level this core does not know is said of an instance that is not run, too", async () => {
-    const r = await run([{ use: make("a", { api: 2, peers: { react: "^19.0.0" } }) }, { use: make("b") }], { instances: ["b"] });
-    expect(said(r)).toEqual(["error adapter.failed adapters[0]: the adapter a is written for level 2 of the adapter contract, and this @refractkit/core gives level 1; update @refractkit/core"]);
+    const r = await run([{ use: make("a", { api: 3, peers: { react: "^19.0.0" } }) }, { use: make("b") }], { instances: ["b"] });
+    expect(said(r)).toEqual(["error adapter.failed adapters[0]: the adapter a is written for level 3 of the adapter contract, and this @refractkit/core gives level 2; update @refractkit/core"]);
     expect(peers(r)).toEqual({});
+  });
+  it("below level 2 a size that grows with the window is its small end for a tokens or resolve adapter, with a note, and refused for a layers one; the values core gives say the same", async () => {
+    const theme = {
+      format: 2,
+      modes: { fluid: ["fluid", "fixed"] },
+      breakpoints: { sm: 320, xl: 1120 },
+      typography: { fontSize: { base: 16, scale: { lg: 2 }, fluid: { base: 20 } } },
+      layout: { spacing: { base: 4, live: true, scale: { sm: 2 }, fluid: { base: 6 } }, sizes: { base: 1, gap: { ref: "typography.fontSize.lg", fluid: { value: { ref: "typography.fontSize" } } } } },
+      brands: { isle: { route: "island", typography: { fontSize: { base: 18 } } }, sun: { typography: { fontSize: { base: 17 } } } },
+    };
+    const seen: Record<string, R> = {};
+    const reader = (name: string, extra: R, capabilities: R = {}): R => ({
+      use: make(name, { ...extra, print: (model: R, core: R, ctx: R) => {
+        const of = (m: R): R => ({ text: JSON.stringify([m["tokens"], m["derivations"], core["values"](m)]), lg: core["valueAt"](m, "typography.fontSize.lg", {}), sun: m["scope"] === undefined ? core["valueAt"](m, "typography.fontSize.lg", { brand: "sun" }) : undefined });
+        seen[`${name}${ctx["brand"] === undefined ? "" : ` ${ctx["brand"]}`}`] = { ...of(model), isle: of(model["scopes"]?.[0].model ?? model), modes: Object.keys(model["context"].modes) };
+        return [{ path: `${name}-${ctx["brand"] ?? "theme"}.txt`, contents: name }];
+      } }, capabilities),
+    });
+    const r = (await build(theme as never, { adapters: [reader("old", {}, { cascade: "tokens" }), reader("page", {}), reader("native", { api: 1 }, { cascade: "resolve" }), reader("new", { api: 2 })] } as never)) as R;
+    expect(said(r).filter((m) => / adapter\./.test(m))).toEqual([
+      "note adapter.level adapters[0]: typography.fontSize.lg, layout.spacing.sm, layout.sizes.gap grow with the window, and the instance old prints their small ends: the adapter old is written for level 1 of the adapter contract, and the large ends need level 2; update the adapter",
+      "error adapter.capability adapters[1]: typography.fontSize.lg, layout.spacing.sm, layout.sizes.gap grow with the window, and the adapter page is written for level 1 of the adapter contract: printing them needs level 2 (the instance page); update the adapter, or list length in the instance's skip to leave every length token out",
+      "note adapter.level adapters[2]: typography.fontSize.lg, layout.spacing.sm, layout.sizes.gap grow with the window, and the instance native prints their small ends: the adapter native is written for level 1 of the adapter contract, and the large ends need level 2; update the adapter",
+    ]);
+    expect(Object.keys(r.outputs)).toEqual(["old", "native", "new"]);
+    const growth = /"kind":"fluid"|"fluid":(null|\{"(max|base|from))/;
+    for (const n of ["old", "native"]) for (const k of [n, `${n} isle`]) {
+      expect([seen[k]!["text"], seen[k]!["isle"].text].map((t) => growth.test(t)), k).toEqual([false, false]);
+      expect(seen[k]!["modes"], k).toContain("fluid");
+    }
+    expect([seen["old"]!["lg"], seen["old"]!["isle"].lg, seen["old"]!["sun"]].map((v: R) => [v["value"], "fluid" in v])).toEqual([[2, false], [2.25, false], [2.125, false]]);
+    expect([growth.test(seen["new"]!["text"]), seen["new"]!["lg"].fluid.max]).toEqual([true, 2.5]);
+    // the skip that takes every length leaves nothing to refuse
+    const skipped = (await build(theme as never, { adapters: [{ ...reader("page", {}), skip: ["length"] }] } as never)) as R;
+    expect(skipped.messages.filter((m: R) => m.code === "adapter.capability")).toEqual([]);
   });
   it("core.unknown stops the instance and names the member; the others print", async () => {
     for (const [member, what] of [[{ kind: "clamp" }, '"clamp"'], [{ a: 1, b: 2 }, "with the keys a, b"], [undefined, "undefined"]] as const) {

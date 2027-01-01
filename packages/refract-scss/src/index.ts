@@ -21,7 +21,7 @@ const API = '// The theme\'s variables, maps, functions and mixins, for any styl
 
 export const scssAdapter = defineAdapter({
   name: "scss",
-  api: 1,
+  api: 2,
   // the css adapter's; any other key is `config.adapter-option`
   options: obj({ files: opt(oneOf(["single", "components"])), values: opt(oneOf(["live", "baked"])), forcedColors: opt(bool()), readable: opt(bool()), derivations: opt(bool()) }),
   codes: {

@@ -89,7 +89,34 @@ describe("one token between two", () => {
   it("runs from the small step's small end to the large step's large end", async () => {
     const t = (await spacing({ base: 5 }, { gap: { ref: "layout.spacing.md", fluid: { value: { ref: "layout.spacing.xl" } } }, half: { ref: "layout.spacing.md", fluid: { to: 720, value: { ref: "layout.spacing.xl" } } } })).tokens;
     expect(show(t["layout.spacing.gap"]!.computed)).toBe("16..60 @320-1120");
-    expect(show(t["layout.spacing.half"]!.computed)).toBe("16..54 @320-720"); // xl is 54 at 720
+    expect(show(t["layout.spacing.half"]!.computed)).toBe("16..60 @320-720"); // the steps' own ends, over a range of its own
+  });
+  it("is the same size in a live tree, whatever its range and its steps' are", async () => {
+    const of = async (live: boolean) => {
+      const { tokens, errors } = await make({ typography: { fontSize: { base: 16, ...(live && { live: true }), scale: "major-third", fluid: { base: 20 }, lead: { ref: "typography.fontSize.md", fluid: { from: 500, to: 900, value: { ref: "typography.fontSize.xl" } } } } } });
+      expect(errors).toEqual([]);
+      return show(tokens["typography.fontSize.lead"]!.computed);
+    };
+    expect(await of(false)).toBe("16..31 @500-900");
+    expect(await of(true)).toBe("16..31 @500-900");
+  });
+  it("says which end is no length, and how to turn round a pair that shrinks", async () => {
+    const pair = async (value: string, ref = "layout.spacing.sm", extra: R = {}) => {
+      const r = await build({ format: 2, breakpoints: { sm: 320, xl: 1120 }, colors: { ink: "#111111" }, layout: { spacing: { base: 4, scale: { sm: 2, xl: 12 }, odd: "clamp(1px, 2vw, 9px)", gap: { ref, fluid: { value: { ref: value } } } } }, ...extra } as never, { adapters: [] } as never);
+      return r.messages.filter((m) => m.code !== "value.fluid-range" && m.code !== "value.kind-mismatch").map((m) => `${m.code}: ${m.problem} | ${m.fix}`);
+    };
+    expect(await pair("layout.spacing.odd")).toEqual(["value.function-kind: a fluid size runs between two lengths in px or rem, and the large end of layout.spacing.gap is a text the build does not work out | point ref and value at tokens in px or rem"]);
+    expect(await pair("colors.ink")).toEqual(["value.function-kind: a fluid size runs between two lengths in px or rem, and the large end of layout.spacing.gap is a colour | point ref and value at tokens in px or rem"]);
+    expect(await pair("layout.spacing.sm", "layout.spacing.xl")).toEqual(["value.fluid-shrinks: layout.spacing.gap is larger at its small end than at its large one, so it gets smaller as the window grows | swap ref and value if it should grow"]);
+  });
+  it("two numbers for one size say to write two tokens", async () => {
+    const said = async (hero: R) => {
+      const r = await build({ format: 2, breakpoints: { sm: 320, xl: 1120 }, layout: { spacing: { base: 4, scale: { sm: 2 }, hero } } } as never, { adapters: [] } as never);
+      return r.messages.filter((m) => m.level === "error").map((m) => `${m.path}: ${m.problem} | ${m.fix}`);
+    };
+    const fix = 'give both ends a token and point at them: { ref: "layout.sizes.small", fluid: { value: ref("layout.sizes.large") } }; or write the text yourself: "clamp(40px, 2rem + 2vw, 72px)"';
+    expect(await said({ base: 40, fluid: { value: 72 } })).toEqual([`layout.spacing.hero.fluid: fluid makes the steps of a scale grow, and this token has none | ${fix}`]);
+    expect(await said({ ref: "layout.spacing.sm", fluid: { value: 72 } })).toEqual([`layout.spacing.hero.fluid.value: expected a reference, got 72 | ${fix}`]);
   });
   it("follows its steps in a mode and a brand", async () => {
     const t = (await spacing(undefined, { gap: { ref: "layout.spacing.sm", fluid: { value: { ref: "layout.spacing.md" } } } }, { brands: { a: { layout: { spacing: { base: 5 } } } } })).tokens["layout.spacing.gap"];
@@ -150,5 +177,10 @@ describe("what is wrong", () => {
     const zoom = messages.filter((m) => m.code === "value.fluid-zoom");
     expect(zoom.map((m) => `${m.level} ${m.path}`)).toEqual(["warning typography.fontSize.md", "warning typography.fontSize.lg"]);
     expect(zoom[0]!.problem).toContain("2.6 times apart (brand a)");
+  });
+  it("a font size that shrinks is not warned about: zooming narrows the window, so it only grows", async () => {
+    const { lines } = await make({ typography: { fontSize: { base: 48, scale: { md: 1 }, fluid: { base: 16 } } } });
+    expect(lines.filter((l) => l.includes("fluid-zoom"))).toEqual([]);
+    expect(lines).toContain("note value.fluid-shrinks typography.fontSize.md");
   });
 });

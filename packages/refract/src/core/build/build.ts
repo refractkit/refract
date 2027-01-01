@@ -106,6 +106,7 @@ import type { Printed } from "./manifest.js";
 import { SELECTOR } from "../config/schema.js";
 import { derivationData } from "./derivations.js";
 import { readerOf, registerValues, resolveValues, valuesOf } from "./values.js";
+import { atSmallEnds, growing, knowsGrowth } from "./contract-level.js";
 import { CONDITION_KINDS, createCore, gapsOf, ruleSkipped } from "./adapter-core.js";
 import { API, FIRST_PARTY_KINDS, TIER_2 } from "../output/adapter.js";
 import { nearest } from "../schema/nearest.js";
@@ -1354,7 +1355,8 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
         else if (isDefined(supplied) && !wrong.some(isError)) {
           const missed: Error[] = []; // `core.unknown`, caught by the adapter or not
           try {
-            const printed = printedOf(supplied, instance, s.model!, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems), missed), unrunCtx(instance, theme, config, s.model!, s.brandModels.map((b) => b.name), firstOf(s, instance, theme, config)), false, frozenRawOf(s));
+            const model = !knowsGrowth(supplied) && growing(s.model!, new Set()).length > 0 ? atSmallEnds(s.model!) : s.model!;
+            const printed = printedOf(supplied, instance, model, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems), missed), unrunCtx(instance, theme, config, model, s.brandModels.map((b) => b.name), firstOf(s, instance, theme, config)), false, frozenRawOf(s));
             if (missed[0] !== undefined) throw missed[0];
             printedBy[instance.name] = printed;
           } catch (e) {
@@ -1679,7 +1681,22 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     const out0 = caps.utilities === false ? new Set([...skip, "utilities"]) : skip;
     const dropped = skip.has("utilities") ? 0 : s.model!.rules.filter((r) => r.owner.kind === "utility").length;
     if (out0 !== skip && dropped > 0) messages.push(msg("build.not-yet", at, `utilities are built but ${adapter.name} doesn't print them yet: the instance ${instance.name} leaves out the theme's ${dropped} utility rule${dropped === 1 ? "" : "s"}`, 'list "utilities" in the instance\'s skip to accept it, or remove utilities until then'));
+    // a level-1 adapter does not know a size that grows with the width: it gets the small end, or nothing where a page needs both (ADR 0010 decision 10)
+    const grown = knowsGrowth(adapter) ? [] : [...new Set(layers.flatMap((l) => growing(l.model, skip)))];
+    if (grown.length > 0) {
+      const which = `${grown.slice(0, 3).join(", ")}${grown.length > 3 ? ` and ${grown.length - 3} more` : ""} ${grown.length > 1 ? "grow" : "grows"} with the window`;
+      const sources = { sources: grown.map((path) => ({ path })) };
+      if (caps.cascade === "layers") messages.push({ ...msg("adapter.capability", at, `${which}, and the adapter ${adapter.name} is written for level ${adapter.api ?? 1} of the adapter contract: printing them needs level 2 (the instance ${instance.name})`, "update the adapter, or list length in the instance's skip to leave every length token out"), ...sources });
+      else messages.push({ ...msg("adapter.level", at, `${which}, and the instance ${instance.name} prints their small ends: the adapter ${adapter.name} is written for level ${adapter.api ?? 1} of the adapter contract, and the large ends need level 2`, "update the adapter"), ...sources });
+    }
+    const lowered = new Map<ThemeModel, ThemeModel>();
     const viewOf = (m: ThemeModel): ThemeModel => {
+      const view = shownOf(m);
+      if (knowsGrowth(adapter) || growing(m, new Set()).length === 0) return view;
+      if (!lowered.has(view)) lowered.set(view, atSmallEnds(view));
+      return lowered.get(view)!;
+    };
+    const shownOf = (m: ThemeModel): ThemeModel => {
       if (trim === undefined && shown === undefined && !m.rules.some((r) => ruleSkipped(r, out0))) return m;
       const cached = views.get(m.rules);
       if (cached !== undefined && cached.tokens === m.tokens) return cached;

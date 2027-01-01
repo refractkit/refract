@@ -216,6 +216,7 @@ const everyKind = EveryKind.from(FIRST_PARTY_KINDS);
 
 export const dtcg = defineAdapter({
   name: "dtcg",
+  api: 2,
   // every code this adapter reports, with the level its reports take
   codes: {
     "dtcg.combination": { level: "note", doc: "#dtcg.combination" },

@@ -9,7 +9,7 @@ import { libraryPeers } from "./library.js";
 
 export const styledComponentsAdapter = defineAdapter({
   name: "styled-components",
-  api: 1,
+  api: 2,
   // any other key is `config.adapter-option`
   options: obj({ js: opt(bool()), forcedColors: opt(bool()), readable: opt(bool()) }),
   codes: {

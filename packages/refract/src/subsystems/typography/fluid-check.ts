@@ -1,5 +1,5 @@
 // The zoom check of a fluid font size (ADR 0002 decision 9, Q477): text that follows the window grows less than the page when a reader zooms in, so a step whose ends are more than 2.5
-// times apart can't reach 200% of its size (WCAG 1.4.4). Only the tokens that are fluid themselves: one that reads a step is the step's.
+// times apart can't reach 200% of its size (WCAG 1.4.4). Zooming in narrows the window, so a size that shrinks as the window grows gets larger on top of the zoom, and is never at risk. Only the tokens that are fluid themselves: one that reads a step is the step's.
 import { message } from "../../core/messages/make.js";
 import type { Computed } from "../../core/model/types.js";
 import type { CheckSpec } from "../../core/subsystem.js";
@@ -7,7 +7,7 @@ import type { CheckSpec } from "../../core/subsystem.js";
 const LIMIT = 2.5;
 const ratioOf = (c: Computed | undefined): number => {
   const v = c as { value?: unknown; fluid?: { max: number } } | undefined;
-  return v?.fluid === undefined || typeof v.value !== "number" || v.value <= 0 || v.fluid.max <= 0 ? 1 : Math.max(v.fluid.max / v.value, v.value / v.fluid.max);
+  return v?.fluid === undefined || typeof v.value !== "number" || v.value <= 0 ? 1 : v.fluid.max / v.value;
 };
 
 export const fluidZoom: CheckSpec = {

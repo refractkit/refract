@@ -350,6 +350,8 @@ Also:
 - `follow: "container"` grows with the nearest container instead of the window. It needs both `from` and `to`, in px or as a size of a container (`from: "@card/sm"`).
 - Zoom: text that follows the window barely grows when a reader zooms in. The build warns (`value.fluid-zoom`) when the two ends of a font size are more than 2.5 times apart, as WCAG 1.4.4 asks that text can reach 200%.
 - A step whose large end is the smaller one shrinks as the window grows; a note says so (`value.fluid-shrinks`).
+- A size between two others (`lead` above) starts at the first one's small size and ends at the second one's large size. Two plain numbers for one size have no form of their own: give each end a token, or write the text yourself (`"clamp(40px, 2rem + 2vw, 72px)"`).
+- At runtime, [`retheme`](brands.md#brands-at-run-time) changes the small seed and works out every step again. The large seed moves only in a `live` scale; in any other, change it with a brand or a child theme.
 - A mode or a brand changes one field (`fluid: { base: 22 }`) or stops the growth (`fluid: null`). A value for a width (`at`) and a pinned step are plain sizes.
 - A live scale prints both seeds as variables (`--acme-text-px`, `--acme-text-fluid-base`), so setting either in CSS moves every step.
 - A `clamp()` you write yourself (`hero: "clamp(2rem, 5vw, 4rem)"`) stays as written and follows no seed.

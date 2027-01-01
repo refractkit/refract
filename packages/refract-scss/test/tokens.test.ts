@@ -25,7 +25,7 @@ interface Built {
 async function built(theme: R, themes?: Fixture["themes"]): Promise<Built> {
   let seen: { model: ThemeModel; core: Core } | undefined;
   const spy = defineAdapter({
-    name: "model-spy",
+    name: "model-spy", api: 2,
     capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers" },
     print: (model, core, ctx) => {
       if (ctx.brand === undefined) seen = { model, core };

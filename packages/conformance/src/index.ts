@@ -6,7 +6,7 @@
 import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import type { ConditionDescriptor, Core, EntryValue, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
-import { capabilityFaults, watchReports } from "./codes.js";
+import { ABOVE_LEVEL, aboveLevel, capabilityFaults, watchReports } from "./codes.js";
 import { clashTheme, fixtures as defaultFixtures } from "./fixtures.js";
 import type { Fixture } from "./fixtures.js";
 import { conditionText, differs, envOf } from "./compare.js";
@@ -42,6 +42,7 @@ interface Held { core?: Core; model?: ThemeModel; entries?: ValueEntry[]; prefix
 const probe = (hold: Held) =>
   defineAdapter({
     name: "conformance-probe",
+    api: 2,
     capabilities: { kinds: ALL_KINDS, cascade: "tokens" },
     print(model, core, ctx) {
       if (ctx.brand === undefined) Object.assign(hold, { core, model, entries: core.values(model), prefix: ctx.prefix, rootSize: ctx.rootSize });
@@ -86,12 +87,14 @@ export async function runTokenConformance({ adapter, read, instance = {}, fixtur
   const on = (c: Failure["check"]): boolean => only === undefined || only.includes(c);
   const fail = (f: Omit<Failure, "who"> & { who?: Failure["who"] }): void => { if (on(f.check)) failures.push({ who: "adapter", ...f }); };
   const name = adapter.name;
-  const list = fixtures ?? (await defaultFixtures());
+  const all = fixtures ?? (await defaultFixtures());
+  const list = all.filter((fx) => !aboveLevel(adapter, fx.theme));
   const caps = adapter.capabilities;
   const kindsOut: readonly string[] = caps.kinds;
 
   // an out-of-kind token makes core refuse the whole instance (ADR 0010 d10): the author's way out is `skip`, so the fixtures are built with it
   const dropped = ALL_KINDS.filter((k) => !kindsOut.includes(k));
+  for (const fx of all) if (!list.includes(fx)) skipped.push(`${fx.name}: ${ABOVE_LEVEL}`);
   const userSkip = Array.isArray(instance["skip"]) ? (instance["skip"] as string[]) : [];
   // the files the adapter prints carry a `role` only from the list core reads (Q828); the suite sees them through a wrapper of print()
   const roles = new Set<string>();
