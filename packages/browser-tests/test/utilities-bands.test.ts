@@ -281,7 +281,7 @@ async function run(engine: Engine, s: Sheet, sheet: string, cases: readonly Case
 }
 
 const results = new Map<Engine, Row[]>();
-// Firefox hangs on the machine this is worked on: `REFRACT_ENGINES=chromium,webkit` leaves it out there
+// `REFRACT_ENGINES=chromium,webkit` leaves an engine out (the full check runs one engine per process)
 const asked = process.env["REFRACT_ENGINES"]?.split(",");
 const unknown = asked?.filter((e) => !(ENGINES as readonly string[]).includes(e)) ?? [];
 if (unknown.length > 0 || asked?.length === 0) throw new Error(`REFRACT_ENGINES names ${unknown.join(", ")}: use ${ENGINES.join(", ")}`);

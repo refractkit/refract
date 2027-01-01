@@ -82,8 +82,6 @@ async function run(engine: (typeof ENGINES)[number], sheet: Sheet, roots: Attrs[
   await withPage(engine, pageOf(sheet.css, markup(sheet, SECTIONS), NO_MOTION), async (page) => {
     for (const os of oses) {
       await page.emulateMedia({ colorScheme: os.scheme, contrast: os.contrast });
-      // Firefox 148 restyles a loaded document for a changed prefers-contrast only on the next load (see the canary below); the other engines restyle at once, so only Firefox loads the page again
-      if (engine === "firefox") await page.reload();
       // the engine takes the emulation: a binding test that ran against the wrong OS would be vacuous
       expect(await page.evaluate(() => [matchMedia("(prefers-color-scheme: dark)").matches, matchMedia("(prefers-contrast: more)").matches])).toEqual([os.scheme === "dark", os.contrast === "more"]);
       for (const html of roots) {
@@ -123,17 +121,13 @@ describe.each(ENGINES)("fixture 6 on the decided sheet, %s", (engine) => {
   });
 });
 
-describe("the Firefox reload is still needed (a canary)", () => {
+describe("a page restyles at once", () => {
+  // Firefox 148 did so for prefers-contrast only on the next load, and `run` reloaded for it; Firefox 162 does it at once
   const bare = `<!doctype html><style>#a{color:rgb(9,9,9)} @media (prefers-contrast: more){ #a{color:rgb(1,2,3)} }</style><i id="a"></i>`;
-  const colour = (page: import("playwright-core").Page): Promise<string> => page.evaluate(() => getComputedStyle(document.getElementById("a")!).color);
-  it.each(ENGINES)("a bare page with one @media (prefers-contrast: more) rule, emulated after load: %s", async (engine) => {
+  it.each(ENGINES)("for a prefers-contrast emulated after the load: %s", async (engine) => {
     await withPage(engine, bare, async (page) => {
       await page.emulateMedia({ contrast: "more" });
-      expect(await page.evaluate(() => matchMedia("(prefers-contrast: more)").matches)).toBe(true);
-      // Firefox keeps the old style until the next load; when it restyles at once this fails and the reload above goes
-      expect(await colour(page), engine).toBe(engine === "firefox" ? "rgb(9, 9, 9)" : "rgb(1, 2, 3)");
-      await page.reload();
-      expect(await colour(page)).toBe("rgb(1, 2, 3)");
+      expect(await page.evaluate(() => getComputedStyle(document.getElementById("a")!).color)).toBe("rgb(1, 2, 3)");
     });
   });
 });

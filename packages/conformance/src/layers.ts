@@ -860,8 +860,8 @@ export async function layersConformance({ adapter, instance = {}, fixtures, run,
             if (colour) {
               try { why = colourDiffers(new Color(o.want), o.got); } catch { why = o.got === o.want ? undefined : `cannot read the colours ${o.got} and ${o.want}`; }
             } else if (o.got !== o.want) {
-              // a size that grows with the width is worked out from numbers an adapter prints rounded: equal to 0.01px
-              const near = p.props[prop]!.startsWith("clamp(") && /^-?[\d.]+px$/.test(o.got) && Math.abs(parseFloat(o.got) - parseFloat(o.want)) < 0.01;
+              // a size that grows with the width is worked out from numbers an adapter prints rounded, and Firefox computes in steps of 1/60px: equal to 0.02px
+              const near = p.props[prop]!.startsWith("clamp(") && /^-?[\d.]+px$/.test(o.got) && Math.abs(parseFloat(o.got) - parseFloat(o.want)) < 0.02;
               if (!near) why = `differs`;
             }
             const rule = c.whys.get(p.id)?.[prop];
