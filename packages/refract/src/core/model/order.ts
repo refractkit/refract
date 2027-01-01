@@ -39,7 +39,7 @@ function countOf(c: Condition): number {
     (c.env?.length ?? 0) + (c.at ? 1 : 0) + (c.pseudo !== undefined ? 1 : 0) + subject(c.has) + subject(c.within)
   );
 }
-const cmpTuple = (a: readonly number[], b: readonly number[]): number => {
+export const cmpTuple = (a: readonly number[], b: readonly number[]): number => {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
   return 0;
 };

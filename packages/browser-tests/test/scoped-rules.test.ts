@@ -120,6 +120,45 @@ describe.each(ENGINES)("a scoped child's rules, %s", (engine) => {
   });
 });
 
+// ---- what a brand removes, and what reaches a part through variables and mixins: by the page, each case its own small theme
+const box = (own: R): R => ({ format: 2, breakpoints: { md: 768 }, modes: { tone: { values: ["a", "b"], default: "a" } }, components: { button: { element: "button", axes: { kind: { soft: {}, loud: {} } } }, rail: { parts: { root: {}, item: { instance: "button" } } } }, ...own });
+const button = (own: R, item: R = {}, mixins?: R): R => box({ components: { ...(mixins && { mixins }), button: { element: "button", ...own }, rail: { parts: { root: {}, item: { instance: "button", ...item } } } } });
+const hover = (v: unknown): R => ({ hover: { css: { background: v } } });
+const kinds = (soft: R, loud: R = {}): R => ({ kind: { soft, loud } });
+const MORE: Record<string, { parent: R; own: R; routes?: string[] }> = {
+  "a removed state value, over an instance part's own": { parent: button({ css: { background: "#000001" }, states: hover("#000003"), axes: kinds({ css: { background: "#000002" } }) }, { css: { background: "#000006" } }), own: { button: { states: hover(null) } }, routes: ["mode"] },
+  "a removed axis value": { parent: button({ css: { background: "#000001" }, axes: kinds({ css: { background: "#000002" } }) }, { css: { background: "#000006" } }), own: { button: { axes: kinds({ css: { background: null } }) } }, routes: ["mode"] },
+  "a removed state of an axis value, over the plain state": { parent: button({ css: { background: "#000001" }, states: hover("#000003"), axes: kinds({ states: hover("#000004") }) }), own: { button: { axes: kinds({ states: hover(null) }) } }, routes: ["mode"] },
+  "a removed state value of an instance part, over the component's": { parent: button({ css: { background: "#000001" }, states: hover("#000003") }, { css: { background: "#000006" }, states: hover("#000007") }), own: { rail: { parts: { item: { states: hover(null) } } } }, routes: ["mode"] },
+  "a removed base value": { parent: button({ css: { background: "#000001" }, axes: kinds({ css: { background: "#000002" } }) }), own: { button: { css: { background: null } } }, routes: ["mode"] },
+  "a component variable": { parent: button({ vars: { pad: "4px" }, css: { paddingLeft: { local: "pad" } }, axes: kinds({ vars: { pad: "6px" } }), when: [{ if: { at: "md" }, vars: { pad: "8px" } }] }), own: { button: { vars: { pad: "14px" }, axes: kinds({ vars: { pad: "16px" } }) } } },
+  "a mixin inside a mixin, with a state": {
+    parent: button({ use: ["components.mixins.outer"], css: { color: "#000001" } }, { css: { background: "#000006" } }, { inner: { css: { background: "#000002", paddingLeft: 3 }, states: hover("#000003") }, outer: { use: ["components.mixins.inner"], css: { paddingRight: 5 } } }),
+    own: { mixins: { inner: { css: { background: "#000012", paddingLeft: 13 }, states: hover("#000013") } } },
+  },
+};
+describe.each(ENGINES)("what a scoped child removes or changes through a name, %s", (engine) => {
+  it.each(Object.entries(MORE))("%s", async (_what, { parent: theme, own, routes = ["island", "mode"] }) => {
+    const kid = { format: 2, extends: theme, components: own };
+    const say = async (sheets: readonly string[], scope: string): Promise<R> => {
+      let out: R = {};
+      await withPage(engine, html(sheets, scope), async (page) => void (out = await read(page)));
+      return out;
+    };
+    const [want, plain] = await Promise.all([say([(await sheetOf(kid))["theme.css"]!], ""), say([(await sheetOf(theme))["theme.css"]!], "")]);
+    expect(want).not.toEqual(plain);
+    // a second brand of the other kind beside it changes nothing here
+    const other = { name: "other", theme: { format: 2, extends: theme, components: { button: { css: { opacity: 0.25 } } } }, route: "mode" };
+    for (const route of routes) {
+      const made = await sheetOf(theme, [{ name: "kid", theme: kid, route }, other]);
+      const files = Object.entries(made).filter(([f]) => f === "theme.css" || f === "scopes/kid.css").map(([, text]) => text);
+      const [inside, outside] = await Promise.all([say(files, ' data-df-brand="kid"'), say(files, "")]);
+      expect(inside, route).toEqual(want);
+      expect(outside, route).toEqual(plain);
+    }
+  });
+});
+
 function merge(...all: R[]): R {
   const out: R = {};
   for (const o of all) for (const [k, v] of Object.entries(o)) out[k] = v !== null && typeof v === "object" && !Array.isArray(v) ? merge(out[k] ?? {}, v) : v;

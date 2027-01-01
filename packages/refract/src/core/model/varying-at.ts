@@ -13,10 +13,10 @@ export function cellAt<T extends { readonly mode: Combo }>(cells: readonly T[], 
   return top.length === 1 ? top[0] : "gap";
 }
 export function varyingAt(v: Varying, combo: Readonly<Record<string, string | boolean>>): VaryingLeaf {
-  const cell = cellAt(v.cells, combo);
-  if (cell !== undefined && cell !== "gap") return { kind: "value", value: cell.value };
-  if (cell === "gap") return { kind: "value", value: v.cells.find((c) => covers(c.mode, combo))!.value };
-  if (v.base !== undefined) return { kind: "value", value: v.base };
-  if (v.fallback !== undefined) return { kind: "fallback", suffix: v.fallback };
+  const found = cellAt(v.cells, combo);
+  const cell = found === "gap" ? v.cells.find((c) => covers(c.mode, combo)) : found;
+  const value = cell ? (cell.unset ? undefined : cell.value) : v.base;
+  if (value !== undefined) return { kind: "value", value };
+  if (!cell && v.fallback !== undefined) return { kind: "fallback", suffix: v.fallback };
   return { kind: "unlisted" };
 }

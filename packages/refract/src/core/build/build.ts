@@ -39,14 +39,14 @@ import { checkStateLists } from "../model/state-list.js";
 import { responsive } from "../model/responsive.js";
 import { axesRegistry, checkComponentNames, checkGlobalNames, classesOf, composeEntries, lowerComponents, lowerGlobals } from "../model/components.js";
 import type { Entry } from "../model/components.js";
-import { findDuplicates, rangeChecks, placeParts, pseudoContent } from "../model/places.js";
+import { findDuplicates, rangeChecks, placeParts, pseudoContent, textOptions } from "../model/places.js";
 import { componentRules, orderFacts, globalRules, orderContext, siteOrder } from "../model/order.js";
 import { varyingRules } from "../model/varying.js";
 import { disabledPaint } from "../model/paint.js";
 import { elementParts, statePaint } from "../model/state-paint.js";
 import type { PlacedPart } from "../model/places.js";
 import { BRAND_MODE } from "../model/brand-name.js";
-import { conditionKey } from "../model/condition.js";
+import { conditionKey, conditionText } from "../model/condition.js";
 import type { ImpliedRegistry } from "../model/context.js";
 import { buildMerged, mergeBrands, mergeTheme } from "../model/merge.js";
 import type { BrandMerge, Layer } from "../model/merge.js";
@@ -89,7 +89,7 @@ import type { BrandReport, BuildSummary, ClassReport, TrimReport } from "./paddi
 import { keptBy, usedTokens } from "../model/used.js";
 import { brandChanges, withBrandMode } from "./brand-mode.js";
 import { islandScope } from "./island.js";
-import { brandRules, scopedRules } from "./scoped-rules.js";
+import { brandRules, scopedRules, setsChanges } from "./scoped-rules.js";
 import type { RuleProblem, ScopedRules } from "./scoped-rules.js";
 import { compose } from "../model/compose.js";
 import { unitlessVars, withUnits } from "./css-numbers.js";
@@ -304,6 +304,8 @@ interface State {
 }
 
 interface BrandRun {
+  /** A rule change of it was refused or left out: it is not an empty one. */
+  refused?: true;
   name: string;
   /** `mode`: a value of the generated `brand` mode of the main model; `island`: a brand call, printed by an adapter into a file of its own. */
   route: "mode" | "island";
@@ -971,7 +973,7 @@ const valuesStage: StageFn = (s) => {
       }), ...(rules.length > 0 && { rules }) };
       scopeOf.set(b.name, scope);
       scopes.push(scope);
-      if (scope.changed.length === 0 && rules.length === 0) emit(s, [msg("build.scope-empty", b.entry !== undefined ? `themes[${b.entry.index}]` : `brands.${b.name}`, `the island ${b.name} changes nothing: it holds no value that differs from its parent, so no file is printed for it`, "remove it, or write the values it changes")]);
+      if (scope.changed.length === 0 && rules.length === 0 && b.refused !== true) emit(s, [msg("build.scope-empty", b.entry !== undefined ? `themes[${b.entry.index}]` : `brands.${b.name}`, `the island ${b.name} changes nothing: it holds no value that differs from its parent, so no file is printed for it`, "remove it, or write the values it changes")]);
       model = { ...model, scope };
       registerValues(model, got.at, got.query);
     }
@@ -1028,9 +1030,13 @@ type LoweredTheme = ReturnType<typeof lowerRules>;
 const placedGlobals = (l: LoweredTheme): PlacedPart[] =>
   placeParts(composeEntries([...l.entries.filter((e) => e.owner.kind === "mixin"), ...l.globals.entries], l.raw, l.context, { siteOrder: siteOrder(l.context) }).composed, l.context).filter((p) => p.owner.kind === "global");
 
-const REFUSED: Record<Exclude<RuleProblem["kind"], "env">, (x: RuleProblem) => [problem: string, fix: string]> = {
-  removed: (x) => [`removes ${x.property} from ${x.owner}: its file is added to the parent's, so the parent's value would come back`, `write the value you want instead (${x.property}: "none", 0 or another), use the route "mode", or make it an unscoped child (white-label)`],
-  condition: (x) => [`adds an entry for ${conditionKey(x.condition)} to ${x.owner}, which the parent doesn't have there: a scoped child leaves the conditions of a part as they are`, "add the entry to the parent first, or make it an unscoped child (white-label)"],
+const REFUSED: Record<Exclude<RuleProblem["kind"], "env">, (x: RuleProblem, island: boolean, text: string) => [problem: string, fix: string]> = {
+  removed: (x, island, text) => [
+    `removes ${x.property} from ${x.owner}${text}: ${island ? "its file is added to the parent's, so the parent's value would come back" : "other rules of the part set it there too, and one value can't stand for them"}`,
+    `write the value ${x.property} should have there, or make it an unscoped child (white-label)`,
+  ],
+  sets: (x, _island, text) => [`changes the mode ${x.owner} sets${text}: every scope shares the rule that sets it`, "change it in the parent, set the mode's attribute in the markup, or make it an unscoped child (white-label)"],
+  condition: (x, _island, text) => [`adds an entry${text} to ${x.owner}, which the parent doesn't have there: a scoped child leaves the conditions of a part as they are`, "add the entry to the parent first, or make it an unscoped child (white-label)"],
 };
 /** The scoped children's rule changes (ADR 0001 decision 9): a brand-mode child's become entries of the theme on the generated `brand` mode; an island's are compared once the theme's rules are final (`islandRules`). */
 function ruleChanges(s: State, theme: LoweredTheme): { parts: Rule[]; globals: Rule[]; islands: { run: BrandRun; low: LoweredTheme }[] } {
@@ -1045,11 +1051,12 @@ function ruleChanges(s: State, theme: LoweredTheme): { parts: Rule[]; globals: R
     emit(s, brandFound(s, b, [...low.lowered.messages, ...low.resp.messages, ...low.composed.messages, ...low.ordered.messages, ...low.globals.messages, ...low.globalOrdered.messages]));
     // a mixin's class and the utility list are in the markup and above every island: the parent's
     for (const key of ["presets", "utilities"]) if (JSON.stringify(b.theme[key]) !== JSON.stringify(s.merged![key])) emit(s, [sharedMessage(b, key, `changes ${key}`)]);
+    refuse(s, b, setsChanges(theme.placed, low.placed));
     if (b.route === "island") {
       out.islands.push({ run: b, low });
       continue;
     }
-    const [parts, globals] = [brandRules(theme.placed, low.placed, b.name), brandRules(placedGlobals(theme), placedGlobals(low), b.name)];
+    const [parts, globals] = [brandRules(theme.placed, low.placed, b.name, low.context), brandRules(placedGlobals(theme), placedGlobals(low), b.name, low.context)];
     out.parts.push(...parts.rules);
     out.globals.push(...globals.rules.map(({ part: _p, ...r }) => r));
     refuse(s, b, [...parts.problems, ...globals.problems]);
@@ -1063,13 +1070,16 @@ const sharedMessage = (b: BrandRun, path: string, problem: string): Message => {
   const m = scopedMessage(b, path, `${problem}: every scope shares it, so the parent's stays`, "change it in the parent, or make it an unscoped child (white-label)");
   return { ...m, code: "merge.scoped-shared", level: CODES["merge.scoped-shared"].level };
 };
-const refuse = (s: State, b: BrandRun, problems: readonly RuleProblem[]): unknown => emit(s, problems.map((x) => (x.kind === "env" ? sharedMessage(b, x.source, `changes an accessibility entry of ${x.owner}`) : scopedMessage(b, x.source, ...REFUSED[x.kind](x)))));
+const refuse = (s: State, b: BrandRun, problems: readonly RuleProblem[]): void => {
+  if (problems.length > 0) b.refused = true;
+  emit(s, problems.map((x) => (x.kind === "env" ? sharedMessage(b, x.source, `changes an accessibility entry of ${x.owner}`) : scopedMessage(b, x.source, ...REFUSED[x.kind](x, b.route === "island", Object.keys(x.condition).length === 0 ? "" : ` for ${conditionText(x.condition, textOptions(s.context!, x.owner.split(".")[0]))}`)))));
+};
 /** Each island's rules against the finished rules of the theme: shallower first, for an island inside another says what that one changes too (Q808). */
 function islandRules(s: State, islands: readonly { run: BrandRun; low: LoweredTheme }[]): void {
   if (islands.length === 0) return;
   const parent = compose(s.model!);
   for (const { run, low } of [...islands].sort((a, b) => a.run.entry!.depth - b.run.entry!.depth)) {
-    const rules = [...varyingRules(low.ordered.rules, low.context).rules, ...varyingRules(low.globalOrdered.rules, low.context).rules];
+    const rules = [...varyingRules(low.ordered.rules, low.context, low.placed).rules, ...varyingRules(low.globalOrdered.rules, low.context, placedGlobals(low)).rules];
     run.scoped = scopedRules({
       parent,
       island: compose({ version: VERSION, context: low.context, tokens: run.tokens!, rules }),
@@ -1147,7 +1157,7 @@ const rulesStage: StageFn = (s) => {
   emit(s, statePaint(s.composed, s.context));
   // a moded part declaration becomes a generated variable on its carrier rule (T5.S8, ADR 0003 decision 5)
   const scoped = ruleChanges(s, low);
-  const varied = varyingRules([...ordered.rules, ...scoped.parts], s.context);
+  const varied = varyingRules([...ordered.rules, ...scoped.parts], s.context, low.placed);
   const mixins = isPlain(u) && u["mixins"] ? mixinRules(t, named!.names, s.entries, s.composed, s.context, s.config?.prefix ?? "", s.grammars.subsystems.map((x) => x.key)) : undefined;
   s.mixinPaths = mixins?.paths;
   // a mixin's utility class is above every island and in the markup of every scope: a scoped child can't change what it says, by itself or through a mixin it uses
@@ -1169,7 +1179,7 @@ const rulesStage: StageFn = (s) => {
     emit(s, [msg("build.scoped-root", "globals.reducedMotion", 'reducedMotion: "scoped" limits the floor to the theme root, and the root is :root, so it reaches the whole page', "set root in the config to the theme's own root (root: \".app\"), or write reducedMotion: true")]);
   const { globalOrdered } = low;
   // a moded global entry becomes a generated variable on its carrier, named by the hash of the selector (T5.S15)
-  const globalVaried = varyingRules([...globalOrdered.rules, ...scoped.globals], s.context);
+  const globalVaried = varyingRules([...globalOrdered.rules, ...scoped.globals], s.context, placedGlobals(low));
   emit(s, globalVaried.messages);
   // the same two checks on the global elements (Q931)
   emit(s, statePaint(placeParts(elementParts(globals.entries), s.context), s.context));

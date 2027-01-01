@@ -11,3 +11,8 @@ A child theme with a `route` (an island or a `"mode"` child) can now change a co
 New warning `cascade.mode-hides`: a part that sets a property under some values of a mode only, where another rule of the part (a breakpoint, another axis, a shorthand) sets it for the others. Those values are hidden; set the property there without a mode too.
 
 `refract migrate` no longer says that a scope's rule changes print nowhere.
+
+Fixes for values that vary by a mode:
+
+- In Safari, a property set under some values of a mode only, with nothing below it, lost its value under the others. It now falls back as it does in Chrome.
+- A value a part's mixin sets for a state or a width is no longer replaced, under the other values of the mode, by the part's base value.

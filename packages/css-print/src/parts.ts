@@ -178,8 +178,8 @@ export function declarationsOf(rule: Rule, model: ThemeModel, core: Core, n: Nam
     const modes: ModeRef[] = v.modes.map((m) => ({ name: m, info: model.context.modes[m]! }));
     const expression = toggleExpression(core, prefix, modes, {}, (combo) => {
       const leaf = core.varyingAt(v, combo);
-      // an unlisted leaf is `initial`: the variable is then guaranteed-invalid there, and the declaration's own fallback `revert-layer` applies (Q890; a bare `revert-layer` in the variable never reaches the property)
-      return leaf.kind === "value" ? exprText(leaf.value, n) : leaf.kind === "fallback" ? `var(${name(v, leaf.suffix)})` : "initial";
+      // an unlisted leaf reads a variable nothing declares: the variable is then guaranteed-invalid there (WebKit keeps the word `initial` as text when a toggle stands before it), and the declaration's own fallback `revert-layer` applies (Q890; a bare `revert-layer` in the variable never reaches the property)
+      return leaf.kind === "value" ? exprText(leaf.value, n) : leaf.kind === "fallback" ? `var(${name(v, leaf.suffix)})` : "var(--_)";
     });
     const variable = name(v, v.suffix);
     // the value at the modes' defaults: an unlisted leaf there is `initial`, which reads `unset`; a fallback to another variable has no value of its own here, so no comment

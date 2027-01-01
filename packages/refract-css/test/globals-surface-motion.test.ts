@@ -49,7 +49,7 @@ describe("item 2: a selector's mode entry (Q409)", () => {
     const x = await run({ modes: { theme: ["light", "dark"] }, globals: { elements: { img: { when: [{ if: { mode: { theme: "dark" } }, css: { filter: "brightness(0.85)" } }] } } } });
     expect(x.errors).toEqual([]);
     expect(x.messages.filter((m) => m.code === "build.not-yet")).toEqual([]);
-    expect(out(x, "globals.elements")).toEqual(["img { --_rf-g-nvjrw-filter: var(--rf-theme-light, initial) var(--rf-theme-dark, brightness(0.85)); filter: var(--_rf-g-nvjrw-filter, revert-layer); }"]);
+    expect(out(x, "globals.elements")).toEqual(["img { --_rf-g-nvjrw-filter: var(--rf-theme-light, var(--_)) var(--rf-theme-dark, brightness(0.85)); filter: var(--_rf-g-nvjrw-filter, revert-layer); }"]);
     expect(x.messages.filter((m) => m.code === "cascade.mode-unlisted").map((m) => m.path)).toEqual(["globals.elements.img.when[0].css.filter"]);
   });
   it("a base declaration is the value under every other combination; two modes print the toggle for every combination", async () => {

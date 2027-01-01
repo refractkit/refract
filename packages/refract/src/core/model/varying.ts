@@ -13,10 +13,15 @@ import { formatPath } from "../schema/path.js";
 import { canonicalize, conditionKey, conditionText } from "./condition.js";
 import { BRAND_MODE } from "./brand-name.js";
 import { overlaps } from "./longhands.js";
-import { textOptions } from "./places.js";
+import { cmpTuple, keyTuple } from "./order.js";
+import { bare } from "./paint.js";
+import { placeOf, textOptions } from "./places.js";
+import type { PlacedPart } from "./places.js";
 import { cellAt } from "./varying-at.js";
 import type { Condition, Context, Declaration, Expr, Rule, Varying } from "./types.js";
 
+/** `revert-layer` as a mode's whole value: a variable can't hold it (the variable itself would revert), so nothing is listed there and the declaration falls back to it. */
+const isUnset = (e: Expr): boolean => e.kind === "literal" && JSON.stringify(e.value).includes(':"revert-layer"');
 /** Whether two conditions can hold on one element: neither fixes an axis to another value, nor another box. */
 const together = (a: Condition, b: Condition): boolean => (a.pseudo ?? "") === (b.pseudo ?? "") && Object.entries(a.axis ?? {}).every(([x, v]) => (b.axis?.[x] ?? v) === v);
 
@@ -52,7 +57,8 @@ function combos(modes: readonly string[], context: Context): Record<string, stri
 /** The cell in force under a full combination: the covering cell with the most modes; `undefined` when none, `"gap"` when two cover on different modes and none narrower (core's overlap error). */
 export { cellAt, varyingAt } from "./varying-at.js";
 
-export function varyingRules(rules: readonly Rule[], context: Context): { rules: Rule[]; messages: Message[] } {
+/** `composed`: the parts' composed entries, a used mixin's own conditions among them; without it only what a mixin says without a condition is seen. */
+export function varyingRules(rules: readonly Rule[], context: Context, composed: readonly PlacedPart[] = []): { rules: Rule[]; messages: Message[] } {
   const messages: Message[] = [];
   const order = (m: string): number => context.modes[m]?.order ?? 0;
   const byPart = new Map<string, Rule[]>();
@@ -81,9 +87,13 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
       messages.push(msg("build.not-yet", r.source, "a mode condition in a mixin is not supported yet", "move the mode condition to the part of the component that uses the mixin, or keep it: it is skipped until then"));
       replaced.set(r, null);
     }
-  for (const list of byPart.values()) {
+  const entriesOf = new Map<string, PlacedPart["entries"]>(composed.map((p) => [`${p.owner.path}\u0000${p.part}`, p.entries.filter((e) => e.condition.mode === undefined)] as const));
+  for (const [partKey, list] of byPart) {
     const moded = list.filter((r) => r.condition.mode !== undefined);
     if (moded.length === 0) continue;
+    const folded = new Map((entriesOf.get(partKey) ?? []).map((e) => [conditionKey(bare(e.condition)), e] as const));
+    /** What the part's mixins say of a property at a condition, where its own rule there doesn't. */
+    const mixed = (k: string, r: Rule | undefined, property: string): Expr | undefined => (folded.get(k)?.declarations ?? (r?.use ?? []).flatMap((u) => mixinBase(u))).filter((d) => d.property === property).pop()?.value;
     const first = list[0]!;
     const isGlobal = first.owner.kind === "global";
     const component = isGlobal ? "" : first.owner.path.slice("components.".length);
@@ -113,7 +123,7 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
       const props = [...new Set(ms.flatMap((r) => r.declarations.map((d) => d.property)))];
       const pending: (Omit<Varying, "at"> & { baseAt: number; firstAt: number })[] = [];
       for (const property of props) {
-        const cells = ms.flatMap((r) => r.declarations.filter((d) => d.property === property).map((d) => ({ mode: r.condition.mode!, value: d.value, source: d.source })));
+        const cells = ms.flatMap((r) => r.declarations.filter((d) => d.property === property).map((d) => ({ mode: r.condition.mode!, value: d.value, source: d.source, ...(isUnset(d.value) && { unset: true as const }) })));
         const modes = [...new Set(cells.flatMap((c) => Object.keys(c.mode)))].sort((a, b) => order(a) - order(b));
         const baseAt = original.findIndex((d) => d.property === property);
         let base: Expr | undefined = baseAt >= 0 ? original[baseAt]!.value : undefined;
@@ -121,7 +131,7 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
         let fallback: string | undefined;
         let unlistedBelow = false;
         // a used mixin's declaration of the property at the carrier itself is its base (step 161 H1): the part sets it there, below the mode cells
-        if (base === undefined) base = (own?.use ?? []).flatMap((u) => mixinBase(u)).filter((x) => x.property === property).pop()?.value;
+        base ??= mixed(k, own, property);
         if (base === undefined)
           for (const l of lower) {
             const v = done.get(l)?.find((x) => x.property === property);
@@ -131,38 +141,38 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
               break;
             }
             const r = plainAt(l);
-            const d = r?.declarations.find((x) => x.property === property) ?? (r?.use ?? []).flatMap((u) => mixinBase(u)).find((x) => x.property === property);
-            if (d !== undefined) {
-              base = d.value;
-              break;
-            }
+            base = r?.declarations.find((x) => x.property === property)?.value ?? mixed(l, r, property);
+            if (base !== undefined) break;
           }
         const at = combos(modes, context).map((c) => cellAt(cells, c));
         // under an uncovered value the property is what the base says, else `revert-layer`: not what another rule below this one says (a breakpoint, another axis), nor a shorthand of it. A theme's own mode is warned; a brand
         // would change the theme itself, so it is refused
         if (baseAt < 0 && at.includes(undefined)) {
           const says = (r: Rule): string[] => [...(r.use ?? []).flatMap((u) => mixinBase(u)), ...r.declarations, ...(r.varying ?? [])].map((d) => d.property);
-          const hidden = list.filter((r) => {
+          // the entries only a mixin of the part writes
+          const here = { condition, place: placeOf(condition, context) };
+          const mixins = [...folded].filter(([rk, e]) => rk !== k && !lower.includes(rk) && plainAt(rk) === undefined && Object.keys(condition).length > 0 && together(e.condition, condition) && cmpTuple(keyTuple(e), keyTuple(here)) < 0 && e.place.band === here.place.band && e.place.layer === here.place.layer).map(([, e]) => e);
+          const hidden = [...mixins.filter((e) => e.declarations.some((d) => overlaps(d.property, property))).map((e): Rule => ({ ...lead, use: [], condition: bare(e.condition), declarations: e.declarations })), ...list.filter((r) => {
             const rk = conditionKey(r.condition);
             if (r.condition.mode !== undefined || !together(r.condition, condition) || !says(r).some((p) => overlaps(p, property))) return false;
             return rk === k || lower.includes(rk) ? !says(r).includes(property) : Object.keys(condition).length > 0 && (own ?? lead).order > r.order;
-          });
+          })];
           if (hidden.length > 0) {
-            const here = suffix === "" ? "" : ` at ${suffix}`;
+            const spot = suffix === "" ? "" : ` at ${suffix}`;
             const brand = modes.includes(BRAND_MODE) && cells.every((c) => c.mode[BRAND_MODE] !== undefined);
             const over = [...new Set(hidden.flatMap((r) => says(r).filter((p) => overlaps(p, property)).map((p) => (conditionKey(r.condition) === k ? p : `${p}${Object.keys(r.condition).length > 0 ? ` at ${nameSuffix(r.condition, context, component)}` : ""}`))))].join(", ");
             messages.push(
               msg(
                 brand ? "merge.scoped-structure" : "cascade.mode-hides",
                 cells[0]!.source,
-                `${where} sets ${property}${here} under some values of ${modes.join(", ")} only, and under the others that hides ${over}`,
-                brand ? `write ${property}${here} in the parent too, with the value it has there` : `set ${property}${here} without a mode too, with the value it should have under the others`,
+                `${where} sets ${property}${spot} under some values of ${modes.join(", ")} only, and under the others that hides ${over}`,
+                brand ? `write ${property}${spot} in the parent too, with the value it has there` : `set ${property}${spot} without a mode too, with the value it should have under the others`,
               ),
             );
           }
         }
-        const unlisted = (base === undefined && fallback === undefined && at.includes(undefined)) || (fallback !== undefined && unlistedBelow && at.includes(undefined));
-        if (unlisted && base === undefined && fallback === undefined)
+        const unlisted = (base === undefined && fallback === undefined && at.includes(undefined)) || (fallback !== undefined && unlistedBelow && at.includes(undefined)) || cells.some((c) => c.unset);
+        if (unlisted && base === undefined && fallback === undefined && at.includes(undefined))
           messages.push(msg("cascade.mode-unlisted", cells[0]!.source, `${where} sets ${property} under some values of ${modes.join(", ")} only, and nothing below sets it: under the others it falls back to what lower layers set (revert-layer)${isGlobal ? "; other globals.elements entries that match the same element in this layer are dropped too" : ""}`, `set ${property} on the ${what} without a mode for the other values, or list every value`));
         const name = hash !== undefined ? partVarName("g", hash, varyingName(property), suffix === "" ? {} : { condition: suffix }) : partVarName(component, part, varyingName(property), suffix === "" ? {} : { condition: suffix });
         const clash = names.get(name);

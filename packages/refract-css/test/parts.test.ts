@@ -68,7 +68,7 @@ describe("the forms (acceptance 2)", () => {
   });
   it("no base: initial under the unlisted value and revert-layer on the reader (Q890), reported; every value listed: no base", async () => {
     const a = await root({ root: { when: [{ if: { mode: { density: "compact" } }, css: { padding: "2px" } }] } });
-    expect(a.out).toEqual(["--_df-b-root-padding: var(--df-density-comfortable, initial) var(--df-density-compact, 2px);", "padding: var(--_df-b-root-padding, revert-layer);"]);
+    expect(a.out).toEqual(["--_df-b-root-padding: var(--df-density-comfortable, var(--_)) var(--df-density-compact, 2px);", "padding: var(--_df-b-root-padding, revert-layer);"]);
     expect(a.messages.map((m) => m.code)).toContain("cascade.mode-unlisted");
     const b = await root({ root: { when: [{ if: { mode: { density: "compact" } }, css: { padding: "2px" } }, { if: { mode: { density: "comfortable" } }, css: { padding: "1px" } }] } });
     expect(b.out[0]).toBe("--_df-b-root-padding: var(--df-density-comfortable, 1px) var(--df-density-compact, 2px);");
@@ -87,7 +87,7 @@ describe("the forms (acceptance 2)", () => {
     expect(a.out).toEqual(["--_df-b-root-padding-md: var(--df-density-comfortable, 1px) var(--df-density-compact, 2px);", "padding: var(--_df-b-root-padding-md);"]);
     const x = await run(theme({ root: {}, icon: { when: [{ if: { within: { part: "root", state: "hover" }, mode: { density: "compact" } }, css: { padding: "2px" } }] } }));
     const icon = part(x.model, "components.b", "icon")[0]!;
-    expect(x.lines(icon)[0]).toBe("--_df-b-icon-padding-within-root-hover: var(--df-density-comfortable, initial) var(--df-density-compact, 2px);");
+    expect(x.lines(icon)[0]).toBe("--_df-b-icon-padding-within-root-hover: var(--df-density-comfortable, var(--_)) var(--df-density-compact, 2px);");
     expect(printPartRule(icon, x.model.context, "df")![0]!.selector).toBe(":where(.df-b:hover) .df-b-icon");
   });
   it("Q891: an unlisted value under a condition reads what the part sets below: the base value, or the base variable when it varies", async () => {

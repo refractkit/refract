@@ -366,7 +366,7 @@ export interface Varying {
   /** The modes the cells read, in registry order: the toggle expression's nesting. */
   readonly modes: readonly string[];
   /** One value per mode combination the entries write; a combination cell beats a single-mode one (the pair rule). */
-  readonly cells: readonly { readonly mode: Readonly<Record<string, string | true>>; readonly value: Expr; readonly source: Source }[];
+  readonly cells: readonly { readonly mode: Readonly<Record<string, string | true>>; readonly value: Expr; readonly source: Source; /** The value is `revert-layer`: nothing is declared there. @experimental Experimental after the 0.2 freeze: a 0.2.x patch may change it, with a changelog note. */ readonly unset?: true }[];
   /** The value under a combination no cell covers: the carrier's own declaration, else what the part sets below the carrier as a value. */
   readonly base?: Expr;
   /** What the part sets below the carrier when it varies there (the carrier without its state, then the base condition): that variable's `suffix`, read where no cell covers. @experimental Experimental until the SCSS and styled-components adapters: a 0.2.x patch may change it, with a changelog note. */

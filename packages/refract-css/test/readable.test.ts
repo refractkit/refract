@@ -194,7 +194,7 @@ describe("part toggles (`--_<prefix>-<component>-<part>-<property>`)", () => {
   });
   it("a default leg of `initial` reads `unset`", async () => {
     const file = (await built())["theme.css"]!;
-    expect(lineOf(file, "--_df-card-root-outline-color")).toBe("    --_df-card-root-outline-color: var(--df-theme-light, initial) var(--df-theme-dark, blue); /* = unset */");
+    expect(lineOf(file, "--_df-card-root-outline-color")).toBe("    --_df-card-root-outline-color: var(--df-theme-light, var(--_)) var(--df-theme-dark, blue); /* = unset */");
   });
   it("a join with a token is resolved from the model and folded (`≈` over a live step)", async () => {
     const file = (await built())["theme.css"]!;

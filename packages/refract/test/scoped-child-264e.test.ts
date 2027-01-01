@@ -44,7 +44,7 @@ describe("C1: a scoped child's rule changes reach the model (ADR 0001 decision 9
     const m = found(await withChild("island", gone), "merge.scoped-structure");
     expect(m).toHaveLength(1);
     expect(m[0]!.problem).toContain("removes color from box.root");
-    expect(m[0]!.fix).toContain("write the value you want instead");
+    expect(m[0]!.fix).toContain("write the value color should have there");
     expect(found(await withChild("mode", gone), "merge.scoped-structure")).toEqual([]);
   });
   it("a brand that adds a longhand beside the parent's shorthand is refused: the theme's own padding would change", async () => {
@@ -125,6 +125,34 @@ describe("round 2: removals, names the parent lacks, and the child's file (ADR 0
       expect(found(r, "merge.scoped-structure").map((m) => m.path)).toEqual(["components.badge"]);
     });
   }
+  it("a changed `sets` is refused on both routes, and an island that only asks for what it can't have is not called empty", async () => {
+    const theme = { format: 2, modes: { tone: { values: ["a", "b"], default: "a" } }, components: { box: { sets: { tone: "a" }, css: { color: "#111111", padding: 4 } } } };
+    for (const route of ["island", "mode"]) {
+      const r = await build(theme as never, { prefix: "df", adapters: [], themes: [{ name: "main", theme }, { name: "kid", theme: { format: 2, extends: theme, components: { box: { sets: { tone: "b" } } } }, route }] } as never, { theme: "main" } as never);
+      expect(r.messages.filter((m) => m.level === "error").map((m) => [m.code, m.problem.includes("changes the mode box.root sets")]), route).toEqual([["merge.scoped-structure", true]]);
+      expect(r.messages.some((m) => m.code === "build.scope-empty")).toBe(false);
+    }
+  });
+  it("what a brand removes: one value below stands in, more than one is refused with the place and the condition as a theme writes it", async () => {
+    const parentOf = { format: 2, components: { box: { css: { padding: 4, color: "#111111" }, states: { hover: { css: { paddingLeft: 9, color: "#222222" } }, active: { css: { padding: 7 } } } } } };
+    const say = async (css: object) => {
+      const kid = { format: 2, extends: parentOf, components: { box: { states: { hover: { css } } } } };
+      const r = await build(parentOf as never, { prefix: "df", adapters: [], themes: [{ name: "main", theme: parentOf }, { name: "kid", theme: kid, route: "mode" }] } as never, { theme: "main" } as never);
+      return r.messages.filter((m) => m.level === "error");
+    };
+    expect(await say({ color: null })).toEqual([]);
+    // `active` is above `hover`: it doesn't stand in the way
+    expect(await say({ paddingLeft: null })).toEqual([]);
+    const two = { format: 2, components: { box: { css: { padding: 4 }, axes: { kind: { soft: { css: { paddingLeft: 9 } } } } } } };
+    const kid = { format: 2, extends: two, components: { box: { axes: { kind: { soft: { css: { paddingLeft: null } } } } } } };
+    for (const [route, why] of [["mode", "other rules of the part set it there too"], ["island", "the parent's value would come back"]] as const) {
+      const r = await build(two as never, { prefix: "df", adapters: [], themes: [{ name: "main", theme: two }, { name: "kid", theme: kid, route }] } as never, { theme: "main" } as never);
+      const found = r.messages.filter((m) => m.level === "error");
+      expect(found.map((m) => m.path), route).toEqual([route === "mode" ? "brands.kid.components.box.axes.kind.soft.css.paddingLeft" : "components.box.axes.kind.soft.css.paddingLeft"].map((p) => p.replace("brands.kid.", "")));
+      expect(found[0]!.problem).toContain("removes paddingLeft from box.root for kind=soft");
+      expect(found[0]!.problem).toContain(why);
+    }
+  });
   it("the new messages name the child's own file (S3)", async () => {
     const kid = { format: 2, extends: parent, breakpoints: { md: 800 }, components: { box: { axes: { size: { lg: { css: { padding: 6 } } } } } } };
     const calm = { format: 2, extends: parent, components: { box: { parts: { root: { css: { color: null } } } } } };

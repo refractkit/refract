@@ -582,7 +582,7 @@ stable ValueEntry.when | when: readonly WhenValue[];
 stable Varying | interface Varying
 experimental Varying.at | readonly at: number;
 stable Varying.base | readonly base?: Expr;
-stable Varying.cells | readonly cells: readonly { readonly mode: Readonly<Record<string, string | true>>; readonly value: Expr; readonly source: Source; }[];
+stable Varying.cells | readonly cells: readonly { readonly mode: Readonly<Record<string, string | true>>; readonly value: Expr; readonly source: Source; readonly unset?: true; }[];
 experimental Varying.fallback | readonly fallback?: string;
 experimental Varying.hash | readonly hash?: string;
 stable Varying.modes | readonly modes: readonly string[];
