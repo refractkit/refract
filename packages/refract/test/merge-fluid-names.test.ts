@@ -90,3 +90,56 @@ describe("a name `fluid` or `modes` merges as any other", () => {
     }
   });
 });
+
+describe("a child theme that stops a scale's growth, and its parent's brands", () => {
+  const full = { from: 400, to: 800, base: 8 };
+  const parent = (brand: R, slot: R = { fluid: { from: 400, to: 800, base: 6 } }, top: R = {}): R => ({ format: 2, modes: { density: ["cozy", "compact"] }, ...top, layout: { spacing: { base: 4, scale: { md: 4 }, ...slot } }, brands: { b: { layout: { spacing: brand } } } });
+  const off = { layout: { spacing: { fluid: null } } };
+  const inBrand = (spacing: unknown): R => ({ brands: { b: { layout: { spacing } } } });
+  const grown = async (theme: R) => {
+    const r = await build(theme as never, { adapters: [] } as never);
+    const t = r.model?.tokens.find((x) => x.path === "layout.spacing.md");
+    return { messages: r.messages.filter((m) => m.level !== "note").map((m) => `${m.level} ${m.code} ${m.path}`), theme: t?.value.kind === "fluid", brand: (t?.overrides ?? []).some((o) => o.value.kind === "fluid") };
+  };
+  const plain = { messages: [], theme: false, brand: false };
+
+  it("stops it in the brand too, its range its own or the theme's, with breakpoints or none, and in the brand's mode entry", async () => {
+    for (const top of [{}, { breakpoints: { sm: 400, xl: 1200 } }])
+      for (const brand of [{ fluid: full }, { fluid: { base: 8 } }, { base: 5, fluid: full }, { fluid: full, modes: { density: { compact: { fluid: { base: 9 } } } } }, { modes: { density: { compact: { fluid: { base: 9 } } } } }])
+        expect(await grown({ extends: parent(brand, undefined, top), ...off }), JSON.stringify([top, brand])).toEqual(plain);
+  });
+  it("keeps the growth the child writes in the brand, and a brand that keeps its base keeps it", async () => {
+    expect(await grown({ extends: parent({ fluid: full }), ...off, ...inBrand({ fluid: { base: 9 } }) })).toEqual({ messages: [], theme: false, brand: true });
+    expect(await grown({ extends: parent({ fluid: full }), ...inBrand({ base: 5 }) })).toEqual({ messages: [], theme: true, brand: true });
+  });
+  it("a null in the child's brand is quiet where the parent's brand grew, and still warns where nothing did", async () => {
+    expect(await grown({ extends: parent({ fluid: full }), ...off, ...inBrand({ fluid: null }) })).toEqual(plain);
+    expect(await grown({ extends: parent({ fluid: full }, {}), ...inBrand({ fluid: null }) })).toEqual(plain);
+    expect((await grown({ extends: parent({ base: 5 }, {}), ...inBrand({ fluid: null }) })).messages).toEqual(["warning merge.null-missing brands.b.layout.spacing.fluid"]);
+    const r = await grown({ extends: parent({ fluid: full }), ...inBrand({ fluid: null }) });
+    expect(r).toEqual({ messages: [], theme: true, brand: false });
+  });
+  it("leaves a brand's growth where the parent's scale itself does not grow: the null has nothing to stop, and says so", async () => {
+    expect(await grown({ extends: parent({ fluid: full }, {}), ...off })).toEqual({ messages: ["warning merge.null-missing layout.spacing.fluid"], theme: false, brand: true });
+  });
+  it("goes by the brand and the scale: every brand stops, another scale goes on, and a brand may be called fluid", async () => {
+    const size = { sizes: { base: 4, scale: { md: 4 }, fluid: full } };
+    const two: R = { ...parent({ fluid: full }), brands: { b: { layout: { spacing: { fluid: full }, ...size } }, fluid: { layout: { spacing: { fluid: { base: 9 } } } } } };
+    (two["layout"] as R)["sizes"] = size.sizes;
+    const r = await build({ extends: two, ...off } as never, { adapters: [] } as never);
+    expect(r.messages.filter((m) => m.level !== "note")).toEqual([]);
+    const fluidIn = (path: string) => { const t = r.model!.tokens.find((x) => x.path === path)!; return [t.value.kind === "fluid", (t.overrides ?? []).filter((o) => o.value.kind === "fluid").length]; };
+    expect(fluidIn("layout.spacing.md")).toEqual([false, 0]);
+    expect(fluidIn("layout.sizes.md")[0]).toBe(true);
+  });
+  it("through three levels: a grandchild stops it, and after a child stopped it a grandchild's brand names its own range", async () => {
+    expect(await grown({ extends: { extends: parent({ fluid: full }) }, ...off })).toEqual(plain);
+    const mid = { extends: parent({ fluid: full }), ...off };
+    expect(await grown({ extends: mid, ...inBrand({ fluid: full }) })).toEqual({ messages: [], theme: false, brand: true });
+    expect((await grown({ extends: mid, ...inBrand({ fluid: { base: 9 } }) })).messages).toEqual(["error build.generator-invalid brands.b.layout.spacing.fluid"]);
+  });
+  it("leaves a colour token called fluid in a brand alone: its error stays", async () => {
+    const r = await build({ extends: { format: 2, colors: { grp: { base: "#111111", fluid: { base: "#222222", soft: "#333333" } } }, brands: { b: { colors: { grp: { fluid: { base: "#444444" } } } } } }, colors: { grp: { fluid: null } } } as never, { adapters: [] } as never);
+    expect(r.messages.filter((m) => m.level !== "note").map((m) => `${m.level} ${m.code} ${m.path}`)).toEqual(["error merge.scoped-structure brands.b.colors.grp.fluid"]);
+  });
+});

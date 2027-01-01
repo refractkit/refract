@@ -352,7 +352,7 @@ Also:
 - A step whose large end is the smaller one shrinks as the window grows; a note says so (`value.fluid-shrinks`).
 - A size between two others (`lead` above) starts at the first one's small size and ends at the second one's large size. Two plain numbers for one size have no form of their own: give each end a token, or write the text yourself (`"clamp(40px, 2rem + 2vw, 72px)"`).
 - At runtime, [`retheme`](brands.md#brands-at-run-time) changes the small seed and works out every step again. The large seed moves only in a `live` scale; in any other, change it with a brand or a child theme.
-- A mode or a brand changes one field (`fluid: { base: 22 }`) or stops the growth (`fluid: null`). A value for a width (`at`) and a pinned step are plain sizes.
+- A mode or a brand changes one field (`fluid: { base: 22 }`) or stops the growth (`fluid: null`). A child theme that writes `fluid: null` on a growing scale stops it in its parent's modes and brands too. To keep one brand growing, write `fluid` in that brand of the child, with its `from` and `to`: the range above it is gone too. A value for a width (`at`) and a pinned step are plain sizes.
 - A live scale prints both seeds as variables (`--acme-text-px`, `--acme-text-fluid-base`), so setting either in CSS moves every step.
 - A `clamp()` you write yourself (`hero: "clamp(2rem, 5vw, 4rem)"`) stays as written and follows no seed.
 

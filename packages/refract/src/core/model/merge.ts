@@ -141,16 +141,21 @@ const isFluid = (n: AnyNode | undefined): boolean => n !== undefined && (n === f
 const keepsNull = (n: AnyNode | undefined): boolean => n !== undefined && (n === fluidEntry || n === (fluidEntry as DefNode).partial() || n === (fluid as DefNode).partial());
 const childOf = (n: AnyNode | undefined, k: string): AnyNode | undefined => (n?.tag === "obj" ? (n.props[k]?.node ?? n.opts.rest?.value) : undefined);
 
+/** The node a value is read by, every choice on the way resolved: a brand's slot is null or a token, and a token a bare value or an object. */
+function valueNode(n0: AnyNode | undefined, v: unknown): AnyNode | undefined {
+  let n = n0;
+  do n = n && nodeOf(n, v);
+  while (n?.tag === "choice");
+  return n;
+}
+
 /**
  * A node the parent lacks, copied whole: the markers stripped and recorded, a `null` (nothing to remove) warned and dropped. `replacing` is
  * the node a `$replace` replaces (the parent has it): inside it a `null` has nothing to say, and the node's own `$replace` is no surprise; a
  * `$replace` anywhere else replaces nothing, and a note says it adds.
  */
 function copyNew(n0: AnyNode | undefined, v: unknown, path: Seg[], ctx: Ctx, replacing = false): unknown {
-  let n = n0;
-  // a choice may hold a choice: a brand's slot is null or a token, and a token a bare value or an object
-  do n = n && nodeOf(n, v);
-  while (n?.tag === "choice");
+  const n = valueNode(n0, v);
   if (Array.isArray(v)) return v.map((x, i) => copyNew(n?.tag === "arr" ? n.item : undefined, x, [...path, i], ctx, replacing));
   if (!isPlain(v)) return v;
   const out: Dict = {};
@@ -1103,6 +1108,28 @@ function reportAdditions(ctx: Ctx): void {
   }
 }
 
+/** The value at a path of plain objects. */
+const dig = (v: unknown, ...keys: string[]): unknown => keys.reduce<unknown>((x, k) => (isPlain(x) ? x[k] : undefined), v);
+/**
+ * A scale's growth in the brands of a merged child theme. A child that stops the growth its parent's scale has stops it in the parent's brands too, as in its mode entries: a `fluid`
+ * the child writes in its own brand stays. And a brand's `null` over a parent's brand that grew has done its work where the theme itself does not grow.
+ */
+function brandsFluid(root: AnyNode, P: Dict, C: Dict, merged: Dict): void {
+  for (const [b, brand] of Object.entries(isPlain(merged["brands"]) ? merged["brands"] : {}))
+    for (const [d, domain] of Object.entries(isPlain(brand) ? brand : {}))
+      for (const [s, e] of Object.entries(isPlain(domain) ? domain : {})) {
+        const was = dig(P, "brands", b, d, s);
+        const slot = dig(merged, d, s);
+        if (!isPlain(e) || !isPlain(was) || !isPlain(slot) || !isFluid(childOf(valueNode(childOf(valueNode(childOf(root, d), merged[d]), s), slot), "fluid"))) continue;
+        const own = dig(C, "brands", b, d, s);
+        if (dig(C, d, s, "fluid") === null && isPlain(dig(P, d, s, "fluid"))) {
+          if (dig(own, "fluid") === undefined) delete e["fluid"];
+          if (isPlain(e["modes"])) e["modes"] = withoutFluid(e["modes"], dig(own, "modes"));
+        }
+        if (e["fluid"] === null && isPlain(was["fluid"]) && slot["fluid"] === undefined) delete e["fluid"];
+      }
+}
+
 function mergeWith(parent: object, child: object, options: MergeOptions, route: Walk): MergeResult {
   const P = parent as Dict;
   const C = child as Dict;
@@ -1148,6 +1175,7 @@ function mergeWith(parent: object, child: object, options: MergeOptions, route: 
   const body = root.tag === "obj" ? mergeObj(root, base, own, [], ctx) : clone(own);
   const external = C["external"] ?? P["external"];
   const merged = clone<Dict>({ format: P["format"] ?? C["format"] ?? 2, ...(external !== undefined && { external }), ...body });
+  if (route === undefined) brandsFluid(root, P, C, merged);
   if (route !== undefined && route !== "brand") {
     // a scoped child holds no brand: only an unscoped child adds or removes one (Q461), and the page's brands do not reach an island (Q457)
     if (C["brands"] !== undefined)
