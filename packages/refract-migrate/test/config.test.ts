@@ -457,25 +457,19 @@ describe("6. scopes and child configs (steps 219, review Q1244-Q1248)", () => {
     expect(existsSync(join(dir, "refract"))).toBe(false);
   });
 
-  it("4. a scoped child that changes rules: the item says no route prints them, is in Not built yet, names the rules, and the migrated child still builds", () => {
+  it("4. a scoped child that changes rules: the item names the rules and asks for a look, and the built sheet holds them for the brand", () => {
     const dir = project("scope-rules.config.ts", BASE_RULES);
     const r = migrate(dir, "scope-rules.config.ts");
     ok(r);
     const rules = itemsOf(r.stdout).filter((i) => i.kind === "scoped-rules");
     expect(rules).toHaveLength(1);
-    expect(rules[0]!.what).toContain("prints a scoped child's rule changes on neither route");
-    expect(rules[0]!.fix).toBe("keep the change in the parent (a rule cannot be scoped to a brand yet: a condition cannot name the generated brand mode), or wait for a later 0.2 release");
+    expect(rules[0]!.what).toContain("0.2 prints both inside the scope");
     expect(rules[0]!.entries).toEqual(["components.recipes.button"]);
-    const report = read(dir, "migrate-report.md");
-    expect(report.indexOf("## Not built yet")).toBeGreaterThan(-1);
-    expect(report.indexOf("promo changes rules")).toBeGreaterThan(report.indexOf("## Not built yet"));
     const built = buildIn(dir, "--json");
     ok(built);
-    // core warns (build.not-yet) that the brand's rule changes have no carrier yet, and the gap is pinned: the rule is not in the CSS
-    expect((JSON.parse(built.stdout) as { messages: { code: string; level: string; problem: string }[] }).messages).toContainEqual(expect.objectContaining({ code: "build.not-yet", level: "warning", problem: expect.stringContaining("brand-mode child promo changes 1 rule") }));
+    expect((JSON.parse(built.stdout) as { messages: { level: string }[] }).messages.filter((m) => m.level !== "note")).toEqual([]);
     const css = read(dir, "dist/theme.css");
-    expect(css).toContain("display: block");
-    expect(css).not.toContain("inline-flex");
+    expect(css).toMatch(/brand-default, block\) var\(--[\w-]*brand-promo, inline-flex\)/);
   });
 
   it("5. a token the child adds that the parent lacks is one decision item each; with a parent that does not load, a standing line in Next steps", () => {

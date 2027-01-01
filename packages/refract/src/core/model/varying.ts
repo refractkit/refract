@@ -11,9 +11,14 @@ import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
 import { formatPath } from "../schema/path.js";
 import { canonicalize, conditionKey, conditionText } from "./condition.js";
+import { BRAND_MODE } from "./brand-name.js";
+import { overlaps } from "./longhands.js";
 import { textOptions } from "./places.js";
 import { cellAt } from "./varying-at.js";
 import type { Condition, Context, Declaration, Expr, Rule, Varying } from "./types.js";
+
+/** Whether two conditions can hold on one element: neither fixes an axis to another value, nor another box. */
+const together = (a: Condition, b: Condition): boolean => (a.pseudo ?? "") === (b.pseudo ?? "") && Object.entries(a.axis ?? {}).every(([x, v]) => (b.axis?.[x] ?? v) === v);
 
 const msg = (code: Code, path: string, problem: string, fix: string): Message => ({ code, level: CODES[code].level, path, problem, fix });
 
@@ -133,6 +138,29 @@ export function varyingRules(rules: readonly Rule[], context: Context): { rules:
             }
           }
         const at = combos(modes, context).map((c) => cellAt(cells, c));
+        // under an uncovered value the property is what the base says, else `revert-layer`: not what another rule below this one says (a breakpoint, another axis), nor a shorthand of it. A theme's own mode is warned; a brand
+        // would change the theme itself, so it is refused
+        if (baseAt < 0 && at.includes(undefined)) {
+          const says = (r: Rule): string[] => [...(r.use ?? []).flatMap((u) => mixinBase(u)), ...r.declarations, ...(r.varying ?? [])].map((d) => d.property);
+          const hidden = list.filter((r) => {
+            const rk = conditionKey(r.condition);
+            if (r.condition.mode !== undefined || !together(r.condition, condition) || !says(r).some((p) => overlaps(p, property))) return false;
+            return rk === k || lower.includes(rk) ? !says(r).includes(property) : Object.keys(condition).length > 0 && (own ?? lead).order > r.order;
+          });
+          if (hidden.length > 0) {
+            const here = suffix === "" ? "" : ` at ${suffix}`;
+            const brand = modes.includes(BRAND_MODE) && cells.every((c) => c.mode[BRAND_MODE] !== undefined);
+            const over = [...new Set(hidden.flatMap((r) => says(r).filter((p) => overlaps(p, property)).map((p) => (conditionKey(r.condition) === k ? p : `${p}${Object.keys(r.condition).length > 0 ? ` at ${nameSuffix(r.condition, context, component)}` : ""}`))))].join(", ");
+            messages.push(
+              msg(
+                brand ? "merge.scoped-structure" : "cascade.mode-hides",
+                cells[0]!.source,
+                `${where} sets ${property}${here} under some values of ${modes.join(", ")} only, and under the others that hides ${over}`,
+                brand ? `write ${property}${here} in the parent too, with the value it has there` : `set ${property}${here} without a mode too, with the value it should have under the others`,
+              ),
+            );
+          }
+        }
         const unlisted = (base === undefined && fallback === undefined && at.includes(undefined)) || (fallback !== undefined && unlistedBelow && at.includes(undefined));
         if (unlisted && base === undefined && fallback === undefined)
           messages.push(msg("cascade.mode-unlisted", cells[0]!.source, `${where} sets ${property} under some values of ${modes.join(", ")} only, and nothing below sets it: under the others it falls back to what lower layers set (revert-layer)${isGlobal ? "; other globals.elements entries that match the same element in this layer are dropped too" : ""}`, `set ${property} on the ${what} without a mode for the other values, or list every value`));

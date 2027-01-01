@@ -20,26 +20,38 @@ const withChild = (route: "island" | "mode", own: R, config: R = {}): Promise<Bu
 };
 const found = (r: BuildResult, code: string) => r.messages.filter((m) => m.code === code);
 
-describe("C1: a scoped child's rule changes that do not print are a build.not-yet warning (ADR 0010 decision 8, line 529: changed rules come with the island rule carrier; ADR 0001 decision 9)", () => {
+describe("C1: a scoped child's rule changes reach the model (ADR 0001 decision 9, ADR 0010 decision 8; step 213)", () => {
+  const own = { components: { box: { parts: { root: { css: { color: "#222222" } } } } } };
   for (const route of ROUTES)
-    it(`${route}: a changed component and a changed global are one warning that names both paths`, async () => {
-      const r = await withChild(route, { components: { box: { parts: { root: { css: { color: "#222222" } } } } }, globals: { themeSurface: { color: "#222222", background: "#ffffff" } } });
-      const w = found(r, "build.not-yet").filter((m) => m.path.startsWith("themes["));
-      expect(w).toHaveLength(1);
-      expect(w[0]!.level).toBe("warning");
-      expect(w[0]!.problem).toContain("components.box");
-      expect(w[0]!.problem).toContain("globals.themeSurface");
-      expect(found(r, "build.brand-rules")).toEqual([]);
-    });
-  for (const route of ROUTES)
-    it(`${route}: a child that changes tokens only has no not-yet warning`, async () => {
-      const r = await withChild(route, { colors: { ink: "#222222" } });
+    it(`${route}: a changed component says nothing but what the route's print costs`, async () => {
+      const r = await withChild(route, own);
+      expect(r.messages.filter((m) => m.level !== "note")).toEqual([]);
       expect(found(r, "build.not-yet")).toEqual([]);
+      expect(found(r, "build.scope-empty")).toEqual([]);
     });
-  it("check --strict (the strict option) raises it to an error, as for the other not-yet keys", async () => {
-    const kid = { format: 2, extends: parent, components: { box: { parts: { root: { css: { color: "#222222" } } } } } };
-    const r = await build(parent as never, { prefix: "df", adapters: [], themes: [{ name: "main", theme: parent }, { name: "kid", theme: kid, route: "island" }] } as unknown as RefractConfig, { theme: "main", strict: true } as never);
-    expect(found(r, "build.not-yet").map((m) => m.level)).toEqual(["error"]);
+  for (const route of ROUTES)
+    it(`${route}: an entry for a condition the part doesn't have is refused; an accessibility entry and the utility list are a warning, and the parent's stay`, async () => {
+      const r = await withChild(route, { components: { box: { parts: { root: { when: [{ if: { at: "md" }, css: { margin: 3 } }, { if: { env: "forced-colors" }, css: { margin: 4 } }] } } } }, utilities: { layout: true } });
+      const m = found(r, "merge.scoped-structure");
+      expect(r.messages.filter((x) => x.level === "error" && x.code !== "merge.scoped-structure")).toEqual([]);
+      expect(m.map((x) => x.path).sort()).toEqual(["components.box.parts.root.when[0]"]);
+      const shared = found(r, "merge.scoped-shared");
+      expect(shared.map((x) => [x.path, x.level]).sort()).toEqual([["components.box.parts.root.when[1]", "warning"], ["utilities", "warning"]]);
+      expect(m.every((x) => x.level === "error" && x.theme === "kid" && x.fix?.includes("unscoped child"))).toBe(true);
+    });
+  it("an island that removes a declaration is refused, with what to write; a brand-mode child may", async () => {
+    const gone = { components: { box: { parts: { root: { css: { color: null } } } } } };
+    const m = found(await withChild("island", gone), "merge.scoped-structure");
+    expect(m).toHaveLength(1);
+    expect(m[0]!.problem).toContain("removes color from box.root");
+    expect(m[0]!.fix).toContain("write the value you want instead");
+    expect(found(await withChild("mode", gone), "merge.scoped-structure")).toEqual([]);
+  });
+  it("a brand that adds a longhand beside the parent's shorthand is refused: the theme's own padding would change", async () => {
+    const m = found(await withChild("mode", { components: { box: { axes: { size: { sm: { css: { paddingLeft: 9 } } } } } } }), "merge.scoped-structure");
+    expect(m).toHaveLength(1);
+    expect(m[0]!.problem).toContain("hides padding");
+    expect(m[0]!.fix).toContain("write paddingLeft at size=sm in the parent too");
   });
 });
 
@@ -108,25 +120,21 @@ describe("round 2: removals, names the parent lacks, and the child's file (ADR 0
       expect(paths).toContain("components.box.axes.size.sm");
       expect(found(r, "merge.scoped-structure").every((m) => m.problem.includes("removes"))).toBe(true);
     });
-    it(`${route}: a component the parent lacks is refused once and is not in the rule-change warning (S2)`, async () => {
+    it(`${route}: a component the parent lacks is refused once, and its rules are not reported too (S2)`, async () => {
       const r = await withChild(route, { components: { box: { parts: { root: { css: { color: "#222222" } } } }, badge: { css: { margin: 1 } } } });
       expect(found(r, "merge.scoped-structure").map((m) => m.path)).toEqual(["components.badge"]);
-      const w = found(r, "build.not-yet").filter((m) => m.path.startsWith("themes["));
-      expect(w[0]!.problem).toContain("components.box");
-      expect(w[0]!.problem).not.toContain("components.badge");
-      expect(w[0]!.problem).toContain("changes 1 rule of its parent (components.box), which is printed nowhere");
     });
   }
   it("the new messages name the child's own file (S3)", async () => {
     const kid = { format: 2, extends: parent, breakpoints: { md: 800 }, components: { box: { axes: { size: { lg: { css: { padding: 6 } } } } } } };
-    const calm = { format: 2, extends: parent, components: { box: { parts: { root: { css: { color: "#222222" } } } } } };
+    const calm = { format: 2, extends: parent, components: { box: { parts: { root: { css: { color: null } } } } } };
     const cfg = { prefix: "df", adapters: [], themes: [{ name: "main", theme: parent }, { name: "kid", theme: "./kid.ts", route: "island" }] } as unknown as RefractConfig;
     const r = await build(parent as never, cfg, { theme: "main", scoped: { kid: { raw: kid, file: "kid.ts" } }, file: "theme.ts" } as never);
     const m = r.messages.filter((x) => x.code === "merge.scoped-structure");
     expect(m.length).toBeGreaterThan(0);
     for (const x of m) expect(x.file, x.path).toBe("kid.ts");
     const r2 = await build(parent as never, cfg, { theme: "main", scoped: { kid: { raw: calm, file: "kid.ts" } }, file: "theme.ts" } as never);
-    const w = r2.messages.filter((x) => x.code === "build.not-yet" && x.path.startsWith("themes["));
+    const w = r2.messages.filter((x) => x.code === "merge.scoped-structure");
     expect(w.map((x) => x.file)).toEqual(["kid.ts"]);
   });
 });

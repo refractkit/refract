@@ -711,12 +711,15 @@ The CSS tab shows the rose `--acme-color-brand-700` and `--acme-spacing-md: 20px
 <!-- level: advanced personas=5,6 -->
 ## What a scoped child may change
 
-A child in the config with a `route` (`"island"` or `"mode"`: [Values](../reference/values.md#values-themes-route); an island or a `mode` child, see [Brands](brands.md#write-a-rule-for-one-brand)) is scoped: it changes values and nothing structural, because the markup and the manifest must be the same inside every scope. The build refuses what is structural, each at its own path. A child with no `route` is a theme of its own and may change anything. A child over a theme with [brands](brands.md) inherits them, derived again from its own values.
+A child in the config with a `route` (`"island"` or `"mode"`: [Values](../reference/values.md#values-themes-route); an island or a `mode` child, see [Brands](brands.md#write-a-rule-for-one-brand)) is scoped: it changes values and rules, and nothing structural, because the markup and the manifest must be the same inside every scope. The build refuses what is structural, each at its own path. A child with no `route` is a theme of its own and may change anything. A child over a theme with [brands](brands.md) inherits them, derived again from its own values.
 
 | A child writes | Scoped (`route`) | A theme of its own |
 | --- | --- | --- |
 | a token's value it already has | printed | allowed |
-| a component's declaration or a global | accepted, **not printed yet**: `warning[build.not-yet]` names the paths, and `check --strict` fails on it | allowed |
+| a component's declaration, a mixin's or a global element's | printed | allowed |
+| removing a declaration (`null`) | `"mode"`: printed; `"island"`: error, write the value you want | allowed |
+| a `when` entry for a condition the part doesn't have | error | allowed |
+| an accessibility entry (`env`), `utilities`, `presets`, a mixin that is also a utility class | the parent's stays, with a warning | allowed |
 | a new token, mode or state | error | allowed |
 | a new component, part, axis or axis value | error | allowed |
 | removing a component, part, axis or axis value (`null`, or `$replace` without it) | error | allowed |

@@ -562,6 +562,7 @@ import theme from "./theme.ts";
 export default {
   extends: theme,
   colors: { brand: "#9f1239" },
+  components: { button: { css: { borderRadius: "999px" } } },
 } satisfies RawThemePartialInput;
 ```
 
@@ -576,7 +577,14 @@ export default {
 } satisfies RefractConfig;
 ```
 
-In this release the build prints such a child's token values only. A rule the child changes (a component's declaration or a global) is accepted but printed nowhere yet: the build gives a `warning[build.not-yet]` that names the paths, `refract check --strict` fails on it, and the parent's rule applies inside the child. A child that adds a token, a component, a part, an axis, a mode or a state is refused with `merge.scoped-structure`, and so is one that writes `breakpoints`, `rootSize` or `queryUnit`. A child that must do any of these is a [theme of its own](#build-a-theme-of-its-own-per-client) instead, with no `route`.
+The child's rules keep their order: a `soft` button still has its soft background when the partner changes the plain one, and hover still wins over both. To make that so, an island's file repeats the other rules of a property it changes.
+
+Two things to know:
+
+- An island cannot take a declaration away. Its file is added to `theme.css`, so the parent's value would come back: write the value you want (`outline: "none"`), or use `route: "mode"`.
+- With `route: "mode"`, a property the parent sets only through a shorthand or at another width needs a value in the parent first. The build stops and names it.
+
+A child that adds a token, a component, a part, an axis, a mode or a state is refused with `merge.scoped-structure`, and so is one that writes `breakpoints`, `rootSize` or `queryUnit`. A child that must do any of these is a [theme of its own](#build-a-theme-of-its-own-per-client) instead, with no `route`.
 
 ### Build a theme of its own per client
 

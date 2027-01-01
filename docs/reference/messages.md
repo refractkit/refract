@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 327 codes: 240 of the core and 87 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 329 codes: 242 of the core and 87 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `scss`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -46,9 +46,9 @@ Generated from the library's code registry, the packages' declarations and the t
 | [ref](#ref-references-between-tokens) | References between tokens | 13 |
 | [name](#name-names) | Names | 10 |
 | [condition](#condition-conditions) | Conditions | 10 |
-| [cascade](#cascade-which-rule-wins) | Which rule wins | 13 |
+| [cascade](#cascade-which-rule-wins) | Which rule wins | 14 |
 | [value](#value-values-and-functions) | Values and functions | 33 |
-| [merge](#merge-child-themes) | Child themes | 17 |
+| [merge](#merge-child-themes) | Child themes | 18 |
 | [build](#build-the-build-of-a-whole-theme) | The build of a whole theme | 49 |
 | [adapter](#adapter-adapters) | Adapters | 10 |
 | [config](#config-the-config-file-and-the-theme-list) | The config file and the theme list | 29 |
@@ -150,6 +150,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | <a id="cascade.hover-loses"></a>`cascade.hover-loses` | warning | an entry in the base band sets what hover also sets, so it never shows under hover | add the hover entry for the value | [states](../theme/states.md#keep-a-disabled-part-looking-disabled) |
 | <a id="cascade.sets-conflict"></a>`cascade.sets-conflict` | error | two conditioned `sets` fix one mode to different values and both can hold | make the conditions exclusive, or fix the mode in one | [modes](../theme/modes.md) |
 | <a id="cascade.mode-unlisted"></a>`cascade.mode-unlisted` | note | a part sets a property under some values of a mode only | set it on the part with no mode, or list every value | [modes](../theme/modes.md) |
+| <a id="cascade.mode-hides"></a>`cascade.mode-hides` | warning | a part sets a property under some values of a mode, and under the others that hides what another rule of the part sets (a breakpoint, another axis, a shorthand) | set it there without a mode too, with the value it should have | [modes](../theme/modes.md) |
 | <a id="cascade.mode-expression"></a>`cascade.mode-expression` | note | declarations that vary by mode print as toggle expressions the browser re-evaluates on a flip | nothing: it is a note of the cost | [modes](../theme/modes.md) |
 | <a id="cascade.mode-name-clash"></a>`cascade.mode-name-clash` | error | two properties or conditions that vary by mode would generate one variable name | rename the component variable, or the breakpoint or axis value in the condition | [modes](../theme/modes.md) |
 
@@ -207,7 +208,8 @@ Generated from the library's code registry, the packages' declarations and the t
 | <a id="merge.hidden-base"></a>`merge.hidden-base` | warning | a child writes a bare value over a parent's pair or table, hiding the other values | write what the base hid again beside it: the pair `[light, dark]`, the entries it names (at a width or a mode), or the kept literals it lists | [child themes](../theme/child-themes.md#what-the-merge-does) |
 | <a id="merge.container-size"></a>`merge.container-size` | error | a scoped child changes the sizes of the shared containers | change the sizes in the parent | [child themes](../theme/child-themes.md#what-a-scoped-child-may-change) |
 | <a id="merge.replace-nothing"></a>`merge.replace-nothing` | note | `$replace` is written where the parent has nothing | drop `$replace` | [child themes](../theme/child-themes.md#add-remove-and-replace) |
-| <a id="merge.scoped-structure"></a>`merge.scoped-structure` | error | a scoped child writes a structure (layout columns, stacks, grids, container) | move it to the parent | [child themes](../theme/child-themes.md#what-a-scoped-child-may-change) |
+| <a id="merge.scoped-structure"></a>`merge.scoped-structure` | error | a scoped child (an island or a brand-mode child) changes what every scope shares: a structure, a part, an axis, a condition of a part; or an island removes a declaration | move it to the parent, or make it an unscoped child | [child themes](../theme/child-themes.md#what-a-scoped-child-may-change) |
+| <a id="merge.scoped-shared"></a>`merge.scoped-shared` | warning | a scoped child changes what stays the parent's in every scope: the utility list, a mixin's utility class, presets, an accessibility entry | change it in the parent, or make it an unscoped child | [child themes](../theme/child-themes.md#what-a-scoped-child-may-change) |
 | <a id="merge.scoped-brands"></a>`merge.scoped-brands` | error | a scoped child writes `brands` | write the brands in the parent | [child themes](../theme/child-themes.md#what-a-scoped-child-may-change) |
 | <a id="merge.ratio-over-factors"></a>`merge.ratio-over-factors` | error | a mode or brand writes a ratio over a scale of factors | write new factors or a new `base` | [layout](../theme/layout.md) |
 | <a id="merge.null-missing"></a>`merge.null-missing` | warning | a child writes `null` for a token the parent lacks | remove the line | [child themes](../theme/child-themes.md#add-remove-and-replace) |

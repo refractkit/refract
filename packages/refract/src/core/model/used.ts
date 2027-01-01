@@ -42,7 +42,7 @@ function readsOf(e: Expr, out: Set<string>): void {
 /** The tokens of `model` (and its brands) that something reads: the paths to print under `tokens: "used"`. `scanVars` are the custom-property names found in the scanned files (`--x-colors-accent`). */
 export function usedTokens(model: ThemeModel, scanVars: readonly string[], naming: UsedNaming): Set<string> {
   const used = new Set<string>();
-  for (const rule of model.rules) {
+  for (const rule of [...model.rules, ...(model.scopes ?? []).flatMap((s) => s.rules ?? [])]) {
     for (const d of rule.declarations) readsOf(d.value, used);
     for (const v of rule.varying ?? []) {
       for (const c of v.cells) readsOf(c.value, used);

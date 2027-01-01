@@ -212,7 +212,7 @@ export function entryItems(entries: readonly Entry[], prefix: string | undefined
     if (e.route === "island")
       out.push(item("rename", path, file, `the 0.1 scope ${JSON.stringify(e.scope)} is not one class or one attribute selector, so ${e.name} is an island: it is applied by ${attr(e.name)}`, `change the markup: put ${attr(e.name)} (scope("${e.name}") writes it) where ${e.scope} matched`, [`${e.scope} -> ${attr(e.name)}`]));
     if (e.rules === true)
-      out.push(item("scoped-rules", path, file, `${e.name} changes rules as well as tokens, and 0.2.0 prints a scoped child's rule changes on neither route: an island's rules have no carrier yet, and a brand-mode child's rule changes print nowhere`, "keep the change in the parent (a rule cannot be scoped to a brand yet: a condition cannot name the generated brand mode), or wait for a later 0.2 release", ruleNames(raw)));
+      out.push(item("scoped-rules", path, file, `${e.name} changes rules as well as tokens: 0.2 prints both inside the scope${e.route === "island" ? "; an island cannot remove a declaration of the parent" : ""}`, "compare a page inside the scope with 0.1's", ruleNames(raw)));
     else if (e.route === "mode") out.push(item("done", path, file, `${e.name} changes tokens only, under ${e.scope}: a brand-mode child, so the markup does not change`, "", [`the short form is brands: { ${key(e.name)}: { … } } in the parent theme (its markup is ${attr(e.name)}); the child stays its own file here`]));
   });
   return out;

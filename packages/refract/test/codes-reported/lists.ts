@@ -62,6 +62,7 @@ export const NAMED: Readonly<Record<string, readonly string[]>> = {
   "refract/test/model-merge.test.ts": ["merge.extends-cycle", "merge.external-changed", "merge.format-changed", "merge.remove-missing"],
   "refract/test/model-registry.test.ts": ["build.mode-on-off-mixed"],
   "refract/test/model-tokens.test.ts": ["build.mode-unknown", "build.token-base-missing", "build.token-pair", "build.token-width-tie"],
+  "refract/test/scoped-child-264e.test.ts": ["merge.scoped-shared"],
   "refract/test/model-validate-refs.test.ts": ["ref.group", "ref.relative", "ref.unknown-variable"],
   "refract/test/modes-summary.test.ts": ["build.mode-pad-theme"],
   "refract/test/output-instances.test.ts": ["adapter.capability", "adapter.skipped"],

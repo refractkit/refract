@@ -1,7 +1,7 @@
 // The styled-components adapter (0.2, ADR 0010 decision 3): the `styled` module, printed against the output interface and the shared printing code. So far `GlobalStyle`, a component for each part and structure, `<Scope>`, the islands, the fragments, the helpers, the token trees and the layer constant.
 import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
 import { bool, obj, opt } from "@refractkit/core/options";
-import { bannerComment, classMapOf, derivationsModule, tokenBlock } from "@refractkit/css-print";
+import { bannerComment, classMapOf, derivationsModule, tokenBlock, printsIsland } from "@refractkit/css-print";
 import { contractOf } from "./contract.js";
 import { styledFloor } from "./floor.js";
 import { frame } from "./frame.js";
@@ -42,7 +42,7 @@ export const styledComponentsAdapter = defineAdapter({
     return files;
   },
   // the manifest's class side (ADR 0005 decision 1): each part's class string, the css adapter's, and the module of each island that prints one
-  markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter((x) => x.changed.length > 0).map((x) => [x.name, `./styled/scopes/${core.kebab(x.name)}`])) }),
+  markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter(printsIsland).map((x) => [x.name, `./styled/scopes/${core.kebab(x.name)}`])) }),
   // the components an app imports, for a tool (ADR 0005 decision 2)
   contract: contractOf,
   floor: styledFloor,
@@ -50,7 +50,7 @@ export const styledComponentsAdapter = defineAdapter({
   exports: (model, _core, ctx) => {
     const ext = ctx.options["js"] === false ? "ts" : "js";
     // an exact entry wins over the pattern, so the fonts file resolves beside the modules
-    return { "./styled": `styled/index.${ext}`, ...(model.context.fontFaces.length > 0 && { "./styled/fonts.css": "styled/fonts.css" }), "./styled/*": `styled/*.${ext}`, ...((model.scopes ?? []).some((x) => x.changed.length > 0) && { "./styled/scopes/*": `styled/scopes/*.${ext}` }) };
+    return { "./styled": `styled/index.${ext}`, ...(model.context.fontFaces.length > 0 && { "./styled/fonts.css": "styled/fonts.css" }), "./styled/*": `styled/*.${ext}`, ...((model.scopes ?? []).some(printsIsland) && { "./styled/scopes/*": `styled/scopes/*.${ext}` }) };
   },
 });
 export { styledComponentsAdapter as styledComponents };

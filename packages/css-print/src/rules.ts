@@ -3,7 +3,7 @@
 // Written against the output interface only. `rulePieces` gives the rules as data and `printRulePieces` writes them (the SCSS adapter prints the same pieces in partials and mixins); `ruleBlocks` is the two together. The utility classes print last, each layer's in the model's order. An island's file prints its token side and the page colour of its scope element (`themeSurface`), no part rules: they have no carrier yet (step 162 Open 2).
 // A rule that cannot be written (a selector over a state the context lacks, a value with no CSS form) is reported and left out; the tokens and the other rules still print (Q949).
 import { className } from "@refractkit/core/adapter";
-import type { Condition, Context, Core, PrintContext, ReadForm, Rule, ThemeModel } from "@refractkit/core/adapter";
+import type { Condition, Context, Core, PrintContext, ReadForm, Rule, ScopeInfo, ThemeModel } from "@refractkit/core/adapter";
 import { layerNames } from "./layers.js";
 import { declarationsOf, partDeclarations } from "./parts.js";
 import { containerRules } from "./selectors.js";
@@ -12,7 +12,7 @@ import type { PrintedSelector } from "./selectors.js";
 import { selectorItems } from "./specificity.js";
 import { layerText, nameFormOf, scopeBlock } from "./tokens.js";
 import type { ScopeFile } from "./tokens.js";
-import { checkLayers, layerOf, sharedRules, strategySplit } from "./strategy.js";
+import { checkLayers, layerOf, printOrder, sharedRules, strategySplit } from "./strategy.js";
 import { NoForm } from "./expression.js";
 import type { Names } from "./expression.js";
 import { declarationLine, emitFor, printedDeclaration } from "./emit.js";
@@ -128,8 +128,8 @@ function layerBlocks(list: readonly RulePiece[], depth: number, out: Emit, rewri
  * The pieces as `@layer` blocks in the layer statement's order, with the grouping `theme.css` has. `layers` holds each layer's blocks (one level inside the layer), `text` the whole (`""` for no piece).
  * `deepest` is the deepest island's depth, as in the layer statement.
  */
-export function printRulePieces(pieces: readonly RulePiece[], options: { deepest?: number; min?: boolean; rewrite?: PrintRewrite } = {}): { layers: { layer: string; blocks: string[] }[]; text: string } {
-  const out: Emit = emitFor(options.min === true);
+export function printRulePieces(pieces: readonly RulePiece[], options: { deepest?: number; min?: boolean; rewrite?: PrintRewrite; out?: Emit } = {}): { layers: { layer: string; blocks: string[] }[]; text: string } {
+  const out: Emit = options.out ?? emitFor(options.min === true);
   const layers = layerNames(options.deepest ?? 1).flatMap((layer) => {
     const mine = pieces.filter((p) => p.layer === layer);
     return mine.length === 0 ? [] : [{ layer, blocks: layerBlocks(mine, 1, out, options.rewrite ?? {}) }];
@@ -302,19 +302,49 @@ export function rulePieces(model: ThemeModel, core: Core, ctx: Print, options: {
 }
 
 /**
- * The body of each island's file, for the islands that change something (core said build.scope-empty of the others): its token side and the page colour of its scope element (`globals.themeSurface`; its part rules
- * have no carrier yet). `opts.pruned` is what the theme's own blocks leave out (`tokenBlock`): an island's file says it again where its changes reach.
+ * The body of each island's file, for the islands that change something (core said build.scope-empty of the others): its token side with the page colour of its scope element (`globals.themeSurface`), then its rules (`scope.rules`). `opts.pruned` is what the theme's own blocks leave out (`tokenBlock`): an island's file says it again where its changes reach.
  */
 export function islandBlocks(model: ThemeModel, core: Core, prefix: string, rootSize: number, opts: NonNullable<Parameters<typeof scopeBlock>[5]> = {}): { name: string; deepest: number; file: ScopeFile }[] {
   return (model.scopes ?? []).flatMap((s) => {
     const island = s.model;
-    if (island === undefined || island.scope === undefined || s.changed.length === 0) return [];
-    const surface = s.themeSurface === true ? island.rules.find((r) => r.owner.path === "globals.themeSurface") : undefined;
+    if (island === undefined || island.scope === undefined || !printsIsland(s)) return [];
+    const theirs = s.themeSurface === true ? island.rules.find((r) => r.owner.path === "globals.themeSurface") : undefined;
+    const own = s.rules?.find((r) => r.owner.path === "globals.themeSurface");
+    const surface = theirs && { ...theirs, declarations: [...theirs.declarations.filter((d) => !own?.declarations.some((x) => x.property === d.property)), ...(own?.declarations ?? [])] };
     const names: Names = { core, prefix, rootSize, ...(opts.readable === true && opts.min !== true && { readable: true }), ...(island.context.external !== undefined && { externalPrefix: island.context.external.prefix }) };
     const lines = surface === undefined ? [] : partDeclarations(surface, island, core, names);
     const file = scopeBlock(island, core, prefix, rootSize, lines, { ...opts, ...(model.context.tokens !== undefined && { tokens: model.context.tokens }) });
-    return [{ name: s.name, deepest: s.deepest, file }];
+    const rules = printRulePieces(islandPieces(island, s, core, names), { deepest: s.deepest, min: opts.min === true, ...(opts.out !== undefined && { out: opts.out }) }).text;
+    return [{ name: s.name, deepest: s.deepest, file: { ...file, text: [s.changed.length > 0 || lines.length > 0 ? file.text : "", rules].filter((x) => x !== "").join(opts.min === true ? "" : "\n") } }];
   });
+}
+
+/** Whether an island prints a file: it changes a token or a rule. */
+export const printsIsland = (s: ScopeInfo): boolean => s.changed.length > 0 || (s.rules ?? []).length > 0;
+
+/** A selector's item inside the island whose attribute is `scope`: the element itself or what is under it, with no weight; before a pseudo-element, which ends a selector. */
+const inScope = (item: string, scope: string): string => {
+  const at = item.search(/::[\w-]+(\([^()]*\))?(:[\w-]+)*$/);
+  const end = at < 0 ? item.length : at;
+  return `${item.slice(0, end)}:where(${scope} *, ${scope})${item.slice(end)}`;
+};
+/** An island's rules (ADR 0010 decision 8): each as the main sheet prints it, in its band's scope layer, instance parts after the parts. */
+function islandPieces(island: ThemeModel, s: ScopeInfo, core: Core, n: Names): RulePiece[] {
+  const { prefix } = n;
+  const scope = `[${core.modeAttributeName("brand", { prefix })}="${core.kebab(s.name)}"]`;
+  const rules = s.rules ?? [];
+  const inside = (selectors: readonly PrintedSelector[]): PrintedSelector[] => selectors.map((x) => ({ ...x, selector: selectorItems(x.selector).map((i) => inScope(i, scope)).join(", ") }));
+  const body = (rule: Rule) => ({ declarations: declarationsOf(rule, island, core, n), source: rule.source });
+  return [
+    ...rules.flatMap((rule) => {
+      const printed = rule.owner.kind === "global" ? selector(rule, island, core, { prefix }) : undefined;
+      return printed === undefined ? [] : piecesOf(inside(printed), { kind: "global", layer: `refract.globals.scopes.d${s.depth}`, ...body(rule), owner: rule.owner.path });
+    }),
+    ...printOrder(island, core, rules, prefix).flatMap((r) => {
+      const part = rulePart(r.part, r.rule, prefix);
+      return piecesOf(inside(r.selectors), { kind: "part", layer: `refract.${r.rule.band}.scopes.d${s.depth}`, ...body(r.rule), owner: part.component, part });
+    }),
+  ];
 }
 
 /** Stands for the styled element in a selector on its way to `&`; no theme text can hold it. */

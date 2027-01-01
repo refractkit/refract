@@ -29,6 +29,7 @@ export const PROBES: Record<string, () => Probe> = {
   "shape.selector": () => element("a["),
   "shape.selector-state": () => element("a:hover"),
   "build.pseudo-key": () => element("p::before", { css: { margin: "0" }, pseudo: { after: { css: { margin: "0" } } } }),
+  "cascade.mode-hides": () => box({ css: { padding: 1 }, when: [{ if: { mode: { contrast: "more" } }, css: { paddingLeft: 2 } }] }, { modes: { contrast: { values: ["normal", "more"] } } }),
   "cascade.mode-unlisted": () => box({ css: {}, when: [{ if: { mode: { contrast: "more" } }, css: { color: "red" } }] }, { modes: { contrast: { values: ["normal", "more"] } } }),
   "cascade.sets-conflict": () => box({ css: { color: "red" }, axes: { loud: { yes: { sets: { theme: "dark" } } }, quiet: { yes: { sets: { theme: "light" } } } } }, { modes: { theme: { values: ["light", "dark"] } } }),
   "cascade.mode-name-clash": () =>

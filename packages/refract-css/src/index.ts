@@ -3,7 +3,7 @@
 // (`defineAdapter`, `core.values()`), no private hooks (ADR 0010 decision 10).
 import { defineAdapter, FIRST_PARTY_KINDS, kebab } from "@refractkit/core/adapter";
 import type { Core, File, PrintContext, ThemeModel } from "@refractkit/core/adapter";
-import { layerStatement } from "@refractkit/css-print";
+import { layerStatement, printsIsland } from "@refractkit/css-print";
 import { derivationsModule } from "@refractkit/css-print";
 import { islandBlocks, tokenBlock } from "@refractkit/css-print";
 import { ruleBlocks } from "@refractkit/css-print";
@@ -106,7 +106,7 @@ export const css = defineAdapter({
   capabilities: { kinds: KINDS, cascade: "layers", utilities: true, family: "css" },
   print: (model, core, ctx) => finish(printFiles(model, core, ctx), ctx),
   // the manifest's class side (ADR 0005 decision 1): each part's class string, and the file of each island that prints one (`print` prints none for an island that changes nothing)
-  markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter((x) => x.changed.length > 0).map((x) => [x.name, `./scopes/${kebab(x.name)}.css`])) }),
+  markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter(printsIsland).map((x) => [x.name, `./scopes/${kebab(x.name)}.css`])) }),
   // the manifest's `outputs.<instance>` (ADR 0005 decision 2): the main sheet, then the islands' files and the component files when they print; `./fonts.css` follows the main sheet when the theme has font faces
   // the build summary's floor (ADR 0010 decision 1): what the printed sheets need, from one table
   floor: floorOf,
@@ -114,7 +114,7 @@ export const css = defineAdapter({
   exports: (model, _core, ctx) => ({
     "./theme.css": "theme.css",
     ...(model.context.fontFaces.length > 0 && { "./fonts.css": "fonts.css" }),
-    ...((model.scopes ?? []).some((x) => x.changed.length > 0) && { "./scopes/*.css": "scopes/*.css" }),
+    ...((model.scopes ?? []).some(printsIsland) && { "./scopes/*.css": "scopes/*.css" }),
     ...(ctx.options["files"] === "components" && { "./components/*.css": "components/*.css" }),
   }),
 });

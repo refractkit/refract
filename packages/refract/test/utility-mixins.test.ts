@@ -318,17 +318,17 @@ describe("check --list=utilities", () => {
 
 describe("a scoped child", () => {
   for (const route of ["island", "mode"])
-    it(`${route}: a mixin it changes, or one it lists, changes no class, and the warning for rules that do not print names it`, async () => {
+    it(`${route}: a mixin it changes is a warning where the mixin is a class, and so is a list of its own; the parent's list is none`, async () => {
       const parent = themed(["colors.mixins.control"]);
       const say = async (own: R): Promise<string[]> => {
         const themes = [{ name: "main", theme: parent }, { name: "kid", theme: { format: 2, extends: parent, ...own }, route, ...(route === "mode" && { selector: ".kid" }) }];
         const r = await build(structuredClone(parent) as never, { prefix: "x", adapters: [], themes } as never, { theme: "main" } as never);
-        return r.messages.filter((m) => m.code === "build.not-yet").map((m) => m.problem);
+        return r.messages.filter((m) => m.code === "merge.scoped-shared").map((m) => m.problem);
       };
       const changed = await say({ colors: { mixins: { control: { css: { color: "red" } } } } });
       expect(changed).toHaveLength(1);
-      expect(changed[0]).toContain("changes 1 rule of its parent (colors.mixins), which is printed nowhere");
-      expect((await say({ utilities: { mixins: ["colors.mixins.tone"] } }))[0]).toContain("(utilities.mixins)");
+      expect(changed[0]).toContain("changes the mixin colors.mixins.control, which is also a utility class");
+      expect((await say({ utilities: { mixins: ["colors.mixins.tone"] } }))[0]).toContain("changes utilities: every scope shares it");
       expect(await say({ colors: { ink: "#222222" }, utilities: { mixins: ["colors.mixins.control"] } })).toEqual([]);
     });
 });

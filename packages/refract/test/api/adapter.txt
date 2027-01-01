@@ -481,6 +481,7 @@ experimental ScopeInfo.name | readonly name: string;
 experimental ScopeInfo.notExtended | readonly notExtended?: readonly string[];
 experimental ScopeInfo.reads | readonly reads: readonly string[];
 experimental ScopeInfo.resets | readonly resets?: { readonly mode: string; readonly value: string; };
+experimental ScopeInfo.rules | readonly rules?: readonly Rule[];
 experimental ScopeInfo.themeSurface | readonly themeSurface?: true;
 stable SetsRef | type SetsRef = Readonly<Record<string, string | true>>;
 stable ShadowValue | interface ShadowValue

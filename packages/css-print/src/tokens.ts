@@ -546,7 +546,7 @@ function tokenParts(model: ThemeModel, core: Core, prefix: string, rootSize: num
   // only a generated mode's toggles are decided by the declarations that read them
   for (const { blocks } of plan.values()) for (const d of blocks.values()) d.reads.forEach((m) => used.add(m));
   const inWide = wide.flatMap(([path, p]) => p.spans.flatMap((w) => [...textsAt(path, p.windows, w.of).values()])).join();
-  for (const m of generatedModes) if (inWide.includes(`var(${core.toggleName(m, "default", { prefix })},`)) used.add(m);
+  for (const m of generatedModes) if (inWide.includes(`var(${core.toggleName(m, "default", { prefix })},`) || model.rules.some((r) => r.varying?.some((v) => v.modes.includes(m)))) used.add(m);
   const toggles = (m: ModeRef, on: Mode): string[] => (used.has(m.name) ? toggleValues(m.info).map((w) => `${core.toggleName(m.name, wordOf(w), { prefix })}: ${w === on ? "initial" : "var(--_,)"};`) : []);
   const scheme = (mode: ModeRef, value: Mode): string[] => {
     const v = mode === schemeMode ? schemeOf(value) : undefined;

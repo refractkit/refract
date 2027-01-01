@@ -688,6 +688,8 @@ export interface ScopeInfo {
   readonly changed: readonly string[];
   /** The mode blocks copied inside the island: mode registry order, the default value first; a copy no token needs is absent. */
   readonly copies: readonly ScopeCopy[];
+  /** What it changes of the components and global elements: its own rules, mixins folded in, each with the declarations it says only (a changed property of a part and band in every rule of that band that sets it, so their order holds). Absent when it changes none. A printer puts them in the band's `refract.<band>.scopes.dN` (a global element's in `refract.globals.scopes.dN`), instance parts last. @experimental A 0.2.x patch may change it, with a changelog note. */
+  readonly rules?: readonly Rule[];
   /** The modes a printed declaration of the island reads through a toggle expression (the root block's over `dep`, a copy's over the other modes), in registry order: the theme's file prints those modes' toggle lines. */
   readonly reads: readonly string[];
   /** The theme has brand-mode brands, and the island resets the brand: it re-declares every token they change, at its own value, so a page brand set outside does not reach it (its scope element cannot also carry this default: island and brand mode share one attribute). Present only then. */

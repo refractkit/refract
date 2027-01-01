@@ -99,8 +99,8 @@ describe("a themes entry that names a package", () => {
   });
 });
 
-describe("a brand-mode child that changes rules (Q1252)", () => {
-  it("the build warns (build.not-yet) that its rule changes have no carrier yet, and the CSS does not hold them", async () => {
+describe("a brand-mode child that changes rules", () => {
+  it("the CSS holds the child's value as the brand's, and the theme's own beside it", async () => {
     const base = { format: 2, colors: { ink: "#111111" }, components: { button: { css: { display: "block" } } } };
     const promo = { format: 2, extends: "./base.json", colors: { ink: "#2255aa" }, components: { button: { css: { display: "inline-flex" } } } };
     const dir = mkdtempSync(join(tmpdir(), "refract-brandrules-"));
@@ -113,9 +113,8 @@ describe("a brand-mode child that changes rules (Q1252)", () => {
     const r = await run(dir);
     expect(r.code, r.out + r.err).toBe(0);
     const messages = (JSON.parse(r.out) as { messages: { code: string; level: string; problem: string }[] }).messages;
-    expect(messages).toContainEqual(expect.objectContaining({ code: "build.not-yet", level: "warning", problem: expect.stringContaining("brand-mode child promo changes 1 rule") }));
+    expect(messages.filter((m) => m.level !== "note")).toEqual([]);
     const css = readFileSync(join(dir, "refract/theme.css"), "utf8");
-    expect(css).toContain("display: block");
-    expect(css).not.toContain("inline-flex");
+    expect(css).toMatch(/--_[\w-]*button-root-display: var\(--[\w-]*brand-default, block\) var\(--[\w-]*brand-promo, inline-flex\);/);
   });
 });
