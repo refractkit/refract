@@ -520,7 +520,7 @@
         },
         "derivations": {
           "type": "boolean",
-          "description": "css, scss: print derivations.js (the theme's derivation data and functions, for retheme) from the first instance of the two. Default: true; false turns it off."
+          "description": "css, scss: print derivations.js (the theme's derivation data and functions, for retheme) once, beside the page's sheet. Default: true; false turns it off."
         },
         "partial": {
           "type": "boolean",

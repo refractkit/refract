@@ -153,7 +153,7 @@ export interface Capabilities {
   strategies?: readonly string[];
   /**
    * The family of outputs that share files: `"css"` for an adapter that prints the class side (CSS, Sass, styled-components). `ctx.first` is `true` on the first
-   * instance of the family that builds a theme, and on it alone: it prints the files the members would all print alike. The helpers and the manifest's class strings come from the first member whose `markup` gives `classes`.
+   * instance of the family that prints the theme's page sheet (not one with `shadow` or a prefix of its own; with no such instance, on the first), and on it alone: it prints the files the members would all print alike. The helpers and the manifest's class strings come from the first member whose `markup` gives `classes`.
    */
   family?: "css";
 }

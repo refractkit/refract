@@ -93,7 +93,7 @@ import { brandRules, scopedRules, setsChanges } from "./scoped-rules.js";
 import type { RuleProblem, ScopedRules } from "./scoped-rules.js";
 import { compose } from "../model/compose.js";
 import { unitlessVars, withUnits } from "./css-numbers.js";
-import { classWriter, manifestOf, peersOf } from "./manifest.js";
+import { classWriter, manifestOf, pageFirst, peersOf, printsPage } from "./manifest.js";
 import { spansOf } from "./peer-ranges.js";
 import { modulesOf } from "./manifest-modules.js";
 import { familyProperties, overridesOf } from "./overrides.js";
@@ -448,8 +448,11 @@ function configNotYet(c: ResolvedConfig): Message[] {
     if (!isBuiltIn(a.use.replace(/^@refractkit\//, ""))) return; // a package adapter's own keys are its own
     const { "shadow": sheet, prefix: own } = a.options;
     const renamed = own !== undefined && own !== c.prefix;
-    if (sheet === "isolated" && !renamed)
+    const beside = c.adapters.some((x) => x !== a && CLASS_BASED.includes(x.use.replace(/^@refractkit\//, "")) && printsPage(x, c.prefix));
+    if (sheet === "isolated" && !renamed && beside)
       out.push(msg("config.shadow-prefix", formatPath(["config", "adapters", i, "shadow"]), `${a.name} prints a theme of its own for a shadow root under the page's prefix (${JSON.stringify(c.prefix)}): the page's sheet also matches the host element and wins there, so its modes and values leak in`, 'give the instance its own prefix (prefix: "card")'));
+    if (sheet !== "inherit" && renamed && !beside)
+      out.push(msg("config.shadow-prefix", formatPath(["config", "adapters", i, "prefix"]), `${a.name} is named ${JSON.stringify(own)}, and no instance prints the page's sheet: the helpers write the attributes of the prefix ${JSON.stringify(c.prefix)}, which no stylesheet reads`, `write prefix: ${JSON.stringify(own)} at the top of the config instead`));
     if (sheet === "inherit" && renamed)
       out.push(msg("config.shadow-prefix", formatPath(["config", "adapters", i, "prefix"]), `${a.name} takes its values from the page around the shadow root, and the page's variables have the prefix ${JSON.stringify(c.prefix)}, not ${JSON.stringify(own)}`, 'remove the prefix, or write shadow: "isolated" for a theme that brings its own values'));
     if (a.options["sourceMap"] !== undefined && a.options["sourceMap"] !== false) key(NOT_YET_KEYS["sourceMap"]!, formatPath(["config", "adapters", i, "sourceMap"]));
@@ -1436,7 +1439,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   if (facts !== undefined) s.options.scan?.report?.({ ...facts, made, used: used()?.found === true });
   // the runtime the helper modules share: printed once, by the class side's writer, into its folder (ADR 0005 decision 4, Q261). Added before the shared-output check below, so a clash with another instance's file is caught there;
   // an adapter that prints its own `_runtime.js` clashes with it and fails alone. It is listed in no `outputs` (the golden manifest has none). A build with no class side (json, styled-components only) prints none (Q980).
-  const classSide = classWriter(config.adapters.flatMap((x) => (printedBy[x.name] === undefined || files[x.name] === undefined ? [] : [printedBy[x.name]!])));
+  const classSide = classWriter(config.adapters.flatMap((x) => (printedBy[x.name] === undefined || files[x.name] === undefined ? [] : [printedBy[x.name]!])), config.prefix);
   // a file core writes into the class side's folder; the instance that prints that name itself fails alone
   const modulePaths: string[] = [];
   const shared = (path: string, text: string): void => {
@@ -1485,7 +1488,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
     for (const target of targets) taken.push({ key: target.toLowerCase(), target, i });
   });
   // one class string per part, in every class-based output (ADR 0005 decision 3, Q261): the manifest's `className` is the writer's, so an instance whose `markup` names another class for a part fails alone
-  const writer = classWriter(config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])));
+  const writer = classWriter(config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), config.prefix);
   if (writer?.markup?.classes !== undefined) {
     const wrote = writer.markup.classes;
     config.adapters.forEach((instance, i) => {
@@ -1648,7 +1651,7 @@ const topKey = (path: string, own: Dict): string | undefined => {
 function firstOf(s: State, instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig): boolean {
   const family = (x: ResolvedInstance): string | undefined => (suppliedBy(s, x.use) as Adapter | undefined)?.capabilities?.family;
   const mine = family(instance);
-  return mine === undefined ? instance.first : config.adapters.find((x) => x.themes.includes(theme.name) && family(x) === mine) === instance;
+  return mine === undefined ? instance.first : pageFirst(config.adapters.filter((x) => x.themes.includes(theme.name) && family(x) === mine), config.prefix, (x) => x) === instance;
 }
 
 /**

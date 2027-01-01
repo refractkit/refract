@@ -21,7 +21,7 @@ Write the adapter as an object, `{ use, … }` ([the values `use` takes](../../r
 | `readable` | `boolean` | `false` (on in `refract dev`, `refract build --watch` and the dev server of the Vite and Next plugins, for a css, scss or styled-components instance that does not set it) | Print a comment with the resolved value after each expression (a toggle, a calc, a live step). Never printed with minify. |
 | `shadow` | `"inherit"`, `"isolated"` | not set | Print a sheet for shadow roots: inherit (no root defaults) or isolated (rooted at :host). |
 | `prefix` | `string` | not set | A prefix for this instance's output (a shadow: isolated sheet needs its own). |
-| `derivations` | `boolean` | `true` | css, scss: print derivations.js (the theme's derivation data and functions, for retheme) from the first instance of the two. Default: true; false turns it off. |
+| `derivations` | `boolean` | `true` | css, scss: print derivations.js (the theme's derivation data and functions, for retheme) once, beside the page's sheet. Default: true; false turns it off. |
 | `tokens` | `"used"`, `"all"`, `{ keep: string[] }` | `used` | `used` prints only the tokens a rule, an alias, a structure or a scanned file reads (and what they read); all prints every token; { keep: [paths or globs] } is used plus every token the entries match (\* one segment, \*\* any depth). Under package or link, or with no scan (content: []), every token is printed. |
 <!-- /config-docs -->
 
@@ -151,9 +151,9 @@ The file count in that line is your project's own, and `refract check --list=tri
 
 ### `shadow` and `prefix`
 
-A stylesheet of the page doesn't style what is inside a shadow root, so a web component needs a sheet of its own there. Add a second instance for it, after the page's:
+A stylesheet of the page doesn't style what is inside a shadow root, so a web component needs a sheet of its own there. Add another instance for it:
 
-- `shadow: "inherit"` ([both values](../../reference/values.md#values-adapters-shadow)) is for components of your own page. The sheet holds the rules and no values on a root: the variables reach into the shadow root from the page, with its modes and brands.
+- `shadow: "inherit"` ([both values](../../reference/values.md#values-adapters-shadow)) is for components of your own page. The sheet holds the rules and no values on a root: the variables reach into the shadow root from the page, with the values its modes and brands give them.
 - `shadow: "isolated"` is for a component that brings its own theme to a page that may have another. The sheet holds everything, with `:host` as its root. Give it a `prefix` of its own.
 
 ```ts config
@@ -168,20 +168,21 @@ export default {
 } satisfies RefractConfig;
 ```
 
-`refract/shadow/theme.css` and `refract/widget/theme.css` are the two sheets. Put the one you need in the shadow root, as a `<link>` or an adopted stylesheet. The classes are the same in every sheet (`.acme-button`), so [the class helpers](helpers.md) write the markup for all of them.
+`refract/shadow/theme.css` and `refract/widget/theme.css` are the two sheets. Put the one you need in the shadow root, as a `<link>` or an adopted stylesheet. The classes are the same in every sheet (`.acme-button`), so the part helpers (`button()`) write the markup for all of them. [`scope()`](helpers.md) writes the page's mode attributes; write an isolated sheet's own by hand.
 
-`prefix` renames the variables and the mode attributes of one instance, and nothing else: here `--widget-color-brand` and `data-widget-theme`. Without its own prefix an isolated sheet warns (`config.shadow-prefix`), because the page's rules also match the host element and win there.
+`prefix` renames the variables and the mode attributes of one instance, and nothing else: here `--widget-color-brand` and `data-widget-theme`. Beside the page's sheet, an isolated one without its own prefix warns (`config.shadow-prefix`), because the page's rules also match the host element and win there.
 
-Four things to know:
+Things to know:
 
-- **Modes of an isolated sheet** are set on the host or inside it (`<my-widget data-widget-theme="dark">`). With no attribute it follows the system, not the page's choice. Put the page's own mode attributes around the host, not on it: their colours would win over the sheet's.
-- **A utility class with a mode** (`dark:…`) reads the attribute, and a sheet with `inherit` can't see one outside the shadow root. The build warns (`css.shadow-mode-class`). Values that change with a mode do reach in.
+- **Modes of an isolated sheet** are set on the host or inside it (`<my-widget data-widget-theme="dark">`). With no attribute it follows the system, not the page's choice. Put the page's own mode attributes around the host, not on it: their colours would win over the sheet's. So would those of a brand with its own `selector`, which keeps its name in every sheet.
+- **A utility class with a mode** (`dark:…`) reads the attribute, and a sheet with `inherit` can't see one outside the shadow root. The build warns (`css.shadow-outside`). Values that change with a mode do reach in.
+- **An [island](../../theme/brands.md)** goes inside the shadow root: its attribute on an element there, and the instance's own file (`refract/shadow/scopes/ocean.css`) beside the sheet. On the host of an isolated sheet the attribute does nothing. Around an `inherit` sheet, its variables reach in and its changed rules don't; the build warns of that too.
 - **Font faces** work only in the page: load `fonts.css` there, also for an isolated sheet.
-- **An element rule on `html` or `body`** matches nothing in a shadow root. What `globals.themeSurface` sets is on the host.
+- **An element rule on `html` or `body`** matches nothing in a shadow root. What `globals.themeSurface` sets is on the host of an isolated sheet, and so is a rule on `:root`.
 
-`derivations.js` is for the page only: [`retheme`](helpers.md#change-a-seed-at-run-time-retheme) changes the page's variables, which an `inherit` sheet then shows.
+`derivations.js` is for the page only, so it stands beside the page's sheet: [`retheme`](helpers.md#change-a-seed-at-run-time-retheme) changes the page's variables, which an `inherit` sheet then shows.
 
-When the whole build is for shadow roots, write `root: ":host"` at the top of the config instead. The css and scss adapters take it; the styled-components adapter doesn't yet.
+When the whole build is for shadow roots, write `root: ":host"`, and the `prefix`, at the top of the config instead. An instance's `shadow` wins over `root`. The css and scss adapters take it; the styled-components adapter doesn't yet.
 
 ## Print the theme twice
 
@@ -208,7 +209,7 @@ The first instance writes at the top of the folder (`refract/theme.css`, `refrac
 ## Messages
 
 <a id="rule-css-messages"></a>
-The config's [`messages`](../../reference/config.md#change-a-messages-level) can switch off or raise the adapter's `css.` codes. What the CSS adapter says is on [Messages](../../reference/messages.md): [`css.not-yet`](../../reference/messages.md#css.not-yet) and [`css.no-form`](../../reference/messages.md#css.no-form) when a rule or a token has no CSS form yet and is left out, [`css.brand-selector`](../../reference/messages.md#css.brand-selector) (a brand with its own `selector` repeats its block), [`css.fonts-base-doubled`](../../reference/messages.md#css.fonts-base-doubled) ([`fontsBase`](loading-less.md#rule-css-fonts-base) repeats a folder), [`config.tokens-used-without-scan`](../../reference/messages.md#config.tokens-used-without-scan) and [`config.tokens-keep-unmatched`](../../reference/messages.md#config.tokens-keep-unmatched) for [`tokens`](#tokens), [`adapter.not-yet`](../../reference/messages.md#adapter.not-yet) for `values: "baked"` ([Values](../../reference/values.md#values-adapters-values): an error, the build exits 1) and [`build.not-yet`](../../reference/messages.md#build.not-yet) for `sourceMap`, `shadow` and `prefix`.
+The config's [`messages`](../../reference/config.md#change-a-messages-level) can switch off or raise the adapter's `css.` codes. What the CSS adapter says is on [Messages](../../reference/messages.md): [`css.not-yet`](../../reference/messages.md#css.not-yet) and [`css.no-form`](../../reference/messages.md#css.no-form) when a rule or a token has no CSS form yet and is left out, [`css.brand-selector`](../../reference/messages.md#css.brand-selector) (a brand with its own `selector` repeats its block), [`css.fonts-base-doubled`](../../reference/messages.md#css.fonts-base-doubled) ([`fontsBase`](loading-less.md#rule-css-fonts-base) repeats a folder), [`config.tokens-used-without-scan`](../../reference/messages.md#config.tokens-used-without-scan) and [`config.tokens-keep-unmatched`](../../reference/messages.md#config.tokens-keep-unmatched) for [`tokens`](#tokens), [`adapter.not-yet`](../../reference/messages.md#adapter.not-yet) for `values: "baked"` ([Values](../../reference/values.md#values-adapters-values): an error, the build exits 1) and [`build.not-yet`](../../reference/messages.md#build.not-yet) for `sourceMap`. For shadow roots: [`config.shadow-prefix`](../../reference/messages.md#config.shadow-prefix), [`css.shadow-outside`](../../reference/messages.md#css.shadow-outside) and [`css.no-derivations`](../../reference/messages.md#css.no-derivations).
 
 ## Common mistakes
 

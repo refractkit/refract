@@ -186,7 +186,7 @@ finished model, `core` is the set of helpers, and `ctx` is:
 | `theme` | the name of the `themes` entry |
 | `brand` | the brand's name on a brand's call (only with `brands: "island"`); absent on the theme's, and always absent when brands are modes |
 | `brands` | on the theme's call, the names of the brands that have a call of their own, for a file that spans them |
-| `first` | `true` on the first instance of this adapter in the config, `false` on a later one; with a [`family`](#rule-spec-family), `true` on the first instance of the family that builds this theme |
+| `first` | `true` on the first instance of this adapter in the config, `false` on a later one; with a [`family`](#rule-spec-family), `true` on the first instance of the family that prints this theme's page sheet: one with `shadow` or its own `prefix` counts only when there is no other |
 | `root` | the config's `root`, the selector of the theme root (`:root` by default) |
 | `minify`, `banner` | the instance's `minify` and `banner` |
 | `raw` | the raw theme as authored, merged with `extends` and before `apply` expands, frozen; for an adapter that carries the raw theme's own entries, as the DTCG profile does |

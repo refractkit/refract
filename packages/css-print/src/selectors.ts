@@ -235,7 +235,8 @@ export function printGlobalRule(rule: Rule, context: Context, prefix: string, ex
   if (c.mode !== undefined || c.within !== undefined) return undefined;
   const kind = /^globals\.(elements|reset|themeSurface|reducedMotion)(\.|$)/.exec(rule.owner.path)?.[1] ?? "elements";
   const key = rule.owner.path.replace(/^globals\.(elements|reset)\./, "");
-  const list = (kind === "themeSurface" ? surfaceItems(context, prefix, extra) : kind === "reducedMotion" ? floorItems(key === "globals.reducedMotion.scoped", context, prefix, extra) : selectorItems(key)).filter((x) => x !== "");
+  const list = (kind === "themeSurface" ? surfaceItems(context, prefix, extra) : kind === "reducedMotion" ? floorItems(key === "globals.reducedMotion.scoped", context, prefix, extra) : atRoot(selectorItems(key), extra)).filter((x) => x !== "");
+  if (list.length === 0) return []; // all of it stands on a root this sheet has not
   const states = context.vocabulary.states;
   const pieces = conditionPieces(c, context, rule.owner.path, rule.owner.name ?? "", prefix);
   const tail = negation(c.state?.not, states);
@@ -251,7 +252,7 @@ export function printGlobalRule(rule: Rule, context: Context, prefix: string, ex
   // a list authored as one string (a reset's or an element's key) and the unscoped floor print on one line; a composed list (themeSurface, the scoped floor) one item to a line (Q1006)
   const oneLine = list.length > 1 && (kind === "reset" || kind === "elements" || (kind === "reducedMotion" && key !== "globals.reducedMotion.scoped"));
   const mark = (xs: PrintedSelector[]): PrintedSelector[] => (oneLine ? xs.map((x) => ({ ...x, oneLine: true as const })) : xs);
-  if (kind === "reset" && pieces.length === 0 && tail === "") return mark([{ selector: list.some((x) => /::/.test(x)) ? list.join(", ") : `:where(${list.join(", ")})`, wrappers: wrap }]);
+  if (kind === "reset" && pieces.length === 0 && tail === "") return mark([{ selector: list.some((x) => /::|^:host$/.test(x)) ? list.join(", ") : `:where(${list.join(", ")})`, wrappers: wrap }]);
   if (pieces.length === 0 && tail === "") return mark([{ selector: list.map((x) => `${x}${pseudo}`).join(", "), wrappers: wrap }]);
   const { rest, hover } = halves(pieces);
   const written = (ps: Piece[]): string =>
@@ -297,6 +298,8 @@ function surfaceItems(context: Context, prefix: string, extra: GlobalPrintOption
   for (const x of brandScopes(extra, prefix)) if (!out.includes(x)) out.push(x);
   return out;
 }
+/** An author's `:root` in this sheet: the host where the theme is its own root in a shadow root, nothing where the root is the page's. */
+const atRoot = (items: readonly string[], extra: GlobalPrintOptions): readonly string[] => (items.includes(":root") && extra.core !== undefined && rootOf(extra.core) !== ":root" ? items.flatMap((x) => (x === ":root" ? rootItems(extra) : [x])) : items);
 /**
  * The floor's selector list: every element and pseudo-element, or with `"scoped"` the theme root, its scope elements (the islands, the brand mode's) and what is below them, the roots' own
  * pseudo-elements too.
@@ -304,7 +307,7 @@ function surfaceItems(context: Context, prefix: string, extra: GlobalPrintOption
 function floorItems(scoped: boolean, context: Context, prefix: string, extra: GlobalPrintOptions): string[] {
   // in a shadow root the theme's scope is the whole tree, and its host where the theme is its own root
   if (!scoped || (extra.core !== undefined && rootOf(extra.core) !== ":root")) return [...(extra.core !== undefined && rootOf(extra.core) === ":host" ? [":host"] : []), "*", "::before", "::after"];
-  const roots = [...rootItems(extra), ...(extra.subjects?.islands ?? extra.scopes ?? []).map((n) => `[${modeAttributeName("brand", { prefix })}="${n}"]`), ...brandScopes(extra, prefix)];
+  const roots = [...rootItems(extra), ...(extra.subjects?.islands ?? extra.scopes ?? []).map((n) => `[${(extra.core?.modeAttributeName ?? modeAttributeName)("brand", { prefix })}="${n}"]`), ...brandScopes(extra, prefix)];
   const w = `:where(${roots.join(", ")})`;
   return [w, `${w}::before`, `${w}::after`, `${w} *`, `${w} ::before`, `${w} ::after`];
 }

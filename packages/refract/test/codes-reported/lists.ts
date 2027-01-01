@@ -5,7 +5,7 @@ export const NAMED: Readonly<Record<string, readonly string[]>> = {
   "refract-css/test/css.test.ts": ["css.brand-selector", "css.no-form"],
   "refract-css/test/fonts.test.ts": ["css.fonts-base-doubled"],
   "refract-css/test/rules.test.ts": ["css.not-yet"],
-  "refract-css/test/shadow-sheets.test.ts": ["css.no-derivations", "css.shadow-mode-class"],
+  "refract-css/test/shadow-sheets.test.ts": ["css.no-derivations", "css.shadow-outside"],
   "refract-dtcg-import/test/edits.test.ts": ["import.alias-inlined", "import.context-unmatched", "import.deleted", "import.edit-unapplied", "import.edits", "import.no-source", "import.unit-changed", "import.value-unread"],
   "refract-dtcg-import/test/pin.test.ts": ["import.edited", "import.pin-replaced", "import.pinned"],
   "refract-dtcg-import/test/round-trip.test.ts": ["import.bad-file", "import.bad-json", "import.bad-path", "import.extends-imported", "import.no-base", "import.profile-version"],

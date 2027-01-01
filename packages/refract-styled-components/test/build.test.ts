@@ -4,7 +4,7 @@ import { defineAdapter } from "@refractkit/core/adapter";
 import { fixtures } from "@refractkit/conformance";
 import { css } from "@refractkit/css";
 import styled, { styledComponents, styledComponentsAdapter } from "../src/index.js";
-import { errors, run } from "./built.js";
+import { errors, run, THEME } from "./built.js";
 import type { R } from "./built.js";
 
 const FILES = ["_layers", "_part", "components", "components/button", "default-theme", "helpers", "index", "scope", "styles", "tokens"];
@@ -110,4 +110,8 @@ describe("the conformance fixtures", async () => {
       expect(layers.length).toBeGreaterThan(0);
       expect(layers.map((t) => /`([^`]*)`/.exec(t)![1])).toEqual(sheets.map(statement));
     });
+});
+
+it("root: \":host\" is refused: the components' sheet has no form for a shadow root yet (step 216)", async () => {
+  expect(errors(await run([{ use: "styled-components" }], THEME, { root: ":host" })).map((m) => [m.code, m.path])).toEqual([["adapter.not-yet", "config.root"]]);
 });

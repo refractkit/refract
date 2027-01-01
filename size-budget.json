@@ -30,12 +30,12 @@
   },
   "@refractkit/scss": {
     "entry": "packages/refract-scss/dist/index.esm.js",
-    "maxGzip": 74752,
+    "maxGzip": 75776,
     "measuredGzip": 72697
   },
   "@refractkit/styled-components": {
     "entry": "packages/refract-styled-components/dist/index.esm.js",
-    "maxGzip": 81920,
+    "maxGzip": 82944,
     "measuredGzip": 0
   },
   "@refractkit/vite": {

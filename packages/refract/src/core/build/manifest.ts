@@ -31,9 +31,14 @@ export interface Printed {
   family?: string;
 }
 
+/** An instance that prints the page's sheet: not one for shadow roots, not one with a prefix of its own. */
+export const printsPage = ({ options }: ResolvedInstance, prefix: string): boolean => options["shadow"] === undefined && (options["prefix"] === undefined || options["prefix"] === prefix);
+/** The one of a family that writes what its members share (the helpers, `derivations.js`): they speak of the page, so the first that prints the page's sheet, and with none the first. */
+export const pageFirst = <T>(list: readonly T[], prefix: string, of: (x: T) => ResolvedInstance): T | undefined => list.find((x) => printsPage(of(x), prefix)) ?? list[0];
+
 /** The class side's one writer: the first instance of the CSS family, in config order, that prints the parts' class strings, else the first of any adapter that does, else the first with a `markup` hook. */
-export const classWriter = (printed: readonly Printed[]): Printed | undefined =>
-  printed.find((p) => p.family !== undefined && p.markup?.classes !== undefined) ?? printed.find((p) => p.markup?.classes !== undefined) ?? printed.find((p) => p.markup !== undefined);
+export const classWriter = (printed: readonly Printed[], prefix: string): Printed | undefined =>
+  pageFirst(printed.filter((p) => p.family !== undefined && p.markup?.classes !== undefined), prefix, (p) => p.instance) ?? printed.find((p) => p.markup?.classes !== undefined) ?? printed.find((p) => p.markup !== undefined);
 
 /** The packages the instances' files import, sorted by name, each with the versions every instance takes; and the first instance that leaves none, with the range of those before it. */
 export function peersOf(printed: readonly Printed[]): { peers: Record<string, string>; clash?: { name: string; by: Printed; range: string } } {
@@ -128,7 +133,7 @@ export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: Res
       ...(p.contract !== undefined && { contract: p.contract }),
     };
   }
-  const writer = classWriter(printed);
+  const writer = classWriter(printed, prefix);
   const lists = listsOf(model);
   const inFolder = (p: Printed, k: string): string => (p.instance.subpath === "" ? k : `./${p.instance.subpath}/${k.slice(2)}`);
   const brand = modeAttributeName("brand", { prefix });

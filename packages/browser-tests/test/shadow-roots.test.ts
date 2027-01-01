@@ -107,7 +107,7 @@ describe.each(ENGINES)("the theme in a shadow root, %s", (engine) => {
 
   it.each(MODES.map((m) => [JSON.stringify(m), m] as const))("inherit, %s around the host: the same markup with no shadow root", async (_name, modes) => {
     const [page, inherit] = await Promise.all([sheet(theme), sheet(theme, { shadow: "inherit" })]);
-    // a `dark:` class reads the attribute, which the tree can't see outside itself (`css.shadow-mode-class`): it is left out of the comparison
+    // a `dark:` class reads the attribute, which the tree can't see outside itself (`css.shadow-outside`): it is left out of the comparison
     const body = inner("df").replaceAll("df-dark:pr-gap", "df-plain");
     const want = await show(engine, { sheets: [page], html: attrs("df", modes), body: `<div${attrs("df", { size: "big" })}>${body}</div>` }, "");
     const got = await show(engine, { sheets: [page], html: attrs("df", modes), body: `<div${attrs("df", { size: "big" })}><div id="host"></div></div>`, shadow: { sheets: [inherit], body } }, "");
@@ -120,5 +120,20 @@ describe.each(ENGINES)("the theme in a shadow root, %s", (engine) => {
     const want = await show(engine, { sheets: [page.theme, page.app], html: attrs("df", modes), body: inner("df") }, "html");
     const got = await show(engine, { sheets: [], html: "", body: `<div id="host"${attrs("df", modes)}></div>`, shadow: { sheets: [host.theme, host.app], body: inner("df") } }, "#host");
     expect(got).toEqual(want);
+  });
+
+  it.each(["isolated", "inherit"] as const)("%s: an island inside the shadow root, its own file beside the sheet, is the island on a page", async (shadow) => {
+    const ocean = { format: 2, extends: theme, colors: { accent: ["#e0f0ff", "#001020"], fill: "#0369a1" }, components: { box: { css: { paddingLeft: 21 } } } };
+    const of = async (options: R): Promise<string[]> => {
+      const files = await outputs(theme, { themes: [{ name: "base", theme }, { name: "ocean", theme: ocean, route: "island" }], adapters: [{ use: "css", ...options }] }, { css });
+      return [files["theme.css"], files["scopes/ocean.css"]];
+    };
+    const prefix = shadow === "isolated" ? "card" : "df";
+    const [page, own] = await Promise.all([of({ prefix }), of({ prefix, shadow })]);
+    const body = `<div id="i" data-${prefix}-brand="ocean">${inner(prefix).replaceAll("df-dark:pr-gap", "df-plain")}</div><p id="o" class="df-box"></p>`;
+    const want = await show(engine, { sheets: page, html: "", body }, "");
+    const got = await show(engine, { sheets: shadow === "inherit" ? page : [], html: "", body: `<div id="host"></div>`, shadow: { sheets: own, body } }, "");
+    expect(got).toEqual(want);
+    expect((got["500 light"] as R)["p0-0"]).not.toBe((got["500 light"] as R)["o"]);
   });
 });

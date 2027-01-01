@@ -48,9 +48,12 @@ function reportShadow(model: ThemeModel, core: Core, ctx: PrintContext): void {
   if (ctx.brand !== undefined || rootOf(core) === ":root") return;
   const classes = rootOf(core) === "none" ? model.rules.filter((r) => r.owner.kind === "utility" && r.condition.mode !== undefined) : [];
   if (classes.length > 0)
-    ctx.report({ code: "css.shadow-mode-class", path: "utilities", problem: `${classes.length} utility ${classes.length === 1 ? "class follows" : "classes follow"} a mode by its attribute (${classes[0]!.owner.selector}): in the sheet of ${ctx.name}, for shadow roots, ${classes.length === 1 ? "it sees" : "they see"} the attribute inside the shadow root only, not the page's`, fix: "give the part or the token a value for the mode, which reaches into a shadow root, or set the attribute inside it" });
+    ctx.report({ code: "css.shadow-outside", path: "utilities", problem: `${classes.length} utility ${classes.length === 1 ? "class follows" : "classes follow"} a mode by its attribute (${classes[0]!.owner.selector}): in the sheet of ${ctx.name}, for shadow roots, ${classes.length === 1 ? "it sees" : "they see"} the attribute inside the shadow root only, not the page's`, fix: "give the part or the token a value for the mode, which reaches into a shadow root, or set the attribute inside it" });
+  const islands = rootOf(core) === "none" ? (model.scopes ?? []).filter(printsIsland).map((s) => s.name) : [];
+  if (islands.length > 0)
+    ctx.report({ code: "css.shadow-outside", path: `brands.${islands[0]}`, problem: `around a shadow root, ${islands.length === 1 ? `the island ${islands[0]} reaches` : `the islands ${islands.join(", ")} reach`} into the sheet of ${ctx.name} with variables only: changed rules, and values under a mode set inside, do not`, fix: `put the island's attribute on an element inside the shadow root, and load this instance's scopes/${kebab(islands[0]!)}.css there` });
   if (ctx.first !== false && ctx.options["derivations"] !== false && Object.values(model.derivations?.tokens ?? {}).some((t) => t.dep.length > 0))
-    ctx.report({ code: "css.no-derivations", path: "", problem: `derivations.js is not written for ${ctx.name}: retheme() changes the page's root, and this sheet's root is a shadow host's`, fix: "list the page's instance first, or write derivations: false" });
+    ctx.report({ code: "css.no-derivations", path: "", problem: `derivations.js is not written for ${ctx.name}: retheme() changes the page's root, and this sheet is for a shadow root`, fix: "write derivations: false to silence this" });
 }
 
 function printFiles(model: ThemeModel, given: Core, ctx: PrintContext): readonly File[] {
@@ -115,7 +118,7 @@ export const css = defineAdapter({
     "css.no-derivations": { level: "note", doc: "#css.no-derivations" },
     "css.no-form": { level: "warning", doc: "#css.no-form" },
     "css.not-yet": { level: "warning", doc: "#css.not-yet" },
-    "css.shadow-mode-class": { level: "warning", doc: "#css.shadow-mode-class" },
+    "css.shadow-outside": { level: "warning", doc: "#css.shadow-outside" },
   },
   capabilities: { kinds: KINDS, cascade: "layers", utilities: true, family: "css" },
   print: (model, core, ctx) => finish(printFiles(model, core, ctx), ctx),

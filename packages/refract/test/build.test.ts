@@ -290,11 +290,15 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
   });
 
   it("a sheet for shadow roots and its prefix: isolated needs one of its own, inherit takes the theme's", async () => {
-    const said = async (o: object): Promise<string[]> => lines(await build(theme(), { prefix: "df", adapters: [{ use: "css", ...o }] } as never, { adapters: { css: files } })).filter((l) => l.includes("config."));
-    expect(await said({ shadow: "isolated" })).toEqual(["warning[config.shadow-prefix] config.adapters[0].shadow"]);
-    expect(await said({ shadow: "isolated", prefix: "df" })).toEqual(["warning[config.shadow-prefix] config.adapters[0].shadow"]);
-    expect(await said({ shadow: "inherit", prefix: "card" })).toEqual(["warning[config.shadow-prefix] config.adapters[0].prefix"]);
-    for (const o of [{ shadow: "isolated", prefix: "card" }, { shadow: "inherit" }, { shadow: "inherit", prefix: "df" }, { prefix: "card" }]) expect(await said(o)).toEqual([]);
+    const said = async (...adapters: object[]): Promise<string[]> => lines(await build(theme(), { prefix: "df", adapters: adapters.map((o) => ({ use: "css", ...o })) } as never, { adapters: { css: files } })).filter((l) => l.includes("config."));
+    const page = { name: "page" };
+    expect(await said(page, { shadow: "isolated" })).toEqual(["warning[config.shadow-prefix] config.adapters[1].shadow"]);
+    expect(await said({ name: "card", shadow: "isolated", prefix: "df" }, page)).toEqual(["warning[config.shadow-prefix] config.adapters[0].shadow"]);
+    expect(await said(page, { shadow: "inherit", prefix: "card" })).toEqual(["warning[config.shadow-prefix] config.adapters[1].prefix"]);
+    for (const o of [{ shadow: "isolated", prefix: "card" }, { shadow: "inherit" }, { shadow: "inherit", prefix: "df" }, { prefix: "card" }]) expect(await said(page, o)).toEqual([]);
+    // no page's sheet in the build: the helpers write the config's prefix, so a lone sheet takes it
+    for (const o of [{ shadow: "isolated" }, { shadow: "inherit" }]) expect(await said(o)).toEqual([]);
+    for (const o of [{ shadow: "isolated", prefix: "card" }, { prefix: "card" }]) expect(await said(o)).toEqual(["warning[config.shadow-prefix] config.adapters[0].prefix"]);
   });
 
   it("a config that fails its check stops everything and reports the config alone", async () => {
