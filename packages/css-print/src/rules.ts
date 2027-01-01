@@ -223,7 +223,7 @@ export function rulePieces(model: ThemeModel, core: Core, ctx: Print, options: {
     }
   }
   pieces.push(...anchors);
-  // the layout structures (ADR 0002 decision 13): the model's owners in order (row, col, grids, stacks, container), always theme.css, pushed before the part rules so a component part wins a tie with a structure in both file layouts (Q1347);
+  // the layout structures (ADR 0002 decision 13): the model's owners in order (row, col, grids, stacks, container), always theme.css, in the sub-layer under the parts, so a component part wins over a structure in any file and load order;
   // a skipped base rule leaves its `when` rules printing (the warning says the rule is left out); `owner` is the path, so an owner's rules of one width share one block
   for (const rule of model.rules) {
     if (rule.owner.kind !== "structural") continue;

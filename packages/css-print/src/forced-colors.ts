@@ -1,6 +1,6 @@
 // The forced-colors fix (A0004.7, A0007.6; step 159 §4, ported from 0.1's `forcedColorsFix`; M1.T6.S4): derived from the composed part rules, off unless the instance sets `forcedColors: true`. For a rule that
 // draws a focus ring with a `boxShadow` and no outline: a transparent outline as wide as the ring (forced colours drop shadows; the outline stays); for a rule that paints a background where the part has no
-// border or outline: a transparent 1px edge. The fixes are rules of the `forced-colors` env: `layerOf` routes them to `refract.env.parts`. A part's own `forced-colors` entry replaces the derived
+// border or outline: a transparent 1px edge. The fixes are rules of the `forced-colors` env: `layerOf` routes them to `refract.env.parts` (an instance part's to `refract.env.instances`). A part's own `forced-colors` entry replaces the derived
 // declarations for the properties it sets (E13). Values are read at the mode defaults; anything unknown counts as painting, as 0.1's unresolved `var()` did.
 import type { Condition, Core, EntryValue, Expr, Rule, StateInfo, ThemeModel } from "@refractkit/core/adapter";
 import { CORE_STATE_MEMBERS } from "@refractkit/core/adapter";

@@ -3,7 +3,7 @@
 const BANDS = ["base", "interactive", "selected", "invalid-disabled"] as const;
 const scopes = (name: string, depth: number): string[] => [name, ...Array.from({ length: depth }, (_, i) => `${name}.d${i + 1}`)];
 
-/** The names, in cascade order: `refract.tokens`, `refract.reset`, the globals, the four bands (parts, instances, scopes, utilities), the bare scopes, then the environment layers. */
+/** The names, in cascade order: `refract.tokens`, `refract.reset`, the globals, the four bands (parts, instances, scopes, utilities; the layout structures in a sub-layer of the base parts), the bare scopes, then the environment layers. */
 export function layerNames(depth = 1): string[] {
   const d = Math.max(1, depth);
   return [
@@ -11,6 +11,8 @@ export function layerNames(depth = 1): string[] {
     "refract.reset",
     "refract.globals.rules",
     ...scopes("refract.globals.scopes", d),
+    // a sub-layer, not a layer before the parts: a layer's own rules beat its sub-layers, so a part beats a structure even on a page whose first sheet has an older statement
+    "refract.base.parts.structures",
     ...BANDS.flatMap((b) => [`refract.${b}.parts`, `refract.${b}.instances`, ...scopes(`refract.${b}.scopes`, d), `refract.${b}.utilities`]),
     // `retheme`'s own scopes come before the islands' (`d1`...): an island keeps what it re-declares (ADR 0003 decision 9)
     "refract.scopes",
@@ -19,6 +21,7 @@ export function layerNames(depth = 1): string[] {
     "refract.env.floor",
     "refract.env.globals",
     "refract.env.parts",
+    "refract.env.instances",
     "refract.env.utilities",
   ];
 }

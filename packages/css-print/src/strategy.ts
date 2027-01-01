@@ -2,7 +2,7 @@
 // helper comes through `core`, Q725) and printed by the CSS (and later SCSS) printers. `composed`: one class per part, every declaration its mixins and own entries give folded in, its axis values,
 // states and breakpoints as `:where()` attribute and state rules on that class (`selector`). `atomic` is M4.1.
 //
-// `rules` is in print order (Q940, the golden's): by layer (each band's `parts`, then its `instances`, then `refract.env.parts`), then by `core.cascadeKey` (the condition's key tuple, one order
+// `rules` is in print order (Q940, the golden's): by layer (each band's `parts`, then its `instances`, then `refract.env`'s), then by `core.cascadeKey` (the condition's key tuple, one order
 // for every part, ADR 0007 decision 6); ties across parts by the `at` range's edges, then part order (P4); inside one part two rules with one key reading the same axes with different
 // values (never on one element together) follow the `at` edges, then the values as written; else the part's `Rule.order`. A rule's hover-media selector comes before its plain one.
 // Inside a rule the component variables print first (`--…`, the golden's), then the declarations in composed order; `compose` itself keeps the authored order.
@@ -33,10 +33,12 @@ export interface StrategyResult {
   readonly skipped: readonly { readonly rule: Rule; readonly why: string }[];
 }
 
+const STRUCTURES = "refract.base.parts.structures";
+
 /**
  * The one leaf layer of a rule, for every rule kind a CSS printer writes:
- * - a component part: `refract.env.parts` for an accessibility env (`dir` and `print` sort in their band), else its band's `instances` for an instance part (`context.instances`), else its band's `parts`;
- * - a structure (owner kind `structural`): like a part, in `refract.<band>.parts`;
+ * - a component part: `parts`, or `instances` for an instance part (`context.instances`), of `refract.env` for an accessibility env (`dir` and `print` sort in their band), else of its band;
+ * - a structure (owner kind `structural`): `refract.base.parts.structures`, under the parts (its conditions are axes and breakpoints, so it has no other band);
  * - a global: the reset in `refract.reset`, the reduced-motion floor in `refract.env.floor`, an element's (or `themeSurface`'s) accessibility entry in `refract.env.globals`, the rest in `refract.globals.rules`.
  * - a utility: `refract.env.utilities` for an accessibility env, else its band's `utilities`;
  * A mixin's rule has none: it prints folded into the parts that use it (`compose`). Scoped islands' rules (`<band>.scopes.dN`) are printed by the islands' own file.
@@ -51,21 +53,20 @@ export function layerOf(r: Rule, model: ThemeModel): string {
   }
   if (kind === "utility") return isA11yEnv(r.condition) ? "refract.env.utilities" : `refract.${r.band}.utilities`;
   if (kind === "mixin") throw new Error(`the rule ${r.source} is a mixin's: it prints folded into the parts that use it (core.compose), never in a layer of its own`);
-  if (isA11yEnv(r.condition)) return "refract.env.parts";
-  if (kind === "structural") return `refract.${r.band}.parts`;
+  if (kind === "structural") return STRUCTURES;
   const part = `${r.owner.path.slice("components.".length)}.${r.part ?? "root"}`;
-  return `refract.${r.band}.${model.context.instances?.[part] !== undefined ? "instances" : "parts"}`;
+  return `refract.${isA11yEnv(r.condition) ? "env" : r.band}.${model.context.instances?.[part] !== undefined ? "instances" : "parts"}`;
 }
 
 /**
  * The build-time check: every printed rule sits in a leaf layer of the statement, never in one that has sub-layers (a layer's own rules beat its sub-layers whatever the
- * statement says) and never in a name the statement lacks. Throws on the first rule that does, naming it and the layer.
+ * statement says; `refract.base.parts` may, over the layout structures: there it is what is wanted) and never in a name the statement lacks. Throws on the first rule that does, naming it and the layer.
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
  */
 export function checkLayers(rules: readonly { readonly layer: string; readonly rule: Pick<Rule, "source"> }[], depth = 1): void {
   const names = layerNames(depth);
   for (const { layer, rule } of rules) {
-    if (names.some((n) => n.startsWith(`${layer}.`)))
+    if (names.some((n) => n !== STRUCTURES && n.startsWith(`${layer}.`)))
       throw new Error(`the rule ${rule.source} would print in ${layer}, a layer with sub-layers: its own rules would beat every sub-layer whatever the order statement says; a printer puts it in a leaf layer (layerOf)`);
     if (!names.includes(layer)) throw new Error(`the rule ${rule.source} would print in ${layer}, a layer the order statement does not name`);
   }
@@ -84,14 +85,14 @@ function varsFirst(r: Rule): Rule {
 export type StrategyContext = Pick<PrintContext, "prefix"> & Partial<Pick<PrintContext, "rootSize" | "options">>;
 
 /**
- * The derived forced-colors fixes in print order within `refract.env.parts`: the rules are sorted with the entries of the theme (a fix before an own `forced-colors` entry of its situation,
+ * The derived forced-colors fixes in print order within `refract.env.parts` and, for an instance part's, `refract.env.instances`: the rules are sorted with the entries of the theme (a fix before an own `forced-colors` entry of its situation,
  * so the own colour comes after), the edge fixes move before the first `forced-colors` rule, the rings keep their place, and fixes with one body and one wrapper share a selector list.
  */
 function withForcedColors(model: ThemeModel, core: Core, composed: readonly Rule[], ctx: StrategyContext, skipped: { rule: Rule; why: string }[]): StrategyRule[] {
   const fixes = forcedColorsFixes(model, core, composed, { prefix: ctx.prefix, ...(ctx.rootSize !== undefined && { rootSize: ctx.rootSize }) });
   const rows = printOrder(model, core, [...composed, ...fixes.map((f) => f.rule)], ctx.prefix, new Map(fixes.map((f) => [f.rule, f.kind])), skipped);
-  // one selector list for fixes with one body, one wrapper and one cascade key: a ring never moves across keys (Q948), so a per-component file orders alike
-  const body = (r: StrategyRule): string => `${r.derived}|${core.cascadeKey(model, r.rule).join(".")}|${r.rule.declarations.map((d) => `${d.property}:${JSON.stringify(d.value)}`).join(";")}|${r.selectors.map((s) => s.wrappers.join(">")).join(",")}`;
+  // one selector list for fixes with one layer, one body, one wrapper and one cascade key: a ring never moves across keys (Q948), so a per-component file orders alike
+  const body = (r: StrategyRule): string => `${r.layer}|${r.derived}|${core.cascadeKey(model, r.rule).join(".")}|${r.rule.declarations.map((d) => `${d.property}:${JSON.stringify(d.value)}`).join(";")}|${r.selectors.map((s) => s.wrappers.join(">")).join(",")}`;
   const groups = new Map<string, StrategyRule>();
   const rest: StrategyRule[] = [];
   const edges: StrategyRule[] = [];
@@ -111,8 +112,11 @@ function withForcedColors(model: ThemeModel, core: Core, composed: readonly Rule
     sharedRules.set(group, [row]);
     (row.derived === "edge" ? edges : rest).push(group);
   }
-  const at = rest.findIndex((r) => (r.rule.condition.env ?? []).includes("forced-colors"));
-  const out = at < 0 ? [...rest, ...edges] : [...rest.slice(0, at), ...edges, ...rest.slice(at)];
+  const out = [...new Set(rows.map((r) => r.layer))].flatMap((layer) => {
+    const own = rest.filter((r) => r.layer === layer);
+    const at = own.findIndex((r) => (r.rule.condition.env ?? []).includes("forced-colors"));
+    return [...own.slice(0, at < 0 ? own.length : at), ...edges.filter((r) => r.layer === layer), ...(at < 0 ? [] : own.slice(at))];
+  });
   checkLayers(out);
   return out;
 }
