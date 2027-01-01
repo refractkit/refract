@@ -13,7 +13,7 @@ describe.each(ENGINES)("layers conformance, %s", (engine) => {
     report = await layersConformance({ adapter: css, run: layersRunner(engine) });
     expect(layerLines(report)).toEqual([]);
     expect(report.counts["checks"]).toBeGreaterThan(10000);
-    expect(report.known.length).toBe(6); // the island-sets gap, pinned in the fixture
+    expect(report.known).toEqual([]);
   });
 });
 

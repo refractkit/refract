@@ -98,7 +98,7 @@ export const conditionsTheme = {
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-/** The suite's own fixtures: the golden (with its island), the moded part rule, the conditioned `sets` as a brand mode and as an island. The island's `sets` is the parent's inside it (a known gap: an island prints no component rules). */
+/** The suite's own fixtures: the golden (with its island), the moded part rule, the conditioned `sets` as a brand mode and as an island. */
 /** A part with a value in every band and under a visitor's setting, and a utility class for each: the class wins in its own band and loses to the part's later ones. The mixin's class has a rule in three layers. */
 export const utilitiesTheme = {
   format: 2,
@@ -128,16 +128,6 @@ export async function layersFixtures(): Promise<LayersFixture[]> {
     { name: "conditions", theme: conditionsTheme },
     { name: "utilities", theme: utilitiesTheme },
     { name: "sets-brand-mode", theme: withBrands },
-    { name: "sets-brand-island", theme: parent, islands: [{ name: "x", theme: delta }], known: [
-      // the conditioned `sets` of the part is the parent's inside the island (it holds the parent's loud value, 16px, where the island says 20px); step 153 pins the missing copy, a tracked fix step follows
-      ...[
-        { part: "c.root", property: "paddingLeft", context: { axes: { kind: "soft" } } },
-        { part: "c.root", property: "paddingLeft", context: { axes: { kind: "soft" }, modes: [{ tone: "loud" }] } },
-        { part: "c.child", property: "paddingTop", context: { axes: { kind: "soft" } } },
-        { part: "c.child", property: "paddingTop", context: { axes: { kind: "soft" }, modes: [{ tone: "loud" }] } },
-        { part: "c.root", property: "paddingLeft", context: { axes: { kind: "soft" }, modes: [{ tone: "loud", onScope: true }] } },
-        { part: "c.child", property: "paddingTop", context: { axes: { kind: "soft" }, modes: [{ tone: "loud", onScope: true }] } },
-      ].map((k) => ({ scope: "x", ...k, got: "16px", why: "an island prints no component rules, so a conditioned sets stays the parent's inside it (the island's own copy is missing; components-sets-brand.test.ts pins it)" })),
-    ] },
+    { name: "sets-brand-island", theme: parent, islands: [{ name: "x", theme: delta }] },
   ];
 }

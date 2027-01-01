@@ -107,22 +107,20 @@ describe("a conditioned sets part inside a brand section: the brands key", () =>
 // (`[data-df-brand="x"] :where(.df-c:where([data-df-c-kind="soft"]))`). The brand's `--df-spacing-sm` is resolved on the brand element, so a `sets` below it moves no token: inside the island a soft part
 // reads the PARENT's loud value (16px), not the island model's (20px). This test pins both halves: every cell the sets does not decide equals the island's model; the cells it decides differ exactly there. The day
 // the island prints the copy, the second half fails: flip it to the same equality as the `brands` route.
-describe("the same, with the brand as an island file (known gap: no sets copy in the island)", () => {
-  it("the island file holds no copy of the conditioned sets yet", async () => {
+describe("the same, with the brand as an island file", () => {
+  it("the island file holds its own copy of the conditioned sets", async () => {
     const r = await islandBuild();
     expect(r.island).toContain('[data-df-brand="x"] :where([data-df-tone=');
-    expect(r.island).not.toContain(".df-c");
+    expect(r.island).toContain('[data-df-brand="x"] :where(.df-c');
   });
   describe.each(ENGINES)("%s", (engine) => {
-    it("the cells the sets does not decide equal the island as its own root theme; the cells it decides read the parent's loud value", async () => {
+    it("every cell equals the island as its own root theme, and outside it the parent", async () => {
       const r = await islandBuild();
       const html = pageOf(r.parent.css, markup(r.parent, "x"), `<style>${r.island}</style>`);
       // inside the island the island's model is the oracle; a default-brand cell is outside it (the parent's)
       const { bad, got } = await mismatches(engine, { html }, r.parent, (c) => (c.brand === "x" ? r.child : r.parent), () => undefined);
-      const undecided = bad.filter((l) => !/^x-[a-z]+-soft-/.test(l));
-      expect(undecided, "only brand x cells with a soft part may differ").toEqual([]);
-      expect(bad.length, "the gap is still there").toBeGreaterThan(0);
-      expect(got[idOf({ brand: "x", tone: "plain", kind: "soft" }, "child")]!["paddingTop"]).toBe("16px"); // the model says 20px
+      expect(bad).toEqual([]);
+      expect(got[idOf({ brand: "x", tone: "plain", kind: "soft" }, "child")]!["paddingTop"]).toBe("20px");
       expect(got[idOf({ brand: "x", tone: "plain", kind: "solid" }, "child")]!["paddingTop"]).toBe("10px");
       expect(got[idOf({ brand: "default", tone: "plain", kind: "soft" }, "child")]!["paddingTop"]).toBe("16px");
     });
