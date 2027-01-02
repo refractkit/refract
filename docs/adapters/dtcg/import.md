@@ -28,11 +28,11 @@ export default {
 ```sh
 npm install -D @refractkit/dtcg-import
 refract export dtcg
-refract import refract/dtcg/resolver.json --out imported/theme.json
+refract import refract/dtcg/theme.resolver.json --out imported/theme.json
 ```
 
 ```txt
-wrote imported/theme.json (1042 bytes) from refract/dtcg/resolver.json with @refractkit/dtcg-import; the raw theme is yours from here on
+wrote imported/theme.json (1042 bytes) from refract/dtcg/theme.resolver.json with @refractkit/dtcg-import; the raw theme is yours from here on
 next: add it to refract.config.ts: themes: [{ name: "main", theme: "./imported/theme.json" }]
 ```
 
@@ -163,7 +163,7 @@ Refract writes DTCG 2025.10 and reads it back; a design tool is in the loop when
 ### A file with another name
 
 <a id="rule-import-file-names"></a>
-The command picks the importer by the file's name: `*.tokens.json`, `*.resolver.json`, `resolver.json` and `tokens.json` (the name the DTCG adapter writes) are the DTCG importer's. For a Refract export, import `resolver.json`: the other files hold the values of one set (`tokens.json` the base values, no modes or brands), and importing one that a resolver beside it names gives the note `import.resolver-beside`. A file with another name (`variables.json` from a plugin) is refused with `cli.usage` until you rename it or write `--with dtcg`, which runs the importer on any file:
+The command picks the importer by the file's name: `*.tokens.json`, `*.resolver.json`, `resolver.json` and `tokens.json` (the last two are the names the DTCG adapter wrote up to 0.2.9) are the DTCG importer's. For a Refract export, import `theme.resolver.json`: the other files hold the values of one set (`base.tokens.json` the base values, no modes or brands), and importing one that a resolver beside it names gives the note `import.resolver-beside`. A file with another name (`variables.json` from a plugin) is refused with `cli.usage` until you rename it or write `--with dtcg`, which runs the importer on any file:
 
 ```sh
 refract import figma-variables.json --with dtcg --out imported/theme.json
@@ -251,10 +251,10 @@ and `pins` when there are any). `options.groupMapping` places a group of a file 
 
 ### Importing with no importer installed
 
-The command is `refract import refract/dtcg/resolver.json`. The importer is found when `@refractkit/dtcg-import` is in your `package.json`.
+The command is `refract import refract/dtcg/theme.resolver.json`. The importer is found when `@refractkit/dtcg-import` is in your `package.json`.
 
 ```txt
-error[cli.usage] (root): no installed importer reads resolver.json (none is installed); install an importer package, for example @refractkit/dtcg-import
+error[cli.usage] (root): no installed importer reads theme.resolver.json (none is installed); install an importer package, for example @refractkit/dtcg-import
 ```
 
 ## Next steps

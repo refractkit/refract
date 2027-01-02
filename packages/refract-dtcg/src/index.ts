@@ -1,7 +1,7 @@
-// The 0.2 DTCG adapter, token part (ADR 0009 decision 1; step 204, M1.T7.S1): a DTCG 2025.10 resolver document (`resolver.json`) and token files (`tokens.json`, one file per registry-mode value that changes a token).
+// The 0.2 DTCG adapter, token part (ADR 0009 decision 1; step 204, M1.T7.S1): a DTCG 2025.10 resolver document (`theme.resolver.json`) and token files (`base.tokens.json`, one file per registry-mode value that changes a token).
 // Written against `@refractkit/core/adapter` only. The value shapes are the JSON adapter's (`dtcgValue`, Q1115): one conversion. Experimental until M2.1.
 // The kinds ADR 0008 maps (step 205, M1.T7.S12): time, easing, shadow, stroke style, transition, gradient, and the typography and border composites from foundation mixins; `fromDTCGValue` is the way back, for the importer.
-// The profile (ADR 0009 decision 2, step 206a, M1.T7.S2 part a): on a token or a group the raw entry, its `origin` and the value `written` in each cell; at the root of resolver.json the registry, the tokens left out and the owners, from `ctx.raw`.
+// The profile (ADR 0009 decision 2, step 206a, M1.T7.S2 part a): on a token or a group the raw entry, its `origin` and the value `written` in each cell; at `sets.base` of theme.resolver.json the registry, the tokens left out and the owners, from `ctx.raw`.
 // The relatives (ADR 0009 decision 1, step 206b, M1.T7.S2 part b): the brand-mode brands are the contexts of one more modifier, `brand`, after the registry's; an island is a set of its own; a child theme exports merged, the root profile
 // recording `extends` and the child's own layer verbatim (`own`), each token `from` ("child": the layer wrote its entry or its generator's); `partial: true` writes what the child wrote and what derives from it, an overlay on the parent's export.
 import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
@@ -542,7 +542,7 @@ export const dtcg = defineAdapter({
     }
     hoistTypes(tree);
     if (island) return [{ path: `${folder}island.${fileSafe(ctx.brand ?? model.scope?.name ?? "")}.tokens.json`, contents: `${text(tree)}\n` }];
-    const files: { path: string; contents: string }[] = [{ path: "tokens.json", contents: `${text(tree)}\n` }];
+    const files: { path: string; contents: string }[] = [{ path: "base.tokens.json", contents: `${text(tree)}\n` }];
 
     const contexts: Record<string, Record<string, string>> = {};
     for (const [m, info] of modes) {
@@ -551,7 +551,7 @@ export const dtcg = defineAdapter({
         if (changed.length === 0) continue;
         const group = new Map<string, unknown>();
         for (const e of changed) nestedAt(group, place(e.path), leaf(e, cellIn(e, m, String(v))!));
-        const name = `${fileSafe(m)}.${fileSafe(String(v))}.json`;
+        const name = `${fileSafe(m)}.${fileSafe(String(v))}.tokens.json`;
         (contexts[m] ??= {})[String(v)] = name;
         hoistTypes(group);
         files.push({ path: name, contents: `${text(group)}\n` });
@@ -638,15 +638,14 @@ export const dtcg = defineAdapter({
         if (predicted.join("\0") !== written.join("\0")) rootOwn.order[g] = written;
       }
     }
-        const resolver: Dict = {
+    const resolver: Dict = {
       version: "2025.10",
       // an island is a set of its own, complete, and not in the resolution order (a reader loads it by name)
-      sets: { base: { sources: [{ $ref: "tokens.json" }] }, ...Object.fromEntries((model.scopes ?? []).map((sc) => [`island.${sc.name}`, { sources: [{ $ref: `island.${fileSafe(sc.name)}.tokens.json` }] }])) },
+      sets: { base: { sources: [{ $ref: "base.tokens.json" }], ...(withProfile && { $extensions: { [PROFILE]: { version: 2, prefix: ctx.prefix, ...(own !== undefined && typeof layers?.extends === "string" && { extends: layers.extends }), ...(own !== undefined && layers?.extends === true && { extendsImported: true }), ...(wantsPartial && { partial: true }), ...(Object.keys(children).length > 0 && { children }), ...(Object.keys(rootOwn.registry).length > 0 && { registry: rootOwn.registry }), ...(Object.keys(leftOut).length > 0 && { leftOut }), ...(Object.keys(rootOwn.owners).length > 0 && { owners: rootOwn.owners }), ...(Object.keys(rootOwn.settings).length > 0 && { settings: rootOwn.settings }), ...(Object.keys(rootOwn.order).length > 0 && { order: rootOwn.order }), ...(plain.size > 0 && { plain }), ...(own !== undefined && { own }) } } }) }, ...Object.fromEntries((model.scopes ?? []).map((sc) => [`island.${sc.name}`, { sources: [{ $ref: `island.${fileSafe(sc.name)}.tokens.json` }] }])) },
       modifiers,
       resolutionOrder: [{ $ref: "#/sets/base" }, ...modes.map(([m]) => ({ $ref: `#/modifiers/${pointer(m)}` }))],
-      ...(withProfile && { $extensions: { [PROFILE]: { version: 2, prefix: ctx.prefix, ...(own !== undefined && typeof layers?.extends === "string" && { extends: layers.extends }), ...(own !== undefined && layers?.extends === true && { extendsImported: true }), ...(wantsPartial && { partial: true }), ...(Object.keys(children).length > 0 && { children }), ...(Object.keys(rootOwn.registry).length > 0 && { registry: rootOwn.registry }), ...(Object.keys(leftOut).length > 0 && { leftOut }), ...(Object.keys(rootOwn.owners).length > 0 && { owners: rootOwn.owners }), ...(Object.keys(rootOwn.settings).length > 0 && { settings: rootOwn.settings }), ...(Object.keys(rootOwn.order).length > 0 && { order: rootOwn.order }), ...(plain.size > 0 && { plain }), ...(own !== undefined && { own }) } } }),
     };
-    files.unshift({ path: "resolver.json", contents: `${text(resolver)}\n` });
+    files.unshift({ path: "theme.resolver.json", contents: `${text(resolver)}\n` });
 
     // 4. what was left out, one note each (path, reason), then the count
     for (const e of entries) {

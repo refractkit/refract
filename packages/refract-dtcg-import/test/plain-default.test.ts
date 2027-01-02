@@ -26,7 +26,7 @@ describe("the plain default export", () => {
 
   it("a leaf takes the `$type` of the nearest group, and a colour with no `alpha` is opaque (tokens only)", async () => {
     const files = {
-      "tokens.json": JSON.stringify({
+      "base.tokens.json": JSON.stringify({
         colors: { $type: "color", ink: { $value: { colorSpace: "srgb", components: [0.2, 0.4, 0.6], hex: "#336699" } }, soft: { $value: { colorSpace: "srgb", components: [0.2, 0.4, 0.6], alpha: 0.5, hex: "#336699" } } },
         layout: { sizes: { $type: "dimension", pad: { $value: { value: 12, unit: "px" } } } },
       }),
@@ -48,12 +48,12 @@ describe("the plain default export", () => {
 describe("`profile: true`: a plain token", () => {
   it("is read from its `$value`: an edit is applied, with no `import.edited`", async () => {
     const files = await exported({ format: 2, layout: { sizes: { pad: 12 } }, colors: { flat: "#336699" } }, { use: "dtcg", profile: true });
-    const doc = JSON.parse(files["tokens.json"]!) as R;
+    const doc = JSON.parse(files["base.tokens.json"]!) as R;
     expect(JSON.stringify(doc)).not.toContain('"written"'); // a plain token has none, and no source (its path)
     expect(JSON.stringify(doc)).not.toContain('"source"');
     const sizes = doc["layout"]["sizes"];
     sizes["pad"]["$value"] = { value: 14, unit: "px" };
-    const r = await fromDTCG({ files: { ...files, "tokens.json": JSON.stringify(doc) } });
+    const r = await fromDTCG({ files: { ...files, "base.tokens.json": JSON.stringify(doc) } });
     expect((r.raw["layout"] as R)["sizes"]["pad"]).toBe(14);
     expect(r.messages.filter((m) => m.code === "import.edited" || m.code === "import.edit-unapplied")).toEqual([]);
   });

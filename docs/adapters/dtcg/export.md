@@ -37,9 +37,9 @@ The files of that theme are the resolver and the token files it points at, in th
 The same list, as the build prints it:
 
 ```txt
-refract/dtcg/resolver.json
-refract/dtcg/theme.dark.json
-refract/dtcg/tokens.json
+refract/dtcg/base.tokens.json
+refract/dtcg/theme.dark.tokens.json
+refract/dtcg/theme.resolver.json
 ```
 
 <a id="rule-dtcg-out"></a>
@@ -62,9 +62,13 @@ itself. A config with no DTCG instance is a usage error (exit 2) that shows the 
 ### Read the resolver
 
 <a id="rule-dtcg-resolver"></a>
-`resolver.json` is a DTCG 2025.10 resolver document. `tokens.json` is its base set: every token at its default values.
-There is one more file for each registry mode value that changes a token, named `<mode>.<value>.json`
-(`theme.dark.json`, `tone.danger.json`), holding only the tokens that value changes.
+`theme.resolver.json` is a DTCG 2025.10 resolver document. `base.tokens.json` is its base set: every token at its default values.
+There is one more file for each registry mode value that changes a token, named `<mode>.<value>.tokens.json`
+(`theme.dark.tokens.json`, `tone.danger.tokens.json`), holding only the tokens that value changes. The endings are the ones DTCG recommends.
+Up to 0.2.9 the files were `resolver.json`, `tokens.json` and `<mode>.<value>.json`; [import](import.md#rule-import-file-names) still reads them, and a build over an old output folder removes them.
+
+<a id="rule-dtcg-root-alias"></a>
+A validator built on the published JSON Schema refuses aliases that end in `.$root`; the standard allows them, the schema's pattern does not.
 
 <a id="rule-dtcg-modifiers"></a>
 Each registry mode (a theme-wide switch such as `theme`, declared in the theme's registry) is a resolver modifier, in registry order after the base set. Its values are the contexts, its
@@ -74,11 +78,11 @@ Each registry mode (a theme-wide switch such as `theme`, declared in the theme's
 ```json
 {
   "version": "2025.10",
-  "sets": { "base": { "sources": [{ "$ref": "tokens.json" }] } },
+  "sets": { "base": { "sources": [{ "$ref": "base.tokens.json" }] } },
   "modifiers": {
     "theme": {
       "default": "light",
-      "contexts": { "light": [], "dark": [{ "$ref": "theme.dark.json" }] },
+      "contexts": { "light": [], "dark": [{ "$ref": "theme.dark.tokens.json" }] },
       "$extensions": { "com.refractkit.profile": { "mode": "theme", "contexts": ["light", "dark"], "binding": "prefers-color-scheme" } }
     }
   },
@@ -102,7 +106,7 @@ which builds the project's dtcg instance.
 Every token has a real `$value`. A generated step, a derived colour and a precomputed value export as plain values:
 lengths as dimensions, colours as DTCG 2025.10 colour objects (`colorSpace`, `components`, `alpha`, `hex`), mapped into
 sRGB the way every value output prints them (without `alpha` when it is 1). A tool that reads no Refract sees a complete theme. A token that is a plain
-reference stays an alias (`{colors.brand.600}`). `theme.dark.json` holds, for that theme:
+reference stays an alias (`{colors.brand.600}`). `theme.dark.tokens.json` holds, for that theme:
 
 ```json
 {
@@ -151,7 +155,7 @@ The adapter's messages are notes with the code `dtcg.<code>`, which the config's
 
 <a id="rule-dtcg-single-mode"></a>
 A token's single-mode values go in that modifier's contexts: `colors.surface` with `["#ffffff", "#0e1117"]` writes
-`#ffffff` in `tokens.json` and `#0e1117` in `theme.dark.json`.
+`#ffffff` in `base.tokens.json` and `#0e1117` in `theme.dark.tokens.json`.
 
 ### Export a brand
 
@@ -159,7 +163,7 @@ A token's single-mode values go in that modifier's contexts: `colors.surface` wi
 Brands that switch like a mode (a `route: "mode"` child) are the contexts of one more modifier, `brand`, after the
 registry's, so a DTCG reader switches brands as it switches modes. An island (a part of the page that has its own token
 values and its own stylesheet, a `route: "island"` child) exports as a set of its own, not as a context. A scoped child is a `themes` entry with
-either route. The files carry the names: a mode-routed brand `ocean` writes `brand.ocean.json` and is the context `ocean` of the `brand` modifier in `resolver.json` (with the default context `default`), and an island `ocean` writes `island.ocean.tokens.json`, which `resolver.json` lists as the set `island.ocean`, next to `base`. The island set is not in `resolutionOrder`: a reader loads it when it wants that island, on top of the base. The island file holds the island's whole token set, not only the tokens it changes. The profile records each child's route and `selector`, so import restores the `themes` entries. ([Values](../../reference/values.md#values-themes-route)) ([Values](../../reference/values.md#values-brands-route))
+either route. The files carry the names: a mode-routed brand `ocean` writes `brand.ocean.tokens.json` and is the context `ocean` of the `brand` modifier in `theme.resolver.json` (with the default context `default`), and an island `ocean` writes `island.ocean.tokens.json`, which `theme.resolver.json` lists as the set `island.ocean`, next to `base`. The island set is not in `resolutionOrder`: a reader loads it when it wants that island, on top of the base. The island file holds the island's whole token set, not only the tokens it changes. The profile records each child's route and `selector`, so import restores the `themes` entries. ([Values](../../reference/values.md#values-themes-route)) ([Values](../../reference/values.md#values-brands-route))
 
 ## Export a child theme
 
@@ -202,7 +206,7 @@ The DTCG adapter takes the keys every adapter takes ([config reference](../../re
 
 <a id="rule-profile-key"></a>
 Off by default (see [plain by default](#rule-dtcg-plain)); `profile: true` on the dtcg instance turns it on. Everything DTCG cannot say rides in Refract's profile: the `$extensions` key `com.refractkit.profile`, `version: 2`, on
-tokens and at the root of `resolver.json`. The profile is the raw theme's own shape, written verbatim, so there is no
+tokens and, for the root of the theme, on the base set of `theme.resolver.json` (`sets.base.$extensions`: DTCG allows `$extensions` on a set, not at a resolver's root; up to 0.2.9 it was at the root, and import still reads it there). The profile is the raw theme's own shape, written verbatim, so there is no
 second grammar to learn. 0.1's key (`com.theme-registry.refract.profile`, version 1) is read by `migrate` only; the
 importer refuses a file that carries it and points to `migrate`, and nothing writes it.
 
@@ -224,7 +228,7 @@ and it is not listed as an edit.
 For those plain tokens the root keeps one key, `plain`: a tree of names, with each group's own tokens under `$` and its dimensions under `$px` or `$rem`, so an import can tell a token deleted in a tool, or one moved to another unit ([Import](import.md#rule-import-plain)).
 
 <a id="rule-profile-root"></a>
-At the root the profile holds the registry (modes, breakpoints, containers, states, aliases), the tokens left out of the
+The root profile, the one on `sets.base`, holds the registry (modes, breakpoints, containers, states, aliases), the tokens left out of the
 token files, and every owner in the raw theme's own shape: `<foundation>.mixins`, `components`, `globals`, `utilities`, the
 structure settings and `presets`. A preset from a package is named by its package and version, a local one is inline.
 

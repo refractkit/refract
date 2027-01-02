@@ -11,8 +11,8 @@ const run = async (theme: () => R, options: { partial?: boolean; themes?: R[]; l
   const r = await build(theme(), config as never, { adapters: { dtcg }, ...(options.load !== undefined && { load: options.load }) } as never);
   const files = (r.outputs["dtcg"] ?? {}) as Record<string, string>;
   const json = (name: string): R => JSON.parse(files[`dtcg/${name}`] ?? "null") as R;
-  const root = (json("resolver.json")?.["$extensions"] as R | undefined)?.[PROFILE] as R;
-  return { r, files, json, root, resolver: json("resolver.json"), errors: r.messages.filter((m) => m.level === "error"), names: Object.keys(files).map((f) => f.replace(/^dtcg\//, "")).sort() };
+  const root = (json("theme.resolver.json")?.["sets"]?.["base"]?.["$extensions"] as R | undefined)?.[PROFILE] as R;
+  return { r, files, json, root, resolver: json("theme.resolver.json"), errors: r.messages.filter((m) => m.level === "error"), names: Object.keys(files).map((f) => f.replace(/^dtcg\//, "")).sort() };
 };
 /** Every token of a token file as `path -> token`, a `$root` token at its group's path. */
 const tokensOf = (doc: R, prefix = ""): Record<string, R> =>
@@ -41,14 +41,14 @@ describe("1. brand-mode brands are the contexts of the `brand` modifier", () => 
     expect(resolver["resolutionOrder"]).toEqual([{ $ref: "#/sets/base" }, { $ref: "#/modifiers/theme" }, { $ref: "#/modifiers/brand" }]);
     expect(Object.keys(resolver["modifiers"])).toEqual(["theme", "brand"]);
     expect(resolver["modifiers"]["brand"]["default"]).toBe("default");
-    expect(resolver["modifiers"]["brand"]["contexts"]).toEqual({ default: [], ocean: [{ $ref: "brand.ocean.json" }], sun: [{ $ref: "brand.sun.json" }], acme: [{ $ref: "brand.acme.json" }] });
+    expect(resolver["modifiers"]["brand"]["contexts"]).toEqual({ default: [], ocean: [{ $ref: "brand.ocean.tokens.json" }], sun: [{ $ref: "brand.sun.tokens.json" }], acme: [{ $ref: "brand.acme.tokens.json" }] });
     expect(resolver["modifiers"]["brand"]["$extensions"][PROFILE]).toEqual({ mode: "brand", generated: true });
-    expect(names).toEqual(["brand.acme.json", "brand.ocean.json", "brand.sun.json", "resolver.json", "theme.dark.json", "tokens.json"]);
-    expect(Object.keys(tokensOf(json("brand.ocean.json"))).sort()).toEqual(["colors.ink", "colors.line", "colors.soft"]); // soft reads ink
-    expect(hex(tokensOf(json("brand.ocean.json"))["colors.ink"]!)).toBe("#0369a1");
-    expect(Object.keys(tokensOf(json("brand.sun.json"))).sort()).toEqual(["colors.flat", "colors.ink", "colors.soft"]);
-    expect(Object.keys(tokensOf(json("brand.acme.json")))).toEqual(["colors.soft"]);
-    expect(hex(tokensOf(json("tokens.json"))["colors.ink"]!)).toBe("#111111"); // the base is the theme's
+    expect(names).toEqual(["base.tokens.json", "brand.acme.tokens.json", "brand.ocean.tokens.json", "brand.sun.tokens.json", "theme.dark.tokens.json", "theme.resolver.json"]);
+    expect(Object.keys(tokensOf(json("brand.ocean.tokens.json"))).sort()).toEqual(["colors.ink", "colors.line", "colors.soft"]); // soft reads ink
+    expect(hex(tokensOf(json("brand.ocean.tokens.json"))["colors.ink"]!)).toBe("#0369a1");
+    expect(Object.keys(tokensOf(json("brand.sun.tokens.json"))).sort()).toEqual(["colors.flat", "colors.ink", "colors.soft"]);
+    expect(Object.keys(tokensOf(json("brand.acme.tokens.json")))).toEqual(["colors.soft"]);
+    expect(hex(tokensOf(json("base.tokens.json"))["colors.ink"]!)).toBe("#111111"); // the base is the theme's
     // a `brands` entry is in `owners.brands`, verbatim; a `themes` entry is a child with its own layer
     expect(Object.keys(root["children"])).toEqual(["acme"]); // a raw `brands` entry has no stub: it is in `owners.brands` alone
     expect(root["children"]["acme"]).toMatchObject({ route: "mode", selector: ".acme" });
@@ -58,11 +58,11 @@ describe("1. brand-mode brands are the contexts of the `brand` modifier", () => 
 
   it("a brand that changes what a mode also changes: the pair's value is in `owners.brands`, `written` has the brand cells, and the note says where", async () => {
     const { json, root, r } = await run(themed);
-    const soft = profileOf(tokensOf(json("tokens.json"))["colors.soft"]!);
+    const soft = profileOf(tokensOf(json("base.tokens.json"))["colors.soft"]!);
     expect(soft["origin"]).toBe("derived");
     expect(Object.keys(soft["written"])).toEqual(["default", "brand=ocean", "brand=sun"]);
-    expect(tokensOf(json("theme.dark.json"))["colors.line"]).toBeDefined();
-    expect(tokensOf(json("brand.ocean.json"))["colors.line"]).toBeDefined(); // the brand's base, in the later file
+    expect(tokensOf(json("theme.dark.tokens.json"))["colors.line"]).toBeDefined();
+    expect(tokensOf(json("brand.ocean.tokens.json"))["colors.line"]).toBeDefined(); // the brand's base, in the later file
     expect(root["owners"]["brands"]["ocean"]["colors"]["line"]["modes"]["theme"]["dark"]).toBe("#333333"); // brand=ocean,theme=dark: only here
     const note = r.messages.filter((m) => m.code === "dtcg.combination" && m.problem.includes("theme=dark,brand=ocean"));
     expect(note).toHaveLength(1);
@@ -83,12 +83,12 @@ describe("2. an island is a set of its own", () => {
   it("a complete set `island.<name>` in `island.<name>.tokens.json`, not a context, not in the resolution order, recorded with its route; no `raw`, `origin`, `written` or `from` on its tokens", async () => {
     const { resolver, root, errors, json, names } = await run(themed, { themes: [{ name: "main", theme: themed() }, { name: "blue", theme: { extends: themed(), colors: { flat: "#1d4ed8" } }, route: "island" }] });
     expect(errors).toEqual([]);
-    expect(names).toEqual(["brand.ocean.json", "island.blue.tokens.json", "island.lake.tokens.json", "resolver.json", "theme.dark.json", "tokens.json"]);
+    expect(names).toEqual(["base.tokens.json", "brand.ocean.tokens.json", "island.blue.tokens.json", "island.lake.tokens.json", "theme.dark.tokens.json", "theme.resolver.json"]);
     expect(Object.keys(resolver["sets"])).toEqual(["base", "island.lake", "island.blue"]);
     expect(resolver["sets"]["island.lake"]).toEqual({ sources: [{ $ref: "island.lake.tokens.json" }] });
     expect(resolver["resolutionOrder"]).toEqual([{ $ref: "#/sets/base" }, { $ref: "#/modifiers/theme" }, { $ref: "#/modifiers/brand" }]);
     expect(Object.keys(resolver["modifiers"]["brand"]["contexts"])).toEqual(["default", "ocean"]); // an island is not a context
-    const base = tokensOf(json("tokens.json"));
+    const base = tokensOf(json("base.tokens.json"));
     const lake = tokensOf(json("island.lake.tokens.json"));
     expect(Object.keys(lake)).toEqual(Object.keys(base)); // complete
     expect(hex(lake["colors.ink"]!)).toBe("#115e59");
@@ -104,9 +104,9 @@ describe("2. an island is a set of its own", () => {
     const { resolver, errors, json, names, root } = await run(t, { themes: [{ name: "main", theme: t() }, { name: "theme", theme: { extends: t(), colors: { flat: "#1d4ed8" } }, route: "island" }] });
     expect(errors).toEqual([]);
     expect(Object.keys(resolver["sets"])).toEqual(["base", "island.tokens", "island.theme"]);
-    expect(resolver["sets"]["base"]).toEqual({ sources: [{ $ref: "tokens.json" }] });
-    expect(names).toEqual(["brand.base.json", "island.theme.tokens.json", "island.tokens.tokens.json", "resolver.json", "theme.dark.json", "tokens.json"]);
-    expect(hex(tokensOf(json("tokens.json"))["colors.ink"]!)).toBe("#111111");
+    expect(resolver["sets"]["base"]["sources"]).toEqual([{ $ref: "base.tokens.json" }]);
+    expect(names).toEqual(["base.tokens.json", "brand.base.tokens.json", "island.theme.tokens.json", "island.tokens.tokens.json", "theme.dark.tokens.json", "theme.resolver.json"]);
+    expect(hex(tokensOf(json("base.tokens.json"))["colors.ink"]!)).toBe("#111111");
     expect(Object.keys(resolver["modifiers"]["brand"]["contexts"])).toEqual(["default", "base"]);
     expect(Object.keys(root["children"])).toEqual(["theme"]);
   });
@@ -122,13 +122,13 @@ describe("3. a child theme exports merged, with its own layer verbatim and `from
   it("the token files are the merged theme; `from: child` is on exactly the token, the `when` entry the child wrote, `parent` elsewhere; an object parent says `extendsImported`", async () => {
     const { json, root, errors, r } = await run(child);
     expect(errors).toEqual([]);
-    const all = tokensOf(json("tokens.json"));
+    const all = tokensOf(json("base.tokens.json"));
     expect(hex(all["colors.ink"]!)).toBe("#222222"); // merged
     expect(hex(all["colors.flat"]!)).toBe("#336699");
     expect(Object.keys(all).length).toBe(r.model!.tokens.length);
     expect(root["extends"]).toBeUndefined();
     expect(root["extendsImported"]).toBe(true);
-    const from = fromOfTokens(json("tokens.json"));
+    const from = fromOfTokens(json("base.tokens.json"));
     expect(Object.entries(from).filter(([, v]) => v === "child").map(([p]) => p)).toEqual(["colors.ink"]);
     expect(Object.values(from).every((v) => v === "child" || v === "parent")).toBe(true);
     // the child's layer, verbatim: what it wrote and nothing else, no `format` the build added; the parent comes from `extends` (an object here)
@@ -147,25 +147,25 @@ describe("3. a child theme exports merged, with its own layer verbatim and `from
     const leaf = (): R => ({ extends: { extends: grand, colors: { flat: "#445566" } }, colors: { sky: "#0ea5e9" } });
     const { json, errors } = await run(leaf);
     expect(errors).toEqual([]);
-    expect(fromOfTokens(json("tokens.json"))).toEqual({ "colors.ink": "parent", "colors.flat": "parent", "colors.sky": "child" }); // the middle theme's change is the parent's too
-    expect(hex(tokensOf(json("tokens.json"))["colors.flat"]!)).toBe("#445566");
+    expect(fromOfTokens(json("base.tokens.json"))).toEqual({ "colors.ink": "parent", "colors.flat": "parent", "colors.sky": "child" }); // the middle theme's change is the parent's too
+    expect(hex(tokensOf(json("base.tokens.json"))["colors.flat"]!)).toBe("#445566");
     const named = await run(() => ({ extends: "@acme/system/raw", colors: { sky: "#0ea5e9" } }), { load: async (target) => (target.name === "@acme/system/raw" ? grand : undefined) });
     expect(named.errors).toEqual([]);
     expect(named.root["extends"]).toBe("@acme/system/raw");
     expect(named.root["extendsImported"]).toBeUndefined();
-    expect(hex(tokensOf(named.json("tokens.json"))["colors.ink"]!)).toBe("#111111");
+    expect(hex(tokensOf(named.json("base.tokens.json"))["colors.ink"]!)).toBe("#111111");
   });
 
   it("a ladder's seed written by the child makes every step the child's, and a parent's token beside the ladder stays the parent's", async () => {
     const seed = await run(() => ({ extends: parent(), colors: { brand: "#1d4ed8" } }));
-    const all = tokensOf(seed.json("tokens.json"));
+    const all = tokensOf(seed.json("base.tokens.json"));
     const steps = Object.entries(all).filter(([p]) => /^colors\.brand\.\d+$/.test(p));
     expect(steps.length).toBeGreaterThan(5);
     expect(steps.every(([, t]) => profileOf(t)["from"] === "child")).toBe(true);
     expect(profileOf(all["colors.brand"]!)["from"]).toBe("child"); // the seed itself
     expect(profileOf(all["colors.brand.on"]!)["from"]).toBe("parent"); // the parent's `on`, written beside the ladder
     const beside = await run(() => ({ extends: parent(), colors: { brand: { on: "#000000" } } }));
-    const b = tokensOf(beside.json("tokens.json"));
+    const b = tokensOf(beside.json("base.tokens.json"));
     expect(profileOf(b["colors.brand.on"]!)["from"]).toBe("child");
     expect(profileOf(b["colors.brand.500"]!)["from"]).toBe("parent");
     expect(profileOf(b["colors.brand"]!)["from"]).toBe("parent");
@@ -173,13 +173,13 @@ describe("3. a child theme exports merged, with its own layer verbatim and `from
 
   it("a child's `$description` on a token is the child's, and one on a ladder's group moves no step; a left-out child token does not make its group the child's", async () => {
     const described = await run(() => ({ extends: parent(), colors: { flat: { base: "#336699", $description: "the flat one" }, brand: { $description: "the brand" } } }));
-    const all = tokensOf(described.json("tokens.json"));
+    const all = tokensOf(described.json("base.tokens.json"));
     expect(profileOf(all["colors.flat"]!)["from"]).toBe("child");
     expect(profileOf(all["colors.brand.500"]!)["from"]).toBe("parent");
     const kids = (): R => ({ format: 2, external: { prefix: "ds" }, colors: { brand: "#6d28d9", other: "#000000", sand: { base: "#eeeeee", ext: { external: "colors.brand" } } } });
     const left = await run(() => ({ extends: kids(), colors: { sand: { ext: { external: "colors.other" } } } }));
     expect(left.errors).toEqual([]);
-    const sand = tokensOf(left.json("tokens.json"))["colors.sand"]!;
+    const sand = tokensOf(left.json("base.tokens.json"))["colors.sand"]!;
     expect(profileOf(sand)["from"]).toBe("parent"); // `ext` is left out (external), and it is the child's; the group `sand` is not
     expect(left.root["own"]).toEqual({ colors: { sand: { ext: { external: "colors.other" } } } });
   });
@@ -212,9 +212,9 @@ describe("3. a child theme exports merged, with its own layer verbatim and `from
     expect(JSON.stringify(r.root["own"])).toContain('"remove":true');
     expect(r.root["own"]["components"]["chip"]["$replace"]).toBe(true);
     expect(r.root["own"]["colors"]["sky"]["$new"]).toBe(true);
-    expect(tokensOf(r.json("tokens.json"))["colors.line"]).toBeUndefined();
+    expect(tokensOf(r.json("base.tokens.json"))["colors.line"]).toBeUndefined();
     // per token: the layer reached it (`ink` through a mode cell, `brand.500` not at all)
-    const from = fromOfTokens(r.json("tokens.json"));
+    const from = fromOfTokens(r.json("base.tokens.json"));
     expect(from["colors.ink"]).toBe("child");
     expect(from["colors.sky"]).toBe("child");
     expect(from["colors.brand.500"]).toBe("parent");
@@ -254,23 +254,23 @@ describe("4. partial", () => {
     const full = await run(child);
     const part = await run(child, { partial: true });
     expect(part.errors).toEqual([]);
-    expect(Object.keys(tokensOf(part.json("tokens.json")))).toEqual(["colors.ink", "colors.soft"]); // soft derives from ink
-    expect(Object.keys(tokensOf(full.json("tokens.json"))).length).toBeGreaterThan(5);
-    expect(part.names).toEqual(["resolver.json", "theme.dark.json", "tokens.json"]);
-    expect(Object.keys(tokensOf(part.json("theme.dark.json")))).toEqual(["colors.ink", "colors.soft"]);
+    expect(Object.keys(tokensOf(part.json("base.tokens.json")))).toEqual(["colors.ink", "colors.soft"]); // soft derives from ink
+    expect(Object.keys(tokensOf(full.json("base.tokens.json"))).length).toBeGreaterThan(5);
+    expect(part.names).toEqual(["base.tokens.json", "theme.dark.tokens.json", "theme.resolver.json"]);
+    expect(Object.keys(tokensOf(part.json("theme.dark.tokens.json")))).toEqual(["colors.ink", "colors.soft"]);
     expect(part.root["partial"]).toBe(true);
     expect(part.root["extendsImported"]).toBe(true);
     expect(full.root["partial"]).toBeUndefined();
-    expect(tokensOf(part.json("tokens.json"))["colors.ink"]).toEqual(tokensOf(full.json("tokens.json"))["colors.ink"]);
+    expect(tokensOf(part.json("base.tokens.json"))["colors.ink"]).toEqual(tokensOf(full.json("base.tokens.json"))["colors.ink"]);
   });
 
   it("a mode file the child's tokens do not appear in is an empty context, and a child that writes no token writes empty files", async () => {
     const { resolver, json, names } = await run(() => ({ extends: parent(), colors: { flat: "#445566" } }), { partial: true });
-    expect(names).toEqual(["resolver.json", "tokens.json"]);
+    expect(names).toEqual(["base.tokens.json", "theme.resolver.json"]);
     expect(resolver["modifiers"]["theme"]["contexts"]).toEqual({ light: [], dark: [] });
-    expect(Object.keys(tokensOf(json("tokens.json")))).toEqual(["colors.flat"]);
+    expect(Object.keys(tokensOf(json("base.tokens.json")))).toEqual(["colors.flat"]);
     const none = await run(() => ({ extends: parent(), components: { card: { parts: { root: { css: { padding: 8 } } } } } }), { partial: true });
-    expect(none.json("tokens.json")).toEqual({});
+    expect(none.json("base.tokens.json")).toEqual({});
   });
 
   it("a brand file keeps the cells the child wrote for a brand, on a parent's token too; the brands the child did not touch stay out", async () => {
@@ -279,10 +279,10 @@ describe("4. partial", () => {
     const part = await run(t, { partial: true });
     expect(part.errors).toEqual([]);
     expect(Object.keys(full.resolver["modifiers"]["brand"]["contexts"])).toEqual(["default", "sun", "ocean"]);
-    expect(Object.keys(tokensOf(part.json("brand.ocean.json")))).toEqual(["colors.flat"]); // a parent token, the child's brand cell
-    expect(profileOf(tokensOf(part.json("tokens.json"))["colors.ink"]!)["from"]).toBe("child");
-    expect(part.files["dtcg/brand.sun.json"]).toBeUndefined(); // the parent's brand, not the child's
-    expect(Object.keys(tokensOf(part.json("tokens.json")))).toEqual(["colors.ink", "colors.soft"]); // soft derives from ink
+    expect(Object.keys(tokensOf(part.json("brand.ocean.tokens.json")))).toEqual(["colors.flat"]); // a parent token, the child's brand cell
+    expect(profileOf(tokensOf(part.json("base.tokens.json"))["colors.ink"]!)["from"]).toBe("child");
+    expect(part.files["dtcg/brand.sun.tokens.json"]).toBeUndefined(); // the parent's brand, not the child's
+    expect(Object.keys(tokensOf(part.json("base.tokens.json")))).toEqual(["colors.ink", "colors.soft"]); // soft derives from ink
   });
 
   it("an island the child's layer names is written whole; a parent's island holds the child's tokens and what changed in it", async () => {
@@ -296,7 +296,7 @@ describe("4. partial", () => {
   it("a token whose value derives from a child token is in the partial files, marked `parent`; an alias of it is not", async () => {
     const t = (): R => ({ extends: { ...parent(), colors: { ...parent().colors, same: { ref: "colors.ink" } } }, colors: { ink: "#222222" } });
     const part = await run(t, { partial: true });
-    const all = tokensOf(part.json("tokens.json"));
+    const all = tokensOf(part.json("base.tokens.json"));
     expect(Object.keys(all).sort()).toEqual(["colors.ink", "colors.soft"]);
     expect(profileOf(all["colors.soft"]!)["from"]).toBe("parent");
     expect(profileOf(all["colors.ink"]!)["from"]).toBe("child");
@@ -309,14 +309,14 @@ describe("4. partial", () => {
     /** The parent's export with the partial's files laid over it, token by token, `$value` replaced. */
     const overlaid = (parentRun: Awaited<ReturnType<typeof run>>, part: Awaited<ReturnType<typeof run>>): Record<string, Record<string, string>> => {
       const out: Record<string, Record<string, string>> = {};
-      for (const f of parentRun.names) if (f !== "resolver.json") out[f] = valuesIn(parentRun.json(f));
-      for (const f of part.names) if (f !== "resolver.json") out[f] = { ...out[f], ...valuesIn(part.json(f)) };
+      for (const f of parentRun.names) if (f !== "theme.resolver.json") out[f] = valuesIn(parentRun.json(f));
+      for (const f of part.names) if (f !== "theme.resolver.json") out[f] = { ...out[f], ...valuesIn(part.json(f)) };
       return out;
     };
     /** What a reader sees for each token in each file: a context file falls back to the base; a set (the base, an island) is complete. */
     const resolved = (files: Record<string, Record<string, string>>, names: Iterable<string>): Record<string, Record<string, string>> => {
-      const basis = files["tokens.json"] ?? {};
-      return Object.fromEntries([...names].map((f) => [f, f === "tokens.json" || f.startsWith("island.") ? (files[f] ?? {}) : { ...basis, ...files[f] }]));
+      const basis = files["base.tokens.json"] ?? {};
+      return Object.fromEntries([...names].map((f) => [f, f === "base.tokens.json" || f.startsWith("island.") ? (files[f] ?? {}) : { ...basis, ...files[f] }]));
     };
     const overlayHolds = async (child: () => R, load?: NonNullable<Parameters<typeof run>[1]>["load"]): Promise<void> => {
       const parentRun = await run(base);
@@ -325,7 +325,7 @@ describe("4. partial", () => {
       expect(part.errors).toEqual([]);
       expect(full.errors).toEqual([]);
       const want: Record<string, Record<string, string>> = {};
-      for (const f of full.names) if (f !== "resolver.json") want[f] = valuesIn(full.json(f));
+      for (const f of full.names) if (f !== "theme.resolver.json") want[f] = valuesIn(full.json(f));
       const got = overlaid(parentRun, part);
       const names = new Set([...Object.keys(got), ...Object.keys(want)]);
       const a = resolved(got, names);
@@ -342,9 +342,9 @@ describe("4. partial", () => {
       await overlayHolds(child);
       const part = await run(child, { partial: true });
       // the derived tokens are in the brand and island files they go stale in, and `line` writes its dropped dark cell
-      expect(Object.keys(tokensOf(part.json("brand.ocean.json")))).toContain("colors.soft");
+      expect(Object.keys(tokensOf(part.json("brand.ocean.tokens.json")))).toContain("colors.soft");
       expect(Object.keys(tokensOf(part.json("island.dusk.tokens.json")))).toContain("colors.soft");
-      expect(hex(tokensOf(part.json("theme.dark.json"))["colors.line"]!)).toBe("#999999");
+      expect(hex(tokensOf(part.json("theme.dark.tokens.json"))["colors.line"]!)).toBe("#999999");
     });
 
     it("each part alone holds: a derivation in a brand cell, one in an island cell, a replaced mode cell", async () => {
@@ -358,9 +358,9 @@ describe("4. partial", () => {
       const moved = await run(() => ({ extends: base(), rootSize: 20 }), { partial: true });
       const full = await run(() => ({ extends: base(), rootSize: 20 }));
       expect(moved.errors).toEqual([]);
-      expect(Object.keys(tokensOf(moved.json("tokens.json")))).toEqual(Object.keys(tokensOf(full.json("tokens.json"))));
+      expect(Object.keys(tokensOf(moved.json("base.tokens.json")))).toEqual(Object.keys(tokensOf(full.json("base.tokens.json"))));
       expect(moved.r.messages.filter((m) => m.code === "dtcg.partial-registry").map((m) => [m.level, m.problem.includes("rootSize")])).toEqual([["note", true]]);
-      expect(profileOf(tokensOf(moved.json("tokens.json"))["colors.flat"]!)["from"]).toBe("parent"); // `from` is the entry rule, not the values
+      expect(profileOf(tokensOf(moved.json("base.tokens.json"))["colors.flat"]!)["from"]).toBe("parent"); // `from` is the entry rule, not the values
       const gone = await run(() => ({ extends: base(), colors: { line: null } }), { partial: true });
       expect(gone.errors).toEqual([]);
       const notes = gone.r.messages.filter((m) => m.code === "dtcg.partial-removed");
@@ -375,7 +375,7 @@ describe("4. partial", () => {
     const full = await run(parent);
     const part = await run(parent, { partial: true });
     expect(part.root["partial"]).toBeUndefined();
-    expect(Object.keys(tokensOf(part.json("tokens.json")))).toEqual(Object.keys(tokensOf(full.json("tokens.json"))));
+    expect(Object.keys(tokensOf(part.json("base.tokens.json")))).toEqual(Object.keys(tokensOf(full.json("base.tokens.json"))));
     expect(part.r.messages.filter((m) => m.code === "dtcg.partial-no-parent").map((m) => m.level)).toEqual(["note"]);
   });
 

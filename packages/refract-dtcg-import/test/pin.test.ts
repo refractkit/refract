@@ -87,8 +87,8 @@ describe("a ladder step is pinned with ladder.at", () => {
     const t = brand();
     const files = await exported(t);
     const r = await importEdited(files, (doc) => {
-      at(doc("tokens.json"), "colors.brand.600")["$value"] = colour(GREY);
-      at(doc("theme.dark.json"), "colors.brand.600")["$value"] = colour(GREY);
+      at(doc("base.tokens.json"), "colors.brand.600")["$value"] = colour(GREY);
+      at(doc("theme.dark.tokens.json"), "colors.brand.600")["$value"] = colour(GREY);
     });
     // the seed `ladder: "#…"` became `{ base, ladder }` with the first pin, and each unpin is a sentence of its own that undoes the whole of it (both cells are one colour, so one write)
     const unpin = 'restore `colors.brand.ladder` to "#6d28d9"; delete `colors.brand.base`';
@@ -107,7 +107,7 @@ describe("a ladder step is pinned with ladder.at", () => {
   it("edited only in theme=dark: ladder.at inside the dark entry; the light cell keeps following the seed", async () => {
     const t = brand();
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("theme.dark.json"), "colors.brand.600")["$value"] = colour(GREY)));
+    const r = await importEdited(files, (doc) => (at(doc("theme.dark.tokens.json"), "colors.brand.600")["$value"] = colour(GREY)));
     expect(r.pins).toMatchObject([{ path: "colors.brand.600", cell: "theme=dark", new: "#333333", unpin: 'restore `colors.brand.ladder` to "#6d28d9"; restore `colors.brand.modes.theme.dark` to "#a78bfa"; delete `colors.brand.base`' }]);
     expect((r.raw as R)["colors"]["brand"]["modes"]["theme"]["dark"]).toEqual({ base: "#a78bfa", ladder: { at: { 600: "#333333" } } });
     expect(changed(await modelOf(t), await modelOf(r.raw as R))).toEqual(["colors.brand.600"]); // `colors.link` reads the light cell
@@ -119,7 +119,7 @@ describe("a ladder step is pinned with ladder.at", () => {
     const t = brand();
     const files = await exported(t);
     const was = await modelOf(t);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.brand.600")["$value"] = colour(GREY)));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.brand.600")["$value"] = colour(GREY)));
     const brandRaw = (r.raw as R)["colors"]["brand"];
     expect(brandRaw["ladder"]["at"]["600"]).toBe("#333333");
     expect(brandRaw["modes"]["theme"]["dark"]["ladder"]["at"]["600"]).toMatch(/^#/); // the dark cell keeps the colour it had
@@ -137,7 +137,7 @@ describe("a ladder step is pinned with ladder.at", () => {
     const t: R = { format: 2, modes: { palette: ["plain", "pastel", "neon"] }, colors: { brand: { ladder: "#6d28d9", modes: { palette: { pastel: "#e9a8d0" } } } } };
     const files = await exported(t);
     const was = await modelOf(t);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.brand.600")["$value"] = colour(GREY)));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.brand.600")["$value"] = colour(GREY)));
     expect(r.pins).toHaveLength(1);
     const cells = (m: Map<string, string>) => (JSON.parse(m.get("colors.brand.600")!) as R[])[2] as R[];
     const after = cells(await modelOf(r.raw as R));
@@ -153,7 +153,7 @@ describe("a ladder step is pinned with ladder.at", () => {
   it("a step the author had already placed with `at` is replaced, and unpin puts the author's value back", async () => {
     const t: R = { format: 2, colors: { neutral: { base: "oklch(52% 0.012 280)", ladder: { at: { 50: { l: 98, c: 0.5 }, 300: { l: 80, c: 0.5 } } } } } };
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.neutral.300")["$value"] = colour(GREY)));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.neutral.300")["$value"] = colour(GREY)));
     expect((r.raw as R)["colors"]["neutral"]["ladder"]["at"]).toEqual({ 50: { l: 98, c: 0.5 }, 300: "#333333" });
     expect(r.pins).toMatchObject([{ unpin: 'restore `colors.neutral.ladder.at.300` to {"l":80,"c":0.5}' }]);
     expect(level(r, "import.pinned")[0]).toMatchObject({ code: "import.pin-replaced", level: "warning" }); // it replaced something the author wrote
@@ -163,7 +163,7 @@ describe("a ladder step is pinned with ladder.at", () => {
   it("the seed of a bare `ladder: \"#…\"` is a literal in its place, not a step", async () => {
     const t: R = { format: 2, colors: { blue: { ladder: "oklch(62% 0.18 245)" } } };
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.blue.$root")["$value"] = colour(GREY)));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.blue.$root")["$value"] = colour(GREY)));
     expect((r.raw as R)["colors"]["blue"]).toEqual({ ladder: "#333333" });
     expect(r.pins).toMatchObject([{ path: "colors.blue", unpin: 'restore `colors.blue.ladder` to "oklch(62% 0.18 245)"' }]);
     await modelOf(r.raw as R);
@@ -173,7 +173,7 @@ describe("a ladder step is pinned with ladder.at", () => {
   it("a bare ladder seed with a step edited becomes { base, ladder: { at } }, and unpin restores the entry", async () => {
     const t: R = { format: 2, colors: { blue: { ladder: "oklch(62% 0.18 245)" } } };
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.blue.200")["$value"] = colour(GREY)));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.blue.200")["$value"] = colour(GREY)));
     expect((r.raw as R)["colors"]["blue"]).toEqual({ base: "oklch(62% 0.18 245)", ladder: { at: { 200: "#333333" } } });
     expect(r.pins).toMatchObject([{ unpin: 'restore `colors.blue.ladder` to "oklch(62% 0.18 245)"; delete `colors.blue.base`' }]);
     expect(level(r, "import.pinned")[0]!.problem).toContain("is now `{ base, ladder: { at } }`");
@@ -187,14 +187,14 @@ describe("any other made or raw cell becomes a literal", () => {
   it("a derived colour edited at default gets the literal in its base, and in one mode, that cell", async () => {
     const t = derived();
     const files = await exported(t);
-    const d = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.tint")["$value"] = colour([0.1, 0.2, 0.3])));
+    const d = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.tint")["$value"] = colour([0.1, 0.2, 0.3])));
     expect(d.pins).toMatchObject([{ path: "colors.tint", cell: "default", new: "#1a334d" }]);
     expect((d.raw as R)["colors"]["tint"]["base"]).toBe("#1a334d");
     expect((d.raw as R)["colors"]["tint"]["modes"]).toEqual(t["colors"]["tint"]["modes"]);
     expect(changed(await modelOf(t), await modelOf(d.raw as R))).toEqual(["colors.tint"]);
     expect(level(d, "import.pinned")[0]).toMatchObject({ level: "warning" }); // a derivation was replaced
     await unpinsRestore(files, d);
-    const m = await importEdited(files, (doc) => (at(doc("theme.dark.json"), "colors.tint")["$value"] = colour([0.1, 0.2, 0.3])));
+    const m = await importEdited(files, (doc) => (at(doc("theme.dark.tokens.json"), "colors.tint")["$value"] = colour([0.1, 0.2, 0.3])));
     expect(m.pins).toMatchObject([{ path: "colors.tint", cell: "theme=dark", new: "#1a334d" }]);
     expect((m.raw as R)["colors"]["tint"]["modes"]["theme"]["dark"]).toBe("#1a334d");
     expect((m.raw as R)["colors"]["tint"]["base"]).toEqual(t["colors"]["tint"]["base"]);
@@ -206,7 +206,7 @@ describe("any other made or raw cell becomes a literal", () => {
     const t = brand();
     t["colors"]["edge"] = { base: { ref: "colors.brand.500" }, modes: { theme: { dark: { ref: "colors.brand.300" } } } };
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("theme.dark.json"), "colors.edge")["$value"] = colour([0.1, 0.2, 0.3])));
+    const r = await importEdited(files, (doc) => (at(doc("theme.dark.tokens.json"), "colors.edge")["$value"] = colour([0.1, 0.2, 0.3])));
     expect(r.pins).toMatchObject([{ cell: "theme=dark", old: "{colors.brand.300}", unpin: `restore \`colors.edge.modes.theme.dark\` to {"ref":"colors.brand.300"}` }]);
     expect(level(r, "import.pinned")[0]!.problem).toContain("it was the alias {colors.brand.300}, now a literal");
     await unpinsRestore(files, r);
@@ -216,7 +216,7 @@ describe("any other made or raw cell becomes a literal", () => {
     const t = brand();
     t["colors"]["edge"] = { base: { ref: "colors.brand.500" }, modes: { theme: { dark: { ref: "colors.brand.300" } } } };
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("theme.dark.json"), "colors.edge")["$value"] = "{colors.brand.700}"));
+    const r = await importEdited(files, (doc) => (at(doc("theme.dark.tokens.json"), "colors.edge")["$value"] = "{colors.brand.700}"));
     expect((r.raw as R)["colors"]["edge"]["modes"]["theme"]["dark"]).toEqual({ ref: "colors.brand.700" });
     expect(level(r, "import.pinned")[0]!.problem).toContain("kept as the alias {colors.brand.700}");
     await unpinsRestore(files, r);
@@ -226,8 +226,8 @@ describe("any other made or raw cell becomes a literal", () => {
     const t: R = { format: 2, colors: { pop: "oklch(60% 0.2 30)" }, layout: { sizes: { pad: "12px" } } };
     const files = await exported(t);
     const r = await importEdited(files, (doc) => {
-      at(doc("tokens.json"), "colors.pop")["$value"] = colour([0.1, 0.9, 0.1]);
-      at(doc("tokens.json"), "layout.sizes.pad")["$value"] = { value: 14, unit: "px" };
+      at(doc("base.tokens.json"), "colors.pop")["$value"] = colour([0.1, 0.9, 0.1]);
+      at(doc("base.tokens.json"), "layout.sizes.pad")["$value"] = { value: 14, unit: "px" };
     });
     expect((r.raw as R)["colors"]["pop"]).toBe("#1ae61a");
     expect((r.raw as R)["layout"]["sizes"]["pad"]).toBe(14);
@@ -243,13 +243,13 @@ describe("any other made or raw cell becomes a literal", () => {
   it("a { base, modes } token edited at default sets its base and keeps its mode cells; a mode cell replaces that cell", async () => {
     const t: R = { format: 2, modes: { size: ["md", "sm", "lg"] }, layout: { sizes: { hi: 40, lo: 32, control: { base: { ref: "layout.sizes.hi" }, modes: { size: { sm: { ref: "layout.sizes.lo" } } } } } } };
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.sizes.control")["$value"] = { value: 77, unit: "px" }));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "layout.sizes.control")["$value"] = { value: 77, unit: "px" }));
     expect((r.raw as R)["layout"]["sizes"]["control"]).toEqual({ base: 77, modes: { size: { sm: { ref: "layout.sizes.lo" } } } });
     expect(r.pins).toMatchObject([{ unpin: 'restore `layout.sizes.control.base` to {"ref":"layout.sizes.hi"}' }]);
     const after = await modelOf(r.raw as R);
     expect(changed(await modelOf(t), after)).toEqual(["layout.sizes.control"]);
     await unpinsRestore(files, r);
-    const m = await importEdited(files, (doc) => (at(doc("size.sm.json"), "layout.sizes.control")["$value"] = { value: 30, unit: "px" }));
+    const m = await importEdited(files, (doc) => (at(doc("size.sm.tokens.json"), "layout.sizes.control")["$value"] = { value: 30, unit: "px" }));
     expect((m.raw as R)["layout"]["sizes"]["control"]).toEqual({ base: { ref: "layout.sizes.hi" }, modes: { size: { sm: 30 } } });
     await unpinsRestore(files, m);
   });
@@ -257,7 +257,7 @@ describe("any other made or raw cell becomes a literal", () => {
   it("a cell held in a group's mode-first table is written there, not in a table of the token", async () => {
     const t: R = { format: 2, modes: MODES, colors: { ground: "#222222", accent: { base: "#2563eb", hover: { ref: "colors.ground" }, modes: { theme: { dark: { hover: "#93c5fd" } } } } } };
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("theme.dark.json"), "colors.accent.hover")["$value"] = colour(GREY)));
+    const r = await importEdited(files, (doc) => (at(doc("theme.dark.tokens.json"), "colors.accent.hover")["$value"] = colour(GREY)));
     expect((r.raw as R)["colors"]["accent"]["modes"]["theme"]["dark"]["hover"]).toBe("#333333");
     expect((r.raw as R)["colors"]["accent"]["hover"]).toEqual(t["colors"]["accent"]["hover"]);
     expect(changed(await modelOf(t), await modelOf(r.raw as R))).toEqual(["colors.accent.hover"]);
@@ -267,10 +267,10 @@ describe("any other made or raw cell becomes a literal", () => {
   it("a composite line names the changed member", async () => {
     const t = JSON.parse(JSON.stringify((await import(pathToFileURL(golden("theme", "theme.ts")).href)).default)) as R;
     const files = await exported(t);
-    const was = JSON.parse(files["tokens.json"]!) as R;
+    const was = JSON.parse(files["base.tokens.json"]!) as R;
     const focus = JSON.parse(JSON.stringify(at(was, "effects.shadow.focus")["$value"])) as R[];
     focus[0]!["blur"] = { value: 9, unit: "px" };
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "effects.shadow.focus")["$value"] = focus));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "effects.shadow.focus")["$value"] = focus));
     const line = level(r, "import.pinned")[0]!;
     expect(line.problem).toMatch(/^effects\.shadow\.focus \(default\): \[0\]\.blur: 0px → 9px, /);
     expect(r.pins![0]).toMatchObject({ old: "[0].blur: 0px", new: "[0].blur: 9px" });
@@ -281,7 +281,7 @@ describe("any other made or raw cell becomes a literal", () => {
   it("a mixin pin adds no member the raw theme did not have (the worked example's typography mixin)", async () => {
     const t = JSON.parse(JSON.stringify((await import(pathToFileURL(golden("theme", "theme.ts")).href)).default)) as R;
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "typography.mixins.control")["$value"] = { fontFamily: "{typography.fontFamily.$root}", fontSize: { value: 33, unit: "px" }, fontWeight: "{typography.fontWeight.medium}", lineHeight: "{typography.lineHeight.snug}", letterSpacing: { value: 0, unit: "px" } }));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "typography.mixins.control")["$value"] = { fontFamily: "{typography.fontFamily.$root}", fontSize: { value: 33, unit: "px" }, fontWeight: "{typography.fontWeight.medium}", lineHeight: "{typography.lineHeight.snug}", letterSpacing: { value: 0, unit: "px" } }));
     expect(r.pins).toHaveLength(1);
     expect(Object.keys((r.raw as R)["typography"]["mixins"]["control"]["css"])).toEqual(Object.keys(t["typography"]["mixins"]["control"]["css"]));
     expect((r.raw as R)["typography"]["mixins"]["control"]["css"]["fontSize"]).toBe(33);
@@ -293,7 +293,7 @@ describe("the check: a pin is kept only when it builds and moves nothing else", 
   it("the ladder's own step (the anchor) would re-anchor the ladder: not kept, and the warning says why", async () => {
     const t: R = { format: 2, colors: { blue: { ladder: "oklch(62% 0.18 245)" } } };
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.blue.500")["$value"] = colour(GREY)));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.blue.500")["$value"] = colour(GREY)));
     expect(r.pins).toBeUndefined();
     expect(JSON.stringify(r.raw)).toBe(JSON.stringify(t));
     const w = level(r, "import.edited");
@@ -306,7 +306,7 @@ describe("the check: a pin is kept only when it builds and moves nothing else", 
   it("a scale step is pinned in the scale's `at`: a factor map becomes the object form, and the unpin deletes the leaf", async () => {
     const t: R = { format: 2, layout: { spacing: { base: 4, scale: { sm: 2, md: 4, lg: 8 } } } };
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.md")["$value"] = { value: 99, unit: "px" }));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "layout.spacing.md")["$value"] = { value: 99, unit: "px" }));
     expect(r.edits).toMatchObject([{ path: "layout.spacing.md", raw: "layout.spacing.scale", applied: false, readable: true }]);
     expect(r.raw).toEqual({ format: 2, layout: { spacing: { base: 4, scale: { factors: { sm: 2, md: 4, lg: 8 }, at: { md: 99 } } } } });
     expect(r.pins).toHaveLength(1);
@@ -319,7 +319,7 @@ describe("the check: a pin is kept only when it builds and moves nothing else", 
   it("a ratio shorthand becomes { ratio, at }; an edit in one mode is that cell's scale.at", async () => {
     const t: R = { format: 2, modes: { density: { values: ["roomy", "compact"], flip: false } }, layout: { spacing: { base: 4, scale: 1.5 } } };
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.lg")["$value"] = { value: 30, unit: "px" }));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "layout.spacing.lg")["$value"] = { value: 30, unit: "px" }));
     expect(r.raw).toEqual({ format: 2, modes: t["modes"], layout: { spacing: { base: 4, scale: { ratio: 1.5, at: { lg: 30 } } } } });
     expect(r.pins![0]!.unpin).toBe("restore `layout.spacing.scale` to 1.5");
     expect(undo(r.raw as R, r.pins![0]!.unpin)).toEqual(t);
@@ -337,12 +337,12 @@ describe("the check: a pin is kept only when it builds and moves nothing else", 
   it("a rem edit of a scale step stays rem whatever the root size, and re-exports as the same rem (rootSize 10)", async () => {
     const t: R = { format: 2, rootSize: 10, layout: { spacing: { base: 4, scale: { ratio: 1.5 } } } };
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.lg")["$value"] = { value: 2, unit: "rem" }));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "layout.spacing.lg")["$value"] = { value: 2, unit: "rem" }));
     expect((r.raw as R)["layout"]["spacing"]["scale"]).toEqual({ ratio: 1.5, at: { lg: "2rem" } });
     expect(level(r, "import.edited")).toEqual([]);
-    expect(at(filesOf(await exported(r.raw as R))["tokens.json"]!, "layout.spacing.lg")["$value"]).toEqual({ value: 2, unit: "rem" });
+    expect(at(filesOf(await exported(r.raw as R))["base.tokens.json"]!, "layout.spacing.lg")["$value"]).toEqual({ value: 2, unit: "rem" });
     // a px edit is a number, and a time a number of ms
-    const p = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.lg")["$value"] = { value: 30, unit: "px" }));
+    const p = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "layout.spacing.lg")["$value"] = { value: 30, unit: "px" }));
     expect((p.raw as R)["layout"]["spacing"]["scale"]).toEqual({ ratio: 1.5, at: { lg: 30 } });
   });
 
@@ -364,7 +364,7 @@ describe("the check: a pin is kept only when it builds and moves nothing else", 
     const child: R = { extends: "@acme/base" };
     const options = { load: async (t: { name: string }) => (t.name === "@acme/base" ? parent : undefined) };
     const files = await exported(child, options);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.md")["$value"] = { value: 99, unit: "px" }), options);
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "layout.spacing.md")["$value"] = { value: 99, unit: "px" }), options);
     expect(r.pins).toHaveLength(1);
     expect(level(r, "import.edited")).toEqual([]);
     expect((r.raw as R)["layout"]["spacing"]["scale"]).toEqual({ at: { md: 99 } });
@@ -377,11 +377,11 @@ describe("the check: a pin is kept only when it builds and moves nothing else", 
   it("the pin-back line says value for a length, an alias edit of a scale step has its own sentence", async () => {
     const t: R = { format: 2, modes: { density: { values: ["roomy", "compact"], flip: false } }, layout: { spacing: { base: 4, scale: { ratio: 1.5 }, modes: { density: { compact: { base: 3 } } } } } };
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.lg")["$value"] = { value: 30, unit: "px" }));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "layout.spacing.lg")["$value"] = { value: 30, unit: "px" }));
     const line = level(r, "import.pinned")[0]!.problem;
     expect(line).toContain("keeps the value it had");
     expect(line).not.toContain("colour");
-    const alias = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.lg")["$value"] = "{layout.spacing.md}"));
+    const alias = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "layout.spacing.lg")["$value"] = "{layout.spacing.md}"));
     expect(alias.pins).toBeUndefined();
     const w = level(alias, "import.edited")[0]!;
     expect(w.fix).toContain("a scale step's `at` takes a number of px or a px/rem/em length, not an alias");
@@ -401,7 +401,7 @@ describe("the check: a pin is kept only when it builds and moves nothing else", 
   it("a scale that is already the object form: the unpin names the leaf", async () => {
     const t: R = { format: 2, layout: { spacing: { base: 4, scale: { ratio: 1.5 } } } };
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.spacing.lg")["$value"] = { value: 30, unit: "px" }));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "layout.spacing.lg")["$value"] = { value: 30, unit: "px" }));
     expect((r.raw as R)["layout"]["spacing"]["scale"]).toEqual({ ratio: 1.5, at: { lg: 30 } });
     expect(r.pins![0]!.unpin).toBe("delete `layout.spacing.scale.at.lg`");
   });
@@ -420,7 +420,7 @@ describe("the check: a pin is kept only when it builds and moves nothing else", 
 
   it("a ladder step edited to an alias has no `at` form: not pinned", async () => {
     const files = await exported(brand({ other: "#102030" }));
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.brand.600")["$value"] = "{colors.other}"));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.brand.600")["$value"] = "{colors.other}"));
     expect(r.pins).toBeUndefined();
     expect(level(r, "import.edited")[0]!.fix).toContain("not an alias");
   });
@@ -428,11 +428,11 @@ describe("the check: a pin is kept only when it builds and moves nothing else", 
   it("a colour literal where the shape holds a reference does not build: not kept, the good pins of the same import are", async () => {
     const t = JSON.parse(JSON.stringify((await import(pathToFileURL(golden("theme", "theme.ts")).href)).default)) as R;
     const files = await exported(t);
-    const sm = JSON.parse(JSON.stringify(at(JSON.parse(files["tokens.json"]!) as R, "effects.shadow.sm")["$value"])) as R[];
+    const sm = JSON.parse(JSON.stringify(at(JSON.parse(files["base.tokens.json"]!) as R, "effects.shadow.sm")["$value"])) as R[];
     sm[0]!["color"] = colour([1, 0, 0]);
     const r = await importEdited(files, (doc) => {
-      at(doc("tokens.json"), "effects.shadow.sm")["$value"] = sm;
-      at(doc("tokens.json"), "colors.violet.600")["$value"] = colour(GREY);
+      at(doc("base.tokens.json"), "effects.shadow.sm")["$value"] = sm;
+      at(doc("base.tokens.json"), "colors.violet.600")["$value"] = colour(GREY);
     });
     expect(r.pins?.map((p) => p.path)).toEqual(["colors.violet.600"]);
     const w = level(r, "import.edited");
@@ -444,8 +444,8 @@ describe("the check: a pin is kept only when it builds and moves nothing else", 
   it("is deterministic", async () => {
     const files = await exported(brand());
     const edit = (doc: (n: string) => R) => {
-      at(doc("tokens.json"), "colors.brand.600")["$value"] = colour(GREY);
-      at(doc("theme.dark.json"), "colors.brand.300")["$value"] = colour([0.4, 0.4, 0.4]);
+      at(doc("base.tokens.json"), "colors.brand.600")["$value"] = colour(GREY);
+      at(doc("theme.dark.tokens.json"), "colors.brand.300")["$value"] = colour([0.4, 0.4, 0.4]);
     };
     const a = await importEdited(files, edit);
     const b = await importEdited(files, edit);
@@ -457,8 +457,8 @@ describe("the report", () => {
   it("each pin is one import.pinned in place of that cell's import.edited, the summary counts them, and an unreadable edit stays a warning", async () => {
     const files = await exported(brand());
     const r = await importEdited(files, (doc) => {
-      at(doc("tokens.json"), "colors.brand.600")["$value"] = colour(GREY);
-      at(doc("tokens.json"), "colors.brand.200")["$value"] = "banana";
+      at(doc("base.tokens.json"), "colors.brand.600")["$value"] = colour(GREY);
+      at(doc("base.tokens.json"), "colors.brand.200")["$value"] = "banana";
     });
     expect(level(r, "import.pinned")).toHaveLength(1);
     expect(level(r, "import.edited").map((m) => [m.level, m.path])).toEqual([["warning", "colors.brand.ladder"]]);
@@ -473,14 +473,14 @@ describe("the report", () => {
   });
   it("a plain token's edit is applied, not pinned, and not listed (it has no `written`, Q1374); one that a file written before then lists is applied and listed", async () => {
     const files = await exported({ format: 2, layout: { sizes: { pad: 12 } } });
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.sizes.pad")["$value"] = { value: 14, unit: "px" }));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "layout.sizes.pad")["$value"] = { value: 14, unit: "px" }));
     expect(r.pins).toBeUndefined();
     expect(r.edits).toBeUndefined();
     expect(level(r, "import.edited")).toEqual([]);
     expect((r.raw as R)["layout"]["sizes"]["pad"]).toBe(14);
     // a file with `written` on a plain token (an export before step 251) still lists it
     const old = await importEdited(files, (doc) => {
-      const pad = at(doc("tokens.json"), "layout.sizes.pad");
+      const pad = at(doc("base.tokens.json"), "layout.sizes.pad");
       pad["$value"] = { value: 14, unit: "px" };
       pad["$extensions"] = { "com.refractkit.profile": { source: "layout.sizes.pad", written: { default: { value: 12, unit: "px" } } } };
     });
@@ -500,8 +500,8 @@ describe("a child theme", () => {
   it("an edited token is pinned into the child's own, so it stays a delta on the parent, and the child builds", async () => {
     const files = await exported(child, options);
     const edit = (doc: (n: string) => R) => {
-      at(doc("tokens.json"), "colors.neutral.200")["$value"] = colour(GREY); // a ladder step
-      at(doc("tokens.json"), "layout.sizes.control-md")["$value"] = { value: 44, unit: "px" }; // a token of the parent
+      at(doc("base.tokens.json"), "colors.neutral.200")["$value"] = colour(GREY); // a ladder step
+      at(doc("base.tokens.json"), "layout.sizes.control-md")["$value"] = { value: 44, unit: "px" }; // a token of the parent
     };
     const r = await importEdited(files, edit, options);
     expect(r.pins?.map((p) => [p.path, p.unpin])).toEqual([
@@ -519,7 +519,7 @@ describe("a child theme", () => {
 
   it("a parent form that cannot take the pin (a bare `ladder: \"#…\"` seed) is a warning with the reason", async () => {
     const files = await exported({ extends: "@acme/system/raw", colors: { neutral: { base: "oklch(50% 0.02 250)" } } }, options);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.red.600")["$value"] = colour(GREY)), options);
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.red.600")["$value"] = colour(GREY)), options);
     expect(r.pins).toBeUndefined();
     expect(level(r, "import.edited")[0]!.fix).toContain("bare ladder");
     expect(level(r, "import.edited")[0]!.fix).toContain('{"base":"#dc2626","ladder":{"at":{"600":"#333333"}}}'); // the form to write in the child
@@ -528,10 +528,10 @@ describe("a child theme", () => {
 
   it("without a way to read the parent the pin cannot be checked: not kept, and the warning says so", async () => {
     const files = await exported(child, options);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.neutral.200")["$value"] = colour(GREY)));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.neutral.200")["$value"] = colour(GREY)));
     expect(r.pins).toBeUndefined();
     expect(level(r, "import.edited")[0]!.fix).toContain("options.load");
-    expect(level(r, "import.edited")[0]!.fix).toContain("tokens.json");
+    expect(level(r, "import.edited")[0]!.fix).toContain("base.tokens.json");
   });
 });
 
@@ -545,14 +545,14 @@ describe("a pin shows its edit, and no pin overwrites another", () => {
     const t = brand();
     const files = await exported(t);
     const r = await importEdited(files, (doc) => {
-      at(doc("tokens.json"), "colors.brand.$root")["$value"] = colour([0.2, 0.4, 0.8]);
-      at(doc("tokens.json"), "colors.brand.600")["$value"] = colour([0.8, 0.2, 0.4]);
+      at(doc("base.tokens.json"), "colors.brand.$root")["$value"] = colour([0.2, 0.4, 0.8]);
+      at(doc("base.tokens.json"), "colors.brand.600")["$value"] = colour([0.8, 0.2, 0.4]);
     });
     expect(r.pins?.map((p) => p.path).sort()).toEqual(["colors.brand", "colors.brand.600"]);
     expect((r.raw as R)["colors"]["brand"]["base"]).toBe("#3366cc"); // the seed edit is the base the step pin made
     expect((r.raw as R)["colors"]["brand"]["ladder"]["at"]["600"]).toBe("#cc3366");
     const re = filesOf(await exported(r.raw as R));
-    expect(hexOf(re["tokens.json"]!, "colors.brand.600")).toBe("#cc3366");
+    expect(hexOf(re["base.tokens.json"]!, "colors.brand.600")).toBe("#cc3366");
     expect(r.pins!.map((p) => p.unpin)).toEqual(["delete `colors.brand.ladder.at.600`; delete `colors.brand.modes.theme.dark.ladder.at.600`", 'restore `colors.brand.base` to "#6d28d9"']);
     await unpinsRestore(files, r, { byteEqual: false });
   });
@@ -561,8 +561,8 @@ describe("a pin shows its edit, and no pin overwrites another", () => {
     const t: R = { format: 2, colors: { blue: { ladder: "oklch(62% 0.18 245)" } } };
     const files = await exported(t);
     const r = await importEdited(files, (doc) => {
-      at(doc("tokens.json"), "colors.blue.50")["$value"] = colour([0.8, 0.2, 0.4]);
-      at(doc("tokens.json"), "colors.blue.200")["$value"] = colour([0.2, 0.4, 0.8]);
+      at(doc("base.tokens.json"), "colors.blue.50")["$value"] = colour([0.8, 0.2, 0.4]);
+      at(doc("base.tokens.json"), "colors.blue.200")["$value"] = colour([0.2, 0.4, 0.8]);
     });
     expect(r.pins!.map((p) => p.unpin)).toEqual(["delete `colors.blue.ladder.at.50`", "delete `colors.blue.ladder.at.200`"]); // the leaf each made, not the entry they share
     await unpinsRestore(files, r, { byteEqual: false });
@@ -571,8 +571,8 @@ describe("a pin shows its edit, and no pin overwrites another", () => {
   it("a dark seed and a dark step: the step's unpin is its leaf, the seed's puts the old seed back", async () => {
     const files = await exported(brand());
     const r = await importEdited(files, (doc) => {
-      at(doc("theme.dark.json"), "colors.brand.$root")["$value"] = colour([0.2, 0.4, 0.8]);
-      at(doc("theme.dark.json"), "colors.brand.600")["$value"] = colour([0.8, 0.2, 0.4]);
+      at(doc("theme.dark.tokens.json"), "colors.brand.$root")["$value"] = colour([0.2, 0.4, 0.8]);
+      at(doc("theme.dark.tokens.json"), "colors.brand.600")["$value"] = colour([0.8, 0.2, 0.4]);
     });
     expect(r.pins).toHaveLength(2);
     expect(r.pins!.map((p) => p.unpin)).toEqual(["delete `colors.brand.modes.theme.dark.ladder.at.600`", 'restore `colors.brand.modes.theme.dark.base` to "#a78bfa"']);
@@ -582,7 +582,7 @@ describe("a pin shows its edit, and no pin overwrites another", () => {
   it("a linear ladder with a dark seed: a default edit of a step pins the dark cell back, and is not refused", async () => {
     const t: R = { format: 2, modes: MODES, colors: { neutral: { base: "oklch(52% 0.012 280)", ladder: { curve: "linear" }, modes: { theme: { dark: "oklch(60% 0.02 295)" } } } } };
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.neutral.300")["$value"] = colour(GREY)));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.neutral.300")["$value"] = colour(GREY)));
     expect(r.pins).toHaveLength(1);
     const dark = (r.raw as R)["colors"]["neutral"]["modes"]["theme"]["dark"];
     expect(dark["ladder"]["at"]["300"]).toMatch(/^#/); // the colour the dark cell had
@@ -604,7 +604,7 @@ describe("a pin shows its edit, and no pin overwrites another", () => {
   it("a mode-cell pin writes only `ladder.at` in the cell: no copy of the curve, labels or other steps", async () => {
     const t = await worked();
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("theme.dark.json"), "colors")["neutral"] = { 400: { $type: "color", $value: colour(GREY) } })); // a step the dark file adds
+    const r = await importEdited(files, (doc) => (at(doc("theme.dark.tokens.json"), "colors")["neutral"] = { 400: { $type: "color", $value: colour(GREY) } })); // a step the dark file adds
     expect(r.pins).toHaveLength(1);
     const dark = (r.raw as R)["colors"]["neutral"]["modes"]["theme"]["dark"];
     expect(dark["ladder"]).toEqual({ at: { 400: "#333333" } });
@@ -616,7 +616,7 @@ describe("a pin shows its edit, and no pin overwrites another", () => {
     const child: R = { extends: "@acme/base", colors: { accent: { palette: "blue" } } };
     const options = { load: async (t: { name: string }) => (t.name === "@acme/base" ? parent : undefined) };
     const files = await exported(child, options);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.blue.50")["$value"] = colour(GREY)), options);
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.blue.50")["$value"] = colour(GREY)), options);
     expect(r.pins).toBeUndefined();
     expect(level(r, "import.edited")[0]!.fix).toMatch(/write `\{"base":"#[0-9a-f]{6}","ladder":\{"at":\{"50":"#333333"\}\}\}` at `colors\.blue` in the child's raw theme/);
   });
@@ -629,8 +629,8 @@ describe("a pin shows its edit, and no pin overwrites another", () => {
     const r = await importEdited(
       files,
       (doc) => {
-        at(doc("tokens.json"), "colors.blue.$root")["$value"] = colour([0.2, 0.4, 0.8]);
-        at(doc("tokens.json"), "colors.blue.50")["$value"] = colour([0.8, 0.2, 0.4]);
+        at(doc("base.tokens.json"), "colors.blue.$root")["$value"] = colour([0.2, 0.4, 0.8]);
+        at(doc("base.tokens.json"), "colors.blue.50")["$value"] = colour([0.8, 0.2, 0.4]);
       },
       options,
     );
@@ -638,8 +638,8 @@ describe("a pin shows its edit, and no pin overwrites another", () => {
     expect((r.raw as R)["colors"]["accent"]).toEqual({ palette: "blue" });
     expect((r.raw as R)["colors"]["blue"]).toEqual({ base: "#3366cc", ladder: { at: { 50: "#cc3366" } } });
     const re = filesOf(await exported(r.raw as R, options));
-    expect(hexOf(re["tokens.json"]!, "colors.blue.50")).toBe("#cc3366");
-    expect(hexOf(re["tokens.json"]!, "colors.blue.$root")).toBe("#3366cc");
+    expect(hexOf(re["base.tokens.json"]!, "colors.blue.50")).toBe("#cc3366");
+    expect(hexOf(re["base.tokens.json"]!, "colors.blue.$root")).toBe("#3366cc");
     // each unpin alone builds (the seed's puts the colour the profile wrote, the parent's own text is only in the parent's raw theme)
     for (const p of r.pins!) expect(changed(await modelOf(undo(r.raw as R, p.unpin), options), await modelOf(r.raw as R, options)).length).toBeGreaterThan(0);
   });
@@ -649,12 +649,12 @@ describe("a pin shows its edit, and no pin overwrites another", () => {
     const child: R = { extends: "@acme/base", colors: { accent: { palette: "blue" } } };
     const options = { load: async (t: { name: string }) => (t.name === "@acme/base" ? parent : undefined) };
     const files = await exported(child, options);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.accent.$root")["$value"] = colour(GREY)), options);
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.accent.$root")["$value"] = colour(GREY)), options);
     expect(r.pins).toHaveLength(1);
     expect((r.raw as R)["colors"]["accent"]).toEqual({ palette: "blue", base: "#333333" });
     expect(level(r, "import.pinned")[0]!.problem).toContain("a literal in the base"); // the group has a base now
     // a child's cell that is no base says no base: `colors.accent.hover` is a child token of the group
-    const h = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.accent.hover")["$value"] = colour(GREY)), options);
+    const h = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.accent.hover")["$value"] = colour(GREY)), options);
     expect(h.pins).toHaveLength(1);
     expect(level(h, "import.pinned")[0]!.problem).toMatch(/kept as a literal \(it was the alias/);
     expect(level(h, "import.pinned")[0]!.problem).not.toContain("in the base");
@@ -665,7 +665,7 @@ describe("the number a cell held, the levels, and what the line says", () => {
   it("a rem edit of a number-based scale base is pinned as the number of px, at 16 px per rem, and the line says so", async () => {
     const t = await worked();
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "typography.fontSize.$root")["$value"] = { value: 1.125, unit: "rem" }));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "typography.fontSize.$root")["$value"] = { value: 1.125, unit: "rem" }));
     expect(r.pins).toHaveLength(1);
     expect((r.raw as R)["typography"]["fontSize"]["base"]).toBe(18);
     expect(level(r, "import.pinned")[0]!.problem).toContain("the number 18 (1.125rem at 16 px per rem)");
@@ -675,8 +675,8 @@ describe("the number a cell held, the levels, and what the line says", () => {
   it("the level is a warning when the pin replaces what the author wrote and a note when it adds a place; a seed pin says how many tokens follow", async () => {
     const files = await exported(brand());
     const r = await importEdited(files, (doc) => {
-      at(doc("tokens.json"), "colors.brand.600")["$value"] = colour(GREY); // adds `at.600`
-      at(doc("tokens.json"), "colors.brand.$root")["$value"] = colour([0.2, 0.4, 0.8]); // replaces the seed
+      at(doc("base.tokens.json"), "colors.brand.600")["$value"] = colour(GREY); // adds `at.600`
+      at(doc("base.tokens.json"), "colors.brand.$root")["$value"] = colour([0.2, 0.4, 0.8]); // replaces the seed
     });
     const lines = level(r, "import.pinned");
     expect(lines.map((m) => m.level)).toEqual(["note", "warning"]);
@@ -689,7 +689,7 @@ describe("the number a cell held, the levels, and what the line says", () => {
     const files = await exported(t);
     for (const withProfile of [false, true]) {
       const docs = filesOf(files);
-      at(docs["theme.dark.json"]!, "colors")["white"] = { $type: "color", $value: colour([0.0667, 0.1333, 0.2]), ...(withProfile && { $extensions: { "com.refractkit.profile": { source: "colors.white" } } }) };
+      at(docs["theme.dark.tokens.json"]!, "colors")["white"] = { $type: "color", $value: colour([0.0667, 0.1333, 0.2]), ...(withProfile && { $extensions: { "com.refractkit.profile": { source: "colors.white" } } }) };
       const r = await fromDTCG({ files: Object.fromEntries(Object.entries(docs).map(([k, v]) => [k, JSON.stringify(v)])) });
       expect((r.raw as R)["colors"]["white"]["modes"]["theme"]["dark"]).toBe("#112233");
       expect(r.edits, String(withProfile)).toBeUndefined();
@@ -703,8 +703,8 @@ describe("an applied edit that does not build is undone", () => {
     const t = await worked();
     const files = await exported(t);
     const r = await importEdited(files, (doc) => {
-      at(doc("tokens.json"), "effects.opacity.$root")["$value"] = 1.3;
-      at(doc("tokens.json"), "colors.neutral.400")["$value"] = colour(GREY);
+      at(doc("base.tokens.json"), "effects.opacity.$root")["$value"] = 1.3;
+      at(doc("base.tokens.json"), "colors.neutral.400")["$value"] = colour(GREY);
     });
     expect(r.pins?.map((p) => p.path)).toEqual(["colors.neutral.400"]);
     const w = level(r, "import.unbuildable");
@@ -716,7 +716,7 @@ describe("an applied edit that does not build is undone", () => {
   });
   it("an unbuildable plain value with no other edit is the same warning (the theme is built even when no edit was found)", async () => {
     const files = await exported({ format: 2, effects: { opacity: { muted: 0.5, soft: 0.2 } }, colors: { flat: "#336699" } });
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "effects.opacity.muted")["$value"] = 1.3));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "effects.opacity.muted")["$value"] = 1.3));
     expect(r.edits).toBeUndefined();
     const w = level(r, "import.unbuildable");
     expect(w).toHaveLength(1);
@@ -730,10 +730,10 @@ describe("an applied edit that does not build is undone", () => {
     const t = await worked();
     const files = await exported(t);
     const r = await importEdited(files, (doc) => {
-      const opacity = at(doc("tokens.json"), "effects.opacity.$root");
+      const opacity = at(doc("base.tokens.json"), "effects.opacity.$root");
       opacity["$extensions"] = { "com.refractkit.profile": { source: "effects.opacity", written: { default: opacity["$value"] } } };
       opacity["$value"] = 1.3;
-      at(doc("tokens.json"), "colors.neutral.400")["$value"] = colour(GREY);
+      at(doc("base.tokens.json"), "colors.neutral.400")["$value"] = colour(GREY);
     });
     expect(r.pins?.map((p) => p.path)).toEqual(["colors.neutral.400"]);
     const w = level(r, "import.edited").filter((m) => m.level === "warning");

@@ -628,7 +628,7 @@ refract export dtcg [--json] [--strict] [--check]
 ```
 
 <a id="rule-export-dtcg"></a>
-`refract export dtcg` builds the adapter instances of the config that print DTCG, as `refract build --only <them>`: `resolver.json` and the token files, into `<out>/dtcg/` (or the instance's own folder). It needs one in the config, and takes `--json`, `--strict` and `--check`, and no `--only` or `--watch`. Without a `dtcg` instance it is a usage error (exit 2) that says to add [`"dtcg"`](../reference/values.md#values-adapters-use) to `adapters`. There is no flag for the profile: the files are plain DTCG unless the config's instance sets it, `{ use: "dtcg", profile: true }`, which a later `refract import <out>/dtcg/resolver.json` needs to give the same raw theme back.
+`refract export dtcg` builds the adapter instances of the config that print DTCG, as `refract build --only <them>`: `theme.resolver.json` and the token files, into `<out>/dtcg/` (or the instance's own folder). It needs one in the config, and takes `--json`, `--strict` and `--check`, and no `--only` or `--watch`. Without a `dtcg` instance it is a usage error (exit 2) that says to add [`"dtcg"`](../reference/values.md#values-adapters-use) to `adapters`. There is no flag for the profile: the files are plain DTCG unless the config's instance sets it, `{ use: "dtcg", profile: true }`, which a later `refract import <out>/dtcg/resolver.json` needs to give the same raw theme back.
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";

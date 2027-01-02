@@ -4,7 +4,7 @@
     "base": {
       "sources": [
         {
-          "$ref": "tokens.json"
+          "$ref": "base.tokens.json"
         }
       ]
     }
@@ -16,7 +16,7 @@
         "light": [],
         "dark": [
           {
-            "$ref": "theme.dark.json"
+            "$ref": "theme.dark.tokens.json"
           }
         ]
       }
@@ -27,12 +27,12 @@
         "accent": [],
         "neutral": [
           {
-            "$ref": "tone.neutral.json"
+            "$ref": "tone.neutral.tokens.json"
           }
         ],
         "danger": [
           {
-            "$ref": "tone.danger.json"
+            "$ref": "tone.danger.tokens.json"
           }
         ]
       }
@@ -42,13 +42,13 @@
       "contexts": {
         "sm": [
           {
-            "$ref": "size.sm.json"
+            "$ref": "size.sm.tokens.json"
           }
         ],
         "md": [],
         "lg": [
           {
-            "$ref": "size.lg.json"
+            "$ref": "size.lg.tokens.json"
           }
         ]
       }

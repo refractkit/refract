@@ -1,0 +1,31 @@
+{
+  "typography": {
+    "$type": "dimension",
+    "fontSize": {
+      "control": {
+        "$value": "{typography.fontSize.sm}"
+      }
+    }
+  },
+  "layout": {
+    "$type": "dimension",
+    "spacing": {
+      "control-x": {
+        "$value": "{layout.spacing.sm}"
+      }
+    },
+    "sizes": {
+      "control": {
+        "$value": "{layout.sizes.control-sm}"
+      }
+    }
+  },
+  "borders": {
+    "$type": "dimension",
+    "radius": {
+      "control": {
+        "$value": "{borders.radius.sm}"
+      }
+    }
+  }
+}

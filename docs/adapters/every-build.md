@@ -7,7 +7,7 @@ They belong to the build, not to an adapter, so they exist even when the only ad
 
 The examples are for an app named `acme-web` (prefix `acme`) whose theme has a brand ladder, a text colour, a light and dark surface, a 16 px font, a spacing of 4 and one `button` component with a `kind` axis of `solid` and `soft`.
 
-Beside those, each adapter adds its own files: `css` adds `theme.css`, `index.js`, `components/<name>.js` (the typed helpers, with `.d.ts` files), `_runtime.js` (what the helpers share) and `css-data.json`; `json` adds `theme.json`; `dtcg` adds `dtcg/tokens.json`, `dtcg/resolver.json` and, for each mode value that changes a token, `dtcg/theme.dark.json`. The picture groups them.
+Beside those, each adapter adds its own files: `css` adds `theme.css`, `index.js`, `components/<name>.js` (the typed helpers, with `.d.ts` files), `_runtime.js` (what the helpers share) and `css-data.json`; `json` adds `theme.json`; `dtcg` adds `dtcg/base.tokens.json`, `dtcg/theme.resolver.json` and, for each mode value that changes a token, `dtcg/theme.dark.tokens.json`. The picture groups them.
 
 <!-- diagram: every-build -->
 

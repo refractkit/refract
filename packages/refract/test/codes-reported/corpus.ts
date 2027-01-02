@@ -129,8 +129,8 @@ export async function runCorpus(): Promise<CorpusRun> {
   const sources: [string, string, string][] = [
     ["import/single", join(IMPORTS, "single"), "tokens.json"],
     ["import/foreign", join(IMPORTS, "foreign"), "resolver.json"],
-    ["import/dtcg", join(GOLDEN, "expected", "dtcg"), "resolver.json"],
-    ["import/dtcg-profile", join(GOLDEN, "expected", "dtcg-profile"), "resolver.json"],
+    ["import/dtcg", join(GOLDEN, "expected", "dtcg"), "theme.resolver.json"],
+    ["import/dtcg-profile", join(GOLDEN, "expected", "dtcg-profile"), "theme.resolver.json"],
   ];
   for (const [from, dir, file] of sources)
     jobs.push(async () => {

@@ -10,7 +10,7 @@ Write the files with `refract export dtcg`, read them back into a raw theme. Giv
 
 ```sh
 refract export dtcg
-refract import refract/dtcg/resolver.json --out imported/theme.json
+refract import refract/dtcg/theme.resolver.json --out imported/theme.json
 ```
 
 Docs: <https://refractkit.com>. Coming from 0.1: [MIGRATING.md](https://github.com/refractkit/refract/blob/main/MIGRATING.md).

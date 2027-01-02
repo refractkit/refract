@@ -1,0 +1,34 @@
+{
+  "colors": {
+    "$type": "color",
+    "tone": {
+      "$root": {
+        "$value": "{colors.surface.inverse}"
+      },
+      "fill-hover": {
+        "$value": "{colors.surface.inverse-hover}"
+      },
+      "fill-pressed": {
+        "$value": "{colors.surface.inverse-pressed}"
+      },
+      "on-fill": {
+        "$value": "{colors.surface.$root}"
+      },
+      "tint": {
+        "$value": "{colors.surface.raised}"
+      },
+      "tint-hover": {
+        "$value": "{colors.neutral.100}"
+      },
+      "tint-pressed": {
+        "$value": "{colors.neutral.200}"
+      },
+      "text": {
+        "$value": "{colors.text.$root}"
+      },
+      "line": {
+        "$value": "{colors.border}"
+      }
+    }
+  }
+}

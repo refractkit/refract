@@ -61,7 +61,7 @@ describe("no edit: a tool that re-serialises pins nothing", () => {
     const files = await exported(await load("theme", "theme.ts"));
     const r = await importEdited(files, (doc) => {
       for (const name of Object.keys(files)) {
-        if (name === "resolver.json") continue;
+        if (name === "theme.resolver.json") continue;
         const walk = (o: R): R => {
           const out: R = {};
           for (const k of Object.keys(o).reverse()) {
@@ -105,10 +105,10 @@ describe("an edited cell, one per kind in the worked example's export", () => {
   it("a ladder step at default, a derived colour, a cell in theme=dark, the oklch seed, a plain colour", async () => {
     const files = await exported(await load("theme", "theme.ts"));
     const r = await importEdited(files, (doc) => {
-      at(doc("tokens.json"), "colors.neutral.200")["$value"] = colour([0.5, 0.5, 0.5]); // a ladder step
-      at(doc("tokens.json"), "colors.accent.on")["$value"] = colour([1, 1, 1]); // a derived colour
-      at(doc("tokens.json"), "colors.neutral.$root")["$value"] = colour([0.6, 0.3961, 0.4196]); // the `oklch(...)` seed, the group's `raw`
-      at(doc("theme.dark.json"), "colors.border")["$value"] = colour([0.1, 0.2, 0.3]); // an alias cell in theme=dark
+      at(doc("base.tokens.json"), "colors.neutral.200")["$value"] = colour([0.5, 0.5, 0.5]); // a ladder step
+      at(doc("base.tokens.json"), "colors.accent.on")["$value"] = colour([1, 1, 1]); // a derived colour
+      at(doc("base.tokens.json"), "colors.neutral.$root")["$value"] = colour([0.6, 0.3961, 0.4196]); // the `oklch(...)` seed, the group's `raw`
+      at(doc("theme.dark.tokens.json"), "colors.border")["$value"] = colour([0.1, 0.2, 0.3]); // an alias cell in theme=dark
     });
     // (the order is the files': a parsed object puts the integer key `200` before `$root`)
     expect(r.edits?.map((e) => [e.path, e.raw, e.cell, e.applied])).toEqual([
@@ -120,12 +120,12 @@ describe("an edited cell, one per kind in the worked example's export", () => {
     const dark = r.edits!.find((e) => e.cell === "theme=dark")!;
     expect(dark.old).toBe("{colors.neutral.700}");
     expect(dark.new).toEqual(colour([0.1, 0.2, 0.3]));
-    expect(dark.file).toBe("theme.dark.json");
+    expect(dark.file).toBe("theme.dark.tokens.json");
     // 211b pins each: its `import.edited` is an `import.pinned` note (the pins' own tests are in pin.test.ts)
     const ms = notes(r, "import.pinned");
     expect(notes(r)).toEqual([]);
     expect(ms.map((m) => m.level)).toEqual(["warning", "warning", "warning", "warning"]); // each replaced a value the author wrote there (an `at`, a derivation, a seed, a ref)
-    expect(ms[3]!.problem).toContain("theme.dark.json"); // the pinned note names the file, and its path the raw place
+    expect(ms[3]!.problem).toContain("theme.dark.tokens.json"); // the pinned note names the file, and its path the raw place
     expect(ms[3]!.problem).toMatch(/^colors\.border \(theme=dark\): \{colors\.neutral\.700\} → #1a334d, /);
     expect(ms[0]!.problem).toMatch(/^colors\.neutral\.200 \(default\): #[0-9a-f]{6} → #808080, /);
     expect(ms[3]!.path).toContain("colors.border.modes.theme.dark");
@@ -135,17 +135,17 @@ describe("an edited cell, one per kind in the worked example's export", () => {
   it("a plain token's edit is applied and not listed (it has no `written`, Q1374); a file written before then lists it", async () => {
     const files = await exported(await load("theme", "theme.ts"));
     const before = (await fromDTCG({ files })).raw;
-    const r = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.sizes.control-md")["$value"] = { value: 44, unit: "px" }));
+    const r = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "layout.sizes.control-md")["$value"] = { value: 44, unit: "px" }));
     expect(r.edits).toBeUndefined();
     expect(notes(r)).toEqual([]);
     expect(((r.raw as R)["layout"] as R)["sizes"]["control-md"]).toBe(44);
     expect(JSON.stringify(r.raw)).not.toBe(JSON.stringify(before));
     const old = await importEdited(files, (doc) => {
-      const t = at(doc("tokens.json"), "layout.sizes.control-md");
+      const t = at(doc("base.tokens.json"), "layout.sizes.control-md");
       t["$extensions"] = { "com.refractkit.profile": { source: "layout.sizes.control-md", written: { default: t["$value"] } } };
       t["$value"] = { value: 44, unit: "px" };
     });
-    expect(old.edits).toEqual([{ path: "layout.sizes.control-md", raw: "layout.sizes.control-md", cell: "default", old: { value: 40, unit: "px" }, new: { value: 44, unit: "px" }, file: "tokens.json", applied: true, readable: true }]);
+    expect(old.edits).toEqual([{ path: "layout.sizes.control-md", raw: "layout.sizes.control-md", cell: "default", old: { value: 40, unit: "px" }, new: { value: 44, unit: "px" }, file: "base.tokens.json", applied: true, readable: true }]);
     expect(notes(old)[0]).toMatchObject({ level: "note", problem: "default: 40px → 44px" });
     expect(notes(old, "import.edits")[0]!.problem).toBe("1 edit found: 1 applied, 0 not applied");
     expect(JSON.stringify(old.raw)).not.toBe(JSON.stringify(before));
@@ -154,27 +154,27 @@ describe("an edited cell, one per kind in the worked example's export", () => {
   it("a ladder step in a theme=dark cell", async () => {
     const t: R = { format: 2, modes: { theme: { values: ["light", "dark"], bind: { dark: "(prefers-color-scheme: dark)" }, scheme: { light: "light", dark: "dark" } } }, colors: { brand: { ladder: "#6d28d9", modes: { theme: { dark: "#a78bfa" } } } } };
     const files = await exported(t);
-    expect(Object.keys(files)).toContain("theme.dark.json");
-    const r = await importEdited(files, (doc) => (at(doc("theme.dark.json"), "colors.brand.600")["$value"] = colour([0.2, 0.2, 0.2])));
+    expect(Object.keys(files)).toContain("theme.dark.tokens.json");
+    const r = await importEdited(files, (doc) => (at(doc("theme.dark.tokens.json"), "colors.brand.600")["$value"] = colour([0.2, 0.2, 0.2])));
     expect(r.edits?.map((e) => [e.path, e.cell, e.applied])).toEqual([["colors.brand.600", "theme=dark", false]]);
   });
 
   const small = (): R => ({ format: 2, colors: { pop: "oklch(60% 0.2 30)" }, layout: { sizes: { pad: "12px" } }, animation: { duration: { fast: "100ms" } } });
   it('a "12px" length, a standalone oklch literal, a duration by 1 ms (reported) and by 0.2 ms (not)', async () => {
     const files = await exported(small());
-    const pad = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.sizes.pad")["$value"] = { value: 14, unit: "px" }));
+    const pad = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "layout.sizes.pad")["$value"] = { value: 14, unit: "px" }));
     expect(pad.edits).toMatchObject([{ path: "layout.sizes.pad", cell: "default", old: { value: 12, unit: "px" }, new: { value: 14, unit: "px" }, applied: false }]);
     expect(notes(pad, "import.pinned")[0]!.problem).toMatch(/^layout\.sizes\.pad \(default\): 12px → 14px, /);
-    const pop = await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.pop")["$value"] = colour([0.1, 0.9, 0.1])));
+    const pop = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.pop")["$value"] = colour([0.1, 0.9, 0.1])));
     expect(pop.edits?.map((e) => [e.path, e.applied])).toEqual([["colors.pop", false]]);
-    const one = await importEdited(files, (doc) => (at(doc("tokens.json"), "animation.duration.fast")["$value"] = { value: 101, unit: "ms" }));
+    const one = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "animation.duration.fast")["$value"] = { value: 101, unit: "ms" }));
     expect(one.edits?.map((e) => e.path)).toEqual(["animation.duration.fast"]);
-    const tiny = await importEdited(files, (doc) => (at(doc("tokens.json"), "animation.duration.fast")["$value"] = { value: 100.2, unit: "ms" }));
+    const tiny = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "animation.duration.fast")["$value"] = { value: 100.2, unit: "ms" }));
     expect(tiny.edits).toBeUndefined();
     // the same length as a string, and in rem: not edits (rem is one grouped note)
-    const str = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.sizes.pad")["$value"] = "12px"));
+    const str = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "layout.sizes.pad")["$value"] = "12px"));
     expect(str.edits).toBeUndefined();
-    const rem = await importEdited(files, (doc) => (at(doc("tokens.json"), "layout.sizes.pad")["$value"] = { value: 0.75, unit: "rem" }));
+    const rem = await importEdited(files, (doc) => (at(doc("base.tokens.json"), "layout.sizes.pad")["$value"] = { value: 0.75, unit: "rem" }));
     expect(rem.edits).toBeUndefined();
     expect(notes(rem, "import.unit-changed")).toHaveLength(1);
   });
@@ -182,7 +182,7 @@ describe("an edited cell, one per kind in the worked example's export", () => {
   it("a cell of a single-mode context file is told by its `<mode>=<context>` key", async () => {
     const t: R = { format: 2, modes: { size: ["md", "sm"] }, layout: { sizes: { control: { base: { ref: "layout.sizes.hi" }, modes: { size: { sm: { ref: "layout.sizes.lo" } } } }, hi: 40, lo: 32 } } };
     const files = await exported(t);
-    const r = await importEdited(files, (doc) => (at(doc("size.sm.json"), "layout.sizes.control")["$value"] = { value: 30, unit: "px" }));
+    const r = await importEdited(files, (doc) => (at(doc("size.sm.tokens.json"), "layout.sizes.control")["$value"] = { value: 30, unit: "px" }));
     expect(r.edits).toMatchObject([{ path: "layout.sizes.control", cell: "size=sm", old: "{layout.sizes.lo}", new: { value: 30, unit: "px" } }]);
   });
 });
@@ -191,12 +191,12 @@ describe("what a tool may do to the values without editing them", () => {
   it("inlining every alias to its value is no edit, one grouped note", async () => {
     const files = await exported(await load("theme", "theme.ts"));
     const docs = Object.fromEntries(Object.entries(files).map(([k, v]) => [k, JSON.parse(v) as R]));
-    const base = new Map(tokensOf(docs["tokens.json"]!));
-    const valueIn = (file: string, path: string): unknown => (file === "tokens.json" ? undefined : new Map(tokensOf(docs[file]!)).get(path)?.["$value"]) ?? base.get(path)?.["$value"];
+    const base = new Map(tokensOf(docs["base.tokens.json"]!));
+    const valueIn = (file: string, path: string): unknown => (file === "base.tokens.json" ? undefined : new Map(tokensOf(docs[file]!)).get(path)?.["$value"]) ?? base.get(path)?.["$value"];
     const resolve = (file: string, v: unknown, d = 0): unknown => (typeof v === "string" && v.startsWith("{") && d < 20 ? resolve(file, valueIn(file, v.slice(1, -1).replace(/\.\$root$/, "")), d + 1) : v);
     let n = 0;
     for (const [file, doc] of Object.entries(docs)) {
-      if (file === "resolver.json") continue;
+      if (file === "theme.resolver.json") continue;
       for (const [, t] of tokensOf(doc)) {
         const v = t["$value"];
         if (typeof v === "string" && v.startsWith("{")) {
@@ -216,24 +216,24 @@ describe("what a tool may do to the values without editing them", () => {
   });
   it("an alias changed to another alias, or to a different value, is an edit; alias spelling is not", async () => {
     const files = await exported(await load("theme", "theme.ts"));
-    const same = await importEdited(files, (doc) => (at(doc("theme.dark.json"), "colors.border")["$value"] = "{ colors.neutral.700 }"));
+    const same = await importEdited(files, (doc) => (at(doc("theme.dark.tokens.json"), "colors.border")["$value"] = "{ colors.neutral.700 }"));
     expect(same.edits).toBeUndefined();
-    const other = await importEdited(files, (doc) => (at(doc("theme.dark.json"), "colors.border")["$value"] = "{colors.neutral.600}"));
+    const other = await importEdited(files, (doc) => (at(doc("theme.dark.tokens.json"), "colors.border")["$value"] = "{colors.neutral.600}"));
     expect(other.edits).toMatchObject([{ path: "colors.border", cell: "theme=dark", new: "{colors.neutral.600}" }]);
-    const lit = await importEdited(files, (doc) => (at(doc("theme.dark.json"), "colors.border")["$value"] = colour([0.1, 0.2, 0.3])));
+    const lit = await importEdited(files, (doc) => (at(doc("theme.dark.tokens.json"), "colors.border")["$value"] = colour([0.1, 0.2, 0.3])));
     expect(lit.edits).toHaveLength(1);
   });
   it("other notations of the same colour (hex string, display-p3) are no edit; a hex-only edit is one, and what the main import reads", async () => {
     const files = await exported(await load("theme", "theme.ts"));
-    const t = JSON.parse(files["tokens.json"]!) as R;
+    const t = JSON.parse(files["base.tokens.json"]!) as R;
     const w = at(t, "colors.neutral.200")["$value"] as R;
-    expect((await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.neutral.200")["$value"] = String(w["hex"]).toUpperCase()))).edits).toBeUndefined();
-    expect((await importEdited(files, (doc) => (at(doc("tokens.json"), "colors.neutral.200")["$value"] = { ...w, hex: "#ff0000" }))).edits).toHaveLength(1); // hex wins, as on a plain token
+    expect((await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.neutral.200")["$value"] = String(w["hex"]).toUpperCase()))).edits).toBeUndefined();
+    expect((await importEdited(files, (doc) => (at(doc("base.tokens.json"), "colors.neutral.200")["$value"] = { ...w, hex: "#ff0000" }))).edits).toHaveLength(1); // hex wins, as on a plain token
   });
   it("a `$type` set on a group, not on the tokens, is read", async () => {
     const files = await exported(await load("theme", "theme.ts"));
     const r = await importEdited(files, (doc) => {
-      const d = doc("tokens.json");
+      const d = doc("base.tokens.json");
       const hoist = (g: R): void => {
         for (const [k, v] of Object.entries(g)) {
           if (typeof v !== "object" || v === null || k.startsWith("$")) continue;
@@ -260,14 +260,14 @@ describe("what a tool may do to the values without editing them", () => {
 describe("what is not just a changed `$value`", () => {
   it("a cell a tool added to a made token is an edit with no old value", async () => {
     const files = await exported(await load("theme", "theme.ts"));
-    const r = await importEdited(files, (doc) => ((doc("theme.dark.json")["colors"] as R)["accent"]["on"] = { $type: "color", $value: colour([1, 1, 1]) }));
+    const r = await importEdited(files, (doc) => ((doc("theme.dark.tokens.json")["colors"] as R)["accent"]["on"] = { $type: "color", $value: colour([1, 1, 1]) }));
     expect(r.edits).toMatchObject([{ path: "colors.accent.on", cell: "theme=dark", old: undefined, applied: false }]);
     expect(notes(r, "import.pinned")[0]!.problem).toMatch(/^colors\.accent\.on \(theme=dark\): \(none\) → #ffffff, /);
   });
   it("a context the tool renamed is a warning, not a pile of added cells", async () => {
     const files = await exported(await load("theme", "theme.ts"));
     const docs = Object.fromEntries(Object.entries(files).map(([k, v]) => [k, JSON.parse(v) as R]));
-    const mods = docs["resolver.json"]!["modifiers"] as R;
+    const mods = docs["theme.resolver.json"]!["modifiers"] as R;
     mods["theme"]["contexts"]["Dark"] = mods["theme"]["contexts"]["dark"];
     delete mods["theme"]["contexts"]["dark"];
     const r = await importFiles(docs);
@@ -277,10 +277,10 @@ describe("what is not just a changed `$value`", () => {
   it("a context a tool added or renamed on a mode only plain tokens use is `import.context-unmatched`, and its cells are not read", async () => {
     const files = await exported({ format: 2, modes: { size: { values: ["md", "lg"] } }, layout: { spacing: { sm: { base: 4, modes: { size: { lg: 8 } } } } }, colors: { flat: "#336699" } });
     const docs = Object.fromEntries(Object.entries(files).map(([k, v]) => [k, JSON.parse(v) as R]));
-    expect(docs["resolver.json"]!["modifiers"]["size"]["$extensions"]["com.refractkit.profile"]["contexts"]).toEqual(["md", "lg"]);
+    expect(docs["theme.resolver.json"]!["modifiers"]["size"]["$extensions"]["com.refractkit.profile"]["contexts"]).toEqual(["md", "lg"]);
     // renamed: lg -> xl
     const renamed = JSON.parse(JSON.stringify(docs)) as Record<string, R>;
-    const mods = renamed["resolver.json"]!["modifiers"] as R;
+    const mods = renamed["theme.resolver.json"]!["modifiers"] as R;
     mods["size"]["contexts"]["xl"] = mods["size"]["contexts"]["lg"];
     delete mods["size"]["contexts"]["lg"];
     const r1 = await importFiles(renamed);
@@ -288,7 +288,7 @@ describe("what is not just a changed `$value`", () => {
     expect(JSON.stringify(r1.raw)).not.toContain("xl");
     // added: a context `dim` with a file that has a token
     const added = JSON.parse(JSON.stringify(docs)) as Record<string, R>;
-    const m2 = added["resolver.json"]!["modifiers"] as R;
+    const m2 = added["theme.resolver.json"]!["modifiers"] as R;
     m2["size"]["contexts"]["dim"] = [{ $ref: "size.dim.json" }];
     added["size.dim.json"] = { layout: { spacing: { sm: { $type: "dimension", $value: { value: 6, unit: "px" } } } } };
     const r2 = await importFiles(added);
@@ -299,7 +299,7 @@ describe("what is not just a changed `$value`", () => {
   });
   it("a token another tool adds under a group the profile carries (a ladder) is a warning, not dropped silently", async () => {
     const files = await exported({ format: 2, colors: { gray: { ladder: "#6b7280" } } });
-    const r = await importEdited(files, (doc) => ((at(doc("tokens.json"), "colors.gray") as R)["975"] = { $type: "color", $value: colour([0.1, 0.1, 0.1]) }));
+    const r = await importEdited(files, (doc) => ((at(doc("base.tokens.json"), "colors.gray") as R)["975"] = { $type: "color", $value: colour([0.1, 0.1, 0.1]) }));
     expect(r.messages.filter((m) => m.code === "import.no-source")).toMatchObject([{ level: "warning", path: "colors.gray.975" }]);
     expect(JSON.stringify(r.raw)).not.toContain("975");
     expect((await importFiles(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, JSON.parse(v) as R])))).messages.filter((m) => m.code === "import.no-source")).toEqual([]);
@@ -307,8 +307,8 @@ describe("what is not just a changed `$value`", () => {
   it("an unreadable new value is an edit that is not readable, a warning, and never applied", async () => {
     const files = await exported(await load("theme", "theme.ts"));
     const r = await importEdited(files, (doc) => {
-      at(doc("tokens.json"), "colors.neutral.200")["$value"] = "banana";
-      at(doc("tokens.json"), "layout.sizes.control-md")["$value"] = "wide";
+      at(doc("base.tokens.json"), "colors.neutral.200")["$value"] = "banana";
+      at(doc("base.tokens.json"), "layout.sizes.control-md")["$value"] = "wide";
     });
     expect(r.edits?.map((e) => [e.path, e.readable, e.applied])).toEqual([["colors.neutral.200", false, false]]); // control-md is a plain token: not listed (Q1374), its unreadable value is the main import's `import.value-unread`
     expect(r.messages.filter((m) => m.code === "import.value-unread" && m.path === "layout.sizes.control-md")).toHaveLength(1);
@@ -319,24 +319,24 @@ describe("what is not just a changed `$value`", () => {
     const files = await exported(await load("theme", "theme.ts"));
     const before = (await fromDTCG({ files })).raw;
     const r = await importEdited(files, (doc) => {
-      delete (doc("tokens.json")["colors"] as R)["border"]; // gone from the base, its dark cell stays
-      delete (doc("theme.dark.json")["colors"] as R)["focus"]; // gone from the dark file only
+      delete (doc("base.tokens.json")["colors"] as R)["border"]; // gone from the base, its dark cell stays
+      delete (doc("theme.dark.tokens.json")["colors"] as R)["focus"]; // gone from the dark file only
     });
     expect(notes(r, "import.deleted")).toHaveLength(1);
     expect(notes(r, "import.deleted")[0]!.problem).not.toContain("colors.border"); // a plain token has no `written`: its loss is not counted (Q1374)
     expect(notes(r, "import.deleted")[0]!.problem).toContain("colors.focus (theme=dark)");
     expect(r.edits).toBeUndefined();
     // a cell lost from a context file only comes back from the profile
-    const dark = await importEdited(files, (doc) => delete (doc("theme.dark.json")["colors"] as R)["focus"]);
+    const dark = await importEdited(files, (doc) => delete (doc("theme.dark.tokens.json")["colors"] as R)["focus"]);
     expect(dark.raw).toEqual(before);
     expect(notes(dark, "import.deleted")).toHaveLength(1);
   });
   it("a file listed twice reports a cell once", async () => {
     const files = await exported(await load("theme", "theme.ts"));
     const docs = Object.fromEntries(Object.entries(files).map(([k, v]) => [k, JSON.parse(v) as R]));
-    const mods = docs["resolver.json"]!["modifiers"] as R;
-    mods["theme"]["contexts"]["dark"].push({ $ref: "theme.dark.json" });
-    at(docs["theme.dark.json"]!, "colors.border")["$value"] = colour([0.1, 0.2, 0.3]);
+    const mods = docs["theme.resolver.json"]!["modifiers"] as R;
+    mods["theme"]["contexts"]["dark"].push({ $ref: "theme.dark.tokens.json" });
+    at(docs["theme.dark.tokens.json"]!, "colors.border")["$value"] = colour([0.1, 0.2, 0.3]);
     expect((await importFiles(docs)).edits).toHaveLength(1);
   });
 });
@@ -367,10 +367,10 @@ describe("every cell of the worked example is reported or applied", () => {
     const raw0 = JSON.stringify(plain.raw);
     const was = await viewOf(plain.raw as R);
     const written = new Map<string, string[]>(); // the cells the profile wrote, by token path
-    for (const [name, text] of Object.entries(files)) if (name === "tokens.json") for (const [p, tk] of tokensOf(JSON.parse(text) as R)) written.set(p, Object.keys(tk["$extensions"]?.["com.refractkit.profile"]?.["written"] ?? {}));
+    for (const [name, text] of Object.entries(files)) if (name === "base.tokens.json") for (const [p, tk] of tokensOf(JSON.parse(text) as R)) written.set(p, Object.keys(tk["$extensions"]?.["com.refractkit.profile"]?.["written"] ?? {}));
     const lit: R = { color: colour([0.123, 0.9, 0.321]), dimension: { value: 77, unit: "px" }, number: 0.77, fontWeight: 777, duration: { value: 777, unit: "ms" }, cubicBezier: [0.7, 0.7, 0.7, 0.7], fontFamily: ["Zzz"] };
     const cells: [string, string, string][] = [];
-    for (const [name, text] of Object.entries(files)) if (name !== "resolver.json") for (const [p, tk] of tokensOf(JSON.parse(text) as R)) cells.push([name, p, String(tk["$type"])]);
+    for (const [name, text] of Object.entries(files)) if (name !== "theme.resolver.json") for (const [p, tk] of tokensOf(JSON.parse(text) as R)) cells.push([name, p, String(tk["$type"])]);
     expect(cells.length).toBeGreaterThan(150);
     const silent: string[] = [];
     const count = { applied: 0, plain: 0, pinned: 0, warning: 0 };
@@ -379,7 +379,7 @@ describe("every cell of the worked example is reported or applied", () => {
     const scalePins: string[] = [];
     for (const [name, p, type] of cells) {
       if (!(type in lit)) continue;
-      const cell = name === "tokens.json" ? "default" : name.replace(/\.json$/, "").replace(".", "=");
+      const cell = name === "base.tokens.json" ? "default" : name.replace(/\.tokens\.json$/, "").replace(".", "=");
       const id = `${name}:${p}`;
       const r = await importEdited(files, (doc) => {
         for (const [q, tk] of tokensOf(doc(name))) if (q === p) tk["$value"] = lit[type];
@@ -461,8 +461,8 @@ describe("a child theme", () => {
     const r = await build(child, { prefix: "df", adapters: [{ use: "dtcg", profile: true }] } as never, { adapters: { dtcg }, ...options } as never);
     const files = Object.fromEntries(Object.entries(r.outputs["dtcg"] as Record<string, string>).map(([k, v]) => [k.replace(/^dtcg\//, ""), v]));
     const edit = (doc: (name: string) => R): void => {
-      at(doc("tokens.json"), "colors.neutral.200")["$value"] = colour([0.5, 0.5, 0.5]); // a made token
-      at(doc("tokens.json"), "layout.sizes.control-md")["$value"] = { value: 44, unit: "px" }; // a plain token: the child imports from `own`, so it is not applied
+      at(doc("base.tokens.json"), "colors.neutral.200")["$value"] = colour([0.5, 0.5, 0.5]); // a made token
+      at(doc("base.tokens.json"), "layout.sizes.control-md")["$value"] = { value: 44, unit: "px" }; // a plain token: the child imports from `own`, so it is not applied
     };
     const out = await importEdited(files, edit, options);
     expect(out.edits?.map((e) => [e.path, e.cell, e.applied])).toEqual([
@@ -476,7 +476,7 @@ describe("a child theme", () => {
     // without a way to read the parent a pin cannot be checked: both stay warnings, and the raw theme is { extends, ...own }
     const blind = await importEdited(files, edit);
     expect(reported(blind).map((m) => m.code)).toEqual(["import.edit-unapplied", "import.edit-unapplied"]);
-    expect(notes(blind).map((m) => m.fix).every((f) => (f ?? "").includes("tokens.json") && (f ?? "").includes("options.load"))).toBe(true);
+    expect(notes(blind).map((m) => m.fix).every((f) => (f ?? "").includes("base.tokens.json") && (f ?? "").includes("options.load"))).toBe(true);
     expect(JSON.stringify(blind.raw)).toBe(JSON.stringify(child));
     expect(JSON.stringify((await fromDTCG({ files })).raw)).toBe(JSON.stringify(child));
     expect((await fromDTCG({ files })).edits).toBeUndefined();

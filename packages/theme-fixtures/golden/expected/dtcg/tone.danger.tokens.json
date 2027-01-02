@@ -1,0 +1,34 @@
+{
+  "colors": {
+    "$type": "color",
+    "tone": {
+      "$root": {
+        "$value": "{colors.danger.$root}"
+      },
+      "fill-hover": {
+        "$value": "{colors.danger.hover}"
+      },
+      "fill-pressed": {
+        "$value": "{colors.danger.pressed}"
+      },
+      "on-fill": {
+        "$value": "{colors.danger.on}"
+      },
+      "tint": {
+        "$value": "{colors.danger.subtle}"
+      },
+      "tint-hover": {
+        "$value": "{colors.danger.subtle-hover}"
+      },
+      "tint-pressed": {
+        "$value": "{colors.danger.subtle-pressed}"
+      },
+      "text": {
+        "$value": "{colors.danger.text}"
+      },
+      "line": {
+        "$value": "{colors.danger.$root}"
+      }
+    }
+  }
+}

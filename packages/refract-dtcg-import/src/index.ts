@@ -6,7 +6,7 @@
 // (M1.T7.S5 part a, `edits.ts`; pinning it is part b).
 import type { Message } from "@refractkit/core/adapter";
 import { fromDTCGValue } from "@refractkit/dtcg";
-import { type Json, filesOf, isObj, PROFILE, profileOf, sourceOf, walk } from "./util.js";
+import { type Json, filesOf, isObj, PROFILE, profileOf, rootProfileOf, sourceOf, walk } from "./util.js";
 import { type Edit, editText, editsOf } from "./edits.js";
 import { type Pin, plainCheck, pinEdits } from "./pin.js";
 import { type GroupMapping, importTokens } from "./tokens.js";
@@ -14,9 +14,9 @@ import { type GroupMapping, importTokens } from "./tokens.js";
 
 /** The importer's input: the resolver document and the token files it names, by the name its `$ref`s use; a value may be the JSON text. */
 export interface DTCGInput {
-  /** The resolver document; when absent, `files["resolver.json"]`. */
+  /** The resolver document; when absent, `files["theme.resolver.json"]`, or `files["resolver.json"]` (the name up to 0.2.9). */
   resolver?: unknown;
-  /** Each token file by name (`"tokens.json"`, `"theme.dark.json"`), parsed or as text. */
+  /** Each token file by name (`"base.tokens.json"`, `"theme.dark.tokens.json"`), parsed or as text. */
   files: Readonly<Record<string, unknown>>;
 }
 
@@ -153,16 +153,18 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     }
     return d;
   };
-  const resolverIn = input.resolver ?? input.files["resolver.json"];
+  // the resolver's name in messages; a file set of 0.2.9 and before says `resolver.json`
+  const resolverName = input.files["theme.resolver.json"] === undefined && input.files["resolver.json"] !== undefined ? "resolver.json" : "theme.resolver.json";
+  const resolverIn = input.resolver ?? input.files[resolverName];
   if (resolverIn === undefined) {
-    // no resolver: one token file (`tokens.json`, or the only file) imports on its own, as tokens only
+    // no resolver: one token file (`base.tokens.json`, `tokens.json`, or the only file) imports on its own, as tokens only
     const names = Object.keys(input.files);
-    const only = input.files["tokens.json"] !== undefined ? "tokens.json" : names.length === 1 ? names[0]! : undefined;
-    if (only === undefined) return bad("import.no-resolver", "", "no resolver document", "pass the resolver document (`resolver.json`) with its token files, or one token file alone");
+    const only = ["base.tokens.json", "tokens.json"].find((n) => input.files[n] !== undefined) ?? (names.length === 1 ? names[0]! : undefined);
+    if (only === undefined) return bad("import.no-resolver", "", "no resolver document", "pass the resolver document (`theme.resolver.json`) with its token files, or one token file alone");
     const d = doc(only, input.files[only]);
     return d === undefined ? { raw: {}, messages } : { raw: importTokens({ single: d, file: () => undefined }, options.groupMapping, messages), messages };
   }
-  const resolver = doc("resolver.json", resolverIn);
+  const resolver = doc(resolverName, resolverIn);
   if (resolver === undefined) return { raw: {}, messages };
   const files = new Map<string, Json | undefined>();
   const file = (name: string): Json | undefined => {
@@ -175,7 +177,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     }
     return files.get(name);
   };
-  const root = profileOf(resolver);
+  const root = rootProfileOf(resolver);
   if (root === undefined) {
     // no profile: a DTCG file from another tool, imported as tokens only (a document with no sets, modifiers or resolutionOrder is itself the one token file)
     const isResolver = ["sets", "modifiers", "resolutionOrder"].some((k) => k in resolver);

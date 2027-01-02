@@ -45,7 +45,7 @@ describe("4. $root", () => {
     expect(n[0]!.problem).toContain("colors.brand (the seed, and 11 steps)");
   });
   it("a $root with nothing beside it says nothing", async () => {
-    const files = { "tokens.json": JSON.stringify({ layout: { spacing: { $type: "dimension", $root: { $value: { value: 4, unit: "px" } } } } }) };
+    const files = { "base.tokens.json": JSON.stringify({ layout: { spacing: { $type: "dimension", $root: { $value: { value: 4, unit: "px" } } } } }) };
     const { raw, messages } = await fromDTCG({ files });
     expect(baseOf((raw as R)["layout"]["spacing"])).toBe(4);
     expect(messages.filter((m) => m.code === "import.root-steps")).toEqual([]);
@@ -56,7 +56,7 @@ describe("4. two groups named like the slot, and a mapped group", () => {
   const dim = (v: number) => ({ $type: "dimension", $value: { value: v, unit: "px" } });
   const two = { acme: { spacing: { $type: "dimension", $root: { $value: { value: 4, unit: "px" } }, sm: dim(2) } }, beta: { spacing: { $type: "dimension", $root: { $value: { value: 8, unit: "px" } }, sm: dim(6) } } };
   it("the second group keeps the name it had (`beta-spacing`), with import.prefix-kept: all four tokens are placed", async () => {
-    const { raw, messages } = await fromDTCG({ files: { "tokens.json": JSON.stringify(two) } });
+    const { raw, messages } = await fromDTCG({ files: { "base.tokens.json": JSON.stringify(two) } });
     const spacing = (raw as R)["layout"]["spacing"] as R;
     expect(baseOf(spacing)).toBe(4);
     expect(baseOf(spacing["beta-spacing"])).toBe(8);
@@ -66,7 +66,7 @@ describe("4. two groups named like the slot, and a mapped group", () => {
     expect(messages.find((m) => m.code === "import.summary")!.problem).toContain("placed 4, unplaced 0");
   });
   it("a group placed with groupMapping lands as in 0.2.1: its $root is named by the group's last segment", async () => {
-    const files = { "tokens.json": JSON.stringify({ layout: { spacing: { $type: "dimension", $root: { $value: { value: 4, unit: "px" } }, sm: dim(2) } } }) };
+    const files = { "base.tokens.json": JSON.stringify({ layout: { spacing: { $type: "dimension", $root: { $value: { value: 4, unit: "px" } }, sm: dim(2) } } }) };
     const { raw, messages } = await fromDTCG({ files }, { groupMapping: { "layout.spacing": "layout.spacing" } });
     const spacing = (raw as R)["layout"]["spacing"] as R;
     expect(baseOf(spacing["spacing"])).toBe(4); // 0.2.1: layout.spacing.spacing

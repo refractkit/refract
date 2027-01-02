@@ -10,8 +10,8 @@ const DTCG_USE = new Set(["dtcg", "@refractkit/dtcg"]);
 
 export const EXPORT_HELP = `usage: refract export dtcg [--json] [--strict] [--check]
 
-Builds the adapter instances of refract.config.* that print DTCG (refract build --only <them>): resolver.json and the token files, into <out>/dtcg/ (or the instance's own folder).
-It needs a dtcg instance in the config: adapters: ["css", "dtcg"]. refract import <out>/dtcg/resolver.json reads the files back into a raw theme.
+Builds the adapter instances of refract.config.* that print DTCG (refract build --only <them>): theme.resolver.json and the token files, into <out>/dtcg/ (or the instance's own folder).
+It needs a dtcg instance in the config: adapters: ["css", "dtcg"]. refract import <out>/dtcg/theme.resolver.json reads the files back into a raw theme.
 `;
 
 /** The names of the config's dtcg instances: each instance's `name`, else the short name `dtcg` when `use` is the short name, else `use` itself (the name an instance takes from the package it names, as core resolves it). */

@@ -1,4 +1,4 @@
-// Step 206a (M1.T7.S2 part a): the profile v2 writer. On a token or a group the raw entry, its origin and the value written in each cell; at the root of resolver.json the registry, the tokens left out and the owners, verbatim from the raw theme.
+// Step 206a (M1.T7.S2 part a): the profile v2 writer. On a token or a group the raw entry, its origin and the value written in each cell; at `sets.base` of theme.resolver.json the registry, the tokens left out and the owners, verbatim from the raw theme.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -14,7 +14,7 @@ const run = async (theme: R) => {
   if (r.messages.some((m) => m.level === "error")) process.stdout.write(r.messages.filter((m) => m.level === "error").map((m) => `${m.code} ${m.path}: ${m.problem}\n`).join(""));
   const files = (r.outputs["dtcg"] ?? {}) as Record<string, string>;
   const json = (name: string): R => JSON.parse(files[`dtcg/${name}`] ?? "null") as R;
-  return { r, files, json, errors: r.messages.filter((m) => m.level === "error"), root: ((json("resolver.json") ?? {})["$extensions"] as R | undefined)?.[PROFILE] as R };
+  return { r, files, json, errors: r.messages.filter((m) => m.level === "error"), root: (json("theme.resolver.json")?.["sets"]?.["base"]?.["$extensions"] as R | undefined)?.[PROFILE] as R };
 };
 const worked = async (): Promise<R> => (await import(pathToFileURL(golden("theme", "theme.ts")).href)).default as R;
 /** Every token of a token file as `path -> token`, a `$root` token at its group's path. */
@@ -57,10 +57,10 @@ describe("on a token and a group", () => {
   it("a ladder is raw on its group, each step has origin ladder and written per cell; a derived token has raw {ref, modifiers}, origin derived and written; a plain literal has no raw", async () => {
     const { json, files, errors } = await run(theme());
     expect(errors).toEqual([]);
-    const doc = json("tokens.json");
+    const doc = json("base.tokens.json");
     const all = tokensOf(doc);
     // the generator sits on the group that owns its steps, and the group's own profile comes first in it
-    expect(files["dtcg/tokens.json"]).toMatch(/"brand": \{\n\s+"\$extensions"/); // (a parsed object puts "50" first)
+    expect(files["dtcg/base.tokens.json"]).toMatch(/"brand": \{\n\s+"\$extensions"/); // (a parsed object puts "50" first)
     expect(groupsOf(doc)["colors.brand"]!["$extensions"][PROFILE]).toEqual({ raw: { ladder: "#6d28d9" } });
     for (const step of [50, 100, 300, 600, 950]) {
       const p = profileOf(all[`colors.brand.${step}`]!);
@@ -88,13 +88,13 @@ describe("on a token and a group", () => {
 
   it("a combination value carries its modes table in raw; a token with when/at carries its entries; the $values stay what a resolver reader sees", async () => {
     const { json } = await run(theme());
-    const all = tokensOf(json("tokens.json"));
+    const all = tokensOf(json("base.tokens.json"));
     expect(profileOf(all["colors.fill"]!)["raw"]).toEqual({
       base: { ref: "colors.flat" },
       modes: { tone: { danger: { ref: "colors.ink" } }, theme: { dark: { base: { ref: "colors.brand.300" }, modes: { tone: { danger: { ref: "colors.brand.900" } } } } } },
     }); // the pair (dark with danger) is in the table, whole
     expect(all["colors.fill"]!["$value"]).toBe("{colors.flat}");
-    expect(json("tone.danger.json")["colors"]["fill"]["$value"]).toBe("{colors.ink}");
+    expect(json("tone.danger.tokens.json")["colors"]["fill"]["$value"]).toBe("{colors.ink}");
     expect(profileOf(all["layout.gutters"]!)["raw"]).toEqual({ base: 16, at: { md: 24 } });
     expect(all["layout.gutters"]!["$value"]).toEqual({ value: 16, unit: "px" });
     // a token carrying `raw` has `written` (211a, Q1145): its cells are aliases here, which a tool may change; it has no origin
@@ -105,7 +105,7 @@ describe("on a token and a group", () => {
   it("the profile stays in $extensions: a token file with its $extensions removed is the one a reader without the profile sees (every value, type and name unchanged)", async () => {
     const { json } = await run(theme());
     const strip = (v: unknown): unknown => (Array.isArray(v) ? v.map(strip) : v !== null && typeof v === "object" ? Object.fromEntries(Object.entries(v as R).filter(([k]) => k !== "$extensions").map(([k, x]) => [k, strip(x)])) : v);
-    const all = tokensOf(json("tokens.json"));
+    const all = tokensOf(json("base.tokens.json"));
     for (const [p, t] of Object.entries(all)) {
       expect(Object.keys(t).filter((k) => k !== "$extensions"), p).toEqual(["$type", "$value"]);
       expect(JSON.stringify(strip(t)), p).toBe(JSON.stringify({ $type: t["$type"], $value: t["$value"] }));
@@ -182,7 +182,7 @@ describe("at the root", () => {
     const { root, errors, json } = await run(t);
     expect(errors).toEqual([]);
     expect(root["leftOut"]).toBeUndefined(); // two of its steps are printed: the group has the entry
-    expect(groupsOf(json("tokens.json"))["typography.fontSize"]!["$extensions"][PROFILE]["raw"]).toEqual(t["typography"]["fontSize"]);
+    expect(groupsOf(json("base.tokens.json"))["typography.fontSize"]!["$extensions"][PROFILE]["raw"]).toEqual(t["typography"]["fontSize"]);
   });
 });
 
@@ -190,9 +190,9 @@ describe("written", () => {
   /** What a reader of the files sees for a cell: the value in the file of the cell's one mode value, else the default. */
   const walk = async (t: R) => {
     const { json, files } = await run(t);
-    const base = tokensOf(json("tokens.json"));
+    const base = tokensOf(json("base.tokens.json"));
     const byFile = new Map<string, Record<string, R>>();
-    for (const f of Object.keys(files)) if (!/(resolver|tokens)\.json$/.test(f)) byFile.set(f.replace(/^dtcg\//, ""), tokensOf(json(f.replace(/^dtcg\//, ""))));
+    for (const f of Object.keys(files)) if (!/(theme\.resolver|base\.tokens)\.json$/.test(f)) byFile.set(f.replace(/^dtcg\//, ""), tokensOf(json(f.replace(/^dtcg\//, ""))));
     let cells = 0;
     let combos = 0;
     for (const [path, token] of Object.entries(base)) {
@@ -204,7 +204,7 @@ describe("written", () => {
         const set = key === "default" ? [] : key.split(",").map((c) => c.split("="));
         if (set.length === 0) expect(value, `${path} ${key}`).toEqual(token["$value"]);
         else if (set.length === 1) {
-          const file = byFile.get(`${set[0]![0]}.${set[0]![1]}.json`);
+          const file = byFile.get(`${set[0]![0]}.${set[0]![1]}.tokens.json`);
           expect(file, `${path} ${key}: the file of the cell`).toBeDefined(); // a cell is written only where a file prints it: no fallback to the default
           expect(file![path], `${path} ${key}: the token in that file`).toBeDefined();
           expect(value, `${path} ${key}`).toEqual(file![path]!["$value"]);
@@ -268,13 +268,13 @@ describe("the pieces", () => {
     const t = theme();
     t["colors"]["flat"] = { base: "#336699", $extensions: { [PROFILE]: { name: "Flat", ids: { figma: "VariableID:1:2" } } } };
     const { json } = await run(t);
-    expect(profileOf(tokensOf(json("tokens.json"))["colors.flat"]!)).toEqual({ name: "Flat", ids: { figma: "VariableID:1:2" } });
+    expect(profileOf(tokensOf(json("base.tokens.json"))["colors.flat"]!)).toEqual({ name: "Flat", ids: { figma: "VariableID:1:2" } });
   });
 });
 
 describe("the golden", () => {
   const strip = (v: unknown): unknown => (Array.isArray(v) ? v.map(strip) : v !== null && typeof v === "object" ? Object.fromEntries(Object.entries(v as R).filter(([k]) => k !== "$extensions").map(([k, x]) => [k, strip(x)])) : v);
-  const FILES = ["resolver.json", "size.lg.json", "size.sm.json", "theme.dark.json", "tokens.json", "tone.danger.json", "tone.neutral.json"];
+  const FILES = ["base.tokens.json", "size.lg.tokens.json", "size.sm.tokens.json", "theme.dark.tokens.json", "theme.resolver.json", "tone.danger.tokens.json", "tone.neutral.tokens.json"];
   it("with every $extensions removed the profile files are the plain default's, content and order (the profile adds nothing else)", () => {
     for (const f of FILES) {
       const now = JSON.parse(readFileSync(golden("expected", "dtcg-profile", f), "utf8")) as unknown;
@@ -346,7 +346,7 @@ describe("every leaf of the raw theme is recoverable from the export", () => {
         }
       }
     };
-    visit(json("tokens.json"), []);
+    visit(json("base.tokens.json"), []);
     for (const k of Object.keys(root["registry"] ?? {})) homes.push(k);
     for (const [k, v] of Object.entries(root["owners"] ?? {})) {
       if (typeof v === "object" && v !== null && !Array.isArray(v) && !["components", "globals", "utilities", "presets"].includes(k)) for (const s of Object.keys(v)) homes.push(`${k}.${s}`);
@@ -354,7 +354,7 @@ describe("every leaf of the raw theme is recoverable from the export", () => {
     }
     for (const k of Object.keys(root["settings"] ?? {})) homes.push(k);
     for (const [k, v] of Object.entries(root["leftOut"] ?? {})) if (v !== null) homes.push(k);
-    const modeFile = (m: string, v: string): R => (files[`dtcg/${m}.${v}.json`] === undefined ? {} : tokensOf(json(`${m}.${v}.json`)));
+    const modeFile = (m: string, v: string): R => (files[`dtcg/${m}.${v}.tokens.json`] === undefined ? {} : tokensOf(json(`${m}.${v}.tokens.json`)));
     const lost: string[] = [];
     for (const { path, value } of leavesOf(own)) {
       const seg = path.split(".");
@@ -372,7 +372,7 @@ describe("every leaf of the raw theme is recoverable from the export", () => {
       let ok = false;
       if (last === "$description") {
         const owner = seg.slice(0, -1).join(".");
-        ok = groups[owner]?.["$description"] === value || tokens[owner]?.token["$description"] === value || tokensOf(json("tokens.json"))[owner]?.["$description"] === value;
+        ok = groups[owner]?.["$description"] === value || tokens[owner]?.token["$description"] === value || tokensOf(json("base.tokens.json"))[owner]?.["$description"] === value;
       } else if (tokens[src(path)] !== undefined) ok = back(tokens[path]!.token, value);
       else if (last === "base" && tokens[seg.slice(0, -1).join(".")] !== undefined) ok = back(tokens[seg.slice(0, -1).join(".")]!.token, value);
       else {
@@ -407,27 +407,27 @@ describe("every leaf of the raw theme is recoverable from the export", () => {
     expect(root["own"]).toEqual(own); // verbatim: `colors.sand: null` is only here
     expect(root["owners"]["components"]["tag"]).toEqual({ apply: "px-md" });
     expect(root["owners"]["brands"]).toEqual({ ocean: { colors: { flat: "#0369a1" } } });
-    expect(tokensOf(json("tokens.json"))["colors.ink"]).toBeDefined(); // the parent's tokens are in the export, merged
-    expect(tokensOf(json("tokens.json"))["colors.sand.50"]).toBeUndefined(); // removed
+    expect(tokensOf(json("base.tokens.json"))["colors.ink"]).toBeDefined(); // the parent's tokens are in the export, merged
+    expect(tokensOf(json("base.tokens.json"))["colors.sand.50"]).toBeUndefined(); // removed
   });
 
   it("a fixture with a harmony, an external token, oklch and hsl literals, a slot unit, an equal mode entry, group descriptions and apply", async () => {
     const { json, root } = await run(coverageTheme());
-    const all = tokensOf(json("tokens.json"));
+    const all = tokensOf(json("base.tokens.json"));
     // the literals whose value does not give them back carry their entry; the ones that do carry nothing
     expect(profileOf(all["colors.ok"]!)["raw"]).toBe("oklch(62% 0.18 245)");
     expect(profileOf(all["colors.soft"]!)["raw"]).toBe("hsl(0 72% 51%)");
     expect(profileOf(all["colors.flat"]!)["raw"]).toBeUndefined();
     expect(profileOf(all["colors.ink"]!)["raw"]).toBeUndefined();
     expect(profileOf(all["colors.same"]!)["raw"]).toEqual({ base: "#111111", modes: { theme: { dark: "#111111" } } }); // the dark entry equals the base: no file shows it
-    expect(groupsOf(json("tokens.json"))["layout.spacing"]!["$extensions"][PROFILE]["raw"]).toEqual({ base: 4, unit: "rem", scale: { sm: 2, md: 4 } }); // the unit rides on the group, once
+    expect(groupsOf(json("base.tokens.json"))["layout.spacing"]!["$extensions"][PROFILE]["raw"]).toEqual({ base: 4, unit: "rem", scale: { sm: 2, md: 4 } }); // the unit rides on the group, once
     expect(profileOf(all["layout.spacing.md"]!)["raw"]).toBeUndefined();
     // a harmony owner's generator (the triadic names) has one home, on its group
-    expect(groupsOf(json("tokens.json"))["colors.brand"]!["$extensions"][PROFILE]["raw"]).toEqual({ ladder: "#0d9488", harmony: { triadic: ["mint", "coral"] } });
-    expect(JSON.stringify(json("tokens.json")).split("triadic").length - 1).toBe(1);
+    expect(groupsOf(json("base.tokens.json"))["colors.brand"]!["$extensions"][PROFILE]["raw"]).toEqual({ ladder: "#0d9488", harmony: { triadic: ["mint", "coral"] } });
+    expect(JSON.stringify(json("base.tokens.json")).split("triadic").length - 1).toBe(1);
     // descriptions of groups, DTCG's own key
-    expect(json("tokens.json")["colors"]["$description"]).toBe("the palette");
-    expect(json("tokens.json")["colors"]["sand"]["$description"]).toBe("hand-written shades");
+    expect(json("base.tokens.json")["colors"]["$description"]).toBe("the palette");
+    expect(json("base.tokens.json")["colors"]["sand"]["$description"]).toBe("hand-written shades");
     expect(root["settings"]).toEqual({ format: 2, $description: "a root note", external: { prefix: "ds" } });
     expect(root["owners"]["components"]).toEqual({ chip: { apply: "px-md" } }); // as authored, not expanded
     await check(coverageTheme(), "fixture");
@@ -443,7 +443,7 @@ describe("written, for edit detection (step 211a, Q1145)", () => {
       layout: { sizes: { pad: "12px", plain: 4 } },
     });
     expect(errors).toEqual([]);
-    const all = tokensOf(json("tokens.json"));
+    const all = tokensOf(json("base.tokens.json"));
     expect(profileOf(all["colors.fill"]!)["written"]).toEqual({ default: "{colors.brand.600}", "theme=dark": "{colors.brand.300}" });
     expect(profileOf(all["layout.sizes.pad"]!)["written"]).toEqual({ default: { value: 12, unit: "px" } }); // raw "12px"
     expect(profileOf(all["colors.brand"]!)["written"]).toEqual({ default: all["colors.brand"]!["$value"] }); // the seed: its group carries the raw

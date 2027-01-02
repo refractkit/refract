@@ -10,7 +10,7 @@ import { fromDTCG } from "../src/index.ts";
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const load = async (...p: string[]): Promise<R> => (await import(pathToFileURL(golden(...p)).href)).default as R;
 
-/** Exports `theme` to DTCG and returns the files by name (`resolver.json`, `tokens.json`, …). */
+/** Exports `theme` to DTCG and returns the files by name (`theme.resolver.json`, `base.tokens.json`, …). */
 const exported = async (theme: R, extra: R = {}): Promise<Record<string, string>> => {
   const r = await build(theme, { prefix: "df", adapters: [{ use: "dtcg", profile: true }], ...extra } as never, { adapters: { dtcg } });
   const errors = r.messages.filter((m) => m.level === "error");
@@ -57,7 +57,7 @@ describe("sizes that grow with the width", () => {
   it("are their small end in a plain file, said once per scale and once per token", async () => {
     const r = await build(theme, { prefix: "df", adapters: [{ use: "dtcg" }] } as never, { adapters: { dtcg } });
     const files = Object.entries(r.outputs["dtcg"] as Record<string, string>);
-    const tokens = JSON.parse(files.find(([k]) => k.endsWith("/tokens.json"))![1]) as R;
+    const tokens = JSON.parse(files.find(([k]) => k.endsWith("/base.tokens.json"))![1]) as R;
     expect(tokens["layout"]["spacing"]["xl"]["$value"]).toEqual({ value: 48, unit: "px" });
     expect(tokens["layout"]["spacing"]["gap"]["$value"]).toEqual({ value: 8, unit: "px" });
     expect(r.messages.filter((m) => m.code === "dtcg.field-dropped").map((m) => m.problem)).toEqual([
@@ -129,45 +129,45 @@ describe("the forms the fixtures don't show", () => {
 describe("what it cannot read is a message", () => {
   it("no resolver, a missing file, no profile", async () => {
     expect((await fromDTCG({ files: {} })).messages.map((m) => m.code)).toEqual(["import.no-resolver"]);
-    const resolver = { version: "2025.10", sets: { base: { sources: [{ $ref: "tokens.json" }] } }, resolutionOrder: [{ $ref: "#/sets/base" }], $extensions: { "com.refractkit.profile": { version: 2 } } };
-    expect((await fromDTCG({ files: { "resolver.json": resolver } })).messages.map((m) => m.code)).toEqual(["import.missing-file"]);
+    const resolver = { version: "2025.10", sets: { base: { sources: [{ $ref: "base.tokens.json" }] } }, resolutionOrder: [{ $ref: "#/sets/base" }], $extensions: { "com.refractkit.profile": { version: 2 } } };
+    expect((await fromDTCG({ files: { "theme.resolver.json": resolver } })).messages.map((m) => m.code)).toEqual(["import.missing-file"]);
   });
 
   it("the file is not what Refract wrote: bad JSON, not an object, no base set, another profile version", async () => {
     const profile = { "com.refractkit.profile": { version: 2 } };
-    const resolver = { version: "2025.10", sets: { base: { sources: [{ $ref: "tokens.json" }] } }, resolutionOrder: [{ $ref: "#/sets/base" }], $extensions: profile };
+    const resolver = { version: "2025.10", sets: { base: { sources: [{ $ref: "base.tokens.json" }] } }, resolutionOrder: [{ $ref: "#/sets/base" }], $extensions: profile };
     const codes = async (files: Record<string, unknown>): Promise<string[]> => (await fromDTCG({ files })).messages.map((m) => `${m.code} ${m.path}`);
-    expect(await codes({ "resolver.json": "{ nope" })).toEqual(["import.bad-json files.resolver.json"]);
-    expect(await codes({ "resolver.json": resolver, "tokens.json": [] })).toEqual(["import.bad-file files.tokens.json"]);
-    expect(await codes({ "resolver.json": { ...resolver, sets: {} } })).toEqual(["import.no-base sets.base"]);
-    expect(await codes({ "resolver.json": { ...resolver, $extensions: { "com.refractkit.profile": { version: 1 } } } })).toEqual(["import.profile-version "]);
+    expect(await codes({ "theme.resolver.json": "{ nope" })).toEqual(["import.bad-json files.theme.resolver.json"]);
+    expect(await codes({ "theme.resolver.json": resolver, "base.tokens.json": [] })).toEqual(["import.bad-file files.base.tokens.json"]);
+    expect(await codes({ "theme.resolver.json": { ...resolver, sets: {} } })).toEqual(["import.no-base sets.base"]);
+    expect(await codes({ "theme.resolver.json": { ...resolver, $extensions: { "com.refractkit.profile": { version: 1 } } } })).toEqual(["import.profile-version "]);
     // 0.1's profile key (version 1) is a 0.1 file: it says `refract migrate`, in the resolver or in a token file
     const v1 = { "com.theme-registry.refract.profile": { version: 1 } };
-    expect(await codes({ "resolver.json": { ...resolver, $extensions: v1 } })).toEqual(["import.profile-version files.resolver.json"]);
-    expect(await codes({ "resolver.json": { ...resolver, $extensions: { "com.refractkit.profile": { version: 2 } } }, "tokens.json": { $extensions: v1 } })).toContain("import.profile-version files.tokens.json");
-    expect((await fromDTCG({ files: { "tokens.json": { $extensions: v1 } } })).messages[0]!.fix).toContain("`refract migrate <file>`");
-    expect((await fromDTCG({ files: { "resolver.json": { ...resolver, $extensions: { "com.refractkit.profile": { version: 1 } } } } })).messages[0]!.fix).toContain("`refract migrate <file>`");
+    expect(await codes({ "theme.resolver.json": { ...resolver, $extensions: v1 } })).toEqual(["import.profile-version files.theme.resolver.json"]);
+    expect(await codes({ "theme.resolver.json": { ...resolver, $extensions: { "com.refractkit.profile": { version: 2 } } }, "base.tokens.json": { $extensions: v1 } })).toContain("import.profile-version files.base.tokens.json");
+    expect((await fromDTCG({ files: { "base.tokens.json": { $extensions: v1 } } })).messages[0]!.fix).toContain("`refract migrate <file>`");
+    expect((await fromDTCG({ files: { "theme.resolver.json": { ...resolver, $extensions: { "com.refractkit.profile": { version: 1 } } } } })).messages[0]!.fix).toContain("`refract migrate <file>`");
     // a missing file is named once, however many times the resolver names it
-    expect(await codes({ "resolver.json": { ...resolver, sets: { base: { sources: [{ $ref: "tokens.json" }, { $ref: "tokens.json" }] } } } })).toEqual(["import.missing-file files.tokens.json"]);
+    expect(await codes({ "theme.resolver.json": { ...resolver, sets: { base: { sources: [{ $ref: "base.tokens.json" }, { $ref: "base.tokens.json" }] } } } })).toEqual(["import.missing-file files.base.tokens.json"]);
   });
 
   it("a key or a path that reaches an object's prototype is refused, and nothing is polluted", async () => {
-    const resolver = { version: "2025.10", sets: { base: { sources: [{ $ref: "tokens.json" }] } }, $extensions: { "com.refractkit.profile": { version: 2 } } };
+    const resolver = { version: "2025.10", sets: { base: { sources: [{ $ref: "base.tokens.json" }] } }, $extensions: { "com.refractkit.profile": { version: 2 } } };
     const viaSource = { colors: { a: { $type: "color", $value: { colorSpace: "srgb", components: [0, 0, 0], hex: "#000000" }, $extensions: { "com.refractkit.profile": { source: "__proto__.polluted", raw: "#111111" } } } } };
-    expect((await fromDTCG({ files: { "resolver.json": resolver, "tokens.json": viaSource } })).messages.map((m) => `${m.code} ${m.path}`)).toEqual(["import.bad-path __proto__.polluted"]);
-    expect((await fromDTCG({ files: { "resolver.json": resolver, "tokens.json": '{ "__proto__": { "polluted": 1 } }' } })).messages.map((m) => m.code)).toEqual(["import.bad-path"]);
+    expect((await fromDTCG({ files: { "theme.resolver.json": resolver, "base.tokens.json": viaSource } })).messages.map((m) => `${m.code} ${m.path}`)).toEqual(["import.bad-path __proto__.polluted"]);
+    expect((await fromDTCG({ files: { "theme.resolver.json": resolver, "base.tokens.json": '{ "__proto__": { "polluted": 1 } }' } })).messages.map((m) => m.code)).toEqual(["import.bad-path"]);
     expect(({} as R)["polluted"]).toBeUndefined();
   });
 
   it("what another tool added or broke: a token with no profile is placed at its path (no message, step 251), a mode cell it can't read is a message; an `order` that is a list is read", async () => {
     const files = await exported({ modes: { theme: ["light", "dark"] }, colors: { ink: ["#111111", "#eeeeee"], paper: "#ffffff" } });
-    const tokens = JSON.parse(files["tokens.json"]!) as R;
+    const tokens = JSON.parse(files["base.tokens.json"]!) as R;
     tokens["colors"]["added"] = { $type: "color", $value: tokens["colors"]["paper"]["$value"] };
-    const dark = JSON.parse(files["theme.dark.json"]!) as R;
+    const dark = JSON.parse(files["theme.dark.tokens.json"]!) as R;
     dark["colors"]["ink"]["$value"] = "not a colour";
-    const resolver = JSON.parse(files["resolver.json"]!) as R;
-    resolver["$extensions"]["com.refractkit.profile"]["order"] = ["colors", "modes"];
-    const { raw, messages } = await fromDTCG({ files: { ...files, "resolver.json": resolver, "tokens.json": tokens, "theme.dark.json": dark } });
+    const resolver = JSON.parse(files["theme.resolver.json"]!) as R;
+    resolver["sets"]["base"]["$extensions"]["com.refractkit.profile"]["order"] = ["colors", "modes"];
+    const { raw, messages } = await fromDTCG({ files: { ...files, "theme.resolver.json": resolver, "base.tokens.json": tokens, "theme.dark.tokens.json": dark } });
     expect(messages.map((m) => `${m.code} ${m.level} ${m.path}`)).toEqual(["import.edits note ", "import.edit-unapplied warning colors.ink.modes.theme.dark", "import.value-unread warning colors.ink"]); // `ink` carries `raw`, so the broken cell is also an unreadable edit (211a)
     expect(Object.keys(raw)).toEqual(["colors", "modes", "format"]);
     expect((raw["colors"] as R)["added"]).toBe("#ffffff"); // a token with no profile has no source: it is placed at its own path, as the tokens-only import would

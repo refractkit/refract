@@ -1,5 +1,5 @@
 // Step 212 (M1.T7.S6): `refract import <file>` and `refract export dtcg`. `main` runs in memory against temp projects; the DTCG importer, the dtcg adapter and the css adapter are the workspace's, linked into each project's node_modules.
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, existsSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, existsSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -59,11 +59,11 @@ describe("1. refract import writes the raw theme", () => {
   it("imports the dtcg adapter's output: the written theme equals the original, and builds to its model", async () => {
     const dir = project(exporting);
     expect((await run(dir, "export", "dtcg")).code).toBe(0);
-    const r = await run(dir, "import", "refract/dtcg/resolver.json");
-    console.log(`$ refract import refract/dtcg/resolver.json\nstdout:\n${r.out}stderr:\n${r.err}exit ${r.code}`);
+    const r = await run(dir, "import", "refract/dtcg/theme.resolver.json");
+    console.log(`$ refract import refract/dtcg/theme.resolver.json\nstdout:\n${r.out}stderr:\n${r.err}exit ${r.code}`);
     expect(r.code).toBe(0);
     expect(r.err).toBe("");
-    expect(r.out).toMatch(/^wrote theme\.json \(\d+ bytes\) from refract\/dtcg\/resolver\.json with @refractkit\/dtcg-import; the raw theme is yours from here on$/m);
+    expect(r.out).toMatch(/^wrote theme\.json \(\d+ bytes\) from refract\/dtcg\/theme.resolver.json with @refractkit\/dtcg-import; the raw theme is yours from here on$/m);
     expect(r.out).toMatch(/^0 errors$/m);
     const raw = JSON.parse(read(dir, "theme.json")) as Record<string, unknown>;
     expect(raw).toEqual(THEME);
@@ -75,7 +75,7 @@ describe("1. refract import writes the raw theme", () => {
     const dir = project({ "refract.config.json": JSON.stringify({ adapters: [{ use: "dtcg", profile: true }], themes: [{ name: "main", theme: "./theme.ts" }] }), "theme.ts": `export { default } from ${JSON.stringify(worked)};\n` });
     const b = await run(dir, "export", "dtcg");
     expect(b.code, b.err).toBe(0);
-    const r = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "imported/theme.json");
+    const r = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "imported/theme.json");
     expect(r.code, r.err).toBe(0);
     const original = (await import(worked)).default as object;
     const raw = JSON.parse(read(dir, "imported/theme.json")) as Record<string, unknown>;
@@ -86,7 +86,7 @@ describe("1. refract import writes the raw theme", () => {
   it("--format ts writes the file init writes, and it typechecks; --out names the file", async () => {
     const dir = project(exporting);
     await run(dir, "export", "dtcg");
-    const r = await run(dir, "import", "refract/dtcg/resolver.json", "--format", "ts");
+    const r = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--format", "ts");
     expect(r.code, r.err).toBe(0);
     expect(r.out).toContain("wrote theme.ts");
     const text = read(dir, "theme.ts");
@@ -94,7 +94,7 @@ describe("1. refract import writes the raw theme", () => {
     expect(text.endsWith("} satisfies RawThemeInput;\n")).toBe(true);
     const program = ts.createProgram([join(dir, "theme.ts")], { noEmit: true, strict: true, skipLibCheck: true, module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext, target: ts.ScriptTarget.ES2022, types: [] });
     expect(ts.getPreEmitDiagnostics(program).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"))).toEqual([]);
-    const o = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "themes/mine.json");
+    const o = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "themes/mine.json");
     expect(o.code).toBe(0);
     expect(JSON.parse(read(dir, "themes/mine.json"))).toEqual(THEME);
   });
@@ -102,14 +102,14 @@ describe("1. refract import writes the raw theme", () => {
   it("an edit the raw theme cannot take is pinned: one line with its unpin, and the written theme holds the value", async () => {
     const dir = project({ "refract.config.json": JSON.stringify({ adapters: [{ use: "dtcg", profile: true }], themes: [{ name: "main", theme: "./base.json" }] }), "base.json": JSON.stringify({ format: 2, colors: { brand: { ladder: "#6d28d9" } } }) });
     await run(dir, "export", "dtcg");
-    const file = join(dir, "refract/dtcg/tokens.json");
+    const file = join(dir, "refract/dtcg/base.tokens.json");
     const doc = JSON.parse(readFileSync(file, "utf8")) as { colors: { brand: Record<string, { $value: Record<string, unknown> }> } };
     const step = doc.colors.brand["600"]!;
     const was = JSON.stringify(step.$value);
     step.$value = { ...step.$value, components: [0.2, 0.2, 0.2], hex: "#333333" };
     writeFileSync(file, JSON.stringify(doc, null, 2));
-    const r = await run(dir, "import", "refract/dtcg/resolver.json");
-    console.log(`$ refract import refract/dtcg/resolver.json (colors.brand.600 edited; was ${was})\nstdout:\n${r.out}stderr:\n${r.err}exit ${r.code}`);
+    const r = await run(dir, "import", "refract/dtcg/theme.resolver.json");
+    console.log(`$ refract import refract/dtcg/theme.resolver.json (colors.brand.600 edited; was ${was})\nstdout:\n${r.out}stderr:\n${r.err}exit ${r.code}`);
     expect(r.code, r.err).toBe(0);
     expect(r.out).toMatch(/^pinned colors\.brand\.600 \(default\): #[0-9a-f]{6} -> #333333; to unpin: .+$/m);
     expect(r.err).not.toContain("import.pinned");
@@ -117,7 +117,7 @@ describe("1. refract import writes the raw theme", () => {
     // raised to an error, the pin's line is printed: the run says why it stopped
     const config = JSON.parse(read(dir, "refract.config.json")) as object;
     writeFileSync(join(dir, "refract.config.json"), JSON.stringify({ ...config, messages: { "import.pinned": "error", "import.pin-replaced": "error" } }));
-    const stopped = await run(dir, "import", "refract/dtcg/resolver.json", "--force");
+    const stopped = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--force");
     expect(stopped.code).toBe(1);
     expect(stopped.err).toMatch(/error\[import\.pin(ned|-replaced)\] colors\.brand/);
   });
@@ -186,25 +186,42 @@ describe("2. the importer is chosen by the file's name", () => {
     expect(none.err).toContain("none is installed");
   });
 
-  it("tokens.json, the file the dtcg adapter writes, is read without --with (step 313)", async () => {
+  it("base.tokens.json, the file the dtcg adapter writes, is read without --with (step 313)", async () => {
     const dir = project(exporting);
     expect((await run(dir, "export", "dtcg")).code).toBe(0);
-    const r = await run(dir, "import", "refract/dtcg/tokens.json", "--out", "tokens-only/theme.json");
+    const r = await run(dir, "import", "refract/dtcg/base.tokens.json", "--out", "tokens-only/theme.json");
     expect(r.err).not.toContain("no installed importer");
     expect(r.code, r.err).toBe(0);
-    expect(r.out + r.err).toContain("import.resolver-beside"); // the export names tokens.json in its resolver
+    expect(r.out + r.err).toContain("import.resolver-beside"); // the export names base.tokens.json in its resolver
   });
 
-  it("a token file a resolver.json beside it names gets a note pointing at the resolver; the resolver itself gets none (F3)", async () => {
+  it("a token file a theme.resolver.json beside it names gets a note pointing at the resolver; the resolver itself gets none (F3)", async () => {
     const modes = { format: 2, modes: { theme: ["light", "dark"] }, colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } } } };
     const dir = project({ "refract.config.json": JSON.stringify({ adapters: [{ use: "dtcg" }], themes: [{ name: "main", theme: "./base.json" }] }), "base.json": JSON.stringify(modes) });
     expect((await run(dir, "export", "dtcg")).code).toBe(0);
-    const t = await run(dir, "import", "refract/dtcg/tokens.json", "--out", "a/theme.json");
+    const t = await run(dir, "import", "refract/dtcg/base.tokens.json", "--out", "a/theme.json");
     expect(t.code, t.err).toBe(0);
     expect(t.out + t.err).toContain("import.resolver-beside");
+    expect(t.out + t.err).toContain("refract import refract/dtcg/theme.resolver.json");
+    const r = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "b/theme.json");
+    expect(r.out + r.err).not.toContain("import.resolver-beside");
+  });
+
+  it("the names of 0.2.9 and before (`resolver.json`, `tokens.json`) are read too, with the same note", async () => {
+    const dir = project(exporting);
+    expect((await run(dir, "export", "dtcg")).code).toBe(0);
+    const at = join(dir, "refract", "dtcg");
+    const resolver = read(at, "theme.resolver.json").replace("base.tokens.json", "tokens.json");
+    writeFileSync(join(at, "resolver.json"), resolver);
+    renameSync(join(at, "base.tokens.json"), join(at, "tokens.json"));
+    rmSync(join(at, "theme.resolver.json"));
+    const t = await run(dir, "import", "refract/dtcg/tokens.json", "--out", "a/theme.json");
+    expect(t.code, t.err).toBe(0);
     expect(t.out + t.err).toContain("refract import refract/dtcg/resolver.json");
     const r = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "b/theme.json");
+    expect(r.code, r.err).toBe(0);
     expect(r.out + r.err).not.toContain("import.resolver-beside");
+    expect(JSON.parse(read(dir, "b/theme.json"))["colors"]).toBeDefined();
   });
 
   it("--with overrides the pattern; an unknown kind names the installed ones", async () => {
@@ -230,12 +247,12 @@ describe("3. what is not written", () => {
     const dir = project(exporting);
     await run(dir, "export", "dtcg");
     writeFileSync(join(dir, "theme.json"), "mine");
-    const r = await run(dir, "import", "refract/dtcg/resolver.json");
-    console.log(`$ refract import refract/dtcg/resolver.json (theme.json exists)\nstderr:\n${r.err}exit ${r.code}`);
+    const r = await run(dir, "import", "refract/dtcg/theme.resolver.json");
+    console.log(`$ refract import refract/dtcg/theme.resolver.json (theme.json exists)\nstderr:\n${r.err}exit ${r.code}`);
     expect(r.code).toBe(2);
     expect(r.err).toContain("theme.json exists: it is not overwritten; write --force to replace it");
     expect(read(dir, "theme.json")).toBe("mine");
-    expect((await run(dir, "import", "refract/dtcg/resolver.json", "--force")).code).toBe(0);
+    expect((await run(dir, "import", "refract/dtcg/theme.resolver.json", "--force")).code).toBe(0);
     expect(JSON.parse(read(dir, "theme.json"))).toEqual(THEME);
   });
 
@@ -277,7 +294,7 @@ describe("3. what is not written", () => {
   it("--json prints one envelope", async () => {
     const dir = project(exporting);
     await run(dir, "export", "dtcg");
-    const r = await run(dir, "import", "refract/dtcg/resolver.json", "--json");
+    const r = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--json");
     const e = JSON.parse(r.out) as { command: string; ok: boolean; result: { written: string; kind: string } };
     expect([e.command, e.ok, e.result.written, e.result.kind]).toEqual(["import", true, "theme.json", "dtcg"]);
   });
@@ -294,8 +311,8 @@ describe("4. refract export dtcg", () => {
     expect(o.code).toBe(0);
     const untimed = (t: string): string => t.replace(/ \(\d+ ms\)/, "");
     expect(untimed(r.out)).toBe(untimed(o.out));
-    expect(read(a, "refract/dtcg/resolver.json")).toBe(read(b, "refract/dtcg/resolver.json"));
-    expect(existsSync(join(a, "refract/dtcg/tokens.json"))).toBe(true);
+    expect(read(a, "refract/dtcg/theme.resolver.json")).toBe(read(b, "refract/dtcg/theme.resolver.json"));
+    expect(existsSync(join(a, "refract/dtcg/base.tokens.json"))).toBe(true);
   });
 
   it("with no dtcg instance it is an error naming the config line; another target is a usage error", async () => {
@@ -318,12 +335,12 @@ describe("4. refract export dtcg", () => {
       const dir = project({ ...exporting, "refract.config.json": JSON.stringify({ adapters, themes: [{ name: "main", theme: "./base.json" }] }) });
       const r = await run(dir, "export", "dtcg");
       expect(r.code, r.err).toBe(0);
-      if ((adapters[0] as { name?: string }).name !== undefined) expect(existsSync(join(dir, "refract", "tokens", "resolver.json"))).toBe(true);
+      if ((adapters[0] as { name?: string }).name !== undefined) expect(existsSync(join(dir, "refract", "tokens", "theme.resolver.json"))).toBe(true);
     }
     const two = project({ ...exporting, "refract.config.json": JSON.stringify({ adapters: ["css", "dtcg", { use: "dtcg", name: "more" }], themes: [{ name: "main", theme: "./base.json" }] }) });
     const r = await run(two, "export", "dtcg");
     expect(r.code, r.err).toBe(0);
-    expect(existsSync(join(two, "refract/dtcg/resolver.json")) && existsSync(join(two, "refract/more/resolver.json"))).toBe(true);
+    expect(existsSync(join(two, "refract/dtcg/theme.resolver.json")) && existsSync(join(two, "refract/more/theme.resolver.json"))).toBe(true);
     expect(existsSync(join(two, "refract/theme.css"))).toBe(false);
   });
 
@@ -365,12 +382,12 @@ describe("5. the loader of extends, for build and import (Q1169)", () => {
     const child = { format: 2, extends: "./base.json", colors: { neutral: { base: "oklch(50% 0.02 250)" } } };
     const dir = project({ "refract.config.json": JSON.stringify({ adapters: [{ use: "dtcg", profile: true }], themes: [{ name: "main", theme: "./child.json" }] }), "base.json": JSON.stringify(parent), "child.json": JSON.stringify(child) });
     expect((await run(dir, "export", "dtcg")).code).toBe(0);
-    const file = join(dir, "refract/dtcg/tokens.json");
+    const file = join(dir, "refract/dtcg/base.tokens.json");
     const doc = JSON.parse(readFileSync(file, "utf8")) as { colors: { neutral: Record<string, { $value: Record<string, unknown> }> } };
     doc.colors.neutral["200"]!.$value = { ...doc.colors.neutral["200"]!.$value, components: [0.2, 0.2, 0.2], hex: "#333333" };
     writeFileSync(file, JSON.stringify(doc, null, 2));
-    const r = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "imported.json");
-    console.log(`$ refract import refract/dtcg/resolver.json --out imported.json (child, one step edited)\nstdout:\n${r.out}stderr:\n${r.err}exit ${r.code}`);
+    const r = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "imported.json");
+    console.log(`$ refract import refract/dtcg/theme.resolver.json --out imported.json (child, one step edited)\nstdout:\n${r.out}stderr:\n${r.err}exit ${r.code}`);
     expect(r.code, r.err).toBe(0);
     expect(r.out).toMatch(/^pinned colors\.neutral\.200 /m);
     expect(JSON.stringify(JSON.parse(read(dir, "imported.json")))).toContain('"200":"#333333"');
@@ -480,12 +497,12 @@ describe("8. output, messages and ease of use", () => {
   it("the format follows --out's extension; a conflict, an unknown extension and the input as the output are usage errors", async () => {
     const dir = project(exporting);
     await run(dir, "export", "dtcg");
-    expect((await run(dir, "import", "refract/dtcg/resolver.json", "--out", "y.ts")).code).toBe(0);
+    expect((await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "y.ts")).code).toBe(0);
     expect(read(dir, "y.ts")).toContain("satisfies RawThemeInput");
-    expect((await run(dir, "import", "refract/dtcg/resolver.json", "--format", "ts", "--out", "x.json")).err).toContain("does not agree");
-    expect((await run(dir, "import", "refract/dtcg/resolver.json", "--out", "x.yaml")).code).toBe(2);
-    expect((await run(dir, "import", "refract/dtcg/resolver.json", "--out", "refract/dtcg/resolver.json", "--force")).err).toContain("is the file being imported");
-    expect(read(dir, "refract/dtcg/resolver.json")).toContain("2025.10");
+    expect((await run(dir, "import", "refract/dtcg/theme.resolver.json", "--format", "ts", "--out", "x.json")).err).toContain("does not agree");
+    expect((await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "x.yaml")).code).toBe(2);
+    expect((await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "refract/dtcg/theme.resolver.json", "--force")).err).toContain("is the file being imported");
+    expect(read(dir, "refract/dtcg/theme.resolver.json")).toContain("2025.10");
   });
 
   it("the input spelt in another case is the same file on a disk that ignores case, and --force does not replace it", async (ctx) => {
@@ -493,17 +510,17 @@ describe("8. output, messages and ease of use", () => {
     await run(dir, "export", "dtcg");
     const upper = join(dir, "refract/dtcg/RESOLVER.JSON");
     if (!existsSync(upper)) return ctx.skip(); // a case-sensitive file system: RESOLVER.JSON is another path, nothing to test
-    const before = read(dir, "refract/dtcg/resolver.json");
-    const r = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "refract/dtcg/RESOLVER.JSON", "--force");
+    const before = read(dir, "refract/dtcg/theme.resolver.json");
+    const r = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "refract/dtcg/RESOLVER.JSON", "--force");
     expect(r.code).toBe(2);
     expect(r.err).toContain("is the file being imported");
-    expect(read(dir, "refract/dtcg/resolver.json")).toBe(before);
+    expect(read(dir, "refract/dtcg/theme.resolver.json")).toBe(before);
   });
 
   it("the default output is theme.json, or theme.ts with --format ts, and it says what to do next", async () => {
     const dir = project(exporting);
     await run(dir, "export", "dtcg");
-    const r = await run(dir, "import", "refract/dtcg/resolver.json", "--format", "ts");
+    const r = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--format", "ts");
     expect(r.out).toContain("wrote theme.ts");
     // the config names `themes`, so the build would not read theme.ts by itself: the line says to add it
     expect(r.out).toContain('next: add it to refract.config.json: "themes": [{ "name": "main", "theme": "./theme.ts" }]');
@@ -511,7 +528,7 @@ describe("8. output, messages and ease of use", () => {
     const raw = JSON.stringify({ colors: { $type: "color", a: { $value: { colorSpace: "srgb", components: [0.1, 0.1, 0.1] } } } });
     writeFileSync(join(plain, "in.tokens.json"), raw);
     expect((await run(plain, "import", "in.tokens.json")).out).toContain("next: refract build reads it as it is");
-    const o = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "mine/t.json");
+    const o = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "mine/t.json");
     expect(o.out).toContain('next: add it to refract.config.json: "themes": [{ "name": "main", "theme": "./mine/t.json" }]');
   });
 
@@ -519,11 +536,11 @@ describe("8. output, messages and ease of use", () => {
     const dir = project(exporting);
     await run(dir, "export", "dtcg");
     symlinkSync(join(dir, "nowhere.json"), join(dir, "theme.json"));
-    expect((await run(dir, "import", "refract/dtcg/resolver.json")).err).toContain("exists");
+    expect((await run(dir, "import", "refract/dtcg/theme.resolver.json")).err).toContain("exists");
     expect(existsSync(join(dir, "nowhere.json"))).toBe(false);
-    const j = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "o.json", "--json");
+    const j = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "o.json", "--json");
     const e = JSON.parse(j.out) as { result: { input: string; written: string } };
-    expect([e.result.input, e.result.written]).toEqual(["refract/dtcg/resolver.json", "o.json"]);
+    expect([e.result.input, e.result.written]).toEqual(["refract/dtcg/theme.resolver.json", "o.json"]);
   });
 
   it("__proto__ is a computed key in the TS literal, so it stays an own property", () => {
@@ -581,7 +598,7 @@ describe("8. output, messages and ease of use", () => {
     expect((await run(dir, "import", "--help")).out).toContain("usage: refract import <file>");
     expect((await run(dir, "export", "dtcg", "--help")).out).toContain("usage: refract export dtcg");
     mkdirSync(join(dir, "sub"), { recursive: true });
-    const r = await run(join(dir, "sub"), "import", "../refract/dtcg/resolver.json");
+    const r = await run(join(dir, "sub"), "import", "../refract/dtcg/theme.resolver.json");
     expect(r.code, r.err).toBe(0);
     expect(existsSync(join(dir, "sub/theme.json"))).toBe(true);
   });
@@ -591,16 +608,16 @@ describe("8. output, messages and ease of use", () => {
     const b = await run(dir, "export", "dtcg");
     expect(b.code, b.err).toBe(0);
     // beside the parent it extends by a relative path: it builds, and the child is written next to the output
-    const r = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "main.json");
-    console.log(`$ refract import refract/dtcg/resolver.json --out main.json (with an island)\nstdout:\n${r.out}stderr:\n${r.err}exit ${r.code}`);
+    const r = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "main.json");
+    console.log(`$ refract import refract/dtcg/theme.resolver.json --out main.json (with an island)\nstdout:\n${r.out}stderr:\n${r.err}exit ${r.code}`);
     expect(r.code, r.err).toBe(0);
     expect(r.out).toContain("wrote main.blue.json");
     // the project's config is JSON, so the line is JSON too
     expect(r.out).toContain('  { "name": "blue", "route": "island", "theme": "./main.blue.json" },');
     expect(JSON.parse(read(dir, "main.blue.json"))).toMatchObject({ extends: "./theme.ts", colors: { brand: "#0000ff" } });
-    expect((await run(dir, "import", "refract/dtcg/resolver.json", "--out", "main.json")).code).toBe(2); // main.json exists
+    expect((await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "main.json")).code).toBe(2); // main.json exists
     // elsewhere, the child's relative extends no longer reaches its parent: core's check says so and nothing is written
-    const far = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "imp/main.json");
+    const far = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "imp/main.json");
     expect(far.code).toBe(1);
     expect(far.err).toContain("error[merge.extends-unresolved]");
     expect(existsSync(join(dir, "imp"))).toBe(false);

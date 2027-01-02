@@ -25,6 +25,12 @@ export const profileOf = (node: Json): Json | undefined => {
   return isObj(p) ? p : undefined;
 };
 
+/** The root profile of a resolver: on `sets.base` (DTCG allows `$extensions` there, not at a resolver's root), else at the root, where 0.2.9 and before wrote it. */
+export const rootProfileOf = (resolver: Json): Json | undefined => {
+  const base = (resolver["sets"] as Json | undefined)?.["base"];
+  return (isObj(base) ? profileOf(base) : undefined) ?? profileOf(resolver);
+};
+
 /** The `source` a node's profile names, else the DTCG path (the export leaves out a source equal to the path). */
 export const sourceOf = (node: Json, path: string): string => {
   const s = profileOf(node)?.["source"];

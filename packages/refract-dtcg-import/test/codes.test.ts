@@ -48,11 +48,11 @@ const run = (messages: Record<string, string>) => {
   made.push(dir);
   writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "@acme/app", devDependencies: { "@refractkit/core": "*", "@refractkit/dtcg-import": "*" } }));
   writeFileSync(join(dir, "refract.config.json"), JSON.stringify({ messages }));
-  writeFileSync(join(dir, "tokens.json"), JSON.stringify({ brand: { $type: "color", $value: "#3b5bdb" }, odd: { $value: "x" } }));
+  writeFileSync(join(dir, "base.tokens.json"), JSON.stringify({ brand: { $type: "color", $value: "#3b5bdb" }, odd: { $value: "x" } }));
   mkdirSync(join(dir, "node_modules", "@refractkit"), { recursive: true });
   symlinkSync(CORE, join(dir, "node_modules", "@refractkit", "core"), "dir");
   symlinkSync(HERE, join(dir, "node_modules", "@refractkit", "dtcg-import"), "dir");
-  const r = spawnSync(process.execPath, [join(CORE, "dist", "cli", "bin.cjs"), "import", "tokens.json"], { cwd: dir, encoding: "utf8" });
+  const r = spawnSync(process.execPath, [join(CORE, "dist", "cli", "bin.cjs"), "import", "base.tokens.json"], { cwd: dir, encoding: "utf8" });
   return { code: r.status, text: `${r.stdout}${r.stderr}` };
 };
 

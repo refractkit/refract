@@ -30,7 +30,7 @@ export default {
 ```txt
 theme.css         --acme-color-brand: oklch(0.5256 0.1988 268.0378);
 theme.json        "colors.brand": { "value": { …, "hex": "#3b5bdb" } }
-dtcg/tokens.json  "brand": { "$value": { …, "hex": "#3b5bdb" } }
+dtcg/base.tokens.json  "brand": { "$value": { …, "hex": "#3b5bdb" } }
 ```
 
 ## Pick an adapter

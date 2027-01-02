@@ -3,7 +3,7 @@
 // A token that import does not read from its `$value` (made, carrying `raw`, under a group that does, a child theme's) carries `written`; a plain token has none (Q1374): its edit is read from its `$value` and applied by the main import, and not listed here. A file written before then, with `written` on a plain token, still lists it (`applied`).
 import type { Message } from "@refractkit/core/adapter";
 import { fromDTCGValue } from "@refractkit/dtcg";
-import { type Json, filesOf, isObj, profileOf, sourceOf } from "./util.js";
+import { type Json, filesOf, isObj, profileOf, rootProfileOf, sourceOf } from "./util.js";
 import { type Seen, aliasOf, changeText, edited } from "./tolerance.js";
 
 /** One cell another tool changed. */
@@ -257,7 +257,7 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
       }
     }
   };
-  listed(profileOf(resolver)?.["plain"], "");
+  listed(rootProfileOf(resolver)?.["plain"], "");
 
   // the edits, applied or not: a plain token's cell is read from its `$value` (the profile holds no entry for it, no origin, and no group above carries one); a child theme imports from `own`
   for (const e of pending) {

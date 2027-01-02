@@ -419,50 +419,6 @@
         "borders": ["radius", "width"],
         "effects": ["opacity", "shadow"],
         "animation": ["duration", "easing"]
-      },
-      "plain": {
-        "colors": {
-          "$": ["white"]
-        },
-        "typography": {
-          "$": ["fontFamily", "fontWeight", "lineHeight"],
-          "fontFamily": {
-            "$": ["mono"]
-          },
-          "fontWeight": {
-            "$": ["medium", "semibold"]
-          },
-          "lineHeight": {
-            "$": ["snug"]
-          }
-        },
-        "layout": {
-          "$px": ["sizes"],
-          "sizes": {
-            "$px": ["control-sm", "control-md", "control-lg"]
-          }
-        },
-        "borders": {
-          "$px": ["radius", "width"],
-          "radius": {
-            "$px": ["sm", "md", "lg", "full"]
-          },
-          "width": {
-            "$px": ["thin", "thick"]
-          }
-        },
-        "effects": {
-          "$": ["opacity"],
-          "opacity": {
-            "$": ["disabled"]
-          }
-        },
-        "animation": {
-          "$": ["duration"],
-          "duration": {
-            "$": ["fast"]
-          }
-        }
       }
     }
   }

@@ -10,7 +10,7 @@ describe("3. a rounded step over a live one", () => {
     it(`is written in a rem slot (${JSON.stringify(modifiers)}), none left out`, async () => {
       const theme = { format: 2, typography: { fontSize: { base: 16, scale: 1.25, live: true, big: { ref: "typography.fontSize.lg", modifiers } } } };
       const r = await build(theme as never, { prefix: "df", adapters: [{ use: "dtcg" }] } as never, { adapters: { dtcg } } as never);
-      const tokens = JSON.parse((r.outputs["dtcg"] as R)["dtcg/tokens.json"]) as R;
+      const tokens = JSON.parse((r.outputs["dtcg"] as R)["dtcg/base.tokens.json"]) as R;
       expect(tokens["typography"]["fontSize"]["big"]["$value"]).toEqual({ value: modifiers.length === 1 ? 1.25 : 1.375, unit: "rem" });
       expect(r.messages.filter((m) => m.code === "dtcg.left-out")).toEqual([]);
     });

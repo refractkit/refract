@@ -1,6 +1,6 @@
 # @refractkit/dtcg
 
-The DTCG adapter for [refract](https://www.npmjs.com/package/@refractkit/core): it prints the theme as [DTCG 2025.10](https://www.designtokens.org/) files (`resolver.json` and token files).
+The DTCG adapter for [refract](https://www.npmjs.com/package/@refractkit/core): it prints the theme as [DTCG 2025.10](https://www.designtokens.org/) files (`theme.resolver.json` and `*.tokens.json` token files).
 
 ```sh
 npm install -D @refractkit/core @refractkit/css @refractkit/dtcg

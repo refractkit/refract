@@ -57,7 +57,7 @@ const exported = async (theme: R, profile = true): Promise<Record<string, string
 /** The export with `change` applied to every token file. */
 const edited = (files: Record<string, string>, change: (d: R) => void): Record<string, string> =>
   Object.fromEntries(Object.entries(files).map(([name, text]) => {
-    if (name === "resolver.json") return [name, text];
+    if (name === "theme.resolver.json") return [name, text];
     const d = JSON.parse(text) as R;
     change(d);
     return [name, JSON.stringify(d)];
@@ -87,14 +87,14 @@ describe("2. a plain token deleted or moved to another unit, with the profile", 
   });
   it("the key: the plain tokens' names, a dimension's under its unit; a file without it imports as it did", async () => {
     const files = await exported(theme);
-    const resolver = JSON.parse(files["resolver.json"]!) as R;
-    const p = resolver["$extensions"]["com.refractkit.profile"];
+    const resolver = JSON.parse(files["theme.resolver.json"]!) as R;
+    const p = resolver["sets"]["base"]["$extensions"]["com.refractkit.profile"];
     expect(p["version"]).toBe(2);
     expect(p["plain"]).toEqual({ colors: { $: ["ink"] }, layout: { spacing: { $px: ["sm", "md"] } } });
     delete p["plain"];
-    const old = await fromDTCG({ files: { ...edited(files, change), "resolver.json": JSON.stringify(resolver) } });
+    const old = await fromDTCG({ files: { ...edited(files, change), "theme.resolver.json": JSON.stringify(resolver) } });
     expect(old.messages.filter((m) => m.code === "import.deleted" || m.code === "import.unit-changed")).toEqual([]);
-    expect((await exported(theme, false))["resolver.json"]).not.toContain("plain");
+    expect((await exported(theme, false))["theme.resolver.json"]).not.toContain("plain");
   });
 });
 
@@ -102,7 +102,7 @@ describe("3. a step written over a live one with round()", () => {
   it("in a rem slot it is a rem dimension in the export, and comes back", async () => {
     const theme = { format: 2, typography: { fontSize: { base: 16, scale: 1.25, live: true, big: { ref: "typography.fontSize.lg", modifiers: [{ multiply: 1.1 }, { round: 1 }] } } } };
     const files = await exported(theme);
-    expect((JSON.parse(files["tokens.json"]!) as R)["typography"]["fontSize"]["big"]["$value"]).toEqual({ value: 1.375, unit: "rem" });
+    expect((JSON.parse(files["base.tokens.json"]!) as R)["typography"]["fontSize"]["big"]["$value"]).toEqual({ value: 1.375, unit: "rem" });
     expect((await fromDTCG({ files })).raw).toEqual(theme);
   });
 });

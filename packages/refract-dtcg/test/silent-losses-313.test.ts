@@ -7,7 +7,7 @@ type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-expli
 const go = async (theme: object, instance: object = {}, extra: object = {}) => {
   const r = await build(theme as never, { prefix: "df", adapters: [{ use: "dtcg", ...instance }] } as never, { adapters: { dtcg }, ...extra } as never);
   const files = (r.outputs["dtcg"] ?? {}) as Record<string, string>;
-  return { r, tokens: JSON.parse(files["dtcg/tokens.json"] ?? "{}") as R, notes: (code: string) => r.messages.filter((m) => m.code === code) };
+  return { r, tokens: JSON.parse(files["dtcg/base.tokens.json"] ?? "{}") as R, notes: (code: string) => r.messages.filter((m) => m.code === code) };
 };
 
 describe("1. a live scale step is a dimension (R-08)", () => {

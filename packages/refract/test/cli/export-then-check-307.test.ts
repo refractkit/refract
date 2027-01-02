@@ -61,7 +61,7 @@ describe("export dtcg (plain) of a theme with brands, import, build (item 4)", (
   it("round trips: no error, the same brand names", async () => {
     const dir = project(files(WITH_BRANDS));
     expect((await run(dir, "export", "dtcg")).code).toBe(0);
-    const imp = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "imported.json");
+    const imp = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "imported.json");
     expect(imp.err + imp.out).not.toContain("name.reserved");
     expect(imp.code).toBe(0);
     const raw = JSON.parse(readFileSync(join(dir, "imported.json"), "utf8")) as { brands?: Record<string, unknown>; modes?: Record<string, unknown> };
@@ -79,7 +79,7 @@ describe("review fixes (step 307)", () => {
   const back = async (theme: object, modes = false) => {
     const dir = project(files(theme));
     expect((await run(dir, "export", "dtcg")).code).toBe(0);
-    const imp = await run(dir, "import", "refract/dtcg/resolver.json", "--out", "imported.json");
+    const imp = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "imported.json");
     const raw = JSON.parse(readFileSync(join(dir, "imported.json"), "utf8")) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
     void modes;
     return { imp, raw, dir };

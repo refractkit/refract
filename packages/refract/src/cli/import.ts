@@ -312,13 +312,16 @@ function checkResult(pkg: string, r: unknown): Result | Message {
   return r as unknown as Result;
 }
 
+/** The names the DTCG export gives its resolver: the current one, and the one up to 0.2.9. */
+const RESOLVERS = ["theme.resolver.json", "resolver.json"];
+
 /** The importer's messages in the user's words: a message about a document names the user's file (path relative to the folder), not the importer's internal name. */
 function userMessages(ms: readonly Message[], cwd: string, input: string): Message[] {
   const shown = shownPath(cwd, input);
   return ms.map((m) => {
     const name = /^files\.(.+)$/.exec(m.path)?.[1];
     if (name === undefined) return m;
-    const file = name === "resolver.json" ? shown : shownPath(cwd, resolve(dirname(input), name));
+    const file = RESOLVERS.includes(name) ? shown : shownPath(cwd, resolve(dirname(input), name));
     const swap = (t: string): string => t.split(`\`${name}\``).join(file);
     const { path: _p, ...rest } = m;
     const out: Message = { ...rest, path: "", file, problem: swap(m.problem) };
@@ -355,7 +358,7 @@ async function loadImporter(root: string, dir: string, name: string): Promise<{ 
 export async function runImport(args: readonly string[], cwd: string, hooks: ImportHooks): Promise<number> {
   const flags = importFlags(args);
   if (typeof flags === "string") return hooks.finish(2, [usage(flags, "run refract import --help for the options")]);
-  if (flags.file === undefined) return hooks.finish(2, [usage("import needs the file to import", "write refract import <file>, for example refract import out/dtcg/resolver.json")]);
+  if (flags.file === undefined) return hooks.finish(2, [usage("import needs the file to import", "write refract import <file>, for example refract import out/dtcg/theme.resolver.json")]);
   const input = resolve(cwd, flags.file);
   const shown = shownPath(cwd, input);
   let st;
@@ -407,17 +410,15 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   if ("code" in checked) return hooks.finish(1, [checked]);
   const result = checked;
   const messages = [...malformed, ...userMessages(result.messages, cwd, input)];
-  // a token file a `resolver.json` beside it names holds the base values only: the modes and the brands are in the resolver
-  const beside = join(dirname(input), "resolver.json");
-  if (basename(input) !== "resolver.json" && existsSync(beside)) {
-    let names = false;
+  // a token file a resolver beside it names holds the base values only: the modes and the brands are in the resolver
+  const beside = RESOLVERS.includes(basename(input)) ? undefined : RESOLVERS.map((n) => join(dirname(input), n)).find((p) => {
     try {
-      names = [...refsOf(JSON.parse(readFileSync(beside, "utf8")))].some((r) => !isAbsolute(r) && resolve(dirname(beside), r) === input);
+      return [...refsOf(JSON.parse(readFileSync(p, "utf8")))].some((r) => !isAbsolute(r) && resolve(dirname(p), r) === input);
     } catch {
-      /* a resolver that is not JSON names nothing */
+      return false; // no such resolver, or one that is not JSON and so names nothing
     }
-    if (names) messages.push({ code: "import.resolver-beside", level: "note", path: "", file: shown, problem: `${shown} is a token file that ${shownPath(cwd, beside)} names: it holds the base values only, and the modes and brands are in resolver.json`, fix: `import the resolver: refract import ${shownPath(cwd, beside)}` });
-  }
+  });
+  if (beside !== undefined) messages.push({ code: "import.resolver-beside", level: "note", path: "", file: shown, problem: `${shown} is a token file that ${shownPath(cwd, beside)} names: it holds the base values only, and the modes and brands are in ${basename(beside)}`, fix: `import the resolver: refract import ${shownPath(cwd, beside)}` });
   const children = Object.entries(result.themes ?? {});
   const childFile = (name: string): string => join(dirname(outPath), `${basename(outPath, `.${format}`)}.${name.replace(/[^A-Za-z0-9._-]/g, "-")}.${format}`);
   // core's check of the raw theme (the build with no adapters), as a hand-written one is checked: its errors stop the write

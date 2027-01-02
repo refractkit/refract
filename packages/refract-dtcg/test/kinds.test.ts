@@ -9,7 +9,7 @@ type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-expli
 const run = async (theme: R) => {
   const r = await build({ format: 2, ...theme }, { prefix: "df", adapters: [{ use: "dtcg", profile: true }] } as never, { adapters: { dtcg } });
   const files = (r.outputs["dtcg"] ?? {}) as Record<string, string>;
-  const tokens = JSON.parse(files["dtcg/tokens.json"] ?? "{}") as R;
+  const tokens = JSON.parse(files["dtcg/base.tokens.json"] ?? "{}") as R;
   const left = r.messages.filter((m) => m.code === "dtcg.left-out").map((m) => [m.path, /\((.*)\)$/.exec(m.problem)![1]]);
   return { r, files, tokens, left };
 };
@@ -123,7 +123,7 @@ describe("shadow", () => {
 
   it("a shadow whose colour reads a token that changes with a mode is in no mode file of its own: the alias carries it", async () => {
     const x = await run({ modes: { theme: ["light", "dark"] }, colors: { ink: { base: "#111111", modes: { theme: { dark: "#eeeeee" } } } }, effects: { shadow: { base: { offsetY: 2, blur: 4, color: { ref: "colors.ink" } } } } });
-    const dark = tokensOf(JSON.parse(x.files["dtcg/theme.dark.json"]!));
+    const dark = tokensOf(JSON.parse(x.files["dtcg/theme.dark.tokens.json"]!));
     expect(Object.keys(dark)).toEqual(["colors.ink"]);
   });
 });
@@ -363,7 +363,7 @@ describe("the round trip: raw theme, export, fromDTCGValue, the same raw values"
 
   it("the value a mode changes is written back from its mode file: the dark gradient equals the dark raw value", async () => {
     const x = await run(fixture);
-    const dark = tokensOf(JSON.parse(x.files["dtcg/theme.dark.json"]!));
+    const dark = tokensOf(JSON.parse(x.files["dtcg/theme.dark.tokens.json"]!));
     expect(Object.keys(dark)).toEqual(["effects.gradient.tint"]);
     expect(back(dark["effects.gradient.tint"]!)).toEqual(tintDark);
   });
