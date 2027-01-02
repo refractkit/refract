@@ -148,7 +148,7 @@ options for build and check:
   --soft       (build only) a missing theme or a build with errors prints its messages as warnings and exits 0; for the prepare script
   --fix        (check only) apply the mechanical fixes the messages carry to the theme files, then check; a suggestion is never applied
   --dry-run    (with --fix) print the changes and write nothing
-  --list       (check only) after the check, list what the theme defines: modes, seeds, every token with its value per mode, the colours mapped into sRGB, the variable names an app may read (variables); --list=trimmed names the tokens a "used" build left out; --list=breakpoints and --list=containers give their widths; --list=utilities sums up the utility classes by family and property (--list=utilities p- names those that start so); --list=tokens,mapped picks sections; an optional path prefix limits the tokens: refract check --list colors.accent
+  --list       (check only) after the check, list what the theme defines: modes, seeds, every token with its value per mode, the colours mapped into sRGB, the variable names an app may read (variables); --list=trimmed names the tokens a "used" build left out; --list=breakpoints and --list=containers give their widths; --list=strategies compares the CSS and class string sizes of composed and atomic; --list=utilities sums up the utility classes by family and property (--list=utilities p- names those that start so); --list=tokens,mapped picks sections; an optional path prefix limits the tokens: refract check --list colors.accent
   --help       this text
   --version    the version
 
@@ -176,7 +176,7 @@ ${OPT_JSON}  --only <n>   check only the named themes or adapter instances (comm
   --brotli     show the Brotli size of the CSS too (quality 11; slow for a large theme)
   --fix        apply the mechanical fixes the messages carry to the theme files, then check; a suggestion is never applied
   --dry-run    (with --fix) print the changes and write nothing
-  --list       after the check, list what the theme defines: --list=tokens,mapped,variables,breakpoints,containers,trimmed,utilities pick sections; a path prefix limits the tokens: refract check --list colors.accent
+  --list       after the check, list what the theme defines: --list=tokens,mapped,variables,breakpoints,containers,trimmed,utilities,strategies pick sections (strategies builds once more, under the other strategy); a path prefix limits the tokens: refract check --list colors.accent
 `,
   dev: `usage: refract dev [options] [-- <command>]
 
@@ -794,7 +794,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
       }
     }
   };
-  const project = await loadThemes(cwd, { ...(ctx.project === true && { appCss: true }), ...(onModel !== undefined && { onModel }), strict: flags.strict, ...(flags.brotli && { brotli: true }), only: flags.only, ...(ctx.readable !== undefined && { readable: ctx.readable }), ...(sources !== undefined && { sources }), ...(r.watch !== undefined && { trigger: r.watch.trigger }), ...(ctx.config !== undefined && { config: ctx.config }), ...((ctx.fix !== undefined || ctx.initial !== undefined) && { initial: ctx.fix?.messages ?? ctx.initial }) });
+  const project = await loadThemes(cwd, { ...(ctx.project === true && { appCss: true }), ...(onModel !== undefined && { onModel }), strict: flags.strict, ...(flags.brotli && { brotli: true }), ...(ctx.project === true && flags.list && flags.sections.includes("strategies") && { otherStrategy: true }), only: flags.only, ...(ctx.readable !== undefined && { readable: ctx.readable }), ...(sources !== undefined && { sources }), ...(r.watch !== undefined && { trigger: r.watch.trigger }), ...(ctx.config !== undefined && { config: ctx.config }), ...((ctx.fix !== undefined || ctx.initial !== undefined) && { initial: ctx.fix?.messages ?? ctx.initial }) });
   // soft: a missing theme or a config that does not load is a warning too (the code 2 becomes 1, which soft turns into 0)
   if ("stop" in project) return finish(r, r.soft === true ? 1 : project.stop.code, project.stop.messages);
   const { messages, seen, rc, only, built, results, summaries, packageJson, contentLine, scanNote, declarations, dir: configDir } = project;
@@ -1039,7 +1039,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
   if (ctx.project === true) {
     const would = checked.map((c) => (c.files === undefined ? `checked ${c.out}/ (the build stopped: folder findings only; nothing written)` : `checked ${plural(c.files, "file")} for ${c.out}/ (nothing written)`));
     // `--list` (step 193c, `list.ts`): what the models define, after the messages and the summary
-    const lists = flags.list ? results.flatMap((x) => listTheme(x.theme.name, x.result, flags.sections, flags.prefix, rc.prefix) ?? []) : undefined;
+    const lists = flags.list ? results.flatMap((x) => listTheme(x.theme.name, x.result, flags.sections, flags.prefix, rc.prefix, x.compare) ?? []) : undefined;
     const total = checked.reduce((n, c) => n + (c.files ?? 0), 0);
     const rows = [...checked.map((c) => (c.files === undefined ? { mark: "warn" as const, label: "Checked", text: `${c.out}/ (the build stopped: folder findings only)` } : { mark: "ok" as const, label: "Checked", text: `${plural(c.files, "file")} for ${c.out}/` })), { label: "Scanned", text: plural(scanned, ".scss/.sass file") }, ...(contentLine === undefined ? [] : [{ label: "Content", text: contentLine.replace(/^content: /, "") }])];
     // which families the component helpers carry override code for: a line for each theme

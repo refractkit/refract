@@ -106,7 +106,7 @@ theme and config keys `presets` and
 | [`--soft`](#rule-build-soft) | `build` | off |
 | [`--brotli`](#rule-build-brotli) | `build`, `check` | off: raw and gzip sizes |
 | [`--fix`](#rule-check-fix), [`--dry-run`](#rule-check-dry-run) | `check` | off |
-| [`--list[=<sections>] [path]`](#rule-check-list) | `check` | off; bare lists all but `breakpoints`, `containers`, `trimmed` and `utilities` |
+| [`--list[=<sections>] [path]`](#rule-check-list) | `check` | off; bare lists all but `breakpoints`, `containers`, `trimmed`, `utilities` and `strategies` |
 | [`--adapter <name>`](#rule-init-adapter) | `init` | `css` |
 | [`--starter`](#rule-init-starter), [`--force`](#rule-init-force), [`--dry-run`](#rule-init-dry-run) | `init` | off |
 | [`--theme`, `--app`](#rule-init-theme-app) `<folder>` | `init` | off; bare `--theme` is `packages/ui` |
@@ -375,8 +375,9 @@ For a TypeScript theme the edits are placed with the `typescript` package (an op
 | `containers` | each container size as `card.md`, with its width in px, smallest first; only by name, `--list=containers` |
 | `trimmed` | the tokens a `tokens: "used"` build left out of the CSS; only by name, `--list=trimmed` |
 | `utilities` | the utility classes the theme makes: a line a family and a line a property; with a start of a class as the path, `--list=utilities p-`, those classes one by one; only by name |
+| `strategies` | what the theme's CSS and its class strings weigh as `composed` and as `atomic`; only by name, `--list=strategies` |
 
-`--json` lists `breakpoints` and `containers` as `[{ name, width }]`. A bare `--list` lists all sections but `breakpoints`, `containers`, `trimmed` and `utilities`. With `--json` the sections are in `result.list.themes[]`, one entry per theme (`modes`, `seeds`, `tokens`, … as picked).
+`--json` lists `breakpoints` and `containers` as `[{ name, width }]`. A bare `--list` lists all sections but `breakpoints`, `containers`, `trimmed`, `utilities` and `strategies`. With `--json` the sections are in `result.list.themes[]`, one entry per theme (`modes`, `seeds`, `tokens`, … as picked).
 
 For `utilities`, a family's line has its count and, after a build that scanned your files, how many of them your files use and the CSS bytes printed. A property's line has what its classes start with, their values, the prefixes they stand under and how many are used:
 
@@ -444,6 +445,20 @@ variables
 trimmed
   none: every token is printed
 ```
+
+<a id="rule-check-list-strategies"></a>
+`refract check --list=strategies` helps you choose a [`strategy`](../theme/build-config.md). It shows what your theme weighs as `composed` and as `atomic`, and marks the one your config has with `(yours)`:
+
+```txt
+strategies
+  composed (yours)  242.6 kB, 18.5 kB gzip  class strings 21.2 kB: 1 class per part
+  atomic            135.3 kB, 14.9 kB gzip  class strings 68.4 kB: 4 shared per part (median), 14 at most
+  an element repeats its part's class string, so HTML grows with atomic while the CSS file shrinks
+```
+
+The first size is the CSS of the config's first CSS instance, as that config prints it (with its `minify` and other options). The class strings are each part's string, counted once. To get the other row, the theme is built once more with the other strategy and that instance alone. Only this section does that. If that build has an error, the row says `not available:` and the error, and the exit code does not change. A small theme can print more CSS as `atomic`, and the last line then says so.
+
+With no CSS adapter the section says `nothing to compare: no css adapter in this build`. With `--json` it is `strategies: { config, composed, atomic }`. Each form is `{ raw, gzip, classStrings: { bytes, median, max } }`, where `median` and `max` count the shared classes of a part (0 for `composed`), or `{ error }`. With no CSS adapter it is `{ config, error }`.
 
 ## `refract init`
 

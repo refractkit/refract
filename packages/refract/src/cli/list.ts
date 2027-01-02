@@ -29,11 +29,16 @@
 //      `utilities`  (asked for by name) the utility classes the theme makes (those `utilities` lists and `keep` names): a line a family (count, `used` and `bytes` of the printed CSS when the build scanned the files), under it
 //                a line a property (values, the prefixes they stand under). The path argument is the start of a class (`p-`): those classes are listed one by one, each with its declaration (a mixin's class with all of the mixin's).
 //                `--json`: `utilities: [{ family, classes: [{ name, css, used? }], used?, bytes? }]`.
+//      `strategies`  (asked for by name) the CSS and the class strings as `composed` and as `atomic`, the config's marked `(yours)`. The sizes are one CSS instance's `summary.css`; the class strings are every part's
+//                string once, in bytes. The other form is a second build (`otherStrategy` of `loadThemes`); one with an error says so in place of its sizes. `--json`: `strategies: { config, composed, atomic }`, each
+//                `{ raw, gzip, classStrings: { bytes, median, max } }` (`median`, `max`: shared classes a part) or `{ error }`; `{ config, error }` with no CSS output.
 // The cli reaches core only through the public entries (import-direction C34): `./query` gives `mappedTokens` and `colourHex`. A theme whose build stopped has no model and no entry here; nothing is written.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { byStep } from "./unknown.js";
+import { kB } from "./pretty.js";
+import type { Compared } from "./project.js";
 import type { BuildResult } from "../build.js";
 import type { CatalogueData } from "../query.js";
 import { colourHex, mappedTokens, tokenCells, valueAt } from "../query.js";
@@ -47,9 +52,9 @@ type Expr = ModelToken["value"];
 type Mode = string | boolean;
 type When = Record<string, Mode>;
 
-export const SECTIONS = ["modes", "seeds", "tokens", "mapped", "variables", "breakpoints", "containers", "trimmed", "utilities"] as const;
-/** What a bare `--list` prints: every section but `breakpoints`, `containers`, `trimmed` and `utilities`, which are asked for by name. */
-export const DEFAULT_SECTIONS: readonly Section[] = SECTIONS.filter((x) => x !== "breakpoints" && x !== "containers" && x !== "trimmed" && x !== "utilities");
+export const SECTIONS = ["modes", "seeds", "tokens", "mapped", "variables", "breakpoints", "containers", "trimmed", "utilities", "strategies"] as const;
+/** What a bare `--list` prints: every section but `breakpoints`, `containers`, `trimmed`, `utilities` and `strategies`, which are asked for by name. */
+export const DEFAULT_SECTIONS: readonly Section[] = SECTIONS.filter((x) => x !== "breakpoints" && x !== "containers" && x !== "trimmed" && x !== "utilities" && x !== "strategies");
 export type Section = (typeof SECTIONS)[number];
 
 export interface ListedMode {
@@ -110,6 +115,8 @@ export interface ListedFamily {
   /** A line a property: what its classes start with, the values, the prefixes they stand under and how many printed. Not in `--json`, which has the classes. */
   lines: { head: string; values: string[]; also: string[]; under: string[]; used?: number }[];
 }
+export type ListedForm = { raw: number; gzip: number; classStrings: { bytes: number; median: number; max: number } } | { error: string };
+export type ListedStrategies = { config: "composed" | "atomic" } & ({ composed: ListedForm; atomic: ListedForm } | { error: string });
 export interface ThemeList {
   theme: string;
   modes?: ListedMode[];
@@ -121,6 +128,7 @@ export interface ThemeList {
   containers?: ListedWidth[];
   trimmed?: ListedTrim[];
   utilities?: ListedFamily[];
+  strategies?: ListedStrategies;
   unmatched?: { prefix: string; nearest?: string };
 }
 
@@ -226,9 +234,55 @@ function nearestPath(paths: readonly string[], prefix: string): string | undefin
 
 const keepPath = (path: string, prefix: string | undefined): boolean => prefix === undefined || path === prefix || path.startsWith(`${prefix}.`);
 
+/** The bytes of every part's class string in the manifest. */
+function classBytes(result: BuildResult): number {
+  const text = result.files["manifest.json"];
+  if (typeof text !== "string") return 0;
+  const { components = {} } = JSON.parse(text) as { components?: Record<string, { parts: Record<string, { className: string }> }> };
+  return Object.values(components).reduce((n, c) => n + Object.values(c.parts).reduce((m, p) => m + Buffer.byteLength(p.className), 0), 0);
+}
+
+/** One strategy's sizes, from its build. Only an atomic build counts shared classes: a composed part has its own class alone. */
+function formOf(result: BuildResult, instance: string): ListedForm {
+  const error = result.messages.find((m) => m.level === "error");
+  const css = result.summary?.css?.find((c) => c.instance === instance);
+  if (css === undefined) return { error: error?.problem ?? "the css adapter printed no CSS" };
+  const shared = result.summary?.classStrings;
+  return { raw: css.raw, gzip: css.gzip!, classStrings: { bytes: shared?.bytes.total ?? classBytes(result), median: shared?.perPart.median ?? 0, max: shared?.perPart.max ?? 0 } };
+}
+
+function strategiesOf(result: BuildResult, { config, instance, other }: Compared): ListedStrategies {
+  if (instance === undefined || other === undefined) return { config, error: "nothing to compare: no css adapter in this build" };
+  // the other build's errors are why it has no form; the config's own build has said its errors already, and is listed with what it printed
+  const failed = other.messages.find((m) => m.level === "error");
+  const mine = formOf(result, instance);
+  const theirs: ListedForm = failed === undefined ? formOf(other, instance) : { error: failed.problem };
+  return config === "composed" ? { config, composed: mine, atomic: theirs } : { config, composed: theirs, atomic: mine };
+}
+
+function strategyLines(s: ListedStrategies): string[] {
+  if ("error" in s) return [`  ${s.error}`];
+  const rows = (["composed", "atomic"] as const).map((name) => {
+    const form = s[name];
+    return { name, form, size: "error" in form ? "" : `${kB(form.raw)}, ${kB(form.gzip)} gzip` };
+  });
+  const width = Math.max(...rows.map((r) => r.size.length));
+  const lines = rows.map(({ name, form, size }) => {
+    if ("error" in form) return `  ${name}: not available: ${form.error}`;
+    const c = form.classStrings;
+    const per = name === "composed" ? "1 class per part" : `${c.median} shared per part (median), ${c.max} at most`;
+    return `  ${(name === s.config ? `${name} (yours)` : name).padEnd(16)}  ${size.padEnd(width)}  class strings ${c.bytes < 1000 ? `${c.bytes} B` : kB(c.bytes)}: ${per}`;
+  });
+  const { composed, atomic } = s;
+  if ("error" in composed || "error" in atomic) return lines;
+  // a small theme can print more CSS as atomic, so the line says which it is
+  const css = atomic.raw < composed.raw ? "while the CSS file shrinks" : "and here the CSS file does not shrink";
+  return [...lines, `  an element repeats its part's class string, so HTML grows with atomic ${css}`];
+}
+
 /** The list of one theme's model, or undefined when the build stopped before one. `prefix` keeps the tokens and mapped entries at or under it (whole segments). */
 /** `themePrefix`: what the classes start with, before the dash. */
-export function listTheme(theme: string, result: BuildResult, sections: readonly Section[], prefix?: string, themePrefix = ""): ThemeList | undefined {
+export function listTheme(theme: string, result: BuildResult, sections: readonly Section[], prefix?: string, themePrefix = "", compare?: Compared): ThemeList | undefined {
   const model = result.model;
   if (model === undefined) return undefined;
   const want = new Set(sections);
@@ -363,6 +417,7 @@ export function listTheme(theme: string, result: BuildResult, sections: readonly
     out.utilities = utilitiesOf(model, result, vars, prefix, themePrefix === "" ? "" : `${themePrefix}-`);
     if (prefix !== undefined && out.utilities.length === 0) out.unmatched ??= { prefix };
   }
+  if (want.has("strategies") && compare !== undefined) out.strategies = strategiesOf(result, compare);
   return out;
 }
 
@@ -619,6 +674,7 @@ export function listLines(lists: readonly ThemeList[], filter?: string): string[
       if (l.utilities.length === 0) lines.push(filter === undefined ? "  none: the theme lists no utilities" : `  no class starts with ${filter}`);
       else if (filter === undefined) lines.push("  names one by one: refract check --list=utilities <start>, such as p-");
     }
+    if (l.strategies !== undefined) lines.push(head("strategies"), ...strategyLines(l.strategies));
   }
   return lines;
 }

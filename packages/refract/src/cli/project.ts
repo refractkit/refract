@@ -371,19 +371,27 @@ export interface LoadOptions {
   /** A tool's mode: no adapter loaded, no content scan, no sizing; `theme` limits the run to the named theme. */
   modelOnly?: boolean;
   theme?: string;
+  /** `check --list=strategies`: build each theme once more under the other `strategy`, with its first CSS instance alone. */
+  otherStrategy?: boolean;
   /** A watch run: called as each theme's model is final, before its adapters print (what the run's messages hold so far, the config's folder). */
   onModel?: (e: { theme: ResolvedTheme; rc: ResolvedConfig; model: ThemeModel; messages: readonly Message[]; dir: string }) => void;
 }
 export type Stop = { stop: { code: number; messages: Message[] } };
 /** `all`: every class prints, so every family is carried. */
 export type HelperOverrides = { all: true } | { families: { family: string; cause: string }[] };
+/** A theme's two builds for `check --list=strategies`. `instance` and `other` are absent when the build has no CSS output. */
+export interface Compared {
+  config: "composed" | "atomic";
+  instance?: string;
+  other?: BuildResult;
+}
 export interface LoadedThemes {
   messages: Message[];
   seen: Set<string>;
   rc: ResolvedConfig;
   only: ResolvedConfig["only"];
   built: ResolvedTheme[];
-  results: { theme: ResolvedTheme; result: BuildResult }[];
+  results: { theme: ResolvedTheme; result: BuildResult; compare?: Compared }[];
   /** The selected themes whose file could not be read: their messages are in `messages`, with the theme's name. */
   unloaded: ResolvedTheme[];
   summaries: ThemeSummary[];
@@ -551,7 +559,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
   const summaries: ThemeSummary[] = [];
   const originsBy = new Map<string, Record<string, string>>();
   const locators = new Map<string, Locator>();
-  const results: { theme: ResolvedTheme; result: BuildResult }[] = [];
+  const results: LoadedThemes["results"] = [];
   const unloaded: ResolvedTheme[] = [];
   const toMessage = (m: Message): Message => {
     if (m.code === "adapter.not-installed") {
@@ -740,7 +748,19 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
         }
       }
     }
-    results.push({ theme: t, result });
+    let compare: Compared | undefined;
+    if (o.otherStrategy === true) {
+      compare = { config: rc.strategy };
+      const i = rc.adapters.findIndex((a) => installable(a.use) === "@refractkit/css" && result.summary?.css?.some((c) => c.instance === a.name) === true);
+      if (i >= 0) {
+        // the same theme and instance under the other strategy. Its messages are not the run's; a budget is about the config's own build, and the `messages` codes of instances left out can't be checked
+        const { budget: _budget, ...rest } = full;
+        const { instances: _instances, scan: scanned, ...more } = buildOptions;
+        const other = await build(themeRaw, { ...rest, strategy: rc.strategy === "atomic" ? "composed" : "atomic", adapters: [full.adapters![i]!] } as RefractConfig, { ...more, strict: false, codes: false as const, ...(scanned !== undefined && { scan: { ...scanned, report: undefined } }) });
+        compare = { ...compare, instance: rc.adapters[i]!.name, other };
+      }
+    }
+    results.push({ theme: t, result, ...(compare !== undefined && { compare }) });
     if (result.summary !== undefined) summaries.push({ theme: t.name, ...(includes.length > 0 && { includes }), ...(result.summary.classStrings !== undefined && { classStrings: result.summary.classStrings }), ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), ...(result.summary.trimmed !== undefined && { trimmed: result.summary.trimmed }), ...(result.summary.classes !== undefined && { classes: result.summary.classes }), ...(result.summary.floor !== undefined && { floor: result.summary.floor }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
   // a name in the app's files that starts as a utility class does and is none, judged against every theme's classes: nothing is said unless all of them built
