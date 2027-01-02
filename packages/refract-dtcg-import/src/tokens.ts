@@ -12,7 +12,7 @@ import { COMPOSITE_KIND, COMPOSITE_WORDS, ROWS, type Row, domainOf, fits, has, m
 import { hasReferences, own as setOwn, references } from "./refs.js";
 import { type Step, readResolver } from "./resolver.js";
 import { type Json, isObj } from "./util.js";
-import { families, literalVar, modeObject, notJson, unknownFields } from "./values.js";
+import { families, literalVar, modeObject, notJson, shortNumbers, unknownFields } from "./values.js";
 import { why } from "./why.js";
 
 const PROFILE = "com.refractkit.profile";
@@ -569,7 +569,7 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     if (notJson(written)) return fail("its value holds a number that is no JSON number (`1e400` is read as Infinity)");
     if (pair !== undefined) return fail(`its value is an object of modes (${pair.join(", ")}), which DTCG does not have; write one file per mode and a resolver`);
     const ch = { value: false };
-    let val = lenient(type, written, ch);
+    let val = lenient(type, shortNumbers(written), ch);
     if (ch.value) note("import.legacy-values", "values written as older DTCG drafts do (hex strings, `\"16px\"`, `\"200ms\"`) were read as 2025.10 values", "write colours and dimensions as 2025.10 objects when you can", t.path);
     const inType = has(HOLDS_FAMILY, type) && isObj(val);
     if (type === "fontFamily" || (inType && (val as Json)["fontFamily"] !== undefined)) {
@@ -844,8 +844,9 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     }
     const rest = Object.fromEntries(Object.entries(props).filter(([k]) => k !== "$deprecated" && !(k === "$description" && at !== undefined)));
     if (Object.keys(rest).length === 0) continue;
-    setOwn(groupsKept, blockKey(path), rest); // an `$extends` that could not be followed is kept here, and was said above
-    for (const k of Object.keys(rest).filter((x) => x !== "$extends" && x !== "$ref")) warn("import.group-unplaced", "a group has a property the raw theme has no place for (it is kept under `$extensions`, `groups`)", "write it on the raw theme's group or token by hand", `${path || "(root)"} (${k})`);
+    // an `$extends` that could not be followed is kept here, and was said above. So is the `$extensions` of a whole file, which is the tool's own note (Figma: the mode's name), not the theme's
+    setOwn(groupsKept, blockKey(path), rest);
+    for (const k of Object.keys(rest).filter((x) => x !== "$extends" && x !== "$ref" && !(x === "$extensions" && path === ""))) warn("import.group-unplaced", "a group has a property the raw theme has no place for (it is kept under `$extensions`, `groups`)", "write it on the raw theme's group or token by hand", `${path || "(root)"} (${k})`);
   }
   const kept: Json = {};
   for (const [path, u] of unplaced) {

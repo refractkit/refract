@@ -193,7 +193,7 @@ export default {
 ## For Figma
 
 <a id="rule-dtcg-figma"></a>
-Figma's variables import takes part of DTCG: one file per mode, and a variable only for a token every file of the import has, with the same type. `{ use: "dtcg", for: "figma" }` ([`adapters.for`](../../reference/values.md#values-adapters-for)) writes files in that form; keep `"dtcg"` in `adapters` too if you also want the plain export. `refract export dtcg` builds both. These files are not yet tried in Figma.
+Figma's variables import takes part of DTCG: one file per mode, and a variable only for a token every file of the import has, with the same type. `{ use: "dtcg", for: "figma" }` ([`adapters.for`](../../reference/values.md#values-adapters-for)) writes files in that form; keep `"dtcg"` in `adapters` too if you also want the plain export. `refract export dtcg` builds both. Tried in Figma on 2 January 2027, with the files of a theme in light and dark and three sizes: every variable, mode and alias arrived with its value, and [came back](import.md#from-figma).
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -225,12 +225,12 @@ A colour is an sRGB colour object. A length is in `px` (a `rem` by the theme's [
 ### Import them in Figma
 
 <a id="rule-dtcg-figma-import"></a>
-Figma's help page (Modes for variables) says, for each folder:
+For each folder:
 
-1. "Open the Variables view."
-2. "Create a new collection, then drag-and-drop one or more eligible file types into the Variables view." Drop the folder's files together: "A new mode will be created for each file you import."
+1. Open the Variables view.
+2. Create a collection, and drop all the files of the folder on the view together. Each file becomes a mode, named after the file (`light`, `dark`).
 
-To update a mode you already have, Figma says to right-click it and choose **Import mode**. Figma's page does not say how a mode is named from its file; rename the modes if they need it. It names a variable from the token's path with `/` between the groups, and a token that also has tokens under it is written as the `$root` of its group, DTCG's own way.
+To update a mode you already have, Figma's help page says to right-click it and choose **Import mode** (not tried here). A variable is named after the token's path, with `/` between the groups: `colors/accent/hover`. A token that also has tokens under it is the `$root` of its group in the file, and the variable `colors/accent` in Figma.
 
 ### What is not in the files
 

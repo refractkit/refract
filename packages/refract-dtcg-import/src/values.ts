@@ -56,6 +56,22 @@ export const families = (v: unknown): Families => {
   return { value: v, vars };
 };
 
+/**
+ * A value with each number a tool kept in 32 bits (Figma writes `0.06` as `0.05999999865889549`) as the shortest number of the same 32 bits. A number written in full precision, or short, is as it was.
+ */
+export const shortNumbers = (v: unknown): unknown => {
+  if (typeof v === "number") {
+    if (Math.fround(v) !== v || String(v).length < 12) return v;
+    for (let digits = 1; digits < 9; digits++) {
+      const short = Number(v.toPrecision(digits));
+      if (Math.fround(short) === v) return short;
+    }
+    return v;
+  }
+  if (Array.isArray(v)) return v.map(shortNumbers);
+  return isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shortNumbers(x)])) : v;
+};
+
 /** The members DTCG 2025.10 gives each composite. */
 const MEMBERS: Readonly<Record<string, readonly string[]>> = {
   typography: ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing"],

@@ -235,10 +235,38 @@ refract import design.resolver.json --out imported/theme.json
 
 The raw theme has `colors.bg` as `#ffffff`, with `#111111` in the mode `theme=dark`.
 
+### From Figma
+
+<a id="rule-import-figma"></a>
+Right-click a collection in Figma and choose **Export modes**: you get one file per mode, named after it. Put each collection in a folder of its own and write the resolver that joins them. For a collection `theme` (light, dark) and a collection `size` (sm, md, lg), `design.resolver.json`:
+
+```json
+{
+  "version": "2025.10",
+  "sets": { "base": { "sources": [{ "$ref": "theme/light.tokens.json" }, { "$ref": "size/md.tokens.json" }] } },
+  "modifiers": {
+    "theme": { "default": "light", "contexts": { "light": [], "dark": [{ "$ref": "theme/dark.tokens.json" }] } },
+    "size": { "default": "md", "contexts": { "sm": [{ "$ref": "size/sm.tokens.json" }], "md": [], "lg": [{ "$ref": "size/lg.tokens.json" }] } }
+  },
+  "resolutionOrder": [{ "$ref": "#/sets/base" }, { "$ref": "#/modifiers/theme" }, { "$ref": "#/modifiers/size" }]
+}
+```
+
+```sh
+refract import design.resolver.json --out imported/theme.json
+```
+
+What Figma changes on the way, tried with the files of [For Figma](export.md#for-figma):
+
+- A length has no unit: `18px` comes back as the number `18`, which the raw theme reads as px. A `rem` is the px it was exported as.
+- A number is kept in 32 bits: `0.06` comes back as `0.05999999865889549`, and the import writes `0.06`.
+- The files hold values, not how they were made. A ladder comes back as its steps, each a literal. What Figma has no variable for, such as shadows, is not there. So keep the theme you exported from as the source, and copy a designer's changes from the imported one into it.
+- Figma's variable ids stay with each token, under `$extensions`.
+
 ### Files from other tools
 
 <a id="rule-import-tools"></a>
-Refract writes DTCG 2025.10 and reads it back; a design tool is in the loop when it can read and write a 2025.10 file set (a resolver and token files, as [Export](export.md#read-the-resolver) writes). No tool has been tested end to end, so the path that is proven is Refract to Refract: export, edit the files or let a tool edit them, import. For a tool that exports its own variables (Figma variables through a plugin, Tokens Studio, Style Dictionary), what comes in depends on the file it writes:
+Refract writes DTCG 2025.10 and reads it back; a design tool is in the loop when it can read and write a 2025.10 file set (a resolver and token files, as [Export](export.md#read-the-resolver) writes). Figma is tested in both directions, through [its own files](#from-figma); no other design tool is. The path that keeps everything is Refract to Refract, with the profile: export, edit the files or let a tool edit them, import. For a tool that exports its own variables (Tokens Studio, Style Dictionary), what comes in depends on the file it writes:
 
 | The file | What `refract import` does | The messages |
 | --- | --- | --- |
