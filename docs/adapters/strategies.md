@@ -132,8 +132,8 @@ It builds the theme both ways and marks the one your config has. For the card, t
 
 ```txt
 strategies
-  composed          1.5 kB, 0.5 kB gzip  class strings 9 B: 1 class per part
-  atomic (yours)    1.6 kB, 0.5 kB gzip  class strings 90 B: 1 class and 5 shared per part (median), 5 shared at most
+  composed          1.5 kB, 457 B gzip  class strings 9 B: 1 class per part
+  atomic (yours)    1.6 kB, 490 B gzip  class strings 90 B: 1 class and 5 shared per part (median), 5 shared at most
   an element repeats its part's class string, so HTML grows with atomic and here the CSS file grows too
 ```
 
@@ -160,7 +160,8 @@ Every element looks the same with either strategy.
 
 - **Class strings.** Take them from the [helpers](css/helpers.md) or from `manifest.json`. They change when the theme does, so don't write one by hand.
 - **Class strings already in your files.** An element with `class="acme-card"` alone loses the styles of the shared classes. `refract check` finds these in `class` attributes and in calls such as `clsx("acme-card", x)`, and prints the whole string
-  ([`check.shared-classes`](../reference/messages.md#check.shared-classes)). It helps you move over, but it can't see every place: a string you keep in a variable first (`const cls = "acme-card"`) is not found. To turn it off, set it to `"off"` in the config's [`messages`](../reference/config.md#rule-config-messages).
+  ([`check.shared-classes`](../reference/messages.md#check.shared-classes)). It also names a shared class the part no longer has; a class of your own is left alone when a rule in your files defines it. It helps you move over, but it can't see every place: it does not find a string you keep in a variable first
+  (`const cls = "acme-card"`), one branch of a choice whose other branch is right, or `setAttribute("class", …)`. To turn it off, set it to `"off"` in the config's [`messages`](../reference/config.md#rule-config-messages).
 - **Your own CSS.** Keep targeting the part's own class, such as `.acme-card`. It is always first in the string, even when it has no rule of its own.
 - **A file per component.** `files: "components"` is not available, and the config check refuses it ([`config.atomic-files`](../reference/messages.md#config.atomic-files)).
 - **Sass.** There is no `scss/components/<name>`: loading the theme gives you every component's rules and the shared classes. A part's mixin still writes the part's whole CSS.

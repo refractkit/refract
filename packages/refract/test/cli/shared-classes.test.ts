@@ -60,6 +60,9 @@ describe("check.shared-classes", () => {
     ["two parts on one element", '<div class="t-card t-tag t_p-md t_flex t_text-ink">'],
     ["a part with no shared class", '<div class="t-plain">'],
     ["some of the classes beside a template's value", '<div class="t-card t_p-md {{ more }}">'],
+    ["some of the classes beside a tag of Twig", '<div class="t-card t_p-md {% block more %}{% endblock %}">'],
+    ["some of the classes beside a value of Razor", '<div class="t-card t_p-md @Model.Css">'],
+    ["the classes in the tag's other attributes", '<div class="t-card" [class.t_p-md]="on" [ngClass]="\'t_text-ink\'">'],
     ["a class in a comment", '<!-- <div class="t-card"> -->'],
     ["a selector, a question and a class that is taken away", '<script>document.querySelector(\'[class="t-card"]\'); el.querySelector(".t-card"); el.classList.contains("t-card"); el.classList.remove("t-card"); const t_title = "t_title";</script><p class="t_title">'],
     ["a class of the app's own that starts as a shared one", '<style>.t_custom { top: 0 }</style><div class="t-plain t_custom">'],
@@ -97,11 +100,33 @@ describe("check.shared-classes", () => {
     ["Angular", `<div [class]="'t-card'"></div>`, "src/a.component.html"],
     ["Svelte", `<div class="t-card {extra}"></div>`, "src/A.svelte"],
     ["Astro", `<div class:list={["t-card", { on }]}></div>`, "src/A.astro"],
+    ["Vue, beside another binding", `<template><div class="t-card" :class="{ open }" /></template>`, "src/A.vue"],
   ])("and in %s", async (_, code, file) => {
     expect(await of(code, {}, file)).toHaveLength(1);
   });
+  it.each([
+    ["Vue", `<div class="t-card" :class="'t_p-md t_text-ink'" />`, "src/A.vue"],
+    ["Svelte, class:name", "<div class=\"t-card\" class:t_p-md={on} class:t_text-ink={true}></div>", "src/A.svelte"],
+    ["Svelte, a value", '<div class="t-card t_p-md {extra}"></div>', "src/A.svelte"],
+  ])("says nothing of classes the tag has elsewhere: %s", async (_, code, file) => {
+    expect(await of(code, {}, file)).toEqual([]);
+  });
+  it("gives the line of the class in a string over several, and the way out beside a helper", async () => {
+    const [m] = await of('<p>\n<div class="\n  mine\n  t-card\n">');
+    expect(m!.problem).toContain("t-card (line 4)");
+    expect(m!.fix).not.toContain("drop the class");
+    const [n] = await of('export const A = () => <div className={cn(card(), "t-card")} />;', {}, "src/A.tsx");
+    expect(n!.fix).toContain("beside a helper's string, drop the class written by hand");
+  });
+  it("with no prefix: the file needs no dash, and a class of the app's own that starts with _ is left alone", async () => {
+    const [m, ...rest] = await of('<div class="card">', { prefix: "" });
+    expect(rest).toEqual([]);
+    expect(m!.problem).toContain("card (line 1) lacks _p-md, _text-ink");
+    expect(await of('<div class="card _p-md _text-ink _mine">', { prefix: "" })).toEqual([]);
+    expect((await of('<div class="card _p-md _text-ink _flex">', { prefix: "" }))[0]!.problem).toContain("has _flex");
+  });
   it.each(["README.md", "src/__snapshots__/a.test.tsx.snap", "data.json"])("does not read %s", async (file) => {
-    expect(await of(file === "data.json" ? '{"class": "t-card"}' : '<div class="t-card">', {}, file)).toEqual([]);
+    expect(await of(file === "data.json" ? '{"html": "<div class=\\"t-card\\">"}' : '<div class="t-card">', {}, file)).toEqual([]);
   });
   it("one message a file; the same string in several places is said once, with its lines", async () => {
     const [m, ...rest] = await of(`${'<div class="t-card">\n'.repeat(5)}<p class="t-tag">`);
@@ -127,6 +152,7 @@ describe("check.shared-classes", () => {
     const two = (html: string) => run(project({ "other.json": JSON.stringify(other), "index.html": html }, { themes: ["./theme.json", "./other.json"] }));
     expect((await two('<div class="t-card t_p-lg">')).said).toEqual([]);
     expect((await two('<div class="t-card t_p-sm">')).said).toHaveLength(1);
+    expect((await two('<div class="t-card">')).said[0]!.fix).toContain('"t-card t_p-md t_text-ink"');
   });
   it("and is not judged when one of them is left out or does not build", async () => {
     const other = { ...THEME, components: { card: { css: { padding: { ref: "layout.spacing.lg" } } } } };

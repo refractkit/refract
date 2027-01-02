@@ -262,16 +262,17 @@ function strategiesOf(result: BuildResult, { config, instance, other }: Compared
 
 function strategyLines(s: ListedStrategies): string[] {
   if ("error" in s) return [`  ${s.error}`];
+  const weight = (n: number): string => (n < 1000 ? `${n} B` : kB(n));
   const rows = (["composed", "atomic"] as const).map((name) => {
     const form = s[name];
-    return { name, form, size: "error" in form ? "" : `${kB(form.raw)}, ${kB(form.gzip)} gzip` };
+    return { name, form, size: "error" in form ? "" : `${weight(form.raw)}, ${weight(form.gzip)} gzip` };
   });
   const width = Math.max(...rows.map((r) => r.size.length));
   const lines = rows.map(({ name, form, size }) => {
     if ("error" in form) return `  ${name === s.config ? `${name} (yours)` : name}: not available: ${form.error}`;
     const c = form.classStrings;
     const per = name === "composed" ? "1 class per part" : `1 class and ${c.median} shared per part (median), ${c.max} shared at most`;
-    return `  ${(name === s.config ? `${name} (yours)` : name).padEnd(16)}  ${size.padEnd(width)}  class strings ${c.bytes < 1000 ? `${c.bytes} B` : kB(c.bytes)}: ${per}`;
+    return `  ${(name === s.config ? `${name} (yours)` : name).padEnd(16)}  ${size.padEnd(width)}  class strings ${weight(c.bytes)}: ${per}`;
   });
   const { composed, atomic } = s;
   if ("error" in composed || "error" in atomic) return lines;

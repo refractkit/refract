@@ -188,7 +188,7 @@ export function eachClassString(file: string, text: string, visit: (s: ClassStri
         const context = piece.slice(Math.max(0, i - BACK), i);
         const outer = open[open.length - 1];
         if (outer?.classes === true) open.push({ ...outer, bracket: c });
-        else open.push({ bracket: c, classes: ATTRIBUTE.test(context) || (c === "(" && CALL.test(context)), unit: ++units, asks: /\bclassList\.(?!add)\w+\s*$/.test(context) });
+        else open.push({ bracket: c, classes: ATTRIBUTE.test(context) || (c === "(" && CALL.test(context)), unit: ++units, asks: /\bclassList\.(?:contains|remove|replace)\s*$/.test(context) });
       } else if (c === ")" || c === "}" || c === "]") {
         const bracket = c === ")" ? "(" : c === "}" ? "{" : "[";
         let n = open.length - 1;
