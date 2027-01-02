@@ -1,5 +1,27 @@
 # @refractkit/core
 
+## 0.2.10
+
+### Patch Changes
+
+- a0bed5c: `refract check` warns about component classes, `data-<prefix>-…` attributes and axis values in markup that no theme has, and names the nearest real one (`check.unknown-name`).
+- c346640: New: `{ use: "dtcg", for: "figma" }` writes the token files Figma's variables import takes, into `refract/figma/`: a folder for each collection and a complete file for each mode, with lengths in px, times in s and one font name. What Figma has no variable for is named in a note. Also: a mode named `island` with a value of an island's name no longer stops the DTCG export (its file is `island_mode.<value>.tokens.json`).
+
+  `refract import` of what Figma's **Export modes** writes: a number Figma keeps in 32 bits (`0.05999999865889549`) is written short (`0.06`), and the mode's name it notes at the root of a file is no warning. Figma is tested in both directions.
+
+- 8c69905: DTCG: the file names the standard recommends. The export writes `base.tokens.json`, `<mode>.<value>.tokens.json` and `theme.resolver.json` (they were `tokens.json`, `<mode>.<value>.json` and `resolver.json`); island files keep their names. If a script of yours reads `refract/dtcg/resolver.json`, change the path. Import still reads the old names, and a build or `refract export dtcg` over an old output folder removes the old files.
+
+  `refract import` into another folder keeps a relative `extends` leading to a file: a brand or island extends the theme written by the same import, and another parent's path is rewritten from the output folder. A token file imported alone says which mode's values it holds.
+
+  With `profile: true`, the profile of the theme's root moves from the resolver's root `$extensions`, which the standard's schema refuses, to `sets.base.$extensions`. It is still version 2, and import reads it at the root too, so a file exported before imports as it did.
+
+  `refract import` again: a JSON theme's `"{path}"` aliases round-trip (a `.ts` output writes `ref()`); a token file imported alone may name a token `constructor`, `prototype` or `__proto__`; a brand or island that extended an imported object extends the written file (the profile records which islands a nested one sits inside); deleting a brand's last value removes `brands`; an unreadable `$value` says what the file holds; `format` stays first in a child theme; the `next:` line names the config's theme; a pin of a colour outside sRGB says why it is not kept.
+  An import also names the parent it takes for a brand or island that extended an imported object, and says which values of a brand or island the written theme does not build, when it extended an object between it and the theme.
+
+- 50214d8: The DTCG adapter and importer are stable: the file names, the values and the profile's shape (version 2) stay as documented through 0.2.x, and a file exported by any 0.2 release imports in every later one.
+- 1a6d359: Two names that print one `data-<prefix>-…` attribute are now compared as printed, over every attribute a theme prints: modes, component and global element axes, responsive axes per breakpoint, column spans and offsets, the container's variants and `retheme`'s mark. A pair the build refused before stays the error `name.clash`. A pair it newly finds (`buttonSize` beside `button`'s `size`, for one) is the new warning `name.attribute-twice`, which becomes an error in 0.3.
+- 20db0fe: An adapter named in the config is looked up as Node looks a package up: in `node_modules` in the project folder and in every folder above it, up to the root. Before, a parent folder that declared no workspace was not looked in. `adapter.not-installed` now says where it looked: `node_modules` of the project folder and of every folder above it.
+
 ## 0.2.9
 
 ### Patch Changes

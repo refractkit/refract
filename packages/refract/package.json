@@ -1,6 +1,6 @@
 {
   "name": "@refractkit/core",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "description": "The Refract compiler: checks a raw theme, builds the theme model and hands it to output adapters, which are separate packages. Includes the `refract` command line.",
   "keywords": [
     "refract",

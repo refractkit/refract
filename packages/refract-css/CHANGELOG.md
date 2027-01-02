@@ -1,5 +1,11 @@
 # @refractkit/css
 
+## 0.2.9
+
+### Patch Changes
+
+- 20db0fe: Ordering the printed rules takes less work on a theme with many parts. The output is the same, byte for byte.
+
 ## 0.2.8
 
 ### Patch Changes

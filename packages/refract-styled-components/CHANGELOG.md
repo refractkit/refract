@@ -1,5 +1,11 @@
 # @refractkit/styled-components
 
+## 0.2.4
+
+### Patch Changes
+
+- 20db0fe: Ordering the printed rules takes less work on a theme with many parts. The output is the same, byte for byte.
+
 ## 0.2.3
 
 ### Patch Changes
