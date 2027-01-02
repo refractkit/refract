@@ -314,8 +314,17 @@ describe("4. SCSS $unlayered includes", () => {
     expect(strict.code).toBe(0);
   });
 
+  it("strategy: atomic prints a line about the class strings after the CSS line; composed prints none", async () => {
+    const dir = project(base({ "theme.json": BUTTON }));
+    expect((await run(dir, "build")).out).not.toContain("classes:");
+    put(dir, "refract.config.json", JSON.stringify({ adapters: [{ use: "css" }], strategy: "atomic" }));
+    const lines = (await run(dir, "build")).out.split("\n");
+    const at = lines.findIndex((l) => l.startsWith("css: "));
+    expect(lines[at + 1]).toMatch(/^shared classes: \d+, [\d.]+ per part \(median\), \d+ at most \(button\.\w+\)$/);
+  });
+
   it("--strict raises the unbuilt-feature warnings (build.not-yet) to errors: counts and text agree, exit 1", async () => {
-    const dir = project(base({ "refract.config.json": JSON.stringify({ adapters: [{ use: "css" }], budget: { classAtoms: 10 } }) }));
+    const dir = project(base({ "refract.config.json": JSON.stringify({ adapters: [{ use: "css", sourceMap: true }] }) }));
     const plain = await run(dir, "check");
     expect(plain.err).toContain("warning[build.not-yet]");
     expect(plain.code).toBe(0);

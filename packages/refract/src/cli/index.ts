@@ -289,8 +289,12 @@ function floorLines(summary: BuildSummary, prefix = ""): string[] {
 
 /** The text form of each CSS instance's main sheet: `css: 26.1 kB, 3.3 kB gzip, 45 rules` (`--brotli` adds its size after gzip). */
 const cssLine = (c: CssSummary): string => `${c.instance}: ${kB(c.raw)}${c.gzip !== undefined ? `, ${kB(c.gzip)} gzip` : ""}${c.brotli !== undefined ? `, ${kB(c.brotli)} brotli` : ""}, ${plural(c.rules, "rule")}`;
+/** The text form of the class strings under `strategy: "atomic"`: `shared classes: 195, 4 per part (median), 19 at most (button.root)`. */
+function classStringLines(s: CssSummary["classStrings"], prefix: string): string[] {
+  return s === undefined || s.parts === 0 ? [] : [`${prefix}shared classes: ${s.atoms}, ${s.perPart.median} per part (median), ${s.perPart.max} at most (${s.most[0]!.part})`];
+}
 function cssLines(summary: BuildSummary, prefix = ""): string[] {
-  return (summary.css ?? []).flatMap((c) => [`${prefix}${cssLine(c)}`, ...(c.utilities === undefined ? [] : [`${prefix}${c.instance} utilities: ${utilitiesText(c.utilities)}`])]);
+  return (summary.css ?? []).flatMap((c) => [`${prefix}${cssLine(c)}`, ...classStringLines(c.classStrings, prefix), ...(c.utilities === undefined ? [] : [`${prefix}${c.instance} utilities: ${utilitiesText(c.utilities)}`])]);
 }
 
 /** The text form of the utility classes and the tokens left out: `tokens: 11 of 17 printed (6 unread; content scan: git, 83 files; …)`, one line per instance that left some out (the instance is named when it is not `css`). */

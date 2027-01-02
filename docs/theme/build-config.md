@@ -53,7 +53,7 @@ Other settings: `minify` and `banner` on any adapter instance (`adapters: [{ use
 | `include` | [partials of a theme](#partials-of-a-theme) | Advanced |
 | `link`, `package` | [a shared or published output](#share-or-publish-the-output) | Advanced |
 | theme or config? | [settings that live in the theme](#settings-that-live-in-the-theme) | Advanced |
-| `sourceMap`, `classAtoms` | [settings not built yet](#settings-not-built-yet) | Advanced |
+| `sourceMap` | [settings not built yet](#settings-not-built-yet) | Advanced |
 
 Each section has a small badge for the level it suits; [Who is Refract for?](../start/who-is-it-for.md) says which that is. The sections do not depend on one another unless they say so.
 
@@ -136,6 +136,8 @@ export default {
 ```
 
 With `strict: true` a budget that is over fails the build instead, and nothing is written. The message names the costliest parts, for example: `css prints 3,068 B of CSS in theme.css and the component files, 2,068 B over 1kB; the costliest are component button (1,140 B), component card (903 B)`. Every build also reports bytes per layer and per component, in `refract/diagnostics.json`.
+
+`budget.classAtoms` is the most shared classes (atoms) one part may carry under `strategy: "atomic"` ([Values](../reference/values.md#values-strategy)). A part with more warns, and with `strict: true` fails the build. The message names the parts with the most. Split such a part, or use `strategy: "composed"`. Under `composed` there are no atoms, and the build only notes that. An `atomic` build also prints a line about the class strings, such as `classes: 195 shared, 4 per part (median), 19 at most (button.root)`, and `refract/diagnostics.json` has the details.
 
 ### Choose which tokens are printed
 
@@ -275,9 +277,9 @@ The width of the `md` breakpoint prints as `48em`, which is 768 at 16px to the e
 <!-- level: advanced personas=5,6 -->
 ## Settings not built yet
 
-> **Not built yet:** Most settings that are not built are skipped with a warning that names them, and the rest builds; an adapter or a strategy that is not built is an error.
+> **Not built yet:** Most settings that are not built are skipped with a warning that names them, and the rest builds; an adapter that is not built is an error.
 
-These two build with the warning, `adapters: [{ use: "css", sourceMap: true }]` and `budget: { classAtoms: 30 }`: `sourceMap` is a source map from each printed declaration back to its theme line, and `budget.classAtoms` counts atoms under an output strategy that is not built. An adapter that is not built (`scss`, `styled-components`) and `strategy: "atomic"` (`strategy` is `"composed"`, the default, or `"atomic"`: [Values](../reference/values.md#values-strategy)) are errors that name them, and the other adapter instances still write their files. `refract check --strict` makes every warning of this kind an error.
+This one builds with the warning, `adapters: [{ use: "css", sourceMap: true }]`: `sourceMap` is a source map from each printed declaration back to its theme line. An adapter that is not built (`react-native`) is an error that names it, and the other adapter instances still write their files. `refract check --strict` makes every warning of this kind an error.
 
 ## Common mistakes
 

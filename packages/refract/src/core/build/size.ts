@@ -25,6 +25,28 @@ export interface CssSummary {
   brotli?: number;
   /** When the instance prints utility classes: the report's `utilities` for it, and the gzip bytes of the utility layers when counted. */
   utilities?: UtilityReport & { gzip?: number };
+  /** What the theme's class strings cost under `strategy: "atomic"`; on one instance, the one that writes them (else the first). */
+  classStrings?: ClassStrings;
+}
+/** One part's class string: its atoms (the classes after the first) and its UTF-8 bytes. */
+export interface PartClasses {
+  part: string;
+  atoms: number;
+  bytes: number;
+}
+/** What the class strings of `strategy: "atomic"` cost. */
+export interface ClassStrings {
+  /** The distinct atoms. */
+  atoms: number;
+  /** The atoms two or more parts carry. */
+  shared: number;
+  /** The parts with a class string. */
+  parts: number;
+  bytes: { total: number; max: number };
+  /** Atoms per part. */
+  perPart: { median: number; max: number };
+  /** The 20 parts with the most atoms, most first. */
+  most: PartClasses[];
 }
 /** Utility classes and the raw bytes of their rules. */
 export interface UtilityCount {
@@ -68,6 +90,8 @@ export interface SizeReport {
   alternatives: { limit: number; count: number; max: number; tokens: { token: string; mode: string; alternatives: number }[] };
   /** Goal 6's three exceptions, in one place. They are standing facts about this theme (data, true on every build that has the feature), not events of this build. */
   rebuildCosts: { brandRebuildsMain?: { brands: number }; deepestDepth?: { depth: number; islands: string[] }; paddingRenumbers?: { mode: string; padLines: number; values: number }[] };
+  /** Present only under `strategy: "atomic"`. */
+  classStrings?: ClassStrings;
 }
 
 interface Block {
@@ -329,6 +353,38 @@ export function sizeReport(outputs: Readonly<Record<string, Readonly<Record<stri
 }
 
 const bytesText = (n: number): string => `${n.toLocaleString("en-US")} B`;
+
+/** The class strings of every part (`button.root` → `"button t_p_md"`), measured; `over` lists every part with more atoms than `limit`. Parts go by atoms, most first, then by name. */
+export function classStringsOf(classes: Readonly<Record<string, string>>, limit = Infinity): { report: ClassStrings; over: PartClasses[] } {
+  const carriers = new Map<string, number>();
+  const parts = Object.entries(classes).map(([part, text]): PartClasses => {
+    const atoms = text.split(" ").filter(Boolean).slice(1);
+    for (const a of new Set(atoms)) carriers.set(a, (carriers.get(a) ?? 0) + 1);
+    return { part, atoms: atoms.length, bytes: bytes(text).length };
+  });
+  parts.sort((a, b) => b.atoms - a.atoms || (a.part < b.part ? -1 : 1));
+  const n = parts.length;
+  // `parts` is sorted by atoms, so the median is its middle (the mean of the two middle ones when the count is even)
+  const median = n === 0 ? 0 : (parts[(n - 1) >> 1]!.atoms + parts[n >> 1]!.atoms) / 2;
+  const report: ClassStrings = {
+    atoms: carriers.size,
+    shared: [...carriers.values()].filter((c) => c > 1).length,
+    parts: n,
+    bytes: { total: parts.reduce((t, p) => t + p.bytes, 0), max: parts.reduce((m, p) => Math.max(m, p.bytes), 0) },
+    perPart: { median, max: parts[0]?.atoms ?? 0 },
+    most: parts.slice(0, 20),
+  };
+  return { report, over: parts.filter((p) => p.atoms > limit) };
+}
+
+/** The `budget.classAtoms` message for the parts over it: their count and the 3 with the most atoms, all of them with `all` (strict). */
+export function classAtomsOver(over: readonly PartClasses[], limit: number, all: boolean): { problem: string; fix: string } {
+  const shown = (all ? over : over.slice(0, 3)).map((p) => `${p.part} (${p.atoms})`).join(", ");
+  return {
+    problem: `${over.length} ${over.length === 1 ? "part carries" : "parts carry"} more than ${limit} shared ${limit === 1 ? "class" : "classes"} (budget.classAtoms); the costliest ${over.length === 1 ? "is" : "are"} ${shown}`,
+    fix: 'split the part, or use strategy: "composed"',
+  };
+}
 
 /** The `budget.css` check: per instance, the main sheet against the budget (kB = 1000 B). The message ranks `theme.css`'s layers and the component files together and picks the fix by what dominates; `all` lists the whole ranking (strict), else the top 3. */
 export function budgetOver(r: SizeReport, rank: Readonly<Record<string, readonly Cost[]>>, budget: string, all: boolean): { problem: string; fix: string }[] {

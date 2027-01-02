@@ -100,7 +100,7 @@ import { familyProperties, overridesOf } from "./overrides.js";
 import type { OverrideFamily, Varied } from "./overrides.js";
 import { runtimeSource } from "./runtime.js";
 import { diagnosticsOf } from "./diagnostics.js";
-import { budgetOver, sizeReport } from "./size.js";
+import { budgetOver, classAtomsOver, classStringsOf, sizeReport } from "./size.js";
 import type { Printed } from "./manifest.js";
 
 import { SELECTOR } from "../config/schema.js";
@@ -444,7 +444,6 @@ function configNotYet(c: ResolvedConfig): Message[] {
   const key = (row: NotYet, path: string): void => {
     out.push(msg("build.not-yet", path, `${row.feature} is not supported yet (arrives in ${whenOf(row)})`, "remove it, or keep it: it is skipped until then"));
   };
-  if (isPlain(c.budget) && (c.budget as Dict)["classAtoms"] !== undefined) key(NOT_YET_KEYS["classAtoms"]!, "config.budget.classAtoms");
   c.adapters.forEach((a, i) => {
     if (!isBuiltIn(a.use.replace(/^@refractkit\//, ""))) return; // a package adapter's own keys are its own
     const { "shadow": sheet, prefix: own } = a.options;
@@ -1533,7 +1532,23 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
     // the size report (ADR 0007 decision 9): the printed CSS by file, layer and component, the tokens layer, goal 6's facts (rules and raw bytes only: deterministic); the compressed sizes of each main sheet go to `summary.css` for the CLI line
     const sized = sizeReport(s.outputs, s.scanned === undefined ? s.model : { ...s.model, rules: s.scanned }, s.summary, { ...(s.options.gzipSize !== undefined && { gzip: s.options.gzipSize }), ...(s.options.brotliSize !== undefined && { brotli: s.options.brotliSize }) });
     const size = sized?.report;
+    // what the class strings cost, from the ones the manifest lists: only `atomic` has atoms to count
+    const limit = config.budget?.classAtoms;
+    const classes = writer?.atomic ? writer.markup?.classes : undefined;
+    const strings = classes === undefined ? undefined : classStringsOf(classes, limit);
+    if (sized !== undefined && strings !== undefined) {
+      sized.report.classStrings = strings.report;
+      const row = sized.css.find((c) => c.instance === writer!.instance.name) ?? sized.css[0]!;
+      row.classStrings = strings.report;
+    }
     if (sized !== undefined && s.summary !== undefined) s.summary = { ...s.summary, css: sized.css };
+    if (limit !== undefined) {
+      if (config.strategy !== "atomic") emit(s, [msg("build.budget", "config.budget.classAtoms", 'nothing to count: budget.classAtoms counts the shared classes of strategy: "atomic", and this build is "composed"', 'set strategy: "atomic", or remove budget.classAtoms', { level: "note" })]);
+      else if (strings !== undefined && strings.over.length > 0) {
+        const o = classAtomsOver(strings.over, limit, config.budget?.strict === true);
+        emit(s, [msg("build.budget", "config.budget.classAtoms", o.problem, o.fix)]);
+      }
+    }
     const budget = config.budget?.css;
     if (budget !== undefined) {
       // a model-only build (no adapter written, ADR 0001 decision 12) has nothing to measure and says nothing

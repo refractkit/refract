@@ -89,7 +89,7 @@ a `cli.usage` error that names the package. An unknown command names the package
 <a id="rule-cli-not-yet"></a>
 Not in 0.2: the commands `lint`, `diff`, `names`, `add`, `requires`, `skills` and `serve`, the MCP server, `init
 --from` and `init --commit`, the adapters `react-native`, `swift` and `kotlin`, and the
-theme and config keys `presets`, `budget.classAtoms` and
+theme and config keys `presets` and
 `sourceMap`. A key not built yet is skipped with a warning that names it
 ([`--strict`](#rule-check-strict) makes that warning an error). A command in that list is a usage error (exit 2) that says
 "`refract lint` is not in 0.2.1: it arrives in a later release of `@refractkit/tools`" (it names the version that runs); no package runs it yet, so there is nothing to install. When `@refractkit/tools` is installed, the message says so instead ("`@refractkit/tools 0.2.0` is installed; `refract lint` is not in it yet (a later release brings it)"). The adapter option `values: "baked"` ([its word](values.md#values-adapters-values)) is the exception to the skipped-with-a-warning rule: it fails its instance with `adapter.not-yet` and the build exits 1 (remove the option).
@@ -136,7 +136,8 @@ prints the changed files per output with the build summary.
 
 <a id="rule-build-summary"></a>
 The summary has a line for each fact the build found: a padded mode, a live tree, a brand, an island, the derivations
-module and its size; then the CSS size per instance, with a second line when it prints
+module and its size; then the CSS size per instance, followed under `strategy: "atomic"` ([Values](values.md#values-strategy)) by a line about the class
+strings (`shared classes: 195, 4 per part (median), 19 at most (button.root)`), and with a further line when it prints
 [utility classes](../theme/utility-classes.md#what-it-costs) (their count and bytes, and the family with the most bytes with how many of its classes carry a prefix, as in `css utilities: 893 classes, 78.4 kB, 6.0 kB gzip, largest family colors (55.1 kB, 396 of 594 classes prefixed)`, printed under the `css:` line), the browser floor, the token types file, the `wrote` line, a
 pointer to the variable names, and the counts. This is the line form, what a pipe or a CI log gets; a terminal gets
 [the form below](#rule-output-forms), with the same facts.

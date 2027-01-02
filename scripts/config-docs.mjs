@@ -153,7 +153,6 @@ export async function buildTables() {
    * (except the theme-level ones, which are theme pages' business): the page must change.
    */
   const marks = {
-    budget: { classAtoms: [NOT_YET_KEYS.classAtoms, "the key"] },
     adapter: { sourceMap: [NOT_YET_KEYS.sourceMap, "the option"], values: [NOT_YET_BAKED, '`"baked"` and its object form'] },
   };
   const THEME_LEVEL = ["utilities", "presets", "stateGuard", "fluid", "scopedRules"];

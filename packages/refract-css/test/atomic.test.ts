@@ -176,3 +176,67 @@ describe("what is shared, and what stays on the anchor", () => {
     expect(moved.classes["c1.root"]).toBe(alone.classes["c1.root"]);
   });
 });
+
+// M2.7.T1.S3 (step 226): what the class strings cost, in `diagnostics.json` and the summary, and `budget.classAtoms` (ADR 0007 decision 9).
+describe("the class strings in the size report, and budget.classAtoms", () => {
+  // by hand: `a` carries two atoms, `b` one (the colour, shared with `a`), `c` none (a literal stays on the anchor)
+  const three = base({ a: { css: { color: ref("colors.a"), paddingInline: ref("layout.spacing.md") } }, b: { css: { color: ref("colors.a") } }, c: { css: { width: "10px" } } });
+  const run = async (config: R = {}): Promise<{ messages: R[]; size: R; summary: R; classes: string[] }> => {
+    const r = (await build(three as never, { prefix: "t", strategy: "atomic", adapters: [{ use: "css" }], ...config } as never, { adapters: { css } } as never)) as unknown as R;
+    // a build that fails writes nothing: only its messages
+    const json = (name: string): R => JSON.parse(r["files"]?.[name] ?? "{}") as R;
+    const components = (json("manifest.json")["components"] ?? {}) as R;
+    return {
+      messages: (r["messages"] as R[]).filter((m) => m["path"] === "config.budget.classAtoms"),
+      size: (json("diagnostics.json")["size"] ?? {}) as R,
+      summary: r["summary"] as R,
+      classes: Object.values(components).map((c) => (c as R)["parts"]["root"]["className"] as string),
+    };
+  };
+  const A = "t-a t_px-md t_text-a", B = "t-b t_text-a", C = "t-c";
+
+  it("every number of the report, by hand; the summary's CSS row holds the same", async () => {
+    const { classes, size, summary, messages } = await run();
+    expect(classes).toEqual([A, B, C]);
+    expect(size["classStrings"]).toEqual({
+      atoms: 2,
+      shared: 1,
+      parts: 3,
+      bytes: { total: A.length + B.length + C.length, max: A.length },
+      perPart: { median: 1, max: 2 },
+      most: [{ part: "a.root", atoms: 2, bytes: A.length }, { part: "b.root", atoms: 1, bytes: B.length }, { part: "c.root", atoms: 0, bytes: C.length }],
+    });
+    expect(summary["css"][0]["classStrings"]).toEqual(size["classStrings"]);
+    expect(messages).toEqual([]);
+  });
+  it("composed has no classStrings; the budget gets a note there, and strict does not make it a failure", async () => {
+    const plain = await run({ strategy: "composed" });
+    expect(plain.size).not.toHaveProperty("classStrings");
+    expect(plain.summary["css"][0]).not.toHaveProperty("classStrings");
+    expect(plain.messages).toEqual([]);
+    for (const strict of [false, true]) {
+      const r = await run({ strategy: "composed", budget: { classAtoms: 1, strict } });
+      expect(r.messages.map((m) => [m["level"], m["code"]])).toEqual([["note", "build.budget"]]);
+      expect(r.messages[0]!["problem"]).toContain("nothing to count");
+    }
+  });
+  it("at and under the limit nothing; over it one warning; strict is an error that names every part over", async () => {
+    for (const classAtoms of [2, 3]) expect((await run({ budget: { classAtoms } })).messages).toEqual([]);
+    const over = await run({ budget: { classAtoms: 1 } });
+    expect(over.messages.map((m) => [m["level"], m["code"], m["problem"], m["fix"]])).toEqual([
+      ["warning", "build.budget", "1 part carries more than 1 shared class (budget.classAtoms); the costliest is a.root (2)", 'split the part, or use strategy: "composed"'],
+    ]);
+    const strict = await run({ budget: { classAtoms: 1, strict: true } });
+    expect(strict.messages.map((m) => m["level"])).toEqual(["error"]);
+  });
+  it("many parts over: the warning names the 3 with the most atoms, ties by name, and strict names all", async () => {
+    const one = { css: { color: ref("colors.a"), paddingInline: ref("layout.spacing.md") } };
+    const four = base({ d: one, c: one, b: one, a: one });
+    const problem = async (strict: boolean): Promise<string> => {
+      const r = await build(four as never, { prefix: "t", strategy: "atomic", budget: { classAtoms: 1, strict }, adapters: [{ use: "css" }] } as never, { adapters: { css } } as never);
+      return r.messages.find((m) => m.code === "build.budget")!.problem;
+    };
+    expect(await problem(false)).toMatch(/^4 parts carry .*are a\.root \(2\), b\.root \(2\), c\.root \(2\)$/);
+    expect(await problem(true)).toMatch(/c\.root \(2\), d\.root \(2\)$/);
+  });
+});
