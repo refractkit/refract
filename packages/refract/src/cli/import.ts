@@ -30,9 +30,16 @@ const childLine = (root: string, name: string, c: { route: unknown; selector?: u
 };
 
 /** The closing line that says where the theme goes, in the syntax of the config the project has. */
-const configLine = (root: string, out: string): string => {
+const configLine = (root: string, name: string, out: string): string => {
   const { file, json } = configFileOf(root);
-  return `next: add it to ${file}: ${json ? `"themes": [{ "name": "main", "theme": ${JSON.stringify(`./${out}`)} }]` : `themes: [{ name: "main", theme: ${JSON.stringify(`./${out}`)} }]`}`;
+  const n = JSON.stringify(name);
+  return `next: add it to ${file}: ${json ? `"themes": [{ "name": ${n}, "theme": ${JSON.stringify(`./${out}`)} }]` : `themes: [{ name: ${n}, theme: ${JSON.stringify(`./${out}`)} }]`}`;
+};
+
+/** The name of the config's first theme of its own (an entry with no route), else `main`. */
+const themeName = (themes: unknown): string => {
+  const own: unknown = Array.isArray(themes) ? themes.find((t) => isObj(t) && t["route"] === undefined && typeof t["name"] === "string") : undefined;
+  return isObj(own) ? (own["name"] as string) : "main";
 };
 
 
@@ -281,8 +288,26 @@ function readDocument(cwd: string, root: string, path: string, shown: string, op
 }
 
 const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+/** An alias string, JSON's form of a reference (the same pattern as core's grammar). */
+const ALIAS = /^\{([A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9][A-Za-z0-9_-]*)*)\}$/;
+/** A reference that TS source writes as `ref("path")`. */
+class RefCall {
+  constructor(readonly path: string) {}
+}
+/** A raw theme with each alias string replaced by `to(path)`. `$extensions` and `$description` are data and `{ literal }` is text: they are left as they are. */
+const aliases = (v: unknown, to: (path: string) => unknown): unknown => {
+  if (typeof v === "string") {
+    const path = ALIAS.exec(v)?.[1];
+    return path === undefined ? v : to(path);
+  }
+  if (Array.isArray(v)) return v.map((x) => aliases(x, to));
+  if (!isObj(v) || "literal" in v) return v;
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "$extensions" || k === "$description" ? x : aliases(x, to)]));
+};
+
 /** A value as TS source: JSON with the keys that are names written bare, two spaces a level. `__proto__` is written as a computed key: a plain one would set the prototype. */
 export function literal(v: unknown, indent = ""): string {
+  if (v instanceof RefCall) return `ref(${JSON.stringify(v.path)})`;
   if (Array.isArray(v)) return v.length === 0 ? "[]" : `[\n${v.map((x) => `${indent}  ${literal(x, `${indent}  `)},`).join("\n")}\n${indent}]`;
   if (typeof v === "object" && v !== null) {
     const e = Object.entries(v).filter(([, x]) => x !== undefined);
@@ -292,14 +317,23 @@ export function literal(v: unknown, indent = ""): string {
   return JSON.stringify(v) ?? "null";
 }
 
-/** The text of the raw theme in the form asked for; the TS form is the one `init` writes. */
+/** The text of the raw theme in the form asked for; the TS form is the one `init` writes, with an alias string (JSON's form, which TS refuses) written as `ref()`. */
 export const rawText = (rawIn: unknown, format: "json" | "ts", core: string): string => {
   const raw = withFormat(rawIn);
-  return format === "json" ? `${JSON.stringify(raw, null, 2)}\n` : `import type { RawThemeInput } from "${core}";\n\nexport default ${literal(raw)} satisfies RawThemeInput;\n`;
+  if (format === "json") return `${JSON.stringify(raw, null, 2)}\n`;
+  let refs = false;
+  const code = literal(aliases(raw, (path) => ((refs = true), new RefCall(path))));
+  return `${refs ? `import { ref } from "${core}";\n` : ""}import type { RawThemeInput } from "${core}";\n\nexport default ${code} satisfies RawThemeInput;\n`;
 };
 
 /** A written theme file says its grammar (`format: 2`, first), as `init` writes it and the file loader asks: an importer returns the theme's data, core's verb owns the file. A `format` the importer wrote is kept. */
-const withFormat = (raw: unknown): unknown => (isObj(raw) && !Object.prototype.hasOwnProperty.call(raw, "format") ? { format: 2, ...raw } : raw);
+const withFormat = (raw: unknown): unknown => {
+  if (!isObj(raw)) return raw;
+  const has = Object.prototype.hasOwnProperty.call(raw, "format");
+  // a child theme's `extends` is written by the importer ahead of its layer: `format` still comes first
+  if (has && !Object.prototype.hasOwnProperty.call(raw, "extends")) return raw;
+  return { format: has ? raw["format"] : 2, ...raw };
+};
 
 /** Writes a file atomically (a temporary file in the folder, then a rename), as the build writes its files. */
 function writeAtomic(target: string, text: string): void {
@@ -463,7 +497,9 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   const lost = new Set<string>();
   let raw: unknown;
   try {
-    raw = await run(doc, { load, file: outPath, extendsFrom: extendsFrom(root, outPath, childFile, entriesOf(root, cfg?.themes), lost) });
+    // the `extends` that leads to a file this import writes: the theme's, or a child's (all in one folder)
+    const written = (child?: string): string => `./${basename(child === undefined ? outPath : childFile(child))}`;
+    raw = await run(doc, { load, file: outPath, written, extendsFrom: extendsFrom(root, outPath, childFile, entriesOf(root, cfg?.themes), lost) });
   } catch (e) {
     return hooks.finish(1, [{ code: "import.failed", level: "error", path: "", problem: `${found.name} failed on ${shown}: ${e instanceof Error ? e.message : String(e)}`, fix: "check the file, or run another importer with --with <kind>; report it to the importer's authors if the file is valid" }]);
   }
@@ -483,10 +519,19 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   // core's check of the raw theme (the build with no adapters), as a hand-written one is checked: its errors stop the write
   if (!messages.some((m) => m.level === "error")) {
     try {
-      const built = await build(result.raw as object, { prefix: "df", adapters: [] } as never, { load, file: outPath, adapters: [] } as never);
+      // each theme is checked as the file it will be written to is read: a JSON file with `"{path}"` aliases as JSON, a TS file with them as references. One with no alias keeps the check it had
+      // (a theme exported from TS may hold what only TS takes, a preset object)
+      const asRead = (raw: unknown): object => (format === "json" ? withFormat(raw) : aliases(withFormat(raw), (ref) => ({ ref }))) as object;
+      const hasAlias = (raw: unknown): boolean => {
+        const found: string[] = [];
+        aliases(raw, (ref) => found.push(ref));
+        return found.length > 0;
+      };
+      const inputs = (raw: unknown): Record<string, unknown> => ({ load, adapters: [], ...(format === "json" && hasAlias(raw) ? { json: true } : {}) });
+      const built = await build(asRead(result.raw), { prefix: "df", adapters: [] } as never, { ...inputs(result.raw), file: outPath } as never);
       for (const m of built.messages) if (m.level === "error") messages.push({ ...m, fix: m.fix ?? "fix the importer's result", file: shown });
       // each child theme too, built from the file it will be written to (its `extends` is read from there; a parent this import writes is not on disk yet)
-      const writes = new Map<string, unknown>([[outPath, withFormat(result.raw)], ...children.flatMap(([name, c]): [string, unknown][] => (isObj(c) ? [[childFile(name), withFormat(c.theme)]] : []))]);
+      const writes = new Map<string, object>([[outPath, asRead(result.raw)], ...children.flatMap(([name, c]): [string, object][] => (isObj(c) ? [[childFile(name), asRead(c.theme)]] : []))]);
       const pending: typeof load = async (target) => {
         const raw = target.path === undefined ? undefined : writes.get(resolve(root, target.path));
         if (raw === undefined) return load(target);
@@ -494,7 +539,7 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
       };
       for (const [name, c] of children) {
         if (!isObj(c) || !isObj(c.theme)) continue;
-        const b = await build(c.theme, { prefix: "df", adapters: [] } as never, { load: pending, file: childFile(name), adapters: [] } as never);
+        const b = await build(asRead(c.theme), { prefix: "df", adapters: [] } as never, { ...inputs(c.theme), load: pending, file: childFile(name) } as never);
         for (const m of b.messages) if (m.level === "error") messages.push({ ...m, fix: m.fix ?? "fix the importer's result", file: shownPath(cwd, childFile(name)) });
       }
     } catch (e) {
@@ -542,7 +587,7 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   for (const w of written.slice(1)) lines.push(`wrote ${w.file} (${w.bytes} bytes)`);
   for (const p of result.pins ?? []) lines.push(`pinned ${p.path} (${p.cell}): ${p.old} -> ${p.new}; to unpin: ${p.unpin}`);
   const own = basename(outPath) === `theme.${format}` && dirname(outPath) === cwd;
-  lines.push(own && cfg?.themes === undefined ? "next: refract build reads it as it is" : configLine(root, out));
+  lines.push(own && cfg?.themes === undefined ? "next: refract build reads it as it is" : configLine(root, themeName(cfg?.themes), out));
   if (children.length > 0) {
     lines.push("and these themes, each beside it:");
     children.forEach(([name, c], i) => lines.push(childLine(root, name, c, `./${written[i + 1]!.file}`)));

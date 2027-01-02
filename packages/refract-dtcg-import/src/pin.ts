@@ -5,9 +5,9 @@
 import type { Message } from "@refractkit/core/adapter";
 import { build } from "@refractkit/core/build";
 import { fromDTCGValue } from "@refractkit/dtcg";
-import { type Json, filesOf, isObj, profileOf } from "./util.js";
+import { type Json, filesOf, hasAlias, isObj, profileOf } from "./util.js";
 import { type Edit, editText } from "./edits.js";
-import { changeText, edited } from "./tolerance.js";
+import { changeText, edited, outsideSrgb } from "./tolerance.js";
 
 /** One pinned edit, one line of the report. */
 export interface Pin {
@@ -425,7 +425,10 @@ export interface Via {
 async function viewOf(raw: Json, load: unknown): Promise<View> {
   let r: Awaited<ReturnType<BuildFn>>;
   try {
-    r = await (build as unknown as BuildFn)(raw, { prefix: "df", adapters: [] } as never, (load === undefined ? {} : { load: (load as Via).load, ...((load as Via).file !== undefined && { file: (load as Via).file }) }) as never);
+    // a raw theme with JSON's `"{path}"` aliases is built as the JSON theme it is
+    const json = hasAlias(raw);
+    const via = load === undefined ? {} : { load: (load as Via).load, ...((load as Via).file !== undefined && { file: (load as Via).file }) };
+    r = await (build as unknown as BuildFn)(json ? { format: 2, ...raw } : raw, { prefix: "df", adapters: [] } as never, { ...via, ...(json && { json: true }) } as never);
   } catch (e) {
     return { error: `the build threw: ${(e as Error).message}`, tokens: new Map() };
   }
@@ -732,7 +735,9 @@ export async function pinEdits(raw0: Json, edits: Edit[], resolver: Json, files:
     const bare = child && isStep(e) && last(e.raw) === "ladder" && getAt(rawIn, tokenOf(e)) === undefined && (reasons.get(e) ?? "").startsWith("it does not build");
     const seed = oldLiteral(index, tokenOf(e), "default");
     const advice = bare ? `The parent writes \`${tokenOf(e)}\` as a bare ladder. To keep it, write \`${JSON.stringify({ base: seed ?? "<the parent's seed>", ladder: { at: { [last(e.path)]: literalOf(index, e) } } })}\` at \`${tokenOf(e)}\` in the child's raw theme, and check the build` : undefined;
-    refused.set(e, handFix(e, reasons.get(e) ?? "it was held back with a pin that failed", child, attempt.find((w) => w.edit === e), advice));
+    const wide = index.get(e.path)?.type === "color" && outsideSrgb(literalOf(index, e));
+    if (wide) refused.set(e, handFix(e, "the new colour is outside sRGB, which a pin cannot hold: a built theme lowers it to fit sRGB, so it never shows as edited", child, undefined, `To keep a colour near it, write one inside sRGB at \`${attempt.find((w) => w.edit === e)?.where ?? e.raw}\` in ${child ? "the child's" : "the"} raw theme by hand, and check the build`));
+    else refused.set(e, handFix(e, reasons.get(e) ?? "it was held back with a pin that failed", child, attempt.find((w) => w.edit === e), advice));
   }
   const pins: Pin[] = [];
   const messages: Message[] = [];

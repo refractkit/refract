@@ -53,3 +53,11 @@ export function walk(doc: Json, visit: { token: (path: string, t: Json, root: bo
     }
   }
 }
+
+/** Whether a raw theme holds an alias string, JSON's form of a reference: core reads it only as a JSON theme. `$extensions`, `$description` and `{ literal }` are not references. */
+export const hasAlias = (v: unknown): boolean => {
+  if (typeof v === "string") return /^\{[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9][A-Za-z0-9_-]*)*\}$/.test(v);
+  if (Array.isArray(v)) return v.some(hasAlias);
+  if (!isObj(v) || "literal" in v) return false;
+  return Object.entries(v).some(([k, x]) => k !== "$extensions" && k !== "$description" && hasAlias(x));
+};

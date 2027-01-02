@@ -30,6 +30,11 @@ export interface ImportOptions {
   file?: string;
   /** Where a relative `extends` of the export leads from the imported files: the one the written theme takes (`child` is the `themes` entry's name, absent for the theme itself). Without it `extends` is written as the export had it. */
   extendsFrom?: (spec: string, child?: string) => string;
+  /**
+   * The `extends` that leads to a file this import writes: the theme's own, or, with `parent`, that child's. A child theme or island that extended an imported object
+   * (`extends: theme`) gets it; without this option it has no `extends`, and a warning says so.
+   */
+  written?: (parent?: string) => string;
 }
 export type { GroupMapping, Edit, Pin };
 
@@ -127,8 +132,29 @@ const dropOverrides = (raw: Json, themes: ImportResult["themes"] & object, gone:
     }
     for (const [name, c] of Object.entries(themes)) if (drop(c.theme, segments(path))) out.push(`${path} of ${name}`);
   }
+  // the last brand value takes the `brands` key with it: core refuses an empty map
+  if (out.length > 0 && isObj(raw["brands"]) && Object.keys(raw["brands"]).length === 0) delete raw["brands"];
   return out;
 };
+
+/** A value that could be read. */
+type Read = Extract<ReturnType<typeof fromDTCGValue>, { converted?: string[] }>;
+/** The value the profile recorded for a cell of a token (`written`), read as a token's value; undefined when it recorded none. */
+const recordedValue = (token: Json | undefined, cell: string): Read | undefined => {
+  const written = token === undefined ? undefined : profileOf(token)?.["written"];
+  const was = isObj(written) ? written[cell] : undefined;
+  if (token === undefined || was === undefined) return undefined;
+  const v = fromDTCGValue({ $type: token["$type"], $value: was } as never);
+  return v.value === undefined ? undefined : (v as Read);
+};
+/** The warning for a `$value` that cannot be read: what the file holds, and what the raw theme gets instead. */
+const unread = (source: string, t: Json, where: string, v: object, kept: Read | undefined): Message => ({
+  code: "import.value-unread",
+  level: "warning",
+  path: source,
+  problem: `the \`${String(t["$type"])}\` value of \`${source}\`${where} could not be read (the file has ${JSON.stringify(t["$value"])}): ${"reason" in v ? String(v.reason) : "no value"}; ${kept === undefined ? "the profile records no value for a token written as a literal, so the raw theme has none" : "the value the profile recorded is kept"}`,
+  fix: kept === undefined ? `write a value in the token file and import again, or write \`${source}\`${where} in the raw theme by hand` : "write a value in the token file if it should change",
+});
 
 /** A copy of `node`'s `$extensions` without the profile; undefined when nothing else is there. */
 const otherExtensions = (node: Json): Json | undefined => {
@@ -179,7 +205,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     return { raw: {}, messages };
   };
   /** A document, parsed: invalid JSON or a document that is not an object is a message, never a throw. */
-  const doc = (name: string, v: unknown, names = false): Json | undefined => {
+  const doc = (name: string, v: unknown, names: boolean | ((d: Json) => boolean) = false): Json | undefined => {
     let d: unknown = v;
     if (typeof v === "string") {
       try {
@@ -193,7 +219,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
       bad("import.bad-file", `files.${name}`, `\`${name}\` is not a JSON object`, "a DTCG document is an object of groups and tokens");
       return undefined;
     }
-    const k = badKey(d, "", names);
+    const k = badKey(d, "", typeof names === "function" ? names(d) : names);
     if (k !== undefined) {
       bad("import.bad-path", `files.${name}`, `\`${name}\` has the key \`${k}\`, which reaches an object's prototype`, "remove the key");
       return undefined;
@@ -216,7 +242,9 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     const d = doc(only, input.files[only], true);
     return d === undefined ? { raw: {}, messages } : { raw: importTokens({ single: d, file: () => undefined }, options.groupMapping, messages), messages };
   }
-  const resolver = doc(resolverName, resolverIn);
+  // a document with no sets, modifiers or resolutionOrder is itself the one token file, whose names may be any
+  const isResolver = (d: Json): boolean => ["sets", "modifiers", "resolutionOrder"].some((k) => k in d);
+  const resolver = doc(resolverName, resolverIn, (d) => !isResolver(d));
   if (resolver === undefined) return { raw: {}, messages };
   // a file only a modifier's context names may be missing: that mode's values are not there, and the rest imports
   const inSets = new Set(Object.values(isObj(resolver["sets"]) ? (resolver["sets"] as Json) : {}).flatMap((x) => (isObj(x) ? filesOf(resolver, x["sources"]) : [])));
@@ -241,8 +269,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
   const root = rootProfileOf(resolver);
   if (root === undefined) {
     // no profile: a DTCG file from another tool, imported as tokens only (a document with no sets, modifiers or resolutionOrder is itself the one token file)
-    const isResolver = ["sets", "modifiers", "resolutionOrder"].some((k) => k in resolver);
-    return { raw: importTokens(isResolver ? { resolver, file } : { single: resolver, file }, options.groupMapping, messages), messages };
+    return { raw: importTokens(isResolver(resolver) ? { resolver, file } : { single: resolver, file }, options.groupMapping, messages), messages };
   }
   if (root["version"] !== 2)
     return bad("import.profile-version", "", `the profile is version ${String(root["version"])}, this importer reads version 2`, "run `refract migrate <file>` on a version 1 file: it writes the 0.2 theme; or use the importer that wrote the file");
@@ -251,8 +278,11 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     ? Object.fromEntries(
         Object.entries(root["children"] as Json).flatMap(([name, c]) => {
           if (!isObj(c) || !isObj(c["own"])) return [];
-          if (c["extendsImported"] === true) messages.push({ code: "import.extends-imported", level: "warning", path: `themes.${name}.extends`, problem: `the \`${name}\` theme extended an object, not a named theme or package, so the import has no \`extends\` to write`, fix: "add `extends` naming the parent theme's file or package" });
-          const theme = typeof c["extends"] === "string" ? { extends: options.extendsFrom?.(c["extends"], name) ?? c["extends"], ...(clone(c["own"]) as Json) } : (clone(c["own"]) as Json);
+          // a scoped child's parent is the theme itself, or the island it sits inside: both are files this import writes
+          const parent = c["extendsImported"] === true ? options.written?.(Array.isArray(c["inside"]) ? (c["inside"] as string[]).at(-1) : undefined) : undefined;
+          if (c["extendsImported"] === true && parent === undefined) messages.push({ code: "import.extends-imported", level: "warning", path: `themes.${name}.extends`, problem: `the \`${name}\` theme extended an object, not a named theme or package, so the import has no \`extends\` to write`, fix: "add `extends` naming the parent theme's file or package" });
+          const spec = typeof c["extends"] === "string" ? (options.extendsFrom?.(c["extends"], name) ?? c["extends"]) : parent;
+          const theme = spec === undefined ? (clone(c["own"]) as Json) : { extends: spec, ...(clone(c["own"]) as Json) };
           return [[name, { route: String(c["route"]), ...(typeof c["selector"] === "string" && { selector: c["selector"] }), theme }]];
         }),
       )
@@ -346,6 +376,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
   const plainRoots = new Set<string>();
   const plainSources: string[] = []; // the raw paths placed from a plain token's `$value`
   const basePaths = new Set<string>(); // the DTCG paths of the base files' tokens
+  const recordedBy = new Map<string, Json>(); // each base token by its DTCG path: a context file's token carries no profile of its own
   const plain: [string, Json, boolean][] = []; // source, token, whether it is its group's `$root` (its entry is the group object: `{ base, … }`)
   for (const name of base) {
     const doc = file(name);
@@ -367,6 +398,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
       },
       token: (path, t, isRoot) => {
         basePaths.add(path);
+        recordedBy.set(path, t);
         const p = profileOf(t);
         // a token with no `source` is at its own path (the export leaves it out when it is the path)
         const source = sourceOf(t, path);
@@ -403,12 +435,14 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
               messages.push({ code: "import.no-source", level: "warning", path, problem: `the token \`${path}\` in ${name} has no base token and sits under a raw entry the profile carries, so this import doesn't place it`, fix: "the group is rebuilt from its raw entry: add the value to the raw theme by hand" });
               return;
             }
-            const v = fromDTCGValue(t as never);
-            if (v.value !== undefined) modeReads.push([source, `${source} ${mode}=${ctx}`, v]);
+            let v = fromDTCGValue(t as never);
             if (v.value === undefined) {
-              messages.push({ code: "import.value-unread", level: "warning", path: source, problem: `the \`${String(t["$type"])}\` value for ${mode}=${ctx} could not be read: ${"reason" in v ? v.reason : "no value"}`, fix: "write the token's value for that mode by hand" });
-              return;
+              const kept = recordedValue(recordedBy.get(path), `${mode}=${ctx}`);
+              messages.push(unread(source, t, ` for ${mode}=${ctx}`, v, kept));
+              if (kept === undefined) return;
+              v = kept;
             }
+            modeReads.push([source, `${source} ${mode}=${ctx}`, v]);
             const byMode = cells.get(source) ?? new Map<string, Map<string, unknown>>();
             const byCtx = byMode.get(mode) ?? new Map<string, unknown>();
             byCtx.set(ctx, v.value);
@@ -425,10 +459,12 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
       if (!isObj(profileOf(t)?.["written"])) messages.push({ code: "import.no-source", level: "warning", path: source, problem: `the token \`${source}\` sits under a raw entry the profile carries (a generator's group), which is rebuilt from that entry, so this import doesn't place it`, fix: "add the value to the raw theme by hand, in the group's own entry (a ladder step: `ladder.at`)" });
       continue;
     }
-    const v = fromDTCGValue(t as never);
+    let v = fromDTCGValue(t as never);
     if (v.value === undefined) {
-      messages.push({ code: "import.value-unread", level: "warning", path: source, problem: `the \`${String(t["$type"])}\` value could not be read: ${"reason" in v ? v.reason : "no value"}`, fix: "write the token's value by hand" });
-      continue;
+      const kept = recordedValue(t, "default");
+      messages.push(unread(source, t, "", v, kept));
+      if (kept === undefined) continue;
+      v = kept;
     }
     noted(source, v);
     plainSources.push(source);

@@ -90,6 +90,13 @@ const toSrgb = (space: string, c: number[]): number[] | undefined => {
       return undefined;
   }
 };
+/** Whether a raw colour literal is an `oklch()` no sRGB colour equals (a colour of a wider space is read as one). */
+export const outsideSrgb = (v: unknown): boolean => {
+  const m = typeof v === "string" ? /^oklch\(\s*([\d.]+)\s+([\d.]+)\s+(-?[\d.]+)/.exec(v) : null;
+  if (m === null) return false;
+  const [l, c, h] = [Number(m[1]), Number(m[2]), (Number(m[3]) * Math.PI) / 180];
+  return oklab(l, c * Math.cos(h), c * Math.sin(h)).some((x) => x < -0.001 || x > 1.001);
+};
 const HEX = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const colourOf = (v: unknown): Rgba | Other | undefined => {
   if (typeof v === "string") {

@@ -94,10 +94,12 @@ Every other `import.<code>` is a warning or a note about what the importer could
 
 <a id="rule-import-lossless"></a>
 A file with Refract's profile (`profile: true`) imports to the raw theme it was exported from: the same entries, values and key order, and
-so the same model. A child theme imports to the child, with its `extends` and its own layer.
+so the same model. A child theme imports to the child, with its `extends` and its own layer. A JSON theme's `"{path}"` aliases stay as they are in a `.json` output; a `.ts` output writes each as `ref("path")`.
 
 <a id="rule-import-extends"></a>
-When you write into another folder, a relative `extends` still leads to a file. A brand or island whose parent this import writes extends that written file. Any other parent is found beside the theme that wrote it (the config's `themes`) and its path is rewritten from the output folder. If no file is found, nothing is written and the message names the path.
+When you write into another folder, a relative `extends` still leads to a file. A brand or island whose parent this import writes extends that written file, also when it extended an imported object (`extends: theme`, or the island it sits inside). Any other parent named by a path is found beside the theme that wrote it (the config's `themes`) and its path is rewritten from the output folder. If no file is found, nothing is written and the message names the path.
+
+The profile does not hold an imported parent. So a theme that is itself a child of an imported object comes back without `extends`, with the warning `import.extends-imported`, and is written only if its own layer builds alone; add `extends` by hand. A scoped child that extends an object which is neither the theme nor an island is read as a child of the theme.
 
 <a id="rule-import-missing-mode"></a>
 A mode's file that is missing is a warning (`import.resolver-skipped`), and the rest imports. A missing base file stops the import.
@@ -182,12 +184,12 @@ edited in a tool that does not know the profile leaves every derived cell equal 
 new seed.
 
 <a id="rule-import-plain"></a>
-With the profile, a token or a mode's value that is gone from the files is reported (`import.deleted`), with what happens to it: a generated one is rebuilt from the raw theme, a plain one (you wrote it as a literal) leaves the theme. A brand's or island's value for a token that left is removed too, since those can only change a token the theme has. A plain length whose unit changed is reported as well (`import.unit-changed`): the profile records a token's name and unit, not its number, so the raw theme takes the value as the file has it. A colour converted to `oklch()` or a gradient position clamped to 0 to 1 is reported as on any import. Without the profile nothing can be said about a deletion: the import has nothing to compare the files with.
+With the profile, a token or a mode's value that is gone from the files is reported (`import.deleted`), with what happens to it: a generated one is rebuilt from the raw theme, a plain one (you wrote it as a literal) leaves the theme. A brand's or island's value for a token that left is removed too, since those can only change a token the theme has. A plain length whose unit changed is reported as well (`import.unit-changed`): the profile records a token's name and unit, not its number, so the raw theme takes the value as the file has it. A `$value` that cannot be read is a warning (`import.value-unread`) with what the file holds: the value the profile recorded for the token is kept, and the profile records none for one you wrote as a literal. A colour converted to `oklch()` or a gradient position clamped to 0 to 1 is reported as on any import. Without the profile nothing can be said about a deletion: the import has nothing to compare the files with.
 
 <a id="rule-import-pin"></a>
 When a designer moves a derived value, the import keeps the edit: a ladder step edited in one mode becomes `ladder.at`
 inside that mode's entry, an edit in every cell becomes the base's `ladder.at`, and any other derived value becomes a
-literal in that cell of the token's `modes` table. Each pin prints a line with its path, mode, old and new value and how
+literal in that cell of the token's `modes` table. A colour outside sRGB is not pinned, and the warning says so. Each pin prints a line with its path, mode, old and new value and how
 to unpin it (delete the `ladder.at` entry or the literal). A pinned shade stops following the seed.
 
 ### Two files from a design tool
@@ -290,7 +292,7 @@ required to build.
 ```
 
 <a id="rule-importer-call"></a>
-The call is the whole contract. The package's default export is the function (the CommonJS build is read first), core calls it as `(input, options)` and the package must be a direct dependency of the project. `input` is `{ resolver, files }`: the text of the file you ran `import` on, and the text of every file its `$ref`s name, by the name the `$ref` uses. `options` is `{ load, file, extendsFrom }`: the loader of `extends` that `build` uses, the file the raw theme will be written to, and `extendsFrom(path, child?)`, the path a relative `extends` takes from the written files. The result may also carry `themes` (scoped children) and `pins`. A complete importer for a `*.colors.json` file of names and hex strings:
+The call is the whole contract. The package's default export is the function (the CommonJS build is read first), core calls it as `(input, options)` and the package must be a direct dependency of the project. `input` is `{ resolver, files }`: the text of the file you ran `import` on, and the text of every file its `$ref`s name, by the name the `$ref` uses. `options` is `{ load, file, extendsFrom, written }`: the loader of `extends` that `build` uses, the file the raw theme will be written to, and `extendsFrom(path, child?)`, the path a relative `extends` takes from the written files. The result may also carry `themes` (scoped children) and `pins`. `options.written(parent?)` is the path, from a child's folder, of the file the theme (or the child named `parent`) will be written to. A complete importer for a `*.colors.json` file of names and hex strings:
 
 <!-- docs-check: skip plain JavaScript run by node, outside the project's theme files -->
 ```js

@@ -28,6 +28,8 @@ export interface Child {
   selector?: string;
   extends?: string;
   extendsImported?: true;
+  /** For an imported parent: the islands this one sits inside, outermost first, so an import writes `extends` to the innermost. Absent when its parent is the theme. */
+  inside?: readonly string[];
   own: unknown;
 }
 
@@ -43,7 +45,8 @@ export const childrenOf = (model: ThemeModel, given: Given | undefined): Record<
   for (const [name, c] of Object.entries(given ?? {})) {
     if (c.route === "mode" ? !modeNames.has(name) : !islands.has(name)) continue;
     const selector = c.selector ?? (c.route === "mode" ? made?.selectors?.[name] : undefined);
-    out[name] = { route: c.route, ...(selector !== undefined && { selector }), ...(typeof c.extends === "string" && { extends: c.extends }), ...(c.extends === true && { extendsImported: true as const }), own: c.own };
+    const inside = c.extends === true ? model.scopes?.find((s) => s.name === name)?.inside : undefined;
+    out[name] = { route: c.route, ...(selector !== undefined && { selector }), ...(typeof c.extends === "string" && { extends: c.extends }), ...(c.extends === true && { extendsImported: true as const }), ...(inside !== undefined && { inside }), own: c.own };
   }
   return out;
 };
