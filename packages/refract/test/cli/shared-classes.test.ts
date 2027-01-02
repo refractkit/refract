@@ -1,4 +1,4 @@
-// `check.shared-classes`: a class attribute an app writes by hand, under `strategy: "atomic"`. Run against temp projects, the class strings read from the build's own manifest.
+// `check.shared-classes`: a class string an app writes by hand, under `strategy: "atomic"`. Run against temp projects, the class strings read from the build's own manifest.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -28,9 +28,9 @@ function project(files: Record<string, string>, config: Record<string, unknown> 
   symlinkSync(join(PKG, "..", "refract-css"), join(dir, "node_modules", "@refractkit", "css"), "dir");
   return dir;
 }
-async function run(dir: string, command = "check"): Promise<{ code: number; said: { file: string; line: number; level: string; problem: string; fix: string }[] }> {
+async function run(dir: string, ...argv: string[]): Promise<{ code: number; said: { file: string; line: number; level: string; problem: string; fix: string }[] }> {
   let out = "";
-  const code = await main([command, "--json"], { cwd: dir, stdout: { write: (t) => (out += t) }, stderr: { write: () => undefined } });
+  const code = await main([...(argv.length === 0 ? ["check"] : argv), "--json"], { cwd: dir, stdout: { write: (t) => (out += t) }, stderr: { write: () => undefined } });
   return { code, said: JSON.parse(out).messages.filter((m: { code: string }) => m.code === "check.shared-classes") };
 }
 const of = async (html: string, config?: Record<string, unknown>, file = "index.html") => (await run(project({ [file]: html }, config))).said;
@@ -47,28 +47,74 @@ describe("check.shared-classes", () => {
     const { code, said } = await run(dir);
     expect(code).toBe(0);
     expect(said.map((m) => [m.file, m.line, m.level])).toEqual([["index.html", 2, "warning"]]);
-    expect(said[0]!.problem).toContain("t-card lacks t_p-md, t_text-ink");
+    expect(said[0]!.problem).toContain("t-card (line 2) lacks t_p-md, t_text-ink");
     expect(said[0]!.fix).toContain('"t-card t_p-md t_text-ink"');
   });
   it("an old class is named; so is one that is missing beside it", async () => {
     const [m, ...rest] = await of('<div class="t-card t_p-lg t_text-ink">x</div>');
     expect(rest).toEqual([]);
-    expect(m!.problem).toContain("lacks t_p-md and has t_p-lg, which the part does not");
+    expect(m!.problem).toContain("lacks t_p-md and has t_p-lg, not a class of the part now");
   });
   it.each([
     ["the whole string, in any order and with classes of the app", '<div class="mine t_text-ink t-card t_p-md">'],
     ["two parts on one element", '<div class="t-card t-tag t_p-md t_flex t_text-ink">'],
     ["a part with no shared class", '<div class="t-plain">'],
-    ["a value filled in at run time", '<div className={`t-card ${more}`}>'],
-    ["a template's value", '<div class="t-card {{ more }}">'],
-    ["words that look like a shared class, and a class in a script", '<script>const t_title = "t_title"; el.classList.contains("t-card"); el.querySelector(".t-card")</script><p class="t_title">'],
+    ["some of the classes beside a template's value", '<div class="t-card t_p-md {{ more }}">'],
+    ["a class in a comment", '<!-- <div class="t-card"> -->'],
+    ["a selector, a question and a class that is taken away", '<script>document.querySelector(\'[class="t-card"]\'); el.querySelector(".t-card"); el.classList.contains("t-card"); el.classList.remove("t-card"); const t_title = "t_title";</script><p class="t_title">'],
+    ["a class of the app's own that starts as a shared one", '<style>.t_custom { top: 0 }</style><div class="t-plain t_custom">'],
   ])("says nothing of %s", async (_, html) => {
-    expect(await of(html, {}, html.includes("className") ? "src/A.tsx" : "index.html")).toEqual([]);
+    expect(await of(html)).toEqual([]);
   });
-  it("an old class is said beside a value filled in at run time; what is missing is not", async () => {
-    const [m] = await of("export const A = () => <div className={`t-card t_p-lg ${more}`} />;", {}, "src/A.tsx");
-    expect(m!.problem).toContain("t-card has t_p-lg");
-    expect(m!.problem).not.toContain("lacks");
+  it.each([
+    ["some of the classes beside a value", "<div className={`t-card t_p-md ${more}`} />"],
+    ["the classes in other strings of the call", '<div className={cn("t-card", "t_p-md", on && "t_text-ink")} />'],
+    ["a name that runs on", "<div className={`t-card${size}`} />"],
+    ["a comment", '// <div className="t-card" />'],
+    ["a string that is no class", 'const id = "t-card";'],
+  ])("says nothing of %s in code", async (_, code) => {
+    expect(await of(`export const A = () => ${code}`, {}, "src/A.tsx")).toEqual([]);
+  });
+  it.each([
+    ["an attribute", '<div className="t-card" />'],
+    ["an attribute's expression", '<div className={"t-card"} />'],
+    ["a class helper", '<div className={clsx("t-card", className)} />'],
+    ["a template", "<div className={`t-card ${className}`} />"],
+    ["a sum", '<div className={"t-card " + className} />'],
+    ["a choice", '<div className={on ? "t-card" : "mine"} />'],
+    ["a property", 'createElement("div", { className: "t-card" })'],
+    ["an added class", 'el.classList.add("t-card")'],
+    ["markup in a string", "root.innerHTML = '<div class=\"t-card\">'"],
+  ])("the part's own class alone is said in %s", async (_, code) => {
+    const said = await of(`const a = 1;\nexport const A = () => ${code}`, {}, "src/A.tsx");
+    expect(said.map((m) => [m.file, m.line])).toEqual([["src/A.tsx", 2]]);
+    expect(said[0]!.problem).toContain("t-card (line 2) lacks t_p-md, t_text-ink");
+  });
+  it.each([
+    ["Vue, a string", `<template><div :class="'t-card'" /></template>`, "src/A.vue"],
+    ["Vue, a list", `<template><div :class="['t-card', x]" /></template>`, "src/A.vue"],
+    ["Vue, an object", `<template><div :class="{ 't-card': on }" /></template>`, "src/A.vue"],
+    ["Angular", `<div [class]="'t-card'"></div>`, "src/a.component.html"],
+    ["Svelte", `<div class="t-card {extra}"></div>`, "src/A.svelte"],
+    ["Astro", `<div class:list={["t-card", { on }]}></div>`, "src/A.astro"],
+  ])("and in %s", async (_, code, file) => {
+    expect(await of(code, {}, file)).toHaveLength(1);
+  });
+  it.each(["README.md", "src/__snapshots__/a.test.tsx.snap", "data.json"])("does not read %s", async (file) => {
+    expect(await of(file === "data.json" ? '{"class": "t-card"}' : '<div class="t-card">', {}, file)).toEqual([]);
+  });
+  it("one message a file; the same string in several places is said once, with its lines", async () => {
+    const [m, ...rest] = await of(`${'<div class="t-card">\n'.repeat(5)}<p class="t-tag">`);
+    expect(rest).toEqual([]);
+    expect(m!.line).toBe(1);
+    expect(m!.problem).toContain("t-card (lines 1, 2, 3 and 2 more) lacks t_p-md, t_text-ink; t-tag (line 6) lacks t_flex, t_text-ink");
+    expect(m!.fix).toContain('"t-card t_p-md t_text-ink", "t-tag t_flex t_text-ink"');
+  });
+  it("the theme's messages turn it off or make it an error", async () => {
+    const at = (level: string) => run(project({ "index.html": '<div class="t-card">' }, { messages: { "check.shared-classes": level } }));
+    expect((await at("off")).said).toEqual([]);
+    const { code, said } = await at("error");
+    expect([code, said.map((m) => m.level)]).toEqual([1, ["error"]]);
   });
   it("says nothing under composed, with no content, and in a build", async () => {
     const html = '<div class="t-card">';
@@ -81,5 +127,12 @@ describe("check.shared-classes", () => {
     const two = (html: string) => run(project({ "other.json": JSON.stringify(other), "index.html": html }, { themes: ["./theme.json", "./other.json"] }));
     expect((await two('<div class="t-card t_p-lg">')).said).toEqual([]);
     expect((await two('<div class="t-card t_p-sm">')).said).toHaveLength(1);
+  });
+  it("and is not judged when one of them is left out or does not build", async () => {
+    const other = { ...THEME, components: { card: { css: { padding: { ref: "layout.spacing.lg" } } } } };
+    const files = (o: unknown) => ({ "other.json": JSON.stringify(o), "index.html": '<div class="t-card t_p-lg">' });
+    const themes = { themes: ["./theme.json", "./other.json"] };
+    expect((await run(project(files(other), themes), "check", "--only", "theme")).said).toEqual([]);
+    expect((await run(project(files({ ...other, components: { card: { css: { padding: { ref: "layout.spacing.none" } } } } }), themes))).said).toEqual([]);
   });
 });

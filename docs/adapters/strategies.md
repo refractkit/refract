@@ -113,14 +113,14 @@ acme-card acme_background-surface acme_flex acme_p-md acme_text-text acme_hover:
 | Classes in devtools | one class, with the part's styles together | the part's class and readable shared ones, with the styles spread over several rules |
 | A CSS file per component | yes, with [`files: "components"`](../reference/values.md#values-adapters-files) | no |
 
-Two large projects, to give an idea. The class strings are each part's string counted once:
+Two large projects, to give an idea. The CSS is not minified, and the class strings are each part's string counted once:
 
 | Project | CSS, `composed` to `atomic` | Class strings, `composed` to `atomic` |
 | --- | --- | --- |
 | A site with about 750 parts | 242.6 to 135.3 kB (18.5 to 14.9 kB gzip) | 21.2 to 68.4 kB |
 | A large design system with about 400 parts | 165.6 to 163.8 kB gzip | 6.7 to 40.4 kB |
 
-The design system barely gains: most of its CSS is utility classes, which are shared already. The CSS file is downloaded once and cached, while the class strings come with the HTML of every page.
+The design system barely gains: most of its CSS is utility classes, which are shared already. The CSS file is downloaded once and cached, while the class strings come with the HTML of every page. On the site, a page with 300 elements would carry about 27 kB of class strings instead of 8, before compression.
 
 Measure your own theme:
 
@@ -133,8 +133,8 @@ It builds the theme both ways and marks the one your config has. For the card, t
 ```txt
 strategies
   composed          1.5 kB, 0.5 kB gzip  class strings 9 B: 1 class per part
-  atomic (yours)    1.6 kB, 0.5 kB gzip  class strings 90 B: 5 shared per part (median), 5 at most
-  an element repeats its part's class string, so HTML grows with atomic and here the CSS file does not shrink
+  atomic (yours)    1.6 kB, 0.5 kB gzip  class strings 90 B: 1 class and 5 shared per part (median), 5 shared at most
+  an element repeats its part's class string, so HTML grows with atomic and here the CSS file grows too
 ```
 
 The [CLI reference](../reference/cli.md#rule-check-list-strategies) says what each number counts.
@@ -158,7 +158,9 @@ Every element looks the same with either strategy.
 
 ## What changes for you
 
-- **Class strings.** Take them from the [helpers](css/helpers.md) or from `manifest.json`. They change when the theme does, so don't write one by hand. `refract check` warns about a `class` attribute in your files that has a part's own class and not its shared ones ([`check.shared-classes`](../reference/messages.md#check.shared-classes)).
+- **Class strings.** Take them from the [helpers](css/helpers.md) or from `manifest.json`. They change when the theme does, so don't write one by hand.
+- **Class strings already in your files.** An element with `class="acme-card"` alone loses the styles of the shared classes. `refract check` finds these in `class` attributes and in calls such as `clsx("acme-card", x)`, and prints the whole string
+  ([`check.shared-classes`](../reference/messages.md#check.shared-classes)). It helps you move over, but it can't see every place: a string you keep in a variable first (`const cls = "acme-card"`) is not found. To turn it off, set it to `"off"` in the config's [`messages`](../reference/config.md#rule-config-messages).
 - **Your own CSS.** Keep targeting the part's own class, such as `.acme-card`. It is always first in the string, even when it has no rule of its own.
 - **A file per component.** `files: "components"` is not available, and the config check refuses it ([`config.atomic-files`](../reference/messages.md#config.atomic-files)).
 - **Sass.** There is no `scss/components/<name>`: loading the theme gives you every component's rules and the shared classes. A part's mixin still writes the part's whole CSS.

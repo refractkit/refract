@@ -252,7 +252,7 @@ function formOf(result: BuildResult, instance: string): ListedForm {
 }
 
 function strategiesOf(result: BuildResult, { config, instance, other }: Compared): ListedStrategies {
-  if (instance === undefined || other === undefined) return { config, error: "nothing to compare: no css adapter in this build" };
+  if (instance === undefined || other === undefined) return { config, error: "nothing to compare: the CSS adapter (@refractkit/css) is not in this build" };
   // the other build's errors are why it has no form; the config's own build has said its errors already, and is listed with what it printed
   const failed = other.messages.find((m) => m.level === "error");
   const mine = formOf(result, instance);
@@ -268,15 +268,16 @@ function strategyLines(s: ListedStrategies): string[] {
   });
   const width = Math.max(...rows.map((r) => r.size.length));
   const lines = rows.map(({ name, form, size }) => {
-    if ("error" in form) return `  ${name}: not available: ${form.error}`;
+    if ("error" in form) return `  ${name === s.config ? `${name} (yours)` : name}: not available: ${form.error}`;
     const c = form.classStrings;
-    const per = name === "composed" ? "1 class per part" : `${c.median} shared per part (median), ${c.max} at most`;
+    const per = name === "composed" ? "1 class per part" : `1 class and ${c.median} shared per part (median), ${c.max} shared at most`;
     return `  ${(name === s.config ? `${name} (yours)` : name).padEnd(16)}  ${size.padEnd(width)}  class strings ${c.bytes < 1000 ? `${c.bytes} B` : kB(c.bytes)}: ${per}`;
   });
   const { composed, atomic } = s;
   if ("error" in composed || "error" in atomic) return lines;
-  // a small theme can print more CSS as atomic, so the line says which it is
-  const css = atomic.raw < composed.raw ? "while the CSS file shrinks" : "and here the CSS file does not shrink";
+  // a small theme can print more CSS as atomic, so the line says which it is; two sizes within 2 % are the same, and compressed is what a page loads
+  const by = atomic.gzip / composed.gzip;
+  const css = by < 0.98 ? "while the CSS file shrinks" : by > 1.02 ? "and here the CSS file grows too" : "and here the CSS file stays about the same";
   return [...lines, `  an element repeats its part's class string, so HTML grows with atomic ${css}`];
 }
 
@@ -284,8 +285,8 @@ function strategyLines(s: ListedStrategies): string[] {
 /** `themePrefix`: what the classes start with, before the dash. */
 export function listTheme(theme: string, result: BuildResult, sections: readonly Section[], prefix?: string, themePrefix = "", compare?: Compared): ThemeList | undefined {
   const model = result.model;
-  if (model === undefined) return undefined;
   const want = new Set(sections);
+  if (model === undefined) return want.has("strategies") && compare !== undefined ? { theme, strategies: strategiesOf(result, compare) } : undefined;
   const vars = variablesOf(result.files);
   const rootSize = model.context.rootSize;
   const out: ThemeList = { theme };

@@ -345,7 +345,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | --- | --- | --- | --- | --- |
 | <a id="check.unknown-variable"></a>`check.unknown-variable` | warning | your CSS reads a variable the build did not print | write a variable the build prints (`refract check --list=variables`) | [cli](../reference/cli.md) |
 | <a id="check.unknown-variable-skipped"></a>`check.unknown-variable-skipped` | note | the scan for unknown variables stopped before the end | nothing: it is a note | [cli](../reference/cli.md) |
-| <a id="check.shared-classes"></a>`check.shared-classes` | warning | under `strategy: "atomic"`, a class attribute in a file of your app holds a part's own class and not the shared classes the part has now, so the element loses those styles | take the class string from the component's helper, or copy it whole from the manifest again | [cli](../reference/cli.md) |
+| <a id="check.shared-classes"></a>`check.shared-classes` | warning | under `strategy: "atomic"`, a class string in a file of your app holds a part's own class and not the shared classes the part has now, so the element loses those styles | take the class string from the component's helper, or copy it whole from the manifest again | [strategies](../adapters/strategies.md) |
 | <a id="check.state-list-both"></a>`check.state-list-both` | warning | a list of states in a condition means both together | for either, write `{ any: [...] }`; for both, silence the code | [states](../theme/states.md) |
 
 ## cli: The command line

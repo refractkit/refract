@@ -452,13 +452,13 @@ trimmed
 ```txt
 strategies
   composed (yours)  242.6 kB, 18.5 kB gzip  class strings 21.2 kB: 1 class per part
-  atomic            135.3 kB, 14.9 kB gzip  class strings 68.4 kB: 4 shared per part (median), 14 at most
+  atomic            135.3 kB, 14.9 kB gzip  class strings 68.4 kB: 1 class and 4 shared per part (median), 14 shared at most
   an element repeats its part's class string, so HTML grows with atomic while the CSS file shrinks
 ```
 
-The first size is the CSS of the config's first CSS instance, as that config prints it (with its `minify` and other options). The class strings are each part's string, counted once. To get the other row, the theme is built once more with the other strategy and that instance alone. Only this section does that. If that build has an error, the row says `not available:` and the error, and the exit code does not change. A small theme can print more CSS as `atomic`, and the last line then says so.
+The first size is the CSS of the config's first CSS instance, its main stylesheet as that config prints it (with its `minify` and other options). The class strings are each part's string, counted once. To get the other row, the theme is built once more with the other strategy and that instance alone. Only this section does that. If that build has an error, the row says `not available:` and the error, and the exit code does not change. When your own build stops, such as over a strict `budget.css`, its row says so and the other one still shows its sizes, without the budget. A small theme can print more CSS as `atomic`; the last line compares the gzip sizes and says so.
 
-With no CSS adapter the section says `nothing to compare: no css adapter in this build`. With `--json` it is `strategies: { config, composed, atomic }`. Each form is `{ raw, gzip, classStrings: { bytes, median, max } }`, where `median` and `max` count the shared classes of a part (0 for `composed`), or `{ error }`. With no CSS adapter it is `{ config, error }`.
+With no CSS adapter the section says `nothing to compare: the CSS adapter (@refractkit/css) is not in this build`. With `--json` it is `strategies: { config, composed, atomic }`. Each form is `{ raw, gzip, classStrings: { bytes, median, max } }`, where `median` and `max` count the shared classes of a part (0 for `composed`), or `{ error }`. With no CSS adapter it is `{ config, error }`.
 
 ## `refract init`
 

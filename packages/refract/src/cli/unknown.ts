@@ -132,16 +132,45 @@ const MARKUP = /<[a-zA-Z][^<>]*?(?<![\w-])class(?:Name)?=\\?["']([^"'<>\\]*)/g;
 /** How much of the code before a string or a bracket is read. */
 const BACK = 80;
 
+/** One string a file writes as classes. `unit`: the attribute, or the whole expression or call it stands in. `alone`: it is the whole value of its attribute. `asks`: a call that only reads or drops classes (`classList.contains`). */
+export interface ClassString {
+  body: string;
+  /** Where the body starts, and where the code goes on after the string. */
+  start: number;
+  after: number;
+  unit: number;
+  alone: boolean;
+  asks: boolean;
+  lineAt: (i: number) => number;
+}
+
 /**
  * The names a file writes as classes, each with its first place (and the first as the start of a built name): in a `class` or `className` attribute or its expression, in a class-list call (nested
  * calls and objects too) and after `@apply`. A string anywhere else, and the text of a page, are none. One pass over the file, with the brackets counted; no parser.
  */
 export function classPlaces(file: string, text: string, lead: string): Map<string, Place[]> {
   const out = new Map<string, Place[]>();
-  const sheet = SHEET.test(file);
   const names = nameIn(lead);
-  /** For each open bracket, whether what stands in it is a class. */
-  const open: { bracket: string; classes: boolean }[] = [];
+  eachClassString(file, text, ({ body, start, after, lineAt }) => {
+    for (const x of body.matchAll(names)) {
+      const name = trimName(x[0]);
+      const end = x.index + x[0].length;
+      // built from parts: `"x-p-" + size`, `x-p-${size}`
+      const built = x[0].endsWith("-") && (body.startsWith("${", end) || (end === body.length && /^\s*\+/.test(text.slice(after, after + 8))));
+      let places = out.get(name);
+      if (places === undefined) out.set(name, (places = []));
+      if (!places.some((p) => (p.built === true) === built)) places.push({ line: lineAt(start + x.index), ...(built && { built }) });
+    }
+  });
+  return out;
+}
+
+/** Each string a file writes as classes, in order: what `classPlaces` reads the names from. */
+export function eachClassString(file: string, text: string, visit: (s: ClassString) => void): void {
+  const sheet = SHEET.test(file);
+  /** For each open bracket, whether what stands in it is a class, the outermost such bracket it is in, and whether that call only asks. */
+  const open: { bracket: string; classes: boolean; unit: number; asks: boolean }[] = [];
+  let units = 0;
   /** The end of the code so far, with the strings emptied and the comments gone. */
   let before = "";
   let from = 0;
@@ -157,7 +186,9 @@ export function classPlaces(file: string, text: string, lead: string): Map<strin
       const c = piece[i]!;
       if (c === "(" || c === "{" || c === "[") {
         const context = piece.slice(Math.max(0, i - BACK), i);
-        open.push({ bracket: c, classes: open[open.length - 1]?.classes === true || ATTRIBUTE.test(context) || (c === "(" && CALL.test(context)) });
+        const outer = open[open.length - 1];
+        if (outer?.classes === true) open.push({ ...outer, bracket: c });
+        else open.push({ bracket: c, classes: ATTRIBUTE.test(context) || (c === "(" && CALL.test(context)), unit: ++units, asks: /\bclassList\.(?!add)\w+\s*$/.test(context) });
       } else if (c === ")" || c === "}" || c === "]") {
         const bracket = c === ")" ? "(" : c === "}" ? "{" : "[";
         let n = open.length - 1;
@@ -167,17 +198,6 @@ export function classPlaces(file: string, text: string, lead: string): Map<strin
     }
     before = piece.slice(-BACK);
   };
-  const find = (body: string, start: number, after: number): void => {
-    for (const x of body.matchAll(names)) {
-      const name = trimName(x[0]);
-      const end = x.index + x[0].length;
-      // built from parts: `"x-p-" + size`, `x-p-${size}`
-      const built = x[0].endsWith("-") && (body.startsWith("${", end) || (end === body.length && /^\s*\+/.test(text.slice(after, after + 8))));
-      let places = out.get(name);
-      if (places === undefined) out.set(name, (places = []));
-      if (!places.some((p) => (p.built === true) === built)) places.push({ line: lineAt(start + x.index), ...(built && { built }) });
-    }
-  };
   for (const m of text.matchAll(TOKEN)) {
     const at = m.index;
     const apply = m[0].startsWith("@apply");
@@ -185,12 +205,17 @@ export function classPlaces(file: string, text: string, lead: string): Map<strin
     code(at);
     from = at + m[0].length;
     if (!apply && quote !== '"' && quote !== "'" && quote !== "`") continue;
-    const classes = apply || (!sheet && (open[open.length - 1]?.classes === true || ATTRIBUTE.test(before)));
+    const inside = open[open.length - 1];
+    const classes = apply || (!sheet && (inside?.classes === true || ATTRIBUTE.test(before)));
+    const value = !apply && ATTRIBUTE.test(before.replace(/\{\s*$/, "")) && !/^\s*(?:[+?]|&&|\|\|)/.test(text.slice(from, from + 8));
     before = (before + (apply ? "@apply" : `${quote}${quote}`)).slice(-BACK);
-    if (classes) find(apply ? m[0].slice(6) : m[0].slice(1, -1), at + (apply ? 6 : 1), from);
-    else if (!sheet && m[0].includes("class")) for (const tag of m[0].matchAll(MARKUP)) find(tag[1]!, at + tag.index + tag[0].length - tag[1]!.length, from);
+    if (classes) visit({ body: apply ? m[0].slice(6) : m[0].slice(1, -1), start: at + (apply ? 6 : 1), after: from, unit: inside?.classes === true ? inside.unit : ++units, alone: value, asks: inside?.asks === true, lineAt });
+    else if (!sheet && m[0].includes("class"))
+      for (const tag of m[0].matchAll(MARKUP)) {
+        const end = tag.index + tag[0].length;
+        visit({ body: tag[1]!, start: at + end - tag[1]!.length, after: from, unit: ++units, alone: /^\\?["']/.test(m[0].slice(end)) && end < m[0].length - 1, asks: false, lineAt });
+      }
   }
-  return out;
 }
 
 /** The classes a stylesheet nests under with `&-` or `&_`: every name that starts as one is the file's own. */

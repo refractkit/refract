@@ -78,7 +78,7 @@ describe("refract check --list=strategies", () => {
       expect(r.code).toBe(0);
       const lines = section(r.out);
       expect(lines[0]).toMatch(config === "composed" ? /^ {2}composed \(yours\) {2}.+ gzip +class strings .+: 1 class per part$/ : /^ {2}composed {10}.+: 1 class per part$/);
-      expect(lines[1]).toMatch(config === "atomic" ? /^ {2}atomic \(yours\) {4}.+ shared per part \(median\), \d+ at most$/ : /^ {2}atomic {12}.+ shared per part \(median\), \d+ at most$/);
+      expect(lines[1]).toMatch(config === "atomic" ? /^ {2}atomic \(yours\) {4}.+: 1 class and [\d.]+ shared per part \(median\), \d+ shared at most$/ : /^ {2}atomic {12}.+: 1 class and [\d.]+ shared per part \(median\), \d+ shared at most$/);
       expect(lines[2]).toMatch(/^ {2}an element repeats its part's class string, so HTML grows with atomic /);
     }
   });
@@ -118,9 +118,16 @@ describe("refract check --list=strategies", () => {
       const dir = project(config);
       builds = 0;
       const r = await run(dir, "check", "--list=strategies", ...only);
-      expect(section(r.out)).toEqual(["  nothing to compare: no css adapter in this build"]);
+      expect(section(r.out)).toEqual(["  nothing to compare: the CSS adapter (@refractkit/css) is not in this build"]);
       expect(builds).toBe(1);
-      expect((await json(dir, "check", "--list=strategies", ...only)).result.list.themes[0].strategies).toEqual({ config: "composed", error: "nothing to compare: no css adapter in this build" });
+      expect((await json(dir, "check", "--list=strategies", ...only)).result.list.themes[0].strategies).toEqual({ config: "composed", error: "nothing to compare: the CSS adapter (@refractkit/css) is not in this build" });
     }
+  });
+  it("shows the other form when the config's own build stops at a strict budget", async () => {
+    const r = await run(project({ ...CSS, budget: { css: "0.1kB", strict: true } }), "check", "--list=strategies");
+    expect(r.code).toBe(1);
+    const lines = section(r.out);
+    expect(lines[0]).toMatch(/composed \(yours\): not available: .*0\.1/);
+    expect(lines[1]).toMatch(/^ {2}atomic .+ gzip/);
   });
 });
