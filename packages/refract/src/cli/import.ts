@@ -5,7 +5,7 @@
 // CommonJS build is read first (as an adapter's is), and its main export, called as `(input, options) → { raw, messages, themes?, pins? }`, is the default export (a compiled `exports.default`
 // too). The input is `{ resolver, files }`: the file as text, and every file its `$ref`s name. A `$ref` is a relative path to a regular file whose real path is inside the project folder (the one
 // with `refract.config.*`, or the nearest `package.json`) and at most 50 MB; an absolute path, a URL or anything else is refused, with no content echoed. `options` is `{ load, file }`: the
-// loader of `extends` (the one `build` uses) and the file the raw theme is written to.
+// loader of `extends` (the one `build` uses) and the file the raw theme is written to; `extendsFrom` says where a relative `extends` leads from the written files.
 // The result is checked before anything is written: it must be `{ raw: object, messages: array }`, and the raw theme goes through core's check (the build with no adapters). A message with level
 // error writes nothing (exit 1). The raw theme is written as JSON or TS (by `--out`'s extension), atomically; the `themes` children as `theme.<name>.json|ts` beside it, never into the config.
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -137,6 +137,63 @@ function pick(all: readonly ImporterEntry[], file: string, kind: string | undefi
   );
 }
 
+/** What a resolver's modifiers say about its files: the `modifier=context` pairs that name each file its sets do not. */
+function modeRefs(doc: unknown): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  if (!isObj(doc) || !isObj(doc["modifiers"])) return out;
+  const inSets = refsOf(doc["sets"] ?? {});
+  for (const [m, mod] of Object.entries(doc["modifiers"])) {
+    if (!isObj(mod) || !isObj(mod["contexts"])) continue;
+    for (const [c, sources] of Object.entries(mod["contexts"])) for (const ref of refsOf(sources)) if (!inSets.has(ref)) out.set(ref, [...(out.get(ref) ?? []), `${m}=${c}`]);
+  }
+  return out;
+}
+
+const parsed = (file: string): unknown => {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return undefined; // not there, or not JSON
+  }
+};
+
+/** A `themes` entry of the project's config that names its theme by a path. */
+interface Entry {
+  name: string;
+  route: unknown;
+  file: string;
+}
+const entriesOf = (root: string, themes: unknown): Entry[] =>
+  Array.isArray(themes) ? themes.flatMap((t: unknown) => (isObj(t) && typeof t["theme"] === "string" && typeof t["name"] === "string" ? [{ name: t["name"], route: t["route"], file: resolve(root, t["theme"]) }] : [])) : [];
+
+/**
+ * Where a relative `extends` of an export leads from the written files. A child theme's or an island's parent that this import writes too is that written file; any other path is read from the folder
+ * of the theme that wrote it (the config's themes, then the project) and written relative to the output folder. `lost` collects the paths that lead to no file.
+ */
+function extendsFrom(root: string, outPath: string, childFile: (name: string) => string, entries: readonly Entry[], lost: Set<string>): (spec: string, child?: string) => string {
+  const outDir = dirname(outPath);
+  const to = (file: string): string => {
+    const r = relative(outDir, file).split(sep).join("/");
+    return r.startsWith("../") ? r : `./${r}`;
+  };
+  return (spec, child) => {
+    if (!/^\.{1,2}(\/|$)/.test(spec)) return spec; // a package or a named theme
+    if (child !== undefined) {
+      const mine = entries.find((e) => e.name === child);
+      if (mine === undefined) return to(outPath);
+      const target = resolve(dirname(mine.file), spec);
+      const parent = entries.find((e) => e.file === target);
+      if (parent !== undefined) return to(parent.route === undefined ? outPath : childFile(parent.name));
+      return existsSync(target) ? to(target) : to(outPath);
+    }
+    const dirs = [...entries.filter((e) => e.route === undefined).map((e) => dirname(e.file)), ...entries.map((e) => dirname(e.file)), root, outDir];
+    const hit = dirs.map((d) => resolve(d, spec)).find((f) => f !== outPath && existsSync(f));
+    if (hit !== undefined) return to(hit);
+    lost.add(spec);
+    return spec;
+  };
+}
+
 /** Every `$ref` of the document that names a file (not `#…`), in order, once. */
 function refsOf(doc: unknown, found: Set<string> = new Set()): Set<string> {
   if (Array.isArray(doc)) for (const x of doc) refsOf(x, found);
@@ -177,7 +234,7 @@ function tooDeep(text: string): boolean {
 const deep = (shown: string): Message => refused(shown, `${shown} is nested deeper than ${MAX_DEPTH} levels`, "flatten the groups of the file", "shape.json-syntax");
 
 /** Reads the document and the files its `$ref`s name (relative paths to regular files inside the project, at most 50 MB each). The messages say what was refused or missing, and the importer is not run then. */
-function readDocument(cwd: string, root: string, path: string, shown: string): { resolver: string; files: Record<string, string> } | Message[] {
+function readDocument(cwd: string, root: string, path: string, shown: string, optional: ReadonlySet<string>): { resolver: string; files: Record<string, string> } | Message[] {
   const text = readFileSync(path, "utf8");
   if (Buffer.byteLength(text) > MAX_BYTES) return [refused(shown, `${shown} is larger than 50 MB`, "split the tokens into smaller files", "import.too-big")];
   let doc: unknown;
@@ -200,7 +257,7 @@ function readDocument(cwd: string, root: string, path: string, shown: string): {
     try {
       real = realpathSync(f);
     } catch {
-      problems.push(refused(shown, `${shown} names ${JSON.stringify(ref)}, but ${shownPath(cwd, f)} does not exist`, "put the file there, or correct the $ref", "import.missing-file"));
+      if (!optional.has(ref)) problems.push(refused(shown, `${shown} names ${JSON.stringify(ref)}, but ${shownPath(cwd, f)} does not exist`, "put the file there, or correct the $ref", "import.missing-file"));
       continue;
     }
     if (!inside(base, real)) {
@@ -397,12 +454,16 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   const run = importerOf(loaded.module);
   if (run === undefined) return hooks.finish(2, [usage(`${found.name} has no importer function as its default export`, `update ${found.name}`)]);
 
-  const doc = readDocument(cwd, root, input, shown);
+  // a DTCG mode file that is missing is the importer's warning, not a stop
+  const doc = readDocument(cwd, root, input, shown, found.kind === "dtcg" ? new Set(modeRefs(parsed(input)).keys()) : new Set());
   if (Array.isArray(doc)) return hooks.finish(1, doc);
   const load = makeLoad(root);
+  const cfg = CONFIG_FILES.some((f) => existsSync(join(root, f))) ? ((await loadConfig(root)).config as { messages?: Record<string, "off" | "error" | "warning" | "note">; themes?: unknown } | undefined) : undefined;
+  const childFile = (name: string): string => join(dirname(outPath), `${basename(outPath, `.${format}`)}.${name.replace(/[^A-Za-z0-9._-]/g, "-")}.${format}`);
+  const lost = new Set<string>();
   let raw: unknown;
   try {
-    raw = await run(doc, { load, file: outPath });
+    raw = await run(doc, { load, file: outPath, extendsFrom: extendsFrom(root, outPath, childFile, entriesOf(root, cfg?.themes), lost) });
   } catch (e) {
     return hooks.finish(1, [{ code: "import.failed", level: "error", path: "", problem: `${found.name} failed on ${shown}: ${e instanceof Error ? e.message : String(e)}`, fix: "check the file, or run another importer with --with <kind>; report it to the importer's authors if the file is valid" }]);
   }
@@ -411,33 +472,41 @@ export async function runImport(args: readonly string[], cwd: string, hooks: Imp
   const result = checked;
   const messages = [...malformed, ...userMessages(result.messages, cwd, input)];
   // a token file a resolver beside it names holds the base values only: the modes and the brands are in the resolver
-  const beside = RESOLVERS.includes(basename(input)) ? undefined : RESOLVERS.map((n) => join(dirname(input), n)).find((p) => {
-    try {
-      return [...refsOf(JSON.parse(readFileSync(p, "utf8")))].some((r) => !isAbsolute(r) && resolve(dirname(p), r) === input);
-    } catch {
-      return false; // no such resolver, or one that is not JSON and so names nothing
-    }
-  });
-  if (beside !== undefined) messages.push({ code: "import.resolver-beside", level: "note", path: "", file: shown, problem: `${shown} is a token file that ${shownPath(cwd, beside)} names: it holds the base values only, and the modes and brands are in ${basename(beside)}`, fix: `import the resolver: refract import ${shownPath(cwd, beside)}` });
+  const beside = RESOLVERS.includes(basename(input)) ? undefined : RESOLVERS.map((n) => join(dirname(input), n)).find((p) => [...refsOf(parsed(p))].some((r) => !isAbsolute(r) && resolve(dirname(p), r) === input));
+  if (beside !== undefined) {
+    // a file only a mode's context names holds that mode's values alone
+    const cells = [...modeRefs(parsed(beside))].find(([r]) => resolve(dirname(beside), r) === input)?.[1];
+    const holds = cells === undefined ? `the base values only, and the modes and brands are in ${basename(beside)}` : `only the values of ${cells.join(", ")}, and the other values are in the files ${basename(beside)} names`;
+    messages.push({ code: "import.resolver-beside", level: "note", path: "", file: shown, problem: `${shown} is a token file that ${shownPath(cwd, beside)} names: it holds ${holds}`, fix: `import the resolver: refract import ${shownPath(cwd, beside)}` });
+  }
   const children = Object.entries(result.themes ?? {});
-  const childFile = (name: string): string => join(dirname(outPath), `${basename(outPath, `.${format}`)}.${name.replace(/[^A-Za-z0-9._-]/g, "-")}.${format}`);
   // core's check of the raw theme (the build with no adapters), as a hand-written one is checked: its errors stop the write
   if (!messages.some((m) => m.level === "error")) {
     try {
       const built = await build(result.raw as object, { prefix: "df", adapters: [] } as never, { load, file: outPath, adapters: [] } as never);
       for (const m of built.messages) if (m.level === "error") messages.push({ ...m, fix: m.fix ?? "fix the importer's result", file: shown });
-      // each child theme too, built from the file it will be written to (its `extends` is read from there)
+      // each child theme too, built from the file it will be written to (its `extends` is read from there; a parent this import writes is not on disk yet)
+      const writes = new Map<string, unknown>([[outPath, withFormat(result.raw)], ...children.flatMap(([name, c]): [string, unknown][] => (isObj(c) ? [[childFile(name), withFormat(c.theme)]] : []))]);
+      const pending: typeof load = async (target) => {
+        const raw = target.path === undefined ? undefined : writes.get(resolve(root, target.path));
+        if (raw === undefined) return load(target);
+        return format === "json" ? { theme: raw, format: "json" } : raw;
+      };
       for (const [name, c] of children) {
         if (!isObj(c) || !isObj(c.theme)) continue;
-        const b = await build(c.theme, { prefix: "df", adapters: [] } as never, { load, file: childFile(name), adapters: [] } as never);
+        const b = await build(c.theme, { prefix: "df", adapters: [] } as never, { load: pending, file: childFile(name), adapters: [] } as never);
         for (const m of b.messages) if (m.level === "error") messages.push({ ...m, fix: m.fix ?? "fix the importer's result", file: shownPath(cwd, childFile(name)) });
       }
     } catch (e) {
       messages.push({ code: "import.failed", level: "error", path: "", problem: `the raw theme ${found.name} returned could not be checked: ${e instanceof Error ? e.message : String(e)}`, fix: "report it to the importer's authors" });
     }
   }
+  // an `extends` that leads to no file: said as what the user has, not as the file the loader looked for
+  for (const spec of lost)
+    for (const [i, m] of messages.entries())
+      if (m.code === "merge.extends-unresolved" && m.problem.includes(JSON.stringify(spec)))
+        messages[i] = { ...m, problem: `the exported theme extends ${JSON.stringify(spec)}, a path next to the theme it was exported from, and no such file is found for ${out}`, fix: `write --out in the folder of that theme, or put the parent at ${JSON.stringify(spec)} next to ${out}` };
   // the config's `messages` levels apply to import's codes as they do to a build's (a registered import.* code can be lowered or switched off)
-  const cfg = CONFIG_FILES.some((f) => existsSync(join(root, f))) ? ((await loadConfig(root)).config as { messages?: Record<string, "off" | "error" | "warning" | "note">; themes?: unknown } | undefined) : undefined;
   const levels = cfg?.messages;
   // the map's `import.*` codes against core's and the installed importers' declared codes (an importer's error can't be lowered, a misspelling gets the nearest); the other areas are an adapter's or the build's to judge:
   // no adapter is loaded here, and `refract build` checks them

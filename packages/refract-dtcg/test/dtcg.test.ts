@@ -109,7 +109,7 @@ describe("modes are modifiers", () => {
     expect(doc["modifiers"]["tone"]).toEqual({ default: "accent", contexts: { accent: [], danger: [{ $ref: "tone.danger.tokens.json" }] }, $extensions: { "com.refractkit.profile": { mode: "tone", contexts: ["accent", "danger"] } } });
     expect(doc["resolutionOrder"]).toEqual([{ $ref: "#/sets/base" }, { $ref: "#/modifiers/theme" }, { $ref: "#/modifiers/tone" }]);
     expect(doc["$extensions"]).toBeUndefined();
-    expect(doc["sets"]["base"]["$extensions"]).toEqual({ "com.refractkit.profile": { version: 2, prefix: "df", registry: { modes: small()["modes"] }, settings: { format: 2 }, order: { "": ["format", "modes", "colors"], colors: Object.keys(small()["colors"]) }, plain: { colors: { $: ["ink", "flat"] } } } }); // the registry as the raw theme writes it (the profile tests are in profile.test.ts)
+    expect(doc["sets"]["base"]["$extensions"]).toEqual({ "com.refractkit.profile": { version: 2, prefix: "df", registry: { modes: small()["modes"] }, settings: { format: 2 }, order: { "": ["format", "modes", "colors"], colors: Object.keys(small()["colors"]) }, tokens: { default: expect.any(Object), "theme=dark": { colors: { $: ["ink", "link"] } }, "tone=danger": { colors: { $: ["signal"] } } } } }); // the registry as the raw theme writes it (the profile tests are in profile.test.ts)
     expect(names.sort()).toEqual(["base.tokens.json", "theme.dark.tokens.json", "theme.resolver.json", "tone.danger.tokens.json"]);
   });
 

@@ -16,7 +16,7 @@ The examples are for an app named `acme-web` (prefix `acme`) with a theme of a b
 <a id="rule-dtcg-adapter"></a>
 Install the adapter (`npm install -D @refractkit/dtcg`), add `"dtcg"` to the config's `adapters` and `refract build` writes the DTCG output into `./refract/dtcg/`, beside the
 other outputs. `refract export dtcg` builds the DTCG instances alone, as `refract build --only <them>`: it is the same
-adapter, not a second path.
+adapter, not a second path. It also removes the files those instances wrote before and no longer write, and leaves every other file.
 
 ```ts config
 import type { RefractConfig } from "@refractkit/core/config";
@@ -65,7 +65,7 @@ itself. A config with no DTCG instance is a usage error (exit 2) that shows the 
 `theme.resolver.json` is a DTCG 2025.10 resolver document. `base.tokens.json` is its base set: every token at its default values.
 There is one more file for each registry mode value that changes a token, named `<mode>.<value>.tokens.json`
 (`theme.dark.tokens.json`, `tone.danger.tokens.json`), holding only the tokens that value changes. The endings are the ones DTCG recommends.
-Up to 0.2.9 the files were `resolver.json`, `tokens.json` and `<mode>.<value>.json`; [import](import.md#rule-import-file-names) still reads them, and a build over an old output folder removes them.
+Up to 0.2.9 the files were `resolver.json`, `tokens.json` and `<mode>.<value>.json`; [import](import.md#rule-import-file-names) still reads them, and `build` or `export dtcg` over an old output folder removes them.
 
 <a id="rule-dtcg-root-alias"></a>
 A validator built on the published JSON Schema refuses aliases that end in `.$root`; the standard allows them, the schema's pattern does not.
@@ -279,7 +279,7 @@ token of a child theme (imported from its own layer). Import compares a cell's `
 and it is not listed as an edit.
 
 <a id="rule-profile-plain"></a>
-For those plain tokens the root keeps one key, `plain`: a tree of names, with each group's own tokens under `$` and its dimensions under `$px` or `$rem`, so an import can tell a token deleted in a tool, or one moved to another unit ([Import](import.md#rule-import-plain)).
+The root also lists every token each file holds, under `tokens`: one tree of names per cell, by the cell names `written` uses (`default`, `theme=dark`), with each group's own tokens under `$` and its dimensions under `$px` or `$rem`. An import can then tell a token or a mode's value deleted in a tool, or a plain one moved to another unit ([Import](import.md#rule-import-plain)). An island's own file is not listed.
 
 <a id="rule-profile-root"></a>
 The root profile, the one on `sets.base`, holds the registry (modes, breakpoints, containers, states, aliases), the tokens left out of the

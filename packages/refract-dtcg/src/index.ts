@@ -397,16 +397,15 @@ export const dtcg = defineAdapter({
     }
     const tree = new Map<string, unknown>();
     const grouped = new Set<string>();
-    // the tokens with no `written` (plain ones), so an import can tell one that was deleted or whose unit changed: a tree of names, each group's own under `$`, and a dimension's under `$px` or `$rem`
-    const plain = new Map<string, unknown>();
-    const unitOf = (c: Cell | undefined): string | undefined => (c?.type === "dimension" && isDict(c.value) ? (c.value["unit"] as string) : undefined);
-    const addPlain = (e: ValueEntry): void => {
-      // the unit only when every cell a file prints has it: an import compares each one with it
-      const unit = unitOf(base.get(e.path));
-      const key = unit !== undefined && [...(single.get(e.path)?.values() ?? [])].every((c) => unitOf(c) === unit) ? `$${unit}` : "$";
-      const seg = core.segments(e.path);
-      let at = plain;
+    // every token each cell's files hold, by the cell names `written` uses, so an import can tell one that was deleted (or, for a plain one, whose unit changed): per cell a tree of names, each group's own under `$`,
+    // and a dimension's under `$px` or `$rem`
+    const record = new Map<string, Map<string, unknown>>();
+    const note = (cell: string, path: string, c?: Cell): void => {
+      const unit = c?.type === "dimension" && isDict(c.value) ? (c.value["unit"] as string) : undefined;
+      const seg = core.segments(path);
+      let at = record.get(cell) ?? record.set(cell, new Map()).get(cell)!;
       for (const s of seg.slice(0, -1)) at = (at.get(s) ?? at.set(s, new Map()).get(s)) as Map<string, unknown>;
+      const key = unit === undefined ? "$" : `$${unit}`;
       ((at.get(key) ?? at.set(key, []).get(key)) as string[]).push(seg[seg.length - 1]!);
     };
     for (const e of inFiles) {
@@ -422,14 +421,14 @@ export const dtcg = defineAdapter({
         const groupProfile = withProfile && (h.own !== undefined || h.settings !== undefined);
         if ((author !== undefined && Object.keys(author).length > 0) || groupProfile) nestedAt(tree, [...core.segments(g), "$extensions"], { ...author, ...(groupProfile && { [PROFILE]: { ...(isDict(h.extensions?.[PROFILE]) ? h.extensions![PROFILE] : {}), ...(h.own !== undefined && { ...(h.own.source !== g && { source: h.own.source }), raw: h.own.raw }), ...(h.own === undefined && h.settings !== undefined && { settings: h.settings }) } }) });
       }
-      const madeHere = madeOn(e);
-      if (withProfile && madeHere === undefined) addPlain(e);
-      nestedAt(tree, place(e.path), leaf(e, base.get(e.path)!, madeHere));
+      note("default", e.path, base.get(e.path));
+      nestedAt(tree, place(e.path), leaf(e, base.get(e.path)!, madeOn(e)));
     }
     // the composites (ADR 0008 decision 3): a foundation mixin whose properties are a typography's or a border's fields, one more token at the mixin's path, its members aliases
     const composites = compositesOf(model, core, { printed: new Map(printed.map((e) => [e.path, base.get(e.path)!.type])), ref, profile: withProfile });
     for (const c of composites.tokens) {
       if (wantsPartial && !wrote(ownRaw!, c.path)) continue;
+      note("default", c.path);
       const ext = c.token["$extensions"] as Dict | undefined; // a composite's profile carries its own `origin` and `written`, and whether the child wrote the mixin (`from`)
       nestedAt(tree, core.segments(c.path), ownRaw === undefined || ext === undefined ? c.token : { ...c.token, $extensions: { ...ext, [PROFILE]: { ...(ext[PROFILE] as Dict), from: wrote(ownRaw, c.path) ? "child" : "parent" } } });
     }
@@ -443,7 +442,10 @@ export const dtcg = defineAdapter({
         const changed = printed.filter((e) => (!wantsPartial || kept.has(e.path) || (m === "brand" && inBrand(e, String(v)))) && cellIn(e, m, String(v)) !== undefined);
         if (changed.length === 0) continue;
         const group = new Map<string, unknown>();
-        for (const e of changed) nestedAt(group, place(e.path), leaf(e, cellIn(e, m, String(v))!));
+        for (const e of changed) {
+          note(`${m}=${String(v)}`, e.path, cellIn(e, m, String(v)));
+          nestedAt(group, place(e.path), leaf(e, cellIn(e, m, String(v))!));
+        }
         // a mode named `island` with a value of an island's name would print the island's file: `_` is never left in a safe name, so `island_mode` is nobody else's
         const stem = m === "island" && (model.scopes ?? []).some((sc) => sc.name === String(v)) ? "island_mode" : fileSafe(m);
         const name = `${stem}.${fileSafe(String(v))}.tokens.json`;
@@ -536,7 +538,7 @@ export const dtcg = defineAdapter({
     const resolver: Dict = {
       version: "2025.10",
       // an island is a set of its own, complete, and not in the resolution order (a reader loads it by name)
-      sets: { base: { sources: [{ $ref: "base.tokens.json" }], ...(withProfile && { $extensions: { [PROFILE]: { version: 2, prefix: ctx.prefix, ...(own !== undefined && typeof layers?.extends === "string" && { extends: layers.extends }), ...(own !== undefined && layers?.extends === true && { extendsImported: true }), ...(wantsPartial && { partial: true }), ...(Object.keys(children).length > 0 && { children }), ...(Object.keys(rootOwn.registry).length > 0 && { registry: rootOwn.registry }), ...(Object.keys(leftOut).length > 0 && { leftOut }), ...(Object.keys(rootOwn.owners).length > 0 && { owners: rootOwn.owners }), ...(Object.keys(rootOwn.settings).length > 0 && { settings: rootOwn.settings }), ...(Object.keys(rootOwn.order).length > 0 && { order: rootOwn.order }), ...(plain.size > 0 && { plain }), ...(own !== undefined && { own }) } } }) }, ...Object.fromEntries((model.scopes ?? []).map((sc) => [`island.${sc.name}`, { sources: [{ $ref: `island.${fileSafe(sc.name)}.tokens.json` }] }])) },
+      sets: { base: { sources: [{ $ref: "base.tokens.json" }], ...(withProfile && { $extensions: { [PROFILE]: { version: 2, prefix: ctx.prefix, ...(own !== undefined && typeof layers?.extends === "string" && { extends: layers.extends }), ...(own !== undefined && layers?.extends === true && { extendsImported: true }), ...(wantsPartial && { partial: true }), ...(Object.keys(children).length > 0 && { children }), ...(Object.keys(rootOwn.registry).length > 0 && { registry: rootOwn.registry }), ...(Object.keys(leftOut).length > 0 && { leftOut }), ...(Object.keys(rootOwn.owners).length > 0 && { owners: rootOwn.owners }), ...(Object.keys(rootOwn.settings).length > 0 && { settings: rootOwn.settings }), ...(Object.keys(rootOwn.order).length > 0 && { order: rootOwn.order }), ...(record.size > 0 && { tokens: record }), ...(own !== undefined && { own }) } } }) }, ...Object.fromEntries((model.scopes ?? []).map((sc) => [`island.${sc.name}`, { sources: [{ $ref: `island.${fileSafe(sc.name)}.tokens.json` }] }])) },
       modifiers,
       resolutionOrder: [{ $ref: "#/sets/base" }, ...modes.map(([m]) => ({ $ref: `#/modifiers/${pointer(m)}` }))],
     };

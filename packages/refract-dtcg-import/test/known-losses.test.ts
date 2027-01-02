@@ -85,16 +85,16 @@ describe("2. a plain token deleted or moved to another unit, with the profile", 
     const { messages } = await fromDTCG({ files: await exported({ format: 2, colors: { brand: { base: "#336699", soft: "#88aacc" } }, layout: { spacing: { base: 4, sm: 2 } } }) });
     expect(messages.filter((m) => m.code === "import.deleted" || m.code === "import.unit-changed")).toEqual([]);
   });
-  it("the key: the plain tokens' names, a dimension's under its unit; a file without it imports as it did", async () => {
+  it("the key: the tokens' names by cell, a dimension's under its unit; a file without it imports as it did", async () => {
     const files = await exported(theme);
     const resolver = JSON.parse(files["theme.resolver.json"]!) as R;
     const p = resolver["sets"]["base"]["$extensions"]["com.refractkit.profile"];
     expect(p["version"]).toBe(2);
-    expect(p["plain"]).toEqual({ colors: { $: ["ink"] }, layout: { spacing: { $px: ["sm", "md"] } } });
-    delete p["plain"];
+    expect(p["tokens"]).toEqual({ default: { colors: { $: ["bg", "ink"] }, layout: { spacing: { $px: ["sm", "md"] } } }, "theme=dark": { colors: { $: ["bg"] } } });
+    delete p["tokens"];
     const old = await fromDTCG({ files: { ...edited(files, change), "theme.resolver.json": JSON.stringify(resolver) } });
     expect(old.messages.filter((m) => m.code === "import.deleted" || m.code === "import.unit-changed")).toEqual([]);
-    expect((await exported(theme, false))["theme.resolver.json"]).not.toContain("plain");
+    expect((await exported(theme, false))["theme.resolver.json"]).not.toContain('"tokens": {');
   });
 });
 

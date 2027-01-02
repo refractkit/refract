@@ -33,6 +33,25 @@ export const editText = (e: Pick<Edit, "cell" | "old" | "new" | "readable">): st
 const SHOWN = 8;
 const list = (items: string[]): string => `${items.slice(0, SHOWN).join(", ")}${items.length > SHOWN ? `, and ${items.length - SHOWN} more` : ""}`;
 
+/** A token's cell the profile lists and the files no longer hold. */
+export interface Gone {
+  path: string;
+  cell: string;
+  /** Whether the import still has it: it is rebuilt from the profile. Else it leaves the theme. */
+  rebuilt: boolean;
+  /** Whether the whole token is gone (no base file holds it). */
+  whole: boolean;
+}
+
+/** The one note of what the files lost: what is rebuilt, what leaves the theme, and the brands and islands whose values for a removed token went with it. */
+export function goneMessage(gone: readonly Gone[], overrides: readonly string[]): Message | undefined {
+  if (gone.length === 0) return undefined;
+  const of = (back: boolean): string[] => gone.filter((g) => g.rebuilt === back).map((g) => `${g.path} (${g.cell})`);
+  const [rebuilt, left] = [of(true), of(false)];
+  const parts = [...(rebuilt.length > 0 ? [`rebuilt from the profile: ${list(rebuilt)}`] : []), ...(left.length > 0 ? [`no longer in the theme: ${list(left)}`] : []), ...(overrides.length > 0 ? [`a brand or an island can only change a token the theme has, so these values are removed too: ${list([...overrides])}`] : [])];
+  return { code: "import.deleted", level: "note", path: "", problem: `${gone.length} cell${gone.length === 1 ? "" : "s"} of the profile ${gone.length === 1 ? "is" : "are"} gone from the files; ${parts.join("; ")}`, fix: "to remove a rebuilt token, remove it from the raw theme; to keep one that is no longer there, put it back in the token file, or write it in the raw theme" };
+}
+
 interface Tok {
   path: string;
   type: unknown;
@@ -65,7 +84,7 @@ function walkTyped(doc: Json, visit: { token: (path: string, t: Json, type: unkn
  * a cell the files lost) and warnings (a context the profile does not know).
  * @param child whether the export is a child theme's (it imports from `own`: no edit is applied).
  */
-export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>, child: boolean): { edits: Edit[]; messages: Message[] } {
+export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>, child: boolean): { edits: Edit[]; messages: Message[]; gone: Gone[] } {
   const edits: Edit[] = [];
   const messages: Message[] = [];
   const cache = new Map<string, Json | undefined>();
@@ -96,6 +115,9 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
   const basePaths = new Set<string>(); // every token of the base files, plain ones too
   const plainVals = new Map<string, Map<string, unknown>>(); // path -> cell -> the `$value` its file holds, for the tokens with no `written` (what an alias to one reads)
   const orphans: string[] = []; // a context file's token whose base token is gone
+  const present = new Map<string, Set<string>>(); // cell -> every token its files hold
+  const unread = new Set<string>(); // cells with a file the input lacks: the import says that itself
+  const holds = (cell: string): Set<string> => present.get(cell) ?? present.set(cell, new Set()).get(cell)!;
 
   /** An alias's value in a cell: the target's `written` for it (else for the default), else its `$value`, through chains. */
   const resolve = (alias: string, cell: string, depth = 0): unknown => {
@@ -182,6 +204,7 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
         },
         token: (path, t, type) => {
           basePaths.add(path);
+          holds("default").add(path);
           plainVals.set(path, new Map([["default", t["$value"]]]));
           const p = profileOf(t);
           // a token with no `written` is a plain one: import reads its `$value`, there is nothing to compare it with (Q1374)
@@ -209,7 +232,10 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
     const mode = (profileOf(mod)?.["mode"] as string | undefined) ?? m;
     for (const [ctx, refs] of Object.entries(mod["contexts"] as Json)) {
       const cell = `${mode}=${ctx}`;
-      const names = filesOf(resolver, refs).filter((n) => file(n) !== undefined);
+      const all = filesOf(resolver, refs);
+      const names = all.filter((n) => file(n) !== undefined);
+      if (names.length < all.length) unread.add(cell);
+      for (const name of names) walkTyped(file(name)!, { group: () => {}, token: (path) => holds(cell).add(path) });
       if (names.length === 0) continue;
       if (profileOf(mod)?.["generated"] === true) continue; // the brand modifier: its values are in the root's `brands`
       // the contexts the export declared (the modifier's profile), else (a file written before) the cells the profile knows
@@ -239,25 +265,26 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
 
   for (const run of cells) run();
 
-  // the plain tokens the profile lists (they have no `written`): one no base file holds was deleted; one whose unit is another than the export's is said, its number not being recorded
+  // the profile lists every token of every cell: one its files no longer hold was deleted; a plain one whose unit is another than the export's is said, its number not being recorded
   const units: string[] = [];
-  const listed = (node: unknown, prefix: string): void => {
+  const recorded: { path: string; cell: string }[] = [];
+  const listed = (node: unknown, cell: string, prefix: string): void => {
     if (!isObj(node)) return;
     for (const [k, v] of Object.entries(node)) {
-      if (!k.startsWith("$")) listed(v, `${prefix}${k}.`);
+      if (!k.startsWith("$")) listed(v, cell, `${prefix}${k}.`);
       else if (Array.isArray(v)) {
         for (const name of v) {
           const path = `${prefix}${String(name)}`;
-          if (loaded.has("default") && !basePaths.has(path)) orphans.push(`${path} (default)`);
-          for (const [cell, value] of k === "$" ? [] : (plainVals.get(path) ?? [])) {
-            const unit = unitIn(value);
-            if (unit !== undefined && unit !== k.slice(1)) units.push(`${path} (${cell}): ${k.slice(1)} to ${unit}`);
-          }
+          recorded.push({ path, cell });
+          if (k === "$" || toks.has(path)) continue;
+          const unit = unitIn(plainVals.get(path)?.get(cell));
+          if (unit !== undefined && unit !== k.slice(1)) units.push(`${path} (${cell}): ${k.slice(1)} to ${unit}`);
         }
       }
     }
   };
-  listed(rootProfileOf(resolver)?.["plain"], "");
+  const record = rootProfileOf(resolver)?.["tokens"];
+  if (isObj(record)) for (const [cell, tree] of Object.entries(record)) listed(tree, cell, "");
 
   // the edits, applied or not: a plain token's cell is read from its `$value` (the profile holds no entry for it, no origin, and no group above carries one); a child theme imports from `own`
   for (const e of pending) {
@@ -283,7 +310,22 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
   if (inlined.length > 0) messages.push({ code: "import.alias-inlined", level: "note", path: "", problem: `${inlined.length} alias${inlined.length === 1 ? " was" : "es were"} replaced by the value it resolves to (${list(inlined)}): not an edit, the alias stays`, fix: "nothing to do; to detach a token from its alias, write the new value in the raw theme" });
   if (rem.length > 0) messages.push({ code: "import.unit-changed", level: "note", path: "", problem: `${rem.length} length${rem.length === 1 ? " is" : "s are"} written in rem for px (or px for rem) at 16 px per rem (${list(rem)}): not an edit`, fix: "nothing to do" });
   if (units.length > 0) messages.push({ code: "import.unit-changed", level: "note", path: "", problem: `${units.length} length${units.length === 1 ? " has" : "s have"} another unit than the export wrote (${list(units)}): a plain token's number is not recorded, so the raw theme takes the value as the file has it`, fix: "check each one; if the length should not change, write it in the raw theme" });
-  const gone = orphans.concat([...toks.values()].flatMap((t) => Object.keys(t.written).filter((c) => loaded.has(c) && !seen.has(`${t.path}\0${c}`)).map((c) => `${t.path} (${c})`)));
-  if (gone.length > 0) messages.push({ code: "import.deleted", level: "note", path: "", problem: `${gone.length} cell${gone.length === 1 ? "" : "s"} of the profile ${gone.length === 1 ? "is" : "are"} gone from the files (${list(gone)}): a made token or a cell is rebuilt from the profile, a plain token no file holds is left out of the import`, fix: "nothing to do; to remove a token, remove it from the raw theme" });
-  return { edits, messages };
+  // a token or a cell that is gone, and what happens to it: the profile rebuilds a generated one, a plain one leaves the theme
+  const root = rootProfileOf(resolver) ?? {};
+  const owned = (path: string): boolean => path.split(".").reduce<unknown>((o, k) => (isObj(o) ? o[k] : undefined), root["owners"]) !== undefined;
+  const rebuilt = (path: string, cell: string): boolean => {
+    if (child || (cell.startsWith("brand=") && (isObj(root["children"]) || owned("brands")))) return true;
+    const t = toks.get(path);
+    if (t !== undefined) return t.profile["raw"] !== undefined || t.profile["origin"] !== undefined || under(t.source);
+    return !basePaths.has(path) && (under(path) || owned(path));
+  };
+  const gone = new Map<string, Gone>();
+  const lose = (path: string, cell: string): void => {
+    gone.set(`${path} (${cell})`, { path, cell, rebuilt: rebuilt(path, cell), whole: !basePaths.has(path) });
+  };
+  for (const { path, cell } of recorded) if (!unread.has(cell) && present.get(cell)?.has(path) !== true) lose(path, cell);
+  // a file written before the profile listed its tokens: the cells `written` has, and a context file's token without its base one
+  for (const path of orphans) lose(path.slice(0, path.lastIndexOf(" (")), "default");
+  for (const t of toks.values()) for (const c of Object.keys(t.written)) if (loaded.has(c) && !seen.has(`${t.path}\0${c}`)) lose(t.path, c);
+  return { edits, messages, gone: [...gone.values()] };
 }

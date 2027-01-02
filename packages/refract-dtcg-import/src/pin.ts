@@ -591,6 +591,8 @@ export interface PinResult {
   refused: Map<Edit, string>;
   /** The applied edits that were undone because the raw theme with them does not build (the profile's value is kept), each with the fix of its `import.edit-unapplied` warning. */
   reverted: Map<Edit, string>;
+  /** What reading each pinned value changed. */
+  read: { where: string; converted?: string[]; notes?: string[] }[];
 }
 
 /**
@@ -647,7 +649,7 @@ export async function pinEdits(raw0: Json, edits: Edit[], resolver: Json, files:
   }
   const fixed = await undoBroken(raw0, edits, index, load);
   const rawIn = fixed.raw;
-  const empty: PinResult = { raw: rawIn, pins: [], messages: [], pinned: [], refused, reverted: fixed.reverted };
+  const empty: PinResult = { raw: rawIn, pins: [], messages: [], pinned: [], refused, reverted: fixed.reverted, read: [] };
   if (cand.length === 0) return empty;
   const ctx = { index, load };
   // the model of the import as it is: what the pins are held against (a theme that does not build has nothing to hold them to)
@@ -747,7 +749,12 @@ export async function pinEdits(raw0: Json, edits: Edit[], resolver: Json, files:
     const said = { path: w.where, problem: `${e.path} (${e.cell}): ${text.line}, ${how}${tail} (from ${e.file})${w.authored ? "; it replaced what the raw theme had there" : ""}`, fix: unpin };
     messages.push(w.authored ? { code: "import.pin-replaced", level: "warning", ...said } : { code: "import.pinned", level: "note", ...said });
   }
-  return { raw, pins, messages, pinned: written.map((w) => w.edit), refused, reverted: fixed.reverted };
+  // what reading each pinned value changed (a converted colour space, a clamped position)
+  const read = written.map((w) => {
+    const v = fromDTCGValue({ $type: index.get(w.edit.path)?.type ?? "", $value: w.edit.new } as never) as { converted?: string[]; notes?: string[] };
+    return { where: `${w.edit.path} ${w.edit.cell}`, ...(v.converted !== undefined && { converted: v.converted }), ...(v.notes !== undefined && { notes: v.notes }) };
+  });
+  return { raw, pins, messages, pinned: written.map((w) => w.edit), refused, reverted: fixed.reverted, read };
 }
 
 export { editText };

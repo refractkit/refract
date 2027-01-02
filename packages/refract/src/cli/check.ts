@@ -58,6 +58,8 @@ export interface CheckFolderInput {
   files: Readonly<Record<string, string | Uint8Array>>;
   /** What the ledger on disk lists (the files an earlier build wrote). */
   ledger: ReadonlySet<string>;
+  /** The files `export` would remove. */
+  gone?: ReadonlySet<string>;
   /** `--only` named instances: a partial build owns nothing it does not write, so no file is extra and the ledger is not compared. */
   partial: boolean;
   strict: boolean;
@@ -291,6 +293,7 @@ export function checkFolder(i: CheckFolderInput): CheckFolderResult {
       else if (c === "differs") stale.changed.push(path);
     }
   }
+  for (const path of i.gone ?? []) if (isFile(resolve(i.dir, path))) stale.extra.push(path);
   if (!i.partial) for (const path of i.ledger) if (!(path in i.files) && isFile(resolve(i.dir, path))) stale.extra.push(path);
   for (const k of ["changed", "missing", "extra"] as const) stale[k].sort();
   const n = stale.changed.length + stale.missing.length + stale.extra.length;

@@ -180,7 +180,7 @@ describe("2. the importer is chosen by the file's name", () => {
     const r = await run(dir, "import", "design.json");
     console.log(`$ refract import design.json (no match)\nstderr:\n${r.err}exit ${r.code}`);
     expect(r.code).toBe(2);
-    expect(r.err).toContain("dtcg for *.tokens.json, *.resolver.json, resolver.json, tokens.json (@refractkit/dtcg-import)");
+    expect(r.err).toContain("dtcg for *.tokens.json, *.tokens, *.resolver.json, resolver.json, tokens.json (@refractkit/dtcg-import)");
     expect(r.err).toContain("--with <kind>");
     const none = await run(project({ "design.json": "{}" }, []), "import", "design.json");
     expect(none.err).toContain("none is installed");
@@ -607,19 +607,18 @@ describe("8. output, messages and ease of use", () => {
     const dir = project({ "refract.config.json": JSON.stringify({ adapters: [{ use: "dtcg", profile: true }], themes: [{ name: "main", theme: "./theme.ts" }, { name: "blue", theme: "./blue.json", route: "island" }] }), "theme.ts": `export default ${JSON.stringify(THEME)};\n`, "blue.json": JSON.stringify({ format: 2, extends: "./theme.ts", colors: { brand: "#0000ff" } }) });
     const b = await run(dir, "export", "dtcg");
     expect(b.code, b.err).toBe(0);
-    // beside the parent it extends by a relative path: it builds, and the child is written next to the output
+    // the island's parent is the theme this import writes: it extends that file, and the child is written next to the output
     const r = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "main.json");
     console.log(`$ refract import refract/dtcg/theme.resolver.json --out main.json (with an island)\nstdout:\n${r.out}stderr:\n${r.err}exit ${r.code}`);
     expect(r.code, r.err).toBe(0);
     expect(r.out).toContain("wrote main.blue.json");
     // the project's config is JSON, so the line is JSON too
     expect(r.out).toContain('  { "name": "blue", "route": "island", "theme": "./main.blue.json" },');
-    expect(JSON.parse(read(dir, "main.blue.json"))).toMatchObject({ extends: "./theme.ts", colors: { brand: "#0000ff" } });
+    expect(JSON.parse(read(dir, "main.blue.json"))).toMatchObject({ extends: "./main.json", colors: { brand: "#0000ff" } });
     expect((await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "main.json")).code).toBe(2); // main.json exists
-    // elsewhere, the child's relative extends no longer reaches its parent: core's check says so and nothing is written
+    // elsewhere too: the parent goes with it
     const far = await run(dir, "import", "refract/dtcg/theme.resolver.json", "--out", "imp/main.json");
-    expect(far.code).toBe(1);
-    expect(far.err).toContain("error[merge.extends-unresolved]");
-    expect(existsSync(join(dir, "imp"))).toBe(false);
+    expect(far.code, far.err).toBe(0);
+    expect(JSON.parse(read(dir, "imp/main.blue.json"))).toMatchObject({ extends: "./main.json" });
   });
 });

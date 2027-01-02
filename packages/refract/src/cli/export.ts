@@ -30,7 +30,7 @@ export function dtcgInstances(adapters: unknown): string[] {
 }
 
 /** Runs `export <target>`: a usage error for a target that is not `dtcg` (or a flag it refuses), the config's own messages when it does not load, an error for no instance, else `build --only` them with the config already loaded. */
-export async function runExport(args: readonly string[], cwd: string, build: (args: string[], loaded: LoadedConfig) => Promise<number>, fail: (code: number, messages: Message[]) => number): Promise<number> {
+export async function runExport(args: readonly string[], cwd: string, build: (args: string[], loaded: LoadedConfig, prune: true) => Promise<number>, fail: (code: number, messages: Message[]) => number): Promise<number> {
   const [target, ...rest] = args;
   const usage = (problem: string, fix: string): number => fail(2, [{ code: "cli.usage", level: "error", path: "", problem, fix }]);
   if (target === undefined || target.startsWith("-")) return usage("export needs what to export", "write refract export dtcg");
@@ -45,5 +45,6 @@ export async function runExport(args: readonly string[], cwd: string, build: (ar
       "the config has no dtcg adapter instance, so there is nothing to export with",
       `add "dtcg" to adapters in ${configFileOf(cwd).file}: ${configFileOf(cwd).json ? '"adapters"' : "adapters"}: ["css", "dtcg"] (and install @refractkit/dtcg)`,
     );
-  return build(["--only", [...new Set(names)].join(","), ...rest], loaded);
+  // `prune`: the files these instances wrote before and no longer write are removed, as a whole build does (never another instance's)
+  return build(["--only", [...new Set(names)].join(","), ...rest], loaded, true);
 }

@@ -274,6 +274,10 @@
             "level": "warning",
             "doc": "#import.unplaced"
           },
+          "import.value-adjusted": {
+            "level": "note",
+            "doc": "#import.value-adjusted"
+          },
           "import.value-unread": {
             "level": "warning",
             "doc": "#import.value-unread"

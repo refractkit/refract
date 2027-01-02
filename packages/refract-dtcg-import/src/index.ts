@@ -7,7 +7,7 @@
 import type { Message } from "@refractkit/core/adapter";
 import { fromDTCGValue } from "@refractkit/dtcg";
 import { type Json, filesOf, isObj, PROFILE, profileOf, rootProfileOf, sourceOf, walk } from "./util.js";
-import { type Edit, editText, editsOf } from "./edits.js";
+import { type Edit, type Gone, editText, editsOf, goneMessage } from "./edits.js";
 import { type Pin, plainCheck, pinEdits } from "./pin.js";
 import { type GroupMapping, importTokens } from "./tokens.js";
 
@@ -28,6 +28,8 @@ export interface ImportOptions {
   load?: (target: { name: string }) => unknown;
   /** The file the raw theme will be written to: a child theme's relative `extends` is read from its folder, and the pin check builds with it as the theme's file. */
   file?: string;
+  /** Where a relative `extends` of the export leads from the imported files: the one the written theme takes (`child` is the `themes` entry's name, absent for the theme itself). Without it `extends` is written as the export had it. */
+  extendsFrom?: (spec: string, child?: string) => string;
 }
 export type { GroupMapping, Edit, Pin };
 
@@ -82,6 +84,52 @@ const badKey = (v: unknown, at = "", names = false): string | undefined => {
   }
   return undefined;
 };
+/** Removes `keys` from `entry`, its entry at the path or a cell of a group's `modes` table above it, with the objects that empties; whether it removed anything. */
+const drop = (entry: unknown, keys: readonly string[]): boolean => {
+  if (!isObj(entry)) return false;
+  const [head, ...rest] = keys as [string, ...string[]];
+  let done = false;
+  const prune = (o: Json, k: string, rest: readonly string[]): void => {
+    if (!Object.prototype.hasOwnProperty.call(o, k)) return;
+    if (rest.length === 0) {
+      delete o[k];
+      done = true;
+    } else if (drop(o[k], rest)) {
+      done = true;
+      if (Object.keys(o[k] as Json).length === 0) delete o[k];
+    }
+  };
+  prune(entry, head, rest);
+  const modes = entry["modes"];
+  if (isObj(modes)) {
+    for (const table of Object.values(modes)) if (isObj(table)) for (const cell of Object.values(table)) if (isObj(cell)) prune(cell, head, rest);
+    for (const [m, table] of Object.entries(modes)) {
+      if (!isObj(table)) continue;
+      for (const [c, cell] of Object.entries(table)) if (isObj(cell) && Object.keys(cell).length === 0) delete table[c];
+      if (Object.keys(table).length === 0) delete modes[m];
+    }
+    if (Object.keys(modes).length === 0) delete entry["modes"];
+  }
+  return done;
+};
+
+/** A brand or an island cannot set a token the theme no longer has: its values for a removed one are taken out of the raw theme and the `themes` children, and listed. */
+const dropOverrides = (raw: Json, themes: ImportResult["themes"] & object, gone: readonly Gone[]): string[] => {
+  const at = (path: string): unknown => segments(path).reduce<unknown>((o, k) => (isObj(o) ? o[k] : undefined), raw);
+  const removed = [...new Set(gone.filter((g) => g.whole && !g.rebuilt).map((g) => g.path))].filter((p) => at(p) === undefined);
+  const out: string[] = [];
+  for (const path of removed) {
+    const brands = isObj(raw["brands"]) ? (raw["brands"] as Json) : {};
+    for (const [name, entry] of Object.entries(brands)) {
+      if (!drop(entry, segments(path))) continue;
+      out.push(`${path} of the brand ${name}`);
+      if (isObj(entry) && Object.keys(entry).length === 0) delete brands[name];
+    }
+    for (const [name, c] of Object.entries(themes)) if (drop(c.theme, segments(path))) out.push(`${path} of ${name}`);
+  }
+  return out;
+};
+
 /** A copy of `node`'s `$extensions` without the profile; undefined when nothing else is there. */
 const otherExtensions = (node: Json): Json | undefined => {
   const ext = node["$extensions"];
@@ -170,12 +218,21 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
   }
   const resolver = doc(resolverName, resolverIn);
   if (resolver === undefined) return { raw: {}, messages };
+  // a file only a modifier's context names may be missing: that mode's values are not there, and the rest imports
+  const inSets = new Set(Object.values(isObj(resolver["sets"]) ? (resolver["sets"] as Json) : {}).flatMap((x) => (isObj(x) ? filesOf(resolver, x["sources"]) : [])));
+  const modeFiles = new Map<string, string[]>(); // name -> the `modifier=context` cells that read it
+  for (const [m, mod] of Object.entries(isObj(resolver["modifiers"]) ? (resolver["modifiers"] as Json) : {})) {
+    if (!isObj(mod) || !isObj(mod["contexts"])) continue;
+    for (const [c, refs] of Object.entries(mod["contexts"] as Json)) for (const name of filesOf(resolver, refs)) if (!inSets.has(name)) modeFiles.set(name, [...(modeFiles.get(name) ?? []), `${m}=${c}`]);
+  }
+  for (const [name, cells] of modeFiles)
+    if (input.files[name] === undefined) messages.push({ code: "import.resolver-skipped", level: "warning", path: `files.${name}`, problem: `\`${name}\` is missing, so the values it holds (${cells.join(", ")}) are not imported from the files`, fix: `pass \`${name}\` with the other files, or leave it if that mode has no value of its own` });
   const files = new Map<string, Json | undefined>();
   const file = (name: string): Json | undefined => {
     if (!files.has(name)) {
       const v = input.files[name];
       if (v === undefined) {
-        bad("import.missing-file", `files.${name}`, `the resolver names \`${name}\` but the input has no such file`, `pass \`${name}\` in \`files\``);
+        if (!modeFiles.has(name)) bad("import.missing-file", `files.${name}`, `the resolver names \`${name}\` but the input has no such file`, `pass \`${name}\` in \`files\``);
         files.set(name, undefined);
       } else files.set(name, doc(name, v, rootProfileOf(resolver) === undefined));
     }
@@ -195,7 +252,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
         Object.entries(root["children"] as Json).flatMap(([name, c]) => {
           if (!isObj(c) || !isObj(c["own"])) return [];
           if (c["extendsImported"] === true) messages.push({ code: "import.extends-imported", level: "warning", path: `themes.${name}.extends`, problem: `the \`${name}\` theme extended an object, not a named theme or package, so the import has no \`extends\` to write`, fix: "add `extends` naming the parent theme's file or package" });
-          const theme = typeof c["extends"] === "string" ? { extends: c["extends"], ...(clone(c["own"]) as Json) } : (clone(c["own"]) as Json);
+          const theme = typeof c["extends"] === "string" ? { extends: options.extendsFrom?.(c["extends"], name) ?? c["extends"], ...(clone(c["own"]) as Json) } : (clone(c["own"]) as Json);
           return [[name, { route: String(c["route"]), ...(typeof c["selector"] === "string" && { selector: c["selector"] }), theme }]];
         }),
       )
@@ -203,6 +260,21 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
   // the edits another tool made (a child theme's too: its token files are not read for values, but they carry `written` the same way)
   const found = editsOf(resolver, input.files, isObj(root["own"]));
   messages.push(...found.messages);
+  const lost = (overrides: readonly string[]): void => {
+    const m = goneMessage(found.gone, overrides);
+    if (m !== undefined) messages.push(m);
+  };
+  // what the values the profile import reads were changed to (a converted colour space, a clamped position), as the import without a profile says it
+  const converted: string[] = [];
+  const adjusted: string[] = [];
+  const noted = (where: string, v: { converted?: string[]; notes?: string[] }): void => {
+    for (const space of v.converted ?? []) converted.push(`${where} (${space})`);
+    for (const n of v.notes ?? []) adjusted.push(`${where} (${n})`);
+  };
+  const saidReads = (): void => {
+    if (converted.length > 0) messages.push({ code: "import.colour-converted", level: "note", path: "", problem: `colours of a space the raw theme has no syntax for are converted to \`oklch()\`, without clipping: ${[...new Set(converted)].join(", ")}`, fix: "nothing to do: a colour outside sRGB is mapped when the theme is built, as any colour is" });
+    if (adjusted.length > 0) messages.push({ code: "import.value-adjusted", level: "note", path: "", problem: `a value was changed to one the raw theme takes: ${[...new Set(adjusted)].join(", ")}`, fix: "check the value, or write the one you want in the token file or the raw theme" });
+  };
   const edits = found.edits;
   let pins: Pin[] = [];
   /** Keeps the edits the raw theme does not take: each readable one is written into the raw theme when the pin is verified (a build, compared cell by cell), and its message becomes an `import.pinned` or `import.pin-replaced`; the summary counts them. */
@@ -215,6 +287,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     if (edits.length === 0) return raw;
     const done = await pinEdits(raw, edits, resolver, input.files, via, isObj(root["own"]), checked?.probe);
     pins = done.pins;
+    for (const r of done.read) noted(r.where, r);
     for (const e of done.reverted.keys()) e.applied = false;
     const key = (e: Edit): string => `${e.raw}\0${editText(e)}`;
     const gone = new Set(done.pinned.map(key));
@@ -246,8 +319,10 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     const own = clone(root["own"]) as Json;
     if (root["extendsImported"] === true)
       messages.push({ code: "import.extends-imported", level: "warning", path: "extends", problem: "the theme extended an object, not a named theme or package, so the import has no `extends` to write", fix: "add `extends` naming the parent theme's file or package" });
-    const childRaw: Json = typeof root["extends"] === "string" ? { extends: root["extends"], ...own } : own;
+    const childRaw: Json = typeof root["extends"] === "string" ? { extends: options.extendsFrom?.(root["extends"]) ?? root["extends"], ...own } : own;
+    lost([]);
     const pinned = await pin(childRaw);
+    saidReads();
     return withThemes({ raw: pinned, messages });
   }
 
@@ -306,6 +381,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
       },
     });
   }
+  const modeReads: [string, string, { converted?: string[]; notes?: string[] }][] = [];
   // the single-mode cells of plain tokens, from each modifier's context files
   const modifiers = isObj(resolver["modifiers"]) ? (resolver["modifiers"] as Json) : {};
   for (const [m, mod] of Object.entries(modifiers)) {
@@ -328,6 +404,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
               return;
             }
             const v = fromDTCGValue(t as never);
+            if (v.value !== undefined) modeReads.push([source, `${source} ${mode}=${ctx}`, v]);
             if (v.value === undefined) {
               messages.push({ code: "import.value-unread", level: "warning", path: source, problem: `the \`${String(t["$type"])}\` value for ${mode}=${ctx} could not be read: ${"reason" in v ? v.reason : "no value"}`, fix: "write the token's value for that mode by hand" });
               return;
@@ -353,6 +430,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
       messages.push({ code: "import.value-unread", level: "warning", path: source, problem: `the \`${String(t["$type"])}\` value could not be read: ${"reason" in v ? v.reason : "no value"}`, fix: "write the token's value by hand" });
       continue;
     }
+    noted(source, v);
     plainSources.push(source);
     if (isRoot) plainRoots.add(source);
     const byMode = cells.get(source);
@@ -382,6 +460,8 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     put(raw, source, entry);
   }
 
+  for (const [source, where, v] of modeReads) if (plainSources.includes(source)) noted(where, v);
+
   // the tokens left out of the files, after the ones in them (the order below puts each back in its place)
   if (isObj(root["leftOut"])) for (const [path, entry] of Object.entries(root["leftOut"] as Json)) if (entry !== null) put(raw, path, clone(entry));
 
@@ -405,7 +485,9 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     const last = keys[keys.length - 1]!;
     if (isObj(parent) && isObj(parent[last])) parent[last] = reorder(parent[last] as Json, orders[path]);
   }
+  lost(dropOverrides(ordered, themes, found.gone));
   const pinned = await pin(ordered);
+  saidReads();
   return withThemes({ raw: pinned, messages });
 }
 

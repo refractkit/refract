@@ -340,47 +340,156 @@
             "effects": ["opacity", "shadow"],
             "animation": ["duration", "easing"]
           },
-          "plain": {
-            "colors": {
-              "$": ["white"]
-            },
-            "typography": {
-              "$": ["fontFamily", "fontWeight", "lineHeight"],
-              "fontFamily": {
-                "$": ["mono"]
+          "tokens": {
+            "default": {
+              "colors": {
+                "$": ["neutral", "violet", "blue", "red", "white", "accent", "danger", "surface", "text", "border", "focus", "tone"],
+                "neutral": {
+                  "$": ["50", "100", "200", "300", "400", "500", "600", "700", "750", "800", "900", "ink-6", "ink-10"]
+                },
+                "violet": {
+                  "$": ["50", "100", "200", "300", "400", "500", "600", "700", "750", "800", "900"]
+                },
+                "blue": {
+                  "$": ["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"]
+                },
+                "red": {
+                  "$": ["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"]
+                },
+                "accent": {
+                  "$": ["hover", "pressed", "subtle", "subtle-hover", "subtle-pressed", "text", "on"]
+                },
+                "danger": {
+                  "$": ["hover", "pressed", "subtle", "subtle-hover", "subtle-pressed", "text", "on"]
+                },
+                "surface": {
+                  "$": ["raised", "inverse", "inverse-hover", "inverse-pressed"]
+                },
+                "text": {
+                  "$": ["secondary"]
+                },
+                "tone": {
+                  "$": ["fill-hover", "fill-pressed", "on-fill", "tint", "tint-hover", "tint-pressed", "text", "line"]
+                }
               },
-              "fontWeight": {
-                "$": ["medium", "semibold"]
+              "typography": {
+                "$": ["fontFamily", "fontWeight", "lineHeight"],
+                "fontFamily": {
+                  "$": ["mono"]
+                },
+                "fontWeight": {
+                  "$": ["medium", "semibold"]
+                },
+                "lineHeight": {
+                  "$": ["snug"]
+                },
+                "$rem": ["fontSize"],
+                "fontSize": {
+                  "$rem": ["xs", "sm", "md", "lg", "xl", "2xl"],
+                  "$": ["control"]
+                },
+                "mixins": {
+                  "$": ["control"]
+                }
               },
-              "lineHeight": {
-                "$": ["snug"]
-              }
-            },
-            "layout": {
-              "$px": ["sizes"],
-              "sizes": {
-                "$px": ["control-sm", "control-md", "control-lg"]
-              }
-            },
-            "borders": {
-              "$px": ["radius", "width"],
-              "radius": {
-                "$px": ["sm", "md", "lg", "full"]
+              "layout": {
+                "$px": ["spacing", "sizes"],
+                "spacing": {
+                  "$px": ["2xs", "xs", "sm", "md", "lg", "xl", "2xl"],
+                  "$": ["control-x", "control-y", "control-gap"]
+                },
+                "sizes": {
+                  "$px": ["control-sm", "control-md", "control-lg"],
+                  "$": ["control"]
+                }
               },
-              "width": {
-                "$px": ["thin", "thick"]
+              "borders": {
+                "$px": ["radius", "width"],
+                "radius": {
+                  "$px": ["sm", "md", "lg", "full"],
+                  "$": ["control"]
+                },
+                "width": {
+                  "$px": ["thin", "thick"]
+                }
+              },
+              "effects": {
+                "$": ["opacity", "shadow"],
+                "opacity": {
+                  "$": ["disabled"]
+                },
+                "shadow": {
+                  "$": ["sm", "focus"]
+                }
+              },
+              "animation": {
+                "$": ["duration", "easing"],
+                "duration": {
+                  "$": ["fast"]
+                }
               }
             },
-            "effects": {
-              "$": ["opacity"],
-              "opacity": {
-                "$": ["disabled"]
+            "theme=dark": {
+              "colors": {
+                "accent": {
+                  "$": ["subtle", "subtle-hover", "subtle-pressed", "text"]
+                },
+                "danger": {
+                  "$": ["subtle", "subtle-hover", "subtle-pressed", "text"]
+                },
+                "$": ["surface", "text", "border", "focus"],
+                "surface": {
+                  "$": ["raised", "inverse", "inverse-hover", "inverse-pressed"]
+                },
+                "text": {
+                  "$": ["secondary"]
+                }
               }
             },
-            "animation": {
-              "$": ["duration"],
-              "duration": {
-                "$": ["fast"]
+            "tone=neutral": {
+              "colors": {
+                "$": ["tone"],
+                "tone": {
+                  "$": ["fill-hover", "fill-pressed", "on-fill", "tint", "tint-hover", "tint-pressed", "text", "line"]
+                }
+              }
+            },
+            "tone=danger": {
+              "colors": {
+                "$": ["tone"],
+                "tone": {
+                  "$": ["fill-hover", "fill-pressed", "on-fill", "tint", "tint-hover", "tint-pressed", "text", "line"]
+                }
+              }
+            },
+            "size=sm": {
+              "typography": {
+                "fontSize": {
+                  "$": ["control"]
+                }
+              },
+              "layout": {
+                "spacing": {
+                  "$": ["control-x"]
+                },
+                "sizes": {
+                  "$": ["control"]
+                }
+              },
+              "borders": {
+                "radius": {
+                  "$": ["control"]
+                }
+              }
+            },
+            "size=lg": {
+              "layout": {
+                "spacing": {
+                  "$": ["control-x", "control-y"]
+                },
+                "sizes": {
+                  "$": ["control"]
+                }
               }
             }
           }

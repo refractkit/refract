@@ -516,6 +516,26 @@ const readLedger = (dir: string): Set<string> => {
     return new Set();
   }
 };
+/**
+ * The ledger's files that the instances `--only` names wrote before and do not write now: those in a folder of theirs (the subpath, else the folders of what they print), not in the folder of
+ * an instance left out. An instance that printed nothing (it failed) keeps its files.
+ */
+function ownStale(before: ReadonlySet<string>, rc: ResolvedConfig, result: BuildResult, names: readonly string[]): Set<string> {
+  const mine: string[] = [];
+  const written = new Set<string>();
+  for (const a of rc.adapters) {
+    const printed = names.includes(a.name) ? result.outputs[a.name] : undefined;
+    if (printed === undefined) continue;
+    for (const p of Object.keys(printed)) {
+      const path = a.subpath === "" ? p : `${a.subpath}/${p}`;
+      written.add(path);
+      if (path.includes("/")) mine.push(a.subpath === "" ? path.slice(0, path.lastIndexOf("/") + 1) : `${a.subpath}/`);
+    }
+  }
+  const others = rc.adapters.filter((a) => !names.includes(a.name) && a.subpath !== "").map((a) => `${a.subpath}/`);
+  return new Set([...before].filter((p) => !written.has(p) && mine.some((d) => p.startsWith(d)) && !others.some((d) => p.startsWith(d))));
+}
+
 /** Removes a file the ledger names, then the folders that file emptied (never the folder itself). A file already gone, or a folder that is not empty, is left. */
 const removeFile = (dir: string, rel: string): void => {
   try {
@@ -651,6 +671,8 @@ interface BuildContext {
   sources?: Sources;
   /** The first run of a watch removes the temporary files a build that died left in the output folders. */
   sweep?: boolean;
+  /** `export`: with `--only`, the files its instances wrote before and no longer write are removed (with `--check`, they are extra). */
+  prune?: boolean;
   /** `build --check`: compare what the build would write with the disk; write and remove nothing. */
   check?: boolean;
   /** `refract check`: the project findings instead of the freshness comparison; write and remove nothing (with `check`). */
@@ -666,7 +688,7 @@ interface BuildContext {
   capture?: (theme: ResolvedTheme, result: BuildResult, prefix: string) => void;
 }
 
-async function runBuild(r: Run, args: readonly string[], o: MainOptions, preloaded?: LoadedConfig): Promise<number> {
+async function runBuild(r: Run, args: readonly string[], o: MainOptions, preloaded?: LoadedConfig, prune?: boolean): Promise<number> {
   const flags = buildFlags(args);
   if (typeof flags === "string") return finish(r, 2, [msg("cli.usage", flags, "run refract --help for the options")]);
   r.json = flags.json;
@@ -679,7 +701,7 @@ async function runBuild(r: Run, args: readonly string[], o: MainOptions, preload
   if (flags.soft) r.soft = true;
   if (flags.watch) return runWatch(watchDeps(r, flags), o, undefined);
   // soft: a theme with errors writes nothing (the last output stays), as a watch run does
-  return buildOnce(r, flags, { ...(flags.check ? { check: true } : flags.soft ? { keepOnError: true } : {}), ...(preloaded?.config !== undefined && { config: preloaded.config, initial: preloaded.messages }) });
+  return buildOnce(r, flags, { ...(flags.check ? { check: true } : flags.soft ? { keepOnError: true } : {}), ...(preloaded?.config !== undefined && { config: preloaded.config, initial: preloaded.messages }), ...(prune === true && { prune }) });
 }
 
 /** `refract check [--json] [--strict] [--only <n>]`: the build in memory, its messages and summary, and the project findings. */
@@ -929,7 +951,9 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     if (empty && declared === undefined) continue;
     const dir = resolve(cwd, theme.packageDir ?? theme.out!);
     const partial = only !== undefined && only.instances.length > 0;
-    const before = readLedger(dir);
+    const ledger = readLedger(dir);
+    const gone = ctx.prune === true && partial && declared === undefined ? ownStale(ledger, rc, result, only.instances) : new Set<string>();
+    const before = new Set([...ledger].filter((p) => !gone.has(p)));
     const existing = theme.package === undefined || theme.linked ? undefined : readJson(join(dir, "package.json"));
     const placed = declared !== undefined ? { files: declared, messages: [] } : packageFiles(result, rc, theme, { ...(partial && { instances: only.instances, keep: before }), ...(existing !== undefined && { existing }) });
     messages.push(...placed.messages);
@@ -937,7 +961,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     keepOwnPackageJson(cwd, dir, theme, placed.files, before, messages);
     placedBy.set(theme.name, Object.keys(placed.files));
     if (ctx.check === true) {
-      const c = checkFolder({ cwd, dir, files: placed.files, ledger: before, partial, strict: flags.strict, hasErrors: (errorsBy[theme.name] ?? 0) > 0 });
+      const c = checkFolder({ cwd, dir, files: placed.files, ledger: before, partial, gone, strict: flags.strict, hasErrors: (errorsBy[theme.name] ?? 0) > 0 });
       messages.push(...c.messages);
       if (c.stale !== undefined) stale.push(c.stale);
       if (c.lineEndings !== undefined) lineEndings.push(c.lineEndings);
@@ -965,6 +989,7 @@ async function buildOnce(r: Run, flags: BuildFlags, ctx: BuildContext = {}): Pro
     }
     // the files the last build wrote and this one did not (a removed component, an instance moved to another folder); `--only` leaves the others' files alone
     if (!partial) for (const stale of before) if (!(stale in placed.files)) removeFile(dir, stale);
+    for (const stale of gone) if (!(stale in placed.files)) removeFile(dir, stale);
     const next = partial ? [...new Set([...before, ...wrote])] : wrote;
     if (next.length > 0) {
       try {
@@ -1174,7 +1199,7 @@ export async function main(argv: readonly string[], o: MainOptions): Promise<num
     }
     if (command === "export") {
       r.json = rest.includes("--json");
-      return await withSignals(o, () => runExport(rest, o.cwd, (a, loaded) => runBuild(r, a, o, loaded), (code, messages) => finish(r, code, messages)));
+      return await withSignals(o, () => runExport(rest, o.cwd, (a, loaded, prune) => runBuild(r, a, o, loaded, prune), (code, messages) => finish(r, code, messages)));
     }
     const found = lookup(o.cwd, command);
     r.json = rest.includes("--json");

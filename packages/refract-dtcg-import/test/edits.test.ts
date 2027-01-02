@@ -323,7 +323,7 @@ describe("what is not just a changed `$value`", () => {
       delete (doc("theme.dark.tokens.json")["colors"] as R)["focus"]; // gone from the dark file only
     });
     expect(notes(r, "import.deleted")).toHaveLength(1);
-    expect(notes(r, "import.deleted")[0]!.problem).not.toContain("colors.border"); // a plain token has no `written`: its loss is not counted (Q1374)
+    expect(notes(r, "import.deleted")[0]!.problem).toContain("colors.border (default)"); // a plain token has no `written`: the profile's record of tokens says it (step 238)
     expect(notes(r, "import.deleted")[0]!.problem).toContain("colors.focus (theme=dark)");
     expect(r.edits).toBeUndefined();
     // a cell lost from a context file only comes back from the profile

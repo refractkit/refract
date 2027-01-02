@@ -555,6 +555,7 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     const held = literalVar(v.value);
     if (held !== undefined) return fail(`\`${held}\` holds \`var(\`, and a literal prints as written`);
     for (const space of v.converted ?? []) note("import.colour-converted", "colours of a space the raw theme has no syntax for are converted to `oklch()`, without clipping", "nothing to do: a colour outside sRGB is mapped when the theme is built, as any colour is", `${t.path} (${space})`);
+    for (const n of v.notes ?? []) note("import.value-adjusted", "a value was changed to one the raw theme takes", "check the value, or write the one you want in the token file or the raw theme", `${t.path} (${n})`);
     const kept = v.extensions?.[PROFILE] as Json | undefined;
     if (kept?.["borderStyle"] !== undefined || kept?.["strokeStyle"] !== undefined) note("import.stroke-dashed", "a stroke style written as an object (`dashArray`, `lineCap`) is `dashed` in the raw theme, which has no form for it; the object is kept with the token", "write the pattern as CSS where it is used, if `dashed` is not close enough", t.path);
     return { value: v.value, ...(v.extensions !== undefined && { extensions: v.extensions }) };
