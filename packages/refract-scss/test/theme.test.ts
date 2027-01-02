@@ -41,6 +41,8 @@ async function cases(): Promise<Case[]> {
     const template = (await load(`refract-starter/templates/components/${t}`))["default"] as R;
     out.push({ name: `starter + ${t}`, theme: { ...template, extends: starter }, config: { prefix: "st" } });
   }
+  // the same themes under `atomic`: shared classes between the parts' rules
+  for (const c of out.filter((x) => ["worked", "extras", "utilities", "starter"].includes(x.name))) out.push({ ...c, name: `${c.name}, atomic`, config: { ...c.config, strategy: "atomic" } });
   // the same in every other place CSS text goes: a token, a keyframe, an at-rule, a selector; `readable` comments too
   out.push({
     name: "awkward everywhere",
@@ -91,7 +93,7 @@ interface Printed {
 const printed: Printed[] = [];
 beforeAll(async () => {
   for (const c of await cases()) {
-    const r = await run(c, [{ use: "css", files: "components" }, { use: "scss", out: "s" }]);
+    const r = await run(c, [{ use: "css", ...(c.config["strategy"] === undefined && { files: "components" }) }, { use: "scss", out: "s" }]);
     const fonts = r.outputs.css["fonts.css"] as string | undefined;
     printed.push({ name: c.name, files: r.outputs.scss as Record<string, string>, want: expected(r.outputs.css), components: Object.fromEntries(Object.entries(r.outputs.css as Record<string, string>).flatMap(([f, text]) => (/^components\/.*\.css$/.test(f) ? [[f.replace(/^components\/(.*)\.css$/, "scss/components/_$1.scss"), sheetOf(text)]] : []))), fonts: fonts === undefined ? undefined : sheetOf(fonts) });
   }
@@ -100,6 +102,15 @@ beforeAll(async () => {
 it("the themes compared reach every kind of partial", () => {
   const names = new Set(printed.flatMap((p) => Object.keys(p.files).map((f) => f.replace(/components\/.*/, "components/*"))));
   for (const n of ["_layers", "_root", "_keyframes", "_reset", "_globals", "_structures", "_utilities", "_fonts", "components/*"]) expect([...names], n).toContain(n === "components/*" ? "scss/components/*" : `scss/${n}.scss`);
+});
+
+it("under atomic one partial holds the parts and the shared classes; the members other stylesheets load are composed's", () => {
+  const a = printed.find((p) => p.name === "worked, atomic")!.files, c = printed.find((p) => p.name === "worked")!.files;
+  expect(a["scss/_components.scss"]).toMatch(/\.df_[^]*@layer refract/);
+  expect(Object.keys(a).filter((f) => f.startsWith("scss/components/"))).toEqual([]);
+  const rest = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).filter(([f]) => !/^scss\/(components\/|_components|_theme)/.test(f) && f.endsWith(".scss")));
+  expect(Object.keys(rest(a)).some((f) => f.startsWith("scss/mixins/"))).toBe(true);
+  expect(rest(a)).toEqual(rest(c));
 });
 
 /** A component's partial or another the theme loads, and `_fonts.scss`: every file that reaches CSS. */

@@ -7,7 +7,7 @@ import { layerStatement, printsIsland } from "@refractkit/css-print";
 import { derivationsModule } from "@refractkit/css-print";
 import { islandBlocks, tokenBlock } from "@refractkit/css-print";
 import { ruleBlocks } from "@refractkit/css-print";
-import { classMapOf, strategyResult } from "@refractkit/css-print";
+import { classStringsOf } from "@refractkit/css-print";
 import { bannerComment } from "@refractkit/css-print";
 import { cssDataFile } from "./css-data.js";
 import { floorOf } from "@refractkit/css-print";
@@ -124,7 +124,7 @@ export const css = defineAdapter({
   capabilities: { kinds: KINDS, cascade: "layers", strategies: ["composed", "atomic"], utilities: true, family: "css" },
   print: (model, core, ctx) => finish(printFiles(model, core, ctx), ctx),
   // the manifest's class side (ADR 0005 decision 1): each part's class string, and the file of each island that prints one (`print` prints none for an island that changes nothing)
-  markup: (model, core, ctx) => ({ classes: ctx.strategy === "atomic" ? strategyResult(model, core, ctx, "atomic").classMap : classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter(printsIsland).map((x) => [x.name, `./scopes/${kebab(x.name)}.css`])) }),
+  markup: (model, core, ctx) => ({ classes: classStringsOf(model, core, ctx), scopes: Object.fromEntries((model.scopes ?? []).filter(printsIsland).map((x) => [x.name, `./scopes/${kebab(x.name)}.css`])) }),
   // the manifest's `outputs.<instance>` (ADR 0005 decision 2): the main sheet, then the islands' files and the component files when they print; `./fonts.css` follows the main sheet when the theme has font faces
   // the build summary's floor (ADR 0010 decision 1): what the printed sheets need, from one table
   floor: floorOf,

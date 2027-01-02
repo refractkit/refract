@@ -63,7 +63,12 @@ export function partials(model: ThemeModel, core: Core, ctx: PrintContext): Part
   }
 
   // split, as for `files: "components"`: what the printer derives stays within one component, so a component's partial stands alone
-  const rules = rulePieces(model, core, { ...ctx, report: () => {} }, { deepest, split: true, readable });
+  // `atomic`: the shared classes print between the parts' own rules, so one partial holds them all; a part's mixin still writes the part's whole CSS, as composed has it
+  const atomic = ctx.strategy === "atomic";
+  const quiet = { ...ctx, report: () => {} };
+  const rules = rulePieces(model, core, quiet, { deepest, split: !atomic, readable });
+  const pieces = atomic ? rulePieces(model, core, { ...quiet, strategy: "composed" }, { deepest, split: true, readable }).pieces : rules.pieces;
+  const isAtom = (p: RulePiece): boolean => p.kind === "utility" && p.owner === "atoms";
   const said = new Set<string>();
   for (const { rule, why } of rules.skipped) {
     const problem = `the scss adapter cannot print the rule ${rule.source} (${why}), so it is left out of ${fileOf(rule)}`;
@@ -72,10 +77,12 @@ export function partials(model: ThemeModel, core: Core, ctx: PrintContext): Part
   }
   const text = (list: readonly RulePiece[]): string => printRulePieces(list, { deepest, rewrite }).text;
   for (const [name, kinds] of [["reset", ["reset"]], ["globals", ["global"]], ["structures", ["container", "structure"]], ["utilities", ["utility"]]] as const) {
-    const mine = rules.pieces.filter((p) => (kinds as readonly string[]).includes(p.kind));
+    const mine = rules.pieces.filter((p) => (kinds as readonly string[]).includes(p.kind) && !isAtom(p));
     if (mine.length > 0) add(name, `@use "layers";\n\n${text(mine)}`);
   }
-  for (const component of rules.components) {
+  const own = atomic ? rules.pieces.filter((p) => p.part !== undefined || isAtom(p)) : [];
+  if (own.length > 0) add("components", `@use "layers";\n\n${text(own)}`);
+  for (const component of atomic ? [] : rules.components) {
     const mine = rules.pieces.filter((p) => p.part?.component === component);
     const name = `components/${kebab(component)}`;
     // a component with no rule still has its file, so loading it never fails (as the css adapter's, Q955)
@@ -94,11 +101,11 @@ export function partials(model: ThemeModel, core: Core, ctx: PrintContext): Part
 
   const fonts = fontsFile(model, false, sassEmit);
   if (fonts !== undefined) files.push({ path: "scss/_fonts.scss", contents: `${silent}${fonts}` });
-  return { files, pieces: rules.pieces, entry: `${fonts === undefined ? "" : FONTS_NOTE}${notLoaded("The components are files of their own (files: \"components\"): add the line of each one the app uses, after the theme.", left)}${notLoaded("A brand island is a file of its own: add its line to the stylesheet of the pages that use it.", islands.map((x) => `scopes/${kebab(x.name)}`))}${loaded.join("\n")}\n` };
+  return { files, pieces, entry: `${fonts === undefined ? "" : FONTS_NOTE}${notLoaded("The components are files of their own (files: \"components\"): add the line of each one the app uses, after the theme.", left)}${notLoaded("A brand island is a file of its own: add its line to the stylesheet of the pages that use it.", islands.map((x) => `scopes/${kebab(x.name)}`))}${loaded.join("\n")}\n` };
 }
 
 /** The partials that reach the compiled CSS. */
-const PRINTED = /^scss\/(?:_(?:root|keyframes|reset|globals|structures|utilities|fonts)|(?:components|scopes)\/_[^/]+)\.scss$/;
+const PRINTED = /^scss\/(?:_(?:root|keyframes|reset|globals|structures|components|utilities|fonts)|(?:components|scopes)\/_[^/]+)\.scss$/;
 
 /** The floor of the CSS the partials compile to, from the CSS adapter's table: each shielded string is read back as the CSS it holds (the table looks past strings). */
 export function scssFloor(files: Readonly<Record<string, string | Uint8Array>>): AdapterFloor | undefined {

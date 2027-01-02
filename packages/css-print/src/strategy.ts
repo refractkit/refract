@@ -255,6 +255,10 @@ export function splitAtoms(model: ThemeModel, core: Core, composed: readonly Str
   return { rules, atoms };
 }
 
+/** Each part's class string under the context's strategy: its one class, and under `atomic` the shared ones after it. */
+export const classStringsOf = (model: ThemeModel, core: Core, ctx: StrategyContext & Pick<PrintContext, "strategy">): Readonly<Record<string, string>> =>
+  ctx.strategy === "atomic" ? strategyResult(model, core, ctx, "atomic").classMap : classMapOf(model, core, ctx.prefix);
+
 /** An `at` range's px edges, `[-1, -1]` for a rule at every width: rules the key leaves tied print by them. */
 function atEdges(model: ThemeModel): (r: Rule) => [number, number] {
   const bps = [...model.context.breakpoints].sort((a, b) => a.px - b.px);

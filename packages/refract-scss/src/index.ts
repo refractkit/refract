@@ -3,7 +3,7 @@
 // `conditions.ts`), and a mixin per component part and `typography()` (`mixins.ts`). Written against the output interface and the shared printing code.
 import { defineAdapter, FIRST_PARTY_KINDS, kebab } from "@refractkit/core/adapter";
 import { bool, obj, oneOf, opt } from "@refractkit/core/options";
-import { bannerComment, classMapOf, derivationsModule, rootOf, sheetCore, tokenBlock, printsIsland } from "@refractkit/css-print";
+import { bannerComment, classStringsOf, derivationsModule, rootOf, sheetCore, tokenBlock, printsIsland } from "@refractkit/css-print";
 import { partials, scssFloor } from "./partials.js";
 import { guard } from "./guard.js";
 import { loudBanner, silentBanner } from "./banner.js";
@@ -31,7 +31,7 @@ export const scssAdapter = defineAdapter({
     "scss.no-derivations": { level: "note" },
     "scss.unknown-value": { level: "note" },
   },
-  capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers", family: "css", rules: true, utilities: true, instanceParts: true, pseudoElements: true },
+  capabilities: { kinds: [...FIRST_PARTY_KINDS], cascade: "layers", family: "css", strategies: ["composed", "atomic"], rules: true, utilities: true, instanceParts: true, pseudoElements: true },
   print(model, given, ctx) {
     // a brand's call prints nothing: the module is the theme's
     if (ctx.brand !== undefined) return [];
@@ -93,7 +93,7 @@ export const scssAdapter = defineAdapter({
     ];
   },
   // the manifest's class side (ADR 0005 decision 1): each part's class string, the css adapter's, and the partial of each island that prints one
-  markup: (model, core, ctx) => ({ classes: classMapOf(model, core, ctx.prefix), scopes: Object.fromEntries((model.scopes ?? []).filter(printsIsland).map((x) => [x.name, `./scss/scopes/${kebab(x.name)}`])) }),
+  markup: (model, core, ctx) => ({ classes: classStringsOf(model, core, ctx), scopes: Object.fromEntries((model.scopes ?? []).filter(printsIsland).map((x) => [x.name, `./scss/scopes/${kebab(x.name)}`])) }),
   floor: scssFloor,
   defaults: { files: "single", values: "live", forcedColors: false },
   // the partials the entries load are not subpaths; a component's partial is one, for a project that loads single components, and so are the font faces and the islands
@@ -104,7 +104,7 @@ export const scssAdapter = defineAdapter({
     "./scss/layers": "scss/_layers.scss",
     ...(model.context.fontFaces.length > 0 && { "./scss/fonts": "scss/_fonts.scss" }),
     ...((model.scopes ?? []).some(printsIsland) && { "./scss/scopes/*": "scss/scopes/_*.scss" }),
-    ...((ctx.options["files"] === "components" || model.rules.some((r) => r.owner.kind === "part")) && { "./scss/components/*": "scss/components/_*.scss" }),
+    ...(ctx.strategy !== "atomic" && (ctx.options["files"] === "components" || model.rules.some((r) => r.owner.kind === "part")) && { "./scss/components/*": "scss/components/_*.scss" }),
   }),
 });
 export { scssAdapter as scss };
