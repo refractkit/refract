@@ -7,10 +7,11 @@
 import type { Message } from "@refractkit/core/adapter";
 import { fromDTCGValue } from "@refractkit/dtcg";
 import { legacyPaths, lenient, TOKENS_STUDIO_TYPES } from "./lenient.js";
-import { grouper, hintForm, kebab, safe } from "./names.js";
+import { grouper, hintForm, kebab, printedKey, safe } from "./names.js";
 import { COMPOSITE_KIND, COMPOSITE_WORDS, ROWS, type Row, domainOf, fits, has, mapped, place, readAs, rowOf, typesOf } from "./place.js";
 import { type Step, readResolver } from "./resolver.js";
 import { type Json, isObj } from "./util.js";
+import { families, literalVar, modeObject, unknownFields } from "./values.js";
 
 const PROFILE = "com.refractkit.profile";
 /** What a mode and a mode's value may not be named (core's registry reserves them). */
@@ -30,6 +31,9 @@ export interface TokenSource {
 }
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+/** What a message about unplaced tokens adds: where every one of them is, with its reason. */
+const WHERE = `every one of them, with its reason (\`why\`), is in the raw theme under \`$extensions["${PROFILE}"].unplaced\``;
+const RENAMED = "names were written as the grammar's name rule needs them (letters, digits, `-`, `_`; a name the grammar reserves, or one that would print as another's, gets a trailing `_`)";
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 interface Tok {
@@ -47,6 +51,15 @@ function collect(doc: Json, out: Tok[] = [], prefix = "", inherited?: string): T
     if ("$value" in v) out.push({ path, type: typeof v["$type"] === "string" ? v["$type"] : own, token: v, root: k === "$root" });
     else collect(v, out, `${path}.`, own);
   }
+  return out;
+}
+
+/** The group properties a plain file can hold: what a group says about itself and the tokens under it. */
+const GROUP_KEYS = ["$description", "$deprecated", "$extensions", "$extends", "$ref"] as const;
+/** Every group of a document with its DTCG path (the document itself at `""`) and those properties; a later document's override an earlier's. */
+function collectGroups(doc: Json, out: Map<string, Json>, path = ""): Map<string, Json> {
+  for (const k of GROUP_KEYS) if (doc[k] !== undefined) (out.get(path) ?? out.set(path, {}).get(path)!)[k] = doc[k];
+  for (const [k, v] of Object.entries(doc)) if (isObj(v) && !k.startsWith("$") && !("$value" in v)) collectGroups(v, out, path === "" ? k : `${path}.${k}`);
   return out;
 }
 
@@ -113,7 +126,7 @@ type Plan = { kind: "set"; docs: Json[] } | { kind: "mod"; mod: Mod };
 /**
  * Imports the tokens of `src` as a raw theme (see the file's head). Messages (all grouped, the paths listed): `import.unplaced`, `import.alias-unplaced`,
  * `import.alias-cycle`, `import.value-unread`, `import.group-mapping`, `import.tokens-studio`, `import.tokens-studio-sets`, `import.legacy-format`,
- * `import.composite-modes`, `import.resolver-skipped` (warnings); `import.renamed`, `import.prefix-dropped`, `import.prefix-kept`, `import.legacy-values`,
+ * `import.composite-modes`, `import.resolver-skipped`, `import.font-var`, `import.field-unknown`, `import.group-unplaced` (warnings); `import.renamed`, `import.prefix-dropped`, `import.prefix-kept`, `import.legacy-values`,
  * `import.opacity-percent`, `import.line-height-px`, `import.colour-lifted`, `import.context-only`, `import.summary` (notes); `import.no-tokens` (error: nothing is written,
  * when nothing was read).
  */
@@ -156,7 +169,7 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     plan.push({ kind: "mod", mod });
     if (names.length < 2) continue; // one context is no mode: it folds into the base
     mods.push(mod);
-    const renamedItem = (item: string): void => note("import.renamed", "names were written as the grammar's name rule needs them (letters, digits, `-`, `_`; a name the grammar reserves gets a trailing `_`)", "rename the modifier or the context in the source to choose its name", item);
+    const renamedItem = (item: string): void => note("import.renamed", RENAMED, "rename the modifier or the context in the source to choose its name", item);
     if (brands) {
       // no mode: the brands are written under `brands`
       for (const n of names) if (n !== def && ctxKey(n) !== n) renamedItem(`brand ${n} → ${ctxKey(n)}`);
@@ -189,6 +202,9 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
   };
   const base = resolve(new Map());
   const pending: { mode: string; ctx: string; tok: Tok }[] = [];
+  // the groups' own properties, as the default selection resolves the documents
+  const groups = new Map<string, Json>();
+  for (const p of plan) for (const d of p.kind === "set" ? p.docs : (p.mod.contexts.find((c) => c.name === p.mod.def)?.docs ?? [])) collectGroups(d, groups);
   for (const mod of mods)
     for (const c of mod.contexts) {
       if (c.name === mod.def) continue;
@@ -232,6 +248,19 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     }
   }
 
+  // a group's `$deprecated` holds for every token under it that says nothing itself (DTCG 2025.10, format, groups: "This extends to all child tokens within
+  // the group unless explicitly overridden"); the nearest group that says something wins
+  for (const t of base.values()) {
+    if (t.token["$deprecated"] !== undefined) continue;
+    const segs = t.path.split(".");
+    for (let i = segs.length - (t.root ? 0 : 1); i >= 0; i--) {
+      const d = groups.get(segs.slice(0, i).join("."))?.["$deprecated"];
+      if (d === undefined) continue;
+      if (d !== false) t.token = { ...t.token, $deprecated: d };
+      break;
+    }
+  }
+
   // ---- groupMapping
   const mapping: [string[], string][] = [];
   for (const [prefix, slot] of Object.entries(groupMapping ?? {})) {
@@ -269,10 +298,28 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     for (const [a, c] of claimed) if (a === address || (address.startsWith(`${a}.`) && !c.root) || (a.startsWith(`${address}.`) && !root)) return c.path;
     return undefined;
   };
-  const claim = (address: string, root: boolean, path: string): string | undefined => {
+  // the names already printed: the modes' toggles, then each token's and mixin's; a second one of a name gets a trailing `_` (core's `name.clash`)
+  const printed = new Map<string, string>();
+  for (const m of mods) if (m.brands === undefined) for (const v of (modes[m.mode] as { values: unknown[] }).values) for (const value of v === true ? ["on", "off"] : [v]) printed.set(`${m.mode}-${value}`.replace(/_/g, "-"), "");
+  const claim = (address: string, root: boolean, path: string, composite = false): { clash: string } | { at: string } => {
     const clash = clashOf(address, root);
-    if (clash === undefined) claimed.set(address, { root, path });
-    return clash;
+    if (clash !== undefined) return { clash };
+    let at = address;
+    while (printed.has(printedKey(at, composite)) || clashOf(at, root) !== undefined) at = `${at}_`;
+    claimed.set(at, { root, path });
+    printed.set(printedKey(at, composite), at);
+    return { at };
+  };
+  const release = (address: string, composite = false): void => {
+    claimed.delete(address);
+    if (printed.get(printedKey(address, composite)) === address) printed.delete(printedKey(address, composite));
+  };
+  /** A colour token renamed by the rule above takes its group's other members with it: the old address to the new one and the DTCG group. */
+  const stems = new Map<string, { to: string; group: string }[]>();
+  const moved = (address: string, path: string): string => {
+    const at = address.lastIndexOf(".");
+    const stem = stems.get(address.slice(0, at))?.find((x) => path.startsWith(`${x.group}.`));
+    return stem === undefined ? address : `${stem.to}${address.slice(at)}`;
   };
   /** The names a member path is written as under a slot: a slot holds tokens one level deep (a colour: a token and its children); `.base` and `$root` are a colour's own value. */
   const namesOf = (slot: Row, member: string[], root: boolean): { named: string[]; own: boolean } => {
@@ -317,9 +364,9 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
       }
       const names = rest.map(kebab);
       const address = `${domain}.mixins.${names.join(".")}`;
-      const clash = claim(address, false, t.path);
-      if (clash !== undefined) no(`it would share \`${address}\` with \`${clash}\``);
-      else placed.set(t.path, { tok: t, address, composite: t.type, ...(names.join(".") !== rest.join(".") && { name: rest.join(".") }) });
+      const r = claim(address, false, t.path, true);
+      if ("clash" in r) no(`it would share \`${address}\` with \`${r.clash}\``);
+      else placed.set(t.path, { tok: t, address: r.at, composite: t.type, ...((names.join(".") !== rest.join(".") || r.at !== address) && { name: rest.join(".") }) });
       continue;
     }
     let slot: Row;
@@ -365,8 +412,16 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     // the first address drops the prefix before the hint; when that clashes, the prefix stays in the name
     let { named, own } = seed ? { named: [] as string[], own: true } : namesOf(slot, member, t.root);
     let kept = member;
-    let address = [slot.path, ...named].join(".");
-    let clash = claim(address, own, t.path);
+    let address = moved([slot.path, ...named].join("."), t.path);
+    /** Claims `a`; `written` is the address taken, which has a trailing `_` when `a` prints as another name does. */
+    let written = address;
+    const take = (a: string, isOwn: boolean): string | undefined => {
+      const r = claim(a, isOwn, t.path);
+      if ("clash" in r) return r.clash;
+      written = r.at;
+      return undefined;
+    };
+    let clash = take(address, own);
     let keptPrefix = false;
     if (clash !== undefined && seed && old !== undefined) {
       // another group named like the slot already holds its own value: this one keeps the name it had before the seed rule (`beta-spacing`), and says so
@@ -375,7 +430,7 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
       ({ named, own } = namesOf(slot, member, t.root));
       kept = member;
       address = [slot.path, ...named].join(".");
-      clash = claim(address, own, t.path);
+      clash = take(address, own);
       if (clash === undefined) {
         keptPrefix = true;
         note("import.prefix-kept", `the prefix \`${segs.slice(0, -1).join(".")}\` stays in the name, because the slot's own value is already taken by another group`, "add a `groupMapping` entry for the group to choose its names", `${t.path} → ${address}`);
@@ -384,7 +439,7 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     if (clash !== undefined && prefix.length > 0 && !seed) {
       const again = namesOf(slot, [...prefix, ...member], t.root);
       const second = [slot.path, ...again.named].join(".");
-      if (claim(second, again.own, t.path) === undefined) {
+      if (take(second, again.own) === undefined) {
         ({ named, own } = again);
         kept = [...prefix, ...member];
         address = second;
@@ -397,9 +452,23 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
       no(`it would share \`${address}\` with \`${clash}\``);
       continue;
     }
+    const renamedByPrint = written !== address;
+    if (renamedByPrint && own && slot.kind === "colour") {
+      const group = t.root ? t.path : t.path.slice(0, t.path.lastIndexOf("."));
+      (stems.get(address) ?? stems.set(address, []).get(address)!).push({ to: written, group });
+      for (const c of placed.values()) {
+        if (c.composite !== undefined || !c.tok.path.startsWith(`${group}.`) || !c.address.startsWith(`${address}.`)) continue;
+        const to = `${written}${c.address.slice(address.length)}`;
+        release(c.address);
+        claim(to, false, c.tok.path);
+        c.address = to;
+        c.name ??= c.tok.path;
+      }
+    }
+    address = written;
     if (prefix.length > 0 && m === undefined && !keptPrefix) note("import.prefix-dropped", `the prefix \`${prefix.join(".")}\` before the path hint is dropped`, "add a `groupMapping` entry to place the group under another name", t.path);
     const changed = !seed && kept.some((s) => kebab(s) !== s) || named.some((n) => n.endsWith("_") && !kept.some((s) => kebab(s) === n));
-    placed.set(t.path, { tok: t, address, row: slot, own, ...(changed && { name: kept.join(".") }) });
+    placed.set(t.path, { tok: t, address, row: slot, own, ...((changed || renamedByPrint) && { name: kept.join(".") }) });
   }
   // a `$root` with tokens of its own type beside it is a seed and its steps (a live scale's `ratio` and `px` helpers are numbers, not steps); a plain file does not say whether a scale or ladder made them, so the steps are literals (R-25)
   for (const p of placed.values()) {
@@ -408,7 +477,7 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     if (steps.length > 0) note("import.root-steps", "if a scale or ladder made these steps, a plain file does not carry it, so the seed is the group's own value and each step a literal", "with a Refract export, export with `profile: true` to restore the ladder or scale; otherwise write it in the raw theme by hand", `${p.address} (the seed, and ${steps.length} step${steps.length === 1 ? "" : "s"})`);
   }
   const renamed = [...placed.values()].filter((p) => p.name !== undefined).map((p) => `${p.tok.path} → ${p.address}`);
-  for (const r of renamed) note("import.renamed", "names were written as the grammar's name rule needs them (letters, digits, `-`, `_`; a name the grammar reserves gets a trailing `_`)", "add a `groupMapping` entry for a group to choose where it goes", r);
+  for (const r of renamed) note("import.renamed", RENAMED, "add a `groupMapping` entry for a group to choose where it goes", r);
 
   // ---- number heuristics, per group: an opacity group written 0 to 100 (its largest is above 1)
   const maxOf = new Map<string, number>();
@@ -419,16 +488,35 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
   }
 
   // ---- values, with aliases pointing at the placed address: a token that cannot be read, or aliases one that cannot, is unplaced
+  /** Why a token's value could not be read, by its path: the unplaced block's `why`. */
+  const unread = new Map<string, string>();
   const valueOf = (t: Tok, type: string | undefined, where = ""): { value: unknown; extensions?: Record<string, unknown> } | undefined => {
     if (type === undefined) return undefined;
-    const ch = { value: false };
-    const val = lenient(type, t.token["$value"], ch);
-    if (ch.value) note("import.legacy-values", "values written as older DTCG drafts do (hex strings, `\"16px\"`, `\"200ms\"`) were read as 2025.10 values", "write colours and dimensions as 2025.10 objects when you can", t.path);
-    const v = fromDTCGValue({ $type: type, $value: val, ...(isObj(t.token["$extensions"]) && { $extensions: t.token["$extensions"] as Record<string, unknown> }) });
-    if (v.value === undefined) {
-      warn("import.value-unread", where === "" ? "a value could not be read (the token is kept under `unplaced`)" : "a mode's value could not be read (the cell is kept under `unplaced`)", "write the value as a DTCG 2025.10 value, or place the rest by hand", `${t.path} (${where}${type}: ${"reason" in v ? v.reason : "no value"})`);
+    const written = t.token["$value"];
+    const pair = modeObject(written);
+    const fail = (reason: string): undefined => {
+      unread.set(t.path, `${where}${type}: ${reason}`);
+      warn("import.value-unread", where === "" ? "a value could not be read (the token is kept under `unplaced`)" : "a mode's value could not be read (the cell is kept under `unplaced`)", `write the value as a DTCG 2025.10 value, or place the rest by hand; ${WHERE}`, `${t.path} (${where}${type}: ${reason})`);
       return undefined;
+    };
+    if (pair !== undefined) return fail(`its value is an object of modes (${pair.join(", ")}), which DTCG does not have; write one file per mode and a resolver`);
+    const ch = { value: false };
+    let val = lenient(type, written, ch);
+    if (ch.value) note("import.legacy-values", "values written as older DTCG drafts do (hex strings, `\"16px\"`, `\"200ms\"`) were read as 2025.10 values", "write colours and dimensions as 2025.10 objects when you can", t.path);
+    const inType = type === "typography" && isObj(val);
+    if (type === "fontFamily" || (inType && (val as Json)["fontFamily"] !== undefined)) {
+      const f = families(inType ? (val as Json)["fontFamily"] : val);
+      for (const v of f.vars) warn("import.font-var", "a font list holds `var()`, which a literal cannot: the entry is read as its fallback, or left out", "name the family itself in the token file", `${t.path} (${v})`);
+      if (f.value === undefined) {
+        unread.set(t.path, `${where}${type}: its font list has no family beside \`var()\``);
+        return undefined;
+      }
+      val = inType ? { ...(val as Json), fontFamily: f.value } : f.value;
     }
+    const v = fromDTCGValue({ $type: type, $value: val, ...(isObj(t.token["$extensions"]) && { $extensions: t.token["$extensions"] as Record<string, unknown> }) });
+    if (v.value === undefined) return fail("reason" in v ? v.reason : "no value");
+    const held = literalVar(v.value);
+    if (held !== undefined) return fail(`\`${held}\` holds \`var(\`, and a literal prints as written`);
     return { value: v.value, ...(v.extensions !== undefined && { extensions: v.extensions }) };
   };
   /** A value with each alias `{ ref: <dtcg path> }` rewritten to the placed address; an alias to an unplaced token or a composite becomes that token's literal. `ok` turns false when one cannot be. */
@@ -486,7 +574,11 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
   for (const c of pending) (cellsOf.get(c.tok.path) ?? cellsOf.set(c.tok.path, []).get(c.tok.path)!).push(c);
   const combosOf = new Map<string, typeof combos>();
   for (const c of combos) (combosOf.get(c.tok.path) ?? combosOf.set(c.tok.path, []).get(c.tok.path)!).push(c);
-  const drop = (path: string, mode: string, ctx: string, tok: Tok): void => void ((((dropped.get(path) ?? dropped.set(path, {}).get(path)!)[mode] ??= {}) as Json)[ctx] = tok.token["$value"]);
+  const droppedWhy = new Map<string, string>(); // path -> why its first such cell cannot be kept
+  const drop = (path: string, mode: string, ctx: string, tok: Tok, why: string): void => {
+    (((dropped.get(path) ?? dropped.set(path, {}).get(path)!)[mode] ??= {}) as Json)[ctx] = tok.token["$value"];
+    if (!droppedWhy.has(path)) droppedWhy.set(path, why);
+  };
   const extra: [string, unknown][] = [];
   const brandCells: { ctx: string; address: string; value: unknown; path?: string }[] = []; // a brand's value for a token (a brand set of a plain export)
 
@@ -500,8 +592,9 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     const out = clone(value);
     fields.forEach((f, i) => {
       const stem = kebab(`${p.address.split(".").slice(-2).join("-")}${fields.length > 1 ? `-${i + 1}` : ""}-color`);
-      let address = `${colourSlot}.${stem}`;
-      for (let n = 2; claim(address, false, p.tok.path) !== undefined; n++) address = `${colourSlot}.${stem}-${n}`;
+      let r = claim(`${colourSlot}.${stem}`, false, p.tok.path);
+      for (let n = 2; "clash" in r; n++) r = claim(`${colourSlot}.${stem}-${n}`, false, p.tok.path);
+      const address = r.at;
       // the colour token's base is the base value's literal, else the first cell's; its modes are the cells whose literal differs from that
       const own = getAt(value, f);
       const literals = [typeof own === "string" ? own : undefined, ...cells.map((c) => (typeof getAt(c.value, f) === "string" ? (getAt(c.value, f) as string) : undefined))];
@@ -526,7 +619,8 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     entries.clear();
     dropped.clear();
     brandCells.length = 0;
-    for (const [a] of extra) claimed.delete(a);
+    droppedWhy.clear();
+    for (const [a] of extra) release(a);
     extra.length = 0;
     for (const [path, p] of placed) {
       const t = p.tok;
@@ -534,7 +628,7 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
       const type = readAs(p.row, t.type!);
       const baseValue = valueOf(t, type);
       if (baseValue === undefined) {
-        unplaced.set(path, { why: "its value could not be read", code: "import.value-unread-kept" });
+        unplaced.set(path, { why: unread.get(path) ?? "its value could not be read", code: "import.value-unread-kept" });
         placed.delete(path);
         again = true;
         continue;
@@ -545,7 +639,7 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
       for (const c of cellsOf.get(path) ?? []) {
         if (p.composite !== undefined) {
           if (!same(c.tok.token["$value"], t.token["$value"])) {
-            drop(path, c.mode, c.ctx, c.tok);
+            drop(path, c.mode, c.ctx, c.tok, "a mixin takes no mode cells");
             warn("import.composite-modes", "a composite has a different value in a mode, and a mixin takes no mode cells (the cell is kept under `unplaced`)", "write the mixin's fields as tokens that have modes, and read them from the mixin", `${path} (${c.mode}=${c.ctx})`);
           }
           continue;
@@ -555,7 +649,7 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
         const cv0 = valueOf(c.tok, readAs(p.row, cellType), `${c.mode}=${c.ctx}: `);
         const cv = cv0 === undefined ? undefined : unit(fix(cv0.value, path, [path], cellOk), cellType, p.row, path);
         if (cv === undefined || !cellOk.value) {
-          drop(path, c.mode, c.ctx, c.tok);
+          drop(path, c.mode, c.ctx, c.tok, cellOk.value ? (unread.get(path) ?? "its value could not be read") : "it aliases a token with no readable value");
           continue;
         }
         cells.push({ mode: c.mode, ctx: c.ctx, value: cv });
@@ -593,6 +687,12 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
       const inProfile = (): Json => (isObj(ext[PROFILE]) ? { ...(ext[PROFILE] as Json) } : {});
       const profile: Json = { source: p.address, ...(t.path !== p.address && { name: t.path }), ...(baseValue.extensions?.[PROFILE] as Json | undefined) };
       const figma = isObj(ext["com.figma"]) ? (ext["com.figma"] as Json)["variableId"] : undefined;
+      // what DTCG does not have in a composite is kept with the token, and said
+      const fields = [["", t.token] as const, ...(cellsOf.get(path) ?? []).map((c) => [`${c.mode}=${c.ctx}:`, c.tok.token] as const)].flatMap(([cell, token]) => unknownFields(t.type!, token["$value"]).map(([k, x]): [string, unknown] => [`${cell}${k}`, x]));
+      if (fields.length > 0) {
+        profile["fields"] = Object.fromEntries(fields);
+        for (const [k] of fields) warn("import.field-unknown", "a composite has a field DTCG 2025.10 does not give its type: it is not read, and is kept with the token under `$extensions` (`fields`)", "write the field as a token of its own, or add it to the raw theme by hand", `${path} (${t.type}: ${k})`);
+      }
       if (typeof figma === "string") profile["ids"] = { ...(isObj(inProfile()["ids"]) ? (inProfile()["ids"] as Json) : {}), figma };
       if (t.token["$deprecated"] !== undefined) profile["deprecated"] = t.token["$deprecated"];
       ext = { ...ext, [PROFILE]: { ...inProfile(), ...profile } };
@@ -638,27 +738,59 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     for (const c of brandCells) if (c.path !== undefined && (cellsOf.get(c.path) ?? []).some((x) => !modeOf.has(x.mode))) modal.add(`${c.path} (brand ${c.ctx})`);
     for (const item of modal) note("import.brand-modes", "a brand sets a token that also has a value in a mode, and a plain export has no brand value for that mode (the brand's own dark value of a pair is not in the files)", "write the brand's value for the mode in the raw theme", item);
   }
+  // a group's `$description` is the raw theme's group's where the group's tokens are alone under one name of their own; anything else is kept and said
+  const groupsKept: Json = {};
+  for (const [path, props] of groups) {
+    const description = typeof props["$description"] === "string" ? props["$description"] : undefined;
+    let at: string | undefined;
+    if (description !== undefined) {
+      const under = (q: string): boolean => path === "" || q === path || q.startsWith(`${path}.`);
+      const mine = [...entries].filter(([q]) => under(q));
+      if (path === "") at = "";
+      else if (mine.length > 0) {
+        const parts = mine.map(([q, e]) => (q === path ? e.address.split(".") : e.address.split(".").slice(0, -1)));
+        let n = 0;
+        while (n < parts[0]!.length && parts.every((p) => p[n] === parts[0]![n])) n++;
+        const name = path.split(".").pop()!;
+        // from the deepest common group up, the first that is named as the DTCG group is and holds nothing else
+        for (; n > 0 && at === undefined; n--) {
+          const r = parts[0]!.slice(0, n).join(".");
+          const named = parts[0]![n - 1] === kebab(name) || rowOf(r)?.hints.includes(hintForm(name)) === true;
+          if (named && !parts[0]!.slice(0, n).includes("mixins") && [...entries].every(([q, e]) => under(q) || !(e.address === r || e.address.startsWith(`${r}.`)))) at = r;
+        }
+        // a `$root`'s own entry keeps its own description
+        if (at !== undefined && mine.some(([, e]) => e.address === at && (e.value as Json)["$description"] !== undefined)) at = undefined;
+      }
+      if (at !== undefined) put(raw, at === "" ? "$description" : `${at}.$description`, description);
+    }
+    const rest = Object.fromEntries(Object.entries(props).filter(([k]) => k !== "$deprecated" && !(k === "$description" && at !== undefined)));
+    if (Object.keys(rest).length === 0) continue;
+    groupsKept[path] = rest;
+    for (const k of Object.keys(rest).filter((x) => x === "$extends" || x === "$ref")) warn("import.group-unplaced", "a group takes its tokens from another group, which the import does not read: the tokens it inherits are missing from the raw theme", "write the inherited tokens in the group, as aliases of the other group's, then import again", `${path || "(root)"} (${k}: ${JSON.stringify(rest[k])})`);
+    for (const k of Object.keys(rest).filter((x) => x !== "$extends" && x !== "$ref")) warn("import.group-unplaced", "a group has a property the raw theme has no place for (it is kept under `$extensions`, `groups`)", "write it on the raw theme's group or token by hand", `${path || "(root)"} (${k})`);
+  }
   const kept: Json = {};
   for (const [path, u] of unplaced) {
     const t = base.get(path)!;
     const cells: Json = {};
     for (const c of cellsOf.get(path) ?? []) ((cells[c.mode] ??= {}) as Json)[c.ctx] = c.tok.token["$value"];
-    kept[path] = { token: { ...t.token, ...(t.type !== undefined && t.token["$type"] === undefined && { $type: t.type }) }, ...(Object.keys(cells).length > 0 && { modes: cells }) };
-    if (u.code === "import.tokens-studio") warn("import.tokens-studio", "tokens use Tokens Studio's own `$type`s, which are not DTCG types, and are kept under `unplaced`", "convert the file with @tokens-studio/sd-transforms, or write DTCG types (`dimension`, `color`, `shadow`, `number`…), then import again", path);
-    else if (u.code === "import.alias-cycle") warn("import.alias-cycle", "tokens alias each other in a cycle, and are kept under `unplaced`", "break the cycle: one of them takes a value of its own", path);
+    kept[path] = { why: u.why, token: { ...t.token, ...(t.type !== undefined && t.token["$type"] === undefined && { $type: t.type }) }, ...(Object.keys(cells).length > 0 && { modes: cells }) };
+    if (u.code === "import.tokens-studio") warn("import.tokens-studio", "tokens use Tokens Studio's own `$type`s, which are not DTCG types, and are kept under `unplaced`", `convert the file with @tokens-studio/sd-transforms, or write DTCG types (\`dimension\`, \`color\`, \`shadow\`, \`number\`…), then import again; ${WHERE}`, path);
+    else if (u.code === "import.alias-cycle") warn("import.alias-cycle", "tokens alias each other in a cycle, and are kept under `unplaced`", `break the cycle: one of them takes a value of its own; ${WHERE}`, path);
     else if (u.code === "import.value-unread-kept") continue; // already reported by `import.value-unread`
     else {
       const prefix = path.split(".").slice(0, -1).join(".") || path;
-      warn("import.unplaced", "tokens are not placed in a slot, and are kept under `unplaced` (with the reason)", `add \`groupMapping: { "${prefix}": "<slot path>" }\`, which places every token under that prefix in the slot (a slot of the slots table, for example \`layout.sizes\`)`, `${path} (${u.why})`);
+      warn("import.unplaced", "tokens are not placed in a slot, and are kept under `unplaced` (with the reason)", `add \`groupMapping: { "${prefix}": "<slot path>" }\`, which places every token under that prefix in the slot (a slot of the slots table, for example \`layout.sizes\`); ${WHERE}`, `${path} (${u.why})`);
     }
   }
   // a placed token's cells that cannot be kept: `unplaced[path] = { modes }`, the one shape (`token` is there only when the token itself is unplaced)
   for (const [path, cells] of dropped) {
     const own = (kept[path] ?? {}) as Json;
-    kept[path] = { ...own, modes: { ...((own["modes"] as Json | undefined) ?? {}), ...cells } };
+    kept[path] = { why: droppedWhy.get(path), ...own, modes: { ...((own["modes"] as Json | undefined) ?? {}), ...cells } };
   }
   const profileRoot: Json = {};
   if (Object.keys(kept).length > 0) profileRoot["unplaced"] = kept;
+  if (Object.keys(groupsKept).length > 0) profileRoot["groups"] = groupsKept;
   if (Object.keys(modeNames).length > 0) profileRoot["modeNames"] = modeNames;
   if (Object.keys(profileRoot).length > 0) raw["$extensions"] = { [PROFILE]: profileRoot };
   g.flush();

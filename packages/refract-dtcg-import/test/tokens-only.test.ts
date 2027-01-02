@@ -335,7 +335,7 @@ describe("nothing is silent (E)", () => {
   it("an unplaced token keeps its mode cells", async () => {
     const files = { "theme.resolver.json": resolver(), "b.json": { misc: { thing: dim(7) } }, "l.json": { misc: { thing: dim(7) } }, "d.json": { misc: { thing: dim(9) } } };
     const { raw } = await impBuilds(files);
-    expect(unplacedOf(raw)["misc.thing"]).toEqual({ token: dim(7), modes: { theme: { dark: px(9) } } });
+    expect(unplacedOf(raw)["misc.thing"]).toEqual({ why: "no hint matched", token: dim(7), modes: { theme: { dark: px(9) } } });
   });
   it("a composite's mode cell is kept under `unplaced`, with a warning", async () => {
     const t = (size: number): R => ({ typography: { body: { $type: "typography", $value: { fontFamily: "Inter", fontSize: px(size), fontWeight: 400, lineHeight: 1.5, letterSpacing: px(0) } } } });
@@ -527,7 +527,7 @@ describe("M6 an unreadable cell", () => {
     const files = { "theme.resolver.json": mres({ density: { default: "cozy", contexts: { cozy: ["c.json"], compact: ["k.json"] } } }), "base.json": { spacing: { a: dim(4) } }, "c.json": {}, "k.json": { spacing: { a: { $type: "dimension", $value: "50%" } } } };
     const { raw, messages } = await impBuilds(files);
     expect(entry(raw, "layout.spacing.a").modes).toBeUndefined();
-    expect(unplacedOf(raw)["spacing.a"]).toEqual({ modes: { density: { compact: "50%" } } });
+    expect(unplacedOf(raw)["spacing.a"]).toEqual({ why: "density=compact: dimension: invalid dimension", modes: { density: { compact: "50%" } } });
     expect(msg(messages, "import.value-unread").problem).toMatch(/a mode's value could not be read \(the cell is kept under `unplaced`\).*spacing\.a \(density=compact/);
   });
 });
@@ -599,13 +599,13 @@ describe("L12 number heuristics per group", () => {
 });
 
 describe("L15 one unplaced shape", () => {
-  it("unplaced[path] is { token?, modes? }, with no # keys", async () => {
+  it("unplaced[path] is { why, token?, modes? }, with no # keys", async () => {
     const files = { "theme.resolver.json": mres({ theme: { default: "light", contexts: { light: ["l.json"], dark: ["d.json"] } } }), "base.json": { misc: { thing: dim(7) }, typography: { body: { $type: "typography", $value: { fontFamily: "Inter", fontSize: px(16), fontWeight: 400, lineHeight: 1.5, letterSpacing: px(0) } } } }, "l.json": {}, "d.json": { misc: { thing: dim(9) }, typography: { body: { $type: "typography", $value: { fontFamily: "Inter", fontSize: px(18), fontWeight: 400, lineHeight: 1.5, letterSpacing: px(0) } } } } };
     const { raw } = await impBuilds(files);
     const u = unplacedOf(raw);
     expect(Object.keys(u).sort()).toEqual(["misc.thing", "typography.body"]);
-    expect(Object.keys(u["misc.thing"]).sort()).toEqual(["modes", "token"]);
-    expect(Object.keys(u["typography.body"])).toEqual(["modes"]);
+    expect(Object.keys(u["misc.thing"]).sort()).toEqual(["modes", "token", "why"]);
+    expect(Object.keys(u["typography.body"])).toEqual(["why", "modes"]);
     expect(Object.keys(u).some((k) => k.includes("#"))).toBe(false);
   });
 });

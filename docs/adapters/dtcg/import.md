@@ -105,7 +105,7 @@ The plain default export imports this way.
 <a id="rule-import-hints"></a>
 Tokens are placed by path hints. A token's `$type` picks the slots that take it, then each slot's hints (the table
 `@refractkit/core/slots.json`) choose, by matching whole path segments anywhere in the path; the segments before the hint
-are dropped. A token no slot takes is kept under the profile as unplaced, with the reason, so it round-trips and nothing is
+are dropped. A token no slot takes is kept under the profile as unplaced, so it round-trips and nothing is
 lost. A foreign file, `figma.tokens.json`:
 
 ```json
@@ -119,9 +119,29 @@ lost. A foreign file, `figma.tokens.json`:
 `refract import figma.tokens.json` places these at `colors.primary`, `layout.spacing.sm` and `borders.radius.misc-radius`,
 each with its original name in the profile, and prints the note `import.summary` (`placed 3, unplaced 0`).
 
+<a id="rule-import-why"></a>
+Each entry of `$extensions["com.refractkit.profile"].unplaced` in the raw theme has `why`, its reason, beside the `token` as
+the file writes it (and its `modes` cells). A message names the first eight tokens; the block lists every one, and a
+round trip through the profile keeps it.
+
+<a id="rule-import-values"></a>
+What the raw theme cannot hold as written is said:
+
+- A font list with `var()`: the entry is read as its fallback (`var(--x, 'GitLab Sans')` is `GitLab Sans`) or left out, and
+  with no family left the token is unplaced (`import.font-var`). Any other literal `var()` leaves its token unplaced.
+- A family name written with its own quotes loses them: the name is the same.
+- A field DTCG does not give a composite (`marginTop` on a typography) is kept with the token under `fields`
+  (`import.field-unknown`).
+- A group's `$description` becomes the raw theme's group's, where the group's tokens are alone under one. Its `$deprecated`
+  holds for every token under it that has none of its own. What has no place is kept under `groups`
+  (`import.group-unplaced`).
+- A value that is an object of modes, `{ "default": …, "dark": … }`, is not DTCG and is not read: write one file per mode and a
+  resolver.
+
 <a id="rule-import-names"></a>
 A token's name is written as the raw theme's name rule needs it: kebab-cased, and a name the grammar reserves gets a
-trailing `_`. Each change is an `import.renamed` note.
+trailing `_`. Each change is an `import.renamed` note. Of two names that would print the same (`color.brand.charcoal` and
+`color.brand-charcoal`) the later one gets a trailing `_`, and its aliases follow it.
 
 <a id="rule-import-root"></a>
 A group's `$root` token is the group's own value. When the group is a slot (`layout.spacing`, `colors.brand`), the `$root` is that
@@ -159,6 +179,14 @@ Refract writes DTCG 2025.10 and reads it back; a design tool is in the loop when
 | DTCG 2025.10 from any producer | tokens only, placed by path hints; modifiers become modes | `import.summary` (`placed 3, unplaced 0`), `import.renamed` |
 | An older DTCG draft: colours as `"#3b5bdb"`, dimensions as `"8px"` | read as 2025.10 values | note `import.legacy-values`, listing the tokens |
 | `{ value, type }` tokens (Tokens Studio, Style Dictionary 3) | not read | warning `import.legacy-format`, then the error `import.no-tokens`; nothing is written and the exit code is 1: preprocess with `@tokens-studio/sd-transforms`, or let Style Dictionary 4 write `$value` and `$type`, then import again |
+
+<a id="rule-import-public-files"></a>
+Two public token files, imported as published (2 January 2027). Every placed value equals the source:
+
+| File | Placed | Why the rest is not |
+| --- | --- | --- |
+| GitLab, `@gitlab/ui` 147.1.1 (63 files, listed in one resolver) | 373 of 1120 (33%) | 392 are not read as their value is GitLab's own `{ "default", "dark" }` object (447 values have it; the other 55 are unplaced for another reason), 219 alias a token that is not read; 60 names are taken by another token, 43 have no path hint, 33 values are not read (letter spacings, numbers written as text, shadow offsets, a dimension) |
+| NL Design System, `@nl-design-system-unstable/start-design-tokens` 11.1.0 | 1945 of 3189 (61%) | 641 have no path hint, 224 alias a token that is not read, 232 have a `fontSize` or `lineHeight` `$type`, 129 a Tokens Studio `$type`, 18 values are not read |
 
 ### A file with another name
 

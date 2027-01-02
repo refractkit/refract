@@ -293,8 +293,9 @@ const dimensionRaw = (v: unknown, where: string): string | number => (isDimensio
 const shadowDimRaw = dimensionRaw;
 /** A time as the raw theme writes it: milliseconds as a number, seconds as the string they were. */
 const timeRaw = (v: unknown, where: string): number | string => (isDimension(v, ["ms"]) ? ((v as Dict)["value"] as number) : isDimension(v, ["s"]) ? `${(v as Dict)["value"]}s` : fail(`invalid ${where}`));
-/** A family list as the raw theme's string: a name with a space or a leading digit quoted. */
-const familyText = (names: readonly string[]): string => names.map((n) => (/^[A-Za-z_-][A-Za-z0-9_-]*$/.test(n) ? n : `'${n}'`)).join(", ");
+/** A family list as the raw theme's string: a name with a space or a leading digit quoted, in double quotes when it holds an apostrophe; a name already in quotes stays. */
+const quoted = (n: string): string => (/^(['"]).*\1$/.test(n) ? n : !n.includes("'") ? `'${n}'` : `"${n.replace(/"/g, '\\"')}"`);
+const familyText = (names: readonly string[]): string => names.map((n) => (/^[A-Za-z_-][A-Za-z0-9_-]*$/.test(n) ? n : quoted(n))).join(", ");
 const familyRaw = (v: unknown, where: string): string => (typeof v === "string" && v.trim() !== "" ? v : Array.isArray(v) && v.length > 0 && v.every((n) => typeof n === "string") ? familyText(v as string[]) : fail(`invalid ${where}`));
 /** DTCG's named weights as numbers (2025.10, fontWeight), except `normal` and `bold`, which CSS and the raw theme also take as keywords (so a Refract export round-trips as written). */
 export const WEIGHT_NUMBERS: Readonly<Record<string, number>> = { thin: 100, hairline: 100, "extra-light": 200, "ultra-light": 200, light: 300, regular: 400, book: 400, medium: 500, "semi-bold": 600, "demi-bold": 600, "extra-bold": 800, "ultra-bold": 800, black: 900, heavy: 900, "extra-black": 950, "ultra-black": 950 };

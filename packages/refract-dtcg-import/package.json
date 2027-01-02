@@ -153,9 +153,21 @@
             "level": "warning",
             "doc": "#import.extends-imported"
           },
+          "import.font-var": {
+            "level": "warning",
+            "doc": "#import.font-var"
+          },
+          "import.field-unknown": {
+            "level": "warning",
+            "doc": "#import.field-unknown"
+          },
           "import.group-mapping": {
             "level": "warning",
             "doc": "#import.group-mapping"
+          },
+          "import.group-unplaced": {
+            "level": "warning",
+            "doc": "#import.group-unplaced"
           },
           "import.legacy-format": {
             "level": "warning",

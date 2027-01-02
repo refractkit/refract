@@ -17,6 +17,27 @@ export const hintForm = (x: string): string => kebab(x).replace(/_/g, "-");
 /** Names a token or a child may not take where it sits: the grammar's own keys, read from core (`RESERVED_TOKEN_NAMES`, and `on` under a colour). They get a trailing `_`. */
 export const safe = (name: string, colourChild = false): string => (RESERVED_TOKEN_NAMES.includes(name) || (colourChild && COLOUR_CHILD_NAMES.includes(name as never)) ? `${name}_` : name);
 
+/** The namespace each slot's variables print under (core's subsystem schemas say it; a test holds this table equal to them). */
+export const NAMESPACES: Readonly<Record<string, string>> = {
+  colors: "color",
+  "typography.fontFamily": "font", "typography.fontSize": "text", "typography.fontWeight": "font-weight", "typography.lineHeight": "leading", "typography.letterSpacing": "tracking", "typography.textTransform": "text-transform",
+  "layout.spacing": "spacing", "layout.gutters": "gutter", "layout.sizes": "sizes", "layout.aspectRatio": "aspect",
+  "borders.width": "border-width", "borders.radius": "radius", "borders.offset": "outline-offset", "borders.style": "border-style",
+  "effects.shadow": "shadow", "effects.gradient": "gradient", "effects.blur": "blur", "effects.opacity": "opacity", "effects.zIndex": "z",
+  "animation.duration": "duration", "animation.delay": "delay", "animation.easing": "ease", "animation.keyframes": "animate", "animation.animations": "animate", "animation.transitions": "transition",
+};
+/**
+ * The name core compares for `name.clash`: a token's variable without the prefix (the slot's namespace, then the path below it; `_` reads as `-`, as Sass
+ * does), a mixin's class. Two addresses with one key would stop the build.
+ */
+export const printedKey = (address: string, composite = false): string => {
+  const slot = composite ? undefined : Object.keys(NAMESPACES).find((k) => address === k || address.startsWith(`${k}.`));
+  const parts = slot === undefined ? address.split(".").filter((x) => x !== "mixins") : [NAMESPACES[slot]!, ...address.slice(slot.length + 1).split(".").filter((x) => x !== "")];
+  return `${composite ? "." : ""}${parts.map(kebab0).join("-")}`.toLowerCase().replace(/_/g, "-");
+};
+/** core's kebab of an already written name: it only splits camel case and lowers. */
+const kebab0 = (x: string): string => x.replace(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/g, "-").toLowerCase();
+
 /** Messages of one kind for many tokens are one message that lists the paths. */
 export interface Grouped {
   add(code: string, level: "warning" | "note", subject: string, fix: string, item: string, path?: string): void;
