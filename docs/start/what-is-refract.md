@@ -6,7 +6,7 @@ Refract turns one theme file into the formats your stack needs. You write the de
 A design system usually lives in several places at once: the CSS of the app, a token file for scripts, the file a design tool reads, sometimes a second platform. Each copy is kept in step by hand, so they drift, and every change is made again in each of them. With Refract there is one source, and the copies are printed from it.
 
 <a id="rule-what-pipeline"></a>
-The theme goes through four stages. The **raw theme** is what you write, in TypeScript, JavaScript or JSON. The [theme model](glossary.md#rule-glossary-theme-model) is that theme checked and resolved once, so every value is final. The **adapters** read the model: CSS, SCSS, styled-components, JSON, DTCG or your own. The **outputs** are the files they print: `theme.css`, `theme.json`, `dtcg/tokens.json` and the files of your adapter. A DTCG file from a design tool goes the other way, imported into a raw theme.
+The theme goes through four stages. The **raw theme** is what you write, in TypeScript, JavaScript or JSON. The [theme model](glossary.md#rule-glossary-theme-model) is that theme checked and resolved once, so every value is final. The **adapters** read the model: CSS, SCSS, styled-components, JSON, DTCG or your own. The **outputs** are the files they print: `theme.css`, `theme.json`, `dtcg/base.tokens.json` and the files of your adapter. A DTCG file from a design tool goes the other way, imported into a raw theme.
 
 <!-- diagram: pipeline -->
 
