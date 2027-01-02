@@ -148,6 +148,7 @@ export const TEXT = {
   "name.invalid": ["a name has a dot or looks like a width, or prints as something a page would read as another thing", "write a name of letters, digits, `-` and `_`", "names"],
   "name.clash": ["two names print the same CSS name (`brandHover` and `brand.hover`; two breakpoints with one width)", "rename one of them", "names"],
   "name.class-not-made": ["a utility family would make a class whose name a token, a keyword or a component's class already has: that one keeps the name and the other class is not made", "rename one of the two to have both, or turn the message off", "oldnames"],
+  "name.attribute-twice": ["two names print one `data-<prefix>-…` attribute, compared as printed: a mode, a component's or a global element's axis, a responsive axis at a breakpoint, a column's span or offset, the container's variants or `retheme`'s mark. Setting the attribute for one sets the other; it is an error from 0.3", "rename one of the two", "names"],
   "name.class-twice": ["a part prints the class of another component's part, of a component (`card` with the part `title`, and `card-title`) or of a structure", "rename one of the two", "names"],
   "name.hash-collision": ["two selectors of `globals.elements` hash to the same 12 characters", "change one selector by a harmless difference", "globals"],
   "name.hash-lengthened": ["a global element's mode variable takes a longer hash because another selector's hash starts the same", "nothing: it is a note", "globals"],

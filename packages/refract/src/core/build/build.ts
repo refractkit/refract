@@ -1036,7 +1036,7 @@ function ruleChanges(s: State, theme: LoweredTheme): { parts: Rule[]; globals: R
     if (mine.size !== theirs.size || [...mine].some((p) => !theirs.has(p))) continue;
     const low = lowerRules(s, b.theme, b.tokens, b.context);
     b.context = low.context;
-    emit(s, brandFound(s, b, [...low.lowered.messages, ...low.resp.messages, ...low.composed.messages, ...low.ordered.messages, ...low.globals.messages, ...low.globalOrdered.messages]));
+    emit(s, brandFound(s, b, [...low.lowered.messages, ...low.composed.messages, ...low.ordered.messages, ...low.globals.messages, ...low.globalOrdered.messages]));
     // a mixin's class and the utility list are in the markup and above every island: the parent's
     for (const key of ["presets", "utilities"]) if (JSON.stringify(b.theme[key]) !== JSON.stringify(s.merged![key])) emit(s, [sharedMessage(b, key, `changes ${key}`)]);
     refuse(s, b, setsChanges(theme.placed, low.placed));
@@ -1130,11 +1130,11 @@ const rulesStage: StageFn = (s) => {
   // a state list is all at once: hover with a focus state is likely meant as either (Q1380); read as written, before `apply` made its blocks
   emit(s, checkStateLists((s.authored ?? t) as Record<string, unknown>));
   const low = lowerRules(s, t, s.tokens!, s.context!);
-  const { lowered, resp, composed, ordered, globals } = low;
-  emit(s, [...lowered.messages, ...resp.messages]);
+  const { lowered, composed, ordered, globals } = low;
+  emit(s, lowered.messages);
   s.entries = low.entries;
   s.context = low.context;
-  emit(s, [...findDuplicates(s.entries, s.context), ...rangeChecks(s.entries, s.context, s.applyOrigins), ...composed.messages, ...checkComponentNames(t, s.context), ...checkComponentOutputNames(t), ...pseudoContent(composed.composed)]);
+  emit(s, [...findDuplicates(s.entries, s.context), ...rangeChecks(s.entries, s.context, s.applyOrigins), ...composed.messages, ...checkComponentNames(t, s.context, structures.value), ...checkComponentOutputNames(t), ...pseudoContent(composed.composed)]);
   // each composed entry's band, position and env layer, and `not: ["disabled"]` (T5.S2); the order pass sorts on them (T5.S3)
   s.composed = low.placed;
   // the order pass (T5.S3): part and mixin rules beside the structure rules; printers read part rules from T6

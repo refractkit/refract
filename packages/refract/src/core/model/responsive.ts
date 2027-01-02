@@ -7,8 +7,6 @@
 // declares it: the value's own; else the base's whole entry set for it at that state (its plain value and each `at`/container entry, restated
 // under the breakpoint, Q539), every base declaration whose longhands meet the property's (Q540); `revert-layer` first for the longhands no base
 // declaration covers (Q530, Q534). Declarations print in the properties' order, a shorthand before a longhand it overlaps.
-import { CODES } from "../messages/codes.js";
-import type { Message } from "../messages/index.js";
 import { isPlain } from "../schema/builder.js";
 import { formatPath } from "../schema/path.js";
 import { horizontalOf, isLeaf, overlapsHorizontal } from "./longhands.js";
@@ -19,12 +17,10 @@ import type { AxisInfo, Condition, Context, Declaration, Range } from "./types.j
 
 type Dict = Record<string, unknown>;
 const sub = (base: string, ...keys: (string | number)[]): string => base + formatPath(["_", ...keys]).slice(1);
-const q = (s: string): string => JSON.stringify(s);
 
 export interface Responsive {
   /** The breakpoint rules, as entries (appended after the lowered entries: entry order never decides a winner). */
   readonly entries: readonly Entry[];
-  readonly messages: readonly Message[];
   /** The generated axes per owner path (`components.button` → `size-md`). */
   readonly axes: Readonly<Record<string, Record<string, AxisInfo>>>;
 }
@@ -32,7 +28,7 @@ export interface Responsive {
 interface Axis { name: string; values: string[]; bps: string[]; path: string }
 
 /** The responsive axes of a component as written: `$responsive` (`responsive` in the long form) `true` or a breakpoint list. */
-function responsiveAxes(c: Dict, base: string, breakpoints: readonly string[]): Axis[] {
+export function responsiveAxes(c: Dict, base: string, breakpoints: readonly string[]): Axis[] {
   if (!isPlain(c["axes"])) return [];
   const out: Axis[] = [];
   for (const [name, raw] of Object.entries(c["axes"] as Dict)) {
@@ -98,12 +94,11 @@ function withMixins(own: readonly Entry[], all: readonly Entry[]): Entry[] {
 }
 
 /**
- * The breakpoint rules of every responsive axis, the generated axes, and the clash error (`size-md` beside a responsive `size`). `entries`
+ * The breakpoint rules of every responsive axis, the generated axes. `entries`
  * are the lowered entries, mixins included; the breakpoints are the context's, in width order.
  */
 export function responsive(raw: Dict, entries: readonly Entry[], context: Pick<Context, "breakpoints">): Responsive {
   const order = context.breakpoints.map((b) => b.name);
-  const messages: Message[] = [];
   const out: Entry[] = [];
   const axes: Record<string, Record<string, AxisInfo>> = {};
   const comps = isPlain(raw["components"]) ? (raw["components"] as Dict) : {};
@@ -117,10 +112,8 @@ export function responsive(raw: Dict, entries: readonly Entry[], context: Pick<C
     let next = written.length;
     for (const ax of list) {
       const generated = ax.bps.map((bp) => `${ax.name}-${bp}`);
-      const clash = written.filter((w) => generated.includes(w));
-      for (const w of clash)
-        messages.push({ code: "name.clash", level: CODES["name.clash"].level, path: sub(base, "axes", w), problem: `the axis ${q(w)} and the responsive axis ${q(ax.name)} would both write the attribute data-…-${name}-${w}`, fix: `rename ${q(w)}, or limit ${q(ax.name)}'s $responsive to the other breakpoints` });
-      if (clash.length > 0) continue;
+      // a written axis of a generated name is `name.clash` (`checkComponentNames`): no rules for the responsive one
+      if (written.some((w) => generated.includes(w))) continue;
       const reg = (axes[base] ??= {});
       ax.bps.forEach((bp, i) => { reg[generated[i]!] = { values: ax.values, order: next++, responsive: { axis: ax.name, breakpoint: bp } }; });
       // the slots: (part, the condition without the axis and without `at`/container) → every property any value sets there
@@ -199,5 +192,5 @@ export function responsive(raw: Dict, entries: readonly Entry[], context: Pick<C
       }
     }
   }
-  return { entries: out, messages, axes };
+  return { entries: out, axes };
 }
