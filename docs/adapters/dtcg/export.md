@@ -3,7 +3,7 @@
 
 The DTCG adapter writes your tokens as a DTCG 2025.10 file set for a design tool.
 
-Your design tool reads the same names and values as your code. It is **experimental** through 0.2.x: the shape can change in a 0.2.x release, with a changelog note. Reading a design tool's file back is [Import](import.md).
+Your design tool reads the same names and values as your code. It is stable: the file names, the values and the profile's shape (version 2) stay as this page describes them through 0.2.x. Reading a design tool's file back is [Import](import.md).
 
 <a id="rule-dtcg-roundtrip"></a>
 The goal is a round trip: a theme exported by the adapter imports back to the raw theme it was written from, so a design

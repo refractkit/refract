@@ -15,4 +15,4 @@ refract import refract/dtcg/theme.resolver.json --out imported/theme.json
 
 Docs: <https://refractkit.com>. Coming from 0.1: [MIGRATING.md](https://github.com/refractkit/refract/blob/main/MIGRATING.md).
 
-**Stability.** Experimental through 0.2.x: it can change in a 0.2.x release, with a changelog note.
+**Stability.** Stable: a file exported by any 0.2 release imports in every later one.

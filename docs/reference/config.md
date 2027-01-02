@@ -257,7 +257,7 @@ export default {
 ### DTCG
 
 <a id="rule-config-dtcg"></a>
-[`dtcg`](../adapters/dtcg/export.md) (experimental) writes the DTCG 2025.10 file set. Its options:
+[`dtcg`](../adapters/dtcg/export.md) writes the DTCG 2025.10 file set. Its options:
 
 <!-- config-docs: adapter:dtcg -->
 | Key | Values | Default | What it does |

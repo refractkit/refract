@@ -18,4 +18,4 @@ export default {
 
 Docs: <https://refractkit.com>. Coming from 0.1: [MIGRATING.md](https://github.com/refractkit/refract/blob/main/MIGRATING.md).
 
-**Stability.** Experimental through 0.2.x: it can change in a 0.2.x release, with a changelog note.
+**Stability.** Stable: the file names, the values and the profile's shape (version 2) stay as documented through 0.2.x.

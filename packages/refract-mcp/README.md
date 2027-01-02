@@ -31,7 +31,7 @@ and unlinks again), and neither are `node_modules` / `dist` / `out` / `coverage`
 | `diffTheme` | What's the blast radius of a candidate edit — which tokens moved, classes changed, pairings crossed a threshold, targets stopped building? |
 | `reload` | Reload the project's theme config from disk (also happens automatically on change). |
 
-**Refract DTCG profile.** A config whose `raw` is a profile file (`raw: "./tokens/resolver.json"`) loads
+**Refract DTCG profile.** A config whose `raw` is a profile file (`raw: "./tokens/theme.resolver.json"`) loads
 like any other, and the server reloads when those files change, also when they live outside the config's
 folder. `validateTheme` and `diffTheme` take a candidate written as a profile too: a token file, or
 `{ resolver, files }`.

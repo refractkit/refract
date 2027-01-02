@@ -3,7 +3,7 @@
 
 `refract import` reads a design tool's DTCG 2025.10 file and writes the raw theme it returns.
 
-A file exported by the [DTCG adapter](export.md) with the profile comes back as the raw theme it was written from, so a design tool's file becomes a theme you own. It is **experimental** through 0.2.x: the shape can change in a 0.2.x release, with a changelog note. The importer is its own package, `@refractkit/dtcg-import` ([the packages](export.md#rule-dtcg-packages)): no theme needs it to build. A 0.1 theme is read by [Migrate](../../reference/migrate.md), and every option of the adapter is in the [config reference](../../reference/config.md#dtcg).
+A file exported by the [DTCG adapter](export.md) with the profile comes back as the raw theme it was written from, so a design tool's file becomes a theme you own. It is stable: a file exported by any 0.2 release imports in every later one. The importer is its own package, `@refractkit/dtcg-import` ([the packages](export.md#rule-dtcg-packages)): no theme needs it to build. A 0.1 theme is read by [Migrate](../../reference/migrate.md), and every option of the adapter is in the [config reference](../../reference/config.md#dtcg).
 
 ## Quick start
 

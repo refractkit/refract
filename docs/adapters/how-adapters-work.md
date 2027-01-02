@@ -44,7 +44,7 @@ An adapter prints the finished theme in one format; the [glossary](../start/glos
 | `scss` | `scss/`, a Sass module: the stylesheet, variables and mixins | stable | [SCSS](scss/start.md) |
 | `styled-components` | `styled/`, components, `GlobalStyle`, tokens and helpers for styled-components | stable | [styled-components](styled-components/start.md) |
 | `json` | `theme.json`, the theme as data for a script or a pipeline | stable | [JSON](json.md) |
-| `dtcg` | `dtcg/`, DTCG 2025.10 files for a design tool | experimental | [DTCG export](dtcg/export.md), [import](dtcg/import.md) |
+| `dtcg` | `dtcg/`, DTCG 2025.10 files for a design tool | stable | [DTCG export](dtcg/export.md), [import](dtcg/import.md) |
 | your own | whatever you write | yours; the [contract](custom/contract.md#rule-contract-freeze) is frozen | [Custom](custom/write-an-adapter.md) |
 
 > **Not built yet:** `react-native`. An instance of it fails the build and writes nothing, so leave it out until it arrives ([the table](../reference/config.md#adapters) lists them).
@@ -62,8 +62,8 @@ Everything is published under `@refractkit/*`, and each package has its own vers
 | `@refractkit/css` | the CSS adapter | stable | [CSS](css/start.md) |
 | `@refractkit/scss` | the SCSS adapter | stable | [SCSS](scss/start.md) |
 | `@refractkit/json` | the JSON adapter | stable | [JSON](json.md) |
-| `@refractkit/dtcg` | the DTCG adapter | experimental | [DTCG export](dtcg/export.md) |
-| `@refractkit/dtcg-import` | reads DTCG files into a raw theme | experimental | [DTCG import](dtcg/import.md) |
+| `@refractkit/dtcg` | the DTCG adapter | stable | [DTCG export](dtcg/export.md) |
+| `@refractkit/dtcg-import` | reads DTCG files into a raw theme | stable | [DTCG import](dtcg/import.md) |
 | `@refractkit/migrate` | `refract migrate`, 0.1 to 0.2 | experimental | [Migrate from 0.1](../guides/migrate-from-0.1.md) |
 | `@refractkit/starter` | a starter theme you extend by its seeds | experimental | [The first hour](../start/first-hour.md) |
 | `@refractkit/tools` | `refract audit` and `refract explain` | experimental | [CLI](../reference/cli.md) |

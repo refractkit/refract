@@ -4,7 +4,7 @@
 [![npm](https://img.shields.io/npm/v/@refractkit/core)](https://www.npmjs.com/package/@refractkit/core)
 [![license](https://img.shields.io/npm/l/@refractkit/core)](LICENSE)
 
-Refract turns one theme file into the formats your stack needs; the CSS, SCSS, styled-components and JSON (stable) and DTCG (experimental) adapters ship today. CSS has variables for your tokens, one class
+Refract turns one theme file into the formats your stack needs; the CSS, SCSS, styled-components, JSON and DTCG adapters ship today, all stable. CSS has variables for your tokens, one class
 per component and attributes for its variations; JSON and DTCG are data for scripts and design tools (both
 experimental in 0.2), and any other format comes through an adapter. You write the theme once; the `refract` command builds it, and an adapter prints each format. Docs: **[refractkit.com](https://refractkit.com)**.
 
@@ -57,8 +57,8 @@ to a styled button.
 | `@refractkit/styled-components` | styled-components adapter | 0.2.6 |
 | `@refractkit/json` | JSON adapter | 0.2.0 |
 | `@refractkit/conformance` | the test suite for an adapter of your own | 0.2.4, experimental through 0.2.x |
-| `@refractkit/dtcg` | DTCG adapter | 0.2.0, experimental through 0.2.x |
-| `@refractkit/dtcg-import` | DTCG importer | 0.2.0, experimental through 0.2.x |
+| `@refractkit/dtcg` | DTCG adapter | 0.2.0 |
+| `@refractkit/dtcg-import` | DTCG importer | 0.2.0 |
 | `@refractkit/migrate` | `refract migrate`, 0.1 to 0.2 | 0.2.0, experimental through 0.2.x |
 | `@refractkit/starter` | the starter theme | 0.2.0 |
 | `@refractkit/tools` | `refract audit` and `explain` | 0.2.0, experimental through 0.2.x |

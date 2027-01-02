@@ -88,7 +88,7 @@ Refract is a set of packages. `@refractkit/core` holds the build and the `refrac
 ## Status
 
 <a id="rule-what-status"></a>
-In 0.2 the CSS, SCSS, styled-components and JSON adapters are stable, and so is the contract your own adapter is written against ([frozen](../adapters/custom/contract.md#rule-contract-freeze) from 0.2.4). The DTCG adapter is experimental: it can change in a `0.2.x` release, with a changelog note. React Native follows in a later 0.2 release, and Swift and Kotlin come later, possibly after 1.0. [What 0.2 does not build yet](../reference/cli.md#rule-cli-not-yet) lists the commands, adapters and keys that are missing.
+In 0.2 the CSS, SCSS, styled-components, JSON and DTCG adapters are stable, and so is the contract your own adapter is written against ([frozen](../adapters/custom/contract.md#rule-contract-freeze) from 0.2.4). React Native follows in a later 0.2 release, and Swift and Kotlin come later, possibly after 1.0. [What 0.2 does not build yet](../reference/cli.md#rule-cli-not-yet) lists the commands, adapters and keys that are missing.
 
 ## Next steps
 
