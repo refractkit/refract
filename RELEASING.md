@@ -36,6 +36,10 @@ packages (`theme-fixtures`, `browser-tests`, `toy-adapter`) never publish and ar
 - Use one npm tag, `latest`. A surface that may still change is marked **Experimental** in the docs, not by a tag. The output
   interface (`@refractkit/core/adapter`) is experimental until the 0.2 contract freeze.
 
+## What a patch may do
+
+A patch never stops a theme that built before. A new check starts as a warning and becomes an error in the next minor at the earliest, named in the changelog. Output that was already wrong in every browser is the exception, and it is a warning too. *Stable* means: patches are safe, and a minor may change things and says how to move.
+
 ## The guard: no new minor of core while it is 0.x
 
 `scripts/guard-changesets.mjs` runs at the front of `pnpm version-packages` and in CI (`pnpm guard-changesets`, tests:

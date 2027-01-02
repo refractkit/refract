@@ -273,6 +273,35 @@ function atEdges(model: ThemeModel): (r: Rule) => [number, number] {
 const cmpText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
+ * The lists merged by their next items: the one `head` puts first goes out. A list keeps its own order, also where `head` alone would order its items otherwise, so this is no sort of all
+ * the items. A heap of the lists by their next item; the lists are not empty, and `head` gives 0 for no two items of different lists.
+ */
+function mergeByHead<T>(lists: readonly (readonly T[])[], head: (a: T, b: T) => number): T[] {
+  const heap = lists.map((list) => ({ list, i: 0 }));
+  const less = (a: number, b: number): boolean => head(heap[a]!.list[heap[a]!.i]!, heap[b]!.list[heap[b]!.i]!) < 0;
+  const sink = (from: number): void => {
+    for (let i = from, c = 2 * i + 1; c < heap.length; i = c, c = 2 * i + 1) {
+      if (c + 1 < heap.length && less(c + 1, c)) c++;
+      if (!less(c, i)) return;
+      [heap[i], heap[c]] = [heap[c]!, heap[i]!];
+    }
+  };
+  for (let i = (heap.length >> 1) - 1; i >= 0; i--) sink(i);
+  const out: T[] = [];
+  while (heap.length > 0) {
+    const top = heap[0]!;
+    out.push(top.list[top.i++]!);
+    if (top.i === top.list.length) {
+      const last = heap.pop()!;
+      if (last === top) break;
+      heap[0] = last;
+    }
+    sink(0);
+  }
+  return out;
+}
+
+/**
  * The composed part rules as `StrategyRule`s in print order (the order `strategyResult` documents), whatever order `composed` comes in: rules the cascade keys leave tied print in identity
  * order (question 139: it fixes only the bytes): the part's place in `core.parts` (owner path, then part), then `Rule.order`, then the rule's source path. Each layer is checked
  * (`checkLayers`). Internal: `strategyResult` calls it; exported for the identity-order test.
@@ -281,7 +310,10 @@ const cmpText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 export function printOrder(model: ThemeModel, core: Core, composed: readonly Rule[], prefix: string, derived?: ReadonlyMap<Rule, "edge" | "ring">, skipped?: { rule: Rule; why: string }[]): StrategyRule[] {
   const parts = core.parts(model);
   const names = layerNames();
-  type Row = StrategyRule & { at: number; key: readonly number[]; layerAt: number };
+  const partAt = new Map(parts.map((p, i) => [p, i]));
+  // an `at` range's px edges, read once per rule: rules of different parts never meet on one element, so tied ones print by breakpoint (the golden's, extras 103-119)
+  const edges = atEdges(model);
+  type Row = StrategyRule & { at: number; key: readonly number[]; layerAt: number; edge: [number, number] };
   const rows: Row[] = [];
   for (const rule of composed) {
     if (rule.owner.kind !== "part") continue;
@@ -297,7 +329,7 @@ export function printOrder(model: ThemeModel, core: Core, composed: readonly Rul
     }
     // a derived fix stays under every entry a theme writes, an instance part's too: over the component's layer its edge would hide the component's focus ring
     const layer = derived?.has(rule) ? "refract.env.parts" : layerOf(rule, model);
-    if (selectors !== undefined) rows.push({ layer, part, selectors, rule: varsFirst(rule), ...(derived?.has(rule) && { derived: derived.get(rule)! }), at: parts.indexOf(part), key: core.cascadeKey(model, rule), layerAt: names.indexOf(layer) });
+    if (selectors !== undefined) rows.push({ layer, part, selectors, rule: varsFirst(rule), ...(derived?.has(rule) && { derived: derived.get(rule)! }), at: partAt.get(part) ?? -1, key: core.cascadeKey(model, rule), layerAt: names.indexOf(layer), edge: edges(rule) });
   }
   // the axes a rule reads (own, and a `within` of its own component) as [axis order, value index], in axis order
   const axesOf = (r: Rule): [number, number][] => {
@@ -305,13 +337,12 @@ export function printOrder(model: ThemeModel, core: Core, composed: readonly Rul
     const read = { ...(r.condition.within?.part.startsWith(`${r.owner.path.slice("components.".length)}.`) ? r.condition.within.axis : {}), ...r.condition.axis };
     return Object.entries(read).map(([a, v]): [number, number] => [info[a]?.order ?? -1, (info[a]?.values ?? []).map(String).indexOf(String(v))]).sort((x, y) => x[0] - y[0]);
   };
-  // an `at` range's px edges: rules of different parts never meet on one element, so tied ones print by breakpoint (the golden's, extras 103-119)
-  const edges = atEdges(model);
   // two rules of one part reading the same axes with different values never match one element together: by the `at` edges, then the values as written; else `Rule.order`
-  const tie = (a: Rule, b: Rule): number => {
+  const tie = (ra: Row, rb: Row): number => {
+    const a = ra.rule, b = rb.rule;
     const xa = axesOf(a), xb = axesOf(b);
     if (xa.length > 0 && xa.length === xb.length && xa.every((x, i) => x[0] === xb[i]![0]) && xa.some((x, i) => x[1] !== xb[i]![1])) {
-      const ea = edges(a), eb = edges(b);
+      const ea = ra.edge, eb = rb.edge;
       if (ea[0] !== eb[0] || ea[1] !== eb[1]) return ea[0] - eb[0] || ea[1] - eb[1];
       for (let i = 0; i < xa.length; i++) if (xa[i]![1] !== xb[i]![1]) return xa[i]![1] - xb[i]![1];
     }
@@ -319,19 +350,15 @@ export function printOrder(model: ThemeModel, core: Core, composed: readonly Rul
   };
   // each part in its own order (the key, then the axis values as written, then `Rule.order`); the parts merged by their next rule: layer, key, `at` edges, part order
   const byPart = new Map<number, Row[]>();
-  for (const r of rows) byPart.set(r.at, [...(byPart.get(r.at) ?? []), r]);
-  for (const list of byPart.values()) list.sort((a, b) => a.layerAt - b.layerAt || cmpKey(a.key, b.key) || tie(a.rule, b.rule));
-  const head = (a: Row, b: Row): number => {
-    const ea = edges(a.rule), eb = edges(b.rule);
-    return a.layerAt - b.layerAt || cmpKey(a.key, b.key) || ea[0] - eb[0] || ea[1] - eb[1] || a.at - b.at;
-  };
-  const merged: Row[] = [];
-  const queues = [...byPart.values()];
-  while (queues.some((q) => q.length > 0)) {
-    const q = queues.filter((x) => x.length > 0).reduce((best, x) => (head(x[0]!, best[0]!) < 0 ? x : best));
-    merged.push(q.shift()!);
+  for (const r of rows) {
+    const list = byPart.get(r.at);
+    if (list === undefined) byPart.set(r.at, [r]);
+    else list.push(r);
   }
-  const out = merged.map(({ at: _a, key: _k, layerAt: _l, ...r }) => r);
+  for (const list of byPart.values()) list.sort((a, b) => a.layerAt - b.layerAt || cmpKey(a.key, b.key) || tie(a, b));
+  const head = (a: Row, b: Row): number => a.layerAt - b.layerAt || cmpKey(a.key, b.key) || a.edge[0] - b.edge[0] || a.edge[1] - b.edge[1] || a.at - b.at;
+  const merged = mergeByHead([...byPart.values()], head);
+  const out = merged.map(({ at: _a, key: _k, layerAt: _l, edge: _e, ...r }) => r);
   checkLayers(out);
   return out;
 }

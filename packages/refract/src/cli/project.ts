@@ -11,7 +11,7 @@ import { build, mergeIncludes, packageFiles, parseJson } from "../build.js";
 import type { BuildResult, Locator, ReportedFacts, ScanText } from "../build.js";
 import { checkConfig, CONFIG_DEFAULTS, resolveConfig } from "../config.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
-import { coreClaims, importerCodes, importers, packageDir } from "./commands.js";
+import { adapterDir, coreClaims, importerCodes, importers, nodeModulesFolders } from "./commands.js";
 import { at as atConfig, CONFIG_FILES, loadConfig } from "./config.js";
 import type { LoadedConfig } from "./config.js";
 import { importConfigModule } from "./load-module.js";
@@ -79,6 +79,9 @@ export const adapterPackages = (use: string): string[] => (SHORT_NAMES.includes(
 /** The package a person installs for an adapter: the first of `adapterPackages` (a short name is `@refractkit/<name>`), so a message's `problem` and `fix` name one spelling. */
 export const installable = (use: string): string => adapterPackages(use)[0]!;
 
+/** What `adapter.not-installed` says in brackets: the package, and every folder it was looked for in. */
+const packageLookedFor = (cwd: string, pkg: string): string => `(the package is ${pkg}, looked for in ${nodeModulesFolders(cwd).join(", ")})`;
+
 /** The file a package folder loads as: its `exports["."]` under the conditions in `order`, else `module`, `main`, `index.js`. */
 export function entryOf(dir: string, order: readonly string[] = ["import", "node", "default", "require"]): string | undefined {
   try {
@@ -116,7 +119,7 @@ export async function loadAdapters(cwd: string, uses: readonly string[], message
     if (use.startsWith(".") || isAbsolute(use)) file = existsSync(resolve(cwd, use)) ? resolve(cwd, use) : undefined;
     else
       for (const p of adapterPackages(use)) {
-        const dir = packageDir(cwd, p);
+        const dir = adapterDir(cwd, p);
         file = dir === undefined ? undefined : entryOf(dir);
         if (file !== undefined) {
           cjs = entryOf(dir!, ["require", "node", "default", "import"]);
@@ -172,7 +175,7 @@ async function typesOnlyCss(cwd: string, config: RefractConfig, more: { packageJ
   if (resolved.config === undefined || resolved.config.adapters[0] === undefined) return undefined;
   const messages: Message[] = [];
   const { adapters, failed } = await loadAdapters(cwd, ["css"], messages);
-  if (adapters["css"] === undefined && !failed.has("css")) messages.push({ code: "adapter.not-installed", level: "error", path: "adapters", problem: `adapters: [] writes the declarations of @refract-theme/…, which come from the css adapter, and it is not installed (the package is ${adapterPackages("css")[0]})`, fix: `install it: npm install -D ${installable("css")}` });
+  if (adapters["css"] === undefined && !failed.has("css")) messages.push({ code: "adapter.not-installed", level: "error", path: "adapters", problem: `adapters: [] writes the declarations of @refract-theme/…, which come from the css adapter, and it is not installed ${packageLookedFor(cwd, installable("css"))}`, fix: `install it: npm install -D ${installable("css")}` });
   return { config: full, rc: resolved.config, adapters, name: resolved.config.adapters[0].name, messages };
 }
 
@@ -484,7 +487,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     const target = instance.theme === undefined ? undefined : rc.themes.find((t) => t.name === instance.theme);
     if (target === undefined || target.kind !== "unscoped" || target.out !== undefined) return;
     if (adapters[instance.use] === undefined && !failed.has(instance.use)) {
-      messages.push({ code: "adapter.not-installed", level: "error", path: `adapters[${i}]`, problem: `the adapter "${instance.use}" is not installed (the package is ${adapterPackages(instance.use)[0]}): the instance ${instance.name} writes nothing`, fix: `install it: npm install -D ${installable(instance.use)}; or remove the instance` });
+      messages.push({ code: "adapter.not-installed", level: "error", path: `adapters[${i}]`, problem: `the adapter "${instance.use}" is not installed ${packageLookedFor(cwd, installable(instance.use))}: the instance ${instance.name} writes nothing`, fix: `install it: npm install -D ${installable(instance.use)}; or remove the instance` });
       return;
     }
     messages.push({ code: "build.not-yet", level: o.strict === true ? "error" : "warning", path: `adapters[${i}].theme`, problem: `the instance ${instance.name} builds the theme ${target.name}, which has no folder: not built yet`, fix: `give the theme ${target.name} an out, or remove the instance for now` });
@@ -567,7 +570,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       const use = (/the adapter "([^"]+)"/.exec(m.problem) ?? [])[1];
       // the package a person can install today, and no init line until init exists; an adapter message is not about the theme file
       const { file: _file, ...rest } = m;
-      return use === undefined ? rest : { ...rest, fix: `install it: npm install -D ${installable(use)}; or remove the instance` };
+      return use === undefined ? rest : { ...rest, problem: rest.problem.replace(/\(the package is [^)]*\)/, () => packageLookedFor(cwd, installable(use))), fix: `install it: npm install -D ${installable(use)}; or remove the instance` };
     }
     if (m.code.startsWith("adapter.")) {
       const { file: _file, ...rest } = m;

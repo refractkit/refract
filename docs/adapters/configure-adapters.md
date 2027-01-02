@@ -35,9 +35,12 @@ A package name is `@scope/name` or a name with a dash; a bare `"plain"` is refus
 <a id="rule-install-config"></a>
 In `refract.config.ts` write a name, a package or a path, with the instance's options beside it. The config is plain data, so it holds no adapter object.
 
+<a id="rule-install-lookup"></a>
+An adapter package is looked up as Node looks a package up: in `node_modules` in the project folder, then in every folder above it, up to the root. So an adapter installed in a parent folder is found, workspace or not. Commands and importers from other packages are looked for no higher than the project, or its workspace root. Yarn Plug'n'Play has no `node_modules`, so an adapter installed that way is not found: set `nodeLinker: node-modules` in `.yarnrc.yml`.
+
 <a id="rule-install-not-installed"></a>
 A `use` that is not installed fails that adapter instance alone, with `adapter.not-installed` naming the package to
-install; the other instances still print and the build exits 1. A package that throws while it loads, one that exports no adapter (the message names the exports it looked for) and a path that is no file are `adapter.failed`.
+install and the folders it looked in; the other instances still print and the build exits 1. A package that throws while it loads, one that exports no adapter (the message names the exports it looked for) and a path that is no file are `adapter.failed`.
 
 ## Give an instance options
 

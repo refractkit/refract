@@ -25,6 +25,9 @@ You install `@refractkit/core` (it has the `refract` command) and the adapter yo
 <a id="rule-stability"></a>
 **What the levels mean.** Every package is on `0.x`, and a minor release may carry a breaking change. `init` writes `^0.2.0`, which takes patch releases; for an experimental package (or anywhere you want no surprise) remove the caret: `npm install -D -E @refractkit/dtcg` pins the exact version, and a caret range within `0.2` is the honest middle for the stable ones. *Stable* means the page on this site is what the package does and a change is written in the [changelog](https://github.com/refractkit/refract/blob/main/CHANGELOG.md). *Experimental* means it can change in a `0.2.x` release, with a changelog note, so read the note before you update. Core's output interface is the contract an adapter is written against: [frozen](../adapters/custom/contract.md#rule-contract-freeze) from 0.2.4, and an adapter states a peer range on core.
 
+<a id="rule-patches"></a>
+**What a patch may do.** A patch never stops a theme that built before. A new check starts as a warning and becomes an error in the next minor at the earliest, named in the changelog. Output that was already wrong in every browser is the exception, and it is a warning too. *Stable* means: patches are safe, and a minor may change things and says how to move.
+
 <a id="rule-versions-together"></a>
 **Which versions go together.** Each package has its own number, so there is no lock-step. Install packages of the same `0.2` line (a package states a peer range on core). `refract --version` prints core's version, and the `refract` field of every `--json` envelope has it ([CLI](../reference/cli.md#rule-cli-first-minute)). A theme package that other apps import gets a version of its own, set in the generated `package.json` ([Ship the output as a package](../adapters/ship-a-package.md)).
 
