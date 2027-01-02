@@ -181,7 +181,7 @@ describe("item 2: no rule in a layer with sub-layers", () => {
 });
 
 describe("item 3: selector(rule)", () => {
-  it("a part rule: the part class with its condition in :where(), the hover half first; a mode rule prints none; a mixin, a structure and atomic throw", async () => {
+  it("a part rule: the part class with its condition in :where(), the hover half first; a mode rule prints none; a mixin, a structure throw", async () => {
     const theme = { format: 2, modes: { theme: ["light", "dark"] }, layout: { columns: { size: 2 } }, components: { mixins: { m: { css: { color: "red" } } }, b: { css: { color: "red" }, states: { disabled: { css: { opacity: 0.5 } } }, when: [{ if: { state: { any: ["hover", "pressed"] } }, css: { color: "blue" } }, { if: { mode: { theme: "dark" } }, css: { color: "white" } }] } } };
     const { model, core } = await run(theme, { prefix: "df" });
     const ctx = { prefix: "df" };
@@ -195,7 +195,6 @@ describe("item 3: selector(rule)", () => {
     if (mixin !== undefined) expect(() => selector(mixin, model, core, ctx)).toThrow(/mixin.*compose/);
     const structural = model.rules.find((r) => r.owner.kind === "structural")!;
     expect(selector(structural, model, core, ctx)![0]!.selector).toMatch(/^\.df-(row|col|container|stack-|grid-)/); // structures print since step 235
-    expect(() => selector(b[0]!, model, core, { ...ctx, strategy: "atomic" })).toThrow(/atomic/);
   });
 });
 

@@ -301,7 +301,7 @@ export const TEXT = {
   "build.generator-invalid": ["a generator's input is wrong: a scale's `base` is text, not a number or a length; a generator key and `base` both give the value; a generator key (a `ladder`, a `scale`) is written in a mode entry that cannot read it; a ladder label is not in its curve and has no pin; or a token the generator made writes its own key", "write the base as a number (`base: 200`) or a reference to one; write the generator key alone, or `base` with the key set to `true`; write the key on the token itself, not in the mode entry; pin the label in `at`, or use `curve: \"linear\"`", "anatomy"],
   "build.budget": ["the output is over the size budget", "raise the budget, or print less", "buildconfig"],
   // ---- adapter
-  "adapter.not-yet": ["an adapter or option is not built yet (the atomic strategy)", "use the adapter or option that is built", "adapters"],
+  "adapter.not-yet": ["an adapter or option is not built yet (`values: \"baked\"`)", "use the adapter or option that is built", "adapters"],
   "adapter.not-installed": ["a configured adapter's package is not installed", "install it (`npm install -D @refractkit/css`), or remove the instance", "adapters"],
   "adapter.failed": ["an adapter could not be loaded or threw", "fix the adapter; the message gives its error", "adapters"],
   "adapter.capability": ["a theme needs something the adapter cannot print", "use another adapter, or remove the feature", "contract"],

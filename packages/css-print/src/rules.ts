@@ -20,7 +20,7 @@ import type { Names } from "./expression.js";
 import { declarationLine, emitFor, printedDeclaration } from "./emit.js";
 import type { DeclarationRewrite, Emit, PrintedDeclaration } from "./emit.js";
 
-type Print = Pick<PrintContext, "prefix" | "rootSize" | "options" | "report"> & Partial<Pick<PrintContext, "root">>;
+type Print = Pick<PrintContext, "prefix" | "rootSize" | "options" | "report"> & Partial<Pick<PrintContext, "root" | "strategy">>;
 
 /** What a rule is: the reset's, a global element's (or `themeSurface`'s, the motion floor's), a layout structure's, a container's anchor class, a component part's, a utility class. */
 export type RuleKind = "reset" | "global" | "structure" | "container" | "part" | "utility";
@@ -209,7 +209,7 @@ export function rulePieces(model: ThemeModel, core: Core, ctx: Print, options: {
 
   // the components' part rules, in the strategy's print order (forced-colors fixes behind the option)
   // split: each component's rules come from the strategy over its own rules alone (composed once, partitioned by owner), so what is derived (a forced-colors fix, grouped by one body) never joins two components' selectors (step 159 E12)
-  const strategies = strategySplit(model, core, ctx, "composed", split, model.context.containers.flatMap((c) => (c.establishedBy ?? []).map((e) => e.component)));
+  const strategies = strategySplit(model, core, ctx, ctx.strategy ?? "composed", split, model.context.containers.flatMap((c) => (c.establishedBy ?? []).map((e) => e.component)));
   const established = new Map<string, PrintedDeclaration>(); // part class -> its container declaration, written on the part's first base rule
   const anchors: RulePiece[] = [];
   // every free anchor class (`.cq-<name>`) stays in theme.css (Q953, ADR 0007 d1: a component file holds only its own part rules); only a part's own `container:` declaration travels with the part. theme.css loads before
@@ -243,6 +243,11 @@ export function rulePieces(model: ThemeModel, core: Core, ctx: Print, options: {
 
   for (const { result } of strategies) skipped.push(...result.skipped);
   for (const r of strategies.flatMap((x) => x.result.rules)) {
+    if (r.atom !== undefined) {
+      const declarations = declared(() => declarationsOf(r.rule, model, core, n), r.rule, skipped);
+      if (declarations !== undefined) pieces.push(...piecesOf(r.selectors, { kind: "utility", layer: r.layer, declarations, source: r.rule.source, owner: "atoms" }));
+      continue;
+    }
     const mine = established.get(r.part);
     const base = mine !== undefined && r.layer === "refract.base.parts" && Object.keys(r.rule.condition).length === 0;
     const declarations = declared(() => declarationsOf(r.rule, model, core, n), r.rule, skipped);

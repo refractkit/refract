@@ -487,10 +487,9 @@ export function printStructuralRule(rule: Rule, context: Context, prefix: string
   return [{ selector: `.${className(anchor, { prefix })}${keys.join("")}`, wrappers: wrappersOf(c, context, prefix) }];
 }
 
-/** What `selector` takes besides the rule, the model and core: the prefix, the strategy (`composed`; `atomic` is), and the config's root for `themeSurface` and the scoped floor (default `:root`). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
+/** What `selector` takes besides the rule, the model and core: the prefix, and the config's root for `themeSurface` and the scoped floor (default `:root`). @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note */
 export interface SelectorOptions {
   prefix: string;
-  strategy?: "composed" | "atomic";
   root?: string;
 }
 
@@ -502,8 +501,7 @@ export interface SelectorOptions {
  * @experimental Until M2.1; a change ships in a 0.2.x patch with a changelog note
  */
 export function selector(rule: Rule, model: ThemeModel, core: Pick<Core, "surfaceSubjects">, options: SelectorOptions): PrintedSelector[] | undefined {
-  const { prefix, strategy = "composed" } = options;
-  if (strategy !== "composed") throw new Error(`strategy ${JSON.stringify(strategy)} is not printed yet: atomic arrives in a later release (M4.1); use "composed"`);
+  const { prefix } = options;
   const kind = rule.owner.kind;
   if (kind === "structural") return printStructuralRule(rule, model.context, prefix);
   if (kind !== "part" && kind !== "global" && kind !== "utility") throw new Error(`selector() prints part, global, structural and utility rules; ${rule.source} is a ${kind} rule (it prints folded into the parts that use it, core.compose)`);

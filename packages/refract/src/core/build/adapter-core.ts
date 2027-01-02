@@ -15,9 +15,13 @@ import type { ColourValue } from "../colour/convert.js";
 import { isColourValue } from "../colour/normalize.js";
 import { anchorName, attributeName, camel, className, componentVarName, containerAnchorName, identifier, kebab, keyframesName, mixinVarName, modeAttributeName, partVarName, pxSeedName, segments, toggleName, variableName } from "../names/index.js";
 import { padName } from "../names/pad.js";
+import { prefixNamespace } from "../names/prefixes.js";
+import type { PrefixAttributes, PrefixNamespace, UtilityConditions } from "../names/prefixes.js";
+import { utilityClass, utilityName } from "../names/utility.js";
+import type { CatalogueData } from "../catalogue-data.js";
 import { widthOf } from "../model/tokens.js";
 import { MODEL_CONDITION_KEYS } from "../model/condition.js";
-import type { Computed, Container, Context, Expr, Override, Range, Rule, ThemeModel, Token } from "../model/types.js";
+import type { Computed, Condition, Container, Context, Declaration, Expr, Override, Range, Rule, ThemeModel, Token } from "../model/types.js";
 import type { Capabilities, ColourForm, ConditionDescriptor, Core, EntryValue, ModeValue, ValueEntry, Visitor, WhenValue } from "../output/adapter.js";
 import { exprsOf, pickOverride, readerOf, refsOf } from "./values.js";
 
@@ -291,8 +295,37 @@ const defaultOf = (context: Context, m: string): string | boolean | undefined =>
 
 const ENTRIES = new WeakMap<object, Map<string, ValueEntry>>();
 
+const ATOM_KEYS: ReadonlySet<string> = new Set(["state", "aria", "data", "at", "container", "env"]);
+/** The catalogue's class word for a property's keyword value (`flex` for `display: flex`, `full` for `width: 100%`), from the row a name is read by: the first short, else the property's own. */
+const keywordName = (catalogue: CatalogueData, property: string, css: string): string | undefined => {
+  const e = catalogue.properties[property];
+  return e && Object.entries(e.shorts[0]?.keywords ?? e.keywords).find(([, v]) => v === css)?.[0];
+};
+const ATOM_MODELS = new WeakMap<ThemeModel, { tokens: ReadonlySet<string>; namespace: PrefixNamespace }>();
+/** `Core.atomName` (ADR 0007 decisions 3 and 4): a declaration's shared class, or undefined when it stays on the part's anchor. */
+function atomName(model: ThemeModel, catalogue: CatalogueData, d: Pick<Declaration, "property" | "value">, c: Condition, prefix?: string): { name: string; selector: string } | undefined {
+  const v = d.value;
+  // the shorthand is no utility and has no short: an atom of it takes its CSS name (`background-brand`, decision 4), read by the colour's row
+  const ground = d.property === "background";
+  const property = ground ? "backgroundColor" : d.property;
+  const keyword = v.kind === "literal" && v.value.kind === "string" ? keywordName(catalogue, property, String((v.value as { value: unknown }).value)) : undefined;
+  if (v.kind !== "ref" && keyword === undefined) return undefined;
+  const { state, aria, data, at, container, env = [] } = c;
+  // a list of states and the disabled negation have no prefix: one name is one selector set
+  if (state?.any || state?.not || Object.keys(c).some((k) => !ATOM_KEYS.has(k)) || env.length > 1) return undefined;
+  let m = ATOM_MODELS.get(model);
+  if (m === undefined) ATOM_MODELS.set(model, (m = { tokens: new Set(model.tokens.map((t) => t.path)), namespace: prefixNamespace(model.context) }));
+  const bare = (x: Readonly<Record<string, string>> | undefined, on: string): PrefixAttributes | undefined => x && Object.fromEntries(Object.entries(x).map(([k, y]) => [k, y === on ? true : y]));
+  const e = typeof env[0] === "object" ? env[0].dir : env[0];
+  const conditions: UtilityConditions = { ...(at && { at }), ...(container && { container }), ...(data && { data: bare(data, "")! }), ...(aria && { aria: bare(aria, "true")! }), ...(state?.all && { state: state.all }), ...(e === "print" ? { print: true as const } : e === "rtl" || e === "ltr" ? { dir: e } : e !== undefined ? { env: [e] } : {}) };
+  const n = utilityName({ property, ...(v.kind === "ref" ? { token: v.path } : { keyword: keyword! }) }, catalogue, m.tokens, { ...(prefix && { prefix }), atom: true, conditions, namespace: m.namespace });
+  if ("error" in n || (ground && n.form === 3)) return undefined;
+  const own = ground ? utilityClass(n.value.replace(/(?<=^|:)bg(?=-[^:]*$)/, "background"), "", { ...(prefix && { prefix }), atom: true }) : n;
+  return { name: own.name, selector: own.selector! };
+}
+
 /** `skip` lists kinds the instance accepts as gaps: their tokens are left out of `values()`. */
-export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capabilities["cascade"] = "tokens", namespaces: Readonly<Record<string, string>> = {}, missed?: Error[]): Core {
+export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capabilities["cascade"] = "tokens", namespaces: Readonly<Record<string, string>> = {}, missed?: Error[], catalogue?: () => CatalogueData): Core {
   // an adapter that prints CSS text (`layers`, `resolve`) is given a `css` literal as written; a token adapter never sees one (it is reported, not printed)
   const css = cascade !== "tokens";
   const spell = (value: ColourValue | EntryValue, form: ColourForm): string => {
@@ -387,6 +420,7 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
     mixinVarName,
     partVarName,
     className,
+    atomName: (model, d, c, o) => catalogue && atomName(own(model), catalogue(), d, c, o?.prefix),
     anchorName,
     attributeName,
     modeAttributeName,

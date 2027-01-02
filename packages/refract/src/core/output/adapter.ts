@@ -5,7 +5,7 @@ import type { ColourValue } from "../colour/convert.js";
 import type { CodeDeclaration, CodeDeclarations } from "../messages/declared.js";
 import type { Message } from "../messages/message.js";
 import type { ObjNode } from "../schema/builder.js";
-import type { Condition, Expr, Rule, Source, ThemeModel, TypedValue, Varying, VaryingLeaf } from "../model/types.js";
+import type { Condition, Declaration, Expr, Rule, Source, ThemeModel, TypedValue, Varying, VaryingLeaf } from "../model/types.js";
 import type { PartContext, PartEntry, Resolved } from "../query/resolve.js";
 import type { ColourCheck } from "../query/checks.js";
 import type { NameOptions } from "../names/index.js";
@@ -204,6 +204,8 @@ export interface PrintContext<Opts = Readonly<Record<string, unknown>>> {
    */
   banner?: string;
   prefix: string;
+  /** How a class-based adapter prints components (the config's `strategy`); `composed` for an adapter whose `capabilities.strategies` does not list the config's. Absent: `composed`. @experimental Experimental with `atomic`: a 0.2.x patch may change it, with a changelog note. */
+  strategy?: "composed" | "atomic";
   /** The config's `root`: the selector of the theme root (`:root` by default). */
   root?: string;
   /** The instance's name (its subpath): two instances of one adapter tell themselves apart by it. */
@@ -326,6 +328,11 @@ export interface Core {
   mixinVarName(mixin: string, name: string, o?: NameOptions): string;
   partVarName(component: string, part: string, property: string, o?: NameOptions): string;
   className(component: string, o?: NameOptions): string;
+  /**
+   * The shared class of one declaration under `strategy: "atomic"` (`df_p-md`, `df_hover:bg-brand-600`), or undefined when it has none and stays on the part's own class: the value is no
+   * token or catalogue keyword, or the condition has no prefix (an axis, a mode, a relation, a list of states, a negated `disabled`). @experimental Experimental with `atomic`: a 0.2.x patch may change it, with a changelog note.
+   */
+  atomName(model: ThemeModel, declaration: Pick<Declaration, "property" | "value">, condition: Condition, o?: Pick<NameOptions, "prefix">): { name: string; selector: string } | undefined;
   anchorName(component: string, o?: Pick<NameOptions, "prefix">): string;
   attributeName(component: string, axis: string, o?: NameOptions): string;
   modeAttributeName(mode: string, o?: Pick<NameOptions, "prefix">): string;

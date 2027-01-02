@@ -1,6 +1,6 @@
 // The strategy result (ADR 0007 decision 1, ADR 0001 §5 "Strategies"; plan M1.T6.S2; Q257): `(model, core, ctx) → { rules, classMap }`, mirroring `print`, computed from core's `compose` (the
 // helper comes through `core`, Q725) and printed by the CSS (and later SCSS) printers. `composed`: one class per part, every declaration its mixins and own entries give folded in, its axis values,
-// states and breakpoints as `:where()` attribute and state rules on that class (`selector`). `atomic` is M4.1.
+// states and breakpoints as `:where()` attribute and state rules on that class (`selector`). `atomic`: the same, with what can be shared taken out into atoms (`splitAtoms`, ADR 0007 decision 3).
 //
 // `rules` is in print order (Q940, the golden's): by layer (each band's `parts`, then its `instances`, then `refract.env`'s), then by `core.cascadeKey` (the condition's key tuple, one order
 // for every part, ADR 0007 decision 6); ties across parts by the `at` range's edges, then part order (P4); inside one part two rules with one key reading the same axes with different
@@ -19,6 +19,8 @@ export interface StrategyRule {
   readonly part: string;
   readonly selectors: readonly PrintedSelector[];
   readonly rule: Rule;
+  /** On an atom (`atomic`): its class, and the parts that carry it. `part` is the first of them. */
+  readonly atom?: { readonly name: string; readonly parts: readonly string[] };
   /** Set on a derived forced-colors fix: an `edge` (a transparent outline where a background has no border) or a focus `ring`; absent on the theme's own rules. */
   readonly derived?: "edge" | "ring";
 }
@@ -133,7 +135,7 @@ export function strategyResult(model: ThemeModel, core: Core, ctx: StrategyConte
  * With `split` false it is one entry (`component: undefined`) holding everything.
  */
 export function strategySplit(model: ThemeModel, core: Core, ctx: StrategyContext, strategy: "composed" | "atomic" = "composed", split = true, extra: readonly string[] = []): { component: string | undefined; result: StrategyResult }[] {
-  if (strategy !== "composed") throw new Error(`strategy ${JSON.stringify(strategy)} is not printed yet: atomic arrives in a later release (M4.1); use "composed"`);
+  if (strategy === "atomic" && split) throw new Error("atoms are shared across components: no file per component under the atomic strategy");
   const prefix = ctx.prefix;
   const classMap = classMapOf(model, core, prefix);
   const skipped: { rule: Rule; why: string }[] = [];
@@ -149,13 +151,115 @@ export function strategySplit(model: ThemeModel, core: Core, ctx: StrategyContex
     }
   });
   const one = (list: readonly Rule[], own: { rule: Rule; why: string }[]): StrategyResult => ({ rules: ctx.options?.["forcedColors"] === true ? withForcedColors(model, core, list, ctx, own) : printOrder(model, core, list, prefix, undefined, own), classMap, skipped: own });
-  if (!split) return [{ component: undefined, result: one(composed, skipped) }];
+  if (!split) {
+    const whole = one(composed, skipped);
+    if (strategy === "composed") return [{ component: undefined, result: whole }];
+    const { rules, atoms } = splitAtoms(model, core, whole.rules, prefix);
+    return [{ component: undefined, result: { ...whole, rules, classMap: Object.fromEntries(Object.entries(classMap).map(([p, c]) => [p, [c, ...(atoms.get(p) ?? [])].join(" ")])) } }];
+  }
   // `extra`: components the rules do not list (one that only establishes a container has no rule of its own, but still has a file)
   const names = [...new Set([...core.parts(model).map((p) => p.slice(0, p.indexOf("."))), ...extra])];
   return names.map((c) => {
     const own = skipped.filter((x) => x.rule.owner.path === `components.${c}`);
     return { component: c, result: one(composed.filter((r) => r.owner.kind === "part" && r.owner.path === `components.${c}`), own) };
   });
+}
+
+const cmpKey = (a: readonly number[], b: readonly number[]): number => {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
+  return 0;
+};
+const PART_LAYER = /^refract\.(?!env\.)[\w-]+\.parts$/;
+
+/**
+ * `atomic`: the composed rules, in print order, with every declaration that can be shared taken out into an atom. What may be shared is a declaration `core.atomName` names, that overlaps no
+ * other declaration of its rule. An atom prints where its condition's key puts it, so it serves every part that has the same condition; where a part's own order of two conditions differs from that (`Rule.order`
+ * settles what the key leaves tied), the declaration goes back to the anchor. The result is checked pair by pair, not assumed: the loop ends because the set of atoms only shrinks.
+ */
+export function splitAtoms(model: ThemeModel, core: Core, composed: readonly StrategyRule[], prefix: string): { rules: StrategyRule[]; atoms: Map<string, string[]> } {
+  const names = layerNames();
+  const edge = atEdges(model);
+  type Use = { at: number; part: string; property: string };
+  type Atom = { name: string; id: string; rule: StrategyRule; key: readonly number[]; text: string; uses: Use[] };
+  const keyOf = (r: Rule): readonly number[] => core.cascadeKey(model, r);
+  const properties = (r: Rule): string[] => [...r.declarations, ...(r.varying ?? [])].map((d) => d.property);
+  const overlaps = (a: string, b: string): boolean => a === b || core.overlaps(a, b);
+  const byName = new Map<string, Atom>();
+  const clashed = new Set<string>();
+  composed.forEach((r, at) => {
+    if (!PART_LAYER.test(r.layer) || r.derived !== undefined || sharedRules.has(r) || r.rule.negatesDisabled) return;
+    const all = properties(r.rule);
+    for (const d of r.rule.declarations) {
+      if (d.property.startsWith("--") || all.filter((p) => overlaps(p, d.property)).length > 1) continue;
+      const n = core.atomName(model, d, r.rule.condition, { prefix });
+      if (n === undefined) continue;
+      const id = JSON.stringify([d.property, d.value, r.layer]);
+      const use: Use = { at, part: r.part, property: d.property };
+      const known = byName.get(n.name);
+      if (known !== undefined) {
+        if (known.id === id) known.uses.push(use);
+        else clashed.add(n.name);
+        continue;
+      }
+      const rule: Rule = { ...r.rule, owner: { kind: "utility", path: "atoms", name: n.name, selector: n.selector }, declarations: [d] };
+      const { part: _p, varying: _v, use: _u, ...own } = rule;
+      byName.set(n.name, { name: n.name, id, key: keyOf(r.rule), text: core.conditionOf(model, own).key, uses: [use], rule: { layer: r.layer, part: r.part, selectors: selector(own, model, core, { prefix })!, rule: own } });
+    }
+  });
+  for (const n of clashed) byName.delete(n);
+  const composedKeys = composed.map((r) => keyOf(r.rule));
+  const before = (a: { layer: string; key: readonly number[]; rule: Rule }, b: { layer: string; key: readonly number[]; rule: Rule }): number => {
+    const ea = edge(a.rule), eb = edge(b.rule);
+    return names.indexOf(a.layer) - names.indexOf(b.layer) || cmpKey(a.key, b.key) || ea[0] - eb[0] || ea[1] - eb[1];
+  };
+  const place = (x: Atom): { layer: string; key: readonly number[]; rule: Rule } => ({ layer: x.rule.layer, key: x.key, rule: x.rule.rule });
+  const sorted = [...byName.values()].sort((a, b) => before(place(a), place(b)) || cmpText(a.text, b.text) || cmpText(a.name, b.name));
+  // the atoms after the anchor rules of their own place; an anchor keeps its index, so the parts' own order stays
+  const slots = sorted.map((x) => {
+    let i = 0;
+    for (let j = 0; j < composed.length; j++) if (before({ layer: composed[j]!.layer, key: composedKeys[j]!, rule: composed[j]!.rule }, place(x)) <= 0) i = j + 1;
+    return i;
+  });
+  const ofPart = new Map<string, number[]>();
+  composed.forEach((r, i) => ofPart.set(r.part, [...(ofPart.get(r.part) ?? []), i]));
+  for (let changed = true; changed; ) {
+    changed = false;
+    const moved = new Map<string, number>(); // "rule index|property" of a part's declaration -> its atom's place in the sheet
+    sorted.forEach((x, i) => x.uses.forEach((u) => moved.set(`${u.at}|${u.property}`, slots[i]! + (i + 1) / (sorted.length + 1))));
+    const placeOf = (at: number, property: string): number => moved.get(`${at}|${property}`) ?? at + 0.9999999;
+    for (const x of sorted)
+      x.uses = x.uses.filter((u) => {
+        const mine = placeOf(u.at, u.property);
+        const ok = ofPart.get(u.part)!.every((j) => j === u.at || properties(composed[j]!.rule).every((p) => !overlaps(p, u.property) || j < u.at === placeOf(j, p) < mine));
+        if (!ok) changed = true;
+        return ok;
+      });
+  }
+  const live = sorted.map((x, i) => ({ x, slot: slots[i]! })).filter(({ x }) => x.uses.length > 0);
+  const gone = new Set(live.flatMap(({ x }) => x.uses.map((u) => `${u.at}|${u.property}`)));
+  const atoms = new Map<string, string[]>();
+  for (const { x } of live) for (const part of new Set(x.uses.map((u) => u.part))) atoms.set(part, [...(atoms.get(part) ?? []), x.name]);
+  const rules: StrategyRule[] = [];
+  const atomsAt = (i: number): void => live.filter((l) => l.slot === i).forEach(({ x }) => rules.push({ ...x.rule, part: x.uses[0]!.part, atom: { name: x.name, parts: [...new Set(x.uses.map((u) => u.part))] } }));
+  composed.forEach((r, i) => {
+    atomsAt(i);
+    const left = r.rule.declarations.filter((d) => !gone.has(`${i}|${d.property}`));
+    if (left.length === r.rule.declarations.length) rules.push(r);
+    else if (left.length > 0 || (r.rule.varying ?? []).length > 0) rules.push({ ...r, rule: { ...r.rule, declarations: left } });
+  });
+  atomsAt(composed.length);
+  return { rules, atoms };
+}
+
+/** An `at` range's px edges, `[-1, -1]` for a rule at every width: rules the key leaves tied print by them. */
+function atEdges(model: ThemeModel): (r: Rule) => [number, number] {
+  const bps = [...model.context.breakpoints].sort((a, b) => a.px - b.px);
+  const px = (n: string | undefined, d: number): number => (n === undefined ? d : (boundPx(n, model.context) ?? d));
+  const next = (n: string): number => bps[bps.findIndex((b) => b.name === n) + 1]?.px ?? Infinity;
+  return (r) => {
+    const at = r.condition.at;
+    return at === undefined ? [-1, -1] : at.only !== undefined ? [px(at.only, 0), next(at.only)] : [px(at.min, 0), px(at.max, Infinity)];
+  };
 }
 
 const cmpText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -193,19 +297,8 @@ export function printOrder(model: ThemeModel, core: Core, composed: readonly Rul
     const read = { ...(r.condition.within?.part.startsWith(`${r.owner.path.slice("components.".length)}.`) ? r.condition.within.axis : {}), ...r.condition.axis };
     return Object.entries(read).map(([a, v]): [number, number] => [info[a]?.order ?? -1, (info[a]?.values ?? []).map(String).indexOf(String(v))]).sort((x, y) => x[0] - y[0]);
   };
-  const cmpKey = (a: readonly number[], b: readonly number[]): number => {
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
-    return 0;
-  };
   // an `at` range's px edges: rules of different parts never meet on one element, so tied ones print by breakpoint (the golden's, extras 103-119)
-  const bps = [...model.context.breakpoints].sort((a, b) => a.px - b.px);
-  const edges = (r: Rule): [number, number] => {
-    const at = r.condition.at;
-    if (at === undefined) return [-1, -1];
-    const px = (n: string | undefined, d: number): number => (n === undefined ? d : (boundPx(n, model.context) ?? d));
-    const next = (n: string): number => bps[bps.findIndex((b) => b.name === n) + 1]?.px ?? Infinity;
-    return at.only !== undefined ? [px(at.only, 0), next(at.only)] : [px(at.min, 0), px(at.max, Infinity)];
-  };
+  const edges = atEdges(model);
   // two rules of one part reading the same axes with different values never match one element together: by the `at` edges, then the values as written; else `Rule.order`
   const tie = (a: Rule, b: Rule): number => {
     const xa = axesOf(a), xb = axesOf(b);

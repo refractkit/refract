@@ -224,13 +224,15 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
     expect(r.messages.find((x) => x.path === "adapters[1]")!.fix).toContain("npm install -D @refractkit/scss");
   });
 
-  it("values: baked fails its instance alone; strategy: atomic fails every class-based instance once and keeps the json one", async () => {
+  it("values: baked fails its instance alone; strategy: atomic reaches only an adapter that lists it", async () => {
     const baked = await build(theme(), { adapters: [{ use: "css", values: "baked" }, { use: "json" }] } as never, { adapters: { css: files, json: files } });
     expect(Object.keys(baked.outputs)).toEqual(["json"]);
     expect(errors(baked)).toEqual(["error[adapter.not-yet] adapters[0].values"]);
-    const atomic = await build(theme(), { strategy: "atomic", adapters: ["css", "json", "dtcg"] } as never, { adapters: { css: files, json: files, dtcg: files } });
-    expect(Object.keys(atomic.outputs)).toEqual(["json", "dtcg"]);
-    expect(errors(atomic)).toEqual(["error[adapter.not-yet] strategy"]);
+    const got: (string | undefined)[] = [];
+    const seen = (strategies?: string[]) => { const a = adapter((ctx) => { got.push((ctx as { strategy?: string }).strategy); return []; }); return { ...a, capabilities: { ...a.capabilities, ...(strategies && { strategies }) } }; };
+    const atomic = await build(theme(), { strategy: "atomic", adapters: ["css", "json"] } as never, { adapters: { css: seen(["composed", "atomic"]), json: seen() } });
+    expect(errors(atomic)).toEqual([]);
+    expect(got).toEqual(["atomic", undefined]);
   });
 
   it("an adapter that throws fails alone; its message names the instance", async () => {

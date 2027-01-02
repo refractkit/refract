@@ -8,7 +8,7 @@ import { defineAdapter } from "@refractkit/core/adapter";
 import type { Core, ThemeModel } from "@refractkit/core/adapter";
 import { golden } from "@theme-registry/theme-fixtures";
 import { css } from "../src/index.ts";
-import { strategyResult } from "@refractkit/css-print";
+import { strategyResult, strategySplit } from "@refractkit/css-print";
 import type { StrategyResult } from "@refractkit/css-print";
 
 
@@ -122,9 +122,9 @@ describe("composed: a used mixin's conditioned entry prints on the part (Q898)",
     expect(keys(result)).toEqual(["refract.base.parts||.df-b", "refract.interactive.parts||.df-b:where(:focus-visible)"]);
     expect(result.rules[1]!.rule.declarations[0]!.source).toBe("components.mixins.ring.states.focusVisible.css.opacity");
   });
-  it("atomic is not printed yet (strategy as an adapter option is the config check's: refract/test/longhands-compose.test.ts)", async () => {
+  it("atomic has no file per component: its classes are shared (strategy as an adapter option is the config check's: refract/test/longhands-compose.test.ts)", async () => {
     const theme = { format: 2, components: { b: { css: { color: "red" } } } };
     const { model, core } = await run(theme, "df");
-    expect(() => strategyResult(model, core, { prefix: "df" }, "atomic")).toThrow(/atomic/);
+    expect(() => strategySplit(model, core, { prefix: "df" }, "atomic", true)).toThrow(/shared across components/);
   });
 });

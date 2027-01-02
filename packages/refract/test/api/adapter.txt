@@ -133,6 +133,7 @@ experimental Context.tokens | readonly tokens?: ReadonlySet<string>;
 stable Context.vocabulary | readonly vocabulary: { states: readonly StateInfo[]; pseudoElements: readonly string[]; };
 stable Core | interface Core
 stable Core.anchorName | anchorName(_: string, _?: Pick<NameOptions, "prefix">): string;
+experimental Core.atomName | atomName(_: ThemeModel, _: Pick<Declaration, "property" | "value">, _: Condition, _?: Pick<NameOptions, "prefix">): undefined | { name: string; selector: string; };
 stable Core.attributeName | attributeName(_: string, _: string, _?: NameOptions): string;
 stable Core.camel | camel(_: string): string;
 stable Core.cascadeKey | cascadeKey(_: ThemeModel, _: Rule): readonly number[];
@@ -431,6 +432,7 @@ experimental PrintContext.raw | raw?: Readonly<Record<string, unknown>>;
 stable PrintContext.report | report(_: ReportInput): void;
 stable PrintContext.root | root?: string;
 stable PrintContext.rootSize | rootSize: number;
+experimental PrintContext.strategy | strategy?: "atomic" | "composed";
 experimental PrintContext.subpath | subpath?: string;
 stable PrintContext.theme | theme: string;
 stable Range | interface Range

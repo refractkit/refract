@@ -278,7 +278,7 @@ Generated from the library's code registry, the packages' declarations and the t
 
 | Code | Level | When it appears | The fix | Learn it |
 | --- | --- | --- | --- | --- |
-| <a id="adapter.not-yet"></a>`adapter.not-yet` | error | an adapter or option is not built yet (the atomic strategy) | use the adapter or option that is built | [configure adapters](../adapters/configure-adapters.md) |
+| <a id="adapter.not-yet"></a>`adapter.not-yet` | error | an adapter or option is not built yet (`values: "baked"`) | use the adapter or option that is built | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="adapter.not-installed"></a>`adapter.not-installed` | error | a configured adapter's package is not installed | install it (`npm install -D @refractkit/css`), or remove the instance | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="adapter.failed"></a>`adapter.failed` | error | an adapter could not be loaded or threw | fix the adapter; the message gives its error | [configure adapters](../adapters/configure-adapters.md) |
 | <a id="adapter.capability"></a>`adapter.capability` | error | a theme needs something the adapter cannot print | use another adapter, or remove the feature | [contract](../adapters/custom/contract.md) |

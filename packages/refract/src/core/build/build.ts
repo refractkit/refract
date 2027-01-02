@@ -31,7 +31,7 @@ import type { RefractConfig } from "../config/types.js";
 import { CODES } from "../messages/codes.js";
 import type { Code } from "../messages/codes.js";
 import type { Message } from "../messages/index.js";
-import { NOT_YET_ADAPTERS, NOT_YET_ATOMIC, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, NOT_YET_STYLED_HOST, whenOf } from "../messages/not-yet.js";
+import { NOT_YET_ADAPTERS, NOT_YET_BAKED, NOT_YET_CODE, NOT_YET_KEYS, NOT_YET_STYLED_HOST, whenOf } from "../messages/not-yet.js";
 import type { NotYet } from "../messages/not-yet.js";
 import { buildContext } from "../model/context.js";
 import { checkMemberSpelling } from "../model/state-spelling.js";
@@ -1296,8 +1296,6 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
   const config = s.config!;
   const theme = s.theme!;
   const found: Message[] = [];
-  const atomic = config.strategy === "atomic";
-  if (atomic) found.push(msg("adapter.not-yet", "strategy", `${NOT_YET_ATOMIC.feature} is not supported yet (arrives in ${whenOf(NOT_YET_ATOMIC)}): the class-based adapter instances write nothing`, "remove strategy for now, or keep the instances that print no classes (json, dtcg)"));
   const files: Record<string, Files> = {};
   const measured: Record<string, { path: string; contents: string | Uint8Array }> = {};
   const floors: Record<string, AdapterFloor> = {};
@@ -1357,7 +1355,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
           const missed: Error[] = []; // `core.unknown`, caught by the adapter or not
           try {
             const model = !knowsGrowth(supplied) && growing(s.model!, new Set()).length > 0 ? atSmallEnds(s.model!) : s.model!;
-            const printed = printedOf(supplied, instance, model, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems), missed), unrunCtx(instance, theme, config, model, s.brandModels.map((b) => b.name), firstOf(s, instance, theme, config)), false, frozenRawOf(s));
+            const printed = printedOf(supplied, instance, model, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems), missed, () => catalogueData(s.grammars.subsystems)), unrunCtx(instance, theme, config, model, s.brandModels.map((b) => b.name), firstOf(s, instance, theme, config)), false, frozenRawOf(s));
             if (missed[0] !== undefined) throw missed[0];
             printedBy[instance.name] = printed;
           } catch (e) {
@@ -1372,7 +1370,6 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
       const values = isBuiltIn(use.replace(/^@refractkit\//, "")) ? instance.options["values"] : undefined;
       if (values === "baked" || (isPlain(values) && "baked" in values)) return void found.push(msg("adapter.not-yet", formatPath(["adapters", i, "values"]), `${NOT_YET_BAKED.feature} is not supported yet (arrives in ${whenOf(NOT_YET_BAKED)}): the instance ${instance.name} writes nothing`, "remove values for now"));
       if (config.root === ":host" && use.replace(/^@refractkit\//, "") === "styled-components") return void found.push(msg("adapter.not-yet", "config.root", `${NOT_YET_STYLED_HOST.feature} is not supported yet (arrives in ${whenOf(NOT_YET_STYLED_HOST)}): the instance ${instance.name} writes nothing`, "use the css or the scss adapter for a shadow root, or remove root"));
-      if (atomic && CLASS_BASED.includes(use)) return; // said once, at `strategy`
       const adapter = supplied;
       if (adapter === undefined) {
         const pkg = packageOf(use);
@@ -1758,6 +1755,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         minify: instance.minify,
         ...(instance.banner !== undefined && { banner: instance.banner }),
         prefix: config.prefix,
+        ...(config.strategy === "atomic" && caps.strategies?.includes("atomic") && { strategy: "atomic" as const }),
         root: config.root,
         name: instance.name,
         subpath: instance.subpath,
@@ -1780,7 +1778,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         },
       };
       last = ctx as unknown as PrintContext;
-      const printed: readonly File[] | undefined = await adapter.print(viewOf(l.model) as never, createCore(skip, caps.cascade, namespaceTable(s.grammars.subsystems), missed), ctx);
+      const printed: readonly File[] | undefined = await adapter.print(viewOf(l.model) as never, createCore(skip, caps.cascade, namespaceTable(s.grammars.subsystems), missed, () => catalogueData(s.grammars.subsystems)), ctx);
       if (!Array.isArray(printed)) return fail(`the instance ${instance.name} returned ${printed === undefined ? "nothing" : "something that is not a list of files"}`, "return [{ path, contents }] from print()");
       for (const f of printed) {
         const shown = isPlain(f) ? f.path : f;
@@ -1804,7 +1802,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
     }
     if (failed()) return { messages };
     // what the manifest lists of the instance (ADR 0005 decision 2): the subpaths it adds, its option defaults and its own contract; the theme's call is the last
-    const info = printedOf(adapter, instance, viewOf(s.model!), createCore(skip, caps.cascade, namespaceTable(s.grammars.subsystems), missed), last!, true, frozenRaw);
+    const info = printedOf(adapter, instance, viewOf(s.model!), createCore(skip, caps.cascade, namespaceTable(s.grammars.subsystems), missed, () => catalogueData(s.grammars.subsystems)), last!, true, frozenRaw);
     // the floor is a report: an adapter whose floor() throws or returns nonsense loses its line, not its files
     let floor: AdapterFloor | undefined;
     try {

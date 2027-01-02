@@ -30,7 +30,6 @@ export const NOT_YET_ADAPTERS: Readonly<Record<string, NotYet>> = {
 export const NOT_YET_BAKED: NotYet = { feature: 'values: "baked"', milestone: "M4.2" };
 /** `root: ":host"` for an adapter that prints into the page. */
 export const NOT_YET_STYLED_HOST: NotYet = { feature: 'root: ":host" in the styled-components adapter', milestone: "M3.1", outside02: true };
-export const NOT_YET_ATOMIC: NotYet = { feature: 'strategy: "atomic"', milestone: "M4.1" };
 
 /** The one code `strict` raises to an error (C40): the key rows, config keys included (their path starts `config.`). */
 export const NOT_YET_CODE = "build.not-yet";
