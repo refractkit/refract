@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 354 codes: 252 of the core and 102 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 356 codes: 252 of the core and 104 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `scss`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -59,7 +59,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | [scss](#scss-the-scss-adapter) | The SCSS adapter (`@refractkit/scss`) | 5 |
 | [styled-components](#styled-components-the-styled-components-adapter) | The styled-components adapter (`@refractkit/styled-components`) | 6 |
 | [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 15 |
-| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 56 |
+| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 58 |
 | [migrate](#migrate-refract-migrate) | refract migrate (`@refractkit/migrate`) | 21 |
 
 `@refractkit/json` declares no code, so it has no area here.
@@ -488,9 +488,11 @@ Printed by `@refractkit/dtcg-import` and by the command `refract import`. The pa
 | <a id="import.scheme-guessed"></a>`import.scheme-guessed` | note | the theme mode needs a colour scheme for each value and the importer guessed it from the name | write `modes.theme.scheme.<value>` in the raw theme | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.stroke-dashed"></a>`import.stroke-dashed` | note | a stroke style written as an object is `dashed` in the raw theme; the object is kept with the token | write the pattern as CSS where it is used, if `dashed` is not close enough | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.summary"></a>`import.summary` | note | the counts: placed, unplaced, renamed | nothing to do unless a count is not what you expected | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.token-children"></a>`import.token-children` | note | a token has tokens under it, which DTCG 2025.10 does not allow: they are read beside it, and it is its group's own value | nothing to do; for other tools to read them, write the parent's value as a `$root` token of a group | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.tokens-studio"></a>`import.tokens-studio` | warning | tokens use Tokens Studio's own `$type`s, kept under `unplaced` | convert the file with `@tokens-studio/sd-transforms`, or write DTCG types | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.tokens-studio-sets"></a>`import.tokens-studio-sets` | warning | a Tokens Studio single-file export holds its sets as top-level keys, so aliases that name no set cannot resolve | export one file per set and name them in a resolver | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.too-big"></a>`import.too-big` | error | a token file is larger than 50 MB | split the tokens into smaller files | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.type-conflict"></a>`import.type-conflict` | warning | a token has one `$type` in one file and another in another: the later one counts, and a mode's value of the other type is left out | give the token one `$type` in every file, or give the two names of their own | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.unbuildable"></a>`import.unbuildable` | warning | the value of a token in the files does not build | write a value the build takes in the token file or the raw theme | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.unit-changed"></a>`import.unit-changed` | note | a length is written in rem for px, or px for rem | nothing to do for a generated value; for a plain one, check the value the raw theme took | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.unplaced"></a>`import.unplaced` | warning | tokens are not placed in a slot and are kept under `unplaced` | add a `groupMapping` entry (the importer's option, not a flag of `refract import`) placing the prefix in a slot | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |

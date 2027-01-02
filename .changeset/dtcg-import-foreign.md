@@ -16,3 +16,7 @@ DTCG import: what two public token files showed.
 - `$ref` on a token or inside a value, and a group's `$extends`, are followed; a circle or a missing target is said.
 - Names that end up alike are each placed, the later one with a trailing `_`; `-1` is `neg-1`; a name with letters outside ASCII is written by its code points; a token named `constructor` gets a `_`.
 - Messages say what is wrong with a value, list the nearest slot hints, say where `groupMapping` goes, and have no `path` of their own (the problem lists the tokens). `*.tokens` files are read too.
+- Tokens under a token (older files have them) are read beside it, the parent as its group's `$root` (`import.token-children`); they were left out with no message.
+- A token whose path is a slot (`layout.gutters`) is the slot's own token, so a plain export comes back with the same CSS variable; a path that starts with a slot's own goes to that slot.
+- A `$ref` to a token that is a `$ref` is followed over any number of hops. `$extends` to a group inside itself is said as that.
+- A number such as `1e400` leaves its token under `unplaced` and no longer stops the import; a token of two types in two files is said (`import.type-conflict`).

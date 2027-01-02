@@ -274,6 +274,14 @@
             "level": "warning",
             "doc": "#import.unplaced"
           },
+          "import.token-children": {
+            "level": "note",
+            "doc": "#import.token-children"
+          },
+          "import.type-conflict": {
+            "level": "warning",
+            "doc": "#import.type-conflict"
+          },
           "import.value-adjusted": {
             "level": "note",
             "doc": "#import.value-adjusted"

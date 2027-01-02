@@ -20,13 +20,17 @@ const isChild = (k: string): boolean => !k.startsWith("$") || k === "$root";
 /** A token by its shape: it has a `$value`, or a `$ref` and nothing under it. */
 const tokenShaped = (v: Json): boolean => "$value" in v || (typeof v["$ref"] === "string" && !Object.entries(v).some(([k, x]) => isChild(k) && isObj(x)));
 
-/** Groups merged key by key, `b`'s winning; a token is replaced whole. */
+/** The tokens and groups written under a node. */
+const childrenOf = (v: Json): Json => Object.fromEntries(Object.entries(v).filter(([k, x]) => isChild(k) && isObj(x)));
+
+/** Groups merged key by key, `b`'s winning; a token is replaced whole (the tokens under it, which older files have, stay). */
 const merge = (a: Json, b: Json): Json => {
   const out: Json = {};
   for (const [k, v] of Object.entries(a)) own(out, k, v);
   for (const [k, v] of Object.entries(b)) {
     const prev = has(out, k) ? out[k] : undefined;
-    own(out, k, isChild(k) && isObj(prev) && isObj(v) && !tokenShaped(prev) && !tokenShaped(v) ? merge(prev, v) : v);
+    const both = isChild(k) && isObj(prev) && isObj(v);
+    own(out, k, !both ? v : !tokenShaped(prev) && !tokenShaped(v) ? merge(prev, v) : tokenShaped(prev) && tokenShaped(v) ? { ...v, ...merge(childrenOf(prev), childrenOf(v)) } : v);
   }
   return out;
 };
@@ -62,13 +66,14 @@ export function references(problem: (item: string) => void): References {
     const open = (node: Json, path: string[], chain: string[][]): Json => {
       const ref = groupRef(node);
       // a `$ref` to something that is no group makes a token, not an extension
-      if (ref === undefined || (node["$extends"] === undefined && !pointsAtGroup(ref))) return node;
+      if (ref === undefined || (node["$extends"] === undefined && !pointsAtGroup(ref) && (tokenShaped(node) || isRefToken(node)))) return node;
       const fail = (why: string): Json => {
         problem(`${path.join(".") || "(root)"} (${node["$extends"] !== undefined ? "$extends" : "$ref"}: ${JSON.stringify(ref)}, ${why})`);
         return node;
       };
       const target = groupTarget(ref);
       if (target === undefined) return fail("it is no reference to a group");
+      if (target.length > path.length && startsWith(target, path)) return fail("the group it names is inside it");
       if (startsWith(path, target) || chain.some((t) => t.join(".") === target.join(".") || startsWith(t, target))) return fail("it is circular");
       const found = group(target, [...chain, path]);
       if (found === undefined) return fail("there is no such group");
@@ -94,6 +99,15 @@ export function references(problem: (item: string) => void): References {
       for (const s of segs) node = isObj(node) ? childOf(node, s) : undefined;
       return isObj(node) && !tokenShaped(node);
     };
+    /** Whether a node's `$ref` makes it a token: it names one, or nothing is under the node. A node with tokens under it and a `$ref` that names neither is a group. */
+    const isRefToken = (v: Json): boolean => {
+      const ref = v["$ref"];
+      if (typeof ref !== "string" || pointsAtGroup(ref)) return false;
+      if (tokenShaped(v) || pointer(ref)?.includes("$value") === true) return true;
+      let node: unknown = merged;
+      for (const s of pointer(ref) ?? []) node = isObj(node) ? childOf(node, s) : undefined;
+      return isObj(node) && ("$value" in node || typeof node["$ref"] === "string");
+    };
     const groups = (node: Json, path: string[], chain: string[][]): Json => {
       const opened = open(node, path, chain);
       // what came by an extension may not extend the same target again
@@ -101,7 +115,7 @@ export function references(problem: (item: string) => void): References {
       const deeper = target === undefined ? chain : [...chain, target];
       const out: Json = {};
       for (const [k, v] of Object.entries(opened)) {
-        if (!isChild(k) || !isObj(v) || "$value" in v || (tokenShaped(v) && !pointsAtGroup(v["$ref"]))) own(out, k, v);
+        if (!isChild(k) || !isObj(v) || "$value" in v || isRefToken(v)) own(out, k, v);
         else if (budget-- > 0 && path.length < 64) own(out, k, groups(v, [...path, k], has(node, k) ? chain : deeper));
         else problem(`${[...path, k].join(".")} (the extensions grow too large)`);
       }
@@ -123,14 +137,21 @@ export function references(problem: (item: string) => void): References {
       for (let i = 0; i < segs.length; i++) {
         const s = segs[i]!;
         // follow what stands in the way, until the segment is there
+        let there = false; // set when what was followed is the `$value` itself
         for (let hops = 0; ; hops++) {
           if (hops > 50) throw new Missing("is circular");
           if (Array.isArray(node) ? /^(0|[1-9][0-9]*)$/.test(s) && Number(s) < node.length : isObj(node) && has(node, s)) break;
           if (isAlias(node)) node = read([...node.slice(1, -1).split("."), "$value"], deeper);
-          else if (isObj(node) && typeof node["$ref"] === "string") node = read(pointer(node["$ref"]) ?? missing(), deeper);
-          else missing();
+          else if (isObj(node) && typeof node["$ref"] === "string") {
+            node = read(pointer(node["$ref"]) ?? missing(), deeper);
+            // `#/a/$value` of a token that is a `$ref`: what its `$ref` reads is the value, unless it reads the next token
+            if (s === "$value" && !(isObj(node) && ("$value" in node || "$ref" in node))) {
+              there = true;
+              break;
+            }
+          } else missing();
         }
-        node = (node as Json)[s];
+        if (!there) node = (node as Json)[s];
       }
       return node;
     };
@@ -140,7 +161,7 @@ export function references(problem: (item: string) => void): References {
       if (path.includes("$value")) return undefined;
       let node: unknown = tree;
       for (const s of path) node = isObj(node) ? childOf(node, s) : undefined;
-      return isObj(node) && tokenShaped(node) ? path.join(".") : undefined;
+      return isObj(node) && (tokenShaped(node) || isRefToken(node)) ? path.join(".") : undefined;
     };
     /**
      * A value with the `$ref`s that reach into another value replaced by what they read; one that names a token stays, an alias. `plain` is set inside a part
@@ -167,6 +188,7 @@ export function references(problem: (item: string) => void): References {
       const value = isObj(found) && "$value" in found ? found["$value"] : found;
       return inline(value, true, new Set(seen).add(segs.join("/")));
     };
+    const isToken = (v: Json): boolean => "$value" in v || isRefToken(v);
     const token = (node: Json): Json => {
       let next: Json;
       let why: string | undefined;
@@ -188,6 +210,7 @@ export function references(problem: (item: string) => void): References {
         const { $ref: _, ...rest } = node;
         next = { ...rest, $value: ref === undefined ? node["$value"] : { $ref: ref } };
       }
+      for (const [k, v] of Object.entries(node)) if (isChild(k) && isObj(v)) own(next, k, isToken(v) ? token(v) : tokens(v)); // tokens under a token
       const text = JSON.stringify(next);
       if (why === undefined && text === JSON.stringify(node)) return node;
       const seen = rewritten.get(node) ?? rewritten.set(node, new Map()).get(node)!;
@@ -198,7 +221,7 @@ export function references(problem: (item: string) => void): References {
     };
     const tokens = (node: Json): Json => {
       const out: Json = {};
-      for (const [k, v] of Object.entries(node)) own(out, k, !isChild(k) || !isObj(v) ? v : "$value" in v || (tokenShaped(v) && !pointsAtGroup(v["$ref"])) ? token(v) : tokens(v));
+      for (const [k, v] of Object.entries(node)) own(out, k, !isChild(k) || !isObj(v) ? v : isToken(v) ? token(v) : tokens(v));
       return out;
     };
     return tokens(tree);

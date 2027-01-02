@@ -474,6 +474,8 @@ export const PACKAGE_TEXT = {
   "import.unbuildable": ["the value of a token in the files does not build", "write a value the build takes in the token file or the raw theme", "imprun"],
   "import.unit-changed": ["a length is written in rem for px, or px for rem", "nothing to do for a generated value; for a plain one, check the value the raw theme took", "imprun"],
   "import.unplaced": ["tokens are not placed in a slot and are kept under `unplaced`", "add a `groupMapping` entry (the importer's option, not a flag of `refract import`) placing the prefix in a slot", "impdesign"],
+  "import.token-children": ["a token has tokens under it, which DTCG 2025.10 does not allow: they are read beside it, and it is its group's own value", "nothing to do; for other tools to read them, write the parent's value as a `$root` token of a group", "impdesign"],
+  "import.type-conflict": ["a token has one `$type` in one file and another in another: the later one counts, and a mode's value of the other type is left out", "give the token one `$type` in every file, or give the two names of their own", "impdesign"],
   "import.value-adjusted": ["a value was changed to one the raw theme takes: a gradient stop position outside 0 to 1 is clamped", "check the value, or write the one you want in the token file or the raw theme", "impdesign"],
   "import.value-unread": ["a token's value, or a mode's value, could not be read", "write the value as a DTCG 2025.10 value, or place it by hand", "impdesign"],
   "migrate.axes-shape": ["error", "the axis map has the wrong shape in some place", "write the shape the message gives", "migratepage"],

@@ -8,14 +8,16 @@ import type { Message } from "@refractkit/core/adapter";
 import { fromDTCGValue } from "@refractkit/dtcg";
 import { legacyPaths, lenient, TOKENS_STUDIO_TYPES } from "./lenient.js";
 import { grouper, hintForm, kebab, printedKey, safe } from "./names.js";
-import { COMPOSITE_KIND, COMPOSITE_WORDS, ROWS, type Row, domainOf, fits, has, mapped, place, readAs, rowOf, typesOf } from "./place.js";
+import { COMPOSITE_KIND, COMPOSITE_WORDS, ROWS, type Row, domainOf, fits, has, mapped, place, readAs, rowOf, slotPrefix, typesOf } from "./place.js";
 import { hasReferences, own as setOwn, references } from "./refs.js";
 import { type Step, readResolver } from "./resolver.js";
 import { type Json, isObj } from "./util.js";
-import { families, literalVar, modeObject, unknownFields } from "./values.js";
+import { families, literalVar, modeObject, notJson, unknownFields } from "./values.js";
 import { why } from "./why.js";
 
 const PROFILE = "com.refractkit.profile";
+/** The DTCG types whose value holds a font family among its members. */
+const HOLDS_FAMILY: Readonly<Record<string, true>> = { typography: true };
 /** What a mode and a mode's value may not be named (core's registry reserves them). */
 const RESERVED_MODE_NAMES = ["brand", "group", "nesting"];
 const RESERVED_MODE_VALUES = ["default", "bind", "scheme"];
@@ -49,24 +51,34 @@ interface Tok {
   type?: string;
   token: Json;
   root: boolean;
+  /** Set on a token with tokens under it (older files have them): it is read as its group's `$root`. */
+  parent?: true;
 }
-/** Every token of a document with its DTCG path and its `$type` (its own, else its group's, else its parent's); a `$root` token sits at its group's path. */
-function collect(doc: Json, out: Tok[] = [], prefix = "", inherited?: string): Tok[] {
+/**
+ * Every token of a document with its DTCG path and its `$type` (its own, else its group's, else its parent's); a `$root` token sits at its group's path.
+ * Tokens under a token are read too, beside it: it is then its group's `$root` (`inToken`: a `$root` written under a token keeps its name).
+ */
+function collect(doc: Json, out: Tok[] = [], prefix = "", inherited?: string, inToken = false): Tok[] {
   const own = typeof doc["$type"] === "string" ? doc["$type"] : inherited;
   for (const [k, v] of Object.entries(doc)) {
     if (!isObj(v) || (k.startsWith("$") && k !== "$root")) continue;
-    const path = k === "$root" ? prefix.replace(/\.$/, "") || "$root" : `${prefix}${k}`; // a root `$root` keeps its name
-    if ("$value" in v) out.push({ path, type: typeof v["$type"] === "string" ? v["$type"] : own, token: v, root: k === "$root" });
-    else collect(v, out, `${path}.`, own);
+    const path = k === "$root" && !inToken ? prefix.replace(/\.$/, "") || "$root" : `${prefix}${k}`; // a root `$root` keeps its name
+    if ("$value" in v) {
+      const under = collect(v, [], `${path}.`, own, true);
+      out.push({ path, type: typeof v["$type"] === "string" ? v["$type"] : own, token: v, root: k === "$root" || under.length > 0, ...(under.length > 0 && { parent: true as const }) });
+      for (const t of under) out.push(t);
+    } else collect(v, out, `${path}.`, own, inToken);
   }
   return out;
 }
+/** A token without the tokens under it: what `unplaced` keeps of it (they are placed, or kept, on their own). */
+const alone = (token: Json): Json => Object.fromEntries(Object.entries(token).filter(([k, v]) => (k.startsWith("$") && k !== "$root") || !isObj(v) || (!("$value" in v) && collect(v).length === 0)));
 
 /** The group properties a plain file can hold: what a group says about itself and the tokens under it. */
 const GROUP_KEYS = ["$description", "$deprecated", "$extensions", "$extends", "$ref"] as const;
 /** Every group of a document with its DTCG path (the document itself at `""`) and those properties; a later document's override an earlier's. */
 function collectGroups(doc: Json, out: Map<string, Json>, path = ""): Map<string, Json> {
-  for (const k of GROUP_KEYS) {
+  for (const k of "$value" in doc ? [] : GROUP_KEYS) { // (a token with tokens under it says nothing as a group)
     let v = doc[k];
     // Refract's own profile (a file of its export imported alone) is no property of another tool's
     if (k === "$extensions" && isObj(v) && PROFILE in v) {
@@ -75,7 +87,7 @@ function collectGroups(doc: Json, out: Map<string, Json>, path = ""): Map<string
     }
     if (v !== undefined) (out.get(path) ?? out.set(path, {}).get(path)!)[k] = v;
   }
-  for (const [k, v] of Object.entries(doc)) if (isObj(v) && !k.startsWith("$") && !("$value" in v)) collectGroups(v, out, path === "" ? k : `${path}.${k}`);
+  for (const [k, v] of Object.entries(doc)) if (isObj(v) && !k.startsWith("$")) collectGroups(v, out, path === "" ? k : `${path}.${k}`);
   return out;
 }
 
@@ -141,8 +153,8 @@ type Plan = { kind: "set"; docs: Json[] } | { kind: "mod"; mod: Mod };
 
 /**
  * Imports the tokens of `src` as a raw theme (see the file's head). Messages (all grouped, the paths listed): `import.unplaced`, `import.alias-unplaced`,
- * `import.alias-cycle`, `import.value-unread`, `import.group-mapping`, `import.tokens-studio`, `import.tokens-studio-sets`, `import.legacy-format`,
- * `import.composite-modes`, `import.resolver-skipped`, `import.font-var`, `import.field-unknown`, `import.group-unplaced` (warnings); `import.renamed`, `import.prefix-dropped`, `import.prefix-kept`, `import.legacy-values`,
+ * `import.alias-cycle`, `import.type-conflict`, `import.value-unread`, `import.group-mapping`, `import.tokens-studio`, `import.tokens-studio-sets`, `import.legacy-format`,
+ * `import.composite-modes`, `import.resolver-skipped`, `import.font-var`, `import.field-unknown`, `import.group-unplaced` (warnings); `import.renamed`, `import.token-children`, `import.prefix-dropped`, `import.prefix-kept`, `import.legacy-values`,
  * `import.opacity-percent`, `import.line-height-px`, `import.colour-lifted`, `import.context-only`, `import.summary` (notes); `import.no-tokens` (error: nothing is written,
  * when nothing was read).
  */
@@ -260,9 +272,15 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     messages.push({ code: "import.no-tokens", level: "error", path: "", problem: `no token with a \`$value\` was found in ${docs.length} file${docs.length === 1 ? "" : "s"}${legacy.length > 0 ? " (see import.legacy-format)" : ""}`, fix: "pass the DTCG token files (and the resolver that names them): a token is an object with `$value` and `$type`" });
     return {};
   }
+  for (const t of base.values()) if (t.parent) note("import.token-children", "a token has tokens under it, which DTCG 2025.10 does not allow: they are read beside it, and it is its group's own value (`$root`)", "nothing to do; for other tools to read them, write the parent's value as a `$root` token of a group", t.path);
   // a Tokens Studio single-file export: its sets are top-level keys, so the aliases (which name no set) cannot resolve
   const studioSets = src.single !== undefined && ("$themes" in src.single || "$metadata" in src.single);
   if (studioSets) warn("import.tokens-studio-sets", "this is a Tokens Studio single-file export: its sets (`global`, `light`…) are top-level keys, not token groups, so aliases that name no set cannot resolve", "export one file per set and name them in a resolver, or preprocess with @tokens-studio/sd-transforms", "tokens.json");
+  // the `$type`s the files give each path: two that no one slot takes are two tokens under one name
+  const typesAt = new Map<string, Set<string>>();
+  for (const d of docs) for (const t of tokensOf(d)) if (t.type !== undefined) (typesAt.get(t.path) ?? typesAt.set(t.path, new Set()).get(t.path)!).add(t.type);
+  const twoTypes = (types: readonly string[]): string => `it is ${types.map((x) => `\`${x}\``).join(" in one file and ")} in another`;
+  const conflict = (path: string, types: readonly string[]): void => warn("import.type-conflict", "a token has one `$type` in one file and another in another: the later one counts, and a mode's value of the other type is left out", "give the token one `$type` in every file, or give the two names of their own", `${path} (${types.join(", ")})`);
   // a token with no `$type` takes its alias target's, through the chain
   for (const t of base.values()) {
     for (let at: Tok | undefined = t, hops = 0; t.type === undefined && at !== undefined && hops < 50; hops++) {
@@ -363,7 +381,11 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
   };
   for (const t of base.values()) {
     const segs = t.path.split(".");
-    const no = (why: string, code?: string): void => void unplaced.set(t.path, { why, ...(code !== undefined && { code }) });
+    const types = [...(typesAt.get(t.path) ?? [])];
+    const no = (why: string, code?: string): void => {
+      if (types.length > 1) conflict(t.path, types);
+      unplaced.set(t.path, { why: types.length > 1 ? `${why}; ${twoTypes(types)}` : why, ...(code !== undefined && { code }) });
+    };
     const leadsNowhere = refs?.broken.get(t.token);
     if (leadsNowhere !== undefined) {
       no(leadsNowhere);
@@ -407,7 +429,14 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     let member: string[];
     let seed = false; // an unmapped `$root` whose group is the slot itself (`layout.spacing`): the slot's own token, its `base`, with the steps beside it (R-25); a mapped group is named as in 0.2.1
     let old: { member: string[]; prefix: string[] } | undefined; // the name the group had without the seed rule, when the seed's address is already taken
-    if (m !== undefined) {
+    let fallback = false; // the slot's own value was taken, so the token is named instead, and that is said
+    const exact = m === undefined ? slotPrefix(t.type, segs) : undefined;
+    if (exact !== undefined) {
+      // the path starts with the slot's own (`layout.gutters`): that slot, whatever other hints say, and the path itself is the slot's own token
+      slot = exact.slot;
+      member = segs.slice(exact.length);
+      seed = member.length === 0;
+    } else if (m !== undefined) {
       const row = rowOf(m.slot);
       if (row === undefined) {
         no(`\`groupMapping\` sends it to \`${m.slot}\`, which holds composites only`);
@@ -456,17 +485,18 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     };
     let clash = take(address, own);
     let keptPrefix = false;
-    if (clash !== undefined && seed && old !== undefined) {
+    if (clash !== undefined && seed) {
       // another group named like the slot already holds its own value: this one keeps the name it had before the seed rule (`beta-spacing`), and says so
       seed = false;
-      ({ member, prefix } = old);
+      fallback = true;
+      ({ member, prefix } = old ?? { member: segs.slice(-2), prefix: segs.slice(0, -2) });
       ({ named, own } = namesOf(slot, member, t.root));
       kept = member;
       address = [slot.path, ...named].join(".");
       clash = take(address, own);
       if (clash === undefined) {
         keptPrefix = true;
-        note("import.prefix-kept", `the prefix \`${segs.slice(0, -1).join(".")}\` stays in the name, because the slot's own value is already taken by another group`, `add a \`groupMapping\` entry for the group to choose its names (${MAPPING})`, `${t.path} → ${address}`);
+        if (segs.length > 1) note("import.prefix-kept", `the prefix \`${segs.slice(0, -1).join(".")}\` stays in the name, because the slot's own value is already taken by another group`, `add a \`groupMapping\` entry for the group to choose its names (${MAPPING})`, `${t.path} → ${address}`);
       }
     }
     if (clash !== undefined && prefix.length > 0 && !seed) {
@@ -502,7 +532,7 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     }
     address = written;
     if (prefix.length > 0 && m === undefined && !keptPrefix) note("import.prefix-dropped", `the prefix \`${prefix.join(".")}\` before the path hint is dropped`, `add a \`groupMapping\` entry to place the group under another name (${MAPPING})`, t.path);
-    const changed = !seed && kept.some((s) => kebab(s) !== s) || named.some((n) => n.endsWith("_") && !kept.some((s) => kebab(s) === n));
+    const changed = fallback || (!seed && kept.some((s) => kebab(s) !== s)) || named.some((n) => n.endsWith("_") && !kept.some((s) => kebab(s) === n));
     placed.set(t.path, { tok: t, address, row: slot, own, ...((changed || renamedByPrint) && { name: kept.join(".") }) });
   }
   // a `$root` with tokens of its own type beside it is a seed and its steps (a live scale's `ratio` and `px` helpers are numbers, not steps); a plain file does not say whether a scale or ladder made them, so the steps are literals (R-25)
@@ -536,11 +566,12 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
       return undefined;
     };
     if (leadsNowhere !== undefined) return fail(leadsNowhere);
+    if (notJson(written)) return fail("its value holds a number that is no JSON number (`1e400` is read as Infinity)");
     if (pair !== undefined) return fail(`its value is an object of modes (${pair.join(", ")}), which DTCG does not have; write one file per mode and a resolver`);
     const ch = { value: false };
     let val = lenient(type, written, ch);
     if (ch.value) note("import.legacy-values", "values written as older DTCG drafts do (hex strings, `\"16px\"`, `\"200ms\"`) were read as 2025.10 values", "write colours and dimensions as 2025.10 objects when you can", t.path);
-    const inType = type === "typography" && isObj(val);
+    const inType = has(HOLDS_FAMILY, type) && isObj(val);
     if (type === "fontFamily" || (inType && (val as Json)["fontFamily"] !== undefined)) {
       const f = families(inType ? (val as Json)["fontFamily"] : val);
       for (const v of f.vars) warn("import.font-var", "a font list holds `var()`, which a literal cannot: the entry is read as its fallback, or left out", "name the family itself in the token file", `${t.path} (${v})`);
@@ -677,7 +708,14 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
       const finish = (v: unknown, ty: string): unknown => (p.composite !== undefined ? unitMembers(v, p.composite, path) : unit(v, ty, p.row, path));
       let value = finish(fix(baseValue.value, path, [path], ok), t.type!);
       const cells: { mode: string; ctx: string; value: unknown }[] = [];
+      const takes = (type: string): boolean => (p.composite !== undefined ? type === p.composite : fits(p.row!, type));
+      const types = [...(typesAt.get(path) ?? [])];
+      if (!types.every(takes)) conflict(path, types);
       for (const c of cellsOf.get(path) ?? []) {
+        if (c.tok.type !== undefined && !takes(c.tok.type)) {
+          drop(path, c.mode, c.ctx, c.tok, twoTypes([t.type!, c.tok.type]));
+          continue;
+        }
         if (p.composite !== undefined) {
           if (!same(c.tok.token["$value"], t.token["$value"])) {
             drop(path, c.mode, c.ctx, c.tok, "a mixin takes no mode cells");
@@ -815,7 +853,8 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     const cells: Json = {};
     for (const c of cellsOf.get(path) ?? []) ((cells[c.mode] ??= {}) as Json)[c.ctx] = c.tok.token["$value"];
     const file = refs?.written.get(t.token) ?? t.token;
-    setOwn(kept, blockKey(path), { why: u.why, token: { ...file, ...(t.type !== undefined && file["$type"] === undefined && { $type: t.type }) }, ...(Object.keys(cells).length > 0 && { modes: cells }) });
+    const written = t.parent ? alone(file) : file;
+    setOwn(kept, blockKey(path), { why: u.why, token: { ...written, ...(t.type !== undefined && file["$type"] === undefined && { $type: t.type }) }, ...(Object.keys(cells).length > 0 && { modes: cells }) });
     if (u.code === "import.tokens-studio") warn("import.tokens-studio", "tokens use Tokens Studio's own `$type`s, which are not DTCG types, and are kept under `unplaced`", `convert the file with @tokens-studio/sd-transforms, or write DTCG types (\`dimension\`, \`color\`, \`shadow\`, \`number\`…), then import again; ${WHERE}`, path);
     else if (u.code === "import.alias-cycle") warn("import.alias-cycle", "tokens alias each other in a cycle, and are kept under `unplaced`", `break the cycle: one of them takes a value of its own; ${WHERE}`, path);
     else if (u.code === "import.value-unread-kept") continue; // already reported by `import.value-unread`
@@ -834,6 +873,20 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
   if (Object.keys(groupsKept).length > 0) profileRoot["groups"] = groupsKept;
   if (Object.keys(modeNames).length > 0) profileRoot["modeNames"] = modeNames;
   if (Object.keys(profileRoot).length > 0) raw["$extensions"] = { [PROFILE]: profileRoot };
+  // a raw theme is JSON data: what a file wrote as `1e400` is kept as text, under `unplaced` or in an `$extensions`
+  const asText: string[] = [];
+  const finite = (v: unknown, at: string): void => {
+    if (v === null || typeof v !== "object") return;
+    for (const [k, x] of Object.entries(v)) {
+      const here = at === "" ? k : `${at}.${k}`;
+      if (typeof x === "number" && !Number.isFinite(x)) {
+        (v as Json)[k] = String(x);
+        asText.push(here);
+      } else finite(x, here);
+    }
+  };
+  finite(raw, "");
+  for (const p of asText.filter((x) => !x.startsWith(`$extensions.${PROFILE}.`))) note("import.value-adjusted", "a value was changed to one the raw theme takes", "check the value, or write the one you want in the token file or the raw theme", `${p} (no JSON number, kept as text)`);
   g.flush();
   const ours = fromRefract(src.resolver) || docs.some(fromRefract);
   messages.push({ code: "import.summary", level: "note", path: "", problem: `placed ${entries.size}, unplaced ${unplaced.size}, renamed ${renamed.length} of ${base.size} tokens`, fix: `nothing to do unless a count is not what you expected${ours ? "; this file was written by Refract's dtcg adapter: it imports back to the same raw theme only through its resolver, when the instance set `profile: true`" : ""}` });
