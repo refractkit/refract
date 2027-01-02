@@ -24,6 +24,8 @@ import { runnerOf } from "./init.js";
 import { mediaFix, readsInMediaQuery, STYLE_FILE, unknownVariables } from "./check.js";
 import { contentGlobs, projectFolders, scanAll, scanText } from "./scan.js";
 import { sharedClassProblems } from "./shared-classes.js";
+import { markupNames, markupProblems } from "./markup.js";
+import { attributeName, className } from "../adapter.js";
 import { unknownFiles } from "./unknown.js";
 import type { JudgedTheme } from "./unknown.js";
 import type { OverrideTable, Scan, ScanCache } from "./scan.js";
@@ -785,8 +787,21 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     const level = rc.themes.find((t) => t.name === facts[0]!.name)?.messages?.["value.utility-class-unknown"] ?? "warning";
     if (level !== "off") for (const x of unknownFiles({ themes: facts, written: names, own })) messages.push({ code: "value.utility-class-unknown", level, path: "utilities", theme: facts[0]!.name, ...x });
   }
+  // the app's files as text, for what `refract check` reads of them itself
+  const appTexts = function* (): Generator<{ file: string; text: string }> {
+    for (const { file } of (scan ?? scanAll(cwd, rc.content, rc.prefix, outputFolders(cwd, rc), undefined)).read) {
+      let text: string;
+      try {
+        text = readFileSync(resolve(cwd, file), "utf8");
+      } catch {
+        continue; // it went away since the scan
+      }
+      yield { file, text };
+    }
+  };
+  const judgeApp = o.appCss === true && (rc.contentDefault || rc.content.length > 0) && unloaded.length === 0 && results.length === rc.themes.filter((t) => t.kind === "unscoped").length;
   // `refract check`: the class strings the app's files write by hand, against those of the parts built as atomic. Judged when every theme built: a string may be another theme's
-  if (o.appCss === true && rc.strategy === "atomic" && (rc.contentDefault || rc.content.length > 0) && unloaded.length === 0 && results.length === rc.themes.filter((t) => t.kind === "unscoped").length) {
+  if (judgeApp && rc.strategy === "atomic") {
     const strings = results.flatMap(({ result }) => {
       const text = result.files["manifest.json"];
       const m = typeof text === "string" ? (JSON.parse(text) as { theme: { strategy: string }; components: Record<string, { parts: Record<string, { className: string }> }> }) : undefined;
@@ -794,19 +809,28 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     });
     const level = rc.themes.find((t) => t.name === results[0]?.theme.name)?.messages?.["check.shared-classes"] ?? "warning";
     if (level !== "off" && strings.length === results.length && strings.length > 0) {
-      const { read } = scan ?? scanAll(cwd, rc.content, rc.prefix, outputFolders(cwd, rc), undefined);
-      const texts = function* (): Generator<{ file: string; text: string }> {
-        for (const { file } of read) {
-          let text: string;
-          try {
-            text = readFileSync(resolve(cwd, file), "utf8");
-          } catch {
-            continue; // it went away since the scan
-          }
-          yield { file, text };
-        }
-      };
-      for (const x of sharedClassProblems(texts(), strings, rc.prefix)) messages.push({ code: "check.shared-classes", level, path: "components", ...x });
+      for (const x of sharedClassProblems(appTexts(), strings, rc.prefix)) messages.push({ code: "check.shared-classes", level, path: "components", ...x });
+    }
+  }
+  // `refract check`: the component classes, `data-<prefix>-` attributes and values the markup writes and no theme has. A theme that did not build has names nobody knows, so nothing is judged then.
+  if (judgeApp && rc.prefix !== "" && results.length > 0 && results.every((x) => x.result.model !== undefined)) {
+    const level = rc.themes.find((t) => t.name === results[0]!.theme.name)?.messages?.["check.unknown-name"] ?? "warning";
+    if (level !== "off") {
+      const built = results.map(({ result }) => {
+        const models = [result.model!, ...(result.model!.scopes ?? []).flatMap((s) => (s.model === undefined ? [] : [s.model]))];
+        const manifest = result.files["manifest.json"];
+        return {
+          manifest: typeof manifest === "string" ? manifest : undefined,
+          css: Object.values(result.outputs).flatMap((f) => Object.entries(f).flatMap(([name, text]) => (name.endsWith(".css") && typeof text === "string" ? [text] : []))),
+          // an island's own components, and its axes' values that print no rule
+          classes: models.flatMap((m) => m.rules.flatMap((r) => (r.owner.kind === "part" ? [className(r.owner.path.replace(/^components\./, ""), { prefix: rc.prefix, ...(r.part !== undefined && { part: r.part }) })] : []))),
+          axes: models.flatMap((m) => Object.entries(m.context.axes).flatMap(([owner, axes]) => (owner.startsWith("components.") ? Object.entries(axes).flatMap(([axis, info]) => (info.responsive === undefined ? [[attributeName(owner.slice("components.".length), axis, { prefix: rc.prefix }), info.values.map(String)] as const] : [])) : []))),
+        };
+      });
+      const names = markupNames(built, rc.prefix);
+      for (const t of facts) for (const c of [...t.facts.made, ...t.facts.all().map((e) => `${t.facts.lead}${e.value}`)]) names.classes.add(c);
+      const already = new Set(messages.flatMap((m) => (m.code === "value.utility-class-unknown" ? ((m as { names?: { name: string }[] }).names ?? []).map((x) => x.name) : [])));
+      for (const x of markupProblems(appTexts(), names, rc.prefix, already)) messages.push({ code: "check.unknown-name", level, path: "components", ...x });
     }
   }
   // the variable names an app reads (step 201, Q1108): judged once, after every theme is built, against the names all of them print. A theme that did not build prints names nobody knows, so nothing is judged then.

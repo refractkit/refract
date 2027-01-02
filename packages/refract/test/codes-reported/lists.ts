@@ -80,6 +80,7 @@ export const NAMED: Readonly<Record<string, readonly string[]>> = {
   "refract/test/utility-scan.test.ts": ["value.utility-keep-unknown"],
   "refract/test/catalogue-old-meaning.test.ts": ["name.class-not-made", "value.two-meanings"],
   "refract/test/cli/shared-classes.test.ts": ["check.shared-classes"],
+  "refract/test/cli/unknown-name.test.ts": ["check.unknown-name"],
   "refract/test/utility-unknown.test.ts": ["value.utility-class-unknown"],
   "refract/test/utility-unprintable.test.ts": ["value.utility-unprintable"],
 };

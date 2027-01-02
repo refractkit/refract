@@ -312,13 +312,34 @@ refract check [--json] [--strict] [--only <names>] [--brotli]
 `refract check` builds every theme in memory with the same config as `build`, prints the messages and the build
 summary, and writes nothing. It adds the findings about the project that a build never makes: the output folder
 missing, a `.dockerignore` pattern that hides it, a peer package that resolves to two copies, an unlayered `.scss`
-rule, and a `var(--acme-…)` in your CSS that no build prints, with the nearest printed name. Each has a code you can look up in
+rule, a `var(--acme-…)` in your CSS that no build prints, with the nearest printed name, and a name in your markup
+that no theme has. Each has a code you can look up in
 [Messages](messages.md): `project.folder-missing` (a warning when the output was never built: run `refract build`),
-`project.dockerignore`, `project.peer-copies`, `project.scss-unlayered` and `check.unknown-variable`. The last reads:
+`project.dockerignore`, `project.peer-copies`, `project.scss-unlayered`, `check.unknown-variable` and
+[`check.unknown-name`](#rule-check-unknown-name). The variable one reads:
 
 ```txt
 app.css:1:14: warning[check.unknown-variable] --acme-colour-brand: app.css reads --acme-colour-brand, which no build prints; use --acme-color-brand (all names: npx refract check --list=variables)
 ```
+
+<a id="rule-check-unknown-name"></a>
+`check.unknown-name` is a warning about markup: a component class, a `data-acme-…` attribute or a value that no theme
+has. It reads the files the content scan reads (HTML, JSX, Vue, Svelte, templates), and only what is written out:
+
+```txt
+index.html:1: warning[check.unknown-name] components: names no theme has: acme-billing-crad (line 1), data-acme-billing-card-tnoe (line 1); acme-billing-crad: write acme-billing-card; data-acme-billing-card-tnoe: write data-acme-billing-card-tone; if the name is your own, select it in a stylesheet of yours
+```
+
+- A class or an attribute name is reported only when it is one slip from a real one: two letters swapped, or a letter
+  doubled, left out or changed in a longer word. `acme-cart` and `acme-cards` may be yours, so nothing is said.
+- A wrong value of a component's or element's axis is reported. A value of a mode or of the brand only when it is one
+  slip from a real one.
+- A name a stylesheet or a selector of your app has is yours. So is anything in a comment, a built name
+  (`` `acme-${x}` ``) or a filled-in value (`{tone}`, `{{ tone }}`). Bound attributes (`:data-x`) have their names
+  checked, not their values.
+- Utility classes have [their own warning](messages.md).
+- To silence it: select the name in your CSS (`.acme-cart {}`), leave a file out with `content: ["!path"]`, or set
+  `messages: { "check.unknown-name": "off" }` on the theme. With an empty prefix nothing is judged.
 
 ```txt
 derivations: derivations.js, 17345 bytes (7272 gzip)

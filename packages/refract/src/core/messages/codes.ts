@@ -168,6 +168,7 @@ export const CODES = {
   "check.unknown-variable-skipped": code("note", "check", "unknown-variable-skipped"),
   "check.shared-classes": code("warning", "check", "shared-classes"),
   "check.state-list-both": code("warning", "check", "state-list-both"),
+  "check.unknown-name": code("warning", "check", "unknown-name"),
   "cli.content-partial-name": code("warning", "cli", "content-partial-name"),
   "cli.content-unknown-var": code("warning", "cli", "content-unknown-var"),
   "cli.content-no-files": code("warning", "cli", "content-no-files"),
