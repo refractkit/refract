@@ -447,7 +447,7 @@ trimmed
 ```
 
 <a id="rule-check-list-strategies"></a>
-`refract check --list=strategies` helps you choose a [`strategy`](../theme/build-config.md). It shows what your theme weighs as `composed` and as `atomic`, and marks the one your config has with `(yours)`:
+`refract check --list=strategies` helps you choose a [`strategy`](../adapters/strategies.md). It shows what your theme weighs as `composed` and as `atomic`, and marks the one your config has with `(yours)`:
 
 ```txt
 strategies
