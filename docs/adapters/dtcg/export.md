@@ -140,7 +140,7 @@ A token the build cannot compute is left out of the token files whole, together 
 over `{ external }` or `{ var }` in any cell (base, a mode, a combination). Exporting the rest would show a reader the
 base in the wrong mode. It is written in the root profile only, and each one is listed in a `dtcg.left-out` note. A live
 seed's tree has values and exports them. A `live` scale's steps are written as dimensions, in the slot's unit (px, or rem in a rem slot),
-the value the CSS resolves to; with `profile: true` the group's `raw` entry keeps `live: true`.
+the value the CSS resolves to (a step written over one, with `round()` or `multiply()`, too); with `profile: true` the group's `raw` entry keeps `live: true`.
 
 ### Read the adapter's messages
 
@@ -219,6 +219,9 @@ prints. That is a value a generator or a derivation made, a token that carries `
 token of a child theme (imported from its own layer). Import compares a cell's `$value` with it to find an
 [edit](import.md#rule-import-edit). A plain token has no `written`: its `$value` is what import reads, so an edit to it is applied,
 and it is not listed as an edit.
+
+<a id="rule-profile-plain"></a>
+For those plain tokens the root keeps one key, `plain`: a tree of names, with each group's own tokens under `$` and its dimensions under `$px` or `$rem`, so an import can tell a token deleted in a tool, or one moved to another unit ([Import](import.md#rule-import-plain)).
 
 <a id="rule-profile-root"></a>
 At the root the profile holds the registry (modes, breakpoints, containers, states, aliases), the tokens left out of the

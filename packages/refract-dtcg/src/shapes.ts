@@ -39,7 +39,8 @@ const colour = (core: Core, v: EntryValue): Json => {
 
 /**
  * A `live` length step's value as the slot holds it: the model keeps a live step as the bare number its expression resolves to (px), so a printer would write `{ value: 6 }` with no unit (R-08). The step as a length in its slot's unit:
- * px, or rem (`rootSize`, 4 places, as the CSS prints it) in a `rem` slot, em in an `em` slot. Any other value comes back as it is.
+ * px, or rem (`rootSize`, 4 places, as the CSS prints it) in a `rem` slot, em in an `em` slot. A step written over a live one (`round()`, `multiply()`)
+ * in a `rem` or `em` slot is a bare px number too, though its token is not live. Any other value comes back as it is.
  */
 // a non-zero step that rounds to 0 rem keeps its unrounded rem value, never the px number under the unit rem
 const inSlot = (unit: string | undefined, px: number, rootSize: number): number => (unit === "rem" ? (round4(px / rootSize) !== 0 || px === 0 ? round4(px / rootSize) : px / rootSize) : px);
@@ -49,7 +50,7 @@ const fluidIn = (unit: string | undefined, v: EntryValue, rootSize: number): obj
   return fluid === undefined ? {} : { fluid: { ...fluid, max: inSlot(unit, fluid.max, rootSize) } };
 };
 export const slotValue = (t: { kind: string; unit?: string; live?: boolean } | undefined, v: EntryValue, rootSize: number): EntryValue =>
-  t !== undefined && t.live === true && t.kind === "length" && v.kind === "number" && typeof v.value === "number"
+  t !== undefined && (t.live === true || t.unit === "rem" || t.unit === "em") && t.kind === "length" && v.kind === "number" && typeof v.value === "number"
     ? ({ kind: "length", value: inSlot(t.unit, v.value, rootSize), unit: t.unit === "rem" || t.unit === "em" ? t.unit : "px", ...fluidIn(t.unit, v, rootSize) } as EntryValue)
     : v;
 

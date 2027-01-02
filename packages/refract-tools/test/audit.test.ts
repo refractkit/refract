@@ -1,9 +1,10 @@
 // Step 195 (M1.T8.S6): `refract audit`, through core's own bin with this package installed into a temp project by symlink (as core's command-discovery tests do).
 // Needs both packages built (`pnpm -r build`): without the builds the tests fail, they do not skip. Temp projects under the OS temp dir, removed afterwards.
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isLarge } from "../src/audit.js";
 import { envelope } from "../src/envelope.js";
@@ -334,12 +335,18 @@ describe("refract audit", () => {
 });
 
 describe("refract audit: islands (Q1094)", () => {
-  it("each island is audited on its own model, named under its parent, in the text and in --json", () => {
+  it("each island is audited on its own model, named under its parent, in the text and in --json", async () => {
     const golden = join(TOOLS, "..", "theme-fixtures", "golden");
     const bin = join(TOOLS, "dist", "bin.cjs");
-    const text = spawnSync(process.execPath, [bin, "audit"], { cwd: golden, encoding: "utf8", maxBuffer: 1 << 28 }).stdout;
-    const j = JSON.parse(spawnSync(process.execPath, [bin, "audit", "--json"], { cwd: golden, encoding: "utf8", maxBuffer: 1 << 28 }).stdout).result as J;
+    // the two runs at the same time: one after the other they came close to the limit on CI. An audit that finds something exits 1, so the output is read either way
+    const audit = (...args: string[]): Promise<string> =>
+      promisify(execFile)(process.execPath, [bin, "audit", ...args], { cwd: golden, encoding: "utf8", maxBuffer: 1 << 28 }).then(
+        (r) => r.stdout,
+        (e: { stdout: string }) => e.stdout,
+      );
+    const [text, json] = await Promise.all([audit(), audit("--json")]);
+    const j = JSON.parse(json).result as J;
     expect(j.themes.map((t) => [t["theme"], t["island"]?.parent])).toEqual([["diffract", undefined], ["blue", "diffract"]]);
     expect(text).toMatch(/^theme blue \(island of diffract, data-df-brand="blue"\)/m);
-  }, 60000);
+  }, 180000);
 });

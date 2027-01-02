@@ -504,6 +504,18 @@ export const dtcg = defineAdapter({
     }
     const tree = new Map<string, unknown>();
     const grouped = new Set<string>();
+    // the tokens with no `written` (plain ones), so an import can tell one that was deleted or whose unit changed: a tree of names, each group's own under `$`, and a dimension's under `$px` or `$rem`
+    const plain = new Map<string, unknown>();
+    const unitOf = (c: Cell | undefined): string | undefined => (c?.type === "dimension" && isDict(c.value) ? (c.value["unit"] as string) : undefined);
+    const addPlain = (e: ValueEntry): void => {
+      // the unit only when every cell a file prints has it: an import compares each one with it
+      const unit = unitOf(base.get(e.path));
+      const key = unit !== undefined && [...(single.get(e.path)?.values() ?? [])].every((c) => unitOf(c) === unit) ? `$${unit}` : "$";
+      const seg = core.segments(e.path);
+      let at = plain;
+      for (const s of seg.slice(0, -1)) at = (at.get(s) ?? at.set(s, new Map()).get(s)) as Map<string, unknown>;
+      ((at.get(key) ?? at.set(key, []).get(key)) as string[]).push(seg[seg.length - 1]!);
+    };
     for (const e of inFiles) {
       // a group's own keys go first in it, before the first token that sits in the group
       const seg = core.segments(e.path);
@@ -517,7 +529,9 @@ export const dtcg = defineAdapter({
         const groupProfile = withProfile && (h.own !== undefined || h.settings !== undefined);
         if ((author !== undefined && Object.keys(author).length > 0) || groupProfile) nestedAt(tree, [...core.segments(g), "$extensions"], { ...author, ...(groupProfile && { [PROFILE]: { ...(isDict(h.extensions?.[PROFILE]) ? h.extensions![PROFILE] : {}), ...(h.own !== undefined && { ...(h.own.source !== g && { source: h.own.source }), raw: h.own.raw }), ...(h.own === undefined && h.settings !== undefined && { settings: h.settings }) } }) });
       }
-      nestedAt(tree, place(e.path), leaf(e, base.get(e.path)!, madeOn(e)));
+      const madeHere = madeOn(e);
+      if (withProfile && madeHere === undefined) addPlain(e);
+      nestedAt(tree, place(e.path), leaf(e, base.get(e.path)!, madeHere));
     }
     // the composites (ADR 0008 decision 3): a foundation mixin whose properties are a typography's or a border's fields, one more token at the mixin's path, its members aliases
     const composites = compositesOf(model, core, { printed: new Map(printed.map((e) => [e.path, base.get(e.path)!.type])), ref, profile: withProfile });
@@ -630,7 +644,7 @@ export const dtcg = defineAdapter({
       sets: { base: { sources: [{ $ref: "tokens.json" }] }, ...Object.fromEntries((model.scopes ?? []).map((sc) => [`island.${sc.name}`, { sources: [{ $ref: `island.${fileSafe(sc.name)}.tokens.json` }] }])) },
       modifiers,
       resolutionOrder: [{ $ref: "#/sets/base" }, ...modes.map(([m]) => ({ $ref: `#/modifiers/${pointer(m)}` }))],
-      ...(withProfile && { $extensions: { [PROFILE]: { version: 2, prefix: ctx.prefix, ...(own !== undefined && typeof layers?.extends === "string" && { extends: layers.extends }), ...(own !== undefined && layers?.extends === true && { extendsImported: true }), ...(wantsPartial && { partial: true }), ...(Object.keys(children).length > 0 && { children }), ...(Object.keys(rootOwn.registry).length > 0 && { registry: rootOwn.registry }), ...(Object.keys(leftOut).length > 0 && { leftOut }), ...(Object.keys(rootOwn.owners).length > 0 && { owners: rootOwn.owners }), ...(Object.keys(rootOwn.settings).length > 0 && { settings: rootOwn.settings }), ...(Object.keys(rootOwn.order).length > 0 && { order: rootOwn.order }), ...(own !== undefined && { own }) } } }),
+      ...(withProfile && { $extensions: { [PROFILE]: { version: 2, prefix: ctx.prefix, ...(own !== undefined && typeof layers?.extends === "string" && { extends: layers.extends }), ...(own !== undefined && layers?.extends === true && { extendsImported: true }), ...(wantsPartial && { partial: true }), ...(Object.keys(children).length > 0 && { children }), ...(Object.keys(rootOwn.registry).length > 0 && { registry: rootOwn.registry }), ...(Object.keys(leftOut).length > 0 && { leftOut }), ...(Object.keys(rootOwn.owners).length > 0 && { owners: rootOwn.owners }), ...(Object.keys(rootOwn.settings).length > 0 && { settings: rootOwn.settings }), ...(Object.keys(rootOwn.order).length > 0 && { order: rootOwn.order }), ...(plain.size > 0 && { plain }), ...(own !== undefined && { own }) } } }),
     };
     files.unshift({ path: "resolver.json", contents: `${text(resolver)}\n` });
 

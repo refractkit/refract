@@ -13,6 +13,9 @@ import { type Step, readResolver } from "./resolver.js";
 import { type Json, isObj } from "./util.js";
 
 const PROFILE = "com.refractkit.profile";
+/** What a mode and a mode's value may not be named (core's registry reserves them). */
+const RESERVED_MODE_NAMES = ["brand", "group", "nesting"];
+const RESERVED_MODE_VALUES = ["default", "bind", "scheme"];
 const BAD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 /** `groupMapping`: a DTCG path prefix (one or more whole segments) to the slot path every token under it goes to. */
@@ -137,15 +140,28 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     const onOff = names.every((n) => n === "true" || n === "false");
     const def = s.default ?? (onOff && names.includes("false") ? "false" : names[0]!);
     const flipped = onOff && def === "true" && names.includes("false"); // an on/off mode that is on by default: values on, off
-    const ctxKey = (n: string): string => (flipped ? (n === "true" ? "on" : "off") : kebab(n));
-    const mode = kebab(s.name) === "brand" ? "brand_" : kebab(s.name); // `brand` is the generated brand mode's name
+    // a name the grammar reserves gets a trailing `_`, and so does the later of two names that end up alike, as a token's does
+    const free = (x: string, taken: (y: string) => boolean): string => (taken(x) ? free(`${x}_`, taken) : x);
+    const keys = new Map<string, string>();
+    for (const n of names) {
+      const used = new Set(keys.values());
+      keys.set(n, flipped ? (n === "true" ? "on" : "off") : free(kebab(n), (y) => used.has(y) || (!onOff && RESERVED_MODE_VALUES.includes(y))));
+    }
+    const ctxKey = (n: string): string => keys.get(n)!;
+    // `brand` is the generated brand mode's name, `group` the mark of a group, `nesting` a retired key; `theme` is light and dark, never on/off
+    const mode = free(kebab(s.name), (y) => mods.some((m) => m.mode === y) || RESERVED_MODE_NAMES.includes(y) || (y === "theme" && onOff));
     // a plain export of a theme with brands writes them as the modifier `brand`, its `default` context holding no values: the base is the default, each other context a brand
     const brands = s.name === "brand" && names.includes("default") && def === "default";
     const mod: Mod = { mode, contexts: s.contexts.map((c) => ({ name: c.name, key: ctxKey(c.name), docs: c.docs })), def, ...(brands && { brands: true as const }) };
     plan.push({ kind: "mod", mod });
     if (names.length < 2) continue; // one context is no mode: it folds into the base
     mods.push(mod);
-    if (brands) continue; // no mode, no rename: the brands are written under `brands`
+    const renamedItem = (item: string): void => note("import.renamed", "names were written as the grammar's name rule needs them (letters, digits, `-`, `_`; a name the grammar reserves gets a trailing `_`)", "rename the modifier or the context in the source to choose its name", item);
+    if (brands) {
+      // no mode: the brands are written under `brands`
+      for (const n of names) if (n !== def && ctxKey(n) !== n) renamedItem(`brand ${n} → ${ctxKey(n)}`);
+      continue;
+    }
     modes[mode] = onOff && !flipped ? { values: [true] } : { values: flipped ? ["on", "off"] : names.map(ctxKey), ...(s.default !== undefined && { default: ctxKey(s.default) }) };
     // the theme mode needs a colour scheme for every value that is not `light` or `dark` by name: guessed from the name, and said
     const unknownScheme = mode === "theme" && !onOff ? names.map(ctxKey).filter((v) => v !== "light" && v !== "dark") : [];
@@ -156,7 +172,8 @@ export function importTokens(src: TokenSource, groupMapping: GroupMapping | unde
     const renamedValues = names.filter((n) => ctxKey(n) !== n && !onOff);
     if (mode !== s.name || renamedValues.length > 0) {
       modeNames[mode] = { name: s.name, ...(renamedValues.length > 0 && { values: Object.fromEntries(renamedValues.map((n) => [ctxKey(n), n])) }) };
-      note("import.renamed", "names were written as the grammar's name rule needs them (letters, digits, `-`, `_`; a name the grammar reserves gets a trailing `_`)", "rename the modifier in the source to choose its name", `mode ${s.name} → ${mode}`);
+      if (mode !== s.name) renamedItem(`mode ${s.name} → ${mode}`);
+      for (const n of renamedValues) renamedItem(`mode ${mode} value ${n} → ${ctxKey(n)}`);
     }
   }
   const cache = new Map<Json, Tok[]>();

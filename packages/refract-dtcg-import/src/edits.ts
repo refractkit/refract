@@ -42,6 +42,9 @@ interface Tok {
   source: string;
 }
 
+/** The unit of a dimension's `$value` (or of an older draft's `"16px"`); undefined for an alias or anything else. */
+const unitIn = (v: unknown): string | undefined => (isObj(v) ? (typeof v["unit"] === "string" ? v["unit"] : undefined) : typeof v === "string" ? /^-?[\d.]+(px|rem)$/.exec(v)?.[1] : undefined);
+
 /** Walks a token file, a `$type` inherited from the groups above (DTCG lets a group set it), a `$root` token at its group's path. */
 function walkTyped(doc: Json, visit: { token: (path: string, t: Json, type: unknown) => void; group: (path: string, g: Json) => void }, prefix = "", inherited: unknown = doc["$type"]): void {
   for (const [k, v] of Object.entries(doc)) {
@@ -236,6 +239,26 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
 
   for (const run of cells) run();
 
+  // the plain tokens the profile lists (they have no `written`): one no base file holds was deleted; one whose unit is another than the export's is said, its number not being recorded
+  const units: string[] = [];
+  const listed = (node: unknown, prefix: string): void => {
+    if (!isObj(node)) return;
+    for (const [k, v] of Object.entries(node)) {
+      if (!k.startsWith("$")) listed(v, `${prefix}${k}.`);
+      else if (Array.isArray(v)) {
+        for (const name of v) {
+          const path = `${prefix}${String(name)}`;
+          if (loaded.has("default") && !basePaths.has(path)) orphans.push(`${path} (default)`);
+          for (const [cell, value] of k === "$" ? [] : (plainVals.get(path) ?? [])) {
+            const unit = unitIn(value);
+            if (unit !== undefined && unit !== k.slice(1)) units.push(`${path} (${cell}): ${k.slice(1)} to ${unit}`);
+          }
+        }
+      }
+    }
+  };
+  listed(profileOf(resolver)?.["plain"], "");
+
   // the edits, applied or not: a plain token's cell is read from its `$value` (the profile holds no entry for it, no origin, and no group above carries one); a child theme imports from `own`
   for (const e of pending) {
     const tok = toks.get(e.path)!;
@@ -259,6 +282,7 @@ export function editsOf(resolver: Json, files: Readonly<Record<string, unknown>>
   }
   if (inlined.length > 0) messages.push({ code: "import.alias-inlined", level: "note", path: "", problem: `${inlined.length} alias${inlined.length === 1 ? " was" : "es were"} replaced by the value it resolves to (${list(inlined)}): not an edit, the alias stays`, fix: "nothing to do; to detach a token from its alias, write the new value in the raw theme" });
   if (rem.length > 0) messages.push({ code: "import.unit-changed", level: "note", path: "", problem: `${rem.length} length${rem.length === 1 ? " is" : "s are"} written in rem for px (or px for rem) at 16 px per rem (${list(rem)}): not an edit`, fix: "nothing to do" });
+  if (units.length > 0) messages.push({ code: "import.unit-changed", level: "note", path: "", problem: `${units.length} length${units.length === 1 ? " has" : "s have"} another unit than the export wrote (${list(units)}): a plain token's number is not recorded, so the raw theme takes the value as the file has it`, fix: "check each one; if the length should not change, write it in the raw theme" });
   const gone = orphans.concat([...toks.values()].flatMap((t) => Object.keys(t.written).filter((c) => loaded.has(c) && !seen.has(`${t.path}\0${c}`)).map((c) => `${t.path} (${c})`)));
   if (gone.length > 0) messages.push({ code: "import.deleted", level: "note", path: "", problem: `${gone.length} cell${gone.length === 1 ? "" : "s"} of the profile ${gone.length === 1 ? "is" : "are"} gone from the files (${list(gone)}): a made token or a cell is rebuilt from the profile, a plain token no file holds is left out of the import`, fix: "nothing to do; to remove a token, remove it from the raw theme" });
   return { edits, messages };

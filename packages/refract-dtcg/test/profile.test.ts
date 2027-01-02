@@ -132,7 +132,7 @@ describe("at the root", () => {
     delete t["layout"];
     const { root, errors, r } = await run(t);
     expect(errors).toEqual([]);
-    expect(Object.keys(root)).toEqual(["version", "prefix", "registry", "leftOut", "owners", "settings", "order"]);
+    expect(Object.keys(root)).toEqual(["version", "prefix", "registry", "leftOut", "owners", "settings", "order", "plain"]);
     // the registry as the raw theme writes it, in its order
     expect(root["registry"]).toEqual({ modes: t["modes"], breakpoints: t["breakpoints"], containers: t["containers"], states: t["states"], rootSize: 10 });
     // the external token and the colour that reads it, each by its path, as written

@@ -99,7 +99,7 @@ so the same model. A child theme imports to the child, with its `extends` and it
 <a id="rule-import-no-profile"></a>
 A file without the profile, from any DTCG producer, imports as tokens only. Each resolver modifier becomes a registry
 mode and its contexts become the tokens' `modes` values. Composites become foundation mixins. Values are literals: no
-generator or derivation is guessed. The modifier `brand` of a plain export of a theme with brands is no mode: its `default` context is the base values and each other context is a brand, written under `brands` with only the values it changes. Brands keep the resolver's order; one note names the brands read, and a brand the files give no value for (its dark value of a pair is not in a plain export) is left out and named. A token with no `$type` takes the nearest group's, and a colour with no `alpha` is opaque.
+generator or derivation is guessed. A context or a modifier named as the grammar reserves (`default`, which Figma calls a collection's only mode, `bind` or `scheme` for a context; `brand`, `group` or `nesting` for a modifier) gets a trailing `_` everywhere it is used, and the later of two names that end up alike gets another, each with an `import.renamed` note; the profile keeps the original name in `modeNames`. The modifier `brand` of a plain export of a theme with brands is no mode: its `default` context is the base values and each other context is a brand, written under `brands` with only the values it changes. Brands keep the resolver's order; one note names the brands read, and a brand the files give no value for (its dark value of a pair is not in a plain export) is left out and named. A token with no `$type` takes the nearest group's, and a colour with no `alpha` is opaque.
 The plain default export imports this way.
 
 <a id="rule-import-hints"></a>
@@ -138,6 +138,9 @@ An edit made to a generated value is pinned, and reported. A cell counts as edit
 profile's `written` by more than one 8-bit step per channel; the comparison is never against a re-derivation. A seed
 edited in a tool that does not know the profile leaves every derived cell equal to its `written`, so they all follow the
 new seed.
+
+<a id="rule-import-plain"></a>
+With the profile, a plain token (one you wrote as a literal) that no base file holds any more is reported (`import.deleted`), and so is a length whose unit changed (`import.unit-changed`); the profile records a plain token's name and unit, not its number, so the raw theme takes the value as the file has it. Without the profile nothing can be said: the import has nothing to compare the files with.
 
 <a id="rule-import-pin"></a>
 When a designer moves a derived value, the import keeps the edit: a ladder step edited in one mode becomes `ladder.at`

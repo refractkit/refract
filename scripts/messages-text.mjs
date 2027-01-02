@@ -461,7 +461,7 @@ export const PACKAGE_TEXT = {
   "import.tokens-studio": ["tokens use Tokens Studio's own `$type`s, kept under `unplaced`", "convert the file with `@tokens-studio/sd-transforms`, or write DTCG types", "impdesign"],
   "import.tokens-studio-sets": ["a Tokens Studio single-file export holds its sets as top-level keys, so aliases that name no set cannot resolve", "export one file per set and name them in a resolver", "impdesign"],
   "import.unbuildable": ["the value of a token in the files does not build", "write a value the build takes in the token file or the raw theme", "imprun"],
-  "import.unit-changed": ["a length is written in rem for px, or px for rem", "nothing to do", "imprun"],
+  "import.unit-changed": ["a length is written in rem for px, or px for rem", "nothing to do for a generated value; for a plain one, check the value the raw theme took", "imprun"],
   "import.unplaced": ["tokens are not placed in a slot and are kept under `unplaced`", "add a `groupMapping` entry placing the prefix in a slot", "impdesign"],
   "import.value-unread": ["a token's value, or a mode's value, could not be read", "write the value as a DTCG 2025.10 value, or place it by hand", "impdesign"],
   "migrate.axes-shape": ["error", "the axis map has the wrong shape in some place", "write the shape the message gives", "migratepage"],
