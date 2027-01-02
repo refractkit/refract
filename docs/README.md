@@ -60,7 +60,7 @@ What a build prints, by adapter, and how you use it. [CSS › Add it to your app
   - [Add it to your app](adapters/styled-components/start.md) — components, global styles, your own styled components, Vite and Next.
   - [Reference](adapters/styled-components/reference.md) — components, fragments, tokens, helpers, import paths and options.
 - [JSON](adapters/json.md) — the theme as data.
-- DTCG (experimental)
+- DTCG (stable)
   - [Export](adapters/dtcg/export.md) — the files for a design tool, and the profile.
   - [Import](adapters/dtcg/import.md) — a design tool's file back into a raw theme.
 - Custom
