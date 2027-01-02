@@ -158,7 +158,7 @@ Every element looks the same with either strategy.
 
 ## What changes for you
 
-- **Class strings.** Take them from the [helpers](css/helpers.md) or from `manifest.json`. Never write a class that starts with the prefix and `_`, such as `acme_p-md`, by hand.
+- **Class strings.** Take them from the [helpers](css/helpers.md) or from `manifest.json`. They change when the theme does, so don't write one by hand. `refract check` warns about a `class` attribute in your files that has a part's own class and not its shared ones ([`check.shared-classes`](../reference/messages.md#check.shared-classes)).
 - **Your own CSS.** Keep targeting the part's own class, such as `.acme-card`. It is always first in the string, even when it has no rule of its own.
 - **A file per component.** `files: "components"` is not available, and the config check refuses it ([`config.atomic-files`](../reference/messages.md#config.atomic-files)).
 - **Sass.** There is no `scss/components/<name>`: loading the theme gives you every component's rules and the shared classes. A part's mixin still writes the part's whole CSS.
