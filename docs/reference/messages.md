@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 357 codes: 252 of the core and 105 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 359 codes: 254 of the core and 105 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `scss`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -44,7 +44,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | --- | --- | --- |
 | [shape](#shape-the-form-of-a-key-or-a-value) | The form of a key or a value | 18 |
 | [ref](#ref-references-between-tokens) | References between tokens | 13 |
-| [name](#name-names) | Names | 12 |
+| [name](#name-names) | Names | 13 |
 | [condition](#condition-conditions) | Conditions | 10 |
 | [cascade](#cascade-which-rule-wins) | Which rule wins | 14 |
 | [value](#value-values-and-functions) | Values and functions | 36 |
@@ -53,7 +53,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | [adapter](#adapter-adapters) | Adapters | 12 |
 | [config](#config-the-config-file-and-the-theme-list) | The config file and the theme list | 30 |
 | [project](#project-the-committed-output) | The committed output | 7 |
-| [check](#check-the-check-command) | The check command | 4 |
+| [check](#check-the-check-command) | The check command | 5 |
 | [cli](#cli-the-command-line) | The command line | 21 |
 | [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 6 |
 | [scss](#scss-the-scss-adapter) | The SCSS adapter (`@refractkit/scss`) | 5 |
@@ -113,6 +113,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | <a id="name.invalid"></a>`name.invalid` | error | a name has a dot or looks like a width, or prints as something a page would read as another thing | write a name of letters, digits, `-` and `_` | [anatomy](../theme/anatomy.md#names) |
 | <a id="name.clash"></a>`name.clash` | error | two names print the same CSS name (`brandHover` and `brand.hover`; two breakpoints with one width) | rename one of them | [anatomy](../theme/anatomy.md#names) |
 | <a id="name.class-twice"></a>`name.class-twice` | warning | a part prints the class of another component's part, of a component (`card` with the part `title`, and `card-title`) or of a structure | rename one of the two | [anatomy](../theme/anatomy.md#names) |
+| <a id="name.attribute-twice"></a>`name.attribute-twice` | warning | two names print one `data-<prefix>-…` attribute, compared as printed: a mode, a component's or a global element's axis, a responsive axis at a breakpoint, a column's span or offset, the container's variants or `retheme`'s mark. Setting the attribute for one sets the other; it is an error from 0.3 | rename one of the two | [anatomy](../theme/anatomy.md#names) |
 | <a id="name.class-not-made"></a>`name.class-not-made` | warning | a utility family would make a class whose name a token, a keyword or a component's class already has: that one keeps the name and the other class is not made | rename one of the two to have both, or turn the message off | [utility names](../reference/utility-names.md#names-a-theme-already-uses) |
 | <a id="name.hash-collision"></a>`name.hash-collision` | error | two selectors of `globals.elements` hash to the same 12 characters | change one selector by a harmless difference | [globals](../theme/globals.md) |
 | <a id="name.hash-lengthened"></a>`name.hash-lengthened` | note | a global element's mode variable takes a longer hash because another selector's hash starts the same | nothing: it is a note | [globals](../theme/globals.md) |
@@ -347,6 +348,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | <a id="check.unknown-variable-skipped"></a>`check.unknown-variable-skipped` | note | the scan for unknown variables stopped before the end | nothing: it is a note | [cli](../reference/cli.md) |
 | <a id="check.shared-classes"></a>`check.shared-classes` | warning | under `strategy: "atomic"`, a class string in a file of your app holds a part's own class and not the shared classes the part has now, so the element loses those styles | take the class string from the component's helper, or copy it whole from the manifest again | [strategies](../adapters/strategies.md) |
 | <a id="check.state-list-both"></a>`check.state-list-both` | warning | a list of states in a condition means both together | for either, write `{ any: [...] }`; for both, silence the code | [states](../theme/states.md) |
+| <a id="check.unknown-name"></a>`check.unknown-name` | warning | markup in a file of your app writes a component class, a `data-<prefix>-…` attribute or a value that no theme has | write the name the message gives; a name of your own: select it in a stylesheet of yours | [cli](../reference/cli.md) |
 
 ## cli: The command line
 

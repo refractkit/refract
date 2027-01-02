@@ -80,9 +80,11 @@ export const NAMED: Readonly<Record<string, readonly string[]>> = {
   "refract/test/subsystem-hooks.test.ts": ["build.hook-failed", "build.no-generator"],
   "refract/test/token-trimming.test.ts": ["cli.content-unknown-var", "config.tokens-keep-unmatched", "config.tokens-used-without-scan"],
   "refract/test/utilities-child.test.ts": ["name.class-twice"],
+  "refract/test/name-attributes.test.ts": ["name.attribute-twice"],
   "refract/test/utility-scan.test.ts": ["value.utility-keep-unknown"],
   "refract/test/catalogue-old-meaning.test.ts": ["name.class-not-made", "value.two-meanings"],
   "refract/test/cli/shared-classes.test.ts": ["check.shared-classes"],
+  "refract/test/cli/unknown-name.test.ts": ["check.unknown-name"],
   "refract/test/utility-unknown.test.ts": ["value.utility-class-unknown"],
   "refract/test/utility-unprintable.test.ts": ["value.utility-unprintable"],
 };

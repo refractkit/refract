@@ -11,7 +11,7 @@ import { build, mergeIncludes, packageFiles, parseJson } from "../build.js";
 import type { BuildResult, Locator, ReportedFacts, ScanText } from "../build.js";
 import { checkConfig, CONFIG_DEFAULTS, resolveConfig } from "../config.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
-import { coreClaims, importerCodes, importers, packageDir } from "./commands.js";
+import { adapterDir, coreClaims, importerCodes, importers } from "./commands.js";
 import { at as atConfig, CONFIG_FILES, loadConfig } from "./config.js";
 import type { LoadedConfig } from "./config.js";
 import { importConfigModule } from "./load-module.js";
@@ -24,6 +24,8 @@ import { runnerOf } from "./init.js";
 import { mediaFix, readsInMediaQuery, STYLE_FILE, unknownVariables } from "./check.js";
 import { contentGlobs, projectFolders, scanAll, scanText } from "./scan.js";
 import { sharedClassProblems } from "./shared-classes.js";
+import { markupNames, markupProblems } from "./markup.js";
+import { attributeName, className } from "../adapter.js";
 import { unknownFiles } from "./unknown.js";
 import type { JudgedTheme } from "./unknown.js";
 import type { OverrideTable, Scan, ScanCache } from "./scan.js";
@@ -79,6 +81,9 @@ export const adapterPackages = (use: string): string[] => (SHORT_NAMES.includes(
 /** The package a person installs for an adapter: the first of `adapterPackages` (a short name is `@refractkit/<name>`), so a message's `problem` and `fix` name one spelling. */
 export const installable = (use: string): string => adapterPackages(use)[0]!;
 
+/** What `adapter.not-installed` says in brackets: the package, and where it was looked for (`adapterDir`: as Node looks, up to the file system root). */
+const packageLookedFor = (cwd: string, pkg: string): string => `(the package is ${pkg}, looked for in node_modules of ${resolve(cwd)} and of every folder above it)`;
+
 /** The file a package folder loads as: its `exports["."]` under the conditions in `order`, else `module`, `main`, `index.js`. */
 export function entryOf(dir: string, order: readonly string[] = ["import", "node", "default", "require"]): string | undefined {
   try {
@@ -116,7 +121,7 @@ export async function loadAdapters(cwd: string, uses: readonly string[], message
     if (use.startsWith(".") || isAbsolute(use)) file = existsSync(resolve(cwd, use)) ? resolve(cwd, use) : undefined;
     else
       for (const p of adapterPackages(use)) {
-        const dir = packageDir(cwd, p);
+        const dir = adapterDir(cwd, p);
         file = dir === undefined ? undefined : entryOf(dir);
         if (file !== undefined) {
           cjs = entryOf(dir!, ["require", "node", "default", "import"]);
@@ -172,7 +177,7 @@ async function typesOnlyCss(cwd: string, config: RefractConfig, more: { packageJ
   if (resolved.config === undefined || resolved.config.adapters[0] === undefined) return undefined;
   const messages: Message[] = [];
   const { adapters, failed } = await loadAdapters(cwd, ["css"], messages);
-  if (adapters["css"] === undefined && !failed.has("css")) messages.push({ code: "adapter.not-installed", level: "error", path: "adapters", problem: `adapters: [] writes the declarations of @refract-theme/…, which come from the css adapter, and it is not installed (the package is ${adapterPackages("css")[0]})`, fix: `install it: npm install -D ${installable("css")}` });
+  if (adapters["css"] === undefined && !failed.has("css")) messages.push({ code: "adapter.not-installed", level: "error", path: "adapters", problem: `adapters: [] writes the declarations of @refract-theme/…, which come from the css adapter, and it is not installed ${packageLookedFor(cwd, installable("css"))}`, fix: `install it: npm install -D ${installable("css")}` });
   return { config: full, rc: resolved.config, adapters, name: resolved.config.adapters[0].name, messages };
 }
 
@@ -484,7 +489,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     const target = instance.theme === undefined ? undefined : rc.themes.find((t) => t.name === instance.theme);
     if (target === undefined || target.kind !== "unscoped" || target.out !== undefined) return;
     if (adapters[instance.use] === undefined && !failed.has(instance.use)) {
-      messages.push({ code: "adapter.not-installed", level: "error", path: `adapters[${i}]`, problem: `the adapter "${instance.use}" is not installed (the package is ${adapterPackages(instance.use)[0]}): the instance ${instance.name} writes nothing`, fix: `install it: npm install -D ${installable(instance.use)}; or remove the instance` });
+      messages.push({ code: "adapter.not-installed", level: "error", path: `adapters[${i}]`, problem: `the adapter "${instance.use}" is not installed ${packageLookedFor(cwd, installable(instance.use))}: the instance ${instance.name} writes nothing`, fix: `install it: npm install -D ${installable(instance.use)}; or remove the instance` });
       return;
     }
     messages.push({ code: "build.not-yet", level: o.strict === true ? "error" : "warning", path: `adapters[${i}].theme`, problem: `the instance ${instance.name} builds the theme ${target.name}, which has no folder: not built yet`, fix: `give the theme ${target.name} an out, or remove the instance for now` });
@@ -567,7 +572,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       const use = (/the adapter "([^"]+)"/.exec(m.problem) ?? [])[1];
       // the package a person can install today, and no init line until init exists; an adapter message is not about the theme file
       const { file: _file, ...rest } = m;
-      return use === undefined ? rest : { ...rest, fix: `install it: npm install -D ${installable(use)}; or remove the instance` };
+      return use === undefined ? rest : { ...rest, problem: rest.problem.replace(/\(the package is [^)]*\)/, () => packageLookedFor(cwd, installable(use))), fix: `install it: npm install -D ${installable(use)}; or remove the instance` };
     }
     if (m.code.startsWith("adapter.")) {
       const { file: _file, ...rest } = m;
@@ -765,6 +770,8 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     results.push({ theme: t, result, ...(compare !== undefined && { compare }) });
     if (result.summary !== undefined) summaries.push({ theme: t.name, ...(includes.length > 0 && { includes }), ...(result.summary.classStrings !== undefined && { classStrings: result.summary.classStrings }), ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), ...(result.summary.trimmed !== undefined && { trimmed: result.summary.trimmed }), ...(result.summary.classes !== undefined && { classes: result.summary.classes }), ...(result.summary.floor !== undefined && { floor: result.summary.floor }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
+  // how a code about the app's files is said: they are no one theme's, so the `messages` map of any theme turns it off, else makes it an error or a note; `--strict` leaves it
+  const appLevel = (code: string): "off" | "error" | "note" | "warning" => (["off", "error", "note"] as const).find((l) => rc.themes.some((t) => (t.messages as Record<string, string> | undefined)?.[code] === l)) ?? "warning";
   // a name in the app's files that starts as a utility class does and is none, judged against every theme's classes: nothing is said unless all of them built
   // a theme that lists families is asked first what a class needs
   facts.sort((a, b) => Number(b.facts.made.size > 0) - Number(a.facts.made.size > 0));
@@ -778,32 +785,53 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       } else if (typeof v === "object" && v !== null) for (const [k, x] of Object.entries(v)) walk(x, k);
     };
     for (const { result } of results) if (typeof result.files["manifest.json"] === "string") walk(JSON.parse(result.files["manifest.json"]), "");
-    // the theme's `messages` map may turn it off or make it an error; `--strict` leaves it
-    const level = rc.themes.find((t) => t.name === facts[0]!.name)?.messages?.["value.utility-class-unknown"] ?? "warning";
+    const level = appLevel("value.utility-class-unknown");
     if (level !== "off") for (const x of unknownFiles({ themes: facts, written: names, own })) messages.push({ code: "value.utility-class-unknown", level, path: "utilities", theme: facts[0]!.name, ...x });
   }
+  // the app's files as text, for what `refract check` reads of them itself
+  const appTexts = function* (): Generator<{ file: string; text: string }> {
+    for (const { file } of (scan ?? scanAll(cwd, rc.content, rc.prefix, outputFolders(cwd, rc), undefined)).read) {
+      let text: string;
+      try {
+        text = readFileSync(resolve(cwd, file), "utf8");
+      } catch {
+        continue; // it went away since the scan
+      }
+      yield { file, text };
+    }
+  };
+  const judgeApp = o.appCss === true && (rc.contentDefault || rc.content.length > 0) && unloaded.length === 0 && results.length === rc.themes.filter((t) => t.kind === "unscoped").length;
   // `refract check`: the class strings the app's files write by hand, against those of the parts built as atomic. Judged when every theme built: a string may be another theme's
-  if (o.appCss === true && rc.strategy === "atomic" && (rc.contentDefault || rc.content.length > 0) && unloaded.length === 0 && results.length === rc.themes.filter((t) => t.kind === "unscoped").length) {
+  if (judgeApp && rc.strategy === "atomic") {
     const strings = results.flatMap(({ result }) => {
       const text = result.files["manifest.json"];
       const m = typeof text === "string" ? (JSON.parse(text) as { theme: { strategy: string }; components: Record<string, { parts: Record<string, { className: string }> }> }) : undefined;
       return m?.theme.strategy !== "atomic" ? [] : [new Map(Object.values(m.components).flatMap((c) => Object.values(c.parts).map((x) => [x.className.split(" ")[0]!, x.className] as const)))];
     });
-    const level = rc.themes.find((t) => t.name === results[0]?.theme.name)?.messages?.["check.shared-classes"] ?? "warning";
+    const level = appLevel("check.shared-classes");
     if (level !== "off" && strings.length === results.length && strings.length > 0) {
-      const { read } = scan ?? scanAll(cwd, rc.content, rc.prefix, outputFolders(cwd, rc), undefined);
-      const texts = function* (): Generator<{ file: string; text: string }> {
-        for (const { file } of read) {
-          let text: string;
-          try {
-            text = readFileSync(resolve(cwd, file), "utf8");
-          } catch {
-            continue; // it went away since the scan
-          }
-          yield { file, text };
-        }
-      };
-      for (const x of sharedClassProblems(texts(), strings, rc.prefix)) messages.push({ code: "check.shared-classes", level, path: "components", ...x });
+      for (const x of sharedClassProblems(appTexts(), strings, rc.prefix)) messages.push({ code: "check.shared-classes", level, path: "components", ...x });
+    }
+  }
+  // `refract check`: the component classes, `data-<prefix>-` attributes and values the markup writes and no theme has. A theme that did not build has names nobody knows, so nothing is judged then.
+  if (judgeApp && rc.prefix !== "" && results.length > 0 && results.every((x) => x.result.model !== undefined)) {
+    const level = appLevel("check.unknown-name");
+    if (level !== "off") {
+      const built = results.map(({ result }) => {
+        const models = [result.model!, ...(result.model!.scopes ?? []).flatMap((s) => (s.model === undefined ? [] : [s.model]))];
+        const manifest = result.files["manifest.json"];
+        return {
+          manifest: typeof manifest === "string" ? manifest : undefined,
+          css: Object.values(result.outputs).flatMap((f) => Object.entries(f).flatMap(([name, text]) => (name.endsWith(".css") && typeof text === "string" ? [text] : []))),
+          // an island's own components, and its axes' values that print no rule
+          classes: models.flatMap((m) => m.rules.flatMap((r) => (r.owner.kind === "part" ? [className(r.owner.path.replace(/^components\./, ""), { prefix: rc.prefix, ...(r.part !== undefined && { part: r.part }) })] : []))),
+          axes: models.flatMap((m) => Object.entries(m.context.axes).flatMap(([owner, axes]) => (owner.startsWith("components.") ? Object.entries(axes).flatMap(([axis, info]) => (info.responsive === undefined ? [[attributeName(owner.slice("components.".length), axis, { prefix: rc.prefix }), info.values.map(String)] as const] : [])) : []))),
+        };
+      });
+      const names = markupNames(built, rc.prefix);
+      for (const t of facts) for (const c of [...t.facts.made, ...t.facts.all().map((e) => `${t.facts.lead}${e.value}`)]) names.classes.add(c);
+      const already = new Set(messages.flatMap((m) => (m.code === "value.utility-class-unknown" ? ((m as { names?: { name: string }[] }).names ?? []).map((x) => x.name) : [])));
+      for (const x of markupProblems(appTexts(), names, rc.prefix, already)) messages.push({ code: "check.unknown-name", level, path: "components", ...x });
     }
   }
   // the variable names an app reads (step 201, Q1108): judged once, after every theme is built, against the names all of them print. A theme that did not build prints names nobody knows, so nothing is judged then.

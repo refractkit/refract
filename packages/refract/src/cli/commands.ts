@@ -1,9 +1,10 @@
 // Command discovery (ADR 0011 decision 8): core's bin runs `init`, `build` and `check`; every other command is a package that declares
 // `"refract": { "commands": ["diff"] }` in its `package.json`. Core finds the installed ones among the project's direct dependencies and devDependencies,
-// each looked up the way Node looks a package up from the project folder (its `node_modules`, then the parents'), so a pnpm or workspace layout works.
+// each looked up from the project folder upwards (its `node_modules`, then the parents') as far as the project or workspace root, so a pnpm or workspace layout works.
+// An adapter the config names is looked up as Node looks a package up, with no such limit (`adapterDir`).
 // An unknown command names the package to install when it is one of ours (Q243); a command two packages claim is a usage error naming both.
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import type { Message } from "../config.js";
 
 /** What an installed package says about itself: the commands it adds and the script that runs them. */
@@ -73,6 +74,20 @@ export function packageDir(dir: string, name: string): string | undefined {
     if (existsSync(join(p, "package.json"))) return p;
     if (d === top || dirname(d) === d) return undefined;
   }
+}
+
+/** The folders Node looks a package up in from `dir`: the `node_modules` of `dir` and of every folder above it, up to the file system root (a folder named `node_modules` gets none inside it). */
+export function nodeModulesFolders(dir: string): string[] {
+  const found: string[] = [];
+  for (let d = resolve(dir); ; d = dirname(d)) {
+    if (basename(d) !== "node_modules") found.push(join(d, "node_modules"));
+    if (dirname(d) === d) return found;
+  }
+}
+
+/** The folder of an adapter package the config names: looked up as Node does, so a folder above with no workspace counts too (`packageDir` stops at the project or workspace root). */
+export function adapterDir(dir: string, name: string): string | undefined {
+  return nodeModulesFolders(dir).map((f) => join(f, name)).find((p) => existsSync(join(p, "package.json")));
 }
 
 /** The version of an installed package, `undefined` when it is not installed. */

@@ -3,7 +3,7 @@
 
 `strategy` in `refract.config.ts` picks how components print. With `composed`, each part has one class that holds all its declarations. With `atomic`, a part keeps that class, and most of its token and keyword values move into shared classes of one declaration each (also called atoms), which the element carries beside it.
 
-`composed` is the default and stays right for most projects. `atomic` is experimental: a 0.2.x patch may change the class names and which declarations are shared. It can make the CSS file smaller, and it makes the HTML bigger.
+`composed` is the default and stays right for most projects. `atomic` is experimental: a 0.2.x patch may change the class names and which declarations are shared. It can make the CSS file smaller, and it makes the HTML bigger. With the typed helpers, CSS and JavaScript together can get bigger too ([numbers](#css-and-javascript-together)).
 
 ## Quick start
 
@@ -138,6 +138,25 @@ strategies
 ```
 
 The [CLI reference](../reference/cli.md#rule-check-list-strategies) says what each number counts.
+
+## CSS and JavaScript together
+
+`atomic` makes the CSS smaller and can make CSS and JavaScript together larger. The [typed helpers](css/helpers.md) carry each part's class string, so their code grows with it.
+
+A made-up benchmark shows it: 300 components of 3 parts, each with an axis of three values, hover, focus, a breakpoint, and light and dark. One set repeats 12 designs, the other varies its values. The component names are long and numbered, so names weigh more here than in most themes. Measured on 0.2.9, in kB gzip. JavaScript is what the helpers add to the app's bundle, and HTML is every part of 900 component instances:
+
+| Theme | CSS | JavaScript | CSS + JavaScript | HTML |
+| --- | --- | --- | --- | --- |
+| varied, `composed` | 51.5 | 13.3 | 64.8 | 7.7 |
+| varied, `atomic` | 42.1 | 25.9 | 68.0 | 19.1 |
+| repetitive, `composed` | 28.8 | 13.1 | 41.9 | 7.7 |
+| repetitive, `atomic` | 24.2 | 19.4 | 43.6 | 12.1 |
+
+Your numbers will differ. To measure your own app:
+
+1. Set `strategy: "composed"`, run `npx refract build`, then your app's production build.
+2. Compress each CSS and JavaScript file it wrote and add up the bytes, for example `cat dist/assets/*.css | gzip -9 | wc -c` and the same for `*.js`. Use your bundler's output folder.
+3. Do the same with `strategy: "atomic"`, and compare the sums.
 
 ## What is shared
 

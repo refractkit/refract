@@ -221,7 +221,7 @@ describe("4. an adapter instance that fails fails alone", () => {
     const dir = project({ "refract.config.json": JSON.stringify({ adapters: [{ use: "css" }, { use: "acme-nothere" }] }), "theme.json": THEME, "package.json": '{"name":"app"}' });
     const e = envelope((await run(dir, "build", "--json")).out);
     const m = e["messages"].find((x: { code: string }) => x.code === "adapter.not-installed");
-    expect(m.problem).toContain("(the package is acme-nothere)");
+    expect(m.problem).toContain("(the package is acme-nothere, looked for in ");
     expect(`${m.problem} ${m.fix}`).not.toContain("@refractkit/acme-nothere");
   });
 
@@ -235,6 +235,25 @@ describe("4. an adapter instance that fails fails alone", () => {
     expect(e["messages"].some((m: { code: string }) => m.code === "adapter.not-installed")).toBe(true);
     expect(existsSync(join(dir, "refract", "theme.css"))).toBe(true);
     expect(e["result"].files.map((f: { path: string }) => f.path)).toEqual(["refract/theme.css", "refract/css-data.json", "refract/derivations.js", "refract/derivations.d.ts", "refract/_runtime.js", "refract/_runtime.d.ts", "refract/index.js", "refract/index.d.ts", "refract/manifest.json", "refract/diagnostics.json", "refract/package.json"]);
+  });
+
+  it("step 239: an adapter in a parent folder's node_modules is found as Node finds it, with no workspace there", async () => {
+    const parent = project({});
+    mkdirSync(join(parent, "app"));
+    writeFileSync(join(parent, "app", "package.json"), '{"name":"app"}');
+    writeFileSync(join(parent, "app", "refract.config.json"), CONFIG);
+    writeFileSync(join(parent, "app", "theme.json"), THEME);
+    const r = await run(join(parent, "app"), "build", "--json");
+    expect(envelope(r.out)["messages"].filter((m: { level: string }) => m.level === "error")).toEqual([]);
+    expect(r.code).toBe(0);
+    expect(existsSync(join(parent, "app", "refract", "theme.css"))).toBe(true);
+  });
+
+  it("adapter.not-installed names the project folder and says every folder above it is looked in", async () => {
+    const dir = project({ "refract.config.json": JSON.stringify({ adapters: ["css", "acme-nothere"] }), "theme.json": THEME, "package.json": '{"name":"app"}' });
+    const m = envelope((await run(dir, "build", "--json")).out)["messages"].find((x: { code: string }) => x.code === "adapter.not-installed");
+    expect(m.problem).toContain(`(the package is acme-nothere, looked for in node_modules of ${dir} and of every folder above it)`);
+    expect(m.problem).not.toContain(join(dirname(dir), "node_modules"));
   });
 
   it("a second instance of one adapter prints under its name", async () => {

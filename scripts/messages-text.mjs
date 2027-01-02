@@ -148,6 +148,7 @@ export const TEXT = {
   "name.invalid": ["a name has a dot or looks like a width, or prints as something a page would read as another thing", "write a name of letters, digits, `-` and `_`", "names"],
   "name.clash": ["two names print the same CSS name (`brandHover` and `brand.hover`; two breakpoints with one width)", "rename one of them", "names"],
   "name.class-not-made": ["a utility family would make a class whose name a token, a keyword or a component's class already has: that one keeps the name and the other class is not made", "rename one of the two to have both, or turn the message off", "oldnames"],
+  "name.attribute-twice": ["two names print one `data-<prefix>-…` attribute, compared as printed: a mode, a component's or a global element's axis, a responsive axis at a breakpoint, a column's span or offset, the container's variants or `retheme`'s mark. Setting the attribute for one sets the other; it is an error from 0.3", "rename one of the two", "names"],
   "name.class-twice": ["a part prints the class of another component's part, of a component (`card` with the part `title`, and `card-title`) or of a structure", "rename one of the two", "names"],
   "name.hash-collision": ["two selectors of `globals.elements` hash to the same 12 characters", "change one selector by a harmless difference", "globals"],
   "name.hash-lengthened": ["a global element's mode variable takes a longer hash because another selector's hash starts the same", "nothing: it is a note", "globals"],
@@ -345,6 +346,7 @@ export const TEXT = {
   "config.include-duplicate": ["two partials write one key", "keep it in one file", "buildconfig"],
   "config.include-no-match": ["an `include` entry matches no file", "check the glob", "buildconfig"],
   // ---- check and cli
+  "check.unknown-name": ["markup in a file of your app writes a component class, a `data-<prefix>-…` attribute or a value that no theme has", "write the name the message gives; a name of your own: select it in a stylesheet of yours", "cli"],
   "check.shared-classes": ["under `strategy: \"atomic\"`, a class string in a file of your app holds a part's own class and not the shared classes the part has now, so the element loses those styles", "take the class string from the component's helper, or copy it whole from the manifest again", "strategies"],
   "check.unknown-variable": ["your CSS reads a variable the build did not print", "write a variable the build prints (`refract check --list=variables`)", "cli"],
   "check.unknown-variable-skipped": ["the scan for unknown variables stopped before the end", "nothing: it is a note", "cli"],

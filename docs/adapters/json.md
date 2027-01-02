@@ -291,7 +291,7 @@ The JSON adapter gives [`adapter.unknowable`](../reference/messages.md#adapter.u
 The config is `adapters: ["css", "json"]` with `@refractkit/json` missing. The other instances still print and the build exits 1.
 
 ```txt
-error[adapter.not-installed] adapters[1]: the adapter "json" is not installed (the package is @refractkit/json): the instance json writes nothing; install it: npm install -D @refractkit/json; or remove the instance
+error[adapter.not-installed] adapters[1]: the adapter "json" is not installed (the package is @refractkit/json, looked for in node_modules of /work/app and of every folder above it): the instance json writes nothing; install it: npm install -D @refractkit/json; or remove the instance
 ```
 
 ## Next steps

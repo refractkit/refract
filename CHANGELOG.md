@@ -6,7 +6,9 @@ mechanics: [RELEASING.md](RELEASING.md). The 0.1 history, when all six packages 
 [0.1.x](#01x-theme-registryrefract) at the end.
 
 This project adheres to [Semantic Versioning](https://semver.org). While on `0.x`, minor releases may carry breaking
-changes; **pin exact versions**. What is and isn't frozen is spelled out in the docs.
+changes. What is and isn't frozen is spelled out in [the docs](docs/start/packages-and-versions.md).
+
+**What a patch may do.** A patch never stops a theme that built before. A new check starts as a warning and becomes an error in the next minor at the earliest, named in the changelog. Output that was already wrong in every browser is the exception, and it is a warning too. *Stable* means: patches are safe, and a minor may change things and says how to move.
 
 ## 0.2.0
 
