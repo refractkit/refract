@@ -8,6 +8,7 @@ export const NAMED: Readonly<Record<string, readonly string[]>> = {
   "refract-css/test/shadow-sheets.test.ts": ["css.no-derivations", "css.shadow-outside"],
   "refract-dtcg-import/test/edits.test.ts": ["import.alias-inlined", "import.context-unmatched", "import.deleted", "import.edit-unapplied", "import.edits", "import.no-source", "import.unit-changed", "import.value-unread"],
   "refract-dtcg-import/test/profile-record.test.ts": ["import.value-adjusted"],
+  "refract-dtcg-import/test/imported-parent.test.ts": ["import.parent-taken"],
   "refract-dtcg-import/test/round2-tokens.test.ts": ["import.token-children", "import.type-conflict"],
   "refract-dtcg-import/test/foreign-files.test.ts": ["import.field-unknown", "import.font-var", "import.group-unplaced"],
   "refract-dtcg-import/test/foreign-values.test.ts": ["import.colour-converted", "import.stroke-dashed"],

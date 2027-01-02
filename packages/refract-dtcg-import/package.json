@@ -218,6 +218,10 @@
             "level": "note",
             "doc": "#import.pinned"
           },
+          "import.parent-taken": {
+            "level": "note",
+            "doc": "#import.parent-taken"
+          },
           "import.prefix-dropped": {
             "level": "note",
             "doc": "#import.prefix-dropped"

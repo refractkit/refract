@@ -61,3 +61,14 @@ export const hasAlias = (v: unknown): boolean => {
   if (!isObj(v) || "literal" in v) return false;
   return Object.entries(v).some(([k, x]) => k !== "$extensions" && k !== "$description" && hasAlias(x));
 };
+
+/** A raw theme with each alias string as a `{ ref }`, which core reads in a theme given as an object. */
+export const withRefs = (v: unknown): unknown => {
+  if (typeof v === "string") {
+    const ref = /^\{([A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9][A-Za-z0-9_-]*)*)\}$/.exec(v)?.[1];
+    return ref === undefined ? v : { ref };
+  }
+  if (Array.isArray(v)) return v.map(withRefs);
+  if (!isObj(v) || "literal" in v) return v;
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "$extensions" || k === "$description" ? x : withRefs(x)]));
+};

@@ -9,6 +9,7 @@ import { fromDTCGValue } from "@refractkit/dtcg";
 import { type Json, filesOf, isObj, PROFILE, profileOf, rootProfileOf, sourceOf, walk } from "./util.js";
 import { type Edit, type Gone, editText, editsOf, goneMessage } from "./edits.js";
 import { type Pin, plainCheck, pinEdits } from "./pin.js";
+import { type Imported, lostToParent } from "./imported-parent.js";
 import { type GroupMapping, importTokens } from "./tokens.js";
 
 
@@ -274,12 +275,16 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
   if (root["version"] !== 2)
     return bad("import.profile-version", "", `the profile is version ${String(root["version"])}, this importer reads version 2`, "run `refract migrate <file>` on a version 1 file: it writes the 0.2 theme; or use the importer that wrote the file");
 
+  const imported: Imported[] = []; // the children whose parent is a file `written` names
   const themes = isObj(root["children"])
     ? Object.fromEntries(
         Object.entries(root["children"] as Json).flatMap(([name, c]) => {
           if (!isObj(c) || !isObj(c["own"])) return [];
           // a scoped child's parent is the theme itself, or the island it sits inside: both are files this import writes
-          const parent = c["extendsImported"] === true ? options.written?.(Array.isArray(c["inside"]) ? (c["inside"] as string[]).at(-1) : undefined) : undefined;
+          const around = Array.isArray(c["inside"]) ? (c["inside"] as string[]) : [];
+          const outer = around[around.length - 1];
+          const parent = c["extendsImported"] === true ? options.written?.(outer) : undefined;
+          if (parent !== undefined) imported.push({ name, outer });
           if (c["extendsImported"] === true && parent === undefined) messages.push({ code: "import.extends-imported", level: "warning", path: `themes.${name}.extends`, problem: `the \`${name}\` theme extended an object, not a named theme or package, so the import has no \`extends\` to write`, fix: "add `extends` naming the parent theme's file or package" });
           const spec = typeof c["extends"] === "string" ? (options.extendsFrom?.(c["extends"], name) ?? c["extends"]) : parent;
           const theme = spec === undefined ? (clone(c["own"]) as Json) : { extends: spec, ...(clone(c["own"]) as Json) };
@@ -342,6 +347,16 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     }
     return done.raw;
   };
+  /** What a child's token file holds and its written parent does not give is said: the parent it extended may have been neither the theme nor an island. */
+  const compared = async (raw: Json): Promise<void> => {
+    if (imported.length === 0 || options.written === undefined) return;
+    const via = { ...(options.load !== undefined && { load: options.load }), ...(options.file !== undefined && { file: options.file }) };
+    messages.push(...(await lostToParent(imported, { resolver, files: input.files, raw, themes: themes as Record<string, { route: string; theme: Json }>, via, written: options.written }, messages)));
+    // a dark value, a component's rule: what the child's token file does not hold cannot be compared, so the parent taken is always said
+    const warned = new Set(messages.filter((m) => m.code === "import.extends-imported").map((m) => m.path));
+    const taken = imported.filter((c) => !warned.has(`themes.${c.name}.extends`)).map((c) => `\`${c.name}\` (\`${options.written!(c.outer)}\`)`);
+    if (taken.length > 0) messages.push({ code: "import.parent-taken", level: "note", path: "themes", problem: `the parent of ${taken.join(", ")} was an imported object, which the files do not hold: the theme, or the island around it, is taken as the parent`, fix: "nothing to do if it was; if it was another theme, add that theme's mode values and component rules to the child, or point its `extends` at that theme's file" });
+  };
   const withThemes = (r: ImportResult): ImportResult => ({ ...r, ...(Object.keys(themes).length > 0 && { themes }), ...(edits.length > 0 && { edits }), ...(pins.length > 0 && { pins }) });
 
   // A child theme comes back as the child: its own layer verbatim and its `extends` (ADR 0009 decision 1, Q1131).
@@ -353,6 +368,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     lost([]);
     const pinned = await pin(childRaw);
     saidReads();
+    await compared(pinned);
     return withThemes({ raw: pinned, messages });
   }
 
@@ -524,6 +540,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
   lost(dropOverrides(ordered, themes, found.gone));
   const pinned = await pin(ordered);
   saidReads();
+  await compared(pinned);
   return withThemes({ raw: pinned, messages });
 }
 

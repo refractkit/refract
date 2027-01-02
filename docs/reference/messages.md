@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 356 codes: 252 of the core and 104 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 357 codes: 252 of the core and 105 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `scss`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -59,7 +59,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | [scss](#scss-the-scss-adapter) | The SCSS adapter (`@refractkit/scss`) | 5 |
 | [styled-components](#styled-components-the-styled-components-adapter) | The styled-components adapter (`@refractkit/styled-components`) | 6 |
 | [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 15 |
-| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 58 |
+| [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 59 |
 | [migrate](#migrate-refract-migrate) | refract migrate (`@refractkit/migrate`) | 21 |
 
 `@refractkit/json` declares no code, so it has no area here.
@@ -458,7 +458,7 @@ Printed by `@refractkit/dtcg-import` and by the command `refract import`. The pa
 | <a id="import.edit-unapplied"></a>`import.edit-unapplied` | warning | a value in the files differs from the profile (a design-tool edit) and the raw theme does not take it | change the raw theme where the message says | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.edited"></a>`import.edited` | note | a value in the files differs from the profile (a design-tool edit) and the raw theme takes it | nothing to do | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.edits"></a>`import.edits` | note | the count of edits found, applied and not applied | change the raw theme for each edit not applied | [import](../adapters/dtcg/import.md#run-refract-import) |
-| <a id="import.extends-imported"></a>`import.extends-imported` | warning | a theme extended an object, not a named theme or package, so there is no `extends` to write | add `extends` naming the parent's file or package | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.extends-imported"></a>`import.extends-imported` | warning | a theme extended an object, not a named theme or package: there is no `extends` to write, or a child written over the theme or its island does not build the values of its token file | add `extends` naming the parent's file or package, or write the listed values in the child's file | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.failed"></a>`import.failed` | error | an importer threw on a file, or the raw theme it returned fails the check | check the file, or run another importer with `--with` | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.field-unknown"></a>`import.field-unknown` | warning | a composite has a field DTCG does not give its type; it is kept with the token under `$extensions`, not read | write the field as a token of its own, or add it to the raw theme | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.font-var"></a>`import.font-var` | warning | a font list holds `var()`: the entry is read as its fallback, or left out | name the family itself in the token file | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
@@ -475,6 +475,7 @@ Printed by `@refractkit/dtcg-import` and by the command `refract import`. The pa
 | <a id="import.opacity-percent"></a>`import.opacity-percent` | note | opacities above 1 are read as percentages | write opacities as 0 to 1 | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |
 | <a id="import.order-ignored"></a>`import.order-ignored` | note | the profile's `order` is neither a map nor a list, so keys keep the files' order | nothing to do unless the order matters | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.outside-project"></a>`import.outside-project` | note | `refract import --out` writes outside the project folder | nothing to do, or write inside the project | [import](../adapters/dtcg/import.md#run-refract-import) |
+| <a id="import.parent-taken"></a>`import.parent-taken` | note | a brand or island extended an imported object, which the files do not hold: the theme, or the island around it, is taken as its parent | nothing to do if it was; if it was another theme, add its mode values and component rules to the child, or point `extends` at its file | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.pin-replaced"></a>`import.pin-replaced` | warning | an edit was kept in the raw theme and replaced what was written there | the message gives the sentence that undoes it | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.pinned"></a>`import.pinned` | note | an edit was kept in the raw theme | the message gives the sentence that undoes it | [import](../adapters/dtcg/import.md#run-refract-import) |
 | <a id="import.prefix-dropped"></a>`import.prefix-dropped` | note | a prefix before the path hint was dropped | add a `groupMapping` entry to place the group under another name | [import](../adapters/dtcg/import.md#import-a-file-from-a-design-tool) |

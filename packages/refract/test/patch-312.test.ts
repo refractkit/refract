@@ -125,7 +125,7 @@ describe("6. a message that names the config file names the one the project has"
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "app", dependencies: { "@acme/fake": "*" } }));
     writeFileSync(join(dir, "x.fake"), "");
     const r = await run(dir, "import", "x.fake", "--out", "b.json");
-    expect(r.out).toContain('next: add it to refract.config.json: "themes": [{ "name": "main", "theme": "./b.json" }]');
+    expect(r.out).toContain('next: add it to refract.config.json: "themes": [{ "name": "x", "theme": "./b.json" }]');
   });
 });
 
