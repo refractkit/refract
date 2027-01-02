@@ -44,6 +44,7 @@ What a build prints, by adapter, and how you use it. [CSS › Add it to your app
 - Setup
   - [How adapters work](adapters/how-adapters-work.md) — themes in, files out: the adapters that are built, the output folder, the alias and the build step.
   - [Configure adapters](adapters/configure-adapters.md) — `use`, `name`, `theme`, `out` and several instances of one adapter.
+  - [Composed and atomic](adapters/strategies.md) — one class per part, or shared classes beside it (experimental).
   - [What every build writes](adapters/every-build.md) — the manifest, the raw theme, the diagnostics and the token types.
   - [Ship the output as a package](adapters/ship-a-package.md) — `link` and `package`, the generated `package.json`, versions and how an app imports it.
 - CSS (stable)
