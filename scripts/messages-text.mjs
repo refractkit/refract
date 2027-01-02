@@ -344,6 +344,7 @@ export const TEXT = {
   "config.include-duplicate": ["two partials write one key", "keep it in one file", "buildconfig"],
   "config.include-no-match": ["an `include` entry matches no file", "check the glob", "buildconfig"],
   // ---- check and cli
+  "check.shared-classes": ["under `strategy: \"atomic\"`, a class attribute in a file of your app holds a part's own class and not the shared classes the part has now, so the element loses those styles", "take the class string from the component's helper, or copy it whole from the manifest again", "cli"],
   "check.unknown-variable": ["your CSS reads a variable the build did not print", "write a variable the build prints (`refract check --list=variables`)", "cli"],
   "check.unknown-variable-skipped": ["the scan for unknown variables stopped before the end", "nothing: it is a note", "cli"],
   "check.state-list-both": ["a list of states in a condition means both together", "for either, write `{ any: [...] }`; for both, silence the code", "states"],

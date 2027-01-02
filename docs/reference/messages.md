@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 341 codes: 251 of the core and 90 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 342 codes: 252 of the core and 90 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `scss`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -53,7 +53,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | [adapter](#adapter-adapters) | Adapters | 12 |
 | [config](#config-the-config-file-and-the-theme-list) | The config file and the theme list | 30 |
 | [project](#project-the-committed-output) | The committed output | 7 |
-| [check](#check-the-check-command) | The check command | 3 |
+| [check](#check-the-check-command) | The check command | 4 |
 | [cli](#cli-the-command-line) | The command line | 21 |
 | [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 6 |
 | [scss](#scss-the-scss-adapter) | The SCSS adapter (`@refractkit/scss`) | 5 |
@@ -345,6 +345,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | --- | --- | --- | --- | --- |
 | <a id="check.unknown-variable"></a>`check.unknown-variable` | warning | your CSS reads a variable the build did not print | write a variable the build prints (`refract check --list=variables`) | [cli](../reference/cli.md) |
 | <a id="check.unknown-variable-skipped"></a>`check.unknown-variable-skipped` | note | the scan for unknown variables stopped before the end | nothing: it is a note | [cli](../reference/cli.md) |
+| <a id="check.shared-classes"></a>`check.shared-classes` | warning | under `strategy: "atomic"`, a class attribute in a file of your app holds a part's own class and not the shared classes the part has now, so the element loses those styles | take the class string from the component's helper, or copy it whole from the manifest again | [cli](../reference/cli.md) |
 | <a id="check.state-list-both"></a>`check.state-list-both` | warning | a list of states in a condition means both together | for either, write `{ any: [...] }`; for both, silence the code | [states](../theme/states.md) |
 
 ## cli: The command line

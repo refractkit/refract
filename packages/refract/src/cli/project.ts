@@ -23,6 +23,7 @@ import { judged, makeNearest, merged, printedOf } from "./nearest.js";
 import { runnerOf } from "./init.js";
 import { mediaFix, readsInMediaQuery, STYLE_FILE, unknownVariables } from "./check.js";
 import { contentGlobs, projectFolders, scanAll, scanText } from "./scan.js";
+import { sharedClassProblems } from "./shared-classes.js";
 import { unknownFiles } from "./unknown.js";
 import type { JudgedTheme } from "./unknown.js";
 import type { OverrideTable, Scan, ScanCache } from "./scan.js";
@@ -779,6 +780,24 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     // the theme's `messages` map may turn it off or make it an error; `--strict` leaves it
     const level = rc.themes.find((t) => t.name === facts[0]!.name)?.messages?.["value.utility-class-unknown"] ?? "warning";
     if (level !== "off") for (const x of unknownFiles({ themes: facts, written: names, own })) messages.push({ code: "value.utility-class-unknown", level, path: "utilities", theme: facts[0]!.name, ...x });
+  }
+  // `refract check`: the class attributes the app's files write by hand, against the strings of the parts built as atomic
+  if (o.appCss === true && (rc.contentDefault || rc.content.length > 0)) {
+    const strings = results.flatMap(({ result }) => {
+      const text = result.files["manifest.json"];
+      const m = typeof text === "string" ? (JSON.parse(text) as { theme: { strategy: string }; components: Record<string, { parts: Record<string, { className: string }> }> }) : undefined;
+      return m?.theme.strategy !== "atomic" ? [] : [new Map(Object.values(m.components).flatMap((c) => Object.values(c.parts).map((x) => [x.className.split(" ")[0]!, x.className] as const)))];
+    });
+    if (strings.length > 0)
+      for (const { file } of (scan ?? scanAll(cwd, rc.content, rc.prefix, outputFolders(cwd, rc), undefined)).read) {
+        let text: string;
+        try {
+          text = readFileSync(resolve(cwd, file), "utf8");
+        } catch {
+          continue; // it went away since the scan
+        }
+        if (/class(?:Name)?\s*=/.test(text)) for (const x of sharedClassProblems(file, text, strings, rc.prefix)) messages.push({ code: "check.shared-classes", level: "warning", path: "config.content", ...x });
+      }
   }
   // the variable names an app reads (step 201, Q1108): judged once, after every theme is built, against the names all of them print. A theme that did not build prints names nobody knows, so nothing is judged then.
   if (o.modelOnly !== true && built.length > 0 && ((scan !== undefined && scan.files > 0) || o.appCss === true)) {
