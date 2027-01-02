@@ -11,7 +11,7 @@ import { build, mergeIncludes, packageFiles, parseJson } from "../build.js";
 import type { BuildResult, Locator, ReportedFacts, ScanText } from "../build.js";
 import { checkConfig, CONFIG_DEFAULTS, resolveConfig } from "../config.js";
 import type { Message, RefractConfig, ResolvedConfig, ResolvedTheme } from "../config.js";
-import { adapterDir, coreClaims, importerCodes, importers, nodeModulesFolders } from "./commands.js";
+import { adapterDir, coreClaims, importerCodes, importers } from "./commands.js";
 import { at as atConfig, CONFIG_FILES, loadConfig } from "./config.js";
 import type { LoadedConfig } from "./config.js";
 import { importConfigModule } from "./load-module.js";
@@ -81,8 +81,8 @@ export const adapterPackages = (use: string): string[] => (SHORT_NAMES.includes(
 /** The package a person installs for an adapter: the first of `adapterPackages` (a short name is `@refractkit/<name>`), so a message's `problem` and `fix` name one spelling. */
 export const installable = (use: string): string => adapterPackages(use)[0]!;
 
-/** What `adapter.not-installed` says in brackets: the package, and every folder it was looked for in. */
-const packageLookedFor = (cwd: string, pkg: string): string => `(the package is ${pkg}, looked for in ${nodeModulesFolders(cwd).join(", ")})`;
+/** What `adapter.not-installed` says in brackets: the package, and where it was looked for (`adapterDir`: as Node looks, up to the file system root). */
+const packageLookedFor = (cwd: string, pkg: string): string => `(the package is ${pkg}, looked for in node_modules of ${resolve(cwd)} and of every folder above it)`;
 
 /** The file a package folder loads as: its `exports["."]` under the conditions in `order`, else `module`, `main`, `index.js`. */
 export function entryOf(dir: string, order: readonly string[] = ["import", "node", "default", "require"]): string | undefined {
@@ -770,6 +770,8 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
     results.push({ theme: t, result, ...(compare !== undefined && { compare }) });
     if (result.summary !== undefined) summaries.push({ theme: t.name, ...(includes.length > 0 && { includes }), ...(result.summary.classStrings !== undefined && { classStrings: result.summary.classStrings }), ...(result.summary.derivations !== undefined && { derivations: result.summary.derivations }), ...(result.summary.css !== undefined && { css: result.summary.css }), ...(result.summary.trimmed !== undefined && { trimmed: result.summary.trimmed }), ...(result.summary.classes !== undefined && { classes: result.summary.classes }), ...(result.summary.floor !== undefined && { floor: result.summary.floor }), modes: result.summary.modes, live: result.summary.live, brands: result.summary.brands, scopes: result.summary.scopes, ...(result.summary.brandRebuildsMain === true && { brandRebuildsMain: true as const }) });
   }
+  // how a code about the app's files is said: they are no one theme's, so the `messages` map of any theme turns it off, else makes it an error or a note; `--strict` leaves it
+  const appLevel = (code: string): "off" | "error" | "note" | "warning" => (["off", "error", "note"] as const).find((l) => rc.themes.some((t) => (t.messages as Record<string, string> | undefined)?.[code] === l)) ?? "warning";
   // a name in the app's files that starts as a utility class does and is none, judged against every theme's classes: nothing is said unless all of them built
   // a theme that lists families is asked first what a class needs
   facts.sort((a, b) => Number(b.facts.made.size > 0) - Number(a.facts.made.size > 0));
@@ -783,8 +785,7 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       } else if (typeof v === "object" && v !== null) for (const [k, x] of Object.entries(v)) walk(x, k);
     };
     for (const { result } of results) if (typeof result.files["manifest.json"] === "string") walk(JSON.parse(result.files["manifest.json"]), "");
-    // the theme's `messages` map may turn it off or make it an error; `--strict` leaves it
-    const level = rc.themes.find((t) => t.name === facts[0]!.name)?.messages?.["value.utility-class-unknown"] ?? "warning";
+    const level = appLevel("value.utility-class-unknown");
     if (level !== "off") for (const x of unknownFiles({ themes: facts, written: names, own })) messages.push({ code: "value.utility-class-unknown", level, path: "utilities", theme: facts[0]!.name, ...x });
   }
   // the app's files as text, for what `refract check` reads of them itself
@@ -807,14 +808,14 @@ export async function loadThemes(cwd: string, o: LoadOptions = {}): Promise<Load
       const m = typeof text === "string" ? (JSON.parse(text) as { theme: { strategy: string }; components: Record<string, { parts: Record<string, { className: string }> }> }) : undefined;
       return m?.theme.strategy !== "atomic" ? [] : [new Map(Object.values(m.components).flatMap((c) => Object.values(c.parts).map((x) => [x.className.split(" ")[0]!, x.className] as const)))];
     });
-    const level = rc.themes.find((t) => t.name === results[0]?.theme.name)?.messages?.["check.shared-classes"] ?? "warning";
+    const level = appLevel("check.shared-classes");
     if (level !== "off" && strings.length === results.length && strings.length > 0) {
       for (const x of sharedClassProblems(appTexts(), strings, rc.prefix)) messages.push({ code: "check.shared-classes", level, path: "components", ...x });
     }
   }
   // `refract check`: the component classes, `data-<prefix>-` attributes and values the markup writes and no theme has. A theme that did not build has names nobody knows, so nothing is judged then.
   if (judgeApp && rc.prefix !== "" && results.length > 0 && results.every((x) => x.result.model !== undefined)) {
-    const level = rc.themes.find((t) => t.name === results[0]!.theme.name)?.messages?.["check.unknown-name"] ?? "warning";
+    const level = appLevel("check.unknown-name");
     if (level !== "off") {
       const built = results.map(({ result }) => {
         const models = [result.model!, ...(result.model!.scopes ?? []).flatMap((s) => (s.model === undefined ? [] : [s.model]))];

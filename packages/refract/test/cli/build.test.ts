@@ -249,12 +249,11 @@ describe("4. an adapter instance that fails fails alone", () => {
     expect(existsSync(join(parent, "app", "refract", "theme.css"))).toBe(true);
   });
 
-  it("step 239: adapter.not-installed names every node_modules folder looked in, up to the root", async () => {
+  it("adapter.not-installed names the project folder and says every folder above it is looked in", async () => {
     const dir = project({ "refract.config.json": JSON.stringify({ adapters: ["css", "acme-nothere"] }), "theme.json": THEME, "package.json": '{"name":"app"}' });
     const m = envelope((await run(dir, "build", "--json")).out)["messages"].find((x: { code: string }) => x.code === "adapter.not-installed");
-    const folders = [join(dir, "node_modules"), join(dirname(dir), "node_modules")];
-    expect(m.problem).toContain(`(the package is acme-nothere, looked for in ${folders.join(", ")}, `);
-    expect(m.problem).toContain(`${join("/", "node_modules")})`);
+    expect(m.problem).toContain(`(the package is acme-nothere, looked for in node_modules of ${dir} and of every folder above it)`);
+    expect(m.problem).not.toContain(join(dirname(dir), "node_modules"));
   });
 
   it("a second instance of one adapter prints under its name", async () => {

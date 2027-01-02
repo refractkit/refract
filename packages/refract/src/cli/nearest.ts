@@ -87,7 +87,7 @@ export function segments(text: string, prefix: string): string[] {
 /** The text a name is compared by in the edit distance: its segments joined. */
 export const normalise = (text: string, prefix: string): string => segments(text, prefix).join("");
 
-export const edit = (a: string, b: string): number => {
+const edit = (a: string, b: string): number => {
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
     const row = [i];

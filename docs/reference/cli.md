@@ -333,13 +333,15 @@ index.html:1: warning[check.unknown-name] components: names no theme has: acme-b
 - A class or an attribute name is reported only when it is one slip from a real one: two letters swapped, or a letter
   doubled, left out or changed in a longer word. `acme-cart` and `acme-cards` may be yours, so nothing is said.
 - A wrong value of a component's or element's axis is reported. A value of a mode or of the brand only when it is one
-  slip from a real one.
+  edit from a real one. A value is suggested only when it is a slip (never another number); else the values are listed.
+- An on/off attribute takes any value as on, so only a slip of `false` (`fasle`) is reported: it would turn it on.
 - A name a stylesheet or a selector of your app has is yours. So is anything in a comment, a built name
   (`` `acme-${x}` ``) or a filled-in value (`{tone}`, `{{ tone }}`). Bound attributes (`:data-x`) have their names
   checked, not their values.
 - Utility classes have [their own warning](messages.md).
 - To silence it: select the name in your CSS (`.acme-cart {}`), leave a file out with `content: ["!path"]`, or set
-  `messages: { "check.unknown-name": "off" }` on the theme. With an empty prefix nothing is judged.
+  `messages: { "check.unknown-name": "off" }` on any theme: it reads your app's files, which are no one theme's, so one
+  theme is enough (`check.shared-classes` and `value.utility-class-unknown` too). With an empty prefix nothing is judged.
 
 ```txt
 derivations: derivations.js, 17345 bytes (7272 gzip)

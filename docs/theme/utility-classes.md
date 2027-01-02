@@ -322,7 +322,7 @@ The build warns about a class that starts as a utility of the theme does and is 
 - **Where it looks:** only where a class stands, that is a `class` or `className`, a call such as `cn()` or `classList.add()`, and `@apply`.
 - **It stays silent when in doubt,** so it does not catch every mistake. A single word (`acme-flex`) may be a class of your own, so it gets none. With `prefix: ""` it reports only a typo of a token's name of four letters or more, and a prefix on a mixin's class.
 - **A class your own stylesheet defines** is never reported. For a name from a library that is reported by mistake, add the library's CSS to [`content`](build-config.md).
-- **Turn it off** or make it an error with `messages: { "value.utility-class-unknown": "off" }` or `"error"` in the config. `--strict` leaves it a warning.
+- **Turn it off** or make it an error with `messages: { "value.utility-class-unknown": "off" }` or `"error"` in the config. It is about your app's files, so with several themes the one line on any of them counts (`"off"` first). `--strict` leaves it a warning.
 
 <!-- level: team personas=3,4 -->
 ## What it costs

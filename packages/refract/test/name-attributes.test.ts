@@ -57,7 +57,7 @@ describe("two names that print one attribute", () => {
 
   it("names both paths and what to do", async () => {
     const [m] = await said({ ...mode("linkTone"), ...link("tone") });
-    expect([m!.path, m!.problem, m!.fix]).toEqual(["globals.elements.a.axes.tone", "modes.linkTone and globals.elements.a.axes.tone both print data-…-link-tone, so one sets the other too; an error from 0.3", "rename one of the two"]);
+    expect([m!.path, m!.problem, m!.fix]).toEqual(["globals.elements.a.axes.tone", "modes.linkTone and globals.elements.a.axes.tone both print the attribute data-rf-link-tone, so setting it in the page switches both; an error from 0.3", "rename one of the two"]);
   });
 
   it("keeps the text of the errors it had", async () => {
@@ -68,6 +68,17 @@ describe("two names that print one attribute", () => {
   it("warns for a mode that prints the attribute retheme.apply sets", async () => {
     const got = await said({ ...mode("retheme"), components: { card: comp() } });
     expect(got.map((m) => [m.code, m.path])).toEqual([["name.attribute-twice", "modes.retheme"]]);
+  });
+
+  it("names the attribute with the theme's prefix", async () => {
+    const r = await build({ format: 2, ...mode("linkTone"), ...link("tone") } as never, { prefix: "acme", adapters: [] } as unknown as RefractConfig);
+    expect(r.messages.find((m) => m.code === "name.attribute-twice")!.problem).toContain("print the attribute data-acme-link-tone,");
+  });
+
+  it("says one thing of an element whose name is a component's or another element's", async () => {
+    const named = (n: string): R => ({ name: n, css: { color: "#111111" }, axes: { tone: ax() } });
+    expect((await said({ components: { link: comp({ tone: ax() }) }, ...link("tone") })).map((m) => m.code)).toEqual(["name.clash"]);
+    expect((await said({ globals: { elements: { a: named("navLink"), "a.nav": named("nav-link") } } })).map((m) => m.code)).toEqual(["name.clash"]);
   });
 
   it("gives one message to each later name", async () => {

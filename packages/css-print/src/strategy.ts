@@ -274,11 +274,12 @@ const cmpText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * The lists merged by their next items: the one `head` puts first goes out. A list keeps its own order, also where `head` alone would order its items otherwise, so this is no sort of all
- * the items. A heap of the lists by their next item; the lists are not empty, and `head` gives 0 for no two items of different lists.
+ * the items. A heap of the lists by their next item; the lists are not empty, and of two heads `head` calls equal the earlier list's goes first. Exported for its test.
+ * @internal
  */
-function mergeByHead<T>(lists: readonly (readonly T[])[], head: (a: T, b: T) => number): T[] {
-  const heap = lists.map((list) => ({ list, i: 0 }));
-  const less = (a: number, b: number): boolean => head(heap[a]!.list[heap[a]!.i]!, heap[b]!.list[heap[b]!.i]!) < 0;
+export function mergeByHead<T>(lists: readonly (readonly T[])[], head: (a: T, b: T) => number): T[] {
+  const heap = lists.map((list, at) => ({ list, i: 0, at }));
+  const less = (a: number, b: number): boolean => (head(heap[a]!.list[heap[a]!.i]!, heap[b]!.list[heap[b]!.i]!) || heap[a]!.at - heap[b]!.at) < 0;
   const sink = (from: number): void => {
     for (let i = from, c = 2 * i + 1; c < heap.length; i = c, c = 2 * i + 1) {
       if (c + 1 < heap.length && less(c + 1, c)) c++;

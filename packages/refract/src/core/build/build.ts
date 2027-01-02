@@ -1134,7 +1134,7 @@ const rulesStage: StageFn = (s) => {
   emit(s, lowered.messages);
   s.entries = low.entries;
   s.context = low.context;
-  emit(s, [...findDuplicates(s.entries, s.context), ...rangeChecks(s.entries, s.context, s.applyOrigins), ...composed.messages, ...checkComponentNames(t, s.context, structures.value), ...checkComponentOutputNames(t), ...pseudoContent(composed.composed)]);
+  emit(s, [...findDuplicates(s.entries, s.context), ...rangeChecks(s.entries, s.context, s.applyOrigins), ...composed.messages, ...checkComponentNames(t, s.context, structures.value, s.config?.prefix), ...checkComponentOutputNames(t), ...pseudoContent(composed.composed)]);
   // each composed entry's band, position and env layer, and `not: ["disabled"]` (T5.S2); the order pass sorts on them (T5.S3)
   s.composed = low.placed;
   // the order pass (T5.S3): part and mixin rules beside the structure rules; printers read part rules from T6

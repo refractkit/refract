@@ -1,12 +1,12 @@
 // `check.unknown-name` (`refract check`; ADR 0011 decision 7 in part): component classes, `data-<prefix>-…` attributes and their literal values that an app's markup writes and no theme has. Utility classes are
 // `value.utility-class-unknown`'s (unknown.ts), variables `check.unknown-variable`'s. A false report is worse than a missed one, so when a name may be the app's own, nothing is said:
 //  - a class, or an attribute's name, is said only when it is one slip from a real one (see `slip`)
-//  - a value is said when the attribute is an axis of the theme; of a mode or the brand (an app may write `system` there) only when it is near a real value
+//  - a value is said when the attribute is an axis of the theme; of a mode or the brand (an app may write `system` there) only when it is one edit from a real value. A value is suggested only as a slip
+//  - an on/off attribute takes any value as on, so only a slip of `false` (which turns it on) is said
 //  - a name a file of the app selects (`.x`, `[data-x]`, `&-x`) is the app's own
 //  - a name built from parts, a value that is filled in at run time, a comment: not read
 //  - an empty prefix judges nothing
 import { NOT_CODE, eachClassString, nameIn, nestedRoots, oneEdit, trimName } from "./unknown.js";
-import { edit } from "./nearest.js";
 
 /** How many names one message lists. */
 const LISTED = 10;
@@ -133,10 +133,10 @@ interface Attribute {
   at: number;
 }
 
+/** The template languages' own comments, which the class reader does not know: Twig and Jinja, Razor, ERB, Blade and Handlebars (`{{-- --}}`, `{{!-- --}}`, `{{! }}`), Liquid. */
+const TEMPLATE_COMMENT = /\{#\s[\s\S]*?#\}|@\*[\s\S]*?\*@|<%#[\s\S]*?%>|\{\{!?--[\s\S]*?--\}\}|\{\{![\s\S]*?\}\}|\{%-?\s*comment\s*-?%\}[\s\S]*?\{%-?\s*endcomment\s*-?%\}/g;
 /** Comments as spaces, their line ends kept. `//` only where code may start a comment. */
-const COMMENT = /<!--[\s\S]*?(?:-->|$)|(?<![\w"'=.*:/\\-])\/\*[\s\S]*?\*\/|(?<![^\s;{}(),])\/\/[^\n]*|\{#\s[\s\S]*?#\}|@\*[\s\S]*?\*@|<%#[\s\S]*?%>/g;
-/** The template languages' own comments, which the class reader does not know. */
-const TEMPLATE_COMMENT = /\{#\s[\s\S]*?#\}|@\*[\s\S]*?\*@|<%#[\s\S]*?%>/g;
+const COMMENT = new RegExp(`${TEMPLATE_COMMENT.source}|${/<!--[\s\S]*?(?:-->|$)|(?<![\w"'=.*:/\\-])\/\*[\s\S]*?\*\/|(?<![^\s;{}(),])\/\/[^\n]*/.source}`, "g");
 const blank = (text: string, comments: RegExp): string => text.replace(comments, (c) => c.replace(/[^\n]/g, " "));
 
 const TAG = /<[a-zA-Z][\w.:-]*/g;
@@ -285,11 +285,12 @@ export function markupProblems(files: Iterable<{ file: string; text: string }>, 
         }
         const values = known.values.get(name);
         if (value === undefined || values === undefined || values.has(value)) return;
-        // of a mode or the brand one slip only: `system`, `auto` or `night` are words of the app's own
-        const far = (v: string): number => (oneEdit(value, v) ? 1 : known.open.has(name) ? 3 : edit(value, v));
-        const close = [...values].map((v) => [v, far(v)] as const).filter(([, d]) => value.length >= 4 && d <= 2).sort((a, b) => a[1] - b[1]);
-        if (close.length === 0 && known.open.has(name)) return;
-        found.push({ name: `${name}="${value}"`, line: lineAt(at), fix: close.length > 0 ? `write ${name}="${close[0]![0]}"` : `${name} takes ${[...values].slice(0, LISTED).join(", ")}`, own: () => attributes.has(`${name}=${value}`) });
+        const onOff = [...values].every((v) => v === "true" || v === "false");
+        if (onOff ? !slip(value, "false") : known.open.has(name) && !(value.length >= 4 && [...values].some((v) => oneEdit(value, v)))) return;
+        const close = onOff ? "false" : [...values].find((v) => slip(value, v));
+        const rest = values.size - LISTED;
+        const takes = `${name} takes ${[...values].slice(0, LISTED).join(", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
+        found.push({ name: `${name}="${value}"`, line: lineAt(at), fix: close === undefined ? takes : `write ${name}="${close}"`, own: () => attributes.has(`${name}=${value}`) });
       });
     if (found.length > 0) uses.set(file, found.sort((a, b) => a.line - b.line));
   }

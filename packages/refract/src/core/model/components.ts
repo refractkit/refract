@@ -944,9 +944,9 @@ const FIXED = 0, MODE = 1, AXIS = 2, ELEMENT = 3, AT = 4;
 
 /**
  * Every attribute a theme prints, compared by its printed name (kebab-case, without the prefix), one message per later name. A pair written with the same letters, between modes and component axes, is
- * `name.clash` (an error since 0.2.0); a pair found only as printed, or with another owner, is `name.attribute-twice`, a warning until 0.3. Two spellings of one owner's name are the names' own error.
+ * `name.clash` (an error since 0.2.0); a pair found only as printed, or with another owner, is `name.attribute-twice`, a warning until 0.3. A name is compared with what another path of the theme prints.
  */
-function attributeClashes(raw: Dict, context: Context, structures: readonly Rule[]): Message[] {
+function attributeClashes(raw: Dict, context: Context, structures: readonly Rule[], prefix: string | undefined): Message[] {
   const list: Printed[] = [];
   const add = (t: number, own: string, axis: string, path: string, name = axis === "" ? own : `${own}-${axis}`): void => void list.push({ t, raw: name, own, axis, path });
   // the mark `retheme.apply` sets on an element
@@ -959,9 +959,11 @@ function attributeClashes(raw: Dict, context: Context, structures: readonly Rule
   for (const m of Object.keys(context.modes)) add(MODE, m, "", `modes.${m}`);
   const comps = Object.entries(isPlain(raw["components"]) ? (raw["components"] as Dict) : {}).filter((e): e is [string, Dict] => e[0] !== "mixins" && isPlain(e[1]));
   for (const [name, c] of comps) for (const a of Object.keys(isPlain(c["axes"]) ? (c["axes"] as Dict) : {})) add(AXIS, name, a, sub("components", name, "axes", a));
+  // an element named as a component or an earlier element is `name.clash` already (`checkGlobalNames`): no second message
+  const named = new Set(comps.map(([n]) => kebab(n)));
   for (const [key, el] of globalElements(raw)) {
     const name = el["name"];
-    if (typeof name === "string") for (const a of Object.keys(isPlain(el["axes"]) ? (el["axes"] as Dict) : {})) add(ELEMENT, name, a, sub("globals", "elements", key, "axes", a));
+    if (typeof name === "string" && !named.has(kebab(name)) && named.add(kebab(name))) for (const a of Object.keys(isPlain(el["axes"]) ? (el["axes"] as Dict) : {})) add(ELEMENT, name, a, sub("globals", "elements", key, "axes", a));
   }
   const order = context.breakpoints.map((b) => b.name);
   for (const [name, c] of comps) for (const x of responsiveAxes(c, sub("components", name), order)) for (const bp of x.bps) add(AT, name, x.name, x.path, `${name}-${x.name}-${bp}`);
@@ -972,13 +974,13 @@ function attributeClashes(raw: Dict, context: Context, structures: readonly Rule
     const k = kebab(b.raw);
     const before = seen.get(k);
     if (before === undefined) { seen.set(k, [b]); continue; }
-    const other = before.filter((a) => kebab(a.own) !== kebab(b.own) || (a.own === b.own && (a.t !== b.t || (b.t === AT && a.axis !== b.axis))));
+    const other = before.filter((a) => a.path !== b.path);
     before.push(b);
     // what 0.2.0 refused: the same letters
     const refused = other.find((a) => a.raw === b.raw && (b.t === AXIS ? a.t === MODE || a.t === AXIS : b.t === AT && a.t === AXIS && a.own === b.own));
     const a = refused ?? other[0];
     if (a === undefined) continue;
-    if (refused === undefined) out.push(msg("name.attribute-twice", b.path, `${a.path} and ${b.path} both print data-…-${k}, so one sets the other too; an error from 0.3`, "rename one of the two"));
+    if (refused === undefined) out.push(msg("name.attribute-twice", b.path, `${a.path} and ${b.path} both print the attribute data-${prefix === "" ? "" : `${prefix ?? "<prefix>"}-`}${k}, so setting it in the page switches both; an error from 0.3`, "rename one of the two"));
     else if (b.t === AT) out.push(msg("name.clash", a.path, `the axis ${q(a.axis)} and the responsive axis ${q(b.axis)} would both write the attribute data-…-${b.own}-${a.axis}`, `rename ${q(a.axis)}, or limit ${q(b.axis)}'s $responsive to the other breakpoints`));
     else out.push(msg("name.clash", b.path, `the axis ${b.axis} of ${b.own} prints data-${b.raw}, which ${a.t === MODE ? `the mode ${a.own}` : `the axis at ${a.path}`} prints too`, "rename the axis or the component"));
   }
@@ -986,8 +988,8 @@ function attributeClashes(raw: Dict, context: Context, structures: readonly Rule
 }
 
 /** The attribute names (`attributeClashes`) and the class names: two that print one class, a part among them, warn. */
-export function checkComponentNames(raw: Dict, context: Context, structures: readonly Rule[] = []): Message[] {
-  const out = attributeClashes(raw, context, structures);
+export function checkComponentNames(raw: Dict, context: Context, structures: readonly Rule[] = [], prefix?: string): Message[] {
+  const out = attributeClashes(raw, context, structures, prefix);
   const comps = isPlain(raw["components"]) ? (raw["components"] as Dict) : {};
   /** The class of each component and part so far → what prints it. */
   const classes = new Map<string, string>();

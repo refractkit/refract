@@ -64,17 +64,17 @@ describe("check.unknown-name", () => {
     expect(said[0]!.names.map((n) => [n.name, n.line, n.fix])).toEqual([
       ["acme-billing-crad", 2, "write acme-billing-card"],
       ["data-acme-billing-card-tnoe", 2, "write data-acme-billing-card-tone"],
-      ['data-acme-billing-card-tone="loood"', 3, 'write data-acme-billing-card-tone="loud"'],
+      ['data-acme-billing-card-tone="loood"', 3, "data-acme-billing-card-tone takes loud, extraCalm"],
     ]);
   });
   it.each([
     ["HTML, unquoted", "index.html", "<div class='acme-billing-crad' data-acme-billing-card-tone=loood></div>", ["acme-billing-crad", 'data-acme-billing-card-tone="loood"']],
-    ["JSX strings and braces", "src/A.tsx", 'export const A = () => <div className={cn("acme-billing-titel", x)} data-acme-billing-card-tone={"loood"} data-acme-billing-card-tnoe={x} />;', ["data-acme-billing-card-tnoe", 'data-acme-billing-card-tone="loood"']],
+    ["JSX strings and braces", "src/A.tsx", 'export const A = () => <div className={cn("acme-billing-crad", x)} data-acme-billing-card-tone={"loood"} data-acme-billing-card-tnoe={x} />;', ["acme-billing-crad", "data-acme-billing-card-tnoe", 'data-acme-billing-card-tone="loood"']],
     ["a tag inside an attribute of JSX", "src/A.jsx", 'export const A = () => <Box icon={<i data-acme-billing-card-tone="loood" />} />;', ['data-acme-billing-card-tone="loood"']],
     ["Vue", "src/A.vue", '<template><div class="acme-billing-crad" :data-acme-billing-card-tnoe="tone" :class="{ \'acme-billnig-card\': on }" data-acme-billing-card-tone="loood" /></template>', ["acme-billing-crad", "data-acme-billing-card-tnoe", "acme-billnig-card", 'data-acme-billing-card-tone="loood"']],
     ["Svelte", "src/A.svelte", '<div class="acme-billing-crad {x}" data-acme-billing-card-tnoe={tone} data-acme-billing-card-tone="loood"></div>', ["acme-billing-crad", "data-acme-billing-card-tnoe", 'data-acme-billing-card-tone="loood"']],
     ["Angular", "src/a.component.html", '<div [attr.data-acme-billing-card-tnoe]="tone" [class]="\'acme-billing-crad\'"></div>', ["data-acme-billing-card-tnoe", "acme-billing-crad"]],
-    ["a mode's value near a real one, an on/off value, a structure", "index.html", '<div data-acme-contrast="extra-hihg" data-acme-dense="ture" class="acme-contaienr" data-acme-col-span="13"></div>', ['data-acme-contrast="extra-hihg"', 'data-acme-dense="ture"', "acme-contaienr", 'data-acme-col-span="13"']],
+    ["a mode's value near a real one, an on/off value, a structure", "index.html", '<div data-acme-contrast="extra-hihg" data-acme-dense="fasle" class="acme-contaienr" data-acme-col-span="13"></div>', ['data-acme-contrast="extra-hihg"', 'data-acme-dense="fasle"', "acme-contaienr", 'data-acme-col-span="13"']],
   ])("reads %s", async (_, file, text, names) => {
     expect((await of(text, file)).sort()).toEqual([...names].sort());
   });
@@ -95,12 +95,46 @@ describe("check.unknown-name", () => {
   it("a name a file of the app selects or nests is its own", async () => {
     expect(
       await saidOf({
-        "index.html": '<div class="acme-billing-crad acme-billnig-card acme-card-titel acme-billing-titel" data-acme-billing-card-tnoe="x" data-acme-billing-card-tone="loood"></div>',
+        "index.html": '<div class="acme-billing-crad acme-billnig-card acme-billing-card-titel" data-acme-billing-card-tnoe="x" data-acme-billing-card-tone="loood"></div>',
         "src/app.css": '.acme-billing-crad { top: 0 } [data-acme-billing-card-tnoe] { top: 0 } [data-acme-billing-card-tone="loood"] { top: 0 }',
         "src/app.js": 'document.querySelector(".acme-billnig-card");',
-        "src/app.scss": ".acme-card { &-titel { top: 0 } } .acme-billing { &-titel { top: 0 } }",
+        "src/app.scss": ".acme-billing-card { &-titel { top: 0 } }",
       }),
     ).toEqual([]);
+  });
+  it.each(["wide", "1", "data-acme-billing-card-wide", "ture"])("says nothing of %s on an on/off attribute: any value turns it on", async (value) => {
+    expect(await of(`<div data-acme-billing-card-wide="${value}" data-acme-dense="${value}"></div>`)).toEqual([]);
+  });
+  it("says a slip of false on an on/off attribute, which would turn it on", async () => {
+    const [m] = (await run(project({ "index.html": '<div data-acme-billing-card-wide="fasle">' }))).all.filter((x) => x.code === "check.unknown-name");
+    expect(m!.names.map((n) => n.fix)).toEqual(['write data-acme-billing-card-wide="false"']);
+  });
+  it.each([
+    ["page.blade.php", '{{-- <div class="acme-billing-crad" data-acme-billing-card-tnoe="x"></div> --}}'],
+    ["a.hbs", '{{!-- <div class="acme-billing-crad" data-acme-billing-card-tnoe="x"></div> --}}\n{{! <i class="acme-billing-crad" data-acme-billing-card-tone="loood"> }}'],
+    ["a.liquid", '{% comment %}\n<div class="acme-billing-crad" data-acme-billing-card-tnoe="x"></div>\n{% endcomment %}{%- comment -%}<i class="acme-billing-crad">{%- endcomment -%}'],
+  ])("does not read the comments of %s", async (file, text) => {
+    expect(await of(text, file)).toEqual([]);
+    expect(await of(`${text}\n<i class="acme-billing-crad">`, file)).toEqual(["acme-billing-crad"]);
+  });
+  it("a long list of values says how many more there are", async () => {
+    const [m] = (await run(project({ "index.html": '<div data-acme-col-span="auto">' }))).all.filter((x) => x.code === "check.unknown-name");
+    expect(m!.names[0]!.fix).toBe("data-acme-col-span takes 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and 2 more");
+  });
+  it("suggests a value only as a slip: never another number", async () => {
+    const theme = { ...THEME, modes: { ...THEME.modes, tenant: { values: ["tenant1", "tenant2"] } } };
+    const [m] = (await run(project({ "index.html": '<div data-acme-tenant="tenant3">' }, theme))).all.filter((x) => x.code === "check.unknown-name");
+    expect(m!.names[0]!.fix).toBe("data-acme-tenant takes tenant1, tenant2");
+  });
+  it.each(["value.utility-class-unknown", "check.shared-classes", "check.unknown-name"])("%s is off when any theme says so", async (code) => {
+    const theme = { ...THEME, utilities: { ...THEME.utilities, colors: true } };
+    const files = { "index.html": '<div class="acme-billing-crad acme-bg-papr"></div><div class="acme-card"></div>', "two.json": JSON.stringify(theme) };
+    const said = async (second: Record<string, unknown>): Promise<string[]> => {
+      const themes = [{ name: "one", theme: "theme.json" }, { name: "two", theme: "two.json", ...second }];
+      return (await run(project(files, theme, { strategy: "atomic", themes }))).all.map((x) => x.code);
+    };
+    expect(await said({})).toContain(code);
+    expect(await said({ messages: { [code]: "off" } })).not.toContain(code);
   });
   it("a name value.utility-class-unknown says is not said again", async () => {
     // `acme-bg-papper` is a slip of the component's class (`acme-bg-dapper`) and a typo of the utility `acme-bg-paper`
