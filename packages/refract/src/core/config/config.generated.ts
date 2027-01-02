@@ -75,6 +75,7 @@ export type AdapterInstance = {
   js?: boolean;
   prefix?: string;
   derivations?: boolean;
+  for?: "figma";
   partial?: boolean;
   profile?: boolean;
   meta?: boolean;
@@ -85,7 +86,7 @@ export type AdapterInstance = {
     };
   } | readonly string[] | boolean | "used" | "all" | {
     keep: readonly string[];
-  } | "inherit" | "isolated" | undefined;
+  } | "inherit" | "isolated" | "figma" | undefined;
 };
 /** a budget */
 export type Budget = {

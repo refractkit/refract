@@ -742,6 +742,15 @@ export const VALUE_DOCS: readonly ValueSetDoc[] = [
     elsewhere: "config",
   },
   {
+    name: "adapters.for",
+    id: "adapters-for",
+    group: "The theme file",
+    keys: ["adapters.for"],
+    values: { figma: "dtcg: prints the files Figma's variables import takes, a complete file per mode, into `./figma/`" },
+    defaults: "plain DTCG 2025.10",
+    elsewhere: "config",
+  },
+  {
     name: "adapters.tokens",
     id: "adapters-tokens",
     group: "The theme file",

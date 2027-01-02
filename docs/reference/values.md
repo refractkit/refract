@@ -75,6 +75,7 @@ export default {
 - [`config messages`](#values-messages): `"off"`, `"note"`, `"warning"`, `"error"`. Key: `messages.<code>` and 1 more.
 - [`adapters.use`](#values-adapters-use): `"css"`, `"scss"`, `"styled-components"`, `"json"` and 4 more. Key: `adapters.use` and 1 more.
 - [`adapters.skip`](#values-adapters-skip): `"color"`, `"length"`, `"number"`, `"string"` and 29 more. Key: `adapters.skip`.
+- [`adapters.for`](#values-adapters-for): `"figma"`. Key: `adapters.for`.
 - [`adapters.tokens`](#values-adapters-tokens): `"used"`, `"all"`. Key: `adapters.tokens`.
 - [`adapters.files`](#values-adapters-files): `"components"`. Key: `adapters.files`.
 - [`adapters.values`](#values-adapters-values): `"baked"`. Key: `adapters.values`.
@@ -900,6 +901,18 @@ Keys: `adapters.skip`.
 | `"rules"` | a feature: every rule: only the tokens print |
 
 A token kind skips the tokens of that kind (`time` the durations and delays, `length` spacing, sizes, radii and widths); a condition kind skips the rules under that condition (`at` the breakpoints, `env` the visitor's settings, `axis` the values of a component's axes); `rules` skips every rule, so only tokens print. An adapter's own token kinds (and the kinds of your tokens) are accepted too. Any other name is `adapter.skip-unknown`, which lists the names.
+
+<a id="values-adapters-for"></a>
+
+### `adapters.for`
+
+Keys: `adapters.for`.
+
+| Value | What it does |
+| --- | --- |
+| `"figma"` | dtcg: prints the files Figma's variables import takes, a complete file per mode, into `./figma/` |
+
+**Default:** plain DTCG 2025.10.
 
 <a id="values-adapters-tokens"></a>
 

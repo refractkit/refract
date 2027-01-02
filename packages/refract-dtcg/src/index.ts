@@ -4,10 +4,14 @@
 // The profile (ADR 0009 decision 2, step 206a, M1.T7.S2 part a): on a token or a group the raw entry, its `origin` and the value `written` in each cell; at `sets.base` of theme.resolver.json the registry, the tokens left out and the owners, from `ctx.raw`.
 // The relatives (ADR 0009 decision 1, step 206b, M1.T7.S2 part b): the brand-mode brands are the contexts of one more modifier, `brand`, after the registry's; an island is a set of its own; a child theme exports merged, the root profile
 // recording `extends` and the child's own layer verbatim (`own`), each token `from` ("child": the layer wrote its entry or its generator's); `partial: true` writes what the child wrote and what derives from it, an overlay on the parent's export.
+// `for: "figma"` prints another set of files, the ones Figma's variables import takes (`figma.ts`).
 import { defineAdapter, FIRST_PARTY_KINDS } from "@refractkit/core/adapter";
-import type { Core, EntryValue, Expr, ModeInfo, ThemeModel, ValueEntry } from "@refractkit/core/adapter";
+import type { EntryValue, Expr, ModeInfo, ValueEntry } from "@refractkit/core/adapter";
 import { DTCG_TYPES, dtcgConvert, dtcgShape, dtcgValue, fromDTCGValue, slotValue } from "./shapes.js";
 import { compositesOf } from "./composites.js";
+import { printFigma } from "./figma.js";
+import { PROFILE, combos, defaultOf, extensionsOf, fileSafe, filled, isDict, modesOf, nestedAt, noAlpha, text, unknownReason, valuesOf } from "./common.js";
+import type { Combo, Dict } from "./common.js";
 import { childrenOf, wrote } from "./children.js";
 import type { From } from "./children.js";
 import { GENERATORS, cellKey, headOf, isPlain, leftOutOf, literalsOf, madeOf, rawAt, rootOf, same, withoutChildren } from "./profile.js";
@@ -15,54 +19,10 @@ import { GENERATORS, cellKey, headOf, isPlain, leftOutOf, literalsOf, madeOf, ra
 export { DTCG_TYPES, dtcgConvert, dtcgShape, dtcgValue, fromDTCGValue, slotValue };
 export type { DtcgResult, FromDtcg } from "./shapes.js";
 
-type Combo = Record<string, string | boolean>;
-type Dict = Record<string, unknown>;
-
-const PROFILE = "com.refractkit.profile";
-const FIGMA = "com.refractkit.figma";
-const isDict = (v: unknown): v is Dict => typeof v === "object" && v !== null && !Array.isArray(v) && !(v instanceof Map);
-
-// ---- output text: groups are Maps, so a numeric step name ("600") keeps the model's order (a plain object would sort it first)
-
-const text = (v: unknown, indent = ""): string => {
-  const next = `${indent}  `;
-  if (v instanceof Map) {
-    if (v.size === 0) return "{}";
-    return `{\n${[...v].map(([k, x]) => `${next}${JSON.stringify(k)}: ${text(x, next)}`).join(",\n")}\n${indent}}`;
-  }
-  if (Array.isArray(v)) {
-    if (v.every((x) => typeof x !== "object" || x === null)) return `[${v.map((x) => JSON.stringify(x)).join(", ")}]`; // a list of primitives on one line
-    if (v.length === 0) return "[]";
-    return `[\n${v.map((x) => `${next}${text(x, next)}`).join(",\n")}\n${indent}]`;
-  }
-  if (isDict(v)) {
-    const keys = Object.keys(v).filter((k) => v[k] !== undefined);
-    if (keys.length === 0) return "{}";
-    return `{\n${keys.map((k) => `${next}${JSON.stringify(k)}: ${text(v[k], next)}`).join(",\n")}\n${indent}}`;
-  }
-  return JSON.stringify(v);
-};
-
-// ---- modes
-
 /** The order import writes a token entry's keys in. */
 const ENTRY_ORDER = ["base", "modes", "$description", "$extensions"];
 /** Whether `keys` are in the order `ranking` gives them (a key it doesn't name ranks first). */
 const inOrder = (keys: readonly string[], ranking: readonly string[]): boolean => keys.every((k, i) => i === 0 || ranking.indexOf(keys[i - 1]!) <= ranking.indexOf(k));
-/** The modes the files are made of, in registry order: the theme's own, then the generated `brand` mode of its brand-mode brands (its contexts are the brands). */
-const modesOf = (model: ThemeModel): [string, ModeInfo][] => Object.entries(model.context.modes).sort(([, a], [, b]) => a.order - b.order);
-const valuesOf = (info: ModeInfo): (string | boolean)[] => (info.kind === "values" ? [...info.values] : [false, true]);
-const defaultOf = (info: ModeInfo): string | boolean => (info.kind === "values" ? info.default : false);
-/** Every combination of the modes a token varies with (registry order, first mode slowest): the cells the build can fail to know. */
-const combos = (model: ThemeModel, vary: readonly string[]): Combo[] => {
-  let out: Combo[] = [{}];
-  for (const mode of vary) {
-    const info = model.context.modes[mode];
-    if (info === undefined) continue;
-    out = out.flatMap((c) => valuesOf(info).map((x) => ({ ...c, [mode]: x })));
-  }
-  return out;
-};
 const binding = (info: ModeInfo): string | undefined =>
   info.kind === "values" && (info.scheme !== undefined || Object.values(info.bind ?? {}).some((b) => b.feature === "prefers-color-scheme")) ? "prefers-color-scheme" : undefined;
 
@@ -88,82 +48,8 @@ const refsOf = (x: Expr | undefined, out: Set<string>): void => {
   else if (x.kind === "struct") for (const layer of x.layers) for (const f of Object.values(layer)) refsOf(f, out);
 };
 
-/** A struct's value rebuilt from its expression: a literal as it is, a reference as the token's value under the same modes. `undefined` when a field cannot be known (a derivation, a variable). */
-const rebuild = (model: ThemeModel, core: Core, x: Expr, combo: Combo): EntryValue | undefined => {
-  if (x.kind === "literal") return x.value as EntryValue;
-  if (x.kind === "ref") return core.valueAt(model, x.path, combo);
-  if (x.kind !== "struct") return undefined;
-  const layers: Record<string, EntryValue>[] = [];
-  for (const l of x.layers) {
-    const layer: Record<string, EntryValue> = {};
-    for (const [k, f] of Object.entries(l)) {
-      const v = rebuild(model, core, f, combo);
-      if (v === undefined) return undefined;
-      layer[k] = v;
-    }
-    layers.push(layer);
-  }
-  return { kind: x.valueKind, value: layers } as unknown as EntryValue;
-};
-/** A transition or a gradient whose value core did not compute (a field that reads a `cubic-bezier()` easing is CSS text to a token adapter): the entry with its value rebuilt from the tokens it reads. */
-const filled = (model: ThemeModel, core: Core, e: ValueEntry, combo: Combo): ValueEntry => {
-  if (e.value !== undefined || e.derivation === undefined || (e.kind !== "transition" && e.kind !== "gradient")) return e;
-  if (e.derivation.kind === "ref") { // an alias of one: the value of the token it reads
-    const target = core.entryAt(model, e.derivation.path, combo);
-    const value = target === undefined ? undefined : filled(model, core, target, combo).value;
-    return value === undefined ? e : { ...e, value };
-  }
-  const value = rebuild(model, core, e.derivation, combo);
-  return value === undefined ? e : { ...e, value };
-};
-
-/** What makes a value-less token unprintable, found on its own (before what it reads): `external`, `var`, or `no $type` (a keyword colour). */
-const unknownReason = (core: Core, e: ValueEntry): string | undefined => {
-  if (e.value !== undefined) return undefined;
-  let why = "no $type";
-  if (e.derivation !== undefined) core.walk(e.derivation, (n) => { if (n.kind === "external" || n.kind === "var") why = n.kind; });
-  // a transition or a gradient whose fields read a value the build cannot compute (core gave none, and rebuilding it from what it reads failed)
-  if (why === "no $type" && (e.kind === "transition" || e.kind === "gradient") && e.derivation?.kind === "struct") why = "value not computed";
-  return why;
-};
-
-/** A mode or value name safe in a file name: anything outside `[a-z0-9-]` as `_<hex>`. */
-const fileSafe = (s: string): string => s.replace(/[^a-z0-9-]/g, (c) => `_${c.codePointAt(0)!.toString(16)}`);
 /** A JSON-pointer reference token (RFC 6901). */
 const pointer = (s: string): string => s.replace(/~/g, "~0").replace(/\//g, "~1");
-
-const nestedAt = (root: Map<string, unknown>, segments: readonly string[], leaf: unknown): void => {
-  let at = root;
-  for (const s of segments.slice(0, -1)) {
-    let g = at.get(s);
-    if (!(g instanceof Map)) { g = new Map<string, unknown>(); at.set(s, g); }
-    at = g as Map<string, unknown>;
-  }
-  at.set(segments[segments.length - 1]!, leaf);
-};
-
-/**
- * The token's `$extensions`: the ones as written, the Figma id under its own key when the token carries one and the theme wrote none, and, with the profile on, the profile key (`source` first, only when it is not the token's own path;
- * then the kind's own fields: a transition's `property`; name and ids as written). `undefined` when there is nothing to write.
- */
-const extensionsOf = (e: ValueEntry, withProfile: boolean, kindFields?: Dict, made?: Dict): Dict | undefined => {
-  const written = e.extensions ?? {};
-  const mine = isDict(written[PROFILE]) ? written[PROFILE] : {};
-  const { source: _source, ...rest } = mine;
-  const { [PROFILE]: _profile, ...author } = written;
-  const out: Dict = withProfile ? { ...written } : author;
-  if (withProfile) {
-    const profile: Dict = { ...(e.source !== e.path && { source: e.source }), ...kindFields, ...rest, ...made };
-    if (Object.keys(profile).length > 0) out[PROFILE] = profile;
-    else delete out[PROFILE];
-  }
-  const ids = rest["ids"];
-  if (isDict(ids) && ids["figma"] !== undefined && out[FIGMA] === undefined) out[FIGMA] = { id: ids["figma"] };
-  return Object.keys(out).length === 0 ? undefined : out;
-};
-
-/** A colour object with its `alpha` left out when it is 1 (DTCG's default), anywhere in a value. */
-const noAlpha = (v: unknown): unknown => (Array.isArray(v) ? v.map(noAlpha) : isDict(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => !(k === "alpha" && x === 1 && "colorSpace" in v)).map(([k, x]) => [k, noAlpha(x)])) : v);
 
 /** The type every token below a group shares (`undefined`: they differ, or there is none). */
 const typeBelow = (node: Map<string, unknown>): string | undefined => {
@@ -221,6 +107,12 @@ export const dtcg = defineAdapter({
   codes: {
     "dtcg.combination": { level: "note", doc: "#dtcg.combination" },
     "dtcg.field-dropped": { level: "note", doc: "#dtcg.field-dropped" },
+    "dtcg.figma-alias": { level: "note", doc: "#dtcg.figma-alias" },
+    "dtcg.figma-font": { level: "note", doc: "#dtcg.figma-font" },
+    "dtcg.figma-islands": { level: "note", doc: "#dtcg.figma-islands" },
+    "dtcg.figma-left-out": { level: "note", doc: "#dtcg.figma-left-out" },
+    "dtcg.figma-two-modes": { level: "note", doc: "#dtcg.figma-two-modes" },
+    "dtcg.figma-width": { level: "note", doc: "#dtcg.figma-width" },
     "dtcg.left-out": { level: "note", doc: "#dtcg.left-out" },
     "dtcg.left-out-count": { level: "note", doc: "#dtcg.left-out-count" },
     "dtcg.near-composite": { level: "note", doc: "#dtcg.near-composite" },
@@ -233,6 +125,7 @@ export const dtcg = defineAdapter({
   // the package's `./<name>/*` (ADR 0009 decision 1, ADR 0010 decision 7): the resolver and its token files
   exports: (_model, _core, ctx) => (ctx.first === false ? { "./*": "*" } : { [`./${ctx.name}/*`]: `${ctx.name}/*` }),
   print(model, core, ctx) {
+    if (ctx.options["for"] === "figma") return printFigma(model, core, ctx, folderOf(ctx));
     // an island's call (a brand call: the island's own model) prints its set and nothing else: every token at its values, the theme's call lists it in the resolver
     const island = ctx.brand !== undefined || model.scope !== undefined;
     const withProfile = ctx.options["profile"] === true; // plain DTCG 2025.10 by default (Q1373); `profile: true` adds Refract's profile, for a lossless import
@@ -551,7 +444,9 @@ export const dtcg = defineAdapter({
         if (changed.length === 0) continue;
         const group = new Map<string, unknown>();
         for (const e of changed) nestedAt(group, place(e.path), leaf(e, cellIn(e, m, String(v))!));
-        const name = `${fileSafe(m)}.${fileSafe(String(v))}.tokens.json`;
+        // a mode named `island` with a value of an island's name would print the island's file: `_` is never left in a safe name, so `island_mode` is nobody else's
+        const stem = m === "island" && (model.scopes ?? []).some((sc) => sc.name === String(v)) ? "island_mode" : fileSafe(m);
+        const name = `${stem}.${fileSafe(String(v))}.tokens.json`;
         (contexts[m] ??= {})[String(v)] = name;
         hoistTypes(group);
         files.push({ path: name, contents: `${text(group)}\n` });

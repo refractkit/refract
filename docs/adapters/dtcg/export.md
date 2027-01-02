@@ -190,14 +190,68 @@ export default {
 } satisfies RefractConfig;
 ```
 
+## For Figma
+
+<a id="rule-dtcg-figma"></a>
+Figma's variables import takes part of DTCG: one file per mode, and a variable only for a token every file of the import has, with the same type. `{ use: "dtcg", for: "figma" }` ([`adapters.for`](../../reference/values.md#values-adapters-for)) writes files in that form; keep `"dtcg"` in `adapters` too if you also want the plain export. `refract export dtcg` builds both. These files are not yet tried in Figma.
+
+```ts config
+import type { RefractConfig } from "@refractkit/core/config";
+
+export default {
+  adapters: ["css", { use: "dtcg", for: "figma" }],
+} satisfies RefractConfig;
+```
+
+<a id="rule-dtcg-figma-files"></a>
+The files go into `refract/figma/` (the instance's `name` or `out` moves them). A collection is a folder and a mode is a file, `<collection>/<value>.tokens.json`. For a theme with the modes `theme` and `size`:
+
+```txt
+refract/figma/theme/light.tokens.json
+refract/figma/theme/dark.tokens.json
+refract/figma/size/sm.tokens.json
+refract/figma/size/md.tokens.json
+refract/figma/size/lg.tokens.json
+```
+
+- The first mode of the registry that changes a token (usually `theme`) makes the main collection. Each of its files holds every token that no other collection holds, at that mode value, with the other modes at their defaults.
+- Every other mode that changes tokens makes a collection of the tokens it alone changes. A Figma variable has the modes of one collection, so a token that two modes change is in the main collection if one of them is its mode, else in the first of them; the other mode is not shown, and a [`dtcg.figma-two-modes`](../../reference/messages.md#dtcg.figma-two-modes) note names the token. Brands are a mode like the others.
+- A theme with no mode that changes a token writes `tokens/default.tokens.json`.
+- There is no resolver and no profile (`profile: true` or `partial: true` beside `for: "figma"` is a config error): keep a second dtcg instance for the round trip.
+
+<a id="rule-dtcg-figma-values"></a>
+A colour is an sRGB colour object. A length is in `px` (a `rem` by the theme's [`rootSize`](../../reference/values.md)), a time in `s`, a font list becomes its first name that is no generic family (the first if all are), and a font weight, an opacity and a line height are numbers. A string token is a string and a whole number a number. An alias stays when the token it reads is in the same file with the same type; else the value is written. Figma reads a number bound to a line height as pixels, so a line height ratio such as `1.5` is not one to bind.
+
+### Import them in Figma
+
+<a id="rule-dtcg-figma-import"></a>
+Figma's help page (Modes for variables) says, for each folder:
+
+1. "Open the Variables view."
+2. "Create a new collection, then drag-and-drop one or more eligible file types into the Variables view." Drop the folder's files together: "A new mode will be created for each file you import."
+
+To update a mode you already have, Figma says to right-click it and choose **Import mode**. Figma's page does not say how a mode is named from its file; rename the modes if they need it. It names a variable from the token's path with `/` between the groups, and a token that also has tokens under it is written as the `$root` of its group, DTCG's own way.
+
+### What is not in the files
+
+<a id="rule-dtcg-figma-left-out"></a>
+Each of these is said once in a note; none is skipped without one.
+
+- Tokens Figma has no variable for: shadows, easings, transitions, gradients, stroke styles, text and border styles, a length in `em` or `%`, a value read from outside the build, and animation and keyframes tokens ([`dtcg.figma-left-out`](../../reference/messages.md#dtcg.figma-left-out)).
+- The values per width of a responsive or fluid token ([`dtcg.figma-width`](../../reference/messages.md#dtcg.figma-width)).
+- The fallback fonts of a font list ([`dtcg.figma-font`](../../reference/messages.md#dtcg.figma-font)).
+- An alias to a token in another file ([`dtcg.figma-alias`](../../reference/messages.md#dtcg.figma-alias)).
+- Islands ([`dtcg.figma-islands`](../../reference/messages.md#dtcg.figma-islands)).
+
 ## Options
 
 <a id="rule-dtcg-options"></a>
-The DTCG adapter takes the keys every adapter takes ([config reference](../../reference/config.md#keys-of-every-adapter)) and two of its own. `minify` and `banner` change nothing here: the files are always written indented, and JSON has no comments. The two options are explained under [The profile](#the-profile) and [partial](#rule-dtcg-partial) below.
+The DTCG adapter takes the keys every adapter takes ([config reference](../../reference/config.md#keys-of-every-adapter)) and three of its own. `minify` and `banner` change nothing here: the files are always written indented, and JSON has no comments. They are explained under [For Figma](#rule-dtcg-figma), [The profile](#the-profile) and [partial](#rule-dtcg-partial).
 
 <!-- config-docs: adapter:dtcg -->
 | Key | Values | Default | What it does |
 | --- | --- | --- | --- |
+| `for` | `"figma"` | plain DTCG 2025.10 | `figma` prints the files Figma's variables import takes, into ./figma/: one complete file per mode, lengths in px, times in s, one font name. |
 | `partial` | `boolean` | `false` (the merged theme) | For a child theme (extends), write only the tokens the child set, for a tool that reads them on top of the parent's export. |
 | `profile` | `boolean` | `false` (plain DTCG 2025.10) | Add Refract's profile (`com.refractkit.profile`) to the files, so an import gives back the same raw theme (generators, derivations, combinations, the registry, the owners). |
 <!-- /config-docs -->

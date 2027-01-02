@@ -83,6 +83,10 @@ const instanceRules = (v: Record<string, unknown>): RefineIssue[] => {
   const targets = Object.keys(v).flatMap((k) => (v[k] !== undefined && (allowed || k === "adapter" || k === "outDir") ? [[k, legacyTargetText(k)] as const] : []));
   for (const [k, text] of targets) if (text) out.push({ path: [k], text });
   if (!allowed) return out;
+  // the Figma form is a set of its own: it has no profile and holds every token
+  if (use === "dtcg" && v["for"] === "figma")
+    for (const k of ["profile", "partial"])
+      if (v[k] === true) out.push({ path: [k], text: { problem: `for: "figma" takes no ${k}`, fix: `remove ${k}, or set it on a second dtcg instance`, code: "config.adapter-option" } });
   for (const k of Object.keys(v)) {
     if (v[k] === undefined || allowed.includes(k) || legacyTargetText(k)) continue;
     if (k === "prefix") {
@@ -161,6 +165,7 @@ const AdapterInstance = def("AdapterInstance", () =>
       js: opt(bool()),
       prefix: opt(PREFIX),
       derivations: opt(bool()),
+      for: opt(oneOf(["figma"], { msg: () => ({ problem: 'for takes "figma"', fix: 'write for: "figma", or remove it' }) })),
       partial: opt(bool()),
       profile: opt(bool()),
       meta: opt(bool()),
@@ -172,7 +177,7 @@ const AdapterInstance = def("AdapterInstance", () =>
 
 const instanceNameOf = (item: unknown): string => {
   if (typeof item === "string") return instanceName(item);
-  if (isObj(item) && typeof item["use"] === "string") return instanceName(item["use"], typeof item["name"] === "string" ? item["name"] : undefined);
+  if (isObj(item) && typeof item["use"] === "string") return instanceName(item["use"], typeof item["name"] === "string" ? item["name"] : undefined, item["for"]);
   return "";
 };
 const Adapters = arr(

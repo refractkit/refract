@@ -22,8 +22,8 @@ export function dtcgInstances(adapters: unknown): string[] {
     if (typeof a === "string") {
       if (DTCG_USE.has(a)) names.push(a);
     } else if (typeof a === "object" && a !== null) {
-      const { use, name } = a as { use?: unknown; name?: unknown };
-      if (typeof use === "string" && DTCG_USE.has(use)) names.push(typeof name === "string" ? name : use);
+      const { use, name, for: form } = a as { use?: unknown; name?: unknown; for?: unknown };
+      if (typeof use === "string" && DTCG_USE.has(use)) names.push(typeof name === "string" ? name : form === "figma" ? "figma" : use);
     }
   }
   return names;

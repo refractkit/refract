@@ -170,7 +170,7 @@ These adapters take part in 0.2. An instance of one that is not built yet fails 
 | `scss` | built | `@refractkit/scss` | `files`, `values`, `sourceMap`, `forcedColors`, `readable`, `derivations` |
 | `styled-components` | built | `@refractkit/styled-components` | `js`, `forcedColors`, `readable` |
 | `json` | built | `@refractkit/json` | `meta`, `modes` |
-| `dtcg` | built | `@refractkit/dtcg` | `partial`, `profile` |
+| `dtcg` | built | `@refractkit/dtcg` | `for`, `partial`, `profile` |
 | `react-native` | no: a later 0.2 release | not published | none |
 | `swift` | no: a later release | not published | none |
 | `kotlin` | no: a later release | not published | none |
@@ -262,6 +262,7 @@ export default {
 <!-- config-docs: adapter:dtcg -->
 | Key | Values | Default | What it does |
 | --- | --- | --- | --- |
+| `for` | `"figma"` | plain DTCG 2025.10 | `figma` prints the files Figma's variables import takes, into ./figma/: one complete file per mode, lengths in px, times in s, one font name. |
 | `partial` | `boolean` | `false` (the merged theme) | For a child theme (extends), write only the tokens the child set, for a tool that reads them on top of the parent's export. |
 | `profile` | `boolean` | `false` (plain DTCG 2025.10) | Add Refract's profile (`com.refractkit.profile`) to the files, so an import gives back the same raw theme (generators, derivations, combinations, the registry, the owners). |
 <!-- /config-docs -->

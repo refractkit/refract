@@ -531,6 +531,12 @@
           "type": "boolean",
           "description": "css, scss: print derivations.js (the theme's derivation data and functions, for retheme) once, beside the page's sheet. Default: true; false turns it off."
         },
+        "for": {
+          "enum": [
+            "figma"
+          ],
+          "description": "dtcg: figma prints the files Figma's variables import takes, into ./figma/: one complete file per mode, lengths in px, times in s, one font name. Default: plain DTCG 2025.10."
+        },
         "partial": {
           "type": "boolean",
           "description": "dtcg: for a child theme (extends), write only the tokens the child set, for a tool that reads them on top of the parent's export. Default: false (the merged theme)."
@@ -573,6 +579,7 @@
               "js",
               "prefix",
               "derivations",
+              "for",
               "partial",
               "profile",
               "meta",

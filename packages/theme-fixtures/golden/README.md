@@ -17,6 +17,7 @@ expected/json-full/      the JSON adapter with `meta: true, modes: true`: `theme
 expected/token-types/    the `<theme>.tokens.d.ts` the build writes beside `theme/theme.ts` and `theme/brand-blue.ts` (step 199; compared byte-equal by `packages/refract/test/cli/determinism.test.ts`)
 expected/dtcg/          the DTCG adapter's default `dtcg/` folder for the root theme (plain DTCG 2025.10, no profile; step 204, plain by default since step 251): `theme.resolver.json`, `base.tokens.json` and one file per mode value that changes a token; compared byte-equal by `packages/refract-dtcg/test/dtcg.test.ts`
 expected/dtcg-profile/  the same with `profile: true` (step 206a, trimmed in step 251): `expected/dtcg-profile/` with every `$extensions` removed must equal `expected/dtcg/` with theirs removed; `packages/refract-dtcg/test/profile.test.ts` compares them, and the files byte for byte
+expected/figma/         the DTCG adapter's `for: "figma"` files (step 235): a folder per collection, a complete file per mode; compared byte-equal by `packages/refract-dtcg/test/figma.test.ts`
 expected/css-components/  the files of that build that differ from css-only/ (see below)
 expected/*/css-data.json  VS Code CSS custom data the css build writes, from the model's resolved values (`full/`, `css-only/`; `css-components/` prints the same file, so it is not repeated).
                          `extras/`, `structures/` and `harmony/` list only the files their tests compare (sheets, manifest), not a whole package, so they hold no css-data.json

@@ -12,6 +12,7 @@ export const NAMED: Readonly<Record<string, readonly string[]>> = {
   "refract-dtcg-import/test/silent-losses-313.test.ts": ["import.prefix-kept"],
   "refract-dtcg-import/test/tokens-only.test.ts": ["import.alias-cycle", "import.alias-unplaced", "import.colour-lifted", "import.composite-modes", "import.context-only", "import.group-mapping", "import.legacy-format", "import.legacy-values", "import.line-height-px", "import.no-resolver", "import.no-tokens", "import.opacity-percent", "import.resolver-skipped", "import.tokens-studio", "import.tokens-studio-sets"],
   "refract-dtcg/test/children.test.ts": ["dtcg.partial-no-parent", "dtcg.partial-registry", "dtcg.partial-removed"],
+  "refract-dtcg/test/figma.test.ts": ["dtcg.figma-alias", "dtcg.figma-font", "dtcg.figma-islands", "dtcg.figma-left-out", "dtcg.figma-two-modes", "dtcg.figma-width"],
   "refract-dtcg/test/silent-losses-313.test.ts": ["dtcg.partial-alias"],
   "refract/test/adapter-options.test.ts": ["adapter.failed", "adapter.skip-unknown"],
   "refract/test/adapter-review.test.ts": ["adapter.skip-supported"],

@@ -357,7 +357,7 @@ export function resolveConfig(written: RefractConfig | undefined, options: Resol
     const resolvedTokens: "used" | "all" = asked ? (scanning ? "used" : "all") : tokens === "all" || published || !scanning ? "all" : "used";
     return {
       use,
-      name: instanceName(use, name),
+      name: instanceName(use, name, rest["for"]),
       first: false,
       subpath: "",
       ...(theme !== undefined && { theme }),

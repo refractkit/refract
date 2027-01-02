@@ -45,7 +45,7 @@ describe("1. an option the named adapter does not take is that adapter's message
   it("the package name of a built-in is the built-in, and the fix lists the options", () => {
     const r = checkConfig({ adapters: [{ use: "@refractkit/dtcg", files: "x" }] } as never);
     expect(r.map((m) => [m.code, m.problem])).toEqual([["config.adapter-option", 'dtcg takes no option "files"']]);
-    expect(r[0]!.fix).toBe("its options are name, theme, out, skip, minify, banner, partial, profile");
+    expect(r[0]!.fix).toBe("its options are name, theme, out, skip, minify, banner, for, partial, profile");
   });
   it("an option the adapter takes keeps its form message", () => {
     expect(one({ use: "css", files: "x" })).toEqual([["shape.wrong-form", 'files takes "components"']]);

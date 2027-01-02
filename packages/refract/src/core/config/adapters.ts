@@ -46,7 +46,7 @@ export const ADAPTER_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   scss: [...EVERY, ...FAMILY, "derivations"],
   "styled-components": [...EVERY, "js", "forcedColors", "readable"],
   json: [...EVERY, "meta", "modes"],
-  dtcg: [...EVERY, "partial", "profile"],
+  dtcg: [...EVERY, "for", "partial", "profile"],
   "react-native": [...EVERY],
   swift: [...EVERY],
   kotlin: [...EVERY],
@@ -54,4 +54,5 @@ export const ADAPTER_OPTIONS: Readonly<Record<string, readonly string[]>> = {
 
 /** The name an adapter instance goes by: its `name`, else the short name of a built-in adapter, else the adapter's own. */
 /** A path adapter (`./b.js`) is shown by its file name, without the leading `./`. */
-export const instanceName = (use: string, name?: string): string => name ?? shortNameOf(use) ?? use.replace(/^(\.\/)+/, "");
+export const instanceName = (use: string, name?: string, form?: unknown): string =>
+  name ?? (form === "figma" && (use === "dtcg" || use === "@refractkit/dtcg") ? "figma" : (shortNameOf(use) ?? use.replace(/^(\.\/)+/, "")));
