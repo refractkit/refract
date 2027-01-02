@@ -309,6 +309,7 @@ export const TEXT = {
   "adapter.skip-supported": ["`skip` names something the adapter prints", "remove it from `skip`, or leave it if the gap is intended", "adapters"],
   "adapter.skip-unknown": ["`skip` names no token kind, condition kind or feature", "write a name the message lists", "adapters"],
   "adapter.skipped": ["an instance leaves out what its `skip` names", "nothing: it is a note of what was left", "adapters"],
+  "adapter.composed": ["`strategy: \"atomic\"` is set, and a class-based adapter does not print it: its output holds each part's whole CSS", "nothing: the pages look the same, and only the size differs", "adapters"],
   "adapter.level": ["The adapter is written for an older level of the contract, and the theme has sizes that grow with the window: the adapter prints their small ends", "update the adapter; its author states `api: 2` once it prints them", "adapters"],
   "adapter.unknown-capability": ["The adapter states a capability this version of the core does not know", "update `@refractkit/core`; an adapter's author removes it or fixes its spelling", "adapters"],
   "adapter.peer-clash": ["The adapters need one package, and no version of it suits them all", "update one of the adapters, or build them for separate projects", "adapters"],

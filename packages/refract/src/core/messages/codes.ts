@@ -188,6 +188,7 @@ export const CODES = {
   "adapter.skip-supported": code("warning", "adapter", "skip-supported"),
   "adapter.skip-unknown": code("error", "adapter", "skip-unknown"),
   "adapter.skipped": code("note", "adapter", "skipped"),
+  "adapter.composed": code("note", "adapter", "composed"),
   "adapter.level": code("note", "adapter", "level"),
   "adapter.unknown-capability": code("note", "adapter", "unknown-capability"),
   "adapter.peer-clash": code("error", "adapter", "peer-clash"),

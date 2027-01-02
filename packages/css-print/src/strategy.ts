@@ -245,7 +245,11 @@ export function splitAtoms(model: ThemeModel, core: Core, composed: readonly Str
     atomsAt(i);
     const left = r.rule.declarations.filter((d) => !gone.has(`${i}|${d.property}`));
     if (left.length === r.rule.declarations.length) rules.push(r);
-    else if (left.length > 0 || (r.rule.varying ?? []).length > 0) rules.push({ ...r, rule: { ...r.rule, declarations: left } });
+    else if (left.length > 0 || (r.rule.varying ?? []).length > 0) {
+      // a varying declaration prints before the one its `at` counts to: count only what stays
+      const kept = (n: number): number => r.rule.declarations.slice(0, n).filter((d) => left.includes(d)).length;
+      rules.push({ ...r, rule: { ...r.rule, declarations: left, ...(r.rule.varying && { varying: r.rule.varying.map((v) => ({ ...v, at: kept(v.at) })) }) } });
+    }
   });
   atomsAt(composed.length);
   return { rules, atoms };

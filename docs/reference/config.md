@@ -57,7 +57,7 @@ Every key is optional. With no `themes`, the build uses the first of `theme.ts`,
 | --- | --- | --- | --- |
 | `$schema` | `string` | not set | The JSON Schema's URL, for editor completion. |
 | `prefix` | `string` | derived from the name in the package.json beside the config file | The prefix of every class, attribute and variable. Empty for unprefixed names. |
-| `strategy` | `"composed"`, `"atomic"` | `"composed"` | How components print in every class-based adapter: one class per part (composed, the default) or shared single-declaration classes (atomic). **Not built yet:** `"atomic"` (arrives in a later 0.2 release); the instance prints nothing (`adapter.not-yet`). |
+| `strategy` | `"composed"`, `"atomic"` | `"composed"` | How components print in every class-based adapter: one class per part (composed, the default) or shared single-declaration classes beside it (atomic, experimental: the CSS adapter prints it; the others print composed and say so). |
 | `root` | `string` | `":root"` | The theme root selector: :root, or :host for shadow DOM. |
 | `out` | `string` | `"refract"` | The first unscoped theme's output folder. Under package or link the folder is theme/out and the package is written to &lt;out&gt;/manifest. |
 | `alias` | `string` | `"@refract-theme"` | The import alias of the first unscoped theme's output. |

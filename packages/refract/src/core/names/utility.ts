@@ -155,6 +155,39 @@ export function utilityClass(value: string, pre: string, o: UtilityNameOptions =
   const name = printed(v, o);
   return { name, value: v, selector: `.${cssEscape(name)}`, ...(pre !== "" && { conditions: pre }) };
 }
+const meaningCache = new WeakMap<CatalogueData, WeakMap<ReadonlySet<string>, Map<string, string[]>>>();
+/**
+ * Whether an atom may take the name of this value (the name without its condition): only when the theme's tokens and the catalogue give that name no other meaning, whatever the components use, so a part's
+ * class string never depends on another part. A token goes before a keyword; two tokens with one name (`colors.sm` and `typography.fontSize.sm` are both `text-sm`) share none.
+ */
+export function atomIsSole(name: string, mine: { readonly property: string; readonly token?: string }, catalogue: CatalogueData, tokens: ReadonlySet<string>): boolean {
+  let per = meaningCache.get(catalogue);
+  if (per === undefined) meaningCache.set(catalogue, (per = new WeakMap()));
+  let all = per.get(tokens);
+  if (all === undefined) {
+    per.set(tokens, (all = new Map()));
+    const has = (p: string): boolean => tokens.has(p);
+    const add = (r: Row, v: UtilityValue, head = headOf(r), property = r.property): void => {
+      const n = nameRow(r, v, has, {});
+      if ("bad" in n) return;
+      const as = head === headOf(r) ? n.value : n.value.replace(/^[^-]+/, head);
+      const id = v.token === undefined ? "" : `${property} ${v.token}`;
+      const had = all!.get(as);
+      if (had === undefined) all!.set(as, [id]);
+      else had.push(id);
+    };
+    for (const [property, entry] of Object.entries(catalogue.properties)) {
+      const r = entryRows(catalogue, property, entry)[0]!;
+      for (const [x, as] of property === "backgroundColor" ? ([[undefined, undefined], ["background", "background"]] as const) : ([[undefined, undefined]] as const)) {
+        for (const keyword of Object.keys(keywordsOf(r))) add(r, { keyword }, x, as);
+        for (const token of tokens) add(r, { token }, x, as);
+      }
+    }
+  }
+  const got = all.get(name) ?? [];
+  const named = got.filter((x) => x !== "");
+  return mine.token === undefined ? got.length <= 1 : named.every((x) => x === `${mine.property} ${mine.token}`);
+}
 const named = (r: Row, v: UtilityValue, set: ReadonlySet<string>, o: UtilityNameOptions): UtilityNameResult => {
   const n = nameRow(r, v, (p) => set.has(p), o);
   return "bad" in n ? explain(n.bad, r, v) : n;

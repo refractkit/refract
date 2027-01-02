@@ -1,0 +1,621 @@
+@layer refract.tokens, refract.reset, refract.globals.rules, refract.globals.scopes, refract.globals.scopes.d1,
+       refract.base.parts.structures, refract.base.parts, refract.base.instances, refract.base.scopes,
+       refract.base.scopes.d1, refract.base.utilities, refract.interactive.parts, refract.interactive.instances,
+       refract.interactive.scopes, refract.interactive.scopes.d1, refract.interactive.utilities, refract.selected.parts,
+       refract.selected.instances, refract.selected.scopes, refract.selected.scopes.d1, refract.selected.utilities,
+       refract.invalid-disabled.parts, refract.invalid-disabled.instances, refract.invalid-disabled.scopes,
+       refract.invalid-disabled.scopes.d1, refract.invalid-disabled.utilities, refract.scopes, refract.scopes.runtime,
+       refract.scopes.d1, refract.env.floor, refract.env.globals, refract.env.parts, refract.env.instances,
+       refract.env.utilities;
+
+@layer refract.tokens {
+  :root {
+    --t-color-neutral: oklch(0.51 0.01 295);
+    --t-color-neutral-50: oklch(0.965 0.009 295);
+    --t-color-neutral-100: oklch(0.915 0.009 295);
+    --t-color-neutral-200: oklch(0.835 0.009 295);
+    --t-color-neutral-300: oklch(0.735 0.009 295);
+    --t-color-neutral-400: oklch(0.6 0.01 295);
+    --t-color-neutral-500: oklch(0.5 0.01 295);
+    --t-color-neutral-600: oklch(0.4 0.01 295);
+    --t-color-neutral-700: oklch(0.33 0.01 295);
+    --t-color-neutral-750: oklch(0.285 0.01 295);
+    --t-color-neutral-800: oklch(0.24 0.01 295);
+    --t-color-neutral-900: oklch(0.15 0.01 295);
+    --t-color-neutral-ink-6: oklch(0.15 0.01 295 / 0.06);
+    --t-color-neutral-ink-10: oklch(0.15 0.01 295 / 0.1);
+    --t-color-violet: oklch(0.56 0.21 295);
+    --t-color-violet-50: oklch(0.965 0.0184 295);
+    --t-color-violet-100: oklch(0.915 0.0457 295);
+    --t-color-violet-200: oklch(0.835 0.0918 295);
+    --t-color-violet-300: oklch(0.735 0.1538 295);
+    --t-color-violet-400: oklch(0.6 0.21 295);
+    --t-color-violet-500: oklch(0.5 0.21 295);
+    --t-color-violet-600: oklch(0.4 0.21 295);
+    --t-color-violet-700: oklch(0.33 0.1812 295);
+    --t-color-violet-750: oklch(0.285 0.1565 295);
+    --t-color-violet-800: oklch(0.24 0.1318 295);
+    --t-color-violet-900: oklch(0.15 0.0824 295);
+    --t-color-blue: oklch(0.62 0.1561 245);
+    --t-color-blue-50: oklch(0.975 0.0127 245);
+    --t-color-blue-100: oklch(0.9432 0.0291 245);
+    --t-color-blue-200: oklch(0.8849 0.0603 245);
+    --t-color-blue-300: oklch(0.8107 0.102 245);
+    --t-color-blue-400: oklch(0.7154 0.1561 245);
+    --t-color-blue-500: oklch(0.62 0.1561 245);
+    --t-color-blue-600: oklch(0.5344 0.1345 245);
+    --t-color-blue-700: oklch(0.4583 0.1154 245);
+    --t-color-blue-800: oklch(0.3822 0.0962 245);
+    --t-color-blue-900: oklch(0.3061 0.0771 245);
+    --t-color-blue-950: oklch(0.23 0.0579 245);
+    --t-color-red: oklch(0.6 0.205 28);
+    --t-color-red-50: oklch(0.975 0.0122 28);
+    --t-color-red-100: oklch(0.9414 0.0294 28);
+    --t-color-red-200: oklch(0.8799 0.0638 28);
+    --t-color-red-300: oklch(0.8015 0.1136 28);
+    --t-color-red-400: oklch(0.7007 0.1905 28);
+    --t-color-red-500: oklch(0.6 0.205 28);
+    --t-color-red-600: oklch(0.5188 0.205 28);
+    --t-color-red-700: oklch(0.4466 0.1825 28);
+    --t-color-red-800: oklch(0.3744 0.153 28);
+    --t-color-red-900: oklch(0.3022 0.1235 28);
+    --t-color-red-950: oklch(0.23 0.094 28);
+    --t-color-white: oklch(1 0 0);
+    --t-color-accent: var(--t-color-violet-400);
+    --t-color-accent-hover: var(--t-color-violet-300);
+    --t-color-accent-pressed: var(--t-color-violet-200);
+    --t-color-accent-subtle: var(--t-color-violet-100);
+    --t-color-accent-subtle-hover: var(--t-color-violet-200);
+    --t-color-accent-subtle-pressed: var(--t-color-violet-300);
+    --t-color-accent-text: var(--t-color-violet-700);
+    --t-color-accent-on: oklch(0.15 0.01 295);
+    --t-color-danger: var(--t-color-red-400);
+    --t-color-danger-hover: var(--t-color-red-300);
+    --t-color-danger-pressed: var(--t-color-red-200);
+    --t-color-danger-subtle: var(--t-color-red-100);
+    --t-color-danger-subtle-hover: var(--t-color-red-200);
+    --t-color-danger-subtle-pressed: var(--t-color-red-300);
+    --t-color-danger-text: var(--t-color-red-700);
+    --t-color-danger-on: oklch(0.15 0.01 295);
+    --t-color-surface: var(--t-color-neutral-50);
+    --t-color-surface-raised: var(--t-color-white);
+    --t-color-surface-inverse: var(--t-color-neutral-800);
+    --t-color-surface-inverse-hover: var(--t-color-neutral-700);
+    --t-color-surface-inverse-pressed: var(--t-color-neutral-600);
+    --t-color-text: var(--t-color-neutral-900);
+    --t-color-text-secondary: var(--t-color-neutral-600);
+    --t-color-border: var(--t-color-neutral-200);
+    --t-color-focus: var(--t-color-accent);
+    --t-color-tone: var(--t-color-accent);
+    --t-color-tone-fill-hover: var(--t-color-accent-hover);
+    --t-color-tone-fill-pressed: var(--t-color-accent-pressed);
+    --t-color-tone-on-fill: var(--t-color-accent-on);
+    --t-color-tone-tint: var(--t-color-accent-subtle);
+    --t-color-tone-tint-hover: var(--t-color-accent-subtle-hover);
+    --t-color-tone-tint-pressed: var(--t-color-accent-subtle-pressed);
+    --t-color-tone-text: var(--t-color-accent-text);
+    --t-color-tone-line: var(--t-color-accent);
+    --t-font: Inter, ui-sans-serif, system-ui, sans-serif;
+    --t-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --t-font-weight: 400;
+    --t-font-weight-medium: 500;
+    --t-font-weight-semibold: 600;
+    --t-leading: 1.5;
+    --t-leading-snug: 1.25;
+    --t-text: 1rem;
+    --t-text-xs: 0.625rem;
+    --t-text-sm: 0.8125rem;
+    --t-text-md: 1rem;
+    --t-text-lg: 1.25rem;
+    --t-text-xl: 1.5625rem;
+    --t-text-2xl: 1.9375rem;
+    --t-text-control: var(--t-text-md);
+    --t-spacing: 4px;
+    --t-spacing-2xs: 4px;
+    --t-spacing-xs: 8px;
+    --t-spacing-sm: 12px;
+    --t-spacing-md: 16px;
+    --t-spacing-lg: 24px;
+    --t-spacing-xl: 32px;
+    --t-spacing-2xl: 48px;
+    --t-spacing-control-x: var(--t-spacing-md);
+    --t-spacing-control-y: var(--t-spacing-xs);
+    --t-spacing-control-gap: var(--t-spacing-xs);
+    --t-sizes: 20px;
+    --t-sizes-control-sm: 32px;
+    --t-sizes-control-md: 40px;
+    --t-sizes-control-lg: 48px;
+    --t-sizes-control: var(--t-sizes-control-md);
+    --t-radius: 8px;
+    --t-radius-sm: 4px;
+    --t-radius-md: 8px;
+    --t-radius-lg: 12px;
+    --t-radius-full: 9999px;
+    --t-radius-control: var(--t-radius-md);
+    --t-border-width: 1px;
+    --t-border-width-thin: 1px;
+    --t-border-width-thick: 2px;
+    --t-opacity: 1;
+    --t-opacity-disabled: 0.45;
+    --t-shadow: 0 4px 8px -2px var(--t-color-neutral-ink-10);
+    --t-shadow-sm: 0 1px 2px var(--t-color-neutral-ink-6), 0 1px 3px var(--t-color-neutral-ink-10);
+    --t-shadow-focus: 0 0 0 3px var(--t-color-focus);
+    --t-duration: 200ms;
+    --t-duration-fast: 100ms;
+    --t-ease: cubic-bezier(0.2, 0, 0, 1);
+    --t-theme-light: initial;
+    --t-theme-dark: var(--_,);
+    --t-tone-accent: initial;
+    --t-tone-neutral: var(--_,);
+    --t-tone-danger: var(--_,);
+    --t-size-sm: var(--_,);
+    --t-size-md: initial;
+    --t-size-lg: var(--_,);
+    color-scheme: light;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not(:where([data-t-theme])) {
+      --t-color-accent-subtle: var(--t-color-violet-700);
+      --t-color-accent-subtle-hover: var(--t-color-violet-600);
+      --t-color-accent-subtle-pressed: var(--t-color-violet-500);
+      --t-color-accent-text: var(--t-color-violet-200);
+      --t-color-danger-subtle: var(--t-color-red-700);
+      --t-color-danger-subtle-hover: var(--t-color-red-600);
+      --t-color-danger-subtle-pressed: var(--t-color-red-500);
+      --t-color-danger-text: var(--t-color-red-200);
+      --t-color-surface: var(--t-color-neutral-900);
+      --t-color-surface-raised: var(--t-color-neutral-800);
+      --t-color-surface-inverse: var(--t-color-neutral-50);
+      --t-color-surface-inverse-hover: var(--t-color-neutral-100);
+      --t-color-surface-inverse-pressed: var(--t-color-neutral-200);
+      --t-color-text: var(--t-color-neutral-50);
+      --t-color-text-secondary: var(--t-color-neutral-200);
+      --t-color-border: var(--t-color-neutral-700);
+      --t-color-focus: var(--t-color-accent-hover);
+      --t-color-tone: var(--t-tone-accent, var(--t-color-accent)) var(--t-tone-neutral, var(--t-color-surface-inverse)) var(--t-tone-danger, var(--t-color-danger));
+      --t-color-tone-fill-hover: var(--t-tone-accent, var(--t-color-accent-hover)) var(--t-tone-neutral, var(--t-color-surface-inverse-hover)) var(--t-tone-danger, var(--t-color-danger-hover));
+      --t-color-tone-fill-pressed: var(--t-tone-accent, var(--t-color-accent-pressed)) var(--t-tone-neutral, var(--t-color-surface-inverse-pressed)) var(--t-tone-danger, var(--t-color-danger-pressed));
+      --t-color-tone-on-fill: var(--t-tone-accent, var(--t-color-accent-on)) var(--t-tone-neutral, var(--t-color-surface)) var(--t-tone-danger, var(--t-color-danger-on));
+      --t-color-tone-tint: var(--t-tone-accent, var(--t-color-accent-subtle)) var(--t-tone-neutral, var(--t-color-surface-raised)) var(--t-tone-danger, var(--t-color-danger-subtle));
+      --t-color-tone-tint-hover: var(--t-tone-accent, var(--t-color-accent-subtle-hover)) var(--t-tone-neutral, var(--t-color-neutral-100)) var(--t-tone-danger, var(--t-color-danger-subtle-hover));
+      --t-color-tone-tint-pressed: var(--t-tone-accent, var(--t-color-accent-subtle-pressed)) var(--t-tone-neutral, var(--t-color-neutral-200)) var(--t-tone-danger, var(--t-color-danger-subtle-pressed));
+      --t-color-tone-text: var(--t-tone-accent, var(--t-color-accent-text)) var(--t-tone-neutral, var(--t-color-text)) var(--t-tone-danger, var(--t-color-danger-text));
+      --t-color-tone-line: var(--t-tone-accent, var(--t-color-accent)) var(--t-tone-neutral, var(--t-color-border)) var(--t-tone-danger, var(--t-color-danger));
+      --t-shadow-focus: 0 0 0 3px var(--t-color-focus);
+      --t-theme-light: var(--_,);
+      --t-theme-dark: initial;
+      color-scheme: dark;
+    }
+  }
+
+  [data-t-theme="light"] {
+    --t-color-accent-subtle: var(--t-color-violet-100);
+    --t-color-accent-subtle-hover: var(--t-color-violet-200);
+    --t-color-accent-subtle-pressed: var(--t-color-violet-300);
+    --t-color-accent-text: var(--t-color-violet-700);
+    --t-color-danger-subtle: var(--t-color-red-100);
+    --t-color-danger-subtle-hover: var(--t-color-red-200);
+    --t-color-danger-subtle-pressed: var(--t-color-red-300);
+    --t-color-danger-text: var(--t-color-red-700);
+    --t-color-surface: var(--t-color-neutral-50);
+    --t-color-surface-raised: var(--t-color-white);
+    --t-color-surface-inverse: var(--t-color-neutral-800);
+    --t-color-surface-inverse-hover: var(--t-color-neutral-700);
+    --t-color-surface-inverse-pressed: var(--t-color-neutral-600);
+    --t-color-text: var(--t-color-neutral-900);
+    --t-color-text-secondary: var(--t-color-neutral-600);
+    --t-color-border: var(--t-color-neutral-200);
+    --t-color-focus: var(--t-color-accent);
+    --t-color-tone: var(--t-tone-accent, var(--t-color-accent)) var(--t-tone-neutral, var(--t-color-surface-inverse)) var(--t-tone-danger, var(--t-color-danger));
+    --t-color-tone-fill-hover: var(--t-tone-accent, var(--t-color-accent-hover)) var(--t-tone-neutral, var(--t-color-surface-inverse-hover)) var(--t-tone-danger, var(--t-color-danger-hover));
+    --t-color-tone-fill-pressed: var(--t-tone-accent, var(--t-color-accent-pressed)) var(--t-tone-neutral, var(--t-color-surface-inverse-pressed)) var(--t-tone-danger, var(--t-color-danger-pressed));
+    --t-color-tone-on-fill: var(--t-tone-accent, var(--t-color-accent-on)) var(--t-tone-neutral, var(--t-color-surface)) var(--t-tone-danger, var(--t-color-danger-on));
+    --t-color-tone-tint: var(--t-tone-accent, var(--t-color-accent-subtle)) var(--t-tone-neutral, var(--t-color-surface-raised)) var(--t-tone-danger, var(--t-color-danger-subtle));
+    --t-color-tone-tint-hover: var(--t-tone-accent, var(--t-color-accent-subtle-hover)) var(--t-tone-neutral, var(--t-color-neutral-100)) var(--t-tone-danger, var(--t-color-danger-subtle-hover));
+    --t-color-tone-tint-pressed: var(--t-tone-accent, var(--t-color-accent-subtle-pressed)) var(--t-tone-neutral, var(--t-color-neutral-200)) var(--t-tone-danger, var(--t-color-danger-subtle-pressed));
+    --t-color-tone-text: var(--t-tone-accent, var(--t-color-accent-text)) var(--t-tone-neutral, var(--t-color-text)) var(--t-tone-danger, var(--t-color-danger-text));
+    --t-color-tone-line: var(--t-tone-accent, var(--t-color-accent)) var(--t-tone-neutral, var(--t-color-border)) var(--t-tone-danger, var(--t-color-danger));
+    --t-shadow-focus: 0 0 0 3px var(--t-color-focus);
+    --t-theme-light: initial;
+    --t-theme-dark: var(--_,);
+    color-scheme: light;
+  }
+
+  [data-t-theme="dark"] {
+    --t-color-accent-subtle: var(--t-color-violet-700);
+    --t-color-accent-subtle-hover: var(--t-color-violet-600);
+    --t-color-accent-subtle-pressed: var(--t-color-violet-500);
+    --t-color-accent-text: var(--t-color-violet-200);
+    --t-color-danger-subtle: var(--t-color-red-700);
+    --t-color-danger-subtle-hover: var(--t-color-red-600);
+    --t-color-danger-subtle-pressed: var(--t-color-red-500);
+    --t-color-danger-text: var(--t-color-red-200);
+    --t-color-surface: var(--t-color-neutral-900);
+    --t-color-surface-raised: var(--t-color-neutral-800);
+    --t-color-surface-inverse: var(--t-color-neutral-50);
+    --t-color-surface-inverse-hover: var(--t-color-neutral-100);
+    --t-color-surface-inverse-pressed: var(--t-color-neutral-200);
+    --t-color-text: var(--t-color-neutral-50);
+    --t-color-text-secondary: var(--t-color-neutral-200);
+    --t-color-border: var(--t-color-neutral-700);
+    --t-color-focus: var(--t-color-accent-hover);
+    --t-color-tone: var(--t-tone-accent, var(--t-color-accent)) var(--t-tone-neutral, var(--t-color-surface-inverse)) var(--t-tone-danger, var(--t-color-danger));
+    --t-color-tone-fill-hover: var(--t-tone-accent, var(--t-color-accent-hover)) var(--t-tone-neutral, var(--t-color-surface-inverse-hover)) var(--t-tone-danger, var(--t-color-danger-hover));
+    --t-color-tone-fill-pressed: var(--t-tone-accent, var(--t-color-accent-pressed)) var(--t-tone-neutral, var(--t-color-surface-inverse-pressed)) var(--t-tone-danger, var(--t-color-danger-pressed));
+    --t-color-tone-on-fill: var(--t-tone-accent, var(--t-color-accent-on)) var(--t-tone-neutral, var(--t-color-surface)) var(--t-tone-danger, var(--t-color-danger-on));
+    --t-color-tone-tint: var(--t-tone-accent, var(--t-color-accent-subtle)) var(--t-tone-neutral, var(--t-color-surface-raised)) var(--t-tone-danger, var(--t-color-danger-subtle));
+    --t-color-tone-tint-hover: var(--t-tone-accent, var(--t-color-accent-subtle-hover)) var(--t-tone-neutral, var(--t-color-neutral-100)) var(--t-tone-danger, var(--t-color-danger-subtle-hover));
+    --t-color-tone-tint-pressed: var(--t-tone-accent, var(--t-color-accent-subtle-pressed)) var(--t-tone-neutral, var(--t-color-neutral-200)) var(--t-tone-danger, var(--t-color-danger-subtle-pressed));
+    --t-color-tone-text: var(--t-tone-accent, var(--t-color-accent-text)) var(--t-tone-neutral, var(--t-color-text)) var(--t-tone-danger, var(--t-color-danger-text));
+    --t-color-tone-line: var(--t-tone-accent, var(--t-color-accent)) var(--t-tone-neutral, var(--t-color-border)) var(--t-tone-danger, var(--t-color-danger));
+    --t-shadow-focus: 0 0 0 3px var(--t-color-focus);
+    --t-theme-light: var(--_,);
+    --t-theme-dark: initial;
+    color-scheme: dark;
+  }
+
+  [data-t-tone="accent"] {
+    --t-color-tone: var(--t-color-accent);
+    --t-color-tone-fill-hover: var(--t-color-accent-hover);
+    --t-color-tone-fill-pressed: var(--t-color-accent-pressed);
+    --t-color-tone-on-fill: var(--t-color-accent-on);
+    --t-color-tone-tint: var(--t-color-accent-subtle);
+    --t-color-tone-tint-hover: var(--t-color-accent-subtle-hover);
+    --t-color-tone-tint-pressed: var(--t-color-accent-subtle-pressed);
+    --t-color-tone-text: var(--t-color-accent-text);
+    --t-color-tone-line: var(--t-color-accent);
+    --t-tone-accent: initial;
+    --t-tone-neutral: var(--_,);
+    --t-tone-danger: var(--_,);
+  }
+
+  [data-t-tone="neutral"] {
+    --t-color-tone: var(--t-color-surface-inverse);
+    --t-color-tone-fill-hover: var(--t-color-surface-inverse-hover);
+    --t-color-tone-fill-pressed: var(--t-color-surface-inverse-pressed);
+    --t-color-tone-on-fill: var(--t-color-surface);
+    --t-color-tone-tint: var(--t-color-surface-raised);
+    --t-color-tone-tint-hover: var(--t-color-neutral-100);
+    --t-color-tone-tint-pressed: var(--t-color-neutral-200);
+    --t-color-tone-text: var(--t-color-text);
+    --t-color-tone-line: var(--t-color-border);
+    --t-tone-accent: var(--_,);
+    --t-tone-neutral: initial;
+    --t-tone-danger: var(--_,);
+  }
+
+  [data-t-tone="danger"] {
+    --t-color-tone: var(--t-color-danger);
+    --t-color-tone-fill-hover: var(--t-color-danger-hover);
+    --t-color-tone-fill-pressed: var(--t-color-danger-pressed);
+    --t-color-tone-on-fill: var(--t-color-danger-on);
+    --t-color-tone-tint: var(--t-color-danger-subtle);
+    --t-color-tone-tint-hover: var(--t-color-danger-subtle-hover);
+    --t-color-tone-tint-pressed: var(--t-color-danger-subtle-pressed);
+    --t-color-tone-text: var(--t-color-danger-text);
+    --t-color-tone-line: var(--t-color-danger);
+    --t-tone-accent: var(--_,);
+    --t-tone-neutral: var(--_,);
+    --t-tone-danger: initial;
+  }
+
+  [data-t-size="md"] {
+    --t-text-control: var(--t-text-md);
+    --t-spacing-control-x: var(--t-spacing-md);
+    --t-spacing-control-y: var(--t-spacing-xs);
+    --t-sizes-control: var(--t-sizes-control-md);
+    --t-radius-control: var(--t-radius-md);
+    --t-size-sm: var(--_,);
+    --t-size-md: initial;
+    --t-size-lg: var(--_,);
+  }
+
+  [data-t-size="sm"] {
+    --t-text-control: var(--t-text-sm);
+    --t-spacing-control-x: var(--t-spacing-sm);
+    --t-spacing-control-y: var(--t-spacing-xs);
+    --t-sizes-control: var(--t-sizes-control-sm);
+    --t-radius-control: var(--t-radius-sm);
+    --t-size-sm: initial;
+    --t-size-md: var(--_,);
+    --t-size-lg: var(--_,);
+    /* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */
+    --t-_pad-size-1: 0;
+  }
+
+  [data-t-size="lg"] {
+    --t-text-control: var(--t-text-md);
+    --t-spacing-control-x: var(--t-spacing-lg);
+    --t-spacing-control-y: var(--t-spacing-sm);
+    --t-sizes-control: var(--t-sizes-control-lg);
+    --t-radius-control: var(--t-radius-md);
+    --t-size-sm: var(--_,);
+    --t-size-md: var(--_,);
+    --t-size-lg: initial;
+    /* padding: unread on purpose, see the Refract docs, CSS page "Your CSS and the theme", section "Mode padding" */
+    --t-_pad-size-1: 0;
+    --t-_pad-size-2: 0;
+  }
+}
+
+@layer refract.reset {
+  *, ::before, ::after {
+    box-sizing: border-box;
+  }
+
+  :where(*) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font: inherit;
+    vertical-align: baseline;
+  }
+
+  :where(h1, h2, h3, h4, h5, h6) {
+    font-size: inherit;
+    font-weight: 700;
+  }
+
+  :where(ul, ol) {
+    list-style: none;
+  }
+
+  :where(img, picture, video, canvas, svg) {
+    display: block;
+    max-width: 100%;
+  }
+
+  :where(h1) {
+    font-size: var(--t-text-2xl);
+  }
+
+  :where(h2) {
+    font-size: var(--t-text-xl);
+  }
+
+  :where(h3) {
+    font-size: var(--t-text-lg);
+  }
+
+  :where(h4) {
+    font-size: var(--t-text-md);
+  }
+
+  :where(h5) {
+    font-size: var(--t-text-md);
+  }
+
+  :where(h6) {
+    font-size: var(--t-text-md);
+  }
+}
+
+@layer refract.globals.rules {
+  :root,
+  [data-t-theme] {
+    color: var(--t-color-text);
+    background-color: var(--t-color-surface);
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--t-font);
+    line-height: var(--t-leading);
+  }
+}
+
+@layer refract.base.parts {
+  .t-button {
+    box-sizing: border-box;
+    text-decoration: none;
+    transition-property: background-color, color, box-shadow;
+  }
+
+  .t-button-icon {
+    flex-shrink: 0;
+    width: 1em;
+    height: 1em;
+    transition-property: transform;
+  }
+
+  .t_background-tone {
+    background: var(--t-color-tone);
+  }
+
+  .t_border-solid {
+    border-style: solid;
+  }
+
+  .t_border-thin {
+    border-width: var(--t-border-width-thin);
+  }
+
+  .t_border-transparent {
+    border-color: transparent;
+  }
+
+  .t_cursor-pointer {
+    cursor: pointer;
+  }
+
+  .t_duration-fast {
+    transition-duration: var(--t-duration-fast);
+  }
+
+  .t_ease {
+    transition-timing-function: var(--t-ease);
+  }
+
+  .t_font-family {
+    font-family: var(--t-font);
+  }
+
+  .t_font-medium {
+    font-weight: var(--t-font-weight-medium);
+  }
+
+  .t_gap-control-gap {
+    gap: var(--t-spacing-control-gap);
+  }
+
+  .t_h-control {
+    height: var(--t-sizes-control);
+  }
+
+  .t_inline-flex {
+    display: inline-flex;
+  }
+
+  .t_items-center {
+    align-items: center;
+  }
+
+  .t_justify-center {
+    justify-content: center;
+  }
+
+  .t_leading-snug {
+    line-height: var(--t-leading-snug);
+  }
+
+  .t_px-control-x {
+    padding-inline: var(--t-spacing-control-x);
+  }
+
+  .t_relative {
+    position: relative;
+  }
+
+  .t_rounded-control {
+    border-radius: var(--t-radius-control);
+  }
+
+  .t_select-none {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .t_text-control {
+    font-size: var(--t-text-control);
+  }
+
+  .t_text-tone-on-fill {
+    color: var(--t-color-tone-on-fill);
+  }
+
+  .t_whitespace-nowrap {
+    white-space: nowrap;
+  }
+
+  .t-button:where([data-t-button-kind="soft"]) {
+    background: var(--t-color-tone-tint);
+    color: var(--t-color-tone-text);
+  }
+
+  .t-button:where([data-t-button-kind="outline"]) {
+    background: transparent;
+    border-color: var(--t-color-tone-line);
+    color: var(--t-color-tone-text);
+  }
+
+  .t-button:where([data-t-button-position="first"]) {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .t-button:where([data-t-button-position="middle"]) {
+    border-radius: 0;
+    margin-inline-start: calc(-1 * var(--t-border-width-thin));
+  }
+
+  .t-button:where([data-t-button-position="last"]) {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+    margin-inline-start: calc(-1 * var(--t-border-width-thin));
+  }
+}
+
+@layer refract.interactive.parts {
+  @media (hover: hover) {
+    .t-button:where(:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
+      background: var(--t-color-tone-fill-hover);
+    }
+  }
+
+  @media (hover: hover) {
+    .t-button:where([data-t-button-kind="soft"]:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
+      background: var(--t-color-tone-tint-hover);
+    }
+  }
+
+  @media (hover: hover) {
+    .t-button:where([data-t-button-kind="outline"]:hover:not(:disabled, [disabled], [aria-disabled="true"])) {
+      background: var(--t-color-tone-tint);
+    }
+  }
+
+  @media (hover: hover) {
+    :where(.t-button:hover:not(:disabled, [disabled], [aria-disabled="true"])) .t-button-icon {
+      transform: translateX(2px);
+    }
+  }
+
+  .t-button:where(:focus-visible) {
+    outline: none;
+    z-index: 1;
+  }
+
+  .t_focus-visible\:shadow-focus:where(:focus-visible) {
+    box-shadow: var(--t-shadow-focus);
+  }
+
+  .t-button:where(:active:not(:disabled, [disabled], [aria-disabled="true"])) {
+    background: var(--t-color-tone-fill-pressed);
+  }
+
+  .t-button:where([data-t-button-kind="soft"]:active:not(:disabled, [disabled], [aria-disabled="true"])) {
+    background: var(--t-color-tone-tint-pressed);
+  }
+
+  .t-button:where([data-t-button-kind="outline"]:active:not(:disabled, [disabled], [aria-disabled="true"])) {
+    background: var(--t-color-tone-tint-hover);
+  }
+}
+
+@layer refract.selected.parts {
+  .t_pressed\:background-tone-fill-pressed:where([aria-pressed="true"]) {
+    background: var(--t-color-tone-fill-pressed);
+  }
+
+  .t-button:where([data-t-button-kind="soft"][aria-pressed="true"]) {
+    background: var(--t-color-tone);
+    color: var(--t-color-tone-on-fill);
+  }
+
+  .t-button:where([data-t-button-kind="outline"][aria-pressed="true"]) {
+    background: var(--t-color-tone-tint-pressed);
+  }
+}
+
+@layer refract.invalid-disabled.parts {
+  .t_disabled\:cursor-not-allowed:where(:disabled, [disabled], [aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+
+  .t_disabled\:opacity-disabled:where(:disabled, [disabled], [aria-disabled="true"]) {
+    opacity: var(--t-opacity-disabled);
+  }
+}
+
+@layer refract.env.parts {
+  @media (prefers-reduced-motion: reduce) {
+    .t-button {
+      transition-duration: 0ms;
+    }
+
+    .t-button-icon {
+      transition-duration: 0ms;
+    }
+  }
+}

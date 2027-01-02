@@ -18,7 +18,7 @@ export const NAMED: Readonly<Record<string, readonly string[]>> = {
   "refract/test/at-container.test.ts": ["cascade.container-height", "cascade.own-container"],
   "refract/test/brand-mode.test.ts": ["build.brand-count", "value.alternatives"],
   "refract/test/brand-refused-305.test.ts": ["shape.empty"],
-  "refract/test/build.test.ts": ["adapter.not-installed", "adapter.not-yet", "build.budget", "build.not-yet", "build.token-cell-twice", "config.message-level", "config.shadow-prefix", "config.unknown-theme", "merge.addition", "ref.alias-in-ts", "shape.near-key"],
+  "refract/test/build.test.ts": ["adapter.composed", "adapter.not-installed", "adapter.not-yet", "build.budget", "build.not-yet", "build.token-cell-twice", "config.message-level", "config.shadow-prefix", "config.unknown-theme", "merge.addition", "ref.alias-in-ts", "shape.near-key"],
   "refract/test/catalogue.test.ts": ["value.kind-mismatch", "value.unprintable"],
   "refract/test/cli/build-check.test.ts": ["project.dockerignore", "project.folder-ignored", "project.folder-missing", "project.line-endings", "project.stale"],
   "refract/test/cli/build.test.ts": ["build.package-json-kept", "cli.usage", "cli.write-failed", "config.load-failed", "config.no-config", "config.out-project-root", "config.selector", "config.shared-output", "config.unknown-only"],

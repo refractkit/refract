@@ -88,23 +88,25 @@ function components(seed: number): R {
   };
   const conditions: (() => R)[] = [
     () => ({ at: pick(["sm", "md", "lg", { max: "md" }, { only: "sm" }, { min: "sm", max: "lg" }]) }), () => ({ state: pick(["hover", "focusVisible", "active", "disabled", "pressed"]) }), () => ({ data: { x: pick(["1", "2"]) } }), () => ({ data: { y: "1" } }),
-    () => ({ aria: { sort: "ascending" } }), () => ({ env: pick(["print", "reduced-motion", "forced-colors"]) }), () => ({ container: { box: pick(["s", "l"]) } }), () => ({ state: "hover", at: "md" }), () => ({ axis: { kind: pick(["solid", "soft"]) } }), () => ({ mode: { theme: "dark" } }),
+    () => ({ aria: { sort: "ascending" } }), () => ({ env: pick(["print", "reduced-motion", "forced-colors"]) }), () => ({ container: { box: pick(["s", "l"]) } }), () => ({ state: "hover", at: "md" }), () => ({ axis: { kind: pick(["solid", "soft"]) } }),
   ];
-  return Object.fromEntries(Array.from({ length: 3 }, (_, i) => [`c${i}`, { axes: { kind: { solid: { css: block() }, soft: { css: block() } } }, css: block(), when: [...new Map(Array.from({ length: Math.floor(next() * 4) }, () => pick(conditions)()).map((c) => [JSON.stringify(c), c])).values()].map((c) => ({ if: c, css: block() })) }]));
+  // a mode entry on a property the part sets: its declaration is the rule's varying one, between the others
+  const DARK: R = { padding: ref("layout.spacing.sm"), borderColor: ref("colors.d"), background: ref("colors.c") };
+  const dark = (css: R): R[] => { const on = Object.keys(DARK).filter((k) => k in css); return on.length > 0 && chance(0.7) ? [{ if: { mode: { theme: "dark" } }, css: { [on[0]!]: DARK[on[0]!] } }] : []; };
+  return Object.fromEntries(Array.from({ length: 3 }, (_, i) => [i, block()] as const).map(([i, css]) => [`c${i}`, { axes: { kind: { solid: { css: block() }, soft: { css: block() } } }, css, when: [...dark(css), ...new Map(Array.from({ length: Math.floor(next() * 4) }, () => pick(conditions)()).map((c) => [JSON.stringify(c), c])).values()].map((c) => ({ if: c, css: block() })) }]));
 }
 
 describe("atomic shows what composed shows", () => {
   it("random components: the same declarations by class string, in the same order where two can meet", async () => {
-    const why: R = {}; let themes = 0, pairs = 0, atoms = 0;
-    for (let seed = 1; seed <= 400; seed++) {
+    let themes = 0, pairs = 0, atoms = 0;
+    for (let seed = 1; seed <= 600; seed++) {
       const theme = base(components(seed));
       const r = await both(theme);
-      if (r.a.errors.length > 0) { for (const e of r.a.errors) why[e.split(" ")[0]!] = (why[e.split(" ")[0]!] ?? 0) + 1; expect(r.b.errors, `seed ${seed}`).toEqual(r.a.errors); continue; }
+      if (r.a.errors.length > 0) { expect(r.b.errors, `seed ${seed}`).toEqual(r.a.errors); continue; }
       expect(r.b.errors, `seed ${seed}`).toEqual([]);
       expect(r.wrong, `seed ${seed}: ${JSON.stringify(theme["components"])}`).toEqual([]);
       themes++; pairs += r.pairs; atoms += r.atoms.size;
     }
-    console.log({ themes, pairs, atoms, why });
     expect(themes).toBeGreaterThan(80);
     expect(pairs).toBeGreaterThan(500);
     expect(atoms).toBeGreaterThan(500);
@@ -116,6 +118,7 @@ describe("atomic shows what composed shows", () => {
         expect(r.b.errors).toEqual(r.a.errors);
         expect(r.wrong).toEqual([]);
         expect(r.atoms.size).toBeGreaterThan(5);
+        if (p.length === 2 && !("forcedColors" in instance)) await expect(r.b.css).toMatchFileSnapshot("./golden/atomic.css");
       }
   });
 });
@@ -139,6 +142,30 @@ describe("what is shared, and what stays on the anchor", () => {
     const r = await both({ ...base({ a: { ...on, css: { color: ref("colors.b") }, states: { ...on.states, disabled: { css: { color: ref("colors.d") } } } }, b: on }), states: { touched: [{ state: "hover" }, { state: "pressed" }] } });
     expect([...r.a.errors, ...r.b.errors, ...r.wrong]).toEqual([]);
     expect(r.b.classes).toEqual({ "a.root": "t-a t_text-b t_disabled:text-d", "b.root": "t-b t_touched:text-a" });
+  });
+  it("a declaration a mode changes keeps its place between those that stay when an atom leaves the rule", async () => {
+    const r = await both(base({ card: { css: { display: "flex", margin: ref("layout.spacing.lg"), marginInlineStart: ref("layout.spacing.sm") }, when: [{ if: { mode: { theme: "dark" } }, css: { margin: ref("layout.spacing.md") } }] } }));
+    expect(r.wrong).toEqual([]);
+    expect(r.b.classes).toEqual({ "card.root": "t-card t_flex" });
+    expect(r.b.css.indexOf("margin-inline-start:")).toBeGreaterThan(r.b.css.indexOf("margin: var(--_"));
+  });
+  it("a name two tokens of the theme could have is nobody's, used or not; a token goes before a keyword", async () => {
+    const more = (components: R): R => { const t = base(components); return { ...t, colors: { ...t["colors"], sm: "#111111", transparent: "#ff0000" }, typography: { fontSize: { sm: 12 } } }; };
+    const x = { css: { color: ref("colors.sm") } }, y = { css: { fontSize: ref("typography.fontSize.sm") } }, k = { css: { color: "transparent" } }, t = { css: { color: ref("colors.transparent") } };
+    for (const c of [{ x }, { y }, { x, y }, { k }, { t }, { k, t }] as R[]) {
+      const r = await both(more(c));
+      expect([...r.b.errors, ...r.wrong]).toEqual([]);
+      for (const [part, s] of Object.entries(r.b.classes)) expect(s, part).toBe(part === "t.root" ? "t-t t_text-transparent" : `t-${part[0]}`);
+    }
+  });
+  it("an island's file is composed's, and its own rules beat the atoms", async () => {
+    const parent = base({ button: { css: { background: ref("colors.a"), color: ref("colors.d") }, states: { hover: { css: { background: ref("colors.b") } } } } });
+    const child = { extends: parent, colors: { a: "#9f1239" }, components: { button: { css: { color: ref("colors.b") }, states: { hover: { css: { background: ref("colors.d") } } } } } };
+    const files = async (strategy: string): Promise<R> => { const r = await build(parent as never, { prefix: "t", strategy, adapters: ["css"], themes: [{ name: "main", theme: parent }, { name: "rose", theme: child, route: "island" }] } as never, { adapters: { css } } as never); expect(r.messages.filter((m) => m.level === "error")).toEqual([]); return r.outputs["css"] as R; };
+    const a = await files("composed"), b = await files("atomic");
+    expect(String(b["theme.css"])).toContain(".t_background-a");
+    expect(String(a["scopes/rose.css"])).toContain(".t-button");
+    expect(b["scopes/rose.css"]).toBe(a["scopes/rose.css"]);
   });
   const first = async (): Promise<number> => { for (let seed = 1; ; seed++) if ((await sheet(base(components(seed)), "atomic")).classes["c1.root"]?.includes(" t_")) return seed; };
   it("a part's class string does not depend on the other components", async () => {

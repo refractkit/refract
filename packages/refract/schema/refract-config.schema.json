@@ -20,7 +20,7 @@
             "composed",
             "atomic"
           ],
-          "description": "How components print in every class-based adapter: one class per part (composed, the default) or shared single-declaration classes (atomic)."
+          "description": "How components print in every class-based adapter: one class per part (composed, the default) or shared single-declaration classes beside it (atomic, experimental: the CSS adapter prints it; the others print composed and say so)."
         },
         "root": {
           "type": "string",

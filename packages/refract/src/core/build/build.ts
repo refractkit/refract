@@ -1355,7 +1355,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
           const missed: Error[] = []; // `core.unknown`, caught by the adapter or not
           try {
             const model = !knowsGrowth(supplied) && growing(s.model!, new Set()).length > 0 ? atSmallEnds(s.model!) : s.model!;
-            const printed = printedOf(supplied, instance, model, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems), missed, () => catalogueData(s.grammars.subsystems)), unrunCtx(instance, theme, config, model, s.brandModels.map((b) => b.name), firstOf(s, instance, theme, config)), false, frozenRawOf(s));
+            const printed = printedOf(supplied, instance, model, createCore(skipOf(instance.options), supplied.capabilities.cascade, namespaceTable(s.grammars.subsystems), missed, () => catalogueData(s.grammars.subsystems)), unrunCtx(instance, theme, config, model, s.brandModels.map((b) => b.name), firstOf(s, instance, theme, config), printsAtomic(supplied, config)), false, frozenRawOf(s));
             if (missed[0] !== undefined) throw missed[0];
             printedBy[instance.name] = printed;
           } catch (e) {
@@ -1468,6 +1468,10 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
     }
     for (const target of targets) taken.push({ key: target.toLowerCase(), target, i });
   });
+  if (config.strategy === "atomic") {
+    const whole = config.adapters.filter((a) => printedBy[a.name]?.markup?.classes !== undefined && !printedBy[a.name]!.atomic).map((a) => a.name);
+    if (whole.length > 0) emit(s, [msg("adapter.composed", "strategy", `${whole.join(" and ")} ${whole.length > 1 ? "print" : "prints"} each part's whole CSS: ${whole.length > 1 ? "their adapters have" : "its adapter has"} no atomic form`, "nothing: the pages look the same, and only the size differs")]);
+  }
   // one class string per part, in every class-based output (ADR 0005 decision 3, Q261): the manifest's `className` is the writer's, so an instance whose `markup` names another class for a part fails alone
   const writer = classWriter(config.adapters.flatMap((a) => (printedBy[a.name] === undefined ? [] : [printedBy[a.name]!])), config.prefix);
   if (writer?.markup?.classes !== undefined) {
@@ -1475,7 +1479,9 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
     config.adapters.forEach((instance, i) => {
       const mine = printedBy[instance.name]?.markup?.classes;
       if (mine === undefined || instance === writer.instance) return;
-      const bad = Object.entries(mine).filter(([k, v]) => wrote[k] !== undefined && wrote[k] !== v);
+      // beside an atomic writer, an instance that prints composed needs only the part's own class, the first of the string
+      const same = (k: string): string => (writer.atomic && !printedBy[instance.name]!.atomic ? wrote[k]!.split(" ")[0]! : wrote[k]!);
+      const bad = Object.entries(mine).filter(([k, v]) => wrote[k] !== undefined && same(k) !== v);
       if (bad.length === 0) return;
       const list = bad.slice(0, 3).map(([k, v]) => `${k}: ${JSON.stringify(v)} (not ${JSON.stringify(wrote[k])})`).join("; ") + (bad.length > 3 ? ` and ${bad.length - 3} more` : "");
       const m = msg("adapter.failed", formatPath(["adapters", i]), `the instance ${instance.name} gives other class strings than the instance ${writer.instance.name}, which writes the manifest's: ${list}`, "make both adapters print the strategy's class strings (the shared goldens hold them equal), or drop one of the instances");
@@ -1755,7 +1761,7 @@ async function runInstance(s: State, adapter: Adapter, instance: ResolvedInstanc
         minify: instance.minify,
         ...(instance.banner !== undefined && { banner: instance.banner }),
         prefix: config.prefix,
-        ...(config.strategy === "atomic" && caps.strategies?.includes("atomic") && { strategy: "atomic" as const }),
+        ...(printsAtomic(adapter, config) && { strategy: "atomic" as const }),
         root: config.root,
         name: instance.name,
         subpath: instance.subpath,
@@ -1875,7 +1881,7 @@ function printedOf(adapter: Adapter, instance: ResolvedInstance, model: ThemeMod
     if (own === undefined || !hasOwn(own, k)) throw Object.assign(new Error(`the theme gives ${k} ${problem}`), { fix: "change it in the preset's library" });
     wrong(`peers gives ${k} ${problem}`);
   }
-  return { instance, adapter: adapter.name, exports: exported, targets, defaults: adapter.defaults ?? {}, ...(contract !== undefined && { contract }), ...(markup !== undefined && { markup }), ...(peers !== undefined && { peers }), ...(adapter.capabilities.family !== undefined && { family: adapter.capabilities.family }) };
+  return { instance, adapter: adapter.name, exports: exported, targets, defaults: adapter.defaults ?? {}, ...(contract !== undefined && { contract }), ...(markup !== undefined && { markup }), ...(peers !== undefined && { peers }), ...(adapter.capabilities.family !== undefined && { family: adapter.capabilities.family }), ...(ctx.strategy === "atomic" && { atomic: true as const }) };
 }
 /** The raw theme for adapters, frozen once per build and shared by every instance and call (Q1122). */
 const frozenRawOf = (s: State): State["frozenAuthored"] => {
@@ -1883,12 +1889,15 @@ const frozenRawOf = (s: State): State["frozenAuthored"] => {
   return (s.frozenAuthored ??= authored && frozenCopy(authored));
 };
 /** The print context of an instance that does not print (`--only`), for `exports` alone: no report, no brand. */
-const unrunCtx = (instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, model: ThemeModel, brands: readonly string[], first: boolean): PrintContext => ({
+/** Whether the instance prints the config's `atomic`: its adapter lists it. */
+const printsAtomic = (adapter: Adapter, config: ResolvedConfig): boolean => config.strategy === "atomic" && adapter.capabilities.strategies?.includes("atomic") === true;
+const unrunCtx = (instance: ResolvedInstance, theme: ResolvedTheme, config: ResolvedConfig, model: ThemeModel, brands: readonly string[], first: boolean, atomic: boolean): PrintContext => ({
   out: folder(theme.out ?? config.out, instance.subpath),
   options: instance.options,
   minify: instance.minify,
   ...(instance.banner !== undefined && { banner: instance.banner }),
   prefix: config.prefix,
+  ...(atomic && { strategy: "atomic" as const }),
   root: config.root,
   name: instance.name,
   subpath: instance.subpath,

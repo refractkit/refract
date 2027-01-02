@@ -17,7 +17,7 @@ import { anchorName, attributeName, camel, className, componentVarName, containe
 import { padName } from "../names/pad.js";
 import { prefixNamespace } from "../names/prefixes.js";
 import type { PrefixAttributes, PrefixNamespace, UtilityConditions } from "../names/prefixes.js";
-import { utilityClass, utilityName } from "../names/utility.js";
+import { atomIsSole, utilityClass, utilityName } from "../names/utility.js";
 import type { CatalogueData } from "../catalogue-data.js";
 import { widthOf } from "../model/tokens.js";
 import { MODEL_CONDITION_KEYS } from "../model/condition.js";
@@ -320,6 +320,9 @@ function atomName(model: ThemeModel, catalogue: CatalogueData, d: Pick<Declarati
   const conditions: UtilityConditions = { ...(at && { at }), ...(container && { container }), ...(data && { data: bare(data, "")! }), ...(aria && { aria: bare(aria, "true")! }), ...(state?.all && { state: state.all }), ...(e === "print" ? { print: true as const } : e === "rtl" || e === "ltr" ? { dir: e } : e !== undefined ? { env: [e] } : {}) };
   const n = utilityName({ property, ...(v.kind === "ref" ? { token: v.path } : { keyword: keyword! }) }, catalogue, m.tokens, { ...(prefix && { prefix }), atom: true, conditions, namespace: m.namespace });
   if ("error" in n || (ground && n.form === 3)) return undefined;
+  const plain = (x: string): string => (ground ? x.replace(/^bg(?=-)/, "background") : x);
+  const pre = n.conditions === undefined ? 0 : n.conditions.length + 1;
+  if (!atomIsSole(plain(n.value.slice(pre)), { property: d.property, ...(v.kind === "ref" && { token: v.path }) }, catalogue, m.tokens)) return undefined;
   const own = ground ? utilityClass(n.value.replace(/(?<=^|:)bg(?=-[^:]*$)/, "background"), "", { ...(prefix && { prefix }), atom: true }) : n;
   return { name: own.name, selector: own.selector! };
 }
@@ -346,6 +349,7 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
   };
   /** The model the build made, or a throw. */
   const own = (model: ThemeModel): ThemeModel => (readerOf(model), model);
+  let named: CatalogueData | undefined; // made once: a build names thousands of declarations
   return {
     values: (model) => {
       const byPath = new Map(own(model).tokens.map((t) => [t.path, t] as const));
@@ -420,7 +424,7 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
     mixinVarName,
     partVarName,
     className,
-    atomName: (model, d, c, o) => catalogue && atomName(own(model), catalogue(), d, c, o?.prefix),
+    atomName: (model, d, c, o) => catalogue && atomName(own(model), (named ??= catalogue()), d, c, o?.prefix),
     anchorName,
     attributeName,
     modeAttributeName,

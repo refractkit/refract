@@ -139,7 +139,7 @@ const lit = (v) =>
 /** The tables, from the sources: `{ name: markdown }`. */
 export async function buildTables() {
   const { docs, adapters, defaults, notYet, types } = await loadSources();
-  const { whenOf, NOT_YET_KEYS, NOT_YET_ADAPTERS, NOT_YET_BAKED, NOT_YET_ATOMIC } = notYet;
+  const { whenOf, NOT_YET_KEYS, NOT_YET_ADAPTERS, NOT_YET_BAKED } = notYet;
 
   const top = typeProps(types, "RefractConfig");
   const entry = typeProps(types, "ThemeEntry");
@@ -149,18 +149,17 @@ export async function buildTables() {
 
   /**
    * What is not built, by table and key: the row of not-yet.ts it comes from, and what exactly is not built. A key row (NOT_YET_KEYS) is skipped with a warning, an error under `--strict`; a feature row
-   * of an adapter (`values: "baked"`, `strategy: "atomic"`) makes the instance print nothing (`adapter.not-yet`). A row of not-yet.ts that is gone (built) throws, and so does a row no table marks
+   * of an adapter (`values: "baked"`) makes the instance print nothing (`adapter.not-yet`). A row of not-yet.ts that is gone (built) throws, and so does a row no table marks
    * (except the theme-level ones, which are theme pages' business): the page must change.
    */
   const marks = {
-    top: { strategy: [NOT_YET_ATOMIC, '`"atomic"`'] },
     budget: { classAtoms: [NOT_YET_KEYS.classAtoms, "the key"] },
     adapter: { sourceMap: [NOT_YET_KEYS.sourceMap, "the option"], values: [NOT_YET_BAKED, '`"baked"` and its object form'] },
   };
   const THEME_LEVEL = ["utilities", "presets", "stateGuard", "fluid", "scopedRules"];
   for (const g of Object.values(marks)) for (const [k, [row]] of Object.entries(g)) if (!row) throw new Error(`config-docs: not-yet.ts has no row for ${k}`);
   const marked = new Set(Object.values(marks).flatMap((g) => Object.values(g).map(([r]) => r)));
-  for (const [k, r] of [...Object.entries(NOT_YET_KEYS), ["NOT_YET_BAKED", NOT_YET_BAKED], ["NOT_YET_ATOMIC", NOT_YET_ATOMIC]])
+  for (const [k, r] of [...Object.entries(NOT_YET_KEYS), ["NOT_YET_BAKED", NOT_YET_BAKED]])
     if (!marked.has(r) && !THEME_LEVEL.includes(k)) throw new Error(`config-docs: not-yet.ts row ${k} has no mark in a config table: add it to the marks of scripts/config-docs.mjs`);
   const mark = (group, key) => {
     const m = marks[group]?.[key];

@@ -29,6 +29,8 @@ export interface Printed {
   peers?: Readonly<Record<string, string>>;
   /** The adapter's `capabilities.family`. */
   family?: string;
+  /** It prints the `atomic` strategy. */
+  atomic?: true;
 }
 
 /** An instance that prints the page's sheet: not one for shadow roots, not one with a prefix of its own. */
@@ -36,9 +38,11 @@ export const printsPage = ({ options }: ResolvedInstance, prefix: string): boole
 /** The one of a family that writes what its members share (the helpers, `derivations.js`): they speak of the page, so the first that prints the page's sheet, and with none the first. */
 export const pageFirst = <T>(list: readonly T[], prefix: string, of: (x: T) => ResolvedInstance): T | undefined => list.find((x) => printsPage(of(x), prefix)) ?? list[0];
 
-/** The class side's one writer: the first instance of the CSS family, in config order, that prints the parts' class strings, else the first of any adapter that does, else the first with a `markup` hook. */
-export const classWriter = (printed: readonly Printed[], prefix: string): Printed | undefined =>
-  pageFirst(printed.filter((p) => p.family !== undefined && p.markup?.classes !== undefined), prefix, (p) => p.instance) ?? printed.find((p) => p.markup?.classes !== undefined) ?? printed.find((p) => p.markup !== undefined);
+/** The class side's one writer: an instance that prints `atomic` before one that does not (its strings start with the class the other prints, so they serve both), then the first instance of the CSS family, in config order, that prints the parts' class strings, else the first of any adapter that does, else the first with a `markup` hook. */
+export const classWriter = (every: readonly Printed[], prefix: string): Printed | undefined => {
+  const printed = every.some((p) => p.atomic) ? every.filter((p) => p.atomic) : every;
+  return pageFirst(printed.filter((p) => p.family !== undefined && p.markup?.classes !== undefined), prefix, (p) => p.instance) ?? printed.find((p) => p.markup?.classes !== undefined) ?? printed.find((p) => p.markup !== undefined);
+};
 
 /** The packages the instances' files import, sorted by name, each with the versions every instance takes; and the first instance that leaves none, with the range of those before it. */
 export function peersOf(printed: readonly Printed[]): { peers: Record<string, string>; clash?: { name: string; by: Printed; range: string } } {
@@ -153,7 +157,7 @@ export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: Res
     }
   return {
     manifest: 1,
-    theme: { name: theme.name, prefix, strategy: config.strategy, root: config.root, layers: layerNames(deepest) },
+    theme: { name: theme.name, prefix, strategy: printed.some((p) => p.atomic) ? "atomic" : "composed", root: config.root, layers: layerNames(deepest) },
     fonts: fontsOf(model, generated?.kind === "values" ? generated.values.slice(1) : [], islands),
     modes: Object.fromEntries(Object.entries(c.modes).filter(([, m]) => m.generated !== true).map(([k, m]) => [k, mode(k, m, prefix)])),
     breakpoints: Object.fromEntries(c.breakpoints.map((b) => [b.name, { px: b.px, query: `(width >= ${unit(b.px, c.queryUnit)})` }])),

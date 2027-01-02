@@ -391,8 +391,7 @@ A theme key may be accepted but not built yet (`presets`): it is skipped
 with a warning that says so, and `refract check --strict` makes that warning an error.
 
 <a id="rule-not-yet-adapters"></a>
-An adapter instance that is not built yet (React Native, and every class-based instance under
-`strategy: "atomic"`, one of the two [strategies](../reference/values.md#values-strategy)) writes nothing and fails alone with an error naming it; the other instances still print.
+An adapter instance that is not built yet (React Native) writes nothing and fails alone with an error naming it; the other instances still print.
 
 **Result:** you know when a config is needed, and which keys it takes.
 

@@ -233,6 +233,18 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
     const atomic = await build(theme(), { strategy: "atomic", adapters: ["css", "json"] } as never, { adapters: { css: seen(["composed", "atomic"]), json: seen() } });
     expect(errors(atomic)).toEqual([]);
     expect(got).toEqual(["atomic", undefined]);
+    // an adapter that prints classes and not atomic says so, once, and stands beside one that does: the manifest has the atomic strings
+    const of = (a: string, ...more: string[]) => { const x = seen(more.length > 0 ? ["composed", "atomic"] : ["composed"]); return { ...x, markup: () => ({ classes: { [a]: [`c-${a}`, ...more].join(" ") } }) }; };
+    const t = theme({ components: { card: { css: { color: "red" } } } });
+    for (const adapters of [["css", "scss"], ["scss", "css"]]) {
+      const r = await build(t, { strategy: "atomic", adapters } as never, { adapters: { css: of("card.root", "_red"), scss: of("card.root") } });
+      expect(errors(r)).toEqual([]);
+      expect(r.messages.filter((m) => m.code === "adapter.composed").map((m) => [m.level, m.path, m.problem])).toEqual([["note", "strategy", "scss prints each part's whole CSS: its adapter has no atomic form"]]);
+      const m = JSON.parse(r.files["manifest.json"] as string);
+      expect([m.theme.strategy, m.components.card.parts.root.className]).toEqual(["atomic", "c-card.root _red"]);
+    }
+    const alone = await build(t, { strategy: "atomic", adapters: ["scss"] } as never, { adapters: { scss: of("card.root") } });
+    expect(JSON.parse(alone.files["manifest.json"] as string).theme.strategy).toBe("composed");
   });
 
   it("an adapter that throws fails alone; its message names the instance", async () => {
