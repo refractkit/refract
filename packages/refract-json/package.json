@@ -1,6 +1,6 @@
 {
   "name": "@refractkit/json",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "The JSON output adapter for @refractkit/core: theme.json with version, modes, registry, tokens and rules, and its JSON Schema, written against the output interface.",
   "keywords": [
     "refract",

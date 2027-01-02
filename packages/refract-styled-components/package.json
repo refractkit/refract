@@ -1,6 +1,6 @@
 {
   "name": "@refractkit/styled-components",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "The styled-components output adapter for @refractkit/core: your theme as modules for styled-components 6.",
   "keywords": [
     "refract",

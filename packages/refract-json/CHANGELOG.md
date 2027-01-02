@@ -1,5 +1,11 @@
 # @refractkit/json
 
+## 0.2.7
+
+### Patch Changes
+
+- Carries the printing code that the CSS and SCSS adapters share as of this release. What these two adapters print does not change.
+
 ## 0.2.6
 
 ### Patch Changes
