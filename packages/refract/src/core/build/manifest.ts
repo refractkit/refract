@@ -157,7 +157,7 @@ export function manifestOf(model: ThemeModel, config: ResolvedConfig, theme: Res
     }
   return {
     manifest: 1,
-    theme: { name: theme.name, prefix, strategy: printed.some((p) => p.atomic) ? "atomic" : "composed", root: config.root, layers: layerNames(deepest) },
+    theme: { name: theme.name, prefix, strategy: classWriter(printed, prefix)?.atomic && classWriter(printed, prefix)!.markup?.classes !== undefined ? "atomic" : "composed", root: config.root, layers: layerNames(deepest) },
     fonts: fontsOf(model, generated?.kind === "values" ? generated.values.slice(1) : [], islands),
     modes: Object.fromEntries(Object.entries(c.modes).filter(([, m]) => m.generated !== true).map(([k, m]) => [k, mode(k, m, prefix)])),
     breakpoints: Object.fromEntries(c.breakpoints.map((b) => [b.name, { px: b.px, query: `(width >= ${unit(b.px, c.queryUnit)})` }])),

@@ -238,7 +238,7 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
     expect(errors(atomic)).toEqual([]);
     expect(got).toEqual(["atomic", undefined]);
     // an adapter that prints classes and not atomic says so, once, and stands beside one that does: the manifest has the atomic strings
-    const of = (a: string, ...more: string[]) => { const x = seen(more.length > 0 ? ["composed", "atomic"] : ["composed"]); return { ...x, markup: () => ({ classes: { [a]: [`c-${a}`, ...more].join(" ") } }) }; };
+    const of = (a: string, ...more: string[]) => { const x = seen(more.length > 0 ? ["composed", "atomic"] : ["composed"]); return { ...x, capabilities: { ...x.capabilities, family: "css" }, markup: () => ({ classes: { [a]: [`c-${a}`, ...more].join(" ") } }) }; };
     const t = theme({ components: { card: { css: { color: "red" } } } });
     for (const adapters of [["css", "scss"], ["scss", "css"]]) {
       const r = await build(t, { strategy: "atomic", adapters } as never, { adapters: { css: of("card.root", "_red"), scss: of("card.root") } });
@@ -249,6 +249,9 @@ describe("2. the stop rule; an adapter instance fails alone", () => {
     }
     const alone = await build(t, { strategy: "atomic", adapters: ["scss"] } as never, { adapters: { scss: of("card.root") } });
     expect(JSON.parse(alone.files["manifest.json"] as string).theme.strategy).toBe("composed");
+    // a budget for classes nothing prints: a note of its own, which no level raises for the real budget
+    const idle = await build(t, { strategy: "atomic", budget: { classAtoms: 1, strict: true }, adapters: ["scss"] } as never, { adapters: { scss: of("card.root") } });
+    expect(idle.messages.filter((m) => m.path === "config.budget.classAtoms").map((m) => [m.level, m.code])).toEqual([["note", "build.budget-unused"]]);
   });
 
   it("an adapter that throws fails alone; its message names the instance", async () => {

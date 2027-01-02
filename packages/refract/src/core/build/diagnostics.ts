@@ -2,7 +2,7 @@
 // worked out from the model and the manifest's component and element entries; a selector is an adapter's print, so it is not here. Every identity is an owner path (`components.button.root`).
 import type { Rule, ThemeModel } from "../model/types.js";
 import { bare } from "../model/paint.js";
-import type { SizeReport } from "./size.js";
+import type { ClassStrings, SizeReport } from "./size.js";
 import { listsOf, textOf } from "./manifest-components.js";
 
 type Dict = Record<string, unknown>;
@@ -14,8 +14,8 @@ interface Identity {
   via?: string;
 }
 
-/** The diagnostics of one theme, version 1 (`size` is an optional key, added by the size report): `rules` by owner path (a part's ends in its part), each part with the rules of the mixins it uses; `noRules` the parts, the non-default axis values and the utilities no rule names. */
-export function diagnosticsOf(model: ThemeModel, components: Dict, elements: Dict, size?: SizeReport): Dict {
+/** The diagnostics of one theme, version 1 (`size` is an optional key, added by the size report; `classStrings` by `strategy: "atomic"`): `rules` by owner path (a part's ends in its part), each part with the rules of the mixins it uses; `noRules` the parts, the non-default axis values and the utilities no rule names. */
+export function diagnosticsOf(model: ThemeModel, components: Dict, elements: Dict, size?: SizeReport, classStrings?: ClassStrings): Dict {
   const context = model.context;
   const lists = listsOf(model);
   const byOwner = new Map<string, Rule[]>();
@@ -50,5 +50,5 @@ export function diagnosticsOf(model: ThemeModel, components: Dict, elements: Dic
     axesOf(`components.${name}`, c["axes"] as Axes);
   }
   for (const e of Object.values(elements) as Dict[]) axesOf(`globals.elements.${e["selector"] as string}`, e["axes"] as Axes);
-  return { diagnostics: 1, rules, noRules: { parts, axisValues, utilities: [] }, ...(size !== undefined && { size }) };
+  return { diagnostics: 1, rules, noRules: { parts, axisValues, utilities: [] }, ...(size !== undefined && { size }), ...(classStrings !== undefined && { classStrings }) };
 }

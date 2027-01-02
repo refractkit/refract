@@ -166,6 +166,9 @@ describe("what is shared, and what stays on the anchor", () => {
     expect(String(b["theme.css"])).toContain(".t_background-a");
     expect(String(a["scopes/rose.css"])).toContain(".t-button");
     expect(b["scopes/rose.css"]).toBe(a["scopes/rose.css"]);
+    // the layer of each of its rules comes after the layer the atoms of that band are in
+    const layers = /@layer ([^;{]+);/.exec(String(b["theme.css"]))![1]!.split(",").map((l) => l.trim());
+    for (const band of ["base", "interactive"]) expect(layers.indexOf(`refract.${band}.scopes.d1`)).toBeGreaterThan(layers.indexOf(`refract.${band}.parts`));
   });
   const first = async (): Promise<number> => { for (let seed = 1; ; seed++) if ((await sheet(base(components(seed)), "atomic")).classes["c1.root"]?.includes(" t_")) return seed; };
   it("a part's class string does not depend on the other components", async () => {
@@ -181,7 +184,7 @@ describe("what is shared, and what stays on the anchor", () => {
 describe("the class strings in the size report, and budget.classAtoms", () => {
   // by hand: `a` carries two atoms, `b` one (the colour, shared with `a`), `c` none (a literal stays on the anchor)
   const three = base({ a: { css: { color: ref("colors.a"), paddingInline: ref("layout.spacing.md") } }, b: { css: { color: ref("colors.a") } }, c: { css: { width: "10px" } } });
-  const run = async (config: R = {}): Promise<{ messages: R[]; size: R; summary: R; classes: string[] }> => {
+  const run = async (config: R = {}): Promise<{ messages: R[]; size: R; strings: R | undefined; summary: R; classes: string[] }> => {
     const r = (await build(three as never, { prefix: "t", strategy: "atomic", adapters: [{ use: "css" }], ...config } as never, { adapters: { css } } as never)) as unknown as R;
     // a build that fails writes nothing: only its messages
     const json = (name: string): R => JSON.parse(r["files"]?.[name] ?? "{}") as R;
@@ -189,34 +192,35 @@ describe("the class strings in the size report, and budget.classAtoms", () => {
     return {
       messages: (r["messages"] as R[]).filter((m) => m["path"] === "config.budget.classAtoms"),
       size: (json("diagnostics.json")["size"] ?? {}) as R,
+      strings: json("diagnostics.json")["classStrings"] as R | undefined,
       summary: r["summary"] as R,
       classes: Object.values(components).map((c) => (c as R)["parts"]["root"]["className"] as string),
     };
   };
   const A = "t-a t_px-md t_text-a", B = "t-b t_text-a", C = "t-c";
 
-  it("every number of the report, by hand; the summary's CSS row holds the same", async () => {
-    const { classes, size, summary, messages } = await run();
+  it("every number of the report, by hand; the summary holds the same", async () => {
+    const { classes, strings, summary, messages } = await run();
     expect(classes).toEqual([A, B, C]);
-    expect(size["classStrings"]).toEqual({
+    expect(strings).toEqual({
       atoms: 2,
-      shared: 1,
+      reused: 1,
       parts: 3,
       bytes: { total: A.length + B.length + C.length, max: A.length },
       perPart: { median: 1, max: 2 },
       most: [{ part: "a.root", atoms: 2, bytes: A.length }, { part: "b.root", atoms: 1, bytes: B.length }, { part: "c.root", atoms: 0, bytes: C.length }],
     });
-    expect(summary["css"][0]["classStrings"]).toEqual(size["classStrings"]);
+    expect(summary["classStrings"]).toEqual(strings);
     expect(messages).toEqual([]);
   });
   it("composed has no classStrings; the budget gets a note there, and strict does not make it a failure", async () => {
     const plain = await run({ strategy: "composed" });
-    expect(plain.size).not.toHaveProperty("classStrings");
-    expect(plain.summary["css"][0]).not.toHaveProperty("classStrings");
+    expect(plain.strings).toBeUndefined();
+    expect(plain.summary).not.toHaveProperty("classStrings");
     expect(plain.messages).toEqual([]);
     for (const strict of [false, true]) {
       const r = await run({ strategy: "composed", budget: { classAtoms: 1, strict } });
-      expect(r.messages.map((m) => [m["level"], m["code"]])).toEqual([["note", "build.budget"]]);
+      expect(r.messages.map((m) => [m["level"], m["code"]])).toEqual([["note", "build.budget-unused"]]);
       expect(r.messages[0]!["problem"]).toContain("nothing to count");
     }
   });

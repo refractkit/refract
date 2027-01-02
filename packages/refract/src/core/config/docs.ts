@@ -65,7 +65,7 @@ const ADAPTER: Record<string, string> = {
 };
 const BUDGET: Record<string, string> = {
   css: "The largest size of the main CSS output (theme.css and every component file), in kB (\"120kB\"); a kB is 1000 bytes.",
-  classAtoms: "The most atoms a part may have under atomic.",
+  classAtoms: "The most shared classes one part may carry under `strategy: \"atomic\"`.",
   strict: "Make every budget a build failure.",
 };
 

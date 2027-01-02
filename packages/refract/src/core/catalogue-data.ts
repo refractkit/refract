@@ -54,8 +54,11 @@ export interface CatalogueData {
 
 const sorted = (o: Readonly<Record<string, string>> | undefined): Record<string, string> => Object.fromEntries(Object.entries(o ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
-/** The catalogue of core and these subsystems as plain data (core's base rows first, as the build merges them). */
+const made = new WeakMap<readonly Subsystem[], CatalogueData>();
+/** The catalogue of core and these subsystems as plain data, made once per list (core's base rows first, as the build merges them). */
 export function catalogueData(subsystems: readonly Subsystem[]): CatalogueData {
+  const known = made.get(subsystems);
+  if (known !== undefined) return known;
   const { entries } = mergeCatalogue([CORE_SUBSYSTEM, ...subsystems]);
   const properties: Record<string, CatalogueDataEntry> = {};
   for (const name of Object.keys(entries).sort()) {
@@ -74,5 +77,7 @@ export function catalogueData(subsystems: readonly Subsystem[]): CatalogueData {
       ...(e.since && { since: e.since }),
     };
   }
-  return { version: 1, families: [...FAMILIES], starter: [...STARTER_FAMILIES], properties };
+  const data: CatalogueData = { version: 1, families: [...FAMILIES], starter: [...STARTER_FAMILIES], properties };
+  made.set(subsystems, data);
+  return data;
 }

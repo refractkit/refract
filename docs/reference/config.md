@@ -151,7 +151,7 @@ For the 2.9 kB theme of the [CLI](cli.md) page this prints `theme.ts: warning[bu
 | Key | Values | Default | What it does |
 | --- | --- | --- | --- |
 | `css` | `string` | not set | The largest size of the main CSS output (theme.css and every component file), in kB ("120kB"); a kB is 1000 bytes. |
-| `classAtoms` | `number` | not set | The most atoms a part may have under atomic. |
+| `classAtoms` | `number` | not set | The most shared classes one part may carry under `strategy: "atomic"`. |
 | `strict` | `boolean` | `false` | Make every budget a build failure. |
 <!-- /config-docs -->
 

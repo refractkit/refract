@@ -100,7 +100,7 @@ import { familyProperties, overridesOf } from "./overrides.js";
 import type { OverrideFamily, Varied } from "./overrides.js";
 import { runtimeSource } from "./runtime.js";
 import { diagnosticsOf } from "./diagnostics.js";
-import { budgetOver, classAtomsOver, classStringsOf, sizeReport } from "./size.js";
+import { budgetOver, classAtomsOver, measureClasses, sizeReport } from "./size.js";
 import type { Printed } from "./manifest.js";
 
 import { SELECTOR } from "../config/schema.js";
@@ -1535,16 +1535,12 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
     // what the class strings cost, from the ones the manifest lists: only `atomic` has atoms to count
     const limit = config.budget?.classAtoms;
     const classes = writer?.atomic ? writer.markup?.classes : undefined;
-    const strings = classes === undefined ? undefined : classStringsOf(classes, limit);
-    if (sized !== undefined && strings !== undefined) {
-      sized.report.classStrings = strings.report;
-      const row = sized.css.find((c) => c.instance === writer!.instance.name) ?? sized.css[0]!;
-      row.classStrings = strings.report;
-    }
+    const strings = classes === undefined ? undefined : measureClasses(classes, limit);
+    if (strings !== undefined && s.summary !== undefined) s.summary = { ...s.summary, classStrings: strings.report };
     if (sized !== undefined && s.summary !== undefined) s.summary = { ...s.summary, css: sized.css };
     if (limit !== undefined) {
-      if (config.strategy !== "atomic") emit(s, [msg("build.budget", "config.budget.classAtoms", 'nothing to count: budget.classAtoms counts the shared classes of strategy: "atomic", and this build is "composed"', 'set strategy: "atomic", or remove budget.classAtoms', { level: "note" })]);
-      else if (strings !== undefined && strings.over.length > 0) {
+      if (strings === undefined) emit(s, [msg("build.budget-unused", "config.budget.classAtoms", `nothing to count: budget.classAtoms counts the shared classes of strategy: "atomic", and ${config.strategy === "atomic" ? "no adapter of this build prints them" : 'this build is "composed"'}`, config.strategy === "atomic" ? "add the css or scss adapter, or remove budget.classAtoms" : 'set strategy: "atomic", or remove budget.classAtoms')]);
+      else if (strings.over.length > 0) {
         const o = classAtomsOver(strings.over, limit, config.budget?.strict === true);
         emit(s, [msg("build.budget", "config.budget.classAtoms", o.problem, o.fix)]);
       }
@@ -1556,7 +1552,7 @@ const adaptersStage: StageFn = async (s): Promise<StageTrace["status"]> => {
         if (config.adapters.length > 0 && config.adapters.every((a) => a.use !== "css")) emit(s, [msg("build.budget", "config.budget.css", "no CSS output to measure: budget.css counts the CSS adapter's theme.css and component files (SCSS is not measured yet)", "add a css adapter, or remove budget.css")]);
       } else emit(s, budgetOver(sized.report, sized.rank, budget, config.budget?.strict === true).map((o) => msg("build.budget", "config.budget.css", o.problem, o.fix)));
     }
-    s.files = { "manifest.json": `${JSON.stringify(manifest, null, 2)}\n`, "diagnostics.json": `${JSON.stringify(diagnosticsOf(s.model, manifest["components"] as Record<string, unknown>, manifest["elements"] as Record<string, unknown>, size), null, 2)}\n` };
+    s.files = { "manifest.json": `${JSON.stringify(manifest, null, 2)}\n`, "diagnostics.json": `${JSON.stringify(diagnosticsOf(s.model, manifest["components"] as Record<string, unknown>, manifest["elements"] as Record<string, unknown>, size, strings?.report), null, 2)}\n` };
   }
   // the derivations module's size (Q823): the first instance (in written order) that printed a file marked `role: "derivations"`; the gzip size comes from `options.gzipSize` (the CLI's gzip -9) and nowhere else
   const first = config.adapters.find((a) => measured[a.name] !== undefined);

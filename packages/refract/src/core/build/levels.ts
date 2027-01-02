@@ -76,9 +76,7 @@ export function effectiveLevels(messages: readonly Message[], map: Readonly<Reco
     const registered = (CODES as Record<string, { level: Level } | undefined>)[m.code]?.level;
     const wanted = hasOwn(map, m.code) ? map[m.code] : undefined;
     let level: MessageLevel = m.level;
-    // a `build.budget` note says a budget has nothing to count, so nothing is over: `budget.strict` (or the map) never makes it a failure
-    const nothingOver = m.code === "build.budget" && m.level === "note" && wanted === "error";
-    if (wanted !== undefined && registered !== "error" && m.level !== "error" && !nothingOver) level = wanted;
+    if (wanted !== undefined && registered !== "error" && m.level !== "error") level = wanted;
     if (strict && m.code === NOT_YET_CODE) level = "error"; // over the map, even an "off" (C40)
     if (level === "off") continue;
     out.push(level === m.level ? m : { ...m, level });

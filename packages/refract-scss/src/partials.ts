@@ -20,12 +20,12 @@ export const rewrite: PrintRewrite = {
 const notLoaded = (what: string, names: readonly string[]): string => (names.length === 0 ? "" : `// ${what}\n${names.map((n) => `//   @use "<this folder>/${n}" as *;\n`).join("")}`);
 
 /** The file a rule would have been printed in. */
-function fileOf(rule: Rule): string {
+function fileOf(rule: Rule, atomic: boolean): string {
   const { kind, path } = rule.owner;
   if (kind === "structural") return "scss/_structures.scss";
   if (kind === "utility") return "scss/_utilities.scss";
   if (kind === "global") return path.startsWith("globals.reset.") ? "scss/_reset.scss" : "scss/_globals.scss";
-  return `scss/components/_${kebab(path.slice("components.".length))}.scss`;
+  return atomic ? "scss/_components.scss" : `scss/components/_${kebab(path.slice("components.".length))}.scss`;
 }
 
 const FONTS_NOTE = "// The theme's font faces are a file of their own, as fonts.css is: add `@use \"<this folder>/fonts\";` beside the theme in the app's root stylesheet.\n";
@@ -71,7 +71,7 @@ export function partials(model: ThemeModel, core: Core, ctx: PrintContext): Part
   const isAtom = (p: RulePiece): boolean => p.kind === "utility" && p.owner === "atoms";
   const said = new Set<string>();
   for (const { rule, why } of rules.skipped) {
-    const problem = `the scss adapter cannot print the rule ${rule.source} (${why}), so it is left out of ${fileOf(rule)}`;
+    const problem = `the scss adapter cannot print the rule ${rule.source} (${why}), so it is left out of ${fileOf(rule, atomic)}`;
     if (!said.has(problem)) ctx.report({ code: "scss.no-form", path: rule.source, problem, fix: "it is printed when the state or value reaches what the adapter can write; remove the rule to silence this" });
     said.add(problem);
   }

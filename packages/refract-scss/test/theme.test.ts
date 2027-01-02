@@ -42,7 +42,7 @@ async function cases(): Promise<Case[]> {
     out.push({ name: `starter + ${t}`, theme: { ...template, extends: starter }, config: { prefix: "st" } });
   }
   // the same themes under `atomic`: shared classes between the parts' rules
-  for (const c of out.filter((x) => ["worked", "extras", "utilities", "starter"].includes(x.name))) out.push({ ...c, name: `${c.name}, atomic`, config: { ...c.config, strategy: "atomic" } });
+  for (const c of out.filter((x) => ["worked", "extras", "utilities", "starter"].includes(x.name))) out.push({ ...c, name: `${c.name}, atomic`, config: { ...c.config, strategy: "atomic" }, ...(c.name === "starter" && { options: { ...c.options, readable: true, forcedColors: true } }) });
   // the same in every other place CSS text goes: a token, a keyframe, an at-rule, a selector; `readable` comments too
   out.push({
     name: "awkward everywhere",

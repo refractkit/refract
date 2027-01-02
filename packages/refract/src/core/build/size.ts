@@ -25,8 +25,6 @@ export interface CssSummary {
   brotli?: number;
   /** When the instance prints utility classes: the report's `utilities` for it, and the gzip bytes of the utility layers when counted. */
   utilities?: UtilityReport & { gzip?: number };
-  /** What the theme's class strings cost under `strategy: "atomic"`; on one instance, the one that writes them (else the first). */
-  classStrings?: ClassStrings;
 }
 /** One part's class string: its atoms (the classes after the first) and its UTF-8 bytes. */
 export interface PartClasses {
@@ -39,7 +37,7 @@ export interface ClassStrings {
   /** The distinct atoms. */
   atoms: number;
   /** The atoms two or more parts carry. */
-  shared: number;
+  reused: number;
   /** The parts with a class string. */
   parts: number;
   bytes: { total: number; max: number };
@@ -90,8 +88,6 @@ export interface SizeReport {
   alternatives: { limit: number; count: number; max: number; tokens: { token: string; mode: string; alternatives: number }[] };
   /** Goal 6's three exceptions, in one place. They are standing facts about this theme (data, true on every build that has the feature), not events of this build. */
   rebuildCosts: { brandRebuildsMain?: { brands: number }; deepestDepth?: { depth: number; islands: string[] }; paddingRenumbers?: { mode: string; padLines: number; values: number }[] };
-  /** Present only under `strategy: "atomic"`. */
-  classStrings?: ClassStrings;
 }
 
 interface Block {
@@ -355,7 +351,7 @@ export function sizeReport(outputs: Readonly<Record<string, Readonly<Record<stri
 const bytesText = (n: number): string => `${n.toLocaleString("en-US")} B`;
 
 /** The class strings of every part (`button.root` → `"button t_p_md"`), measured; `over` lists every part with more atoms than `limit`. Parts go by atoms, most first, then by name. */
-export function classStringsOf(classes: Readonly<Record<string, string>>, limit = Infinity): { report: ClassStrings; over: PartClasses[] } {
+export function measureClasses(classes: Readonly<Record<string, string>>, limit = Infinity): { report: ClassStrings; over: PartClasses[] } {
   const carriers = new Map<string, number>();
   const parts = Object.entries(classes).map(([part, text]): PartClasses => {
     const atoms = text.split(" ").filter(Boolean).slice(1);
@@ -368,7 +364,7 @@ export function classStringsOf(classes: Readonly<Record<string, string>>, limit 
   const median = n === 0 ? 0 : (parts[(n - 1) >> 1]!.atoms + parts[n >> 1]!.atoms) / 2;
   const report: ClassStrings = {
     atoms: carriers.size,
-    shared: [...carriers.values()].filter((c) => c > 1).length,
+    reused: [...carriers.values()].filter((c) => c > 1).length,
     parts: n,
     bytes: { total: parts.reduce((t, p) => t + p.bytes, 0), max: parts.reduce((m, p) => Math.max(m, p.bytes), 0) },
     perPart: { median, max: parts[0]?.atoms ?? 0 },

@@ -780,7 +780,7 @@ Keys: `strategy`.
 | Value | What it does |
 | --- | --- |
 | `"composed"` | one class per part, with every declaration of the part |
-| `"atomic"` | shared classes of one declaration each |
+| `"atomic"` | each part's own class and shared classes of one declaration each (experimental) |
 
 **Default:** `composed`.
 

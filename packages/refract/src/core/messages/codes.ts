@@ -180,6 +180,7 @@ export const CODES = {
   "build.no-generator": code("error", "build", "no-generator"),
   "build.generator-invalid": code("error", "build", "generator-invalid"),
   "build.budget": code("warning", "build", "budget"),
+  "build.budget-unused": code("note", "build", "budget-unused"),
   "adapter.not-yet": code("error", "adapter", "not-yet"),
   "adapter.not-installed": code("error", "adapter", "not-installed"),
   "adapter.failed": code("error", "adapter", "failed"),

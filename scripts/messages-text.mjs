@@ -299,6 +299,7 @@ export const TEXT = {
   "build.floor-failed": ["the build could not work out the browser floor", "run again; report it if it repeats", "clibuild"],
   "build.no-generator": ["a token writes a key (such as `ladder`) that no foundation has a generator for", "remove the key, or write it under a foundation that has that generator (a ladder is a `colors` key, a scale a key of the foundation that lists it)", "foundations"],
   "build.generator-invalid": ["a generator's input is wrong: a scale's `base` is text, not a number or a length; a generator key and `base` both give the value; a generator key (a `ladder`, a `scale`) is written in a mode entry that cannot read it; a ladder label is not in its curve and has no pin; or a token the generator made writes its own key", "write the base as a number (`base: 200`) or a reference to one; write the generator key alone, or `base` with the key set to `true`; write the key on the token itself, not in the mode entry; pin the label in `at`, or use `curve: \"linear\"`", "anatomy"],
+  "build.budget-unused": ["`budget.classAtoms` is set, and no adapter prints `strategy: \"atomic\"`, so there is nothing to count", "set the strategy, or remove the budget", "buildconfig"],
   "build.budget": ["the output is over the size budget", "raise the budget, or print less", "buildconfig"],
   // ---- adapter
   "adapter.not-yet": ["an adapter or option is not built yet (`values: \"baked\"`)", "use the adapter or option that is built", "adapters"],

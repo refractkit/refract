@@ -349,7 +349,6 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
   };
   /** The model the build made, or a throw. */
   const own = (model: ThemeModel): ThemeModel => (readerOf(model), model);
-  let named: CatalogueData | undefined; // made once: a build names thousands of declarations
   return {
     values: (model) => {
       const byPath = new Map(own(model).tokens.map((t) => [t.path, t] as const));
@@ -424,7 +423,7 @@ export function createCore(skip: ReadonlySet<string> = new Set(), cascade: Capab
     mixinVarName,
     partVarName,
     className,
-    atomName: (model, d, c, o) => catalogue && atomName(own(model), (named ??= catalogue()), d, c, o?.prefix),
+    atomName: (model, d, c, o) => catalogue && atomName(own(model), catalogue(), d, c, o?.prefix),
     anchorName,
     attributeName,
     modeAttributeName,

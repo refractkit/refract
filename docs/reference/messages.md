@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 340 codes: 250 of the core and 90 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 341 codes: 251 of the core and 90 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `scss`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -49,7 +49,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | [cascade](#cascade-which-rule-wins) | Which rule wins | 14 |
 | [value](#value-values-and-functions) | Values and functions | 36 |
 | [merge](#merge-child-themes) | Child themes | 18 |
-| [build](#build-the-build-of-a-whole-theme) | The build of a whole theme | 49 |
+| [build](#build-the-build-of-a-whole-theme) | The build of a whole theme | 50 |
 | [adapter](#adapter-adapters) | Adapters | 12 |
 | [config](#config-the-config-file-and-the-theme-list) | The config file and the theme list | 30 |
 | [project](#project-the-committed-output) | The committed output | 7 |
@@ -273,6 +273,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | <a id="build.no-generator"></a>`build.no-generator` | error | a token writes a key (such as `ladder`) that no foundation has a generator for | remove the key, or write it under a foundation that has that generator (a ladder is a `colors` key, a scale a key of the foundation that lists it) | [anatomy](../theme/anatomy.md#foundations) |
 | <a id="build.generator-invalid"></a>`build.generator-invalid` | error | a generator's input is wrong: a scale's `base` is text, not a number or a length; a generator key and `base` both give the value; a generator key (a `ladder`, a `scale`) is written in a mode entry that cannot read it; a ladder label is not in its curve and has no pin; or a token the generator made writes its own key | write the base as a number (`base: 200`) or a reference to one; write the generator key alone, or `base` with the key set to `true`; write the key on the token itself, not in the mode entry; pin the label in `at`, or use `curve: "linear"` | [anatomy](../theme/anatomy.md) |
 | <a id="build.budget"></a>`build.budget` | warning | the output is over the size budget | raise the budget, or print less | [build config](../theme/build-config.md) |
+| <a id="build.budget-unused"></a>`build.budget-unused` | note | `budget.classAtoms` is set, and no adapter prints `strategy: "atomic"`, so there is nothing to count | set the strategy, or remove the budget | [build config](../theme/build-config.md) |
 
 ## adapter: Adapters
 

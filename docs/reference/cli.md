@@ -137,7 +137,7 @@ prints the changed files per output with the build summary.
 <a id="rule-build-summary"></a>
 The summary has a line for each fact the build found: a padded mode, a live tree, a brand, an island, the derivations
 module and its size; then the CSS size per instance, followed under `strategy: "atomic"` ([Values](values.md#values-strategy)) by a line about the class
-strings (`shared classes: 195, 4 per part (median), 19 at most (button.root)`), and with a further line when it prints
+strings (`shared classes: 195 (80 on two or more parts), 4 per part (median), 19 at most (button.root)`), and with a further line when it prints
 [utility classes](../theme/utility-classes.md#what-it-costs) (their count and bytes, and the family with the most bytes with how many of its classes carry a prefix, as in `css utilities: 893 classes, 78.4 kB, 6.0 kB gzip, largest family colors (55.1 kB, 396 of 594 classes prefixed)`, printed under the `css:` line), the browser floor, the token types file, the `wrote` line, a
 pointer to the variable names, and the counts. This is the line form, what a pipe or a CI log gets; a terminal gets
 [the form below](#rule-output-forms), with the same facts.

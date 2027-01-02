@@ -155,38 +155,60 @@ export function utilityClass(value: string, pre: string, o: UtilityNameOptions =
   const name = printed(v, o);
   return { name, value: v, selector: `.${cssEscape(name)}`, ...(pre !== "" && { conditions: pre }) };
 }
-const meaningCache = new WeakMap<CatalogueData, WeakMap<ReadonlySet<string>, Map<string, string[]>>>();
+/** What a catalogue's rows call themselves: per head (`p`, `bg`, `background`) the properties that start a token's name with it, and per keyword name how many properties have it. */
+interface Heads { readonly heads: ReadonlyMap<string, readonly { readonly property: string; readonly row: Row }[]>; readonly roots: ReadonlyMap<string, readonly { readonly property: string; readonly row: Row }[]>; readonly words: ReadonlyMap<string, number> }
+const headCache = new WeakMap<CatalogueData, Heads>();
+const pathCache = new WeakMap<ReadonlySet<string>, ReadonlyMap<string, readonly string[]>>();
+const into = <T>(m: Map<string, T[]>, k: string, v: T): void => void (m.get(k)?.push(v) ?? m.set(k, [v]));
+function headsOf(catalogue: CatalogueData): Heads {
+  let h = headCache.get(catalogue);
+  if (h === undefined) {
+    const heads = new Map<string, { property: string; row: Row }[]>(), roots = new Map<string, { property: string; row: Row }[]>(), words = new Map<string, number>();
+    for (const [property, entry] of Object.entries(catalogue.properties)) {
+      const row = entryRows(catalogue, property, entry)[0]!;
+      // the `background` shorthand is read by the colour's row, under its own name
+      for (const [name, head] of [[property, headOf(row)], ...(property === "backgroundColor" ? [["background", "background"]] : [])] as [string, string][]) {
+        into(heads, head, { property: name, row });
+        into(roots, row.shared && row.short?.root !== true ? kebab(name) : head, { property: name, row });
+        for (const k of Object.keys(keywordsOf(row))) {
+          const word = row.short === undefined ? k : `${head}-${k}`;
+          words.set(word, (words.get(word) ?? 0) + 1);
+        }
+      }
+    }
+    headCache.set(catalogue, (h = { heads, roots, words }));
+  }
+  return h;
+}
 /**
  * Whether an atom may take the name of this value (the name without its condition): only when the theme's tokens and the catalogue give that name no other meaning, whatever the components use, so a part's
  * class string never depends on another part. A token goes before a keyword; two tokens with one name (`colors.sm` and `typography.fontSize.sm` are both `text-sm`) share none.
  */
 export function atomIsSole(name: string, mine: { readonly property: string; readonly token?: string }, catalogue: CatalogueData, tokens: ReadonlySet<string>): boolean {
-  let per = meaningCache.get(catalogue);
-  if (per === undefined) meaningCache.set(catalogue, (per = new WeakMap()));
-  let all = per.get(tokens);
-  if (all === undefined) {
-    per.set(tokens, (all = new Map()));
-    const has = (p: string): boolean => tokens.has(p);
-    const add = (r: Row, v: UtilityValue, head = headOf(r), property = r.property): void => {
-      const n = nameRow(r, v, has, {});
-      if ("bad" in n) return;
-      const as = head === headOf(r) ? n.value : n.value.replace(/^[^-]+/, head);
-      const id = v.token === undefined ? "" : `${property} ${v.token}`;
-      const had = all!.get(as);
-      if (had === undefined) all!.set(as, [id]);
-      else had.push(id);
-    };
-    for (const [property, entry] of Object.entries(catalogue.properties)) {
-      const r = entryRows(catalogue, property, entry)[0]!;
-      for (const [x, as] of property === "backgroundColor" ? ([[undefined, undefined], ["background", "background"]] as const) : ([[undefined, undefined]] as const)) {
-        for (const keyword of Object.keys(keywordsOf(r))) add(r, { keyword }, x, as);
-        for (const token of tokens) add(r, { token }, x, as);
-      }
+  const { heads, roots, words } = headsOf(catalogue);
+  let paths = pathCache.get(tokens);
+  if (paths === undefined) {
+    const made = new Map<string, string[]>();
+    for (const t of tokens) into(made, classPath(t), t);
+    pathCache.set(tokens, (paths = made));
+  }
+  const other = (property: string, token: string): boolean => property !== mine.property || token !== mine.token;
+  // the name of a domain's own token
+  for (const { property, row } of roots.get(name) ?? []) {
+    const first = domainsOf(row)[0];
+    if (first !== undefined && tokens.has(first) && other(property, first)) return false;
+  }
+  for (let i = name.indexOf("-"); i > 0; i = name.indexOf("-", i + 1)) {
+    const rest = name.slice(i + 1);
+    for (const { property, row } of heads.get(name.slice(0, i)) ?? []) {
+      const first = domainsOf(row)[0];
+      // a token inside the short's domain is named by the path in it, any other by its full path
+      const within = first === undefined ? [] : (paths.get(`${classPath(first)}-${rest}`) ?? []).filter((t) => inDomain(t, first));
+      const full = (paths.get(rest) ?? []).filter((t) => first === undefined || !inDomain(t, first));
+      if ([...within, ...full].some((t) => other(property, t))) return false;
     }
   }
-  const got = all.get(name) ?? [];
-  const named = got.filter((x) => x !== "");
-  return mine.token === undefined ? got.length <= 1 : named.every((x) => x === `${mine.property} ${mine.token}`);
+  return mine.token !== undefined || (words.get(name) ?? 0) <= 1;
 }
 const named = (r: Row, v: UtilityValue, set: ReadonlySet<string>, o: UtilityNameOptions): UtilityNameResult => {
   const n = nameRow(r, v, (p) => set.has(p), o);

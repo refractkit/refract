@@ -2,7 +2,7 @@
 // theme mode (the one that declares `scheme`), and its own table gives a token of a kind without `fold` (a non-colour token) a value, in the theme or in any brand (the union, Q794); `pad: false` turns it off.
 // The summary lists the user-flipped modes, and a `flip: false` mode that `pad: true` pads (Q-F12).
 import type { LiveTree } from "./live.js";
-import type { CssSummary } from "./size.js";
+import type { ClassStrings, CssSummary } from "./size.js";
 import type { AdapterFloor } from "../output/adapter.js";
 import type { Context, ModeInfo, ThemeModel, Token } from "../model/types.js";
 
@@ -18,6 +18,8 @@ export interface ModeReport {
 }
 /** What `build()` reports beside `messages`: the mode fields so far. */
 export interface BuildSummary {
+  /** What the class strings cost; present when an adapter printed `strategy: "atomic"`. */
+  classStrings?: ClassStrings;
   modes: Record<string, ModeReport>;
   /** The live trees: one per live seed or `{ external }` / `{ var }` source, with the tokens in its closure. */
   live: LiveTree[];

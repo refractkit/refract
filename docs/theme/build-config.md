@@ -137,7 +137,7 @@ export default {
 
 With `strict: true` a budget that is over fails the build instead, and nothing is written. The message names the costliest parts, for example: `css prints 3,068 B of CSS in theme.css and the component files, 2,068 B over 1kB; the costliest are component button (1,140 B), component card (903 B)`. Every build also reports bytes per layer and per component, in `refract/diagnostics.json`.
 
-`budget.classAtoms` is the most shared classes (atoms) one part may carry under `strategy: "atomic"` ([Values](../reference/values.md#values-strategy)). A part with more warns, and with `strict: true` fails the build. The message names the parts with the most. Split such a part, or use `strategy: "composed"`. Under `composed` there are no atoms, and the build only notes that. An `atomic` build also prints a line about the class strings, such as `classes: 195 shared, 4 per part (median), 19 at most (button.root)`, and `refract/diagnostics.json` has the details.
+`budget.classAtoms` is the most shared classes (atoms) one part may carry under `strategy: "atomic"` ([Values](../reference/values.md#values-strategy)). A part with more warns, and with `strict: true` fails the build. The message names the parts with the most. Split such a part, or use `strategy: "composed"`. Under `composed` there are no atoms, and the build only notes that. An `atomic` build also prints a line about them, such as `shared classes: 195 (80 on two or more parts), 4 per part (median), 19 at most (button.root)`, and `refract/diagnostics.json` has the details.
 
 ### Choose which tokens are printed
 

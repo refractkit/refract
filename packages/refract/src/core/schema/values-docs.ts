@@ -657,7 +657,7 @@ export const VALUE_DOCS: readonly ValueSetDoc[] = [
     keys: ["strategy"],
     values: {
       composed: "one class per part, with every declaration of the part",
-      atomic: "shared classes of one declaration each",
+      atomic: "each part's own class and shared classes of one declaration each (experimental)",
     },
     defaults: "`composed`",
     elsewhere: "config",

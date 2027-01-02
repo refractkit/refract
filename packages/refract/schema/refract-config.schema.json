@@ -597,7 +597,7 @@
         "classAtoms": {
           "type": "integer",
           "exclusiveMinimum": 0,
-          "description": "The most atoms a part may have under atomic."
+          "description": "The most shared classes one part may carry under `strategy: \"atomic\"`."
         },
         "strict": {
           "type": "boolean",

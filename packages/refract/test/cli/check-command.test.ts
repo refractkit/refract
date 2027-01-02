@@ -320,7 +320,7 @@ describe("4. SCSS $unlayered includes", () => {
     put(dir, "refract.config.json", JSON.stringify({ adapters: [{ use: "css" }], strategy: "atomic" }));
     const lines = (await run(dir, "build")).out.split("\n");
     const at = lines.findIndex((l) => l.startsWith("css: "));
-    expect(lines[at + 1]).toMatch(/^shared classes: \d+, [\d.]+ per part \(median\), \d+ at most \(button\.\w+\)$/);
+    expect(lines[at + 1]).toMatch(/^shared classes: \d+ \(\d+ on two or more parts\), [\d.]+ per part \(median\), \d+ at most \(button\.\w+\)$/);
   });
 
   it("--strict raises the unbuilt-feature warnings (build.not-yet) to errors: counts and text agree, exit 1", async () => {
