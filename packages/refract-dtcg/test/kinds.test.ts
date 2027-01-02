@@ -259,9 +259,9 @@ describe("fromDTCGValue", () => {
     expect(ok("color", { $ref: "#/colors/brand~1x/500" })).toEqual({ ref: "colors.brand/x.500" });
   });
 
-  it("a colour in another space is its own CSS form, never read as sRGB", () => {
+  it("a colour in another space is oklch(), hsl() or converted to oklch(), never read as sRGB", () => {
     expect(ok("color", { colorSpace: "oklch", components: [0.5, 0.1, 250], alpha: 1 })).toBe("oklch(0.5 0.1 250)");
-    expect(ok("color", { colorSpace: "display-p3", components: [0.2, 0.4, 0.6], alpha: 0.5, hex: "#336699" })).toBe("color(display-p3 0.2 0.4 0.6 / 0.5)");
+    expect(ok("color", { colorSpace: "display-p3", components: [0.2, 0.4, 0.6], alpha: 0.5, hex: "#336699" })).toBe("oklch(0.49759 0.11183 244.701 / 0.5)"); // core has no color(), so converted (colour-spaces.ts)
     expect(ok("color", { colorSpace: "hsl", components: [210, 50, 40] })).toBe("hsl(210 50% 40%)");
     expect(f("color", { colorSpace: "klein-blue", components: [1, 2, 3] })).toEqual({ value: undefined, reason: "invalid color" });
   });

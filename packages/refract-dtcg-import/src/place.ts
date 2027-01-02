@@ -54,6 +54,29 @@ function longest(segs: string[], rows: Row[], pick: (r: Row) => string[]): Hit |
   return top;
 }
 
+/** The number of one-letter edits between two words. */
+const edits = (a: string, b: string): number => {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next.push(Math.min(next[j - 1]! + 1, row[j]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    row = next;
+  }
+  return row[b.length]!;
+};
+/** The three slots that take the type whose hints come nearest to a segment of the path, each with its nearest hint: `spacing (layout.spacing)`. */
+const nearest = (segs: string[], rows: Row[]): string =>
+  rows
+    .flatMap((row) => {
+      const scored = row.hints.map((hint) => ({ hint, far: Math.min(...segs.map((s) => edits(s, hint) / Math.max(s.length, hint.length))) }));
+      scored.sort((a, b) => a.far - b.far);
+      return scored.length === 0 ? [] : [{ row, ...scored[0]! }];
+    })
+    .sort((a, b) => a.far - b.far)
+    .slice(0, 3)
+    .map((x) => `\`${x.hint}\` for ${x.row.path}`)
+    .join(", ");
+
 export type Placement = ({ slot: Row } & Match) | { why: string };
 /** The slot a token goes to by its `$type` and path, and where its hint sits in the path. */
 export function place(type: string, segs: string[]): Placement {
@@ -64,7 +87,7 @@ export function place(type: string, segs: string[]): Placement {
   // a loosely typed token goes only where a strong hint names the slot (Q1151); a weak hint never does
   const strong = longest(kebabs, rows, (r) => r.hints);
   const hit = strong ?? longest(kebabs, rows.filter((r) => !loose(r, type)), (r) => r.weak);
-  if (hit === undefined) return colour ? { slot: rows[0]!, start: 0, end: 0 } : { why: "no hint matched" }; // a colour needs no hint
+  if (hit === undefined) return colour ? { slot: rows[0]!, start: 0, end: 0 } : { why: `no hint matched (nearest: ${nearest(kebabs, rows)})` }; // a colour needs no hint
   if (hit.slots.size > 1) return { why: `a tie between ${[...hit.slots.keys()].join(" and ")}` };
   const [path, m] = [...hit.slots][0]!;
   return { slot: rowOf(path)!, ...m };

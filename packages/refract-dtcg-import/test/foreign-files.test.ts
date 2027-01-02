@@ -112,7 +112,8 @@ describe("fields a composite does not have", () => {
   it("are listed with their token, and kept with it", async () => {
     const r = await imp({ text: { title: { $type: "typography", $value: { fontFamily: ["Inter"], fontSize: px(20), fontWeight: 700, lineHeight: 1.2, letterSpacing: px(0), marginTop: px(8), color: "#111111" } } } });
     expect(r.raw.typography.mixins.title.$extensions[PROFILE].fields).toEqual({ marginTop: px(8), color: "#111111" });
-    expect(r.of("import.field-unknown")).toMatch(/typography\.mixins\.title|text\.title \(typography: marginTop\).*text\.title \(typography: color\)/s);
+    expect(r.of("import.field-unknown")).toContain("text.title (typography: marginTop)");
+    expect(r.of("import.field-unknown")).toContain("text.title (typography: color)");
   });
   it("of a shadow layer too", async () => {
     const r = await imp({ shadow: { sm: { $type: "shadow", $value: [{ offsetX: px(0), offsetY: px(1), blur: px(2), spread: px(0), color: hex("#000000"), glow: true }] } } });
@@ -145,7 +146,7 @@ describe("the reason of every unplaced token", () => {
   const many: R = { misc: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`t${i}`, { $type: "dimension", $value: px(i) }])) };
   it("is its `why`, and the message says where the list is", async () => {
     const r = await imp({ ...many, color: { bad: { $type: "color", $value: "nope" } } });
-    expect(Object.values(r.unplaced).map((u) => (u as R).why)).toEqual([...Array(10).fill("no hint matched"), "color: invalid color"]);
+    expect(Object.values(r.unplaced).map((u) => (u as R).why)).toEqual([...Array(10).fill(expect.stringMatching(/^no hint matched \(nearest: /)), 'color: "nope" is no colour']);
     expect(r.of("import.unplaced")).toContain("and 2 more");
     for (const code of ["import.unplaced", "import.value-unread"]) expect(r.of(code)).toContain(`$extensions["${PROFILE}"].unplaced`);
   });
@@ -173,13 +174,5 @@ describe("a family name with an apostrophe", () => {
     const out = await build(r.raw as never, { prefix: "df", adapters: [dtcg] } as never);
     const text = Object.values(out.outputs["dtcg"] as Record<string, string>).join("\n").replace(/\s+/g, "");
     expect(text).toContain(`["Bob'sFont","sans-serif"]`);
-  });
-});
-
-describe("a group that takes its tokens from another (`$extends`)", () => {
-  it("is not read, and the message says what is missing", async () => {
-    const r = await imp({ color: { $type: "color", a: { x: colour("#111111") }, b: { $extends: "{color.a}", y: colour("#222222") } } });
-    expect(r.of("import.group-unplaced")).toContain("the tokens it inherits are missing from the raw theme: color.b ($extends: \"{color.a}\")");
-    expect(r.raw.$extensions[PROFILE].groups["color.b"]).toEqual({ $extends: "{color.a}" });
   });
 });

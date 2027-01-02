@@ -1,6 +1,7 @@
 // The value shapes of DTCG 2025.10, in one place (Q1116, replacing Q1115): the DTCG adapter prints them, and the JSON adapter follows them (Q779).
 // `dtcgValue` returns `{ $type, $value }` or `undefined` when DTCG 2025.10 has no type for the value or the value is not valid for it; `dtcgShape` is the same conversion without the type (the JSON adapter's literal leaves).
 import type { Core, EntryValue, Expr } from "@refractkit/core/adapter";
+import { converts, toOklch } from "./colour-spaces.js";
 
 type Json = unknown;
 type Dict = Record<string, unknown>;
@@ -244,7 +245,7 @@ export const dtcgValue = (core: Core, v: EntryValue, kind: string, d?: Expr): Ty
 // ---- the way back: a DTCG value to the raw-theme value an importer writes (steps S3 to S5)
 
 /** What `fromDTCGValue` gives: the raw-theme value (what the grammar accepts: `"#336699"`, `{ ref: "colors.x" }` for an alias, a shadow layer `{ offsetY: 2, blur: 4, color: … }`, a mixin `{ css: { … } }`), what to keep in the token's `$extensions`, and notes on what it changed; or why there is none. */
-export type FromDtcg = { value: unknown; extensions?: Record<string, unknown>; notes?: string[] } | { value: undefined; reason: string };
+export type FromDtcg = { value: unknown; extensions?: Record<string, unknown>; notes?: string[]; converted?: string[] } | { value: undefined; reason: string };
 const PROFILE = "com.refractkit.profile";
 class Bad extends Error {}
 const fail = (reason: string): never => {
@@ -258,34 +259,36 @@ const aliasPath = (v: unknown): string | undefined => {
   return undefined;
 };
 const hex2 = (n: number): string => Math.round(n * 255).toString(16).padStart(2, "0");
-const CSS_FUNCTIONS: Record<string, (c: string[]) => string> = {
-  hsl: (c) => `hsl(${c[0]} ${c[1]}% ${c[2]}%`,
-  hwb: (c) => `hwb(${c[0]} ${c[1]}% ${c[2]}%`,
-  lab: (c) => `lab(${c.join(" ")}`,
-  lch: (c) => `lch(${c.join(" ")}`,
-  oklab: (c) => `oklab(${c.join(" ")}`,
+/** The spaces of the colour module core's colour syntax takes, written as they are (`srgb` apart, which is hex): each the text without its closing parenthesis, `none` kept. */
+const CSS_FUNCTIONS: Record<string, (c: (number | "none")[]) => string> = {
+  hsl: (c) => `hsl(${c[0]} ${c.slice(1).map((x) => (x === "none" ? x : `${x}%`)).join(" ")}`,
   oklch: (c) => `oklch(${c.join(" ")}`,
 };
-const CSS_SPACES = new Set(["srgb-linear", "display-p3", "a98-rgb", "prophoto-rgb", "rec2020", "xyz", "xyz-d50", "xyz-d65"]);
+/** The colour spaces `fromDTCGValue` converted while it read one value (it reads synchronously, and empties this first). */
+const converted = new Set<string>();
 
-/** A DTCG colour as the raw theme's colour text: `#rrggbb` (an sRGB colour, `rgb(r g b / a)` when translucent), else the colour in its own space (`oklch(0.5 0.1 250)`, `color(display-p3 0.2 0.4 0.6)`), never read as sRGB. */
+/** A DTCG colour as the raw theme's colour text: `#rrggbb` (an sRGB colour, `rgb(r g b / a)` when translucent), `hsl()` or `oklch()` as written, and any other space of the colour module converted to `oklch()` (no clipping; the space is noted). */
 const colourRaw = (v: unknown, where: string): string => {
   if (!isDict(v)) return fail(`invalid ${where}`);
   const space = v["colorSpace"];
   const alpha = typeof v["alpha"] === "number" ? v["alpha"] : 1;
   if (alpha < 0 || alpha > 1) return fail(`invalid ${where}`);
   const comps = Array.isArray(v["components"]) ? (v["components"] as unknown[]) : undefined;
-  const words = comps?.every((c) => typeof c === "number" || c === "none") ? comps.map(String) : undefined;
+  const words = comps?.length === 3 && comps.every((c) => (typeof c === "number" && Number.isFinite(c)) || c === "none") ? (comps as (number | "none")[]) : undefined;
   const tail = alpha === 1 ? ")" : ` / ${alpha})`;
   if (space === "srgb") {
-    const hex = typeof v["hex"] === "string" && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v["hex"]) ? v["hex"].slice(0, 7).toLowerCase() : comps?.length === 3 && comps.every((c) => typeof c === "number" && c >= 0 && c <= 1) ? `#${(comps as number[]).map(hex2).join("")}` : undefined;
+    const hex = typeof v["hex"] === "string" && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(v["hex"]) ? v["hex"].slice(0, 7).toLowerCase() : words?.every((c) => c === "none" || (c >= 0 && c <= 1)) ? `#${words.map((c) => hex2(c === "none" ? 0 : c)).join("")}` : undefined;
     if (hex === undefined) return fail(`invalid ${where}`);
     return alpha === 1 ? hex : `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ")} / ${alpha})`;
   }
-  if (words === undefined || words.length !== 3 || typeof space !== "string") return fail(`invalid ${where}`);
-  if (CSS_FUNCTIONS[space] !== undefined) return `${CSS_FUNCTIONS[space]!(words)}${tail}`;
-  if (CSS_SPACES.has(space)) return `color(${space} ${words.join(" ")}${tail}`;
-  return fail(`invalid ${where}`);
+  if (words === undefined || typeof space !== "string") return fail(`invalid ${where}`);
+  if (space === "oklch" && typeof words[0] === "number" && (words[0] < 0 || words[0] > 1)) return fail(`invalid ${where}`);
+  if (Object.prototype.hasOwnProperty.call(CSS_FUNCTIONS, space)) return `${CSS_FUNCTIONS[space]!(words)}${tail}`;
+  if (!converts(space)) return fail(`invalid ${where}`);
+  const out = toOklch(space, words);
+  if ("why" in out) return fail(`invalid ${where}`);
+  converted.add(space);
+  return `${out.text}${tail}`;
 };
 /** A length as the raw theme writes it: `"1.5rem"`, `"16px"`. */
 /** A length as the raw theme writes it: px as a number (the grammar's own form), a `rem` length the string it was (the export writes the entry in the profile when the author wrote `"12px"`). */
@@ -335,8 +338,8 @@ const MEMBERS: Record<string, Record<string, { member: string; convert: (x: unkn
 
 /**
  * A DTCG token's `{ $type, $value, $extensions? }` as the raw-theme value an importer writes, the inverse of `dtcgValue` for every kind it maps, or `{ value: undefined, reason }` for a type Refract has no kind for or a value invalid for it
- * (the reason names the member: `invalid typography.fontSize`). Import is lenient where DTCG tools are (a family as one string, a stroke style object, a position outside 0 to 1 clamped with a note, a composite with members missing) and never
- * guesses a colour space: a colour with no sRGB form comes back as its own CSS form (`oklch(…)`, `color(display-p3 …)`). An alias (`{a.b}`, or `{ $ref }`) is `{ ref: "a.b" }`.
+ * (the reason names the member: `invalid typography.fontSize`). `converted` lists the colour spaces it converted to `oklch()`. Import is lenient where DTCG tools are (a family as one string, a stroke style object, a position outside 0 to 1 clamped with a note, a composite with members missing) and never
+ * guesses a colour space: a colour of a space core has no syntax for comes back converted to `oklch(…)`. An alias (`{a.b}`, or `{ $ref }`) is `{ ref: "a.b" }`.
  * A zero `offsetX` or `spread`, a false `inset`, a zero `delay`, the default curve `ease` and a `linear` gradient `type` are the grammar's defaults and come back left out. `$extensions` restores what rides in the profile (a transition's `property`,
  * a gradient's `type`, `angle`, `shape`, `position`). A `typography` or `border` composite is the mixin `{ css: { … } }`, without the members the profile marks `filled`.
  */
@@ -348,6 +351,7 @@ export const fromDTCGValue = (t: { $type: string; $value: unknown; $extensions?:
   const keep = (key: string) => (o: Dict): void => {
     extensions[PROFILE] = { ...(extensions[PROFILE] as Dict | undefined), [key]: o };
   };
+  converted.clear();
   try {
     const alias = aliasPath(v);
     if (alias !== undefined) return { value: { ref: alias } };
@@ -430,7 +434,7 @@ export const fromDTCGValue = (t: { $type: string; $value: unknown; $extensions?:
         }
       }
     })();
-    return { value, ...(Object.keys(extensions).length > 0 && { extensions }), ...(notes.length > 0 && { notes }) };
+    return { value, ...(Object.keys(extensions).length > 0 && { extensions }), ...(notes.length > 0 && { notes }), ...(converted.size > 0 && { converted: [...converted] }) };
   } catch (e) {
     if (e instanceof Bad) return { value: undefined, reason: e.message };
     throw e;

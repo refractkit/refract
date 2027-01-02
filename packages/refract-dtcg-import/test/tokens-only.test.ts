@@ -95,7 +95,7 @@ describe("the foreign fixture (a Figma variables export through a resolver)", ()
     const w = messages.filter((m) => m.code === "import.unplaced");
     expect(w).toHaveLength(1);
     expect(w[0]!.level).toBe("warning");
-    expect(w[0]!.problem).toMatch(/misc\.thing \(no hint matched\)/);
+    expect(w[0]!.problem).toMatch(/misc\.thing \(no hint matched \(nearest: /);
     expect(w[0]!.problem).toMatch(/gap\.radius\.tight \(a tie between layout\.spacing and borders\.radius\)/);
     expect(w[0]!.fix).toMatch(/groupMapping/);
     expect(tok(raw, "layout.sizes")).toBeUndefined();
@@ -236,11 +236,12 @@ describe("names (B)", () => {
     expect(tok(raw, "colors.brand-blue.600")).toEqual({ base: "#2b5fd9", modes: { "color-theme": { "dark-mode": "#1e40af" } } });
     expect(msg(messages, "import.renamed").problem).toMatch(/Color\.Brand Blue\.600 → colors\.brand-blue\.600/);
   });
-  it("two names with one kebab form: the second is unplaced, naming the first", async () => {
+  it("two names with one kebab form are two tokens: the later one takes a `_`", async () => {
     const { raw, messages } = await impBuilds({ "base.tokens.json": { color: { Gray: { 100: colour("#eeeeee") }, gray: { 100: colour("#dddddd") } } } });
     expect(tok(raw, "colors.gray.100")).toBe("#eeeeee");
-    expect(Object.keys(unplacedOf(raw))).toEqual(["color.gray.100"]);
-    expect(msg(messages, "import.unplaced").problem).toMatch(/would share `colors\.gray\.100` with `color\.Gray\.100`/);
+    expect(tok(raw, "colors.gray.100_")).toBe("#dddddd");
+    expect(Object.keys(unplacedOf(raw) ?? {})).toEqual([]);
+    expect(msg(messages, "import.renamed").problem).toMatch(/color\.gray\.100 → colors\.gray\.100_/);
   });
   it("a hint in the last segment: the token is named by the segment before it", async () => {
     const files = { "base.tokens.json": { button: { padding: dim(12) }, card: { padding: dim(16) }, heading: { "font-size": dim(32) }, md: { sys: { typescale: { "body-large": { size: dim(16) } } } } } };
@@ -335,7 +336,7 @@ describe("nothing is silent (E)", () => {
   it("an unplaced token keeps its mode cells", async () => {
     const files = { "theme.resolver.json": resolver(), "b.json": { misc: { thing: dim(7) } }, "l.json": { misc: { thing: dim(7) } }, "d.json": { misc: { thing: dim(9) } } };
     const { raw } = await impBuilds(files);
-    expect(unplacedOf(raw)["misc.thing"]).toEqual({ why: "no hint matched", token: dim(7), modes: { theme: { dark: px(9) } } });
+    expect(unplacedOf(raw)["misc.thing"]).toEqual({ why: expect.stringMatching(/^no hint matched \(nearest: /), token: dim(7), modes: { theme: { dark: px(9) } } });
   });
   it("a composite's mode cell is kept under `unplaced`, with a warning", async () => {
     const t = (size: number): R => ({ typography: { body: { $type: "typography", $value: { fontFamily: "Inter", fontSize: px(size), fontWeight: 400, lineHeight: 1.5, letterSpacing: px(0) } } } });
@@ -527,7 +528,7 @@ describe("M6 an unreadable cell", () => {
     const files = { "theme.resolver.json": mres({ density: { default: "cozy", contexts: { cozy: ["c.json"], compact: ["k.json"] } } }), "base.json": { spacing: { a: dim(4) } }, "c.json": {}, "k.json": { spacing: { a: { $type: "dimension", $value: "50%" } } } };
     const { raw, messages } = await impBuilds(files);
     expect(entry(raw, "layout.spacing.a").modes).toBeUndefined();
-    expect(unplacedOf(raw)["spacing.a"]).toEqual({ why: "density=compact: dimension: invalid dimension", modes: { density: { compact: "50%" } } });
+    expect(unplacedOf(raw)["spacing.a"]).toEqual({ why: "density=compact: dimension: 50% has no px or rem", modes: { density: { compact: "50%" } } });
     expect(msg(messages, "import.value-unread").problem).toMatch(/a mode's value could not be read \(the cell is kept under `unplaced`\).*spacing\.a \(density=compact/);
   });
 });

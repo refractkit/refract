@@ -60,11 +60,14 @@ const V1_PROFILE = "com.theme-registry.refract.profile";
 const hasKey = (v: unknown, key: string): boolean => (Array.isArray(v) ? v.some((x) => hasKey(x, key)) : isObj(v) && (key in v || Object.values(v).some((x) => hasKey(x, key))));
 /** A key no import writes: it would reach an object's prototype (`__proto__`) or its constructor. */
 const BAD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-/** The first key anywhere in `v` that is one of `BAD_KEYS`, with its path. */
-const badKey = (v: unknown, at = ""): string | undefined => {
+/**
+ * The first key anywhere in `v` that is one of `BAD_KEYS`, with its path. With `names`, a token's or a group's name may be one (the tokens-only import
+ * writes it with a trailing `_`); inside a `$` property it may not.
+ */
+const badKey = (v: unknown, at = "", names = false): string | undefined => {
   if (Array.isArray(v)) {
     for (const [i, x] of v.entries()) {
-      const b = badKey(x, `${at}[${i}]`);
+      const b = badKey(x, `${at}[${i}]`, names);
       if (b !== undefined) return b;
     }
     return undefined;
@@ -72,8 +75,9 @@ const badKey = (v: unknown, at = ""): string | undefined => {
   if (!isObj(v)) return undefined;
   for (const k of Object.keys(v)) {
     const here = at === "" ? k : `${at}.${k}`;
-    if (BAD_KEYS.has(k)) return here;
-    const b = badKey(v[k], here);
+    const inTree = names && !k.startsWith("$");
+    if (BAD_KEYS.has(k) && !(inTree && isObj(v[k]))) return here;
+    const b = badKey(v[k], here, inTree || (names && k === "$root"));
     if (b !== undefined) return b;
   }
   return undefined;
@@ -127,7 +131,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     return { raw: {}, messages };
   };
   /** A document, parsed: invalid JSON or a document that is not an object is a message, never a throw. */
-  const doc = (name: string, v: unknown): Json | undefined => {
+  const doc = (name: string, v: unknown, names = false): Json | undefined => {
     let d: unknown = v;
     if (typeof v === "string") {
       try {
@@ -141,7 +145,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
       bad("import.bad-file", `files.${name}`, `\`${name}\` is not a JSON object`, "a DTCG document is an object of groups and tokens");
       return undefined;
     }
-    const k = badKey(d);
+    const k = badKey(d, "", names);
     if (k !== undefined) {
       bad("import.bad-path", `files.${name}`, `\`${name}\` has the key \`${k}\`, which reaches an object's prototype`, "remove the key");
       return undefined;
@@ -161,7 +165,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
     const names = Object.keys(input.files);
     const only = ["base.tokens.json", "tokens.json"].find((n) => input.files[n] !== undefined) ?? (names.length === 1 ? names[0]! : undefined);
     if (only === undefined) return bad("import.no-resolver", "", "no resolver document", "pass the resolver document (`theme.resolver.json`) with its token files, or one token file alone");
-    const d = doc(only, input.files[only]);
+    const d = doc(only, input.files[only], true);
     return d === undefined ? { raw: {}, messages } : { raw: importTokens({ single: d, file: () => undefined }, options.groupMapping, messages), messages };
   }
   const resolver = doc(resolverName, resolverIn);
@@ -173,7 +177,7 @@ async function read(input: DTCGInput, messages: Message[], options: ImportOption
       if (v === undefined) {
         bad("import.missing-file", `files.${name}`, `the resolver names \`${name}\` but the input has no such file`, `pass \`${name}\` in \`files\``);
         files.set(name, undefined);
-      } else files.set(name, doc(name, v));
+      } else files.set(name, doc(name, v, rootProfileOf(resolver) === undefined));
     }
     return files.get(name);
   };

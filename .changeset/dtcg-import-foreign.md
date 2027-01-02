@@ -11,4 +11,8 @@ DTCG import: what two public token files showed.
 - A field a composite does not have (`marginTop` on a typography) is kept with the token and listed (`import.field-unknown`).
 - A group's `$description` becomes the raw theme's group's, and its `$deprecated` holds for the tokens under it; what has no place is kept and said (`import.group-unplaced`).
 - Each entry of `unplaced` has `why`, its reason. A value that is an object of modes (`{ default, dark }`) is said to be that.
-- A family name with an apostrophe (`Bob's Font`) is written in double quotes; it was broken CSS. A group's `$extends` is not read yet, and a message now names it.
+- A family name with an apostrophe (`Bob's Font`) is written in double quotes; it was broken CSS.
+- Every colour space of the colour module is read: `hsl` and `oklch` are written as they are, the others are converted to `oklch()` without clipping (`import.colour-converted`). A colour that cannot be read is kept under `unplaced` instead of stopping the import. `fromDTCGValue` returns these spaces as `oklch()` too (it returned `color(…)`, `lab(…)` and others, which the raw theme does not take), and lists them in `converted`.
+- `$ref` on a token or inside a value, and a group's `$extends`, are followed; a circle or a missing target is said.
+- Names that end up alike are each placed, the later one with a trailing `_`; `-1` is `neg-1`; a name with letters outside ASCII is written by its code points; a token named `constructor` gets a `_`.
+- Messages say what is wrong with a value, list the nearest slot hints, say where `groupMapping` goes, and have no `path` of their own (the problem lists the tokens). `*.tokens` files are read too.

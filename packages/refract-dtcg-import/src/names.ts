@@ -1,16 +1,27 @@
 import { COLOUR_CHILD_NAMES, RESERVED_TOKEN_NAMES } from "@refractkit/core/query";
 export { RESERVED_TOKEN_NAMES };
 // Names (ADR 0002 decision 4): a written name is letters, digits, `-` and `_`, starting with a letter or a digit; its kebab form is what clashes are compared on.
-/** A name as the grammar writes it: words split as change-case does (`iconButton` is `icon-button`, `Brand Blue` is `brand-blue`), anything else becomes `-`. `_` stays. */
+/** Keys that reach an object's prototype or constructor: as a name, they get a trailing `_`. */
+const PROTOTYPE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+/** A letter or digit the grammar does not take (its names are ASCII). */
+const NOT_ASCII = /(?![A-Za-z0-9])[\p{L}\p{N}]/u;
+/** A name the grammar cannot take a letter of, by its code points, so different names stay different: `x-446-432`, cut to 24 characters. */
+const points = (x: string): string => ["x", ...[...x].map((c) => c.codePointAt(0)!.toString(16))].join("-").slice(0, 24).replace(/-+$/, "");
+/**
+ * A name as the grammar writes it: words split as change-case does (`iconButton` is `icon-button`, `Brand Blue` is `brand-blue`), anything else becomes `-`. `_` stays.
+ * A `-` before a digit is the word `neg` (`-1` is `neg-1`). A name with a letter or digit outside ASCII, or with none at all, is written by its code points.
+ */
 export const kebab = (x: string): string => {
+  if (NOT_ASCII.test(x) || !/[A-Za-z0-9]/.test(x)) return points(x);
   const k = x
+    .replace(/^-(?=[0-9])/, "neg-")
     .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
     .replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2")
     .replace(/[^A-Za-z0-9_]+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^[-_]+|-+$/g, "")
     .toLowerCase();
-  return k === "" ? "x" : k;
+  return PROTOTYPE_KEYS.has(k) ? `${k}_` : k;
 };
 /** A segment as the slots' hints are written: kebab-case, and `_` read as `-` (`font_size` is `font-size`). */
 export const hintForm = (x: string): string => kebab(x).replace(/_/g, "-");
@@ -40,15 +51,15 @@ const kebab0 = (x: string): string => x.replace(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z
 
 /** Messages of one kind for many tokens are one message that lists the paths. */
 export interface Grouped {
-  add(code: string, level: "warning" | "note", subject: string, fix: string, item: string, path?: string): void;
+  add(code: string, level: "warning" | "note", subject: string, fix: string, item: string): void;
   flush(): void;
 }
 export const grouper = (messages: { code: string; level: string; path: string; problem: string; fix: string }[]): Grouped => {
-  const groups = new Map<string, { code: string; level: string; subject: string; fix: string; items: string[]; path: string }>();
+  const groups = new Map<string, { code: string; level: string; subject: string; fix: string; items: string[] }>();
   return {
-    add(code, level, subject, fix, item, path = item) {
+    add(code, level, subject, fix, item) {
       const key = `${code}\u0000${subject}`;
-      const g = groups.get(key) ?? { code, level, subject, fix, items: [], path };
+      const g = groups.get(key) ?? { code, level, subject, fix, items: [] };
       if (!g.items.includes(item)) g.items.push(item);
       groups.set(key, g);
     },
@@ -56,7 +67,8 @@ export const grouper = (messages: { code: string; level: string; path: string; p
       for (const g of groups.values()) {
         const shown = g.items.slice(0, 8).join(", ");
         const problem = g.items.length === 1 ? `${g.subject}: ${g.items[0]}` : `${g.subject} (${g.items.length}): ${shown}${g.items.length > 8 ? `, and ${g.items.length - 8} more` : ""}`;
-        messages.push({ code: g.code, level: g.level, path: g.path, problem, fix: g.fix });
+        // no `path`: the problem lists the tokens, and a printed path would name the first one twice
+        messages.push({ code: g.code, level: g.level, path: "", problem, fix: g.fix });
       }
       groups.clear();
     },

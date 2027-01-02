@@ -14,7 +14,7 @@ export interface ResolverEnv {
 }
 
 /** The token documents a list of sources holds, in order: a file, a set by `#/sets/<name>`, or the document itself written inline. */
-function docsOf(resolver: Json, refs: unknown, env: ResolverEnv, depth = 0): Json[] {
+function docsOf(resolver: Json, refs: unknown, env: ResolverEnv, used: Set<string>, depth = 0): Json[] {
   if (!Array.isArray(refs)) return [];
   return refs.flatMap((r): Json[] => {
     if (!isObj(r)) return [];
@@ -22,7 +22,8 @@ function docsOf(resolver: Json, refs: unknown, env: ResolverEnv, depth = 0): Jso
     if (typeof ref !== "string") return [r];
     if (ref.startsWith("#/sets/")) {
       const set = (resolver["sets"] as Json | undefined)?.[ref.slice("#/sets/".length)];
-      if (isObj(set) && depth < 8) return docsOf(resolver, set["sources"], env, depth + 1);
+      used.add(ref); // applied through this source, whether or not `resolutionOrder` names it
+      if (isObj(set) && depth < 8) return docsOf(resolver, set["sources"], env, used, depth + 1);
       env.skipped("a source names a set that is not in the resolver", ref, "name a set of `sets`");
       return [];
     }
@@ -38,18 +39,18 @@ function docsOf(resolver: Json, refs: unknown, env: ResolverEnv, depth = 0): Jso
 }
 
 /** One context's docs: `[{ $ref }]`, or the doc written inline. */
-const contextsOf = (resolver: Json, contexts: unknown, env: ResolverEnv): { name: string; docs: Json[] }[] =>
-  isObj(contexts) ? Object.entries(contexts).map(([name, refs]) => ({ name, docs: docsOf(resolver, refs, env) })) : [];
+const contextsOf = (resolver: Json, contexts: unknown, env: ResolverEnv, used: Set<string>): { name: string; docs: Json[] }[] =>
+  isObj(contexts) ? Object.entries(contexts).map(([name, refs]) => ({ name, docs: docsOf(resolver, refs, env, used) })) : [];
 
 export function readResolver(resolver: Json, env: ResolverEnv): Step[] {
   const sets = isObj(resolver["sets"]) ? (resolver["sets"] as Json) : {};
   const mods = isObj(resolver["modifiers"]) ? (resolver["modifiers"] as Json) : {};
-  const set = (name: string, s: Json): Step => ({ kind: "set", name, docs: docsOf(resolver, s["sources"], env) });
-  const modifier = (name: string, m: Json): Step => ({ kind: "modifier", name, ...(typeof m["default"] === "string" && { default: m["default"] }), contexts: contextsOf(resolver, m["contexts"], env) });
+  const used = new Set<string>(); // the sets and modifiers applied, as their `$ref`
+  const set = (name: string, s: Json): Step => ({ kind: "set", name, docs: docsOf(resolver, s["sources"], env, used) });
+  const modifier = (name: string, m: Json): Step => ({ kind: "modifier", name, ...(typeof m["default"] === "string" && { default: m["default"] }), contexts: contextsOf(resolver, m["contexts"], env, used) });
   const order = resolver["resolutionOrder"];
   if (!Array.isArray(order)) return [...Object.entries(sets).flatMap(([n, s]) => (isObj(s) ? [set(n, s)] : [])), ...Object.entries(mods).flatMap(([n, m]) => (isObj(m) ? [modifier(n, m)] : []))];
   const steps: Step[] = [];
-  const used = new Set<string>();
   for (const item of order) {
     const ref = isObj(item) ? item["$ref"] : undefined;
     if (typeof ref === "string" && ref.startsWith("#/sets/") && isObj(sets[ref.slice(7)])) {

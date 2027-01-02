@@ -137,11 +137,27 @@ What the raw theme cannot hold as written is said:
   (`import.group-unplaced`).
 - A value that is an object of modes, `{ "default": …, "dark": … }`, is not DTCG and is not read: write one file per mode and a
   resolver.
+- A colour is read in every space of DTCG's colour module. `srgb`, `hsl` and `oklch` are written as they are; `display-p3`,
+  `a98-rgb`, `prophoto-rgb`, `rec2020`, `srgb-linear`, `xyz-d65`, `xyz-d50`, `lab`, `lch`, `oklab` and `hwb` are converted to
+  `oklch()` with CSS Color 4's formulas and nothing clipped, and one `import.colour-converted` note lists them. A `none`
+  component is 0 where the colour is converted. A colour that cannot be read is unplaced, with why.
+- A stroke style written as an object (`dashArray`, `lineCap`) is `dashed`, the object kept with the token
+  (`import.stroke-dashed`).
+
+<a id="rule-import-references"></a>
+References are followed as DTCG defines them. A token that is `{ "$ref": "#/color/blue/$value" }` is an alias of `color.blue`;
+a `$ref` inside a value reads what it points at. A group's `$extends` (or `$ref`) gives it the other group's tokens, its own
+winning and nested groups merged. A circle or a target that is not there leaves the token unplaced, with why, or, for a
+group, is said by `import.group-unplaced`. A `$ref` to another file is not read.
 
 <a id="rule-import-names"></a>
-A token's name is written as the raw theme's name rule needs it: kebab-cased, and a name the grammar reserves gets a
-trailing `_`. Each change is an `import.renamed` note. Of two names that would print the same (`color.brand.charcoal` and
-`color.brand-charcoal`) the later one gets a trailing `_`, and its aliases follow it.
+A token's name is written as the raw theme's name rule needs it: kebab-cased, and a name the grammar reserves (or
+`constructor`, `prototype`) gets a trailing `_`. A `-` before a digit is the word `neg` (`-1` is `neg-1`). The grammar's
+names are ASCII, so a name with other letters or digits, or with no letter or digit at all, is written as its code points,
+`x-446-432-44f-442`, cut to 24 characters; the note names the original. Each change is an `import.renamed` note. Of two names
+that end up alike (`Text Color` and `textColor`) or would print the same (`color.brand.charcoal` and `color.brand-charcoal`)
+the later one gets a trailing `_`, and its aliases follow it. So does the later of two groups whose tokens come to one name
+once the prefix is dropped (`color.blue.50` and `blue.50`).
 
 <a id="rule-import-root"></a>
 A group's `$root` token is the group's own value. When the group is a slot (`layout.spacing`, `colors.brand`), the `$root` is that
@@ -168,6 +184,41 @@ inside that mode's entry, an edit in every cell becomes the base's `ladder.at`, 
 literal in that cell of the token's `modes` table. Each pin prints a line with its path, mode, old and new value and how
 to unpin it (delete the `ladder.at` entry or the literal). A pinned shade stops following the seed.
 
+### Two files from a design tool
+
+<a id="rule-import-two-files"></a>
+A design tool often exports one file per mode and no resolver. Write the resolver yourself: the light file is the base, and
+the theme mode reads the dark file over it. Name it `design.resolver.json` and put it beside the two files.
+
+`light.tokens.json`:
+
+```json
+{ "color": { "$type": "color", "bg": { "$value": { "colorSpace": "srgb", "components": [1, 1, 1] } } } }
+```
+
+`dark.tokens.json`:
+
+```json
+{ "color": { "$type": "color", "bg": { "$value": { "colorSpace": "srgb", "components": [0.067, 0.067, 0.067] } } } }
+```
+
+`design.resolver.json`:
+
+```json
+{
+  "version": "2025.10",
+  "sets": { "base": { "sources": [{ "$ref": "light.tokens.json" }] } },
+  "modifiers": { "theme": { "default": "light", "contexts": { "light": [], "dark": [{ "$ref": "dark.tokens.json" }] } } },
+  "resolutionOrder": [{ "$ref": "#/sets/base" }, { "$ref": "#/modifiers/theme" }]
+}
+```
+
+```sh
+refract import design.resolver.json --out imported/theme.json
+```
+
+The raw theme has `colors.bg` as `#ffffff`, with `#111111` in the mode `theme=dark`.
+
 ### Files from other tools
 
 <a id="rule-import-tools"></a>
@@ -185,13 +236,13 @@ Two public token files, imported as published (2 January 2027). Every placed val
 
 | File | Placed | Why the rest is not |
 | --- | --- | --- |
-| GitLab, `@gitlab/ui` 147.1.1 (63 files, listed in one resolver) | 373 of 1120 (33%) | 392 are not read as their value is GitLab's own `{ "default", "dark" }` object (447 values have it; the other 55 are unplaced for another reason), 219 alias a token that is not read; 60 names are taken by another token, 43 have no path hint, 33 values are not read (letter spacings, numbers written as text, shadow offsets, a dimension) |
+| GitLab, `@gitlab/ui` 147.1.1 (63 files, listed in one resolver) | 378 of 1120 (34%) | 447 have a value that is GitLab's own `{ "default", "dark" }` object, 219 alias a token that is not read, 40 have no path hint, 36 values are not read (letter spacings, numbers written as text, a `string` type, shadow offsets, a dimension in `em`) |
 | NL Design System, `@nl-design-system-unstable/start-design-tokens` 11.1.0 | 1945 of 3189 (61%) | 641 have no path hint, 224 alias a token that is not read, 232 have a `fontSize` or `lineHeight` `$type`, 129 a Tokens Studio `$type`, 18 values are not read |
 
 ### A file with another name
 
 <a id="rule-import-file-names"></a>
-The command picks the importer by the file's name: `*.tokens.json`, `*.resolver.json`, `resolver.json` and `tokens.json` (the last two are the names the DTCG adapter wrote up to 0.2.9) are the DTCG importer's. For a Refract export, import `theme.resolver.json`: the other files hold the values of one set (`base.tokens.json` the base values, no modes or brands), and importing one that a resolver beside it names gives the note `import.resolver-beside`. A file with another name (`variables.json` from a plugin) is refused with `cli.usage` until you rename it or write `--with dtcg`, which runs the importer on any file:
+The command picks the importer by the file's name: `*.tokens.json`, `*.tokens`, `*.resolver.json`, `resolver.json` and `tokens.json` (the last two are the names the DTCG adapter wrote up to 0.2.9) are the DTCG importer's. For a Refract export, import `theme.resolver.json`: the other files hold the values of one set (`base.tokens.json` the base values, no modes or brands), and importing one that a resolver beside it names gives the note `import.resolver-beside`. A file with another name (`variables.json` from a plugin) is refused with `cli.usage` until you rename it or write `--with dtcg`, which runs the importer on any file:
 
 ```sh
 refract import figma-variables.json --with dtcg --out imported/theme.json

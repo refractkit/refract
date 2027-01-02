@@ -10,6 +10,8 @@ import ts from 'typescript';
 // tests. Any other import from them fails the build.
 const files = new Map([
   ['@refractkit/dtcg', fileURLToPath(new URL('../refract-dtcg/src/shapes.ts', import.meta.url))],
+  // the one file `shapes.ts` imports: the colour conversion of the way back, which this adapter does not read (it is shaken out)
+  ['./colour-spaces.js', fileURLToPath(new URL('../refract-dtcg/src/colour-spaces.ts', import.meta.url))],
   ['@refractkit/css-print', fileURLToPath(new URL('../css-print/src/fluid.ts', import.meta.url))]
 ]);
 const bundleFiles = () => ({

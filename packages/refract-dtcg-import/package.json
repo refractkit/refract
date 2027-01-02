@@ -80,6 +80,7 @@
         "kind": "dtcg",
         "patterns": [
           "*.tokens.json",
+          "*.tokens",
           "*.resolver.json",
           "resolver.json",
           "tokens.json"
@@ -120,6 +121,10 @@
           "import.colour-lifted": {
             "level": "note",
             "doc": "#import.colour-lifted"
+          },
+          "import.colour-converted": {
+            "level": "note",
+            "doc": "#import.colour-converted"
           },
           "import.composite-modes": {
             "level": "warning",
@@ -240,6 +245,10 @@
           "import.scheme-guessed": {
             "level": "note",
             "doc": "#import.scheme-guessed"
+          },
+          "import.stroke-dashed": {
+            "level": "note",
+            "doc": "#import.stroke-dashed"
           },
           "import.summary": {
             "level": "note",
