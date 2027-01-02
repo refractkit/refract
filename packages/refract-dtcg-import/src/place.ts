@@ -93,6 +93,15 @@ export function place(type: string, segs: string[]): Placement {
   return { slot: rowOf(path)!, ...m };
 }
 
+/** The slot whose own path `segs` starts with (`layout.gutters`, `borders.width.sm`) and that takes the `$type`: it is the strongest hint there is. A colour needs none. */
+export function slotPrefix(type: string, segs: string[]): { slot: Row; length: number } | undefined {
+  for (const slot of ROWS) {
+    const own = slot.path.split(".");
+    if (slot.kind !== "colour" && fits(slot, type) && own.length <= segs.length && own.every((s, i) => hintForm(s) === hintForm(segs[i]!))) return { slot, length: own.length };
+  }
+  return undefined;
+}
+
 /** The prefix of `segs` that `groupMapping` names (the longest). */
 export function mapped(segs: string[], mapping: [string[], string][]): { slot: string; at: number } | undefined {
   const kebabs = segs.map(hintForm);

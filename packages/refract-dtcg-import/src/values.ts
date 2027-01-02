@@ -82,6 +82,9 @@ export const modeObject = (v: unknown): string[] | undefined => {
   return names.length > 1 ? names : undefined;
 };
 
+/** Whether a value holds a number JSON has none for (`1e400` parses to Infinity). */
+export const notJson = (v: unknown): boolean => (typeof v === "number" ? !Number.isFinite(v) : v !== null && typeof v === "object" && Object.values(v).some(notJson));
+
 /** The first string of a read value that holds `var(`. */
 export const literalVar = (v: unknown): string | undefined => {
   if (typeof v === "string") return HAS_VAR.test(v) ? v : undefined;

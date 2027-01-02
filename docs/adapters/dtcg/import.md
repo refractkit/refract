@@ -153,7 +153,8 @@ What the raw theme cannot hold as written is said:
 <a id="rule-import-references"></a>
 References are followed as DTCG defines them. A token that is `{ "$ref": "#/color/blue/$value" }` is an alias of `color.blue`;
 a `$ref` inside a value reads what it points at. A group's `$extends` (or `$ref`) gives it the other group's tokens, its own
-winning and nested groups merged. A circle or a target that is not there leaves the token unplaced, with why, or, for a
+winning and nested groups merged. A `$ref` to a token that is itself a `$ref` is followed to the end. A circle (a group
+that names one inside itself is one) or a target that is not there leaves the token unplaced, with why, or, for a
 group, is said by `import.group-unplaced`. A `$ref` to another file is not read.
 
 <a id="rule-import-names"></a>
@@ -165,8 +166,15 @@ that end up alike (`Text Color` and `textColor`) or would print the same (`color
 the later one gets a trailing `_`, and its aliases follow it. So does the later of two groups whose tokens come to one name
 once the prefix is dropped (`color.blue.50` and `blue.50`).
 
+<a id="rule-import-children"></a>
+DTCG 2025.10 has no tokens under a token, but some older files do. They are read beside it, and the parent is its group's
+own value, as a `$root` token is, with one `import.token-children` note. A token that is one `$type` in one file and
+another in another is said (`import.type-conflict`): the later file counts, and a mode's value of the other type is left
+out. A number such as `1e400`, which JSON cannot hold, leaves its token under `unplaced`.
+
 <a id="rule-import-root"></a>
-A group's `$root` token is the group's own value. When the group is a slot (`layout.spacing`, `colors.brand`), the `$root` is that
+A group's `$root` token is the group's own value, and so is a token whose path is a slot itself (`layout.gutters`); a
+path that starts with a slot's own (`borders.width.sm`) goes to that slot, whatever other words are in it. When the group is a slot (`layout.spacing`, `colors.brand`), the `$root` is that
 slot's token (`layout.spacing: { base: 4, … }`) and the steps beside it are written as literals; a plain file does not say whether a
 scale or ladder made them. Each such group is one `import.root-steps` note, naming the group and its step count. If the file is a
 Refract export, `profile: true` brings the scale or ladder back. A group you place with `groupMapping` is named as before, and a
@@ -284,7 +292,7 @@ required to build.
 ```json
 {
   "refract": {
-    "importers": [{ "kind": "dtcg", "patterns": ["*.tokens.json", "*.resolver.json", "resolver.json", "tokens.json"] }]
+    "importers": [{ "kind": "dtcg", "patterns": ["*.tokens.json", "*.tokens", "*.resolver.json", "resolver.json", "tokens.json"] }]
   }
 }
 ```
