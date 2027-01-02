@@ -4,7 +4,7 @@
 
 Every code the build, the checks and the command line print, when it appears, how to fix it, and the page that teaches the feature.
 
-A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 347 codes: 252 of the core and 95 of the adapter and importer packages.
+A message prints as `theme.ts: error[shape.unknown-key] colour: …`: the file, the level, the code in brackets, the place, the problem, and a fix after a semicolon. This page lists all 353 codes: 252 of the core and 101 of the adapter and importer packages.
 
 A code is stable: write it in a test or a search. The `messages` key of the config changes the level of the codes of the core, and of the codes an installed adapter or importer declares: an error stays an error (a message an adapter reports as one too, whatever level it declared), a misspelling gets the nearest code, and the codes marked † are refused. A package's code is settable once that package is installed and declares it ([Write an adapter](../adapters/custom/write-an-adapter.md#declare-your-message-codes)); until then a line for it is `config.message-package`, and it prints at its own level. Of the packages below, `css`, `scss`, `dtcg` and `import` declare theirs; `migrate` does not.
 
@@ -58,7 +58,7 @@ Generated from the library's code registry, the packages' declarations and the t
 | [css](#css-the-css-adapter) | The CSS adapter (`@refractkit/css`) | 6 |
 | [scss](#scss-the-scss-adapter) | The SCSS adapter (`@refractkit/scss`) | 5 |
 | [styled-components](#styled-components-the-styled-components-adapter) | The styled-components adapter (`@refractkit/styled-components`) | 6 |
-| [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 9 |
+| [dtcg](#dtcg-the-dtcg-export) | The DTCG export (`@refractkit/dtcg`) | 15 |
 | [import](#import-the-dtcg-import) | The DTCG import (`@refractkit/dtcg-import`) | 55 |
 | [migrate](#migrate-refract-migrate) | refract migrate (`@refractkit/migrate`) | 21 |
 
@@ -420,6 +420,12 @@ Printed by `@refractkit/dtcg`. The package declares them, so `messages` in the c
 | --- | --- | --- | --- | --- |
 | <a id="dtcg.combination"></a>`dtcg.combination` | note | a token has a value for a combination of modes that a resolver reader does not see | export with `profile: true` so a profile reader restores it, or read it from the raw theme | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
 | <a id="dtcg.field-dropped"></a>`dtcg.field-dropped` | note | a plain DTCG file leaves out a field its type cannot carry (a gradient's type, angle, shape or position, a transition's property, the large end of a size that grows with the width) | export with `profile: true` so the profile carries it, or leave it if what the file holds is enough | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
+| <a id="dtcg.figma-alias"></a>`dtcg.figma-alias` | note | an alias is written as its value in the Figma files, because the token it reads is not in the same file with the same type | nothing to do; in Figma it does not follow the token it read | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
+| <a id="dtcg.figma-font"></a>`dtcg.figma-font` | note | a font list is cut to one name in the Figma files, which take one | nothing to do; put the font you design with first | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
+| <a id="dtcg.figma-islands"></a>`dtcg.figma-islands` | note | an island is not in the Figma files | build it as a theme of its own, or make it a brand (`route: "mode"`) | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
+| <a id="dtcg.figma-left-out"></a>`dtcg.figma-left-out` | note | the tokens Figma has no variable for (a shadow, an easing, a text style, a length in em or %) are left out of every Figma file | nothing to do; for a unit with no px, write the token in px or rem | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
+| <a id="dtcg.figma-two-modes"></a>`dtcg.figma-two-modes` | note | a token two modes change shows one of them in Figma, whose variable has the modes of one collection | nothing to do; to show the other mode, change a token under one of them only | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
+| <a id="dtcg.figma-width"></a>`dtcg.figma-width` | note | a token has values per width, and the Figma files hold the narrowest only | nothing to do | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
 | <a id="dtcg.left-out"></a>`dtcg.left-out` | note | a token has no DTCG form and is left out of the token files | nothing to do; the message names the reason and the fix per token | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
 | <a id="dtcg.left-out-count"></a>`dtcg.left-out-count` | note | the total of the tokens left out of the files (each is listed as `dtcg.left-out`) | nothing to do | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
 | <a id="dtcg.near-composite"></a>`dtcg.near-composite` | note | a token sets part of a composite (a shadow, a border) and lacks a member, so it is not exported as one | set the missing members to export it as a DTCG composite | [export](../adapters/dtcg/export.md#read-the-adapters-messages) |
